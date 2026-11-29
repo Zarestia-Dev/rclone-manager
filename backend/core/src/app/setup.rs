@@ -17,6 +17,9 @@ pub fn setup_context(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let app_handle = app;
 
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    crate::utils::app::autostart::remember_executable();
+
     let event_bridge = Arc::new(crate::services::bridge::EventBridge::new(1000, event_sink));
     crate::services::bridge::init_event_bridge(event_bridge.clone());
     app.manage(event_bridge.clone());

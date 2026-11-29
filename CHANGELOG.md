@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **One Start-at-Login Code for the App and the Server**: Both write the entry with the same code now. The app writes it again at every start, as the server did, so an entry that names an old path or is gone runs this version again; a Flatpak keeps asking the Background portal, and a development build leaves the entry alone at start. The server on macOS has the setting too (untested there).
 - **One Updater for Every Installation**: The desktop app now installs its own updates on every system, from the same signed catalog as the portable, server and AppImage builds; Tauri's updater is gone. Versions up to 0.3.7 still update once through Tauri. What changes for you:
   - **Linux (DEB, RPM, Arch)**: The package is installed as root. The system asks for the password (`pkexec`, or `sudo` with a zenity or kdialog dialog where no polkit agent runs) and the app never sees it. The RPM now goes back from a beta to the latest stable release when you switch channels, like the DEB. Where neither can ask, the app shows the command to install the downloaded package.
   - **Windows (setup and MSI)**: The installer runs once the app has exited, then the app starts again with the arguments it had. The setup keeps your shortcuts and the start-at-login entry.
@@ -22,6 +23,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Start on Startup Tells You When It Fails**: If the app cannot add or remove its start-at-login entry (a locked registry key, a read-only folder), the setting stays as it was and a message says why, instead of showing the setting as on while nothing starts. The setting window puts the switch back.
+- **Start at Login with a Space in the Path**: The start-at-login entry is now written with the path in quotes, so the app or the server in a folder with a space in its name (a ZIP unpacked to `My Apps`) starts at login.
 - **Folder Watcher Stopped After Its Folder Was Deleted (Windows)**: When a watched folder was deleted and created again, for example by removing and re-adding a folder or by a tool that rebuilds it, the watcher stayed running but no longer saw any change in it, because Windows tells only the parent folder about the deletion. The watcher now also watches the parent of each watched folder (not its subfolders) and picks the folder up again when it returns, as it already did on Linux and macOS.
 
 ## [0.3.7] - 2026-11-27

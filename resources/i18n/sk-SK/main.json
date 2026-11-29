@@ -4334,6 +4334,7 @@
       "saveFailed": "Uloženie nastavenia zlyhalo: {{error}}",
       "resetFailed": "Obnovenie nastavenia zlyhalo: {{error}}",
       "resetAllFailed": "Obnovenie všetkých nastavení zlyhalo: {{error}}",
+      "autostartFailed": "Zmena nastavenia „Spúšťať pri štarte systému“ zlyhala: {{error}}",
       "deleteFailed": "Odstránenie nastavení vzdialeného úložiska zlyhalo: {{error}}",
       "taskFailed": "Úloha nastavení zlyhala: {{error}}",
       "deleteEntryFailed": "Odstránenie položky nastavení zlyhalo: {{error}}",

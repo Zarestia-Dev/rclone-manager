@@ -4147,6 +4147,7 @@
       "saveFailed": "保存设置失败：{{error}}",
       "resetFailed": "重置设置失败：{{error}}",
       "resetAllFailed": "重置所有设置失败：{{error}}",
+      "autostartFailed": "更改“开机自启”失败：{{error}}",
       "deleteFailed": "删除远程存储设置失败：{{error}}",
       "taskFailed": "设置任务失败：{{error}}",
       "deleteEntryFailed": "无法删除设置条目：{{error}}",

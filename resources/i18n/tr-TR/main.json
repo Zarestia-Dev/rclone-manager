@@ -4261,6 +4261,7 @@
       "saveFailed": "Ayar kaydedilemedi: {{error}}",
       "resetFailed": "Ayar sıfırlanamadı: {{error}}",
       "resetAllFailed": "Tüm ayarlar sıfırlanamadı: {{error}}",
+      "autostartFailed": "“Başlangıçta Çalıştır” ayarı değiştirilemedi: {{error}}",
       "deleteFailed": "Uzak bağlantı ayarları silinemedi: {{error}}",
       "taskFailed": "Ayar görevi başarısız oldu: {{error}}",
       "deleteEntryFailed": "Ayar girdisi silinemedi: {{error}}",

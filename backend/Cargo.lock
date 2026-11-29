@@ -4724,7 +4724,7 @@ checksum = "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
 
 [[package]]
 name = "rclone-manager"
-version = "0.3.8-beta.1"
+version = "0.3.8-beta.2"
 dependencies = [
  "async-trait",
  "block2",
@@ -4746,7 +4746,6 @@ dependencies = [
  "sysinfo",
  "tauri",
  "tauri-build",
- "tauri-plugin-autostart",
  "tauri-plugin-clipboard-manager",
  "tauri-plugin-deep-link",
  "tauri-plugin-dialog",
@@ -4766,9 +4765,10 @@ dependencies = [
 
 [[package]]
 name = "rclone-manager-core"
-version = "0.3.8-beta.1"
+version = "0.3.8-beta.2"
 dependencies = [
  "async-trait",
+ "auto-launch",
  "base64 0.23.1",
  "chrono",
  "clap",
@@ -4819,11 +4819,10 @@ dependencies = [
 
 [[package]]
 name = "rclone-manager-server"
-version = "0.3.8-beta.1"
+version = "0.3.8-beta.2"
 dependencies = [
  "async-stream",
  "async-trait",
- "auto-launch",
  "axum",
  "axum-server",
  "base64 0.23.1",
@@ -6080,20 +6079,6 @@ dependencies = [
  "serde_json",
  "tauri-utils",
  "walkdir",
-]
-
-[[package]]
-name = "tauri-plugin-autostart"
-version = "2.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bce56ceb0a99b8ab5eebc977ba9ffc62391b862648cb9ab76fc8bc7231b8f7e2"
-dependencies = [
- "auto-launch",
- "serde",
- "serde_json",
- "tauri",
- "tauri-plugin",
- "thiserror 2.0.21",
 ]
 
 [[package]]

@@ -75,10 +75,7 @@ pub struct GeneralSettings {
         label = "settings.general.start_on_startup.label",
         description = "settings.general.start_on_startup.description"
     )]
-    #[cfg(all(
-        any(feature = "autostart", feature = "flatpak"),
-        not(any(target_os = "android", target_os = "ios"))
-    ))]
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     pub start_on_startup: bool,
 
     #[setting(
@@ -166,10 +163,7 @@ impl Default for GeneralSettings {
             tray_icon_theme: "color".to_string(),
             #[cfg(feature = "notifications")]
             notifications: true,
-            #[cfg(all(
-                any(feature = "autostart", feature = "flatpak"),
-                not(any(target_os = "android", target_os = "ios"))
-            ))]
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
             start_on_startup: false,
             #[cfg(all(desktop, any(feature = "desktop", feature = "mobile")))]
             standalone_dialogs: false,
@@ -861,10 +855,7 @@ mod feature_tests {
         );
         assert_eq!(
             settings.get("start_on_startup").is_some(),
-            cfg!(all(
-                any(feature = "autostart", feature = "flatpak"),
-                not(any(target_os = "android", target_os = "ios"))
-            ))
+            cfg!(not(any(target_os = "android", target_os = "ios")))
         );
         assert_eq!(
             settings.get("system_accent_color"),

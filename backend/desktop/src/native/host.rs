@@ -171,14 +171,6 @@ impl Host for NativeHost {
         }
         super::theme::is_system_dark()
     }
-    #[cfg(any(autostart_plugin, autostart_portal))]
-    fn set_autostart(&self, enabled: bool) {
-        crate::desktop::autostart::handle_autostart_change(&self.0, enabled);
-    }
-    #[cfg(autostart_plugin)]
-    fn sync_autostart(&self) {
-        crate::desktop::autostart::restore_missing_autostart(&self.0);
-    }
     #[cfg(feature = "tauri-plugin-notification")]
     fn notify(
         &self,

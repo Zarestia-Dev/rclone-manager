@@ -4147,6 +4147,7 @@
       "saveFailed": "設定の保存に失敗しました: {{error}}",
       "resetFailed": "設定のリセットに失敗しました: {{error}}",
       "resetAllFailed": "全ての設定のリセットに失敗しました: {{error}}",
+      "autostartFailed": "「システム起動時に実行」を変更できませんでした: {{error}}",
       "deleteFailed": "リモート設定の削除に失敗しました: {{error}}",
       "taskFailed": "設定タスクが失敗しました: {{error}}",
       "deleteEntryFailed": "設定エントリを削除できませんでした: {{error}}",

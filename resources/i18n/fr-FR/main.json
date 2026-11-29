@@ -4220,6 +4220,7 @@
       "saveFailed": "Échec de l'enregistrement du paramètre : {{error}}",
       "resetFailed": "Échec de la réinitialisation du paramètre : {{error}}",
       "resetAllFailed": "Échec de la réinitialisation de tous les paramètres : {{error}}",
+      "autostartFailed": "Impossible de modifier « Lancer au démarrage » : {{error}}",
       "deleteFailed": "Échec de la suppression des paramètres dépôt distants  : {{error}}",
       "taskFailed": "La tâche des paramètres a échoué : {{error}}",
       "deleteEntryFailed": "Impossible de supprimer l’entrée de paramètres : {{error}}",

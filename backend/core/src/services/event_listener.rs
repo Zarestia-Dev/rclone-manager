@@ -183,12 +183,6 @@ fn apply_setting_change(
                 handle_notifications_change(app, enabled);
             }
         }
-        #[cfg(any(feature = "autostart", all(target_os = "linux", feature = "flatpak")))]
-        ("general", "start_on_startup") => {
-            if let Some(startup) = value.as_bool() {
-                app.host().set_autostart(startup);
-            }
-        }
         #[cfg(target_os = "android")]
         ("general", "keep_alive" | "start_on_boot") => {
             crate::services::lifecycle::keep_alive::request_sync(app);

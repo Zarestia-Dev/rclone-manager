@@ -108,7 +108,7 @@ jobs:
       - name: Test code
         if: runner.os == 'Linux'
         run: |
-          cargo clippy --locked -p rclone-manager-core --all-targets --features desktop,tray-gtk,notifications,autostart -- -D warnings
+          cargo clippy --locked -p rclone-manager-core --all-targets --features desktop,tray-gtk,notifications -- -D warnings
           cargo clippy --locked -p rclone-manager --all-targets --no-default-features --features desktop,tray,tauri-test -- -D warnings
       - name: Core and server unit tests
         if: runner.os == 'Linux'
@@ -120,7 +120,7 @@ jobs:
       - name: Native unit tests
         if: runner.os == 'Linux'
         run: |
-          cargo test --locked -p rclone-manager-core --features desktop,tray-gtk,notifications,autostart --lib
+          cargo test --locked -p rclone-manager-core --features desktop,tray-gtk,notifications --lib
           # Graphics tests mutate process environment variables.
           for features in desktop desktop,tray,tauri-test; do
             cargo test --locked -p rclone-manager --no-default-features --features "$features" --lib -- --test-threads=1

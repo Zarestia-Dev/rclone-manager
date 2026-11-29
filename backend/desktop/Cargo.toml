@@ -63,7 +63,6 @@ objc2 = { version = "0.6", optional = true }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "NSColor", "NSColorSpace"], optional = true }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSNotification", "NSString", "NSObject", "NSOperation"], optional = true }
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
-tauri-plugin-autostart = { version = "2", optional = true }
 tauri-plugin-single-instance = { version = "2", optional = true }
 tauri-plugin-window-state = { version = "2", optional = true, default-features = false }
 
@@ -74,7 +73,6 @@ desktop = [
     "rclone-manager-core/desktop",
     "shared-tauri",
     "tauri-plugin-window-state",
-    "tauri-plugin-autostart",
     "tauri-plugin-single-instance",
     "tauri/devtools",
     "dep:zbus",
@@ -94,7 +92,6 @@ flatpak = ["desktop", "tray", "rclone-manager-core/flatpak"]
 tray = [
     "rclone-manager-core/tray-gtk",
     "tauri-plugin-opener",
-    "tauri-plugin-autostart",
     "tauri-plugin-single-instance",
 ]
 
@@ -115,5 +112,3 @@ librclone = ["rclone-manager-core/librclone"]
 # Opt-in native mock runtime for tray tests.
 tauri-test = ["tauri/test"]
 
-# Native autostart capability exposed to shared settings.
-tauri-plugin-autostart = ["dep:tauri-plugin-autostart", "rclone-manager-core/autostart"]

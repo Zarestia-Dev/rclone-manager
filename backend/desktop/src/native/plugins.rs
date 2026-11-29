@@ -11,12 +11,6 @@ pub(super) fn register(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<ta
     #[cfg(feature = "tauri-plugin-deep-link")]
     let builder = builder.plugin(tauri_plugin_deep_link::init());
 
-    #[cfg(autostart_plugin)]
-    let builder = builder.plugin(tauri_plugin_autostart::init(
-        tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-        Some(vec!["--tray"]),
-    ));
-
     #[cfg(feature = "tauri-plugin-notification")]
     let builder = builder.plugin(tauri_plugin_notification::init());
 

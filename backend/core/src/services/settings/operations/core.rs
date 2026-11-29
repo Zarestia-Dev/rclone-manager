@@ -24,6 +24,38 @@ pub async fn load_settings(app: AppHandle) -> Result<serde_json::Value, String> 
     Ok(response)
 }
 
+/// Adds or removes the start-at-login entry when `general.start_on_startup` takes a value.
+/// A failure reaches the user, who is told the entry could not be changed.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+async fn apply_start_on_startup(
+    app: &AppHandle,
+    category: &str,
+    key: &str,
+    value: &serde_json::Value,
+) -> Result<(), String> {
+    if category == "general"
+        && key == "start_on_startup"
+        && let Some(enabled) = value.as_bool()
+    {
+        crate::utils::app::autostart::set(app, enabled)
+            .await
+            .map_err(
+                |e| crate::localized_error!("backendErrors.settings.autostartFailed", "error" => e),
+            )?;
+    }
+    Ok(())
+}
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+async fn apply_start_on_startup(
+    _app: &AppHandle,
+    _category: &str,
+    _key: &str,
+    _value: &serde_json::Value,
+) -> Result<(), String> {
+    Ok(())
+}
+
 /// Save a single setting
 pub async fn save_setting(
     app: AppHandle,
@@ -31,6 +63,8 @@ pub async fn save_setting(
     key: String,
     value: serde_json::Value,
 ) -> Result<(), String> {
+    // Before saving: a setting that could not take effect is not left saved as on.
+    apply_start_on_startup(&app, &category, &key, &value).await?;
     let (saved_category, saved_key, saved_value) = (category.clone(), key.clone(), value.clone());
     blocking(&app, move |manager| {
         manager.save_setting(&saved_category, &saved_key, &saved_value)
@@ -81,6 +115,8 @@ pub async fn reset_setting(
         },
     );
 
+    apply_start_on_startup(&app, &category, &key, &default_value).await?;
+
     info!("Setting {category}.{key} reset to default.");
     Ok(default_value)
 }
@@ -95,14 +131,19 @@ pub async fn reset_settings(app: AppHandle) -> Result<(), String> {
 
     sync_interface_language(&app).await;
 
+    let payload = reset_changes_payload(changes);
     crate::services::bridge::emit(
         SYSTEM_SETTINGS_CHANGED,
         crate::utils::types::events::SettingsChangeEvent {
             category: "*".to_string(),
             key: "*".to_string(),
-            value: reset_changes_payload(changes),
+            value: payload.clone(),
         },
     );
+
+    if let Some(value) = payload.get("general.start_on_startup") {
+        apply_start_on_startup(&app, "general", "start_on_startup", value).await?;
+    }
 
     info!("All settings have been reset to default.");
     Ok(())
@@ -172,5 +213,86 @@ mod tests {
     #[test]
     fn reset_payload_is_an_empty_object_when_nothing_changed() {
         assert_eq!(reset_changes_payload(Vec::new()), json!({}));
+    }
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    mod start_on_startup {
+        use super::*;
+        use crate::utils::app::autostart::Recorded;
+
+        fn app(directory: &std::path::Path, fail: bool) -> AppHandle {
+            let app = AppHandle::default();
+            app.manage(
+                crate::services::settings::manager::create_settings_manager(directory).unwrap(),
+            );
+            app.manage(Recorded {
+                fail,
+                calls: Default::default(),
+            });
+            app
+        }
+
+        fn saved(app: &AppHandle) -> bool {
+            app.state::<crate::services::settings::AppSettingsManager>()
+                .get::<bool>("general.start_on_startup")
+                .unwrap()
+        }
+
+        fn calls(app: &AppHandle) -> Vec<bool> {
+            app.state::<Recorded>().calls.lock().unwrap().clone()
+        }
+
+        #[tokio::test]
+        async fn an_entry_that_cannot_be_written_is_reported_and_the_setting_stays_off() {
+            let directory = tempfile::tempdir().unwrap();
+            let app = app(directory.path(), true);
+            let error = save_setting(
+                app.clone(),
+                "general".into(),
+                "start_on_startup".into(),
+                json!(true),
+            )
+            .await
+            .unwrap_err();
+            assert!(error.contains("backendErrors.settings.autostartFailed"));
+            assert!(error.contains("Access is denied. (os error 5)"));
+            assert_eq!(calls(&app), [true]);
+            assert!(!saved(&app));
+        }
+
+        #[tokio::test]
+        async fn the_entry_follows_the_setting_when_it_is_saved_and_reset() {
+            let directory = tempfile::tempdir().unwrap();
+            let app = app(directory.path(), false);
+            save_setting(
+                app.clone(),
+                "general".into(),
+                "start_on_startup".into(),
+                json!(true),
+            )
+            .await
+            .unwrap();
+            assert!(saved(&app));
+            reset_setting(app.clone(), "general".into(), "start_on_startup".into())
+                .await
+                .unwrap();
+            assert!(!saved(&app));
+            assert_eq!(calls(&app), [true, false]);
+        }
+
+        #[tokio::test]
+        async fn other_settings_leave_the_entry_alone() {
+            let directory = tempfile::tempdir().unwrap();
+            let app = app(directory.path(), true);
+            save_setting(
+                app.clone(),
+                "general".into(),
+                "restrict".into(),
+                json!(true),
+            )
+            .await
+            .unwrap();
+            assert!(calls(&app).is_empty());
+        }
     }
 }

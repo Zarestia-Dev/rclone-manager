@@ -12,6 +12,7 @@ pub(crate) const PRODUCT: rclone_manager_core::context::ProductInfo =
         release_prefix: "v",
         integration_key: "RCloneManager",
         flatpak_id: APP_ID,
+        autostart_args: &["--tray"],
     };
 
 #[cfg(target_os = "android")]

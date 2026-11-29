@@ -252,7 +252,7 @@ cargo clippy --manifest-path backend/Cargo.toml -p rclone-manager --features mob
 cargo fmt --manifest-path backend/Cargo.toml --all -- --check
 
 # 5. Run backend unit tests
-cargo test --manifest-path backend/Cargo.toml -p rclone-manager-core --features desktop,tray-gtk,notifications,autostart --lib
+cargo test --manifest-path backend/Cargo.toml -p rclone-manager-core --features desktop,tray-gtk,notifications --lib
 # The tray tests need the tray feature and the Tauri mock runtime; graphics tests mutate the
 # environment, so run these single-threaded.
 for features in desktop desktop,tray,tauri-test; do
