@@ -4261,6 +4261,7 @@
       "saveFailed": "Falha ao salvar configuração: {{error}}",
       "resetFailed": "Falha ao reiniciar configuração: {{error}}",
       "resetAllFailed": "Falha ao redefinir todas as configurações: {{error}}",
+      "autostartFailed": "Falha ao alterar “Começar no Começo”: {{error}}",
       "deleteFailed": "Falha ao excluir configurações remotas: {{error}}",
       "taskFailed": "A tarefa de configurações falhou: {{error}}",
       "deleteEntryFailed": "Falha ao excluir a entrada de configuração: {{error}}",
