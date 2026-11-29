@@ -90,13 +90,14 @@ jobs:
 
       # WiX takes only a numeric pre-release, so a beta's MSI carries its release's
       # version (0.3.7-beta.1 -> 0.3.7). The MSI allows downgrades, so the release
-      # still installs over the beta. TAURI_CONFIG is merged into tauri.conf.json.
+      # still installs over the beta. The Tauri CLI merges tauri.windows.conf.json into
+      # tauri.conf.json by itself; it ignores a TAURI_CONFIG environment variable.
       - name: MSI version of a pre-release
         if: runner.os == 'Windows' && steps.release_version.outputs.PRERELEASE == 'true'
         shell: bash
         env:
           VERSION: ${{ steps.release_version.outputs.VERSION }}
-        run: echo "TAURI_CONFIG={\"bundle\":{\"windows\":{\"wix\":{\"version\":\"${VERSION%%-*}\"}}}}" >> "$GITHUB_ENV"
+        run: printf '{"bundle":{"windows":{"wix":{"version":"%s"}}}}\n' "${VERSION%%-*}" > backend/desktop/tauri.windows.conf.json
 
       - uses: tauri-apps/tauri-action@v1
         env:
