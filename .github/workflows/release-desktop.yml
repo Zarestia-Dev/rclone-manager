@@ -237,7 +237,9 @@ jobs:
           app="backend/target/$UPDATE_TARGET/release/bundle/macos/RClone Manager.app"
           [ -d "$app" ] || { echo "::error::No app bundle was built"; exit 1; }
           mkdir -p updater-catalog
-          archive="updater-catalog/app-macos-$UPDATE_ARCH-$UPDATE_VERSION.zip"
+          # Named like the Tauri files beside it (`_x64.dmg`, `_aarch64.app.tar.gz`).
+          case "$UPDATE_ARCH" in x86_64) file_arch=x64 ;; *) file_arch="$UPDATE_ARCH" ;; esac
+          archive="updater-catalog/RClone.Manager_${UPDATE_VERSION}_${file_arch}.app.zip"
           ditto -c -k --norsrc --keepParent "$app" "$archive"
           node scripts/create-update-manifest.cjs app macos "$UPDATE_ARCH" "$UPDATE_VERSION" "$app/Contents/MacOS/rclone-manager" updater-catalog "$archive" "$member"
           gh release upload "v$UPDATE_VERSION" "$archive"

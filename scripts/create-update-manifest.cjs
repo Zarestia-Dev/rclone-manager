@@ -175,10 +175,13 @@ function publish(kind, os, arch, version, input, output, archiveFile, binaryPath
         : '';
   const prefix = kind === os ? target : `${kind}-${target}`;
   // An AppImage or package is the release's own file, uploaded under its name with
-  // spaces replaced by dots, as GitHub stores it.
+  // spaces replaced by dots, as GitHub stores it. The app's ZIP is named by the
+  // workflow, like the Tauri files beside it.
   const asset = RELEASE_FILES[kind]
     ? path.basename(input).replaceAll(' ', '.')
-    : `${prefix}-${version}${extension}`;
+    : kind === 'app'
+      ? path.basename(archiveFile)
+      : `${prefix}-${version}${extension}`;
   const bytes = fs.readFileSync(input);
   // Validate all untrusted arguments before using them in output paths.
   validateIdentity({ kind, target, version, asset });
