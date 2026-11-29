@@ -180,15 +180,15 @@ fn detect_policy(build: InstallationKind, flatpak_id: &str) -> UpdatePolicy {
     } else {
         match kind {
             InstallationKind::Portable | InstallationKind::Server
-                if !executable
+                if executable
                     .as_deref()
-                    .is_some_and(|p| writable_binary(p).is_ok()) =>
+                    .is_none_or(|p| writable_binary(p).is_err()) =>
             {
                 Some(crate::localized_error!("backendErrors.updater.notWritable"))
             }
             InstallationKind::Appimage
-                if !std::env::var_os("APPIMAGE")
-                    .is_some_and(|p| writable_binary(std::path::Path::new(&p)).is_ok()) =>
+                if std::env::var_os("APPIMAGE")
+                    .is_none_or(|p| writable_binary(std::path::Path::new(&p)).is_err()) =>
             {
                 Some(crate::localized_error!("backendErrors.updater.notWritable"))
             }
