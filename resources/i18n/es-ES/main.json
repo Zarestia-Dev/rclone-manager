@@ -4261,6 +4261,7 @@
       "saveFailed": "Error al guardar la configuración: {{error}}",
       "resetFailed": "Error al restablecer la configuración: {{error}}",
       "resetAllFailed": "Error al restablecer todas las configuraciones: {{error}}",
+      "autostartFailed": "No se pudo cambiar «Iniciar al inicio»: {{error}}",
       "deleteFailed": "Error al eliminar configuraciones del remoto: {{error}}",
       "taskFailed": "La tarea de ajustes falló: {{error}}",
       "deleteEntryFailed": "No se pudo eliminar la entrada de ajustes: {{error}}",
