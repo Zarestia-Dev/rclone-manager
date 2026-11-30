@@ -119,7 +119,7 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
               </th>
               <td mat-cell *matCellDef="let rule">
                 <div class="filters-cell">
-                  @if (rule.event_filter.length === 0 && rule.remote_filter.length === 0) {
+                  @if (takesEveryEvent(rule)) {
                     <span class="no-filters">{{ 'alerts.rule.allEvents' | translate }}</span>
                   }
                   @if (rule.event_filter.length > 0) {
@@ -127,6 +127,24 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
                       @for (kind of rule.event_filter; track kind) {
                         <span appPill tone="dim">
                           {{ 'alerts.events.' + kind | translate }}
+                        </span>
+                      }
+                    </div>
+                  }
+                  @if (rule.stage_filter.length > 0) {
+                    <div class="filter-group">
+                      @for (stage of rule.stage_filter; track stage) {
+                        <span appPill tone="dim">
+                          {{ 'alerts.stages.' + stage | translate }}
+                        </span>
+                      }
+                    </div>
+                  }
+                  @if (rule.origin_filter.length > 0) {
+                    <div class="filter-group">
+                      @for (origin of rule.origin_filter; track origin) {
+                        <span appPill tone="dim">
+                          {{ 'alerts.origins.' + origin | translate }}
                         </span>
                       }
                     </div>
@@ -430,6 +448,19 @@ export class AlertRulesComponent {
 
   readonly searchVisible = signal(false);
   readonly displayedColumns = ['severity', 'name', 'filters', 'triggers', 'status', 'actions'];
+
+  /** A rule without any filter; the filters the list does not show count too. */
+  takesEveryEvent(rule: AlertRule): boolean {
+    return [
+      rule.event_filter,
+      rule.stage_filter,
+      rule.origin_filter,
+      rule.remote_filter,
+      rule.backend_filter,
+      rule.profile_filter,
+      rule.workflow_filter ?? [],
+    ].every(filter => filter.length === 0);
+  }
 
   onSearchChange(term: string): void {
     this.alerts.rulesSearchTerm.set(term);

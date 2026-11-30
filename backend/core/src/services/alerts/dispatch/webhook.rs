@@ -120,6 +120,7 @@ mod tests {
             backend: "drive".to_string(),
             operation: "sync".to_string(),
             origin: crate::utils::types::origin::Origin::Internal,
+            workflow: String::new(),
             timestamp: "2026-07-15T00:00:00Z".to_string(),
             rule_id: "rule-123".to_string(),
             rule_name: "Success Rule".to_string(),

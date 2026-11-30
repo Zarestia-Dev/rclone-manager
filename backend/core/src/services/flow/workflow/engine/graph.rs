@@ -76,6 +76,11 @@ pub(crate) struct RunState {
     pub(crate) completed: usize,
     pub(crate) failed: usize,
     pub(crate) skipped: usize,
+    /// The title and the error of the step that failed first: the cause, where later
+    /// failures may only follow from it.
+    pub(crate) first_failure: Option<(String, String)>,
+    /// A notification step sent something after the first failure: the workflow told of it.
+    pub(crate) failure_reported: bool,
 }
 
 impl RunState {
@@ -96,6 +101,8 @@ impl RunState {
             completed: 0,
             failed: 0,
             skipped: 0,
+            first_failure: None,
+            failure_reported: false,
         };
         let has_triggers = workflow.nodes.iter().any(WorkflowNode::is_trigger);
         let kind_present = workflow.nodes.iter().any(|node| trigger.starts(node));
@@ -153,10 +160,12 @@ impl RunState {
         self.nodes[idx] = NodeStatus::Succeeded;
     }
 
-    /// A node cut short because the run was cancelled is not a failure of the workflow.
-    pub(crate) fn failed(&mut self, idx: usize, counts_as_failure: bool) {
-        if counts_as_failure {
+    /// `failure` is the step's title and error. A node cut short because the run was
+    /// cancelled has none: it is not a failure of the workflow.
+    pub(crate) fn failed(&mut self, idx: usize, failure: Option<(String, String)>) {
+        if let Some(failure) = failure {
             self.failed += 1;
+            self.first_failure.get_or_insert(failure);
         }
         self.nodes[idx] = NodeStatus::Failed;
     }
@@ -696,9 +705,27 @@ mod tests {
         let graph = RunGraph::new(&workflow);
         let mut state = RunState::new(&graph, &workflow, &RunTrigger::Manual);
         state.start_next();
-        state.failed(0, false);
+        state.failed(0, None);
         state.skip_unreached(&workflow, &RunHandle::new("wf", "run", false));
         assert_eq!((state.completed, state.failed, state.skipped), (0, 0, 1));
+        assert_eq!(state.first_failure, None);
+    }
+
+    #[test]
+    fn the_step_that_failed_first_is_kept_as_the_cause() {
+        let workflow = WorkflowDefinition {
+            nodes: vec![node("a", "manual", vec![]), node("b", "manual", vec![])],
+            ..Default::default()
+        };
+        let graph = RunGraph::new(&workflow);
+        let mut state = RunState::new(&graph, &workflow, &RunTrigger::Manual);
+        state.failed(0, Some(("Copy".into(), "disk full".into())));
+        state.failed(1, Some(("Sync".into(), "timeout".into())));
+        assert_eq!(state.failed, 2);
+        assert_eq!(
+            state.first_failure,
+            Some(("Copy".to_string(), "disk full".to_string()))
+        );
     }
 
     fn two_trigger_workflow() -> WorkflowDefinition {

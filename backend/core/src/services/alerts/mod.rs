@@ -1,7 +1,6 @@
 pub mod cache;
 pub mod dispatch;
 pub mod engine;
-pub mod event_ext;
 pub mod template;
 pub mod types;
 

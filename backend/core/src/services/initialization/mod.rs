@@ -14,7 +14,7 @@ use crate::services::settings::AppSettingsManager;
 use crate::utils::app::notification::{NotificationEvent, SystemStage, notify};
 #[cfg(not(feature = "librclone"))]
 use crate::utils::constants::LOCAL_BACKEND_NAME;
-use crate::utils::types::events::{APP_EVENT, SYSTEM_SETTINGS_CHANGED};
+use crate::utils::types::events::{ALERTS_CACHE_CHANGED, APP_EVENT, SYSTEM_SETTINGS_CHANGED};
 use crate::utils::types::state::RcloneState;
 use log::{debug, error, info};
 use serde_json::json;
@@ -283,6 +283,8 @@ async fn load_alert_state(app_handle: &AppHandle) {
     alert_cache.reload_rules(manager.inner()).await;
     alert_cache.reload_actions(manager.inner()).await;
     debug!("Alert rules and actions loaded");
+    // An interface opened before this ran (always so after a vault unlock) holds empty lists.
+    bridge::emit(ALERTS_CACHE_CHANGED, crate::utils::constants::CACHE_UPDATED);
 }
 
 /// Starts the file watchers and the cron scheduler. Neither is required for the

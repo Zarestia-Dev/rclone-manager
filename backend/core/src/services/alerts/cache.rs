@@ -247,17 +247,17 @@ impl AlertHistoryCache {
 
         for r in records.iter().rev() {
             if let Some(sev) = &filter.severity
-                && &r.severity != sev
+                && &r.details.severity != sev
             {
                 continue;
             }
             if let Some(kind) = &filter.event_kind
-                && &r.event_kind != kind
+                && &r.details.event_kind != kind
             {
                 continue;
             }
             if let Some(remote) = &filter.remote
-                && r.remote.as_deref() != Some(remote.as_str())
+                && r.details.remote.as_deref() != Some(remote.as_str())
             {
                 continue;
             }
@@ -271,14 +271,10 @@ impl AlertHistoryCache {
             {
                 continue;
             }
-            if let Some(origins) = &filter.origins {
-                let origin_matches = r.origin.as_ref().map_or_else(
-                    || origins.contains(&crate::utils::types::origin::Origin::Internal),
-                    |o| origins.contains(o),
-                );
-                if !origin_matches {
-                    continue;
-                }
+            if let Some(origins) = &filter.origins
+                && !origins.contains(&r.details.origin)
+            {
+                continue;
             }
             if let Some(from) = filter.from_ts
                 && r.timestamp < from
@@ -336,7 +332,7 @@ impl AlertHistoryCache {
         let mut by_rule = std::collections::HashMap::new();
 
         for r in records.iter() {
-            *by_severity.entry(r.severity).or_insert(0) += 1;
+            *by_severity.entry(r.details.severity).or_insert(0) += 1;
             *by_rule.entry(r.rule_name.clone()).or_insert(0) += 1;
         }
 

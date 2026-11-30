@@ -43,6 +43,7 @@ import {
   PROVISION_PROGRESS,
   ProvisionProgressPayload,
   ALERT_FIRED,
+  ALERTS_CACHE_CHANGED,
   AlertRecord,
   WORKFLOW_NODE_STATE_CHANGED,
   WORKFLOW_EXECUTION_STATE_CHANGED,
@@ -301,6 +302,10 @@ export class EventListenersService extends TauriBaseService {
 
   listenToAlertFired(): Observable<AlertRecord> {
     return this.listenToEvent<AlertRecord>(ALERT_FIRED);
+  }
+
+  listenToAlertsCacheChanged(): Observable<string> {
+    return this.listenToEvent<string>(ALERTS_CACHE_CHANGED);
   }
 
   listenToWorkflowNodeStateChanged(): Observable<WorkflowNodeStatePayload> {

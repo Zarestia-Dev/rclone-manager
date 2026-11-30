@@ -1,245 +1,19 @@
 use crate::services::alerts::{
-    dispatch::{DispatchContext, run_with_retry},
-    template::TemplateContext,
-    types::MqttAction,
+    dispatch::run_with_retry, template::TemplateContext, types::MqttAction,
 };
 use log::debug;
 use rumqttc::{
-    Transport,
-    v5::{AsyncClient, Event, EventLoop, MqttOptions, mqttbytes::QoS, mqttbytes::v5::Packet},
+    Outgoing, Transport,
+    v5::{AsyncClient, Event, MqttOptions, mqttbytes::QoS, mqttbytes::v5::Packet},
 };
-use std::collections::{HashMap, HashSet};
-use std::fmt;
-use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::{Mutex, RwLock};
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct MqttConnectionKey {
-    action_id: String,
-    host: String,
-    port: u16,
-    use_tls: bool,
-    username: String,
-    password: String,
-}
-
-impl MqttConnectionKey {
-    fn from_action(action: &MqttAction) -> Self {
-        Self {
-            action_id: action.common.id.clone(),
-            host: action.host.clone(),
-            port: action.port,
-            use_tls: action.use_tls,
-            username: action.username.clone(),
-            password: action.password.clone(),
-        }
-    }
-
-    fn action_id(&self) -> &str {
-        &self.action_id
-    }
-}
-
-struct MqttConnectionEntry {
-    session: Arc<MqttSession>,
-    action_name: String,
-}
-
-#[derive(Default)]
-pub struct MqttConnectionRegistry {
-    sessions: RwLock<HashMap<MqttConnectionKey, Arc<MqttConnectionEntry>>>,
-}
-
-impl MqttConnectionRegistry {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub async fn get_or_create(
-        &self,
-        key: MqttConnectionKey,
-        action_name: String,
-        opts: MqttOptions,
-    ) -> Arc<MqttSession> {
-        {
-            let sessions = self.sessions.read().await;
-            if let Some(entry) = sessions.get(&key) {
-                return entry.session.clone();
-            }
-        }
-
-        let mut sessions = self.sessions.write().await;
-        if let Some(entry) = sessions.get(&key) {
-            return entry.session.clone();
-        }
-
-        let session = Arc::new(MqttSession::new(opts));
-        let entry = Arc::new(MqttConnectionEntry {
-            session: session.clone(),
-            action_name: action_name.clone(),
-        });
-        log::debug!(
-            "MQTT session created for action '{}' at {}:{}",
-            action_name,
-            key.host,
-            key.port
-        );
-        sessions.insert(key, entry);
-        session
-    }
-
-    pub async fn invalidate(&self, key: &MqttConnectionKey) {
-        let mut sessions = self.sessions.write().await;
-        if let Some(entry) = sessions.remove(key) {
-            log::debug!(
-                "MQTT session invalidated for action '{}' at {}:{}",
-                entry.action_name,
-                key.host,
-                key.port
-            );
-        }
-    }
-
-    pub async fn prune_to_action_ids(&self, active_action_ids: &HashSet<String>) {
-        let mut sessions = self.sessions.write().await;
-        sessions.retain(|key, entry| {
-            let keep = active_action_ids.contains(key.action_id());
-            if !keep {
-                log::debug!(
-                    "MQTT session pruned for action '{}' at {}:{}",
-                    entry.action_name,
-                    key.host,
-                    key.port
-                );
-            }
-            keep
-        });
-    }
-}
-
-struct SessionState {
-    eventloop: EventLoop,
-    connected: bool,
-}
-
-pub struct MqttSession {
-    client: AsyncClient,
-    state: Mutex<SessionState>,
-}
-
-impl MqttSession {
-    fn new(opts: MqttOptions) -> Self {
-        let (client, eventloop) = AsyncClient::new(opts, 10);
-        Self {
-            client,
-            state: Mutex::new(SessionState {
-                eventloop,
-                connected: false,
-            }),
-        }
-    }
-
-    async fn publish(
-        &self,
-        topic: &str,
-        qos: QoS,
-        retain: bool,
-        payload: &str,
-        timeout: Duration,
-    ) -> Result<(), MqttError> {
-        tokio::time::timeout(
-            timeout,
-            self.publish_inner(topic, qos, retain, payload.to_string()),
-        )
-        .await
-        .map_err(|_| MqttError::Timeout(timeout))?
-    }
-
-    async fn publish_inner(
-        &self,
-        topic: &str,
-        qos: QoS,
-        retain: bool,
-        payload: String,
-    ) -> Result<(), MqttError> {
-        let mut state = self.state.lock().await;
-
-        if !state.connected {
-            wait_for_connack(&mut state.eventloop).await?;
-            state.connected = true;
-        }
-
-        self.client
-            .publish(topic, qos, retain, payload)
-            .await
-            .map_err(|e| MqttError::Publish(e.to_string()))?;
-
-        if qos == QoS::AtMostOnce {
-            // Drive the eventloop once so the queued PUBLISH packet gets flushed.
-            poll_once(&mut state.eventloop).await?;
-            return Ok(());
-        }
-
-        loop {
-            match state.eventloop.poll().await {
-                Ok(Event::Incoming(Packet::PubAck(_) | Packet::PubRec(_) | Packet::PubComp(_))) => {
-                    return Ok(());
-                }
-                Ok(Event::Incoming(Packet::ConnAck(_))) => {
-                    state.connected = true;
-                }
-                Ok(_) => {}
-                Err(e) => {
-                    state.connected = false;
-                    return Err(MqttError::Connection(e.to_string()));
-                }
-            }
-        }
-    }
-}
-
-async fn wait_for_connack(eventloop: &mut EventLoop) -> Result<(), MqttError> {
-    loop {
-        match eventloop.poll().await {
-            Ok(Event::Incoming(Packet::ConnAck(_))) => return Ok(()),
-            Ok(_) => {}
-            Err(e) => return Err(MqttError::Connection(e.to_string())),
-        }
-    }
-}
-
-async fn poll_once(eventloop: &mut EventLoop) -> Result<(), MqttError> {
-    eventloop
-        .poll()
-        .await
-        .map(|_| ())
-        .map_err(|e| MqttError::Connection(e.to_string()))
-}
-
-#[derive(Debug)]
-enum MqttError {
-    Connection(String),
-    Publish(String),
-    Timeout(Duration),
-}
-
-impl fmt::Display for MqttError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            MqttError::Connection(s) => write!(f, "Connection error: {s}"),
-            MqttError::Publish(s) => write!(f, "Publish error: {s}"),
-            MqttError::Timeout(d) => write!(f, "Timed out after {d:?}"),
-        }
-    }
-}
 
 /// Publish a message to an MQTT broker.
-pub async fn dispatch(
-    action: &MqttAction,
-    ctx: &TemplateContext,
-    dispatch_ctx: &DispatchContext,
-) -> Result<(), String> {
+///
+/// Each message has a connection of its own. Alerts are rare, and a connection kept between
+/// them dies: nothing polls it, so it never pings the broker, which drops it after the
+/// keep-alive.
+pub async fn dispatch(action: &MqttAction, ctx: &TemplateContext) -> Result<(), String> {
     if action.topic.is_empty() {
         return Err(format!(
             "MQTT action '{}': topic is empty",
@@ -257,46 +31,27 @@ pub async fn dispatch(
     let payload = ctx.render(&action.body_template);
     let topic = ctx.render(&action.topic);
     let timeout = Duration::from_secs(action.timeout_secs.max(1));
-
-    let mqttoptions = build_mqtt_options(action);
-
     let qos = match action.qos {
         1 => QoS::AtLeastOnce,
         2 => QoS::ExactlyOnce,
         _ => QoS::AtMostOnce,
     };
 
-    let conn_key = MqttConnectionKey::from_action(action);
-    let action_name = action.common.name.clone();
-
     run_with_retry(
         &format!("MQTT '{}'", action.common.name),
         action.retry_count,
         || {
-            let mqttoptions = mqttoptions.clone();
-            let topic = topic.clone();
-            let payload = payload.clone();
-            let conn_key = conn_key.clone();
-            let action_name = action_name.clone();
-            let mqtt_registry = dispatch_ctx.mqtt_registry.clone();
-
+            let publishing = publish(
+                build_mqtt_options(action),
+                topic.clone(),
+                qos,
+                action.retain,
+                payload.clone(),
+            );
             async move {
-                let session = mqtt_registry
-                    .get_or_create(conn_key.clone(), action_name.clone(), mqttoptions.clone())
-                    .await;
-
-                match session
-                    .publish(&topic, qos, action.retain, &payload, timeout)
+                tokio::time::timeout(timeout, publishing)
                     .await
-                {
-                    Ok(()) => Ok(()),
-                    Err(e) => {
-                        if let MqttError::Connection(_) = &e {
-                            mqtt_registry.invalidate(&conn_key).await;
-                        }
-                        Err(e.to_string())
-                    }
-                }
+                    .map_err(|_| format!("Timed out after {timeout:?}"))?
             }
         },
     )
@@ -306,8 +61,50 @@ pub async fn dispatch(
     Ok(())
 }
 
+/// Connects, publishes and disconnects once the broker has the message: a QoS 0 message when
+/// it is written, the others when the broker acknowledges them.
+async fn publish(
+    options: MqttOptions,
+    topic: String,
+    qos: QoS,
+    retain: bool,
+    payload: String,
+) -> Result<(), String> {
+    let (client, mut eventloop) = AsyncClient::new(options, 10);
+    client
+        .publish(topic, qos, retain, payload)
+        .await
+        .map_err(|e| format!("Publish error: {e}"))?;
+    let mut disconnecting = false;
+    loop {
+        let event = eventloop
+            .poll()
+            .await
+            .map_err(|e| format!("Connection error: {e}"))?;
+        match event {
+            Event::Outgoing(Outgoing::Disconnect) => return Ok(()),
+            Event::Outgoing(Outgoing::Publish(_)) if qos == QoS::AtMostOnce => {}
+            Event::Incoming(Packet::PubAck(_) | Packet::PubComp(_)) => {}
+            _ => continue,
+        }
+        if !disconnecting {
+            disconnecting = true;
+            client
+                .disconnect()
+                .await
+                .map_err(|e| format!("Disconnect error: {e}"))?;
+        }
+    }
+}
+
 fn build_mqtt_options(action: &MqttAction) -> MqttOptions {
-    let mut mqttoptions = MqttOptions::new(&action.common.name, &action.host, action.port);
+    // Two alerts may be on their way at once; a client id they shared would make the broker
+    // drop the first connection.
+    let client_id = format!(
+        "rclone-manager-{}",
+        &uuid::Uuid::new_v4().simple().to_string()[..8]
+    );
+    let mut mqttoptions = MqttOptions::new(client_id, &action.host, action.port);
     mqttoptions.set_keep_alive(Duration::from_secs(5));
 
     if !action.username.is_empty() {
@@ -316,20 +113,157 @@ fn build_mqtt_options(action: &MqttAction) -> MqttOptions {
 
     if action.use_tls {
         use rumqttc::tokio_rustls::rustls;
-        let mut root_store = rustls::RootCertStore::empty();
-        let cert_result = rustls_native_certs::load_native_certs();
-        for cert in cert_result.certs {
-            if let Err(e) = root_store.add(cert) {
-                log::warn!("Failed to add a native cert to MQTT root store: {e}");
-            }
-        }
-
-        let tls_config = rustls::ClientConfig::builder()
-            .with_root_certificates(root_store)
-            .with_no_client_auth();
-
-        mqttoptions.set_transport(Transport::tls_with_config(tls_config.into()));
+        // Read from the system once: every message opens a connection of its own.
+        static TLS: std::sync::LazyLock<std::sync::Arc<rustls::ClientConfig>> =
+            std::sync::LazyLock::new(|| {
+                let mut root_store = rustls::RootCertStore::empty();
+                for cert in rustls_native_certs::load_native_certs().certs {
+                    if let Err(e) = root_store.add(cert) {
+                        log::warn!("Failed to add a native cert to MQTT root store: {e}");
+                    }
+                }
+                std::sync::Arc::new(
+                    rustls::ClientConfig::builder()
+                        .with_root_certificates(root_store)
+                        .with_no_client_auth(),
+                )
+            });
+        mqttoptions.set_transport(Transport::tls_with_config(
+            rumqttc::TlsConfiguration::Rustls(TLS.clone()),
+        ));
     }
 
     mqttoptions
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::services::alerts::types::ActionCommon;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, TcpStream};
+
+    /// The type and the body of the next packet.
+    async fn read_packet(stream: &mut TcpStream) -> Option<(u8, u8, Vec<u8>)> {
+        let first = stream.read_u8().await.ok()?;
+        let (mut length, mut shift) = (0usize, 0);
+        loop {
+            let byte = stream.read_u8().await.ok()?;
+            length |= usize::from(byte & 0x7f) << shift;
+            if byte & 0x80 == 0 {
+                break;
+            }
+            shift += 7;
+        }
+        let mut body = vec![0; length];
+        stream.read_exact(&mut body).await.ok()?;
+        Some((first >> 4, (first >> 1) & 0b11, body))
+    }
+
+    /// A broker that takes one message on each connection and then closes it, as a broker
+    /// does with a connection that has been quiet past its keep-alive. Reports what it got.
+    async fn broker() -> (u16, tokio::sync::mpsc::UnboundedReceiver<&'static str>) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        crate::utils::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let tx = tx.clone();
+                crate::utils::spawn(async move {
+                    while let Some((kind, qos, body)) = read_packet(&mut stream).await {
+                        match kind {
+                            1 => {
+                                tx.send("connect").unwrap();
+                                stream.write_all(&[0x20, 3, 0, 0, 0]).await.unwrap();
+                            }
+                            3 => {
+                                tx.send("publish").unwrap();
+                                if qos == 1 {
+                                    // The packet id follows the topic.
+                                    let topic = usize::from(u16::from_be_bytes([body[0], body[1]]));
+                                    let id = &body[2 + topic..4 + topic];
+                                    stream.write_all(&[0x40, 2, id[0], id[1]]).await.unwrap();
+                                }
+                            }
+                            14 => tx.send("disconnect").unwrap(),
+                            _ => {}
+                        }
+                    }
+                });
+            }
+        });
+        (port, rx)
+    }
+
+    fn action(port: u16, qos: u8) -> MqttAction {
+        MqttAction {
+            common: ActionCommon {
+                id: "mqtt".into(),
+                name: "Broker".into(),
+                enabled: true,
+            },
+            host: "127.0.0.1".into(),
+            port,
+            use_tls: false,
+            topic: "rclone/alerts".into(),
+            username: String::new(),
+            password: String::new(),
+            qos,
+            retain: false,
+            body_template: "{{title}}".into(),
+            timeout_secs: 5,
+            retry_count: 0,
+        }
+    }
+
+    fn context() -> TemplateContext {
+        TemplateContext {
+            title: "Copy Failed".into(),
+            body: "boom".into(),
+            severity: "high".into(),
+            severity_code: 4,
+            event_kind: "job".into(),
+            remote: String::new(),
+            profile: String::new(),
+            backend: String::new(),
+            operation: String::new(),
+            origin: crate::utils::types::origin::Origin::Internal,
+            workflow: String::new(),
+            timestamp: String::new(),
+            rule_id: String::new(),
+            rule_name: String::new(),
+            source: None,
+            destination: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn every_alert_is_delivered_on_a_connection_of_its_own() {
+        for qos in [0, 1] {
+            let (port, mut got) = broker().await;
+            let action = action(port, qos);
+            // The broker has closed the first connection when the second alert comes.
+            for _ in 0..2 {
+                dispatch(&action, &context()).await.unwrap();
+            }
+            let mut events = Vec::new();
+            while events.len() < 6 {
+                events.push(got.recv().await.unwrap());
+            }
+            assert_eq!(
+                events,
+                ["connect", "publish", "disconnect"].repeat(2),
+                "QoS {qos}"
+            );
+        }
+    }
+
+    #[test]
+    fn two_alerts_on_their_way_at_once_have_their_own_client_ids() {
+        let action = action(1883, 0);
+        assert_ne!(
+            build_mqtt_options(&action).client_id(),
+            build_mqtt_options(&action).client_id()
+        );
+    }
 }

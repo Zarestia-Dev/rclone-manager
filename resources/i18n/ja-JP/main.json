@@ -306,7 +306,8 @@
     "rules": "ルール",
     "actions": "アクション",
     "defaultActionName": "OS通知",
-    "defaultRuleName": "デフォルトルール",
+    "defaultRuleName": "問題と更新",
+    "finishedRuleName": "完了した作業",
     "unacknowledged": "未確認",
     "acknowledgeAll": "全て確認済みにする",
     "clearHistory": "履歴をクリア",
@@ -355,6 +356,8 @@
       "cooldown": "クールダウン（秒）",
       "eventFilter": "イベントタイプフィルタ",
       "eventFilterHint": "全てのイベントタイプに一致させるには空欄にします。",
+      "stageFilter": "ステージフィルタ",
+      "stageFilterHint": "すべてのステージに一致させるには空欄にします。お知らせは、利用可能な更新など、対応が必要になりうる内容です。",
       "remoteFilter": "リモートフィルタ",
       "remoteFilterHint": "全てのリモートに一致させるには空欄にします。",
       "originFilterHint": "任意のソースに一致させるには空欄にします。",
@@ -382,6 +385,13 @@
       "automation": "自動化",
       "system": "システムイベント",
       "workflow": "ビジュアルワークフロー"
+    },
+    "stages": {
+      "started": "開始",
+      "succeeded": "完了",
+      "failed": "失敗",
+      "stopped": "停止",
+      "notice": "お知らせ"
     },
     "action": {
       "basicInfo": "基本情報",
@@ -504,7 +514,7 @@
       },
       "notifications": {
         "label": "通知を有効化",
-        "description": "アプリのイベント（マウント、同期、更新など）に関するデスクトップ通知を表示します。"
+        "description": "システム通知を表示します。通知する出来事は「アラートと通知 › ルール」で設定します。アプリを使用中は、失敗のみ通知します。"
       },
       "restrict": {
         "label": "値を制限",
@@ -3908,7 +3918,8 @@
       "completedViaStop": "ワークフロー '{{name}}' が停止ノードにより完了しました",
       "stoppedByUser": "ワークフローの実行はユーザーによって停止されました",
       "finishedWithFailures": "ワークフロー '{{name}}' は失敗したステップ {{count}} 件で終了しました",
-      "stepsFailed": "{{count}} 件のステップが失敗しました",
+      "failedStep": "ステップ '{{step}}': {{error}}",
+      "stepsFailed": "ステップ '{{step}}': {{error}}（失敗したステップ: {{count}}）",
       "executionCancelled": "ワークフローの実行がキャンセルされました",
       "summaryCheckDifferences": "チェックで {{total}} 件の差異が見つかりました: 相違 {{differ}} 件、宛先に不足 {{dst}} 件、ソースに不足 {{src}} 件。",
       "summaryCheckErrors": "チェックは {{count}} 件のエラーで完了しました。",
@@ -4337,6 +4348,7 @@
       "automationStopped": "{{type}} 自動化停止",
       "allJobsStopped": "全ジョブ停止",
       "automationUnavailable": "自動化を利用できません",
+      "testAlert": "テストアラート",
       "allServesStopped": "全サーバー停止",
       "allUnmounted": "全リモート切断",
       "updateFound": "新しいバージョンがあります",
@@ -4377,6 +4389,7 @@
       "serveStopped": "{{backend}} 上の {{remote}} のサーバーを停止しました。",
       "allJobsStopped": "全ての実行中のジョブを正常に終了しました。",
       "automationUnavailable": "スケジュールとファイル監視を開始できませんでした: {{error}}",
+      "testAlert": "これは RClone Manager からのテストアラートです。",
       "allServesStopped": "全ての実行中のサーバーを正常に停止しました。",
       "allUnmounted": "全てのリモートマウントを正常に切断しました。",
       "automationStarted": "{{backend}} 上で {{type}} の自動化 「{{automation}}」 を実行中です。",

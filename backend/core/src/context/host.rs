@@ -65,6 +65,11 @@ pub trait Host: Send + Sync {
     ) -> Result<(), String> {
         Err("Native notifications are unavailable".into())
     }
+    /// Whether one of the app's windows has the focus: the user is looking at it, so a toast
+    /// about what they just did tells them nothing.
+    fn is_focused(&self) -> bool {
+        false
+    }
 }
 
 struct UnconfiguredHost;

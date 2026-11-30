@@ -320,7 +320,8 @@
     "rules": "Pravidlá",
     "actions": "Akcie",
     "defaultActionName": "Systémové upozornenie",
-    "defaultRuleName": "Predvolené pravidlo",
+    "defaultRuleName": "Problémy a aktualizácie",
+    "finishedRuleName": "Dokončená práca",
     "unacknowledged": "Nepotvrdené",
     "acknowledgeAll": "Potvrdiť všetky",
     "clearHistory": "Vymazať históriu",
@@ -369,6 +370,8 @@
       "cooldown": "Ochranná lehota (sekundy)",
       "eventFilter": "Filter typu udalosti",
       "eventFilterHint": "Ak ponecháte prázdne, budú sa zhodovať všetky typy udalostí.",
+      "stageFilter": "Filter fázy",
+      "stageFilterHint": "Ak ponecháte prázdne, budú sa zhodovať všetky fázy. Oznámenie je niečo, na čo možno budete chcieť reagovať, napríklad dostupná aktualizácia.",
       "remoteFilter": "Filter vzdialených úložísk",
       "remoteFilterHint": "Ak ponecháte prázdne, budú sa zhodovať všetky vzdialené úložiská.",
       "originFilterHint": "Ak ponecháte prázdne, bude sa zhodovať akýkoľvek zdroj.",
@@ -396,6 +399,13 @@
       "automation": "Automatizácie",
       "system": "Systémové udalosti",
       "workflow": "Vizuálne pracovné postupy"
+    },
+    "stages": {
+      "started": "Spustené",
+      "succeeded": "Úspešné",
+      "failed": "Zlyhalo",
+      "stopped": "Zastavené",
+      "notice": "Oznámenie"
     },
     "action": {
       "basicInfo": "Základné informácie",
@@ -518,7 +528,7 @@
       },
       "notifications": {
         "label": "Zapnúť upozornenia",
-        "description": "Zobrazovať upozornenia na pracovnej ploche pri udalostiach aplikácie (pripojenia, synchronizácie, aktualizácie atď.)."
+        "description": "Zobrazovať systémové upozornenia. Udalosti, pri ktorých sa zobrazia, nastavíte v časti Výstrahy a upozornenia › Pravidlá; kým aplikáciu používate, zobrazia sa len pri zlyhaniach."
       },
       "restrict": {
         "label": "Obmedziť hodnoty",
@@ -4095,7 +4105,8 @@
       "completedViaStop": "Pracovný postup '{{name}}' bol dokončený uzlom zastavenia",
       "stoppedByUser": "Vykonávanie pracovného postupu zastavil používateľ",
       "finishedWithFailures": "Pracovný postup '{{name}}' skončil s neúspešnými krokmi: {{count}}",
-      "stepsFailed": "Neúspešné kroky: {{count}}",
+      "failedStep": "Krok '{{step}}': {{error}}",
+      "stepsFailed": "Krok '{{step}}': {{error}} (neúspešné kroky: {{count}})",
       "executionCancelled": "Vykonávanie pracovného postupu bolo zrušené",
       "summaryCheckDifferences": "Kontrola našla rozdiely ({{total}}): líšia sa {{differ}}, v cieli chýba {{dst}}, v zdroji chýba {{src}}.",
       "summaryCheckErrors": "Kontrola bola dokončená s chybami: {{count}}.",
@@ -4526,6 +4537,7 @@
       "automationStopped": "Automatizácia {{type}} zastavená",
       "allJobsStopped": "Všetky úlohy boli zastavené",
       "automationUnavailable": "Automatizácia nie je dostupná",
+      "testAlert": "Testovacia výstraha",
       "allServesStopped": "Všetky servery boli zastavené",
       "allUnmounted": "Všetky vzdialené úložiská boli odpojené",
       "updateFound": "K dispozícii je nová verzia",
@@ -4570,6 +4582,7 @@
       "serveStopped": "Server pre {{remote}} na {{backend}} bol zastavený.",
       "allJobsStopped": "Všetky aktívne úlohy boli úspešne ukončené.",
       "automationUnavailable": "Plány a sledovanie súborov sa nepodarilo spustiť: {{error}}",
+      "testAlert": "Toto je testovacia výstraha z RClone Manager.",
       "allServesStopped": "Všetky aktívne servery boli úspešne zatvorené.",
       "allUnmounted": "Všetky pripojenia vzdialených úložísk boli úspešne odpojené.",
       "automationStarted": "Automatizácia {{type}} '{{automation}}' beží na {{backend}}.",

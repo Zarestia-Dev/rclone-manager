@@ -7,10 +7,11 @@ use serde_json::{Value, json};
 use crate::{
     rclone::{backend::BackendManager, state::remote_refresh::refresh_mounts_quietly},
     utils::{
-        app::notification::{MountStage, NotificationEvent, notify},
+        app::notification::{MountStage, NotificationEvent, Target, notify},
         logging::log::log_operation,
         types::{
             logs::LogLevel,
+            origin::Origin,
             remotes::{OperationType, ProfileParams},
             starter::{self, Starter},
         },
@@ -189,12 +190,17 @@ pub async fn mount_remote(app: AppHandle, mut params: MountParams) -> Result<Str
         let backend_name = backend.name.clone();
         notify(
             &app,
-            NotificationEvent::Mount(MountStage::Succeeded {
-                backend: backend_name,
-                remote: params.remote_name.clone(),
-                profile: profile.clone(),
-                mount_point: mount_point.clone(),
-            }),
+            NotificationEvent::Mount(
+                Target {
+                    backend: backend_name,
+                    remote: params.remote_name.clone(),
+                    profile: profile.clone(),
+                },
+                MountStage::Mounted {
+                    mount_point: mount_point.clone(),
+                    origin: Origin::of_work(params.origin.as_ref(), params.starter.as_ref()),
+                },
+            ),
         );
 
         return Ok(mount_point);
@@ -288,12 +294,17 @@ pub async fn mount_remote(app: AppHandle, mut params: MountParams) -> Result<Str
     let backend_name = backend.name.clone();
     notify(
         &app,
-        NotificationEvent::Mount(MountStage::Succeeded {
-            backend: backend_name,
-            remote: params.remote_name.clone(),
-            profile,
-            mount_point: mount_point.clone(),
-        }),
+        NotificationEvent::Mount(
+            Target {
+                backend: backend_name,
+                remote: params.remote_name.clone(),
+                profile,
+            },
+            MountStage::Mounted {
+                mount_point: mount_point.clone(),
+                origin: Origin::of_work(params.origin.as_ref(), params.starter.as_ref()),
+            },
+        ),
     );
 
     Ok(mount_point)
@@ -350,12 +361,14 @@ pub(crate) async fn unmount_remote_on_backend(
         );
         notify(
             &app,
-            NotificationEvent::Mount(MountStage::UnmountFailed {
-                backend: backend.name.clone(),
-                remote: remote_name.clone(),
-                profile: None,
-                error: error_msg.clone(),
-            }),
+            NotificationEvent::Mount(
+                Target {
+                    backend: backend.name.clone(),
+                    remote: remote_name.clone(),
+                    profile: None,
+                },
+                MountStage::UnmountFailed(error_msg.clone()),
+            ),
         );
         return Err(error_msg);
     }
@@ -400,11 +413,14 @@ pub(crate) async fn unmount_remote_on_backend(
         let backend_name = backend.name.clone();
         notify(
             &app,
-            NotificationEvent::Mount(MountStage::UnmountSucceeded {
-                backend: backend_name,
-                remote: remote_name.clone(),
-                profile,
-            }),
+            NotificationEvent::Mount(
+                Target {
+                    backend: backend_name,
+                    remote: remote_name.clone(),
+                    profile,
+                },
+                MountStage::Unmounted,
+            ),
         );
 
         refresh_mounts_quietly(&app, &backend).await;
@@ -454,12 +470,14 @@ pub(crate) async fn unmount_remote_on_backend(
         );
         notify(
             &app,
-            NotificationEvent::Mount(MountStage::UnmountFailed {
-                backend: backend_name_for_err,
-                remote: remote_name.clone(),
-                profile: profile.clone(),
-                error: error_msg.clone(),
-            }),
+            NotificationEvent::Mount(
+                Target {
+                    backend: backend_name_for_err,
+                    remote: remote_name.clone(),
+                    profile: profile.clone(),
+                },
+                MountStage::UnmountFailed(error_msg.clone()),
+            ),
         );
         refresh_mounts_quietly(&app, &backend).await;
         return Err(error_msg);
@@ -476,11 +494,14 @@ pub(crate) async fn unmount_remote_on_backend(
     let backend_name = backend.name.clone();
     notify(
         &app,
-        NotificationEvent::Mount(MountStage::UnmountSucceeded {
-            backend: backend_name,
-            remote: remote_name.clone(),
-            profile,
-        }),
+        NotificationEvent::Mount(
+            Target {
+                backend: backend_name,
+                remote: remote_name.clone(),
+                profile,
+            },
+            MountStage::Unmounted,
+        ),
     );
 
     refresh_mounts_quietly(&app, &backend).await;
@@ -524,7 +545,7 @@ pub async fn unmount_all_remotes(
         if !context.is_shutdown() {
             refresh_mounts_quietly(&app, &backend).await;
         }
-        notify(&app, NotificationEvent::Mount(MountStage::AllUnmounted));
+        notify(&app, NotificationEvent::AllUnmounted);
         return Ok(crate::localized_success!(
             "backendSuccess.mount.allUnmounted"
         ));
@@ -552,7 +573,7 @@ pub async fn unmount_all_remotes(
 
         if !context.is_shutdown() {
             refresh_mounts_quietly(&app, &backend).await;
-            notify(&app, NotificationEvent::Mount(MountStage::AllUnmounted));
+            notify(&app, NotificationEvent::AllUnmounted);
         }
 
         info!("✅ All remotes unmounted successfully");
@@ -579,12 +600,17 @@ pub async fn mount_remote_profile(app: AppHandle, params: ProfileParams) -> Resu
         Err(e) => {
             notify(
                 &app,
-                NotificationEvent::Mount(MountStage::Failed {
-                    backend: app.state::<BackendManager>().get_active_name().await,
-                    remote: params.remote_name.clone(),
-                    profile: Some(params.profile_name.clone()),
-                    error: e.clone(),
-                }),
+                NotificationEvent::Mount(
+                    Target {
+                        backend: app.state::<BackendManager>().get_active_name().await,
+                        remote: params.remote_name.clone(),
+                        profile: Some(params.profile_name.clone()),
+                    },
+                    MountStage::Failed {
+                        error: e.clone(),
+                        origin: params.source.clone().unwrap_or(Origin::Dashboard),
+                    },
+                ),
             );
             return Err(e);
         }
@@ -596,12 +622,17 @@ pub async fn mount_remote_profile(app: AppHandle, params: ProfileParams) -> Resu
             Err(error_msg) => {
                 notify(
                     &app,
-                    NotificationEvent::Mount(MountStage::Failed {
-                        backend: resolved.backend.name.clone(),
-                        remote: params.remote_name.clone(),
-                        profile: Some(params.profile_name.clone()),
-                        error: error_msg.clone(),
-                    }),
+                    NotificationEvent::Mount(
+                        Target {
+                            backend: resolved.backend.name.clone(),
+                            remote: params.remote_name.clone(),
+                            profile: Some(params.profile_name.clone()),
+                        },
+                        MountStage::Failed {
+                            error: error_msg.clone(),
+                            origin: params.source.clone().unwrap_or(Origin::Dashboard),
+                        },
+                    ),
                 );
                 return Err(error_msg);
             }

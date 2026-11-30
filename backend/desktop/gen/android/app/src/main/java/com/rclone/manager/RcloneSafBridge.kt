@@ -203,6 +203,10 @@ object RcloneSafBridge {
 
   @JvmStatic
   @androidx.annotation.Keep
+  fun isAppInForeground(): Boolean = MainActivity.isInForeground()
+
+  @JvmStatic
+  @androidx.annotation.Keep
   fun showNotification(title: String, body: String) {
     val ctx = appContext ?: return
     try {

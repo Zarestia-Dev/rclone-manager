@@ -178,6 +178,13 @@ impl Host for NativeHost {
     ) -> Result<(), String> {
         super::notification::dispatch(&self.0, ctx)
     }
+    fn is_focused(&self) -> bool {
+        use tauri::Manager;
+        self.0
+            .webview_windows()
+            .values()
+            .any(|window| window.is_focused().unwrap_or(false))
+    }
 }
 
 #[cfg(test)]

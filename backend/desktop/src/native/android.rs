@@ -62,6 +62,10 @@ impl Host for AndroidHost {
         super::files::remove_temp_views(&self.0.cache_dir);
     }
 
+    fn is_focused(&self) -> bool {
+        crate::rclone::backend::saf_bridge::is_app_in_foreground()
+    }
+
     #[cfg(feature = "tauri-plugin-notification")]
     fn notify(
         &self,

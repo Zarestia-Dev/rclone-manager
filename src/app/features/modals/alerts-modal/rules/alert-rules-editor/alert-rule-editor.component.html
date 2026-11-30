@@ -137,6 +137,22 @@
         </mat-form-field>
 
         <mat-form-field>
+          <mat-label>{{ 'alerts.rule.stageFilter' | translate }}</mat-label>
+          <mat-icon
+            matPrefix
+            svgIcon="circle-info"
+            [attr.title]="'alerts.rule.stageFilterHint' | translate"
+          ></mat-icon>
+          <mat-select formControlName="stage_filter" multiple>
+            @for (s of stages; track s) {
+              <mat-option [value]="s">{{ 'alerts.stages.' + s | translate }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      <div class="form-row">
+        <mat-form-field>
           <mat-label>{{ 'alerts.rule.remoteFilter' | translate }}</mat-label>
           <mat-icon
             matPrefix
@@ -191,7 +207,7 @@
           ></mat-icon>
           <mat-select formControlName="workflow_filter" multiple>
             @for (w of workflows(); track w.id) {
-              <mat-option [value]="w.name">{{ w.name }}</mat-option>
+              <mat-option [value]="w.id">{{ w.name }}</mat-option>
             }
           </mat-select>
         </mat-form-field>

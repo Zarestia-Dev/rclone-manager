@@ -1,8 +1,5 @@
-//! Core types for the Alert & Action system.
-//!
-//! This module is completely independent from the OS notification system
-//! (`utils::app::notification`). It defines the data model for alert rules,
-//! actions, and history records.
+//! Core types for the Alert & Action system: alert rules, actions and history records.
+//! `NotificationEvent::describe` turns an app event into the `AlertDetails` the rules match.
 
 use std::collections::HashMap;
 
@@ -51,7 +48,6 @@ impl AlertSeverity {
 }
 
 /// The class of event that triggered an alert.
-/// Derived from `NotificationEvent` variants in the alert engine.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "snake_case")]
 pub enum AlertEventKind {
@@ -69,8 +65,6 @@ pub enum AlertEventKind {
     Automation,
     /// Application-level events (Startup, etc.)
     System,
-    /// Export operations (credentials, profiles, settings, etc.)
-    Export,
     /// Visual workflow DAG executions
     Workflow,
 }
@@ -91,10 +85,26 @@ impl AlertEventKind {
             Self::Update => "update",
             Self::Automation => "automation",
             Self::System => "system",
-            Self::Export => "export",
             Self::Workflow => "workflow",
         }
     }
+}
+
+/// Where in its life an event stands. A rule that lists stages takes only those, so
+/// "tell me when it fails" does not also announce every start.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum AlertStage {
+    /// Work began (a job, an automation, a workflow, an update download).
+    Started,
+    /// Work finished, or something came up (a mount, a serve, a restarted engine).
+    Succeeded,
+    /// Work failed, or the app cannot run as it should.
+    Failed,
+    /// Work was stopped, or everything of a kind was.
+    Stopped,
+    /// Something the user may want to act on: an update is available or ready.
+    Notice,
 }
 
 /// A user-defined rule: "When this event fires under these conditions →
@@ -111,6 +121,11 @@ pub struct AlertRule {
     /// Which event kinds trigger this rule. Empty = any event kind.
     #[setting(label = "Event Types")]
     pub event_filter: Vec<AlertEventKind>,
+
+    /// Which stages trigger this rule. Empty = any stage.
+    #[setting(label = "Stages")]
+    #[serde(default)]
+    pub stage_filter: Vec<AlertStage>,
 
     /// Minimum severity to trigger. Defaults to `Info`.
     #[setting(object)]
@@ -132,7 +147,7 @@ pub struct AlertRule {
     #[setting(label = "Profile Filter")]
     pub profile_filter: Vec<String>,
 
-    /// Which workflow IDs or names to watch. Empty = all workflows.
+    /// The ids of the workflows to watch. Empty = all workflows.
     #[setting(label = "Workflow Filter")]
     #[serde(default)]
     pub workflow_filter: Vec<String>,
@@ -186,6 +201,7 @@ impl Default for AlertRule {
             name: String::new(),
             enabled: false,
             event_filter: vec![],
+            stage_filter: vec![],
             severity_min: AlertSeverity::Info,
             remote_filter: vec![],
             origin_filter: vec![],
@@ -304,6 +320,18 @@ impl AlertAction {
         self.common().enabled
     }
 
+    /// Whether the action is a system notification.
+    pub fn is_toast(&self) -> bool {
+        #[cfg(feature = "notifications")]
+        {
+            matches!(self, Self::OsToast(_))
+        }
+        #[cfg(not(feature = "notifications"))]
+        {
+            false
+        }
+    }
+
     #[cfg(feature = "notifications")]
     pub fn set_enabled(&mut self, enabled: bool) {
         self.common_mut().enabled = enabled;
@@ -377,7 +405,7 @@ impl Default for WebhookAction {
 /// The script receives alert context via environment variables:
 /// `ALERT_TITLE`, `ALERT_BODY`, `ALERT_SEVERITY`, `ALERT_SEVERITY_CODE`,
 /// `ALERT_EVENT_KIND`, `ALERT_REMOTE`, `ALERT_PROFILE`, `ALERT_BACKEND`,
-/// `ALERT_OPERATION`, `ALERT_ORIGIN`, `ALERT_TIMESTAMP`, `ALERT_RULE_ID`,
+/// `ALERT_OPERATION`, `ALERT_ORIGIN`, `ALERT_WORKFLOW`, `ALERT_TIMESTAMP`, `ALERT_RULE_ID`,
 /// `ALERT_RULE_NAME`, `ALERT_JSON`.
 #[derive(Debug, Clone, Serialize, Deserialize, DeriveSettingsSchema)]
 pub struct ScriptAction {
@@ -412,9 +440,8 @@ impl Default for ScriptAction {
 
 /// OS native notification action.
 ///
-/// Fires a system notification using `tauri-plugin-notification`.
-/// Enabled/disabled state is toggled directly when the user changes the
-/// `general.notifications` setting.
+/// Fires a system notification through the host. The `general.notifications` setting decides
+/// whether it shows at all; the engine reads it when one would show.
 #[cfg(feature = "notifications")]
 #[derive(Debug, Clone, Serialize, Deserialize, Default, DeriveSettingsSchema)]
 pub struct OsToastAction {
@@ -625,7 +652,19 @@ pub struct AlertRecord {
     pub id: String,
     pub rule_id: String,
     pub rule_name: String,
+    #[serde(flatten)]
+    pub details: AlertDetails,
+    pub timestamp: DateTime<Utc>,
+    pub action_results: Vec<ActionResult>,
+    pub acknowledged: bool,
+    pub ack_at: Option<DateTime<Utc>>,
+}
+
+/// What an event says and what the alert rules match it on.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AlertDetails {
     pub event_kind: AlertEventKind,
+    pub stage: AlertStage,
     pub severity: AlertSeverity,
     /// Rendered notification title (i18n)
     pub title: String,
@@ -635,29 +674,21 @@ pub struct AlertRecord {
     pub profile: Option<String>,
     pub backend: Option<String>,
     pub operation: Option<String>,
-    pub origin: Option<Origin>,
+    pub origin: Origin,
     pub source: Option<String>,
     pub destination: Option<String>,
-    pub timestamp: DateTime<Utc>,
-    pub action_results: Vec<ActionResult>,
-    pub acknowledged: bool,
-    pub ack_at: Option<DateTime<Utc>>,
+    /// The workflow the event is about.
+    pub workflow: Option<WorkflowRef>,
+    /// The event is a job an automation runs, which the automation announces as well.
+    #[serde(skip)]
+    pub automation_run: bool,
 }
 
-/// Details of an alert firing, grouped to avoid `clippy::too_many_arguments`.
-#[derive(Debug, Clone)]
-pub struct AlertDetails {
-    pub event_kind: AlertEventKind,
-    pub severity: AlertSeverity,
-    pub title: String,
-    pub body: String,
-    pub remote: Option<String>,
-    pub profile: Option<String>,
-    pub backend: Option<String>,
-    pub operation: Option<String>,
-    pub origin: Option<Origin>,
-    pub source: Option<String>,
-    pub destination: Option<String>,
+/// A workflow as an alert names it: rules match its id, people read its name.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct WorkflowRef {
+    pub id: String,
+    pub name: String,
 }
 
 impl AlertRecord {
@@ -667,17 +698,7 @@ impl AlertRecord {
             id: uuid::Uuid::new_v4().to_string(),
             rule_id: rule.id.clone(),
             rule_name: rule.name.clone(),
-            event_kind: details.event_kind,
-            severity: details.severity,
-            title: details.title,
-            body: details.body,
-            remote: details.remote,
-            profile: details.profile,
-            backend: details.backend,
-            operation: details.operation,
-            origin: details.origin,
-            source: details.source,
-            destination: details.destination,
+            details,
             timestamp,
             action_results: vec![],
             acknowledged: rule.auto_acknowledge,
@@ -714,8 +735,6 @@ pub struct AlertHistoryFilter {
     pub severity: Option<AlertSeverity>,
     pub event_kind: Option<AlertEventKind>,
     pub remote: Option<String>,
-    pub profile: Option<String>,
-    pub backend: Option<String>,
     pub acknowledged: Option<bool>,
     pub rule_id: Option<String>,
     pub origins: Option<Vec<crate::utils::types::origin::Origin>>,

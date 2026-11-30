@@ -313,7 +313,8 @@
     "rules": "Rules",
     "actions": "Actions",
     "defaultActionName": "OS Notification",
-    "defaultRuleName": "Default Rule",
+    "defaultRuleName": "Problems and Updates",
+    "finishedRuleName": "Finished Work",
     "unacknowledged": "Unacknowledged",
     "acknowledgeAll": "Acknowledge All",
     "clearHistory": "Clear History",
@@ -362,6 +363,8 @@
       "cooldown": "Cooldown (Seconds)",
       "eventFilter": "Event Type Filter",
       "eventFilterHint": "Leave empty to match all event types.",
+      "stageFilter": "Stage Filter",
+      "stageFilterHint": "Leave empty to match every stage. A notice is something you may want to act on, such as an available update.",
       "remoteFilter": "Remote Filter",
       "remoteFilterHint": "Leave empty to match all remotes.",
       "originFilterHint": "Leave empty to match any origin source.",
@@ -389,6 +392,13 @@
       "automation": "Automations",
       "system": "System Events",
       "workflow": "Visual Workflows"
+    },
+    "stages": {
+      "started": "Started",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "stopped": "Stopped",
+      "notice": "Notice"
     },
     "action": {
       "basicInfo": "Basic Information",
@@ -511,7 +521,7 @@
       },
       "notifications": {
         "label": "Enable Notifications",
-        "description": "Show desktop notifications for application events (mounts, syncs, updates, etc.)."
+        "description": "Show system notifications. Choose which events show one in Alerts & Notifications › Rules; while you are using the app, only failures show one."
       },
       "restrict": {
         "label": "Restrict Values",
@@ -4022,7 +4032,8 @@
       "completedViaStop": "Workflow '{{name}}' completed via stop node",
       "stoppedByUser": "Workflow execution was stopped by user",
       "finishedWithFailures": "Workflow '{{name}}' finished with failed steps: {{count}}",
-      "stepsFailed": "Failed steps: {{count}}",
+      "failedStep": "Step '{{step}}': {{error}}",
+      "stepsFailed": "Step '{{step}}': {{error}} (failed steps: {{count}})",
       "executionCancelled": "Workflow execution cancelled",
       "summaryCheckDifferences": "Check found differences: {{total}} ({{differ}} differ, {{dst}} missing on destination, {{src}} missing on source).",
       "summaryCheckErrors": "Check completed with errors: {{count}}.",
@@ -4452,6 +4463,7 @@
       "automationStopped": "{{type}} Automation Stopped",
       "allJobsStopped": "All Jobs Stopped",
       "automationUnavailable": "Automation Unavailable",
+      "testAlert": "Test Alert",
       "allServesStopped": "All Servers Stopped",
       "allUnmounted": "All Remotes Disconnected",
       "updateFound": "New Version Available",
@@ -4496,6 +4508,7 @@
       "serveStopped": "Stopped serve for {{remote}} on {{backend}}.",
       "allJobsStopped": "Successfully terminated all active jobs.",
       "automationUnavailable": "Schedules and file watchers could not be started: {{error}}",
+      "testAlert": "This is a test alert from RClone Manager.",
       "allServesStopped": "Successfully closed all active servers.",
       "allUnmounted": "Successfully disconnected all remote mounts.",
       "automationStarted": "Automation {{type}} '{{automation}}' is running on {{backend}}.",

@@ -250,21 +250,23 @@ async fn update_for_release(
         installation: Some(installation.clone()),
     };
 
-    {
+    // The background check finds the same release every few hours; it is announced once.
+    let announced = {
         let mut data = updater_state.data.lock();
         data.state = UpdateState::Available;
-        // A failed download belongs to the release it tried to install.
-        if data
+        let announced = data
             .last_metadata
             .as_ref()
-            .is_none_or(|known| known.version != update_metadata.version)
-        {
+            .is_some_and(|known| known.version == update_metadata.version);
+        // A failed download belongs to the release it tried to install.
+        if !announced {
             data.failure_message = None;
         }
         data.last_metadata = Some(update_metadata);
         data.policy = Some(installation);
         data.pending_action = pending_action;
-    }
+        announced
+    };
     crate::services::bridge::emit(
         APP_EVENT,
         serde_json::json!({ "status": app_event_status::UPDATE_FOUND, "data": &update_info }),
@@ -279,7 +281,7 @@ async fn update_for_release(
                 .contains(&update_info.metadata.version)
         });
 
-    if !is_skipped {
+    if !is_skipped && !announced {
         notify(
             app,
             NotificationEvent::AppUpdate(UpdateStage::Available {

@@ -14,11 +14,14 @@ export interface SeverityStyle {
 export type AlertEventKind =
   'job' | 'serve' | 'mount' | 'engine' | 'update' | 'automation' | 'system' | 'workflow';
 
+export type AlertStage = 'started' | 'succeeded' | 'failed' | 'stopped' | 'notice';
+
 export interface AlertRule {
   id: string;
   name: string;
   enabled: boolean;
   event_filter: AlertEventKind[];
+  stage_filter: AlertStage[];
   severity_min: AlertSeverity;
   remote_filter: string[];
   backend_filter: string[];
@@ -148,7 +151,9 @@ export interface AlertRecord {
   profile?: string;
   backend?: string;
   operation?: string;
-  origin?: Origin;
+  origin: Origin;
+  /** The workflow the alert is about. */
+  workflow?: { id: string; name: string };
   timestamp: string;
   action_results: ActionResult[];
   acknowledged: boolean;
@@ -171,8 +176,6 @@ export interface AlertHistoryFilter {
   severity?: AlertSeverity;
   event_kind?: AlertEventKind;
   remote?: string;
-  profile?: string;
-  backend?: string;
   acknowledged?: boolean;
   rule_id?: string;
   origins?: Origin[];

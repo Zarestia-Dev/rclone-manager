@@ -306,7 +306,8 @@
     "rules": "规则",
     "actions": "操作",
     "defaultActionName": "系统通知",
-    "defaultRuleName": "默认规则",
+    "defaultRuleName": "问题与更新",
+    "finishedRuleName": "已完成的任务",
     "unacknowledged": "未确认",
     "acknowledgeAll": "全部确认",
     "clearHistory": "清除历史记录",
@@ -355,6 +356,8 @@
       "cooldown": "冷却时间（秒）",
       "eventFilter": "事件类型过滤",
       "eventFilterHint": "留空以匹配所有事件类型。",
+      "stageFilter": "阶段过滤",
+      "stageFilterHint": "留空以匹配所有阶段。提示是您可能需要处理的事项，例如有可用的更新。",
       "remoteFilter": "远程过滤",
       "remoteFilterHint": "留空以匹配所有远程。",
       "originFilterHint": "留空以匹配任何来源。",
@@ -382,6 +385,13 @@
       "automation": "自动化",
       "system": "系统事件",
       "workflow": "可视化工作流"
+    },
+    "stages": {
+      "started": "已启动",
+      "succeeded": "成功",
+      "failed": "失败",
+      "stopped": "已停止",
+      "notice": "提示"
     },
     "action": {
       "basicInfo": "基本信息",
@@ -502,7 +512,7 @@
       },
       "notifications": {
         "label": "启用通知",
-        "description": "显示应用程序事件（挂载、同步、更新等）的桌面通知。"
+        "description": "显示系统通知。在“警报与通知 › 规则”中设置哪些事件会显示通知；在您使用应用时，仅显示失败通知。"
       },
       "restrict": {
         "label": "限制敏感值",
@@ -3908,7 +3918,8 @@
       "completedViaStop": "工作流“{{name}}”通过停止节点完成",
       "stoppedByUser": "工作流执行已被用户停止",
       "finishedWithFailures": "工作流“{{name}}”已结束，有 {{count}} 个步骤失败",
-      "stepsFailed": "{{count}} 个步骤失败",
+      "failedStep": "步骤 '{{step}}'：{{error}}",
+      "stepsFailed": "步骤 '{{step}}'：{{error}}（失败步骤：{{count}}）",
       "executionCancelled": "工作流执行已取消",
       "summaryCheckDifferences": "检查发现 {{total}} 处差异：{{differ}} 个不同，{{dst}} 个在目标中缺失，{{src}} 个在源中缺失。",
       "summaryCheckErrors": "检查完成，有 {{count}} 个错误。",
@@ -4337,6 +4348,7 @@
       "automationStopped": "{{type}} 自动化已停止",
       "allJobsStopped": "所有任务已停止",
       "automationUnavailable": "自动化不可用",
+      "testAlert": "测试警报",
       "allServesStopped": "所有服务器已停止",
       "allUnmounted": "所有远程连接已断开",
       "updateFound": "发现新版本",
@@ -4377,6 +4389,7 @@
       "serveStopped": "已停止 {{backend}} 上 {{remote}} 的服务。",
       "allJobsStopped": "已成功终止所有活动任务。",
       "automationUnavailable": "无法启动计划任务和文件监视：{{error}}",
+      "testAlert": "这是来自 RClone Manager 的测试警报。",
       "allServesStopped": "已成功关闭所有活动服务器。",
       "allUnmounted": "已成功断开所有远程挂载。",
       "automationStarted": "{{type}} 自动化 '{{automation}}' 正在 {{backend}} 上运行。",

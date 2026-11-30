@@ -113,34 +113,6 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
               <mat-icon svgIcon="circle-xmark"></mat-icon>
             </button>
           }
-          @if (alerts.filter().profile) {
-            <button
-              type="button"
-              appPill
-              tone="primary"
-              (click)="clearFilter('profile')"
-              [attr.title]="alerts.filter().profile"
-              [attr.aria-label]="alerts.filter().profile"
-            >
-              <mat-icon svgIcon="user"></mat-icon>
-              {{ alerts.filter().profile }}
-              <mat-icon svgIcon="circle-xmark"></mat-icon>
-            </button>
-          }
-          @if (alerts.filter().backend) {
-            <button
-              type="button"
-              appPill
-              tone="dim"
-              (click)="clearFilter('backend')"
-              [attr.title]="alerts.filter().backend"
-              [attr.aria-label]="alerts.filter().backend"
-            >
-              <mat-icon svgIcon="database"></mat-icon>
-              {{ alerts.filter().backend }}
-              <mat-icon svgIcon="circle-xmark"></mat-icon>
-            </button>
-          }
           <button
             type="button"
             matButton="text"
@@ -235,6 +207,12 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
                   <div class="meta-item" [attr.title]="alert.backend">
                     <mat-icon svgIcon="database"></mat-icon>
                     <span>{{ alert.backend }}</span>
+                  </div>
+                }
+                @if (alert.workflow; as workflow) {
+                  <div class="meta-item" [attr.title]="workflow.name">
+                    <mat-icon svgIcon="workflow"></mat-icon>
+                    <span>{{ workflow.name }}</span>
                   </div>
                 }
               </td>
@@ -558,7 +536,7 @@ export class AlertHistoryComponent {
 
   readonly hasActiveFilters = computed(() => {
     const f = this.alerts.filter();
-    return !!(f.remote || f.profile || f.backend);
+    return !!f.remote;
   });
 
   getFilterStyle(severity: AlertSeverity | undefined): Record<string, string> {

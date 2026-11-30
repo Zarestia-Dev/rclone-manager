@@ -20,6 +20,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
 import org.json.JSONArray
 import java.io.File
 import java.io.FileOutputStream
@@ -48,6 +49,10 @@ class MainActivity : TauriActivity() {
     var lastActivityId: Int = 0
     @Volatile
     private var current: WeakReference<MainActivity>? = null
+
+    /** Whether the user is looking at the app: its activity is in front, with the screen on. */
+    fun isInForeground(): Boolean =
+      current?.get()?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true
 
     // Kept outside the activity: the page holds on to the bridge object it loaded with, which
     // keep-alive may have replaced with a newer activity since.

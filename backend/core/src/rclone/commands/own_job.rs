@@ -16,7 +16,7 @@ use tokio_util::sync::CancellationToken;
 use crate::context::AppHandle;
 use crate::rclone::backend::BackendManager;
 use crate::rclone::commands::job::JobMetadata;
-use crate::utils::app::notification::notify;
+use crate::utils::app::notification::{Run, notify};
 use crate::utils::io::staged_file::{CopyError, copy_in_chunks};
 use crate::utils::types::jobs::{JobCache, JobStatus, OwnJobCancellation};
 
@@ -148,7 +148,10 @@ impl OwnJob {
             .await;
         cache.prune_finished(Some(app)).await;
         if !transient {
-            notify(app, metadata.started_event(backend_name.to_string()));
+            notify(
+                app,
+                metadata.notification(backend_name.to_string(), Run::Started, false),
+            );
         }
         Self {
             app: app.clone(),
@@ -325,10 +328,16 @@ impl OwnJob {
 
     async fn settle(&self, error: Option<String>) -> Result<(), String> {
         let stopped = crate::localized_error!("backendErrors.job.stopped");
-        let backend = || self.backend_name.clone();
+        let announce = |run| {
+            notify(
+                &self.app,
+                self.metadata
+                    .notification(self.backend_name.clone(), run, false),
+            )
+        };
         if self.token.is_cancelled() {
             self.cache.stop_job(self.id).await?;
-            notify(&self.app, self.metadata.stopped_event(backend()));
+            announce(Run::Stopped);
             return Err(stopped);
         }
         let status = self
@@ -336,13 +345,13 @@ impl OwnJob {
             .complete_job(self.id, error.is_none(), error.clone())
             .await?;
         if status == JobStatus::Stopped {
-            notify(&self.app, self.metadata.stopped_event(backend()));
+            announce(Run::Stopped);
             return Err(stopped);
         }
         match &error {
-            Some(message) => notify(&self.app, self.metadata.failed_event(backend(), message)),
+            Some(message) => announce(Run::Failed(message.clone())),
             None if self.transient => self.cache.delete_job(self.id, Some(&self.app)).await?,
-            None => notify(&self.app, self.metadata.completed_event(backend())),
+            None => announce(Run::Completed),
         }
         error.map_or(Ok(()), Err)
     }

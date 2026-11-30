@@ -90,7 +90,8 @@ export class AlertService extends TauriBaseService {
             a.title.toLowerCase().includes(s) ||
             a.body.toLowerCase().includes(s) ||
             a.remote?.toLowerCase().includes(s) ||
-            a.profile?.toLowerCase().includes(s)
+            a.profile?.toLowerCase().includes(s) ||
+            a.workflow?.name.toLowerCase().includes(s)
         )
       : this._history();
   });
@@ -193,6 +194,13 @@ export class AlertService extends TauriBaseService {
           };
         });
       });
+
+    // The backend loads the rules after the interface has asked for them when the vault was
+    // locked at start, and says so with this event.
+    this.eventListeners
+      .listenToAlertsCacheChanged()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.loadInitialData());
 
     this.eventListeners
       .listenToSystemSettingsChanged()

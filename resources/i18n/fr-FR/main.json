@@ -313,7 +313,8 @@
     "rules": "Règles",
     "actions": "Actions",
     "defaultActionName": "Notification OS",
-    "defaultRuleName": "Règle par Défaut",
+    "defaultRuleName": "Problèmes et mises à jour",
+    "finishedRuleName": "Tâches terminées",
     "unacknowledged": "Non acquittée",
     "acknowledgeAll": "Tout accepter",
     "clearHistory": "Effacez l'historique",
@@ -362,6 +363,8 @@
       "cooldown": "Temporisation (secondes)",
       "eventFilter": "Filtres de type événement",
       "eventFilterHint": "Laisser vide pour correspondre à tous les types d'événements.",
+      "stageFilter": "Filtre d'étape",
+      "stageFilterHint": "Laisser vide pour correspondre à toutes les étapes. Un avis est une information sur laquelle vous voudrez peut-être agir, comme une mise à jour disponible.",
       "remoteFilter": "Filtre du dépôt distant",
       "remoteFilterHint": "Laisser vide pour correspondre à tous les dépôts distants.",
       "originFilterHint": "Laisser vide pour correspondre à toute source d'origine.",
@@ -389,6 +392,13 @@
       "automation": "Automatisations",
       "system": "Évènements systèmes",
       "workflow": "Flux de travail visuels"
+    },
+    "stages": {
+      "started": "Démarré",
+      "succeeded": "Réussi",
+      "failed": "Échoué",
+      "stopped": "Arrêté",
+      "notice": "Avis"
     },
     "action": {
       "basicInfo": "Information de base",
@@ -509,7 +519,7 @@
       },
       "notifications": {
         "label": "Activer les notifications",
-        "description": "Afficher les notifications de bureau pour les événements de l'application (montages, synchronisations, mises à jour, etc.)."
+        "description": "Afficher des notifications système. Choisissez les événements concernés dans Alertes et notifications › Règles ; pendant que vous utilisez l'application, seuls les échecs sont signalés."
       },
       "restrict": {
         "label": "Restreindre valeurs",
@@ -3981,7 +3991,8 @@
       "completedViaStop": "Flux de travail « {{name}} » terminé via le nœud d'arrêt",
       "stoppedByUser": "L'exécution du flux de travail a été arrêtée par l'utilisateur",
       "finishedWithFailures": "Le flux de travail « {{name}} » s'est terminé avec des étapes en échec : {{count}}",
-      "stepsFailed": "Étapes en échec : {{count}}",
+      "failedStep": "Étape '{{step}}' : {{error}}",
+      "stepsFailed": "Étape '{{step}}' : {{error}} (étapes en échec : {{count}})",
       "executionCancelled": "Exécution du flux de travail annulée",
       "summaryCheckDifferences": "La vérification a trouvé des différences : {{total}} ({{differ}} différents, {{dst}} absents de la destination, {{src}} absents de la source).",
       "summaryCheckErrors": "La vérification s'est terminée avec des erreurs : {{count}}.",
@@ -4411,6 +4422,7 @@
       "automationStopped": "{{type}} Automatisation arrêtée",
       "allJobsStopped": "Touts les jobs sont arrêtées",
       "automationUnavailable": "Automatisation indisponible",
+      "testAlert": "Alerte de test",
       "allServesStopped": "Tous les serveurs sont arrêtés",
       "allUnmounted": "Tous les dépôts distants déconnectés",
       "updateFound": "Nouvelle version disponible",
@@ -4451,6 +4463,7 @@
       "serveStopped": "Arrêt du serveur pour {{remote}} sur {{backend}}.",
       "allJobsStopped": "Tous les jobs actifs ont été supprimés avec succès.",
       "automationUnavailable": "Les planifications et les observateurs de fichiers n'ont pas pu démarrer : {{error}}",
+      "testAlert": "Ceci est une alerte de test envoyée par RClone Manager.",
       "allServesStopped": "Tous les serveurs actifs ont été fermés avec succès.",
       "allUnmounted": "Touts les montages des dépôts distants ont bien été déconnectés.",
       "automationStarted": "L'automatisation {{type}} '{{automation}}' fonctionne sur {{backend}}.",

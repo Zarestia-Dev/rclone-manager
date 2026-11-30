@@ -10,7 +10,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { AlertRule, AlertEventKind, AlertSeverity, Origin } from '@app/types';
+import { AlertRule, AlertEventKind, AlertSeverity, AlertStage, Origin } from '@app/types';
 import { AlertService } from 'src/app/services/alerts/alert.service';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
@@ -83,6 +83,8 @@ export class AlertRuleEditorComponent {
     'workflow',
   ];
 
+  readonly stages: AlertStage[] = ['started', 'succeeded', 'failed', 'stopped', 'notice'];
+
   readonly origins: Origin[] = [
     'dashboard',
     'automation',
@@ -101,6 +103,7 @@ export class AlertRuleEditorComponent {
     severity_min: ['warning' as AlertSeverity, Validators.required],
     cooldown_secs: [0],
     event_filter: [[] as AlertEventKind[]],
+    stage_filter: [[] as AlertStage[]],
     remote_filter: [[] as string[]],
     backend_filter: [[] as string[]],
     profile_filter: [[] as string[]],
