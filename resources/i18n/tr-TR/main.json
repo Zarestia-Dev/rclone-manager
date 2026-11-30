@@ -2572,6 +2572,7 @@
       "active": "Aktif",
       "connecting": "Bağlanıyor...",
       "local": "Yerel",
+      "inProcess": "Yerleşik rclone",
       "name": "Ad",
       "enableAuth": "Kimlik Doğrulamasını Özelleştir",
       "selectConfigFile": "Yapılandırma Dosyası Seç",
@@ -4188,8 +4189,10 @@
       "notFound": "'{{name}}' arka ucu bulunamadı",
       "cannotConnect": "'{{name}}' ile bağlantı kurulamadı: {{error}}",
       "connectionFailed": "Bağlantı başarısız: {{error}}",
-      "listFailedReverted": "Bağlanıldı ancak arka uç öğeleri listelenemedi: {{error}}. Local'e geri dönüldü.",
-      "tooSlowReverted": "Arka uç bağlantıyı kabul etti ancak öğelerini listelemek için çok yavaştı. Local'e geri dönüldü."
+      "listFailedReverted": "Bağlanıldı ancak arka uç öğeleri listelenemedi: {{error}}. “{{name}}” arka ucuna geri dönüldü.",
+      "tooSlowReverted": "Arka uç bağlantıyı kabul etti ancak öğelerini listelemek için çok yavaştı. “{{name}}” arka ucuna geri dönüldü.",
+      "tooSlow": "Öğelerini listelemek için çok yavaş",
+      "unexpectedAnswer": "Sunucudan beklenmeyen yanıt: {{error}}"
     },
     "job": {
       "notFound": "İş bilgisi bulunamadı",
