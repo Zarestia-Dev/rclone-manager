@@ -313,7 +313,8 @@
     "rules": "Kurallar",
     "actions": "Eylemler",
     "defaultActionName": "Sistem Bildirimi",
-    "defaultRuleName": "Varsayılan Kural",
+    "defaultRuleName": "Sorunlar ve Güncellemeler",
+    "finishedRuleName": "Tamamlanan İşler",
     "unacknowledged": "Onaylanmamış",
     "acknowledgeAll": "Tümünü Onayla",
     "clearHistory": "Geçmişi Temizle",
@@ -362,6 +363,8 @@
       "cooldown": "Bekleme Süresi (Saniye)",
       "eventFilter": "Olay Tipi Filtresi",
       "eventFilterHint": "Tüm olay türlerini eşleştirmek için boş bırakın.",
+      "stageFilter": "Aşama Filtresi",
+      "stageFilterHint": "Tüm aşamaları eşleştirmek için boş bırakın. Duyuru, kullanılabilir bir güncelleme gibi işlem yapmak isteyebileceğiniz bir durumdur.",
       "remoteFilter": "Uzak Sunucu Filtresi",
       "remoteFilterHint": "Tüm uzak sunucuları eşleştirmek için boş bırakın.",
       "originFilterHint": "Herhangi bir kaynak kaynağını eşleştirmek için boş bırakın.",
@@ -389,6 +392,13 @@
       "automation": "Otomasyonlar",
       "system": "Sistem Olayları",
       "workflow": "Görsel İş Akışları"
+    },
+    "stages": {
+      "started": "Başlatıldı",
+      "succeeded": "Başarılı",
+      "failed": "Başarısız",
+      "stopped": "Durduruldu",
+      "notice": "Duyuru"
     },
     "action": {
       "basicInfo": "Temel Bilgiler",
@@ -511,7 +521,7 @@
       },
       "notifications": {
         "label": "Bildirimleri Etkinleştir",
-        "description": "Uygulama olayları için masaüstü bildirimlerini gösterir (bağlama, senkronizasyon, güncellemeler vb.)."
+        "description": "Sistem bildirimlerini gösterir. Hangi olayların bildirim göstereceği Uyarılar ve Bildirimler › Kurallar bölümünde belirlenir; uygulamayı kullanırken yalnızca hatalar bildirilir."
       },
       "restrict": {
         "label": "Değerleri Kısıtla",
@@ -4022,7 +4032,8 @@
       "completedViaStop": "'{{name}}' iş akışı durdurma düğümüyle tamamlandı",
       "stoppedByUser": "İş akışı yürütmesi kullanıcı tarafından durduruldu",
       "finishedWithFailures": "'{{name}}' iş akışı {{count}} başarısız adımla bitti",
-      "stepsFailed": "{{count}} adım başarısız oldu",
+      "failedStep": "'{{step}}' adımı: {{error}}",
+      "stepsFailed": "'{{step}}' adımı: {{error}} (başarısız adım: {{count}})",
       "executionCancelled": "İş akışı yürütmesi iptal edildi",
       "summaryCheckDifferences": "Denetim {{total}} fark buldu: {{differ}} farklı, {{dst}} hedefte eksik, {{src}} kaynakta eksik.",
       "summaryCheckErrors": "Denetim {{count}} hatayla tamamlandı.",
@@ -4452,6 +4463,7 @@
       "automationStopped": "{{type}} Otomasyonu Durduruldu",
       "allJobsStopped": "Tüm İşler Durduruldu",
       "automationUnavailable": "Otomasyon kullanılamıyor",
+      "testAlert": "Test Uyarısı",
       "allServesStopped": "Tüm Sunucular Durduruldu",
       "allUnmounted": "Tüm Bağlantılar Kesildi",
       "updateFound": "Yeni Sürüm Mevcut",
@@ -4496,6 +4508,7 @@
       "serveStopped": "{{backend}} üzerindeki {{remote}} için sunucu durduruldu.",
       "allJobsStopped": "Tüm aktif işler başarıyla sonlandırıldı.",
       "automationUnavailable": "Zamanlamalar ve dosya izleyicileri başlatılamadı: {{error}}",
+      "testAlert": "Bu, RClone Manager'dan gönderilen bir test uyarısıdır.",
       "allServesStopped": "Tüm aktif sunucular başarıyla kapatıldı.",
       "allUnmounted": "Tüm uzak bağlantılar başarıyla ayrıldı.",
       "automationStarted": "{{type}} otomasyonu '{{automation}}' {{backend}} üzerinde yürütülüyor.",
