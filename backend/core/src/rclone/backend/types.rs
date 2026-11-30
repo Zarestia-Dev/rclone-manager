@@ -254,13 +254,11 @@ impl Backend {
             call(config::PATHS, Some(serde_json::json!({}))),
         );
 
-        let version = match version {
-            Ok(json) => {
-                serde_json::from_value::<crate::utils::types::rclone::RcloneCoreVersion>(json)
-                    .map_err(|e| format!("Failed to parse version: {e}"))
-            }
-            Err(e) => Err(format!("Failed to fetch version: {e}")),
-        };
+        let version = version.and_then(|json| {
+            serde_json::from_value::<crate::utils::types::rclone::RcloneCoreVersion>(json).map_err(
+                |e| crate::localized_error!("backendErrors.backend.unexpectedAnswer", "error" => e),
+            )
+        });
         let version = match version {
             Ok(version) => version,
             Err(e) => {
@@ -401,10 +399,9 @@ impl Backend {
             .await
             .map_err(|e| e.to_string())?;
 
-        response
-            .json()
-            .await
-            .map_err(|e| format!("Failed to parse response: {e}"))
+        response.json().await.map_err(
+            |e| crate::localized_error!("backendErrors.backend.unexpectedAnswer", "error" => e),
+        )
     }
 
     /// Build a payload for the `core/command` RC endpoint.
@@ -461,6 +458,8 @@ impl Backend {
 pub struct BackendInfo {
     pub name: String,
     pub is_local: bool,
+    /// Runs inside the app through librclone: it has no address, API login or config path.
+    pub is_in_process: bool,
     pub is_auth_generated: bool,
     pub host: String,
     pub port: u16,
@@ -488,6 +487,7 @@ impl BackendInfo {
         Self {
             name: backend.name.clone(),
             is_local: backend.is_local,
+            is_in_process: backend.is_librclone_local(),
             is_auth_generated: backend.is_auth_generated,
             host: backend.host.clone(),
             port: backend.port,
@@ -653,6 +653,16 @@ mod tests {
         assert!(!backend.is_local);
         assert_eq!(backend.host, "192.168.1.100");
         assert_eq!(backend.port, 51900);
+    }
+
+    #[test]
+    fn only_local_runs_in_process_and_only_with_librclone() {
+        let local = BackendInfo::from_backend(&Backend::new_local("Local"), true);
+        let remote =
+            BackendInfo::from_backend(&Backend::new_remote("NAS", "10.0.0.1", 51900), false);
+
+        assert_eq!(local.is_in_process, cfg!(feature = "librclone"));
+        assert!(!remote.is_in_process);
     }
 
     #[test]

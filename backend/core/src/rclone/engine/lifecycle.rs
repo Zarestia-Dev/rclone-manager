@@ -170,6 +170,24 @@ pub async fn start_engine_if_not_running(app: &AppHandle) {
     }
 }
 
+/// After a switch to the Local backend. The engine state described the remote, so Local is
+/// checked again (and started when it is not running), or restarted when a restart waited
+/// for it while the remote was selected.
+pub async fn select_local_engine(app: &AppHandle) {
+    let state = app.state::<EngineState>();
+    let mut engine = state.lock().await;
+    #[cfg(not(feature = "librclone"))]
+    if std::mem::take(&mut engine.local_restart_pending) {
+        drop(engine);
+        restart_and_report(app, "local_selected").await;
+        return;
+    }
+    if engine.is_running() {
+        engine.mark_stopped();
+    }
+    engine.init(app).await;
+}
+
 pub async fn mark_engine_dead(app: &AppHandle) {
     let state = app.state::<EngineState>();
     let mut engine = state.lock().await;
@@ -491,13 +509,23 @@ pub fn restart_for_config_change(app: &AppHandle, change_type: &str) {
 }
 
 /// Restarts the engine and returns once it has started again.
-#[cfg(not(feature = "librclone"))]
 pub async fn restart_for_config_change_and_wait(app: &AppHandle, change_type: &str) {
     info!("Restarting engine due to {change_type} change");
     restart_and_report(app, change_type).await;
 }
 
 async fn restart_and_report(app: &AppHandle, change_type: &str) {
+    // The engine changes are the Local engine's. While a remote is selected, the Local engine
+    // keeps its mounts and jobs and restarts once it is selected again.
+    #[cfg(not(feature = "librclone"))]
+    if !app.state::<BackendManager>().is_active_local().await {
+        info!("Local engine restarts when it is selected again ({change_type} change)");
+        app.state::<EngineState>()
+            .lock()
+            .await
+            .local_restart_pending = true;
+        return;
+    }
     match restart_engine(app, change_type).await {
         Ok(()) => {
             info!("Engine restarted for {change_type} change");
@@ -588,5 +616,59 @@ mod tests {
 
         assert!(std::net::TcpStream::connect(listener.local_addr().unwrap()).is_ok());
         assert_eq!(engine.phase, EnginePhase::Stopped);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_restart_while_a_remote_is_selected_leaves_the_local_engine_running() {
+        use crate::rclone::backend::{CopySources, types::Backend};
+
+        let directory = tempfile::tempdir().unwrap();
+        let mut builder = rcman::SettingsManager::builder("restart-test", "1.0.0")
+            .with_config_dir(directory.path())
+            .with_schema::<crate::services::settings::schema::AppSettings>();
+        for name in crate::utils::constants::ENGINE_SUB_SETTINGS {
+            builder = builder
+                .with_sub_settings(rcman::SubSettingsConfig::singlefile(name).with_profiles());
+        }
+        let settings: crate::services::settings::AppSettingsManager = builder.build().unwrap();
+        let manager = BackendManager::new();
+        manager
+            .add(
+                &settings,
+                Backend::new_remote("NAS", "10.0.0.2", 5572),
+                CopySources::default(),
+            )
+            .await
+            .unwrap();
+        manager.switch_to(&settings, "NAS").await.unwrap();
+        let app = AppHandle::default();
+        app.manage(manager);
+        // Stands in for the Local rcd this app spawned.
+        let local = tokio::process::Command::new("sleep")
+            .arg("30")
+            .kill_on_drop(true)
+            .spawn()
+            .unwrap();
+        app.manage(EngineState::new(RcApiEngine {
+            process: Some(local),
+            process_backend: Some(LOCAL_BACKEND_NAME.to_string()),
+            ..Default::default()
+        }));
+
+        restart_and_report(&app, "test").await;
+
+        let state = app.state::<EngineState>();
+        let mut engine = state.lock().await;
+        assert!(engine.local_restart_pending);
+        assert!(
+            engine
+                .process
+                .as_mut()
+                .unwrap()
+                .try_wait()
+                .unwrap()
+                .is_none()
+        );
     }
 }

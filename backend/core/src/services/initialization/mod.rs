@@ -16,7 +16,7 @@ use crate::utils::app::notification::{NotificationEvent, SystemStage, notify};
 use crate::utils::constants::LOCAL_BACKEND_NAME;
 use crate::utils::types::events::{ALERTS_CACHE_CHANGED, APP_EVENT, SYSTEM_SETTINGS_CHANGED};
 use crate::utils::types::state::RcloneState;
-use log::{debug, error, info};
+use log::{debug, error, info, warn};
 use serde_json::json;
 
 /// Handles async startup tasks using a phased approach
@@ -312,28 +312,32 @@ async fn start_automation_runtime(app_handle: &AppHandle) -> Vec<String> {
 const BACKEND_CONNECTIVITY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 
 async fn check_active_backend_connectivity(app_handle: &crate::context::AppHandle) {
-    let backend_manager = app_handle.state::<BackendManager>();
+    let backend = app_handle.state::<BackendManager>().get_active().await;
 
-    let active_name = backend_manager.get_active_name().await;
-
-    if crate::rclone::backend::types::Backend::is_local_name(&active_name) {
+    if backend.is_local {
         // The engine's post-start setup records the Local status. Marking it
         // connected here would also hide an engine that failed to start.
         info!("Skipping Local backend connectivity check (verified during engine startup)");
     } else {
+        let name = backend.name;
         info!(
-            "Active backend '{active_name}' is remote — spawning connectivity probe in background so UI can load immediately"
+            "Active backend '{name}' is remote — spawning connectivity probe in background so UI can load immediately"
         );
         let app_clone = app_handle.clone();
         crate::utils::spawn(async move {
             let backend_manager = app_clone.state::<BackendManager>();
             let transport = app_clone.state::<RcloneState>().transport.clone();
-            crate::rclone::backend::connectivity::ensure_connectivity(
+            match crate::rclone::backend::connectivity::probe_backend(
                 &backend_manager,
+                &name,
                 &*transport,
                 BACKEND_CONNECTIVITY_TIMEOUT,
             )
-            .await;
+            .await
+            {
+                Ok(()) => info!("Active backend '{name}' is reachable"),
+                Err(e) => warn!("Active backend '{name}' unreachable: {e}. Marked offline."),
+            }
         });
     }
 }

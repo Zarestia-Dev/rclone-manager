@@ -7,8 +7,6 @@ import { EventListenersService } from './event-listeners.service';
 
 import { BackendInfo, TestConnectionResult, AddBackendArgs, RuntimeStatus } from '@app/types';
 
-const LOCAL_BACKEND_NAME = 'Local';
-
 interface BackendFormValues {
   name: string;
   host: string;
@@ -32,7 +30,18 @@ export class BackendService extends TauriBaseService {
       const backends = (await this.invokeCommand<BackendInfo[]>('list_backends')) || [];
       const active = backends.find(b => b.isActive);
       if (active) this.activeBackend.set(active.name);
-      return backends;
+      // Statuses are shown as they are stored, like the ones `testConnection` writes.
+      return backends.map(b =>
+        b.status?.type === 'error'
+          ? {
+              ...b,
+              status: {
+                type: 'error' as const,
+                message: this.backendTranslation.translateBackendMessage(b.status.message),
+              },
+            }
+          : b
+      );
     },
   });
 
@@ -61,20 +70,14 @@ export class BackendService extends TauriBaseService {
       });
   }
 
-  readonly activeConfigPath = computed(() => {
-    const active = this.backends().find(b => b.name === this.activeBackend());
-    return active?.runtimeConfigPath ?? null;
-  });
-
-  readonly isLocalBackend = computed(() => {
-    const active = this.backends().find(b => b.name === this.activeBackend());
-    return active?.isLocal ?? true;
-  });
-
-  readonly isWindows = computed(() => {
-    const active = this.backends().find(b => b.name === this.activeBackend());
-    return active?.os?.toLowerCase().includes('windows') ?? false;
-  });
+  private readonly active = computed(() =>
+    this.backends().find(b => b.name === this.activeBackend())
+  );
+  readonly activeConfigPath = computed(() => this.active()?.runtimeConfigPath ?? null);
+  readonly isLocalBackend = computed(() => this.active()?.isLocal ?? true);
+  readonly isWindows = computed(
+    () => this.active()?.os?.toLowerCase().includes('windows') ?? false
+  );
 
   async loadBackends(): Promise<void> {
     this.backendData.reload();
@@ -131,7 +134,9 @@ export class BackendService extends TauriBaseService {
   ): Promise<void> {
     await this.invokeCommand(command, { params: config });
     await this.loadBackends();
-    if (!config.isLocal) void this.testConnection(config.name);
+    if (!this.backends().find(b => b.name === config.name)?.isLocal) {
+      void this.testConnection(config.name);
+    }
   }
 
   async removeBackend(name: string): Promise<void> {
@@ -153,16 +158,14 @@ export class BackendService extends TauriBaseService {
   private async updateLocalBackend(
     change: (local: BackendInfo) => Partial<AddBackendArgs>
   ): Promise<void> {
-    const find = (): BackendInfo | undefined =>
-      this.backends().find(b => b.name === LOCAL_BACKEND_NAME);
+    const find = (): BackendInfo | undefined => this.backends().find(b => b.isLocal);
     if (!find()) await this.loadBackends();
     const local = find();
     if (!local) return;
     await this.updateBackend({
-      name: LOCAL_BACKEND_NAME,
+      name: local.name,
       host: local.host,
       port: local.port,
-      isLocal: true,
       ...change(local),
     });
   }
@@ -220,15 +223,14 @@ export class BackendService extends TauriBaseService {
     status: RuntimeStatus,
     info?: { version?: string; os?: string; configPath?: string }
   ): void {
-    const activeBackend = this.activeBackend();
-    if (!activeBackend || activeBackend === LOCAL_BACKEND_NAME) return;
+    const current = this.active();
+    if (!current || current.isLocal) return;
 
-    const current = this.backends().find(b => b.name === activeBackend);
-    this.patchBackend(activeBackend, {
+    this.patchBackend(current.name, {
       status,
-      version: info?.version ?? current?.version,
-      os: info?.os ?? current?.os,
-      runtimeConfigPath: info?.configPath ?? current?.runtimeConfigPath,
+      version: info?.version ?? current.version,
+      os: info?.os ?? current.os,
+      runtimeConfigPath: info?.configPath ?? current.runtimeConfigPath,
     });
   }
 
@@ -236,16 +238,11 @@ export class BackendService extends TauriBaseService {
    * `editingName` marks an update: an empty password then means "keep the stored one",
    * and the backend's name cannot change.
    */
-  mapFormToConfig(
-    formValue: BackendFormValues,
-    isLocal: boolean,
-    editingName?: string
-  ): AddBackendArgs {
+  mapFormToConfig(formValue: BackendFormValues, editingName?: string): AddBackendArgs {
     return {
       name: editingName ?? formValue.name,
       host: formValue.host,
       port: Number(formValue.port),
-      isLocal,
       username: formValue.has_auth ? formValue.username || undefined : '',
       password: formValue.has_auth ? formValue.password || undefined : '',
       configPassword: formValue.config_password || undefined,

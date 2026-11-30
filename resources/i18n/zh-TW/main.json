@@ -2546,6 +2546,7 @@
       "active": "已啟用",
       "connecting": "連線中...",
       "local": "本機",
+      "inProcess": "內建 rclone",
       "name": "名稱",
       "enableAuth": "自定義身分驗證",
       "selectConfigFile": "選擇設定檔案",
@@ -4115,8 +4116,10 @@
       "notFound": "未找到後端 '{{name}}'",
       "cannotConnect": "無法連線到「{{name}}」：{{error}}",
       "connectionFailed": "連線失敗：{{error}}",
-      "listFailedReverted": "已連線，但列出後端項目失敗：{{error}}。已切換回 Local。",
-      "tooSlowReverted": "後端已接受連線，但列出其項目時過慢。已切換回 Local。"
+      "listFailedReverted": "已連線，但列出後端項目失敗：{{error}}。已切換回「{{name}}」。",
+      "tooSlowReverted": "後端已接受連線，但列出其項目時過慢。已切換回「{{name}}」。",
+      "tooSlow": "列出項目時過慢",
+      "unexpectedAnswer": "伺服器傳回了非預期的回應：{{error}}"
     },
     "job": {
       "notFound": "未找到任務資訊",

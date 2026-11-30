@@ -2505,6 +2505,7 @@
       "active": "実行中",
       "connecting": "接続中...",
       "local": "ローカル",
+      "inProcess": "内蔵 rclone",
       "name": "名前",
       "enableAuth": "認証のカスタマイズ",
       "selectConfigFile": "設定ファイルを選択",
@@ -4074,8 +4075,10 @@
       "notFound": "バックエンド 「{{name}}」 が見つかりません",
       "cannotConnect": "'{{name}}' に接続できません: {{error}}",
       "connectionFailed": "接続に失敗しました: {{error}}",
-      "listFailedReverted": "接続しましたが、バックエンドの項目の一覧取得に失敗しました: {{error}}。Local に戻しました。",
-      "tooSlowReverted": "バックエンドは接続を受け付けましたが、項目の一覧取得が遅すぎました。Local に戻しました。"
+      "listFailedReverted": "接続しましたが、バックエンドの項目の一覧取得に失敗しました: {{error}}。「{{name}}」に戻しました。",
+      "tooSlowReverted": "バックエンドは接続を受け付けましたが、項目の一覧取得が遅すぎました。「{{name}}」に戻しました。",
+      "tooSlow": "項目の一覧取得が遅すぎます",
+      "unexpectedAnswer": "サーバーから予期しない応答がありました: {{error}}"
     },
     "job": {
       "notFound": "ジョブが見つかりません",

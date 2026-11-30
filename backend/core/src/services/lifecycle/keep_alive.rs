@@ -4,7 +4,6 @@
 use crate::context::AppHandle;
 use crate::rclone::backend::{BackendManager, saf_bridge};
 use crate::services::settings::AppSettingsManager;
-use crate::utils::constants::LOCAL_BACKEND_NAME;
 use crate::utils::i18n::{localized_operation_counts, localized_progress};
 use crate::utils::types::state::RcloneState;
 use std::sync::{Arc, OnceLock};
@@ -84,28 +83,12 @@ async fn sync(app: &AppHandle) {
         return;
     };
 
-    let manager = app.state::<BackendManager>();
-    let mut progress = manager
-        .job_cache_for(LOCAL_BACKEND_NAME)
-        .running_progress()
-        .await;
     // An upload to an rclone on another computer, or a download from it, streams through this
     // device, so it keeps the device awake and shows its progress like a job of the local engine.
-    for backend in manager.list_all().await {
-        if backend.name != LOCAL_BACKEND_NAME {
-            progress.add(
-                manager
-                    .job_cache_for(&backend.name)
-                    .own_job_progress()
-                    .await,
-            );
-        }
-    }
-    let remotes = manager.remote_cache_for(LOCAL_BACKEND_NAME);
-    let (mounts, serves) = tokio::join!(remotes.get_mounted_remotes(), remotes.get_serves());
+    let (progress, mounts, serves) = app.state::<BackendManager>().device_work().await;
 
     // Empty when nothing runs, so the service shows its own idle text.
-    let text = localized_operation_counts(mounts.len(), progress.jobs, serves.len()).join(" • ");
+    let text = localized_operation_counts(mounts, progress.jobs, serves).join(" • ");
     let progress_text = if progress.jobs > 0 {
         localized_progress(&progress)
     } else {
@@ -115,8 +98,8 @@ async fn sync(app: &AppHandle) {
     saf_bridge::sync_keep_alive(
         keep_alive,
         progress.jobs,
-        mounts.len(),
-        serves.len(),
+        mounts,
+        serves,
         &text,
         &progress_text,
         progress.percent().map_or(-1, i32::from),

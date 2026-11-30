@@ -6,7 +6,7 @@ use crate::utils::constants::SUB_BACKEND;
 use log::{debug, info};
 use serde_json::{Map, Value, json};
 
-use crate::rclone::engine::lifecycle::restart_for_config_change;
+use crate::rclone::engine::lifecycle::restart_for_config_change_and_wait;
 
 /// Every saved option block, keyed by block name.
 pub async fn load_backend_options(app: &AppHandle) -> Result<Value, String> {
@@ -70,9 +70,8 @@ pub async fn reset_rclone_backend_options(app: AppHandle) -> Result<(), String> 
 
     info!("RClone backend options file cleared");
 
-    restart_for_config_change(&app, "backend_options_reset");
-
-    info!("RClone engine restart initiated");
+    // Waits, so the options read next are the restarted engine's.
+    restart_for_config_change_and_wait(&app, "backend_options_reset").await;
     Ok(())
 }
 

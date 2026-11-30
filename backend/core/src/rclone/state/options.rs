@@ -1,51 +1,36 @@
 use serde_json::Value;
-use std::sync::Arc;
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 use tokio::sync::RwLock;
 
 pub const OPTIONS_CACHE_TTL: Duration = Duration::from_secs(300);
 
-#[derive(Debug)]
-pub struct OptionsCacheEntry {
-    pub backend_name: String,
-    pub cached_at: Instant,
-    pub payload: Value,
-}
-
+/// Each backend's rclone options with their current values, kept for [`OPTIONS_CACHE_TTL`].
 #[derive(Debug, Default)]
 pub struct OptionsCache {
-    entry: RwLock<Option<Arc<OptionsCacheEntry>>>,
+    entries: RwLock<HashMap<String, (Instant, Value)>>,
 }
 
 impl OptionsCache {
-    pub fn new() -> Self {
-        Self {
-            entry: RwLock::new(None),
-        }
-    }
-
-    pub async fn get(&self, active_name: &str) -> Option<Value> {
-        let entry = self.entry.read().await.clone()?;
-        if entry.backend_name == active_name && entry.cached_at.elapsed() < OPTIONS_CACHE_TTL {
-            return Some(entry.payload.clone());
-        }
-        None
+    pub async fn get(&self, backend_name: &str) -> Option<Value> {
+        self.entries
+            .read()
+            .await
+            .get(backend_name)
+            .filter(|(cached_at, _)| cached_at.elapsed() < OPTIONS_CACHE_TTL)
+            .map(|(_, payload)| payload.clone())
     }
 
     pub async fn set(&self, backend_name: String, payload: Value) {
-        *self.entry.write().await = Some(Arc::new(OptionsCacheEntry {
-            backend_name,
-            cached_at: Instant::now(),
-            payload,
-        }));
+        self.entries
+            .write()
+            .await
+            .insert(backend_name, (Instant::now(), payload));
     }
 
-    pub async fn get_entry(&self) -> Option<Arc<OptionsCacheEntry>> {
-        self.entry.read().await.clone()
-    }
-
-    pub async fn set_entry(&self, entry: Option<Arc<OptionsCacheEntry>>) {
-        *self.entry.write().await = entry;
+    /// Forgets a backend's options: they were changed, or its engine started again.
+    pub async fn remove(&self, backend_name: &str) {
+        self.entries.write().await.remove(backend_name);
     }
 }
 
@@ -55,72 +40,31 @@ mod tests {
     use serde_json::json;
 
     #[tokio::test]
-    async fn test_options_cache() {
-        let cache = OptionsCache::new();
-        let payload = json!({"test": "data"});
+    async fn each_backend_keeps_its_own_options_until_removed() {
+        let cache = OptionsCache::default();
+        let payload = json!({"main": [{"Name": "Belgeler & Arşiv", "Value": false}]});
 
-        // Cache is initially empty
-        assert!(cache.get("backend1").await.is_none());
+        assert!(cache.get("NAS").await.is_none());
+        cache.set("NAS".into(), payload.clone()).await;
+        cache.set("Local".into(), json!({"main": []})).await;
+        assert_eq!(cache.get("NAS").await, Some(payload));
 
-        // Set cache for backend1
-        cache.set("backend1".to_string(), payload.clone()).await;
-
-        // Get cache for backend1 (success)
-        assert_eq!(cache.get("backend1").await, Some(payload.clone()));
-
-        // Get cache for backend2 (none, isolation)
-        assert!(cache.get("backend2").await.is_none());
-
-        // Clear and restore through the same entry API used by backend switching.
-        let saved = cache.get_entry().await.unwrap();
-        let cached_at = saved.cached_at;
-        cache.set_entry(None).await;
-        assert!(cache.get("backend1").await.is_none());
-        assert!(cache.get_entry().await.is_none());
-        cache.set_entry(Some(saved)).await;
-        assert_eq!(cache.get("backend1").await, Some(payload));
-        assert!(cache.get("backend2").await.is_none());
-        assert_eq!(cache.get_entry().await.unwrap().cached_at, cached_at);
+        cache.remove("NAS").await;
+        assert!(cache.get("NAS").await.is_none());
+        assert_eq!(cache.get("Local").await, Some(json!({"main": []})));
     }
 
     #[tokio::test]
-    async fn test_options_cache_expiry() {
-        let cache = OptionsCache::new();
-        let payload = json!({"test": "data"});
-
-        // Manually set an expired entry
-        let expired_entry = OptionsCacheEntry {
-            backend_name: "backend1".to_string(),
-            cached_at: Instant::now() - OPTIONS_CACHE_TTL - Duration::from_secs(1),
-            payload: payload.clone(),
-        };
-        cache.set_entry(Some(Arc::new(expired_entry))).await;
-
-        // Should return None due to expiry
-        assert!(cache.get("backend1").await.is_none());
-    }
-
-    #[tokio::test]
-    async fn snapshots_share_storage_but_returned_values_and_later_updates_are_independent() {
-        let cache = OptionsCache::new();
-        let original = json!({
-            "main": [{"Name": "Belgeler & Arşiv", "Value": false, "Count": 0, "Nested": {"Rules": []}}]
-        });
-        cache.set("NAS".into(), original.clone()).await;
-        let first = cache.get_entry().await.unwrap();
-        let second = cache.get_entry().await.unwrap();
-        assert!(Arc::ptr_eq(&first, &second));
-
-        let mut response = cache.get("NAS").await.unwrap();
-        response["main"][0]["Value"] = json!(true);
-        assert_eq!(first.payload, original);
-        assert_eq!(cache.get("NAS").await, Some(original));
-
-        cache.set("NAS".into(), json!({"main": []})).await;
-        let replacement = cache.get_entry().await.unwrap();
-        assert!(!Arc::ptr_eq(&first, &replacement));
-        assert_eq!(first.payload["main"][0]["Value"], false);
-        assert_eq!(replacement.payload, json!({"main": []}));
+    async fn expired_options_are_not_returned() {
+        let cache = OptionsCache::default();
+        cache.entries.write().await.insert(
+            "NAS".into(),
+            (
+                Instant::now() - OPTIONS_CACHE_TTL - Duration::from_secs(1),
+                json!({}),
+            ),
+        );
+        assert!(cache.get("NAS").await.is_none());
     }
 
     #[tokio::test]
@@ -170,7 +114,7 @@ mod tests {
                 .timeout(Duration::from_secs(2))
                 .build()
                 .unwrap(),
-            Arc::new(RoutingTransport::new(app.clone())),
+            std::sync::Arc::new(RoutingTransport::new(app.clone())),
         ));
         let server = crate::utils::spawn(async move {
             for _ in 0..2 {
@@ -208,27 +152,20 @@ mod tests {
         });
 
         let manager = app.state::<BackendManager>();
-        let cache_guard = manager.options_cache.entry.write().await;
+        let cache_guard = manager.options_cache.entries.write().await;
         let mut query = Box::pin(tokio::task::unconstrained(get_all_options_with_values(app)));
         // Poll until the query has captured the backend and waits for the held cache lock.
         assert!(futures::poll!(query.as_mut()).is_pending());
-        let mut switch = Box::pin(tokio::task::unconstrained(
-            manager.switch_to(&settings, "Other"),
-        ));
-        // The switch holds the backend write lock and waits for the same cache lock.
-        assert!(futures::poll!(switch.as_mut()).is_pending());
+        manager.switch_to(&settings, "Other").await.unwrap();
         drop(cache_guard);
 
-        let result = tokio::time::timeout(Duration::from_secs(3), async {
-            tokio::join!(query, switch)
-        })
-        .await;
-        if !matches!(&result, Ok((Ok(_), Ok(())))) {
+        let result = tokio::time::timeout(Duration::from_secs(3), query).await;
+        if !matches!(&result, Ok(Ok(_))) {
             server.abort();
         }
-        let (response, switched) = result.unwrap();
-        switched.unwrap();
-        let response = response.expect("options must use the backend captured before the switch");
+        let response = result
+            .unwrap()
+            .expect("options must use the backend captured before the switch");
         server.await.unwrap();
         assert_eq!(response["main"][0]["Value"], 7);
         assert_eq!(response["main"][0]["ValueStr"], "7");

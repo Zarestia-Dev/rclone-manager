@@ -156,9 +156,7 @@ pub async fn validate_rclone_password(app: AppHandle, password: String) -> Resul
     #[cfg(not(feature = "librclone"))]
     {
         let backend_manager = app.state::<BackendManager>();
-        let config_path = backend_manager.get_local_config_path().await.map_err(
-            |e| crate::localized_error!("backendErrors.rclone.executionFailed", "error" => e),
-        )?;
+        let config_path = backend_manager.get_local().await.config_path;
 
         let output = build_rclone_command(&app, None, config_path.as_deref(), None)
             .args(["listremotes", "--ask-password=false"])
@@ -223,10 +221,7 @@ pub async fn is_config_encrypted(app: AppHandle) -> Result<bool, String> {
     #[cfg(not(feature = "librclone"))]
     {
         let backend_manager = app.state::<BackendManager>();
-        let config_path: Option<std::path::PathBuf> = backend_manager
-            .get_local_config_path()
-            .await
-            .unwrap_or_default();
+        let config_path = backend_manager.get_local().await.config_path;
 
         let output = match build_rclone_command(&app, None, config_path.as_deref(), None)
             .args(["listremotes", "--ask-password=false"])
@@ -270,9 +265,7 @@ async fn run_encryption_command(
     password: &str,
 ) -> Result<(String, String), String> {
     let backend_manager = app.state::<BackendManager>();
-    let config_path = backend_manager.get_local_config_path().await.map_err(
-        |e| crate::localized_error!("backendErrors.rclone.executionFailed", "error" => e),
-    )?;
+    let config_path = backend_manager.get_local().await.config_path;
 
     let password_command = if cfg!(windows) {
         use base64::{Engine as _, engine::general_purpose::STANDARD};

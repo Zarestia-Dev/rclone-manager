@@ -1,6 +1,7 @@
 import { isAbortError } from 'src/app/shared/utils/abortable-request.util';
 import { DestroyRef, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { merge } from 'rxjs';
 import { EventListenersService } from '../infrastructure/system/event-listeners.service';
 import {
   FLAG_TYPES,
@@ -52,8 +53,8 @@ export class FlagConfigService extends TauriBaseService {
   constructor() {
     super();
     const events = inject(EventListenersService);
-    events
-      .listenToBackendSwitched()
+    // A started engine has its options from its flags and the saved settings again.
+    merge(events.listenToBackendSwitched(), events.listenToRcloneEngineReady())
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.invalidate());
     events
@@ -65,7 +66,8 @@ export class FlagConfigService extends TauriBaseService {
     inject(DestroyRef).onDestroy(() => this.invalidate());
   }
 
-  private invalidate(): void {
+  /** Forgets the loaded options and flags, so the next read asks the engine again. */
+  invalidate(): void {
     this.mountTypesLoader.invalidate();
     this.serveTypesLoader.invalidate();
     this.allFlagFieldsLoader.invalidate();
@@ -126,6 +128,7 @@ export class FlagConfigService extends TauriBaseService {
         optionName: fullFieldName,
         value,
       });
+      this.invalidate();
     } catch (error) {
       console.error(`Failed to set RClone option ${block}.${fullFieldName}:`, error);
       throw error;

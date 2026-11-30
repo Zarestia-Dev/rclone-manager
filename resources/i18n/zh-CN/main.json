@@ -2505,6 +2505,7 @@
       "active": "已启用",
       "connecting": "连接中...",
       "local": "本地",
+      "inProcess": "内置 rclone",
       "name": "名称",
       "enableAuth": "自定义身份验证",
       "selectConfigFile": "选择配置文件",
@@ -4074,8 +4075,10 @@
       "notFound": "未找到后端 '{{name}}'",
       "cannotConnect": "无法连接到“{{name}}”：{{error}}",
       "connectionFailed": "连接失败：{{error}}",
-      "listFailedReverted": "已连接，但列出后端项目失败：{{error}}。已切换回 Local。",
-      "tooSlowReverted": "后端已接受连接，但列出其项目时过慢。已切换回 Local。"
+      "listFailedReverted": "已连接，但列出后端项目失败：{{error}}。已切换回“{{name}}”。",
+      "tooSlowReverted": "后端已接受连接，但列出其项目时过慢。已切换回“{{name}}”。",
+      "tooSlow": "列出项目时过慢",
+      "unexpectedAnswer": "服务器返回了意外的响应：{{error}}"
     },
     "job": {
       "notFound": "未找到任务信息",

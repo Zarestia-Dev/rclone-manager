@@ -10,19 +10,22 @@ use crate::utils::constants::{
     ENGINE_SUB_SETTINGS, LOCAL_BACKEND_NAME, SUB_BACKEND, SUB_QUICK_RUNS, SUB_REMOTES,
     SUB_WORKFLOWS,
 };
-use crate::utils::types::{jobs::JobCache, remotes::RemoteCache};
+use crate::utils::types::{
+    jobs::{JobCache, JobProgress},
+    remotes::RemoteCache,
+};
 
 use super::{
     runtime::RuntimeInfo,
     types::{Backend, BackendInfo},
 };
 
-/// Live caches stay with their owner; backend selection shares immutable options snapshots.
+/// A backend's live caches. They stay while another backend is selected, so jobs and
+/// mounts keep their monitors.
 #[derive(Debug, Default)]
 struct BackendState {
     jobs: Arc<JobCache>,
     remotes: Arc<RemoteCache>,
-    options: Option<Arc<crate::rclone::state::options::OptionsCacheEntry>>,
 }
 
 /// Inner state that must always be read/written together to avoid index drift.
@@ -77,8 +80,7 @@ pub struct BackendManager {
     runtime_info: RwLock<HashMap<String, RuntimeInfo>>,
     /// Per-backend state storage (`backend_name` → cached state)
     per_backend_state: SyncRwLock<HashMap<String, BackendState>>,
-    /// Shared options cache (for active backend)
-    pub options_cache: Arc<crate::rclone::state::options::OptionsCache>,
+    pub options_cache: crate::rclone::state::options::OptionsCache,
 }
 
 impl BackendManager {
@@ -89,7 +91,7 @@ impl BackendManager {
             switch_lock: tokio::sync::Mutex::new(()),
             runtime_info: RwLock::new(HashMap::new()),
             per_backend_state: SyncRwLock::new(HashMap::new()),
-            options_cache: Arc::new(crate::rclone::state::options::OptionsCache::new()),
+            options_cache: crate::rclone::state::options::OptionsCache::default(),
         }
     }
 
@@ -161,15 +163,7 @@ impl BackendManager {
     }
 
     pub fn job_cache_for(&self, backend_name: &str) -> Arc<JobCache> {
-        if let Some(state) = self.per_backend_state.read().get(backend_name) {
-            return state.jobs.clone();
-        }
-        self.per_backend_state
-            .write()
-            .entry(backend_name.to_string())
-            .or_default()
-            .jobs
-            .clone()
+        self.backend_state(backend_name, |state| state.jobs.clone())
     }
 
     pub async fn remote_cache(&self) -> Arc<RemoteCache> {
@@ -177,37 +171,43 @@ impl BackendManager {
     }
 
     pub fn remote_cache_for(&self, backend_name: &str) -> Arc<RemoteCache> {
-        if let Some(state) = self.per_backend_state.read().get(backend_name) {
-            return state.remotes.clone();
-        }
-        self.per_backend_state
-            .write()
-            .entry(backend_name.to_string())
-            .or_default()
-            .remotes
-            .clone()
+        self.backend_state(backend_name, |state| state.remotes.clone())
     }
 
-    /// Counts running jobs, mounts and serves across all cached backends.
-    pub async fn active_operation_counts(&self) -> (usize, usize, usize) {
-        let caches: Vec<_> = self
+    /// Reads a backend's cached state, creating it on first use.
+    fn backend_state<T>(&self, backend_name: &str, read: impl Fn(&BackendState) -> T) -> T {
+        if let Some(state) = self.per_backend_state.read().get(backend_name) {
+            return read(state);
+        }
+        read(
+            self.per_backend_state
+                .write()
+                .entry(backend_name.to_string())
+                .or_default(),
+        )
+    }
+
+    /// What runs on this device and stops with the app: the Local engine's running jobs,
+    /// mounts and serves, and the transfers this process streams to or from another engine.
+    /// A remote engine's own jobs, mounts and serves keep running without the app.
+    pub async fn device_work(&self) -> (JobProgress, usize, usize) {
+        let other_jobs: Vec<_> = self
             .per_backend_state
             .read()
-            .values()
-            .map(|state| (state.jobs.clone(), state.remotes.clone()))
+            .iter()
+            .filter(|(name, _)| !Backend::is_local_name(name))
+            .map(|(_, state)| state.jobs.clone())
             .collect();
-        let mut counts = (0, 0, 0);
-        for (jobs, remotes) in caches {
-            let (jobs, mounts, serves) = tokio::join!(
-                jobs.active_job_count(),
-                remotes.get_mounted_remotes(),
-                remotes.get_serves(),
-            );
-            counts.0 += jobs;
-            counts.1 += mounts.len();
-            counts.2 += serves.len();
+        let mut progress = self
+            .job_cache_for(LOCAL_BACKEND_NAME)
+            .running_progress()
+            .await;
+        for jobs in other_jobs {
+            progress.add(jobs.own_job_progress().await);
         }
-        counts
+        let remotes = self.remote_cache_for(LOCAL_BACKEND_NAME);
+        let (mounts, serves) = tokio::join!(remotes.get_mounted_remotes(), remotes.get_serves());
+        (progress, mounts.len(), serves.len())
     }
 
     /// Check if the active backend is a local backend
@@ -224,13 +224,10 @@ impl BackendManager {
 
     /// Get a specific backend by name
     pub async fn get(&self, name: &str) -> Option<Backend> {
-        self.state
-            .read()
-            .await
-            .backends
-            .iter()
-            .find(|b| b.name == name)
-            .cloned()
+        let state = self.state.read().await;
+        state
+            .find_index(name)
+            .map(|index| state.backends[index].clone())
     }
 
     /// List all backends with their active status and runtime info
@@ -258,21 +255,6 @@ impl BackendManager {
                 info
             })
             .collect()
-    }
-
-    /// Helper to get the config path of the Local backend
-    #[cfg(not(feature = "librclone"))]
-    pub async fn get_local_config_path(&self) -> Result<Option<std::path::PathBuf>, String> {
-        self.state
-            .read()
-            .await
-            .backends
-            .iter()
-            .find(|b| b.name == LOCAL_BACKEND_NAME)
-            .map(|b| b.config_path.clone())
-            .ok_or_else(
-                || crate::localized_error!("backendErrors.backend.notFound", "name" => LOCAL_BACKEND_NAME),
-            )
     }
 
     /// Add a new backend and initialize its settings profiles
@@ -360,13 +342,9 @@ impl BackendManager {
     pub async fn update(&self, name: &str, backend: Backend) -> Result<(), String> {
         let mut state = self.state.write().await;
 
-        let index = state
-            .backends
-            .iter()
-            .position(|b| b.name == name)
-            .ok_or_else(
-                || crate::localized_error!("backendErrors.backend.notFound", "name" => name),
-            )?;
+        let index = state.find_index(name).ok_or_else(
+            || crate::localized_error!("backendErrors.backend.notFound", "name" => name),
+        )?;
 
         info!("Updating backend: {name}");
         state.backends[index] = backend;
@@ -383,13 +361,9 @@ impl BackendManager {
 
         let mut state = self.state.write().await;
 
-        let index = state
-            .backends
-            .iter()
-            .position(|b| b.name == name)
-            .ok_or_else(
-                || crate::localized_error!("backendErrors.backend.notFound", "name" => name),
-            )?;
+        let index = state.find_index(name).ok_or_else(
+            || crate::localized_error!("backendErrors.backend.notFound", "name" => name),
+        )?;
 
         if index == state.active_index {
             return Err(crate::localized_error!(
@@ -407,6 +381,7 @@ impl BackendManager {
 
         self.per_backend_state.write().remove(name);
         self.runtime_info.write().await.remove(name);
+        self.options_cache.remove(name).await;
         Ok(())
     }
 
@@ -459,10 +434,6 @@ impl BackendManager {
             }
         }
 
-        if current_name != name {
-            self.save_options(&current_name).await;
-            self.restore_options(name).await;
-        }
         state.active_index = new_index;
 
         info!("Switched to backend: {name} (is_local: {is_local})");
@@ -476,24 +447,23 @@ impl BackendManager {
         sub_name: &str,
         profile_name: &str,
     ) -> Result<(), String> {
-        if let Ok(sub) = manager.sub_settings(sub_name) {
-            if let Ok(pm) = sub.profiles()
-                && !pm.exists(profile_name).unwrap_or(false)
-                && let Err(e) = pm.create(profile_name)
-            {
-                log::warn!("Failed to ensure profile '{profile_name}' for {sub_name}: {e}");
-            }
-
-            if let Err(e) = sub.switch_profile(profile_name) {
-                log::error!("Failed to switch {sub_name} to profile '{profile_name}': {e}");
-                return Err(format!("Failed to switch {sub_name} profile: {e}"));
-            }
-            log::info!("Switched '{sub_name}' to profile: {profile_name}");
-            Ok(())
-        } else {
-            log::error!("Failed to access '{sub_name}' sub-settings");
-            Err(format!("Failed to access '{sub_name}' sub-settings"))
+        let sub = manager.sub_settings(sub_name).map_err(|e| {
+            log::error!("Failed to access '{sub_name}' sub-settings: {e}");
+            crate::localized_error!("backendErrors.settings.loadFailed", "error" => e)
+        })?;
+        if let Ok(pm) = sub.profiles()
+            && !pm.exists(profile_name).unwrap_or(false)
+            && let Err(e) = pm.create(profile_name)
+        {
+            log::warn!("Failed to ensure profile '{profile_name}' for {sub_name}: {e}");
         }
+
+        sub.switch_profile(profile_name).map_err(|e| {
+            log::error!("Failed to switch {sub_name} to profile '{profile_name}': {e}");
+            crate::localized_error!("backendErrors.settings.loadFailed", "error" => e)
+        })?;
+        log::info!("Switched '{sub_name}' to profile: {profile_name}");
+        Ok(())
     }
 
     /// Set runtime info for a backend (used by connectivity module)
@@ -513,24 +483,6 @@ impl BackendManager {
     /// Get runtime info for a specific backend
     pub(crate) async fn get_runtime_info(&self, name: &str) -> Option<RuntimeInfo> {
         self.runtime_info.read().await.get(name).cloned()
-    }
-
-    async fn save_options(&self, name: &str) {
-        let options = self.options_cache.get_entry().await;
-        self.per_backend_state
-            .write()
-            .entry(name.to_string())
-            .or_default()
-            .options = options;
-    }
-
-    async fn restore_options(&self, name: &str) {
-        let options = self
-            .per_backend_state
-            .read()
-            .get(name)
-            .and_then(|state| state.options.clone());
-        self.options_cache.set_entry(options).await;
     }
 
     /// Get the runtime OS for a specific backend
@@ -683,14 +635,6 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn test_save_and_restore_empty_state() {
-        let manager = BackendManager::new();
-        // Saving then restoring with no data should not panic
-        manager.save_options(LOCAL_BACKEND_NAME).await;
-        manager.restore_options(LOCAL_BACKEND_NAME).await;
-    }
-
-    #[tokio::test]
     async fn runtime_status_updates_initialize_missing_entries_and_preserve_existing_metadata() {
         use super::super::runtime::RuntimeStatus;
 
@@ -729,80 +673,6 @@ mod tests {
         );
         assert_eq!(updated.version.as_deref(), Some("v1.75.0"));
         assert_eq!(updated.os.as_deref(), Some("linux"));
-    }
-
-    #[tokio::test]
-    async fn options_restore_preserves_payload_and_expiry_and_clears_absent_backend() {
-        let manager = BackendManager::new();
-        let payload = serde_json::json!({"providers": {"drive": {"flag": "a'b,c"}}});
-        manager.options_cache.set("A".into(), payload.clone()).await;
-        let original = manager.options_cache.get_entry().await.unwrap();
-        let cached_at = original.cached_at;
-        manager.save_options("A").await;
-        manager.restore_options("B").await;
-        assert!(manager.options_cache.get_entry().await.is_none());
-        manager.restore_options("A").await;
-        assert_eq!(manager.options_cache.get("A").await, Some(payload));
-        assert!(Arc::ptr_eq(
-            &original,
-            &manager.options_cache.get_entry().await.unwrap()
-        ));
-        assert_eq!(
-            manager.options_cache.get_entry().await.unwrap().cached_at,
-            cached_at
-        );
-    }
-
-    #[tokio::test]
-    async fn restoring_an_expired_options_snapshot_does_not_renew_its_ttl() {
-        use crate::rclone::state::options::{OPTIONS_CACHE_TTL, OptionsCacheEntry};
-        let manager = BackendManager::new();
-        let original = Arc::new(OptionsCacheEntry {
-            backend_name: "旅行 & Arşiv".into(),
-            cached_at: std::time::Instant::now()
-                - OPTIONS_CACHE_TTL
-                - std::time::Duration::from_secs(1),
-            payload: serde_json::json!({"main": [{"Value": 0}]}),
-        });
-        manager
-            .options_cache
-            .set_entry(Some(original.clone()))
-            .await;
-        manager.save_options("旅行 & Arşiv").await;
-        manager.restore_options("another backend").await;
-        manager.restore_options("旅行 & Arşiv").await;
-        let restored = manager.options_cache.get_entry().await.unwrap();
-        assert!(Arc::ptr_eq(&original, &restored));
-        assert_eq!(restored.cached_at, original.cached_at);
-        assert!(manager.options_cache.get("旅行 & Arşiv").await.is_none());
-        assert!(manager.options_cache.get("another backend").await.is_none());
-    }
-
-    #[tokio::test]
-    async fn backend_switch_snapshots_do_not_replace_live_job_caches() {
-        use crate::rclone::commands::job::JobMetadata;
-        use crate::utils::types::jobs::{JobStatus, JobType};
-
-        let manager = BackendManager::new();
-        let a = manager.job_cache_for("A");
-        let b = manager.job_cache_for("B");
-        let metadata = JobMetadata::new("drive", JobType::Sync, vec!["src".into()], "dst");
-        a.create_job(7, metadata.clone(), "A".into(), None).await;
-        b.create_job(7, metadata, "B".into(), None).await;
-
-        manager.save_options("A").await;
-        manager.restore_options("B").await;
-        a.complete_job(7, true, None).await.unwrap();
-        manager.restore_options("A").await;
-
-        let restored_a = manager.job_cache_for("A");
-        assert!(Arc::ptr_eq(&a, &restored_a));
-        assert_eq!(
-            restored_a.get_job(7).await.unwrap().status,
-            JobStatus::Completed
-        );
-        assert_eq!(b.get_job(7).await.unwrap().status, JobStatus::Running);
-        assert!(Arc::ptr_eq(&b, &manager.job_cache_for("B")));
     }
 
     #[test]
@@ -1271,45 +1141,53 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn active_operation_counts_include_backends_outside_the_selection() {
+    async fn device_work_is_what_stops_with_the_app() {
         use crate::rclone::commands::job::JobMetadata;
         use crate::utils::types::{
             jobs::JobType,
             remotes::{MountedRemote, ServeInstance},
         };
         let manager = BackendManager::new();
-        for name in ["A", "B"] {
+        let metadata = JobMetadata::new("drive", JobType::Copy, vec!["src".into()], "dst");
+        for (name, id) in [(LOCAL_BACKEND_NAME, 1), ("NAS", 2), ("NAS", 3)] {
             manager
                 .job_cache_for(name)
-                .create_job(
-                    7,
-                    JobMetadata::new("drive", JobType::Copy, vec!["src".into()], "dst"),
-                    name.into(),
-                    None,
-                )
+                .create_job(id, metadata.clone(), name.into(), None)
                 .await;
         }
-        let remotes = manager.remote_cache_for("A");
-        remotes
-            .preseed_mount_metadata(MountedRemote::new("drive:", "/mount"))
-            .await;
-        remotes
-            .preseed_serve_metadata(ServeInstance::new(
-                "http-1",
-                "localhost:8080",
-                serde_json::json!({}),
-            ))
-            .await;
-        assert_eq!(manager.get_active_name().await, LOCAL_BACKEND_NAME);
-        assert_eq!(manager.active_operation_counts().await, (2, 1, 1));
+        // Job 3 is an upload this process streams to the NAS.
+        let (_, result) = tokio::sync::watch::channel(None);
+        manager.job_cache_for("NAS").own_jobs.lock().insert(
+            3,
+            crate::utils::types::jobs::OwnJobCancellation {
+                token: tokio_util::sync::CancellationToken::new(),
+                result,
+            },
+        );
+        for name in [LOCAL_BACKEND_NAME, "NAS"] {
+            let remotes = manager.remote_cache_for(name);
+            remotes
+                .preseed_mount_metadata(MountedRemote::new("drive:", "/mount"))
+                .await;
+            remotes
+                .preseed_serve_metadata(ServeInstance::new(
+                    "http-1",
+                    "localhost:8080",
+                    serde_json::json!({}),
+                ))
+                .await;
+        }
+
+        let (progress, mounts, serves) = manager.device_work().await;
+        assert_eq!((progress.jobs, mounts, serves), (2, 1, 1));
+
         manager
-            .job_cache_for("A")
-            .complete_job(7, true, None)
+            .job_cache_for(LOCAL_BACKEND_NAME)
+            .complete_job(1, true, None)
             .await
             .unwrap();
-        assert_eq!(manager.active_operation_counts().await, (1, 1, 1));
+        assert_eq!(manager.device_work().await.0.jobs, 1);
     }
-
     #[tokio::test]
     async fn test_new_manager() {
         let manager = BackendManager::new();

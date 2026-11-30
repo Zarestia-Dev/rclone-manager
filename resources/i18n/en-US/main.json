@@ -2572,6 +2572,7 @@
       "active": "Active",
       "connecting": "Connecting...",
       "local": "Local",
+      "inProcess": "Built-in rclone",
       "name": "Name",
       "enableAuth": "Customize Authentication",
       "selectConfigFile": "Select Config File",
@@ -4188,8 +4189,10 @@
       "notFound": "Backend '{{name}}' not found",
       "cannotConnect": "Cannot connect to '{{name}}': {{error}}",
       "connectionFailed": "Connection failed: {{error}}",
-      "listFailedReverted": "Connected, but listing the backend's items failed: {{error}}. Reverted to Local.",
-      "tooSlowReverted": "The backend accepted the connection but was too slow to list its items. Reverted to Local."
+      "listFailedReverted": "Connected, but listing the backend's items failed: {{error}}. Switched back to '{{name}}'.",
+      "tooSlowReverted": "The backend accepted the connection but was too slow to list its items. Switched back to '{{name}}'.",
+      "tooSlow": "Too slow to list its items",
+      "unexpectedAnswer": "Unexpected answer from the server: {{error}}"
     },
     "job": {
       "notFound": "Job not found",

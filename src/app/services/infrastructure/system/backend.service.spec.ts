@@ -16,6 +16,7 @@ describe('BackendService resource loading', () => {
   const localBackend: BackendInfo = {
     name: 'Local',
     isLocal: true,
+    isInProcess: false,
     isAuthGenerated: false,
     host: '127.0.0.1',
     port: 51900,
@@ -67,6 +68,7 @@ describe('BackendService resource loading', () => {
     const backend: BackendInfo = {
       name: 'NAS & 旅行',
       isLocal: false,
+      isInProcess: false,
       isAuthGenerated: false,
       host: '127.0.0.1',
       port: 51900,
@@ -143,6 +145,30 @@ describe('BackendService resource loading', () => {
     expect(invoke).toHaveBeenCalledTimes(2);
   });
 
+  it('translates the error status the backend list carries', async () => {
+    const failing: BackendInfo = {
+      ...localBackend,
+      name: 'NAS',
+      isLocal: false,
+      status: { type: 'error', message: 'backendErrors.backend.tooSlow' },
+    };
+    invoke.mockResolvedValue([localBackend, failing]);
+    vi.spyOn(TestBed.inject(BackendTranslationService), 'translateBackendMessage').mockReturnValue(
+      'Too slow'
+    );
+    const service = TestBed.inject(BackendService);
+
+    const load = service.loadBackends();
+    TestBed.tick();
+    await TestBed.inject(ApplicationRef).whenStable();
+    await load;
+
+    expect(service.backends()).toEqual([
+      localBackend,
+      { ...failing, status: { type: 'error', message: 'Too slow' } },
+    ]);
+  });
+
   it('rejects failed loads and allows a later retry', async () => {
     const error = new Error('list unavailable');
     invoke.mockRejectedValue(error);
@@ -182,7 +208,6 @@ describe('BackendService resource loading', () => {
           name: 'Local',
           host: localBackend.host,
           port: localBackend.port,
-          isLocal: true,
           configPath,
         },
       });
@@ -208,7 +233,6 @@ describe('BackendService resource loading', () => {
         name: 'Local',
         host: localBackend.host,
         port: 51901,
-        isLocal: true,
         configPath: localBackend.configPath,
       },
     });
@@ -314,8 +338,8 @@ describe('BackendService resource loading', () => {
     );
     const service = TestBed.inject(BackendService);
 
-    await service.addBackend({ name: 'NAS', host: 'nas', port: 51900, isLocal: false });
-    await service.updateBackend({ name: 'Local', host: 'h', port: 51900, isLocal: true });
+    await service.addBackend({ name: 'NAS', host: 'nas', port: 51900 });
+    await service.updateBackend({ name: 'Local', host: 'h', port: 51900 });
 
     const commands = invoke.mock.calls.map(([command, args]) => [command, args?.name]);
     expect(commands).toEqual([
@@ -337,13 +361,13 @@ describe('BackendService resource loading', () => {
       username: 'admin',
       password: '',
     };
-    expect(service.mapFormToConfig(form, false, 'NAS')).toMatchObject({
+    expect(service.mapFormToConfig(form, 'NAS')).toMatchObject({
       name: 'NAS',
       port: 51900,
       username: 'admin',
       password: undefined,
     });
-    expect(service.mapFormToConfig({ ...form, has_auth: false }, false)).toMatchObject({
+    expect(service.mapFormToConfig({ ...form, has_auth: false })).toMatchObject({
       name: 'ignored',
       username: '',
       password: '',
@@ -358,7 +382,6 @@ describe('BackendService resource loading', () => {
       name: 'NAS',
       host: '10.0.0.5',
       port: 5572,
-      isLocal: false,
       copyRemotesFrom: 'Local',
       copyFlowFrom: 'Local',
     });

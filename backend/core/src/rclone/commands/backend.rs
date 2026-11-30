@@ -13,7 +13,7 @@ use crate::rclone::engine::lifecycle::start_engine_if_not_running;
 use crate::rclone::state::automations::AutomationsCache;
 use crate::services::automation::engine::AutomationScheduler;
 use crate::services::settings::AppSettingsManager;
-use crate::utils::constants::LOCAL_BACKEND_NAME;
+use crate::utils::constants::SUB_REMOTES;
 use crate::utils::types::events::BACKEND_SWITCHED;
 use crate::utils::types::state::RcloneState;
 
@@ -28,16 +28,14 @@ pub async fn get_active_backend(app: AppHandle) -> Result<String, String> {
 }
 
 pub async fn get_backend_profiles(app: AppHandle) -> Result<Vec<String>, String> {
-    let manager = app.state::<AppSettingsManager>();
-    let remotes = manager
-        .sub_settings("remotes")
-        .map_err(|e| format!("Failed to access remotes sub-settings: {e}"))?;
-
-    remotes
+    let load_failed = |e: rcman::Error| crate::localized_error!("backendErrors.settings.loadFailed", "error" => e);
+    app.state::<AppSettingsManager>()
+        .sub_settings(SUB_REMOTES)
+        .map_err(load_failed)?
         .profiles()
-        .map_err(|_| "Profiles not enabled for remotes".to_string())?
+        .map_err(load_failed)?
         .list()
-        .map_err(|e| format!("Failed to list profiles: {e}"))
+        .map_err(load_failed)
 }
 
 pub async fn switch_backend(app: AppHandle, name: String) -> Result<(), String> {
@@ -47,6 +45,7 @@ pub async fn switch_backend(app: AppHandle, name: String) -> Result<(), String> 
     let settings_manager = app.state::<AppSettingsManager>();
     let _switch = backend_manager.switch_lock.lock().await;
 
+    let previous = backend_manager.get_active_name().await;
     let backend = backend_manager
         .get(&name)
         .await
@@ -63,13 +62,25 @@ pub async fn switch_backend(app: AppHandle, name: String) -> Result<(), String> 
 
     crate::rclone::engine::lifecycle::clear_engine_errors(&app).await;
     info!("Re-evaluating engine after backend switch to '{name}'");
-    start_engine_if_not_running(&app).await;
+    if backend.is_local {
+        crate::rclone::engine::lifecycle::select_local_engine(&app).await;
+    } else {
+        start_engine_if_not_running(&app).await;
+    }
 
-    configure_remote_backend(&app, &backend).await;
+    if !backend.is_local {
+        configure_remote_backend(&app, &backend).await;
+    }
 
-    let refresh_result =
-        refresh_and_verify_cache(&app, &backend_manager, &settings_manager, &name).await;
-    // Refresh may revert to Local. Reconcile the backend actually selected on
+    let refresh_result = refresh_or_switch_back(
+        &app,
+        &backend_manager,
+        &settings_manager,
+        &backend,
+        &previous,
+    )
+    .await;
+    // Refresh may switch back. Reconcile the backend actually selected on
     // both paths, so old cron jobs and watch sessions cannot remain attached.
     let automation_result =
         crate::services::automation::commands::reload_automations_from_configs(&app).await;
@@ -95,7 +106,6 @@ pub struct AddBackendParams {
     pub name: String,
     pub host: String,
     pub port: u16,
-    pub is_local: bool,
     pub username: Option<String>,
     pub password: Option<String>,
     pub config_password: Option<String>,
@@ -125,14 +135,7 @@ pub async fn add_backend(app: AppHandle, params: AddBackendParams) -> Result<(),
         ));
     }
 
-    let mut backend = if params.is_local {
-        Backend::new_local(&params.name)
-    } else {
-        Backend::new_remote(&params.name, &params.host, params.port)
-    };
-
-    backend.host = params.host;
-    backend.port = params.port;
+    let mut backend = Backend::new_remote(&params.name, params.host, params.port);
     backend.config_path = params.config_path;
 
     if let (Some(u), Some(p)) = (&params.username, &params.password)
@@ -288,18 +291,31 @@ pub async fn update_backend(app: AppHandle, params: UpdateBackendParams) -> Resu
         // The old address's version, OS and status no longer describe this backend.
         backend_manager.clear_runtime_info(&params.name).await;
     }
-    if conn_changed {
-        let is_active = backend_manager.get_active_name().await == params.name;
-        if is_active && !existing.is_local {
-            configure_remote_backend(&app, &backend).await;
-        }
-        if is_active || existing.is_local {
-            info!(
-                "Restarting engine — connection or credentials of '{}' changed",
-                params.name
+    if conn_changed && existing.is_local {
+        info!(
+            "Restarting engine — connection or credentials of '{}' changed",
+            params.name
+        );
+        crate::rclone::engine::lifecycle::clear_engine_errors(&app).await;
+        crate::rclone::engine::lifecycle::restart_for_config_change(&app, "backend_settings");
+    } else if conn_changed && backend_manager.get_active_name().await == params.name {
+        // A restart would stop the Local engine, which keeps running while a remote is selected.
+        info!(
+            "Reconnecting to '{}' after its connection changed",
+            params.name
+        );
+        crate::rclone::engine::lifecycle::clear_engine_errors(&app).await;
+        start_engine_if_not_running(&app).await;
+        configure_remote_backend(&app, &backend).await;
+        if let Err(error) = backend_manager
+            .remote_cache_for(&backend.name)
+            .refresh_all(app.clone(), &backend)
+            .await
+        {
+            warn!(
+                "Failed to refresh '{}' after its connection changed: {error}",
+                backend.name
             );
-            crate::rclone::engine::lifecycle::clear_engine_errors(&app).await;
-            crate::rclone::engine::lifecycle::restart_for_config_change(&app, "backend_settings");
         }
     }
 
@@ -348,7 +364,7 @@ pub async fn test_backend_connection(
     let transport = app.state::<RcloneState>().transport.clone();
     Ok(
         match probe_backend(&backend_manager, &name, &*transport, PROBE_TIMEOUT).await {
-            Ok(_) => TestConnectionResult::connected(
+            Ok(()) => TestConnectionResult::connected(
                 backend_manager
                     .get_runtime_info(&name)
                     .await
@@ -493,7 +509,6 @@ async fn ensure_reachable(
     let transport = app.state::<RcloneState>().transport.clone();
     probe_backend(backend_manager, &backend.name, &*transport, PROBE_TIMEOUT)
         .await
-        .map(|_| ())
         .map_err(|error| {
             crate::localized_error!(
                 "backendErrors.backend.cannotConnect",
@@ -525,72 +540,64 @@ async fn configure_remote_backend(app: &AppHandle, backend: &Backend) {
     }
 }
 
-async fn refresh_and_verify_cache(
+/// Lists the switched-to backend's items. A failure, or a listing slower than 15 s,
+/// switches back to `previous`, so a backend that cannot list stays unselected.
+async fn refresh_or_switch_back(
     app: &AppHandle,
     backend_manager: &BackendManager,
     settings_manager: &AppSettingsManager,
-    name: &str,
+    backend: &Backend,
+    previous: &str,
 ) -> Result<(), String> {
-    let backend = backend_manager
-        .get(name)
-        .await
-        .ok_or_else(|| crate::localized_error!("backendErrors.backend.notFound", "name" => name))?;
-    match tokio::time::timeout(
+    let name = &backend.name;
+    let refresh = tokio::time::timeout(
         std::time::Duration::from_secs(15),
-        app.state::<BackendManager>()
+        backend_manager
             .remote_cache_for(name)
-            .refresh_all(app.clone(), &backend),
+            .refresh_all(app.clone(), backend),
     )
-    .await
-    {
+    .await;
+    let error = match refresh {
         Ok(Ok(())) => {
             info!("Cache refreshed for backend '{name}'");
-            Ok(())
+            return Ok(());
         }
         Ok(Err(e)) => {
             warn!("Cache refresh failed for backend '{name}': {e}");
-            revert_to_local(backend_manager, settings_manager, name).await;
-            Err(crate::localized_error!("backendErrors.backend.listFailedReverted", "error" => e))
+            crate::localized_error!(
+                "backendErrors.backend.listFailedReverted",
+                "error" => e, "name" => previous
+            )
         }
         Err(_) => {
             warn!("Cache refresh timed out for backend '{name}'");
-            if !Backend::is_local_name(name) {
+            if !backend.is_local {
                 backend_manager
                     .set_runtime_status(
                         name,
                         crate::rclone::backend::runtime::RuntimeStatus::Error(
-                            "Connection too slow".to_string(),
+                            crate::localized_error!("backendErrors.backend.tooSlow"),
                         ),
                     )
                     .await;
             }
-            revert_to_local(backend_manager, settings_manager, name).await;
-            Err(crate::localized_error!(
-                "backendErrors.backend.tooSlowReverted"
-            ))
+            crate::localized_error!("backendErrors.backend.tooSlowReverted", "name" => previous)
         }
-    }
-}
+    };
 
-async fn revert_to_local(
-    backend_manager: &BackendManager,
-    settings_manager: &AppSettingsManager,
-    current_name: &str,
-) {
-    if !Backend::is_local_name(current_name) {
-        info!("Reverting to previous backend due to failure");
-        if let Err(e) = backend_manager
-            .switch_to(settings_manager, LOCAL_BACKEND_NAME)
-            .await
-        {
-            warn!("Failed to revert to Local backend: {e}");
+    if previous != name {
+        info!("Switching back to '{previous}' after the failed switch");
+        if let Err(e) = backend_manager.switch_to(settings_manager, previous).await {
+            warn!("Failed to switch back to '{previous}': {e}");
         }
     }
+    Err(error)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::utils::constants::LOCAL_BACKEND_NAME;
 
     fn settings_manager() -> (tempfile::TempDir, AppSettingsManager) {
         let directory = tempfile::tempdir().unwrap();
@@ -689,11 +696,11 @@ mod tests {
             "name": "MyRemote",
             "host": "192.168.1.100",
             "port": 51900,
-            "isLocal": false
+            "copyRemotesFrom": "Local"
         }"#;
 
         let params: AddBackendParams = serde_json::from_str(json).unwrap();
-        assert!(!params.is_local);
+        assert_eq!(params.copy_remotes_from.as_deref(), Some("Local"));
     }
 
     #[test]
@@ -843,7 +850,7 @@ mod tests {
     async fn names_that_cannot_be_a_profile_on_every_os_are_rejected() {
         for name in ["C:NAS", "a/b", "NAS.", "CON"] {
             let params: AddBackendParams = serde_json::from_value(serde_json::json!({
-                "name": name, "host": "localhost", "port": 51900, "isLocal": false,
+                "name": name, "host": "localhost", "port": 51900,
             }))
             .unwrap();
             let error = add_backend(AppHandle::default(), params).await.unwrap_err();
@@ -892,6 +899,36 @@ mod tests {
         assert!(error.contains("backendErrors.backend.cannotConnect"));
         let info = manager.get_runtime_info("NAS").await.unwrap();
         assert!(info.error_message().is_some());
+    }
+
+    #[tokio::test]
+    async fn a_switch_whose_listing_fails_goes_back_to_the_previous_backend() {
+        let port = {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            listener.local_addr().unwrap().port()
+        };
+        let (app, _directory) = app_with_remote(port).await;
+        let manager = app.state::<BackendManager>();
+        let settings = app.state::<AppSettingsManager>();
+        manager
+            .add(
+                settings.inner(),
+                Backend::new_remote("Office", "127.0.0.1", port),
+                CopySources::default(),
+            )
+            .await
+            .unwrap();
+        manager.switch_to(settings.inner(), "Office").await.unwrap();
+        let nas = manager.get("NAS").await.unwrap();
+        manager.switch_to(settings.inner(), "NAS").await.unwrap();
+
+        let error = refresh_or_switch_back(&app, &manager, settings.inner(), &nas, "Office")
+            .await
+            .unwrap_err();
+
+        assert!(error.contains("backendErrors.backend.listFailedReverted"));
+        assert!(error.contains("Office"));
+        assert_eq!(manager.get_active_name().await, "Office");
     }
 
     #[tokio::test]

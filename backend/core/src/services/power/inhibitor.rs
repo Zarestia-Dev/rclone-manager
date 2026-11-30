@@ -277,7 +277,8 @@ pub async fn update_power_inhibition(app: &AppHandle) {
     let backend_manager = app.try_state::<crate::rclone::backend::BackendManager>();
     let (has_active_operations, mounts_count, jobs_count, serves_count) =
         if let Some(bm) = backend_manager {
-            let (j_count, m_count, s_count) = bm.active_operation_counts().await;
+            let (jobs, m_count, s_count) = bm.device_work().await;
+            let j_count = jobs.jobs;
 
             let active = j_count > 0 || m_count > 0 || s_count > 0;
             (active, m_count, j_count, s_count)

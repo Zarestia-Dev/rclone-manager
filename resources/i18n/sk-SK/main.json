@@ -2598,6 +2598,7 @@
       "active": "Aktívny",
       "connecting": "Pripája sa...",
       "local": "Lokálny",
+      "inProcess": "Vstavaný rclone",
       "name": "Názov",
       "enableAuth": "Prispôsobiť overenie",
       "selectConfigFile": "Vybrať konfiguračný súbor",
@@ -4261,8 +4262,10 @@
       "notFound": "Backend '{{name}}' sa nenašiel",
       "cannotConnect": "Nie je možné pripojiť sa k '{{name}}': {{error}}",
       "connectionFailed": "Pripojenie zlyhalo: {{error}}",
-      "listFailedReverted": "Pripojenie prebehlo, ale výpis položiek backendu zlyhal: {{error}}. Vrátené na lokálny backend.",
-      "tooSlowReverted": "Backend prijal spojenie, ale výpis jeho položiek bol príliš pomalý. Vrátené na lokálny backend."
+      "listFailedReverted": "Pripojenie prebehlo, ale výpis položiek backendu zlyhal: {{error}}. Vrátené na „{{name}}“.",
+      "tooSlowReverted": "Backend prijal spojenie, ale výpis jeho položiek bol príliš pomalý. Vrátené na „{{name}}“.",
+      "tooSlow": "Výpis položiek je príliš pomalý",
+      "unexpectedAnswer": "Neočakávaná odpoveď servera: {{error}}"
     },
     "job": {
       "notFound": "Úloha sa nenašla",

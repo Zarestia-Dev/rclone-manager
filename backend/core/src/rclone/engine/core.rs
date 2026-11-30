@@ -10,6 +10,7 @@ impl Default for RcApiEngine {
             process: None,
             process_backend: None,
             current_api_port: DEFAULT_API_PORT,
+            local_restart_pending: false,
         }
     }
 }

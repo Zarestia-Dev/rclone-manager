@@ -2531,6 +2531,7 @@
       "active": "Actif",
       "connecting": "Connexion...",
       "local": "Local",
+      "inProcess": "rclone intégré",
       "name": "Nom",
       "enableAuth": "Personnaliser l'authentification",
       "selectConfigFile": "Sélectionnez le fichier de configuration",
@@ -4147,8 +4148,10 @@
       "notFound": "Backend '{{name}}' non trouvé",
       "cannotConnect": "Impossible de se connecter à « {{name}} » : {{error}}",
       "connectionFailed": "Échec de la connexion : {{error}}",
-      "listFailedReverted": "Connecté, mais la liste des éléments du backend a échoué : {{error}}. Retour à Local.",
-      "tooSlowReverted": "Le backend a accepté la connexion mais était trop lent pour lister ses éléments. Retour à Local."
+      "listFailedReverted": "Connecté, mais la liste des éléments du backend a échoué : {{error}}. Retour à « {{name}} ».",
+      "tooSlowReverted": "Le backend a accepté la connexion mais était trop lent pour lister ses éléments. Retour à « {{name}} ».",
+      "tooSlow": "Trop lent pour lister ses éléments",
+      "unexpectedAnswer": "Réponse inattendue du serveur : {{error}}"
     },
     "job": {
       "notFound": "Tâche introuvable",

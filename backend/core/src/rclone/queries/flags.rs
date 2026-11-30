@@ -401,19 +401,18 @@ pub async fn set_rclone_option(
         .split('.')
         .rev()
         .fold(value, |acc, part| json!({ part: acc }));
-    let payload = json!({ block_name.clone(): nested_value });
-
-    crate::rclone::commands::common::transport(&app)
-        .rpc(options::SET, Some(&payload))
-        .await
-        .map_err(|e| format!("Failed to set option '{option_name}' in block '{block_name}': {e}"))
+    set_rclone_options_bulk(app, json!({ block_name: nested_value })).await
 }
 
 /// Set multiple rclone options in one call.
 /// Expected payload shape: `{ "main": { "LogLevel": "DEBUG" }, "vfs": { "CacheMode": "full" } }`
 pub async fn set_rclone_options_bulk(app: AppHandle, payload: Value) -> Result<Value, String> {
-    crate::rclone::commands::common::transport(&app)
+    let backend_manager = app.state::<BackendManager>();
+    let backend = backend_manager.get_active().await;
+    let result = RoutingTransport::for_backend(app.clone(), backend.clone())
         .rpc(options::SET, Some(&payload))
         .await
-        .map_err(|e| format!("Failed to set bulk options: {e}"))
+        .map_err(|e| crate::localized_error!("backendErrors.settings.saveFailed", "error" => e))?;
+    backend_manager.options_cache.remove(&backend.name).await;
+    Ok(result)
 }
