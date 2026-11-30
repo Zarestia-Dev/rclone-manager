@@ -6,14 +6,13 @@
   // With the 32px icon tile, a one-line banner is as tall as before (56px).
   padding: var(--space-sm) var(--space-md);
   // The severity is the banner's tone scope (data-tone, set from it): a light tint of its colour
-  // over the window, a ring that still shows in dark mode, and the icon on a tinted tile. Text
-  // keeps the window's colours; only links take the tone, in its text colour.
+  // over the window and the icon on a tinted tile, with no ring. Text keeps the window's colours;
+  // only links take the tone, in its text colour.
   background: color-mix(
     in srgb,
     rgb(var(--tone-rgb)) calc(var(--active-opacity) * 100%),
     var(--window-bg-color)
   );
-  box-shadow: 0 0 0 1px rgba(var(--tone-rgb), 0.5);
   border-radius: var(--card-border-radius);
   animation: fadeInUp var(--transition-cubic) both;
 
