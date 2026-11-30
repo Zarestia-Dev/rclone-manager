@@ -313,7 +313,8 @@
     "rules": "Reglas",
     "actions": "Acciones",
     "defaultActionName": "Notificación del sistema",
-    "defaultRuleName": "Regla predeterminada",
+    "defaultRuleName": "Problemas y actualizaciones",
+    "finishedRuleName": "Trabajo terminado",
     "unacknowledged": "No reconocidas",
     "acknowledgeAll": "Reconocer todas",
     "clearHistory": "Limpiar historial",
@@ -362,6 +363,8 @@
       "cooldown": "Tiempo de espera (segundos)",
       "eventFilter": "Filtro de tipo de evento",
       "eventFilterHint": "Deje vacío para coincidir con todos los tipos de eventos.",
+      "stageFilter": "Filtro de etapa",
+      "stageFilterHint": "Deje vacío para coincidir con todas las etapas. Un aviso es algo ante lo que quizá quiera actuar, como una actualización disponible.",
       "remoteFilter": "Filtro de remoto",
       "remoteFilterHint": "Deje vacío para coincidir con todos los remotos.",
       "originFilterHint": "Dejar vacío para que coincida con cualquier fuente de origen.",
@@ -389,6 +392,13 @@
       "automation": "Automatizaciones",
       "system": "Eventos del Sistema",
       "workflow": "Flujos de trabajo visuales"
+    },
+    "stages": {
+      "started": "Iniciado",
+      "succeeded": "Exitoso",
+      "failed": "Fallido",
+      "stopped": "Detenido",
+      "notice": "Aviso"
     },
     "action": {
       "basicInfo": "Información Básica",
@@ -511,7 +521,7 @@
       },
       "notifications": {
         "label": "Habilitar notificaciones",
-        "description": "Mostrar notificaciones de escritorio para eventos de la aplicación (montajes, sincronizaciones, actualizaciones, etc.)."
+        "description": "Mostrar notificaciones del sistema. Elija qué eventos las muestran en Alertas y Notificaciones › Reglas; mientras usa la aplicación, solo se muestran las de fallos."
       },
       "restrict": {
         "label": "Restringir valores",
@@ -4022,7 +4032,8 @@
       "completedViaStop": "Flujo de trabajo '{{name}}' completado mediante el nodo de detención",
       "stoppedByUser": "La ejecución del flujo de trabajo fue detenida por el usuario",
       "finishedWithFailures": "El flujo de trabajo '{{name}}' terminó con pasos fallidos: {{count}}",
-      "stepsFailed": "Pasos fallidos: {{count}}",
+      "failedStep": "Paso '{{step}}': {{error}}",
+      "stepsFailed": "Paso '{{step}}': {{error}} (pasos fallidos: {{count}})",
       "executionCancelled": "Ejecución del flujo de trabajo cancelada",
       "summaryCheckDifferences": "La comprobación encontró diferencias: {{total}} ({{differ}} distintos, {{dst}} faltan en el destino, {{src}} faltan en el origen).",
       "summaryCheckErrors": "La comprobación terminó con errores: {{count}}.",
@@ -4452,6 +4463,7 @@
       "automationStopped": "Automatización de {{type}} detenida",
       "allJobsStopped": "Todos los trabajos detenidos",
       "automationUnavailable": "Automatización no disponible",
+      "testAlert": "Alerta de prueba",
       "allServesStopped": "Todos los servidores detenidos",
       "allUnmounted": "Todos los remotos desconectados",
       "updateFound": "Nueva versión disponible",
@@ -4496,6 +4508,7 @@
       "serveStopped": "Servidor detenido para {{remote}} en {{backend}}.",
       "allJobsStopped": "Todos los trabajos activos se detuvieron con éxito.",
       "automationUnavailable": "No se pudieron iniciar las programaciones ni los observadores de archivos: {{error}}",
+      "testAlert": "Esta es una alerta de prueba de RClone Manager.",
       "allServesStopped": "Todos los servidores activos se cerraron con éxito.",
       "allUnmounted": "Todos los remotos se desconectaron con éxito.",
       "automationStarted": "La automatización {{type}} '{{automation}}' se está ejecutando en {{backend}}.",
