@@ -7,11 +7,12 @@ permissions:
   contents: read
 
 env:
-  REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
+  IMAGE: ghcr.io/zarestia-dev/rclone-manager
 
 jobs:
-  build-and-push:
+  # Each architecture builds on its own runner, starts the image once and pushes it by
+  # digest, without a tag. `merge` ties the two digests together under the real tags.
+  build:
     permissions:
       contents: read
       packages: write
@@ -19,12 +20,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: "ubuntu-22.04"
-            arch: "linux/amd64"
-          - platform: "ubuntu-22.04-arm"
-            arch: "linux/arm64"
+          - runner: ubuntu-22.04
+            platform: linux/amd64
+            pair: linux-amd64
+          - runner: ubuntu-22.04-arm
+            platform: linux/arm64
+            pair: linux-arm64
 
-    runs-on: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
 
     steps:
@@ -39,59 +42,96 @@ jobs:
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v4
         with:
-          registry: ${{ env.REGISTRY }}
+          registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract metadata (tags, labels)
+      - name: Extract metadata (labels)
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            type=ref,event=branch
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
-            type=sha,prefix=sha-
-            type=raw,value=latest,enable={{is_default_branch}}
-          flavor: |
-            suffix=-${{ matrix.arch == 'linux/amd64' && 'amd64' || 'arm64' }}
+          images: ${{ env.IMAGE }}
 
-      - name: Build and push Docker image
+      # The image is built into the local Docker first, so nothing is pushed that does not start.
+      - name: Build for the smoke test
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          load: true
+          tags: smoke-test
+          cache-from: type=gha,scope=${{ matrix.platform }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.platform }}
+
+      - name: Smoke test
+        run: |
+          docker run -d --name smoke -p 127.0.0.1:8080:8080 smoke-test
+          docker exec smoke rclone version
+          for _ in $(seq 30); do
+            if curl -sf http://127.0.0.1:8080/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs smoke
+          exit 1
+
+      - name: Push by digest
         id: build
         uses: docker/build-push-action@v7
         with:
           context: .
-          file: ./Dockerfile
-          platforms: ${{ matrix.arch }}
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          platforms: ${{ matrix.platform }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ matrix.platform }}
           provenance: false
 
-  create-manifest:
-    needs: build-and-push
+      - name: Export digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - name: Upload digest
+        uses: actions/upload-artifact@v7
+        with:
+          name: digests-${{ matrix.pair }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  merge:
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
       packages: write
     steps:
+      - name: Download digests
+        uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digests-*
+          merge-multiple: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v4
         with:
-          registry: ${{ env.REGISTRY }}
+          registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract metadata for manifest
+      - name: Extract metadata (tags)
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          images: ${{ env.IMAGE }}
           tags: |
             type=ref,event=branch
             type=semver,pattern={{version}}
@@ -100,15 +140,9 @@ jobs:
             type=sha,prefix=sha-
             type=raw,value=latest,enable={{is_default_branch}}
 
-      - name: Create and push multi-arch manifest
-        env:
-          TAGS: ${{ steps.meta.outputs.tags }}
+      - name: Create and push the multi-arch manifest
+        working-directory: ${{ runner.temp }}/digests
         run: |
-          echo "$TAGS" | while IFS= read -r tag; do
-            if [ -n "$tag" ]; then
-              echo "Creating manifest for: $tag"
-              docker buildx imagetools create -t "${tag}" \
-                "${tag}-amd64" \
-                "${tag}-arm64"
-            fi
-          done
+          docker buildx imagetools create \
+            $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
+            $(printf "${IMAGE}@sha256:%s " *)

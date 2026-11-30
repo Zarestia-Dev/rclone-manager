@@ -8,6 +8,7 @@ use crate::services::settings::schema::AppSettings;
 pub fn create_settings_manager(config_dir: &Path) -> Result<AppSettingsManager, String> {
     let mut builder = rcman::SettingsManager::builder("rclone-manager", env!("CARGO_PKG_VERSION"))
         .with_config_dir(config_dir)
+        .with_env_prefix("RCLONE_MANAGER")
         .with_env_credentials()
         .with_vault()
         .with_schema::<AppSettings>()
@@ -152,6 +153,28 @@ mod tests {
             );
             assert!(!directory.path().join(format!("{section}.json")).exists());
         }
+    }
+
+    /// `RCLONE_MANAGER_<CATEGORY>_<KEY>` overrides a setting for this run only, so
+    /// a server or a container can be configured without the settings file.
+    #[test]
+    #[allow(clippy::disallowed_methods)]
+    fn environment_variables_override_a_setting_without_storing_it() {
+        // A setting that no other test reads, so parallel tests cannot interfere.
+        const VARIABLE: &str = "RCLONE_MANAGER_CORE_BANDWIDTH_LIMIT";
+        let directory = tempfile::tempdir().unwrap();
+        let manager = create_settings_manager(directory.path()).unwrap();
+        assert_eq!(manager.get_value("core.bandwidth_limit").unwrap(), "");
+
+        unsafe { std::env::set_var(VARIABLE, "10M") };
+        let overridden = manager.get_value("core.bandwidth_limit");
+        let flagged = manager.metadata().unwrap()["core.bandwidth_limit"]
+            .get_meta_bool(rcman::meta::ENV_OVERRIDE);
+        unsafe { std::env::remove_var(VARIABLE) };
+
+        assert_eq!(overridden.unwrap(), "10M");
+        assert_eq!(flagged, Some(true));
+        assert_eq!(manager.get_value("core.bandwidth_limit").unwrap(), "");
     }
 
     #[test]

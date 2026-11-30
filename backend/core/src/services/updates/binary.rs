@@ -132,7 +132,8 @@ fn replace_bundle(target: &Path, payload: &[u8], root: &str) -> Result<(), Strin
 
 /// Unpacks the new bundle in the user's temporary folder, where no rights are
 /// needed, and swaps it in as root. The old bundle is put back when the copy fails.
-/// The new bundle keeps the owner the copy gives it, so the next update asks again.
+/// `ditto` keeps the owner of the unpacked files, the user, so the next update is
+/// written without the password.
 #[cfg(target_os = "macos")]
 fn replace_bundle_as_administrator(
     target: &Path,

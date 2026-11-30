@@ -49,6 +49,8 @@ See [platform TODOs](https://github.com/Zarestia-Dev/rclone-manager/blob/master/
 docker run -d \
   --name rclone-manager \
   --restart=unless-stopped \
+  --init \
+  --stop-timeout 30 \
   -p 127.0.0.1:8080:8080 \
   -v rclone-config:/config \
   -v rclone-manager-data:/data \

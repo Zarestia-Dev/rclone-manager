@@ -96,7 +96,8 @@ pub fn run() {
     #[cfg(all(desktop, target_os = "linux"))]
     wait_for_display_ready();
 
-    let mut builder = super::plugins::register(tauri::Builder::default());
+    let mut builder =
+        super::plugins::register(tauri::Builder::default(), !cli_args.general.print_paths);
 
     builder = crate::native::protocol::register_protocols(builder);
 

@@ -15,6 +15,12 @@ services:
     container_name: rclone-manager
     restart: unless-stopped
 
+    # Reaps the processes rclone leaves behind (the server runs as PID 1).
+    init: true
+    # The server unmounts and stops its jobs on shutdown, which can take up to 27 seconds;
+    # Docker's default of 10 would kill it halfway and leave mounts stuck.
+    stop_grace_period: 30s
+
     ports:
       - '8080:8080'
       # Do NOT publish 53682 for OAuth: rclone's OAuth callback server listens on
@@ -24,7 +30,7 @@ services:
       # and paste a token made by 'rclone authorize' on another machine.
 
     volumes:
-      - rclone-data:/data # App data & rclone binary (auto-downloaded on first run)
+      - rclone-data:/data # App data, and the rclone you update from the app
       - rclone-config:/config # rclone.conf
 
     environment:
@@ -46,6 +52,9 @@ services:
       # Most users behind a reverse proxy (NPM, Traefik) don't need this.
       # - RCLONE_MANAGER_USER=admin
       # - RCLONE_MANAGER_PASS=changeme
+      # Or read them from files (e.g. Docker secrets), so 'docker inspect' does not show them:
+      # - RCLONE_MANAGER_USER_FILE=/run/secrets/rclone_user
+      # - RCLONE_MANAGER_PASS_FILE=/run/secrets/rclone_pass
 
       # --- Optional: HTTPS/TLS ---
       # Mount your certs and uncomment these to enable HTTPS directly.
@@ -76,13 +85,6 @@ services:
     #   - apparmor:unconfined
     # volumes:
     #   - /mnt/remotes:/mnt/remotes:rshared
-
-    healthcheck:
-      test: ['CMD', 'curl', '-sf', 'http://localhost:8080/health']
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 15s
 
 volumes:
   rclone-data:

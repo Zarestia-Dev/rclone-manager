@@ -512,15 +512,23 @@ impl RemoteSettings {
     ) -> std::collections::HashMap<String, Self> {
         let remotes = match manager.sub_settings("remotes") {
             Ok(r) => r,
-            Err(_) => return std::collections::HashMap::new(),
+            Err(error) => {
+                log::error!("Remote settings are unavailable: {error}");
+                return std::collections::HashMap::new();
+            }
         };
-        let all_values = remotes.get_all_values().unwrap_or_default();
+        let all_values = remotes.get_all_values().unwrap_or_else(|error| {
+            log::error!("Failed to read the saved remote settings: {error}");
+            Default::default()
+        });
         all_values
             .into_iter()
-            .filter_map(|(name, val)| {
-                serde_json::from_value::<Self>(val)
-                    .ok()
-                    .map(|settings| (name, settings))
+            .filter_map(|(name, val)| match serde_json::from_value::<Self>(val) {
+                Ok(settings) => Some((name, settings)),
+                Err(error) => {
+                    log::error!("Ignoring the saved settings of remote '{name}': {error}");
+                    None
+                }
             })
             .collect()
     }
