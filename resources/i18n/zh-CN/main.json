@@ -306,7 +306,8 @@
     "rules": "规则",
     "actions": "操作",
     "defaultActionName": "系统通知",
-    "defaultRuleName": "默认规则",
+    "defaultRuleName": "问题与更新",
+    "finishedRuleName": "已完成的任务",
     "unacknowledged": "未确认",
     "acknowledgeAll": "全部确认",
     "clearHistory": "清除历史记录",
@@ -355,6 +356,8 @@
       "cooldown": "冷却时间（秒）",
       "eventFilter": "事件类型过滤",
       "eventFilterHint": "留空以匹配所有事件类型。",
+      "stageFilter": "阶段过滤",
+      "stageFilterHint": "留空以匹配所有阶段。提示是您可能需要处理的事项，例如有可用的更新。",
       "remoteFilter": "远程过滤",
       "remoteFilterHint": "留空以匹配所有远程。",
       "originFilterHint": "留空以匹配任何来源。",
@@ -382,6 +385,13 @@
       "automation": "自动化",
       "system": "系统事件",
       "workflow": "可视化工作流"
+    },
+    "stages": {
+      "started": "已启动",
+      "succeeded": "成功",
+      "failed": "失败",
+      "stopped": "已停止",
+      "notice": "提示"
     },
     "action": {
       "basicInfo": "基本信息",
@@ -502,7 +512,7 @@
       },
       "notifications": {
         "label": "启用通知",
-        "description": "显示应用程序事件（挂载、同步、更新等）的桌面通知。"
+        "description": "显示系统通知。在“警报与通知 › 规则”中设置哪些事件会显示通知；在您使用应用时，仅显示失败通知。"
       },
       "restrict": {
         "label": "限制敏感值",
@@ -604,6 +614,7 @@
       },
       "app_update_channel": {
         "label": "应用更新通道",
+        "description": "稳定版仅提供稳定版本。测试版提供最新版本，无论是稳定版还是测试版。",
         "options": {
           "stable": "稳定版",
           "beta": "测试版"
@@ -767,6 +778,7 @@
   },
   "titlebar": {
     "addRemoteMenu": "添加远程存储菜单",
+    "skipToNavigation": "跳转到导航",
     "home": "主页",
     "internetStatus": "网络连接状态",
     "appMenu": "应用菜单",
@@ -2272,7 +2284,8 @@
       "channelBeta": "测试版",
       "channelDev": "开发版",
       "channelStableDesc": "推荐大多数用户使用",
-      "channelBetaDesc": "最新功能",
+      "channelBetaDesc": "最新版本，稳定版或测试版",
+      "channelBetaDescRclone": "来自 beta.rclone.org 的最新测试版构建",
       "downloadPage": "下载页面",
       "managedBuildNotice": "此构建无法通过应用程序更新程序更新。请手动安装更新。",
       "openFlathub": "打开 Flathub",
@@ -2492,6 +2505,7 @@
       "active": "已启用",
       "connecting": "连接中...",
       "local": "本地",
+      "inProcess": "内置 rclone",
       "name": "名称",
       "enableAuth": "自定义身份验证",
       "selectConfigFile": "选择配置文件",
@@ -3908,7 +3922,8 @@
       "completedViaStop": "工作流“{{name}}”通过停止节点完成",
       "stoppedByUser": "工作流执行已被用户停止",
       "finishedWithFailures": "工作流“{{name}}”已结束，有 {{count}} 个步骤失败",
-      "stepsFailed": "{{count}} 个步骤失败",
+      "failedStep": "步骤 '{{step}}'：{{error}}",
+      "stepsFailed": "步骤 '{{step}}'：{{error}}（失败步骤：{{count}}）",
       "executionCancelled": "工作流执行已取消",
       "summaryCheckDifferences": "检查发现 {{total}} 处差异：{{differ}} 个不同，{{dst}} 个在目标中缺失，{{src}} 个在源中缺失。",
       "summaryCheckErrors": "检查完成，有 {{count}} 个错误。",
@@ -4063,8 +4078,10 @@
       "notFound": "未找到后端 '{{name}}'",
       "cannotConnect": "无法连接到“{{name}}”：{{error}}",
       "connectionFailed": "连接失败：{{error}}",
-      "listFailedReverted": "已连接，但列出后端项目失败：{{error}}。已切换回 Local。",
-      "tooSlowReverted": "后端已接受连接，但列出其项目时过慢。已切换回 Local。"
+      "listFailedReverted": "已连接，但列出后端项目失败：{{error}}。已切换回“{{name}}”。",
+      "tooSlowReverted": "后端已接受连接，但列出其项目时过慢。已切换回“{{name}}”。",
+      "tooSlow": "列出项目时过慢",
+      "unexpectedAnswer": "服务器返回了意外的响应：{{error}}"
     },
     "job": {
       "notFound": "未找到任务信息",
@@ -4132,6 +4149,7 @@
       "androidInstallPermission": "Allow this app to install updates in Android settings, then retry installation.",
       "invalidAndroidPackage": "The APK must be a newer version of this application signed by the same publisher.",
       "noPrivilegePrompt": "此处无法请求管理员密码（需要带 polkit 代理的 pkexec，或配合 zenity 或 kdialog 的 sudo）。请通过“在 GitHub 查看”下载软件包，然后在终端中安装：{{command}}",
+      "authorizationDenied": "未获得管理员权限，更新未安装。",
       "verificationFailed": "无法验证更新：其签名、校验和或元数据不匹配。",
       "insecureDownload": "更新下载未通过 HTTPS 提供。",
       "downloadTooLarge": "更新下载的大小超出预期。",
@@ -4146,6 +4164,7 @@
       "saveFailed": "保存设置失败：{{error}}",
       "resetFailed": "重置设置失败：{{error}}",
       "resetAllFailed": "重置所有设置失败：{{error}}",
+      "autostartFailed": "更改“开机自启”失败：{{error}}",
       "deleteFailed": "删除远程存储设置失败：{{error}}",
       "taskFailed": "设置任务失败：{{error}}",
       "deleteEntryFailed": "无法删除设置条目：{{error}}",
@@ -4335,6 +4354,7 @@
       "automationStopped": "{{type}} 自动化已停止",
       "allJobsStopped": "所有任务已停止",
       "automationUnavailable": "自动化不可用",
+      "testAlert": "测试警报",
       "allServesStopped": "所有服务器已停止",
       "allUnmounted": "所有远程连接已断开",
       "updateFound": "发现新版本",
@@ -4375,6 +4395,7 @@
       "serveStopped": "已停止 {{backend}} 上 {{remote}} 的服务。",
       "allJobsStopped": "已成功终止所有活动任务。",
       "automationUnavailable": "无法启动计划任务和文件监视：{{error}}",
+      "testAlert": "这是来自 RClone Manager 的测试警报。",
       "allServesStopped": "已成功关闭所有活动服务器。",
       "allUnmounted": "已成功断开所有远程挂载。",
       "automationStarted": "{{type}} 自动化 '{{automation}}' 正在 {{backend}} 上运行。",

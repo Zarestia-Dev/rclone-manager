@@ -9,10 +9,11 @@ use crate::rclone::endpoints::serve;
 use crate::rclone::state::remote_refresh::refresh_serves_quietly;
 use crate::services::paths::AppPaths;
 use crate::utils::app::notification::NotificationEvent;
-use crate::utils::app::notification::ServeStage;
 use crate::utils::app::notification::notify;
+use crate::utils::app::notification::{ServeStage, Target};
 use crate::utils::logging::log::log_operation;
 use crate::utils::types::logs::LogLevel;
+use crate::utils::types::origin::Origin;
 use crate::utils::types::remotes::OperationType;
 use crate::utils::types::remotes::ProfileParams;
 use crate::utils::types::starter::{self, Starter};
@@ -187,13 +188,18 @@ pub async fn start_serve(
             );
             notify(
                 &app,
-                NotificationEvent::Serve(ServeStage::Failed {
-                    backend: backend_name_for_err.clone(),
-                    remote: params.remote_name.clone(),
-                    profile: profile.clone(),
+                NotificationEvent::Serve {
+                    target: Target {
+                        backend: backend_name_for_err.clone(),
+                        remote: params.remote_name.clone(),
+                        profile: profile.clone(),
+                    },
                     protocol: serve_type.clone(),
-                    error: mapped_error.clone(),
-                }),
+                    stage: ServeStage::Failed {
+                        error: mapped_error.clone(),
+                        origin: Origin::of_work(params.origin.as_ref(), params.starter.as_ref()),
+                    },
+                },
             );
             mapped_error
         })?;
@@ -245,15 +251,20 @@ pub async fn start_serve(
         params.remote_name, serve_response.id, serve_response.addr
     );
 
-    let backend_name = backend.name.clone();
     notify(
         &app,
-        NotificationEvent::Serve(ServeStage::Started {
-            backend: backend_name,
-            remote: params.remote_name.clone(),
-            profile,
-            protocol: addr.clone(), // Or extracted protocol
-        }),
+        NotificationEvent::Serve {
+            target: Target {
+                backend: backend.name.clone(),
+                remote: params.remote_name.clone(),
+                profile,
+            },
+            protocol: serve_type.clone(),
+            stage: ServeStage::Started(Origin::of_work(
+                params.origin.as_ref(),
+                params.starter.as_ref(),
+            )),
+        },
     );
 
     Ok(serve_response)
@@ -320,13 +331,15 @@ pub(crate) async fn stop_serve_on_backend(
             );
             notify(
                 &app,
-                NotificationEvent::Serve(ServeStage::StopFailed {
-                    backend: backend_name_for_err.clone(),
-                    remote: remote_name.clone(),
-                    profile: profile.clone(),
+                NotificationEvent::Serve {
+                    target: Target {
+                        backend: backend_name_for_err.clone(),
+                        remote: remote_name.clone(),
+                        profile: profile.clone(),
+                    },
                     protocol: protocol.clone(),
-                    error: error.clone(),
-                }),
+                    stage: ServeStage::StopFailed(error.clone()),
+                },
             );
             error
         });
@@ -350,12 +363,15 @@ pub(crate) async fn stop_serve_on_backend(
     let backend_name = backend.name.clone();
     notify(
         &app,
-        NotificationEvent::Serve(ServeStage::Stopped {
-            backend: backend_name,
-            remote: remote_name.clone(),
-            profile,
+        NotificationEvent::Serve {
+            target: Target {
+                backend: backend_name,
+                remote: remote_name.clone(),
+                profile,
+            },
             protocol: protocol.clone(),
-        }),
+            stage: ServeStage::Stopped,
+        },
     );
 
     Ok(crate::localized_success!("backendSuccess.serve.stopSuccess", "serverId" => &server_id))
@@ -410,7 +426,7 @@ pub async fn stop_all_serves(app: AppHandle, context: OperationContext) -> Resul
 
     if !context.is_shutdown() {
         refresh_serves_quietly(&app, &backend).await;
-        notify(&app, NotificationEvent::Serve(ServeStage::AllStopped));
+        notify(&app, NotificationEvent::AllServesStopped);
     }
 
     info!("✅ All serves stopped successfully");

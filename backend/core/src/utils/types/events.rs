@@ -161,6 +161,12 @@ pub const WORKFLOW_EXECUTION_STATE_CHANGED: &str = "workflow_execution_state_cha
 
 pub const ALERT_FIRED: &str = "alert_fired";
 
+/// Emitted when the alert rules and actions have been (re)loaded from the settings: at startup,
+/// which a locked vault holds back until the interface is already open, and after a restore.
+/// - Emitted by: `services::initialization` (`load_alert_state`)
+/// - Handled by: `AlertService` (loads the rules and actions again)
+pub const ALERTS_CACHE_CHANGED: &str = "alerts_cache_changed";
+
 // --- Application Events ---
 
 pub const APP_EVENT: &str = "app_event";
@@ -238,6 +244,7 @@ pub const SSE_FORWARD_EVENTS: &[&str] = &[
     BROWSE,
     UPDATER_STATE_CHANGED,
     ALERT_FIRED,
+    ALERTS_CACHE_CHANGED,
     SYSTEM_STATUS,
     VAULT_STATE_CHANGED,
 ];

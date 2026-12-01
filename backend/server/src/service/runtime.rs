@@ -18,7 +18,13 @@ pub fn run() {
     super::tray::init(&app, &cli_args.server);
     // Before setup, which writes this server's entry when start at login is on.
     #[cfg(not(target_os = "macos"))]
-    super::autostart::remove_legacy_entry();
+    if let Err(error) = rclone_manager_core::utils::app::autostart::remove_entry(super::LEGACY_NAME)
+    {
+        eprintln!(
+            "Failed to remove the start-at-login entry of {}: {error}",
+            super::LEGACY_NAME
+        );
+    }
     if let Err(error) = rclone_manager_core::app::setup_context(&app, None) {
         eprintln!("Failed to initialize application: {error}");
         std::process::exit(1);
@@ -70,8 +76,8 @@ struct ServerHost {
 }
 #[async_trait::async_trait]
 impl rclone_manager_core::context::Host for ServerHost {
-    fn update_method(&self) -> services::updates::policy::UpdateMethod {
-        services::updates::policy::UpdateMethod::Binary
+    fn installation_kind(&self) -> services::updates::policy::InstallationKind {
+        services::updates::policy::InstallationKind::Server
     }
     fn resolve_paths(
         &self,
@@ -88,16 +94,6 @@ impl rclone_manager_core::context::Host for ServerHost {
         paths: &services::paths::AppPaths,
     ) -> Result<(), String> {
         super::instance::claim(app, paths)
-    }
-    #[cfg(not(target_os = "macos"))]
-    fn set_autostart(&self, enabled: bool) {
-        super::autostart::set(enabled);
-    }
-    /// Rewrites the entry, which may still hold the path and `--tray` argument of
-    /// the Tauri app.
-    #[cfg(not(target_os = "macos"))]
-    fn sync_autostart(&self) {
-        super::autostart::set(true);
     }
     #[cfg(not(target_os = "macos"))]
     fn run_on_main_thread(&self, task: Box<dyn FnOnce() + Send>) -> Result<(), String> {

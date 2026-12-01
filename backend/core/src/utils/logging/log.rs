@@ -88,6 +88,15 @@ pub fn init_logging(log_level: &str, app_handle: AppHandle) -> Result<(), String
     }
 
     log::set_logger(&DynamicLogger).map_err(|error| error.to_string())?;
+    // The default hook prints a panic to stderr only, which nobody sees in a desktop app.
+    let print = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        log::error!(
+            "Panic: {info}\n{}",
+            std::backtrace::Backtrace::force_capture()
+        );
+        print(info);
+    }));
 
     let (tx, mut rx) = mpsc::channel::<LogEntry>(1000);
 

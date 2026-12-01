@@ -16,12 +16,14 @@ describe('FlagConfigService cache scope', () => {
   let service: FlagConfigService;
   let switched: Subject<void>;
   let vault: Subject<VaultStatePayload>;
+  let engineReady: Subject<void>;
   const invoke = vi.fn();
   const getMountTypes = vi.fn();
   const getServeTypes = vi.fn();
   beforeEach(() => {
     switched = new Subject();
     vault = new Subject();
+    engineReady = new Subject();
     invoke.mockReset().mockResolvedValue([]);
     getMountTypes.mockReset().mockResolvedValue(['cmount']);
     getServeTypes.mockReset().mockResolvedValue(['http']);
@@ -38,6 +40,7 @@ describe('FlagConfigService cache scope', () => {
           useValue: {
             listenToBackendSwitched: (): Subject<void> => switched,
             listenToVaultState: (): Subject<VaultStatePayload> => vault,
+            listenToRcloneEngineReady: (): Subject<void> => engineReady,
           },
         },
       ],
@@ -82,6 +85,19 @@ describe('FlagConfigService cache scope', () => {
       });
     }
   );
+
+  it('reads the option values again after one was applied or the engine restarted', async () => {
+    await service.getGroupedOptions();
+    await service.applyOption('main', 'Retries', 0);
+    expect(service.groupedOptions()).toBeNull();
+
+    await service.getGroupedOptions();
+    engineReady.next();
+    expect(service.groupedOptions()).toBeNull();
+    expect(
+      invoke.mock.calls.filter(([command]) => command === 'get_grouped_options_with_values')
+    ).toHaveLength(2);
+  });
 
   it('propagates live option failures so the caller can retain unsaved changes', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);

@@ -6,9 +6,46 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **`--version`**: `rclone-manager --version` (or `-V`) and `rclone-manager-server --version` print the version with the system (OS, kernel, architecture), the build (Rust version, target, Cargo features) and, for the desktop app, the web view version, in the shape of `rclone --version`, for bug reports.
+- **`--print-paths`**: `rclone-manager --print-paths` and `rclone-manager-server --print-paths` print the data, cache and logs folders in use (after `--data-dir`, the environment and the portable layout) and exit, without creating them and also while the app is running.
+- **Any Setting From the Environment**: A variable named `RCLONE_MANAGER_<CATEGORY>_<KEY>` (for example `RCLONE_MANAGER_DEVELOPER_LOG_LEVEL=debug` or `RCLONE_MANAGER_CORE_RCLONE_BINARY=/usr/bin/rclone`) overrides that setting for the run without changing the settings file. A value the setting does not accept is ignored and logged.
+- **Notification When Rclone Stops Responding**: If the running rclone engine stops answering, a notification says so once, with the error, while the app starts it again. A crash of the app itself is written to the log with its backtrace.
+- **Arch Linux Package for the Desktop App**: Each release has an Arch Linux package (`RClone.Manager-<version>-1-<x86_64|aarch64>.pkg.tar.zst`) next to the DEB and RPM, with the same files as the DEB. The app updates it with `pacman -U`, and the AUR package `rclone-manager` now repackages the same file, so an AUR installation updates in the app too.
+
 ### Changed
 
+- **Fewer, More Useful Notifications**: System notifications no longer show for every event. What changes for you:
+  - **Two default rules**: **Problems and Updates** (failures, engine errors and a new version) and **Finished Work** (a job, mount or serve you started from the dashboard, the file browser or a Quick Run that has finished). They replace the old **Default Rule**, which took every event; a default rule you changed stays as it was.
+  - **While you use the app**, only failures and other important events show a system notification; the rest go to the alert history only. The server has no window to use, so this does not apply there.
+  - **Stage Filter**: A rule can take only the events of some stages (Started, Succeeded, Failed, Stopped, Notice) in **Alerts & Notifications › Rules**, and the rules list shows each rule's filters, origins included.
+  - **Enable Notifications** (Preferences › General) now switches system notifications on and off for every rule, the workflow notification step included, instead of only the default rule as it was when the app first started.
+  - **"New Version Available"** is shown once per version while the app runs, instead of again at every background check.
+  - **A workflow is announced once**: A workflow you start by hand counts as started from the dashboard, so its result reaches **Finished Work**. The jobs, mounts and serves it starts are left to the workflow's own notification, and a failed workflow names the step that failed and rclone's error.
+  - **Severity follows the result**: A failure is High, a stop a Warning, everything else Info; a failed update is now High and **All Jobs Stopped** a Warning. Unmount and serve-stop notifications name the profile.
+- **One Start-at-Login Code for the App and the Server**: Both write the entry with the same code now. The app writes it again at every start, as the server did, so an entry that names an old path or is gone runs this version again; a Flatpak keeps asking the Background portal, and a development build leaves the entry alone at start. The server on macOS has the setting too (untested there).
+- **One Updater for Every Installation**: The desktop app now installs its own updates on every system, from the same signed catalog as the portable, server and AppImage builds; Tauri's updater is gone. Versions up to 0.3.7 still update once through Tauri. What changes for you:
+  - **Linux (DEB, RPM, Arch)**: The package is installed as root. The system asks for the password (`pkexec`, or `sudo` with a zenity or kdialog dialog where no polkit agent runs) and the app never sees it. The RPM now goes back from a beta to the latest stable release when you switch channels, like the DEB. Where neither can ask, the app shows the command to install the downloaded package.
+  - **Windows (setup and MSI)**: The installer runs once the app has exited, then the app starts again with the arguments it had. The setup keeps your shortcuts and the start-at-login entry.
+  - **macOS**: The whole app is replaced. If your user cannot write to its folder (for example `/Applications` for a user who is not an administrator), macOS asks for an administrator password in its own dialog; the app never sees it, and the old app is put back if the copy fails.
+  - **Dismissing the password dialog** (Linux and macOS) now says that the update was not installed because administrator permission was not given, instead of showing an empty error.
+- **Update Channel Explained**: The App Update Channel setting and the channel list in the About window now say what each channel offers: Stable only stable releases, Beta the newest release, whether it is stable or a beta. A stable release newer than every beta therefore reaches the Beta channel too. For Rclone, Beta stays the latest beta build from beta.rclone.org, and the list says so.
 - **Server Releases Are Tagged `server-v`**: Server releases on GitHub are now tagged `server-v<version>` instead of `headless-v<version>`. The server finds them by itself from 0.3.7 on, and the AUR `rclone-manager-server` package follows them. Scripts that download a server release by its tag need the new name. Installations of the RClone Manager Headless app (0.3.6 and older) still move to the server through the `headless-v0.3.7` release.
+- **Docker Image: Rclone Comes With the Image**: The image holds the latest rclone release, checked against its published checksums when the image is built, instead of downloading it, without a checksum, every time a container starts with an empty `/data`. It works without internet access from the first start, and updating rclone in the app still works: the update goes to `/data`. The image also builds the frontend and the server in separate stages, runs from a smaller runtime (without `gosu`, `openssl` and `unzip`) and a stripped binary, and builds with the stable Rust release, as CI does, instead of nightly.
+- **Docker Image: Faster and Safer Restarts**: A restart only changes the owner of `/data`, `/config` and the home folder when it differs from `PUID` and `PGID`, instead of walking every file. `docker-compose.yml` runs with an init process and waits 30 seconds on `docker stop`, so the server can unmount its remotes. Add `--init --stop-timeout 30` to `docker run` too.
+- **Docker Image: Credentials From Files**: `RCLONE_MANAGER_USER_FILE` and `RCLONE_MANAGER_PASS_FILE` read the Basic authentication login from a file, such as a Docker secret, so `docker inspect` does not show it.
+
+### Fixed
+
+- **Workflow Filter of Alert Rules Never Matched**: A rule limited to some workflows saved their names while the events carried their IDs, so it never fired. Rules now save the workflow IDs; edit such a rule once and choose its workflows again.
+- **MQTT Alerts Lost After a Quiet Moment**: The connection to the broker was kept open and died after its keep-alive time, so an alert sent after a pause never arrived (QoS 0 and 1). Each alert now opens its own connection.
+- **No Alert Rules After Unlocking the Vault**: After the encrypted configuration was unlocked at startup, the Alerts & Notifications window showed no rules or actions until the interface was reloaded. It loads them as soon as they are ready.
+- **Docker Compose Health Check With TLS or Another Port**: `docker-compose.yml` checked `http://localhost:8080` whatever the setup, so a container with TLS or another `RCLONE_MANAGER_PORT` always showed as unhealthy. The check built into the image, which knows both, is used now.
+- **Start on Startup Tells You When It Fails**: If the app cannot add or remove its start-at-login entry (a locked registry key, a read-only folder), the setting stays as it was and a message says why, instead of showing the setting as on while nothing starts. The setting window puts the switch back.
+- **Start at Login with a Space in the Path**: The start-at-login entry is now written with the path in quotes, so the app or the server in a folder with a space in its name (a ZIP unpacked to `My Apps`) starts at login.
+- **Folder Watcher Stopped After Its Folder Was Deleted (Windows)**: When a watched folder was deleted and created again, for example by removing and re-adding a folder or by a tool that rebuilds it, the watcher stayed running but no longer saw any change in it, because Windows tells only the parent folder about the deletion. The watcher now also watches the parent of each watched folder (not its subfolders) and picks the folder up again when it returns, as it already did on Linux and macOS.
+
 ## [0.3.7] - 2026-11-27
 
 ### Warning

@@ -306,7 +306,8 @@
     "rules": "規則",
     "actions": "操作",
     "defaultActionName": "系統通知",
-    "defaultRuleName": "預設規則",
+    "defaultRuleName": "問題與更新",
+    "finishedRuleName": "已完成的工作",
     "unacknowledged": "未確認",
     "acknowledgeAll": "全部確認",
     "clearHistory": "清除歷史記錄",
@@ -355,6 +356,8 @@
       "cooldown": "冷卻時間（秒）",
       "eventFilter": "事件型別過濾",
       "eventFilterHint": "留空以匹配所有事件型別。",
+      "stageFilter": "階段過濾",
+      "stageFilterHint": "留空以匹配所有階段。提示是您可能需要處理的事項，例如有可用的更新。",
       "remoteFilter": "遠端過濾",
       "remoteFilterHint": "留空以匹配所有遠端。",
       "originFilterHint": "留空以匹配任何來源。",
@@ -382,6 +385,13 @@
       "automation": "自動化",
       "system": "系統事件",
       "workflow": "視覺化工作流程"
+    },
+    "stages": {
+      "started": "已啟動",
+      "succeeded": "成功",
+      "failed": "失敗",
+      "stopped": "已停止",
+      "notice": "提示"
     },
     "action": {
       "basicInfo": "基本資訊",
@@ -504,7 +514,7 @@
       },
       "notifications": {
         "label": "啟用通知",
-        "description": "顯示應用程式事件（掛載、同步、更新等）的桌面通知。"
+        "description": "顯示系統通知。在「警報與通知 › 規則」中設定哪些事件會顯示通知；在您使用應用程式時，僅顯示失敗通知。"
       },
       "restrict": {
         "label": "限制敏感值",
@@ -606,6 +616,7 @@
       },
       "app_update_channel": {
         "label": "應用程式更新通道",
+        "description": "穩定版僅提供穩定版本。測試版提供最新版本，不論是穩定版或測試版。",
         "options": {
           "stable": "穩定版",
           "beta": "測試版"
@@ -767,6 +778,7 @@
   },
   "titlebar": {
     "addRemoteMenu": "新增遠端連線選單",
+    "skipToNavigation": "跳至導覽",
     "home": "首頁",
     "internetStatus": "網際網路連線狀態",
     "appMenu": "應用程式選單",
@@ -2313,7 +2325,8 @@
       "channelBeta": "測試版",
       "channelDev": "開發版",
       "channelStableDesc": "推薦大多數使用者使用",
-      "channelBetaDesc": "最新功能",
+      "channelBetaDesc": "最新版本，穩定版或測試版",
+      "channelBetaDescRclone": "來自 beta.rclone.org 的最新測試版建置",
       "downloadPage": "下載頁面",
       "managedBuildNotice": "此構建無法透過應用程式更新程式更新。請手動安裝更新。",
       "openFlathub": "開啟 Flathub",
@@ -2533,6 +2546,7 @@
       "active": "已啟用",
       "connecting": "連線中...",
       "local": "本機",
+      "inProcess": "內建 rclone",
       "name": "名稱",
       "enableAuth": "自定義身分驗證",
       "selectConfigFile": "選擇設定檔案",
@@ -3949,7 +3963,8 @@
       "completedViaStop": "工作流程「{{name}}」透過停止節點完成",
       "stoppedByUser": "工作流程執行已被使用者停止",
       "finishedWithFailures": "工作流程「{{name}}」已結束，有 {{count}} 個步驟失敗",
-      "stepsFailed": "{{count}} 個步驟失敗",
+      "failedStep": "步驟 '{{step}}'：{{error}}",
+      "stepsFailed": "步驟 '{{step}}'：{{error}}（失敗步驟：{{count}}）",
       "executionCancelled": "工作流程執行已取消",
       "summaryCheckDifferences": "檢查發現 {{total}} 處差異：{{differ}} 個不同，{{dst}} 個在目的地缺少，{{src}} 個在來源缺少。",
       "summaryCheckErrors": "檢查完成，有 {{count}} 個錯誤。",
@@ -4104,8 +4119,10 @@
       "notFound": "未找到後端 '{{name}}'",
       "cannotConnect": "無法連線到「{{name}}」：{{error}}",
       "connectionFailed": "連線失敗：{{error}}",
-      "listFailedReverted": "已連線，但列出後端項目失敗：{{error}}。已切換回 Local。",
-      "tooSlowReverted": "後端已接受連線，但列出其項目時過慢。已切換回 Local。"
+      "listFailedReverted": "已連線，但列出後端項目失敗：{{error}}。已切換回「{{name}}」。",
+      "tooSlowReverted": "後端已接受連線，但列出其項目時過慢。已切換回「{{name}}」。",
+      "tooSlow": "列出項目時過慢",
+      "unexpectedAnswer": "伺服器傳回了非預期的回應：{{error}}"
     },
     "job": {
       "notFound": "未找到任務資訊",
@@ -4173,6 +4190,7 @@
       "androidInstallPermission": "Allow this app to install updates in Android settings, then retry installation.",
       "invalidAndroidPackage": "The APK must be a newer version of this application signed by the same publisher.",
       "noPrivilegePrompt": "這裡無法要求管理員密碼（需要搭配 polkit 代理程式的 pkexec，或搭配 zenity 或 kdialog 的 sudo）。請透過「在 GitHub 檢視」下載套件，然後在終端機中安裝：{{command}}",
+      "authorizationDenied": "未取得管理員權限，更新未安裝。",
       "verificationFailed": "無法驗證更新：其簽章、總和檢查碼或中繼資料不符。",
       "insecureDownload": "更新下載未透過 HTTPS 提供。",
       "downloadTooLarge": "更新下載的大小超出預期。",
@@ -4187,6 +4205,7 @@
       "saveFailed": "儲存設定失敗：{{error}}",
       "resetFailed": "重設設定失敗：{{error}}",
       "resetAllFailed": "重設所有設定失敗：{{error}}",
+      "autostartFailed": "變更「開機自動啟動」失敗：{{error}}",
       "deleteFailed": "刪除遠端連線設定失敗：{{error}}",
       "taskFailed": "設定工作失敗：{{error}}",
       "deleteEntryFailed": "無法刪除設定項目：{{error}}",
@@ -4376,6 +4395,7 @@
       "automationStopped": "{{type}} 自動化已停止",
       "allJobsStopped": "所有任務已停止",
       "automationUnavailable": "自動化無法使用",
+      "testAlert": "測試警報",
       "allServesStopped": "所有伺服器已停止",
       "allUnmounted": "所有遠端連線已斷開",
       "updateFound": "發現新版本",
@@ -4420,6 +4440,7 @@
       "serveStopped": "已停止 {{backend}} 上 {{remote}} 的服務。",
       "allJobsStopped": "已成功終止所有活動任務。",
       "automationUnavailable": "無法啟動排程和檔案監看：{{error}}",
+      "testAlert": "這是來自 RClone Manager 的測試警報。",
       "allServesStopped": "已成功關閉所有活動伺服器。",
       "allUnmounted": "已成功斷開所有遠端掛載。",
       "automationStarted": "{{type}} 自動化 '{{automation}}' 正在 {{backend}} 上執行。",

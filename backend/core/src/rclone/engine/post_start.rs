@@ -8,6 +8,13 @@ use crate::{
 };
 
 pub async fn run_post_start_setup(app: &AppHandle) {
+    // A started engine takes its options from its flags and the saved settings again.
+    let backend_manager = app.state::<BackendManager>();
+    backend_manager
+        .options_cache
+        .remove(&backend_manager.get_active_name().await)
+        .await;
+
     let manager = app.state::<crate::services::settings::AppSettingsManager>();
     let settings_result = manager.get_all();
 
@@ -39,7 +46,7 @@ async fn refresh_caches_and_tray(app: &AppHandle) {
         &backend_manager,
         active_name,
         &*transport,
-        None,
+        crate::rclone::backend::connectivity::PROBE_TIMEOUT,
     )
     .await
     {

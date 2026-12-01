@@ -306,7 +306,8 @@
     "rules": "ルール",
     "actions": "アクション",
     "defaultActionName": "OS通知",
-    "defaultRuleName": "デフォルトルール",
+    "defaultRuleName": "問題と更新",
+    "finishedRuleName": "完了した作業",
     "unacknowledged": "未確認",
     "acknowledgeAll": "全て確認済みにする",
     "clearHistory": "履歴をクリア",
@@ -355,6 +356,8 @@
       "cooldown": "クールダウン（秒）",
       "eventFilter": "イベントタイプフィルタ",
       "eventFilterHint": "全てのイベントタイプに一致させるには空欄にします。",
+      "stageFilter": "ステージフィルタ",
+      "stageFilterHint": "すべてのステージに一致させるには空欄にします。お知らせは、利用可能な更新など、対応が必要になりうる内容です。",
       "remoteFilter": "リモートフィルタ",
       "remoteFilterHint": "全てのリモートに一致させるには空欄にします。",
       "originFilterHint": "任意のソースに一致させるには空欄にします。",
@@ -382,6 +385,13 @@
       "automation": "自動化",
       "system": "システムイベント",
       "workflow": "ビジュアルワークフロー"
+    },
+    "stages": {
+      "started": "開始",
+      "succeeded": "完了",
+      "failed": "失敗",
+      "stopped": "停止",
+      "notice": "お知らせ"
     },
     "action": {
       "basicInfo": "基本情報",
@@ -504,7 +514,7 @@
       },
       "notifications": {
         "label": "通知を有効化",
-        "description": "アプリのイベント（マウント、同期、更新など）に関するデスクトップ通知を表示します。"
+        "description": "システム通知を表示します。通知する出来事は「アラートと通知 › ルール」で設定します。アプリを使用中は、失敗のみ通知します。"
       },
       "restrict": {
         "label": "値を制限",
@@ -606,6 +616,7 @@
       },
       "app_update_channel": {
         "label": "アプリの更新チャンネル",
+        "description": "「安定版」は安定版のリリースのみを提供します。「ベータ版」は、安定版かベータ版かを問わず、最新のリリースを提供します。",
         "options": {
           "stable": "安定版 (Stable)",
           "beta": "ベータ版 (Beta)"
@@ -767,6 +778,7 @@
   },
   "titlebar": {
     "addRemoteMenu": "リモート追加メニュー",
+    "skipToNavigation": "ナビゲーションへスキップ",
     "home": "ホーム",
     "internetStatus": "インターネット接続状態",
     "appMenu": "アプリケーションメニュー",
@@ -2272,7 +2284,8 @@
       "channelBeta": "ベータ版 (Beta)",
       "channelDev": "開発版",
       "channelStableDesc": "ほとんどのユーザーに推奨",
-      "channelBetaDesc": "最新機能（テスト用）",
+      "channelBetaDesc": "最新のリリース（安定版またはベータ版）",
+      "channelBetaDescRclone": "beta.rclone.org の最新ベータビルド",
       "downloadPage": "ダウンロードページ",
       "managedBuildNotice": "このビルドはアプリの自動更新機能でアップデートできません。手動でインストールしてください。",
       "openFlathub": "Flathub を開く",
@@ -2492,6 +2505,7 @@
       "active": "実行中",
       "connecting": "接続中...",
       "local": "ローカル",
+      "inProcess": "内蔵 rclone",
       "name": "名前",
       "enableAuth": "認証のカスタマイズ",
       "selectConfigFile": "設定ファイルを選択",
@@ -3908,7 +3922,8 @@
       "completedViaStop": "ワークフロー '{{name}}' が停止ノードにより完了しました",
       "stoppedByUser": "ワークフローの実行はユーザーによって停止されました",
       "finishedWithFailures": "ワークフロー '{{name}}' は失敗したステップ {{count}} 件で終了しました",
-      "stepsFailed": "{{count}} 件のステップが失敗しました",
+      "failedStep": "ステップ '{{step}}': {{error}}",
+      "stepsFailed": "ステップ '{{step}}': {{error}}（失敗したステップ: {{count}}）",
       "executionCancelled": "ワークフローの実行がキャンセルされました",
       "summaryCheckDifferences": "チェックで {{total}} 件の差異が見つかりました: 相違 {{differ}} 件、宛先に不足 {{dst}} 件、ソースに不足 {{src}} 件。",
       "summaryCheckErrors": "チェックは {{count}} 件のエラーで完了しました。",
@@ -4063,8 +4078,10 @@
       "notFound": "バックエンド 「{{name}}」 が見つかりません",
       "cannotConnect": "'{{name}}' に接続できません: {{error}}",
       "connectionFailed": "接続に失敗しました: {{error}}",
-      "listFailedReverted": "接続しましたが、バックエンドの項目の一覧取得に失敗しました: {{error}}。Local に戻しました。",
-      "tooSlowReverted": "バックエンドは接続を受け付けましたが、項目の一覧取得が遅すぎました。Local に戻しました。"
+      "listFailedReverted": "接続しましたが、バックエンドの項目の一覧取得に失敗しました: {{error}}。「{{name}}」に戻しました。",
+      "tooSlowReverted": "バックエンドは接続を受け付けましたが、項目の一覧取得が遅すぎました。「{{name}}」に戻しました。",
+      "tooSlow": "項目の一覧取得が遅すぎます",
+      "unexpectedAnswer": "サーバーから予期しない応答がありました: {{error}}"
     },
     "job": {
       "notFound": "ジョブが見つかりません",
@@ -4132,6 +4149,7 @@
       "androidInstallPermission": "Allow this app to install updates in Android settings, then retry installation.",
       "invalidAndroidPackage": "The APK must be a newer version of this application signed by the same publisher.",
       "noPrivilegePrompt": "ここでは管理者パスワードを求める手段がありません（polkit エージェントと pkexec、または zenity か kdialog と sudo）。「GitHub で表示」からパッケージをダウンロードし、ターミナルでインストールしてください: {{command}}",
+      "authorizationDenied": "管理者の許可が得られなかったため、アップデートはインストールされませんでした。",
       "verificationFailed": "アップデートを検証できませんでした。署名、チェックサム、またはメタデータが一致しません。",
       "insecureDownload": "アップデートのダウンロードが HTTPS で提供されませんでした。",
       "downloadTooLarge": "アップデートのダウンロードが想定より大きいです。",
@@ -4146,6 +4164,7 @@
       "saveFailed": "設定の保存に失敗しました: {{error}}",
       "resetFailed": "設定のリセットに失敗しました: {{error}}",
       "resetAllFailed": "全ての設定のリセットに失敗しました: {{error}}",
+      "autostartFailed": "「システム起動時に実行」を変更できませんでした: {{error}}",
       "deleteFailed": "リモート設定の削除に失敗しました: {{error}}",
       "taskFailed": "設定タスクが失敗しました: {{error}}",
       "deleteEntryFailed": "設定エントリを削除できませんでした: {{error}}",
@@ -4335,6 +4354,7 @@
       "automationStopped": "{{type}} 自動化停止",
       "allJobsStopped": "全ジョブ停止",
       "automationUnavailable": "自動化を利用できません",
+      "testAlert": "テストアラート",
       "allServesStopped": "全サーバー停止",
       "allUnmounted": "全リモート切断",
       "updateFound": "新しいバージョンがあります",
@@ -4375,6 +4395,7 @@
       "serveStopped": "{{backend}} 上の {{remote}} のサーバーを停止しました。",
       "allJobsStopped": "全ての実行中のジョブを正常に終了しました。",
       "automationUnavailable": "スケジュールとファイル監視を開始できませんでした: {{error}}",
+      "testAlert": "これは RClone Manager からのテストアラートです。",
       "allServesStopped": "全ての実行中のサーバーを正常に停止しました。",
       "allUnmounted": "全てのリモートマウントを正常に切断しました。",
       "automationStarted": "{{backend}} 上で {{type}} の自動化 「{{automation}}」 を実行中です。",

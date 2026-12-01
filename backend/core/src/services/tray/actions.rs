@@ -13,7 +13,7 @@ use crate::rclone::commands::{
 use crate::services::flow::{quick_run::commands as quick_run, workflow};
 use crate::utils::spawn;
 use crate::utils::{
-    app::notification::{JobStage, NotificationEvent, notify},
+    app::notification::{JobEvent, NotificationEvent, Run, Target, notify},
     types::{
         jobs::JobType,
         origin::Origin,
@@ -169,16 +169,21 @@ fn stop_job_profile_from_tray(app: &AppHandle, remote: String, profile: String, 
                 error!("Tray: failed to stop {job_type} job for {remote} / {profile}: {error}");
                 notify(
                     &app,
-                    NotificationEvent::Job(JobStage::Failed {
-                        backend: app.state::<BackendManager>().get_active_name().await,
-                        remote,
-                        profile: Some(profile),
-                        job_type,
-                        error,
-                        origin: Origin::Dashboard,
-                        source: None,
-                        destination: None,
-                    }),
+                    NotificationEvent::Job(
+                        JobEvent {
+                            target: Target {
+                                backend: app.state::<BackendManager>().get_active_name().await,
+                                remote,
+                                profile: Some(profile),
+                            },
+                            origin: Origin::Dashboard,
+                            job_type,
+                            source: None,
+                            destination: None,
+                            automation_run: false,
+                        },
+                        Run::Failed(error),
+                    ),
                 );
             }
         }

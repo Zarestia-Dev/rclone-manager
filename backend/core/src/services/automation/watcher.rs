@@ -265,6 +265,10 @@ fn start_watch_session(
         })
         .cloned()
         .collect();
+    #[cfg(windows)]
+    for parent in parents_to_watch(&paths) {
+        let _ = watcher.watch(parent, RecursiveMode::NonRecursive);
+    }
     let pending_roots: PendingRoots = Arc::new(parking_lot::Mutex::new(pending));
     let task = crate::utils::spawn(watch_loop(
         app,
@@ -280,6 +284,24 @@ fn start_watch_session(
         task,
         pending_roots,
     })
+}
+
+/// Windows reports the removal of a watched directory only to a watcher of its parent,
+/// so the parents are watched too. A parent that a root already covers is left alone:
+/// watching it again without recursion would replace that root's recursive watch.
+#[cfg(any(windows, test))]
+fn parents_to_watch(roots: &[String]) -> Vec<&Path> {
+    let mut parents: Vec<&Path> = Vec::new();
+    for root in roots {
+        if let Some(parent) = Path::new(root).parent()
+            && !parent.as_os_str().is_empty()
+            && !roots.iter().any(|other| parent.starts_with(other))
+            && !parents.contains(&parent)
+        {
+            parents.push(parent);
+        }
+    }
+    parents
 }
 
 /// Past this many waiting paths the individual changes are dropped in favor of the roots:
@@ -344,6 +366,7 @@ async fn watch_loop(
     let mut tick = tokio::time::interval(TICK);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut awake: Option<AwakeHold> = None;
+    let mut resolved = HashMap::new();
     loop {
         // A missing root alone does not keep the device awake: it may stay missing for days.
         let waiting = !changes.waiting.is_empty() || in_flight.is_some();
@@ -355,7 +378,18 @@ async fn watch_loop(
         tokio::select! {
             event = events.recv() => match event {
                 None => break,
-                Some(event) => record_event(event, &roots, &globs, &mut watcher, &pending_roots, &mut changes, &id),
+                Some(event) => {
+                    resolve_roots(&roots, &mut resolved);
+                    let event = event.map(|mut event| {
+                        event.paths = event
+                            .paths
+                            .into_iter()
+                            .map(|path| as_configured(path, &roots, &resolved))
+                            .collect();
+                        event
+                    });
+                    record_event(event, &roots, &globs, &mut watcher, &pending_roots, &mut changes, &id);
+                }
             },
             _ = tick.tick(), if busy => {
                 retry_missing_roots(&mut watcher, &pending_roots, &mut changes);
@@ -369,6 +403,34 @@ async fn watch_loop(
             }
         }
     }
+}
+
+/// FSEvents reports the resolved location (`/private/tmp/x` for `/tmp/x`), while the
+/// roots, and the sync sources they scope, keep the path the user configured. The
+/// resolved path is remembered while the root exists, so a deleted root is still found.
+fn resolve_roots(roots: &[String], resolved: &mut HashMap<String, PathBuf>) {
+    for root in roots {
+        if !resolved.contains_key(root)
+            && let Ok(path) = Path::new(root).canonicalize()
+        {
+            resolved.insert(root.clone(), path);
+        }
+    }
+}
+
+/// The event path under the root as the user configured it.
+fn as_configured(path: PathBuf, roots: &[String], resolved: &HashMap<String, PathBuf>) -> PathBuf {
+    roots
+        .iter()
+        .find_map(|root| {
+            let relative = path.strip_prefix(resolved.get(root)?).ok()?;
+            Some(if relative.as_os_str().is_empty() {
+                PathBuf::from(root)
+            } else {
+                Path::new(root).join(relative)
+            })
+        })
+        .unwrap_or(path)
 }
 
 fn record_event(
@@ -857,6 +919,44 @@ mod tests {
         .await
         .unwrap();
         manager.stop_all().await;
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn resolved_event_paths_are_reported_under_the_configured_root() {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().join("real");
+        std::fs::create_dir(&real).unwrap();
+        let link = dir.path().join("link");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let roots = vec![link.to_string_lossy().to_string()];
+        let mut resolved = HashMap::new();
+        resolve_roots(&roots, &mut resolved);
+        let real = real.canonicalize().unwrap();
+        assert_eq!(
+            as_configured(real.join("a/b.txt"), &roots, &resolved),
+            link.join("a/b.txt")
+        );
+        assert_eq!(as_configured(real.clone(), &roots, &resolved), link);
+        // A root that is gone is still known by the path it had.
+        std::fs::remove_dir(&real).unwrap();
+        resolve_roots(&roots, &mut resolved);
+        assert_eq!(as_configured(real, &roots, &resolved), link);
+        let elsewhere = PathBuf::from("/elsewhere/file");
+        assert_eq!(
+            as_configured(elsewhere.clone(), &roots, &resolved),
+            elsewhere
+        );
+    }
+
+    #[test]
+    fn parents_are_watched_once_unless_a_root_covers_them() {
+        let roots = ["/data/a", "/data/b", "/data/a/sub", "/other", "relative"].map(String::from);
+        assert_eq!(
+            parents_to_watch(&roots),
+            [Path::new("/data"), Path::new("/")]
+        );
+        assert!(parents_to_watch(&[]).is_empty());
     }
 
     #[tokio::test]

@@ -4,7 +4,7 @@ default-members = ["server"]
 resolver = "2"
 
 [workspace.package]
-version = "0.3.8-beta.1"
+version = "0.3.8-beta.2"
 edition = "2024"
 
 [workspace.dependencies]
@@ -12,7 +12,7 @@ edition = "2024"
 rcman = { version = "0.2", default-features = false }
 async-trait = "0.1"
 base64 = "0.23"
-clap = { version = "4", features = ["derive", "env"] }
+clap = { version = "4", features = ["derive", "env", "string"] }
 dirs = "7"
 futures = "0.3"
 log = "0.4"

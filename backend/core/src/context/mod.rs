@@ -13,4 +13,6 @@ pub struct ProductInfo {
     pub release_prefix: &'static str,
     pub integration_key: &'static str,
     pub flatpak_id: &'static str,
+    /// What the start-at-login entry passes to the executable (the desktop app starts hidden).
+    pub autostart_args: &'static [&'static str],
 }

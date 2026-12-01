@@ -1,5 +1,3 @@
-#[cfg(not(target_os = "macos"))]
-mod autostart;
 mod instance;
 mod lifecycle;
 mod paths;

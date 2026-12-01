@@ -8,7 +8,7 @@ use crate::rclone::commands::serve::start_serve_profile;
 use crate::rclone::commands::sync::start_resolved_profile_batch;
 use crate::rclone::state::automations::AutomationsCache;
 use crate::services::settings::AppSettingsManager;
-use crate::utils::app::notification::{AutomationStage, NotificationEvent, notify};
+use crate::utils::app::notification::{AutomationEvent, NotificationEvent, Run, Target, notify};
 use crate::utils::cron::get_next_run;
 use crate::utils::types::automation::{Automation, AutomationStatus};
 use crate::utils::types::origin::Origin;
@@ -413,13 +413,7 @@ pub async fn execute_automation(
     if let Some(automation_type) = automation.automation_type {
         notify(
             app_handle,
-            NotificationEvent::Automation(AutomationStage::Started {
-                backend: automation.backend_name.clone(),
-                remote: automation.remote_name.clone(),
-                profile: automation.profile_name.clone(),
-                automation_name: automation.display_name(),
-                automation_type,
-            }),
+            NotificationEvent::Automation(announcement(&automation, automation_type), Run::Started),
         );
     }
 
@@ -633,6 +627,19 @@ async fn finish_execution(
     execution.map(|_| true)
 }
 
+/// What the notifications of an automation's run say about it.
+fn announcement(automation: &Automation, automation_type: OperationType) -> AutomationEvent {
+    AutomationEvent {
+        target: Target {
+            backend: automation.backend_name.clone(),
+            remote: automation.remote_name.clone(),
+            profile: Some(automation.profile_name.clone()),
+        },
+        automation_name: automation.display_name(),
+        automation_type,
+    }
+}
+
 /// A job an automation started has ended: records the outcome, sets the next cron run and
 /// announces the result when it announced the start. Returns whether it announced it.
 pub(crate) async fn finish_job_execution(
@@ -664,33 +671,17 @@ pub(crate) async fn finish_job_execution(
     let Some(automation_type) = automation.automation_type.filter(|_| automation.announced) else {
         return false;
     };
-    let event = if outcome.success {
-        AutomationStage::Completed {
-            backend: automation.backend_name.clone(),
-            remote: automation.remote_name.clone(),
-            profile: automation.profile_name.clone(),
-            automation_name: automation.display_name(),
-            automation_type,
-        }
+    let run = if outcome.success {
+        Run::Completed
     } else if outcome.stopped {
-        AutomationStage::Stopped {
-            backend: automation.backend_name.clone(),
-            remote: automation.remote_name.clone(),
-            profile: automation.profile_name.clone(),
-            automation_name: automation.display_name(),
-            automation_type,
-        }
+        Run::Stopped
     } else {
-        AutomationStage::Failed {
-            backend: automation.backend_name.clone(),
-            remote: automation.remote_name.clone(),
-            profile: automation.profile_name.clone(),
-            automation_name: automation.display_name(),
-            automation_type,
-            error: outcome.error_msg.clone().unwrap_or_default(),
-        }
+        Run::Failed(outcome.error_msg.clone().unwrap_or_default())
     };
-    notify(app, NotificationEvent::Automation(event));
+    notify(
+        app,
+        NotificationEvent::Automation(announcement(&automation, automation_type), run),
+    );
     true
 }
 

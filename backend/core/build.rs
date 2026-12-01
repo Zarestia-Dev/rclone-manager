@@ -1,4 +1,32 @@
+/// What `--version` reports about the build: the compiler, the target and the
+/// Cargo features (the build's tags), read from what Cargo gives this script.
+fn embed_build_info() {
+    let rustc = std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
+    let output = std::process::Command::new(rustc)
+        .arg("-vV")
+        .output()
+        .expect("rustc -vV");
+    let release = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .find_map(|line| line.strip_prefix("release: ").map(str::to_owned))
+        .expect("rustc -vV has no release line");
+    let mut features: Vec<String> = std::env::vars()
+        .filter_map(|(name, _)| name.strip_prefix("CARGO_FEATURE_").map(str::to_lowercase))
+        .map(|name| name.replace('_', "-"))
+        .filter(|name| name != "default")
+        .collect();
+    features.sort();
+    let target = std::env::var("TARGET").expect("TARGET is set by cargo");
+    println!("cargo:rustc-env=RCLONE_MANAGER_RUST_VERSION={release}");
+    println!("cargo:rustc-env=RCLONE_MANAGER_RUST_TARGET={target}");
+    println!(
+        "cargo:rustc-env=RCLONE_MANAGER_RUST_FEATURES={}",
+        features.join(", ")
+    );
+}
+
 fn main() {
+    embed_build_info();
     embed_translations();
     println!("cargo:rerun-if-env-changed=LIBRCLONE_SKIP_LINK_CHECK");
     println!("cargo:rerun-if-env-changed=RCLONE_SRC_DIR");

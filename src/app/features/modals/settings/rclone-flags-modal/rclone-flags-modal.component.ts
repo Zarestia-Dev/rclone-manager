@@ -684,6 +684,7 @@ export class RcloneFlagsModalComponent implements OnInit {
     this.isResetting.set(true);
     try {
       await this.rcloneBackendOptionsService.resetOptions();
+      this.flagConfigService.invalidate();
       await this.loadAndBuildOptions();
       this.notificationService.showSuccess(
         this.translate.instant('modals.rcloneFlags.notifications.resetAllSuccess')

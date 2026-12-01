@@ -2,7 +2,6 @@ static JAVA_VM: std::sync::OnceLock<jni::JavaVM> = std::sync::OnceLock::new();
 static BRIDGE_CLASS: std::sync::OnceLock<jni::objects::Global<jni::objects::JClass>> =
     std::sync::OnceLock::new();
 
-#[cfg(feature = "updater")]
 pub fn install_update_apk(path: &str) -> Result<i32, String> {
     let vm = JAVA_VM.get().ok_or("Java VM not initialized")?;
     let cls = BRIDGE_CLASS.get().ok_or("Android bridge not initialized")?;
@@ -207,6 +206,16 @@ pub fn open_content_uri_fd(uri_str: &str, mode: &str) -> Result<std::os::fd::Raw
     }
 
     Ok(raw_fd)
+}
+
+/// Whether the app's activity is in front, so the user is looking at it.
+pub fn is_app_in_foreground() -> bool {
+    with_bridge(|env, cls| {
+        use jni::{jni_sig, jni_str};
+        env.call_static_method(cls, jni_str!("isAppInForeground"), jni_sig!("()Z"), &[])?
+            .z()
+    })
+    .unwrap_or(false)
 }
 
 /// Posts a regular notification from Kotlin, which works with or without an activity.

@@ -63,10 +63,8 @@ objc2 = { version = "0.6", optional = true }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "NSColor", "NSColorSpace"], optional = true }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSNotification", "NSString", "NSObject", "NSOperation"], optional = true }
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
-tauri-plugin-autostart = { version = "2", optional = true }
 tauri-plugin-single-instance = { version = "2", optional = true }
 tauri-plugin-window-state = { version = "2", optional = true, default-features = false }
-tauri-plugin-updater = { version = "2", features = ["rustls-tls"], optional = true, default-features = false }
 
 [features]
 # Application builds. Mobile builds require --no-default-features.
@@ -75,10 +73,8 @@ desktop = [
     "rclone-manager-core/desktop",
     "shared-tauri",
     "tauri-plugin-window-state",
-    "tauri-plugin-autostart",
     "tauri-plugin-single-instance",
     "tauri/devtools",
-    "updater",
     "dep:zbus",
     "dep:windows",
     "dep:block2",
@@ -86,7 +82,7 @@ desktop = [
     "dep:objc2-app-kit",
     "dep:objc2-foundation",
 ]
-mobile = ["shared-tauri", "librclone", "rclone-manager-core/mobile", "rclone-manager-core/updater"]
+mobile = ["shared-tauri", "librclone", "rclone-manager-core/mobile"]
 
 # Distribution variants retain all default desktop functionality.
 portable = ["desktop", "tray", "rclone-manager-core/portable"]
@@ -96,10 +92,8 @@ flatpak = ["desktop", "tray", "rclone-manager-core/flatpak"]
 tray = [
     "rclone-manager-core/tray-gtk",
     "tauri-plugin-opener",
-    "tauri-plugin-autostart",
     "tauri-plugin-single-instance",
 ]
-updater = ["rclone-manager-core/updater", "dep:tauri-plugin-updater"]
 
 # Internal dependency groups. Keep plugin feature names used by Rust cfgs.
 shared-tauri = [
@@ -118,5 +112,3 @@ librclone = ["rclone-manager-core/librclone"]
 # Opt-in native mock runtime for tray tests.
 tauri-test = ["tauri/test"]
 
-# Native autostart capability exposed to shared settings.
-tauri-plugin-autostart = ["dep:tauri-plugin-autostart", "rclone-manager-core/autostart"]

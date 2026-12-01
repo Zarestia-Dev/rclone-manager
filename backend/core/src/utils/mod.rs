@@ -1,12 +1,8 @@
 pub mod app;
-#[cfg(any(
-    feature = "updater",
-    not(any(target_os = "android", target_os = "ios"))
-))]
 pub(crate) mod archive;
 pub mod constants;
 pub mod cron;
-#[cfg(all(target_os = "linux", any(feature = "desktop", feature = "flatpak")))]
+#[cfg(target_os = "linux")]
 pub mod dbus;
 pub mod format;
 pub mod github_client;

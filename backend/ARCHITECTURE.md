@@ -28,7 +28,7 @@ backend/
     ├── src/app.rs         Native composition
     ├── src/context.rs     Access to shared state from Tauri handles
     ├── src/native/        IPC, plugins, webview, notifications and updater adapter
-    ├── src/desktop/       Windows, autostart and portable paths
+    ├── src/desktop/       Windows and portable paths
     ├── gen/android/      Android application
     └── tauri.conf.json    Native resources and packaging configuration
 ```

@@ -8,6 +8,7 @@ export const BACKEND_SWITCHED = 'backend_switched' as const;
 export const REMOTE_CACHE_CHANGED = 'remote_cache_changed' as const;
 export const RCLONE_OAUTH_URL = 'rclone_oauth_url' as const;
 export const ALERT_FIRED = 'alert_fired' as const;
+export const ALERTS_CACHE_CHANGED = 'alerts_cache_changed' as const;
 export const REMOTE_SETTINGS_CHANGED = 'remote_settings_changed' as const;
 export const SYSTEM_SETTINGS_CHANGED = 'system_settings_changed' as const;
 export const BANDWIDTH_LIMIT_CHANGED = 'bandwidth_limit_changed' as const;

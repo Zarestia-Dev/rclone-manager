@@ -28,7 +28,7 @@ use crate::services::flow::workflow::types::{
     WorkflowExecutionState, WorkflowNode, WorkflowNodeExecutionState, WorkflowProgress,
 };
 use crate::services::settings::AppSettingsManager;
-use crate::utils::app::notification::{NotificationEvent, WorkflowStage, notify};
+use crate::utils::app::notification::{NotificationEvent, Run, WorkflowEvent, notify};
 use crate::utils::types::origin::Origin;
 use tokio_util::sync::CancellationToken;
 
@@ -157,7 +157,24 @@ async fn execute_workflow_inner(
     };
     let snapshot = match prepared {
         Some(snapshot) => snapshot,
-        None => crate::services::automation::runtime::workflow(&app, &workflow_id)?,
+        None => match crate::services::automation::runtime::workflow(&app, &workflow_id) {
+            Ok(snapshot) => snapshot,
+            Err(error) => {
+                warn!("Failed to load workflow '{workflow_id}': {error}");
+                if let Some(event) = workflow_load_failure_announcement(
+                    &app,
+                    &workflow_id,
+                    &trigger,
+                    dry_run,
+                    error.clone(),
+                )
+                .await
+                {
+                    notify(&app, event);
+                }
+                return Err(error);
+            }
+        },
     };
     let workflow = &snapshot.definition;
 
@@ -183,6 +200,18 @@ async fn execute_workflow_inner(
         );
         remember_refused_run(&backend.name, &workflow_id, run.clone());
         run.execution(WorkflowExecutionState::Failed, None, Some(message.clone()));
+        // A run started by hand shows the refusal in the window; a scheduled one has nobody
+        // watching, and would fail the same way every time.
+        if !matches!(trigger, RunTrigger::Manual) {
+            announce(
+                &app,
+                workflow,
+                trigger.origin(),
+                Duration::ZERO,
+                dry_run,
+                Run::Failed(message.clone()),
+            );
+        }
         return Err(message);
     }
 
@@ -219,13 +248,14 @@ async fn execute_workflow_inner(
         )),
     );
 
-    notify(
+    let origin = trigger.origin();
+    announce(
         &app,
-        NotificationEvent::Workflow(WorkflowStage::Started {
-            workflow_id: workflow_id.clone(),
-            workflow_name: workflow.name.clone(),
-            origin: Origin::Workflow,
-        }),
+        workflow,
+        origin.clone(),
+        Duration::ZERO,
+        dry_run,
+        Run::Started,
     );
 
     let graph = RunGraph::new(workflow);
@@ -332,8 +362,55 @@ async fn execute_workflow_inner(
         dry_run,
         cancelled: cancel.is_cancelled(),
         elapsed: start_instant.elapsed(),
+        origin,
     };
     Ok(finish_run(&app, &backend, workflow, &run, &state, outcome).await)
+}
+
+/// A load failure needs an alert when nobody is waiting on the run result. Simulations and
+/// manual starts already show their result in the workflow view.
+async fn workflow_load_failure_announcement(
+    app: &AppHandle,
+    workflow_id: &str,
+    trigger: &RunTrigger,
+    dry_run: bool,
+    error: String,
+) -> Option<NotificationEvent> {
+    if dry_run || matches!(trigger, RunTrigger::Manual) {
+        return None;
+    }
+
+    let name = match app.try_state::<crate::rclone::state::automations::AutomationsCache>() {
+        Some(cache) => cache
+            .get_automation(workflow_id)
+            .await
+            .map(|automation| automation.profile_name)
+            .unwrap_or_else(|| workflow_id.to_string()),
+        None => workflow_id.to_string(),
+    };
+
+    Some(NotificationEvent::Workflow(
+        WorkflowEvent {
+            id: workflow_id.to_string(),
+            name,
+            origin: trigger.origin(),
+            elapsed: Duration::ZERO,
+        },
+        Run::Failed(error),
+    ))
+}
+
+/// A step as a failure names it. A step that keeps the default title of its type adds the
+/// remote it works on, so two copy steps nobody renamed can be told apart.
+fn step_name(node: &WorkflowNode) -> String {
+    let remote = super::nodes::extract_node_op_config(&node.config)
+        .remote
+        .trim_end_matches(':');
+    if node.title_key.as_deref().is_some_and(|key| !key.is_empty()) && !remote.is_empty() {
+        format!("{} ({remote})", node.title)
+    } else {
+        node.title.clone()
+    }
 }
 
 /// Whether the node asks to stop the run. Other nodes report `stopped` for what
@@ -368,8 +445,18 @@ fn record_node_outcome(
 
             if is_node_success {
                 state.succeeded(idx);
+                if node.kind() == NodeKind::Notification
+                    && output.value.get("notified") == Some(&Value::Bool(true))
+                    && state.first_failure.is_some()
+                {
+                    state.failure_reported = true;
+                }
             } else {
-                state.failed(idx, true);
+                let error = error_message
+                    .or_else(|| output.value.get("summary").and_then(Value::as_str))
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| crate::t!("backendErrors.workflow.unknownError"));
+                state.failed(idx, Some((step_name(node), error)));
             }
 
             if ends_run(node.kind(), &output.value) {
@@ -396,11 +483,13 @@ fn record_node_outcome(
                 .insert(node.id.clone(), output.value);
         }
         Err(err) => {
-            state.failed(idx, !ctx.cancel.is_cancelled());
-
             // Outputs feed `{{nodes.<id>.error}}` into notifications, so they carry
             // text in the current language; the event carries the key for the interface.
             let text = crate::utils::i18n::render_message(&err);
+            state.failed(
+                idx,
+                (!ctx.cancel.is_cancelled()).then(|| (step_name(node), text.clone())),
+            );
             let err_payload = json!({
                 "success": false,
                 "status": "failed",
@@ -430,6 +519,34 @@ struct RunOutcome {
     dry_run: bool,
     cancelled: bool,
     elapsed: Duration,
+    /// Where the run was asked for.
+    origin: Origin,
+}
+
+/// Tells the alert rules how a run went. A simulation is not announced: it changes nothing, and
+/// whoever started it is looking at its result.
+fn announce(
+    app: &AppHandle,
+    workflow: &WorkflowDefinition,
+    origin: Origin,
+    elapsed: Duration,
+    dry_run: bool,
+    run: Run,
+) {
+    if !dry_run {
+        notify(
+            app,
+            NotificationEvent::Workflow(
+                WorkflowEvent {
+                    id: workflow.id.clone(),
+                    name: workflow.name.clone(),
+                    origin,
+                    elapsed,
+                },
+                run,
+            ),
+        );
+    }
 }
 
 /// Records the run, reports how it ended and builds its result.
@@ -447,6 +564,7 @@ async fn finish_run(
         dry_run,
         cancelled: is_cancelled,
         elapsed,
+        origin,
     } = outcome;
     let total_nodes = workflow.nodes.len();
     let (completed_nodes, failed_nodes, skipped_nodes) =
@@ -518,42 +636,36 @@ async fn finish_run(
         }),
     );
 
-    if failed_nodes > 0 {
+    // The step that failed first says what went wrong; the count tells there was more.
+    let failure = state.first_failure.as_ref().map(|(step, error)| {
+        if failed_nodes > 1 {
+            crate::localized_error!(
+                "backendErrors.workflow.stepsFailed",
+                "step" => step,
+                "error" => error,
+                "count" => failed_nodes
+            )
+        } else {
+            crate::localized_error!(
+                "backendErrors.workflow.failedStep",
+                "step" => step,
+                "error" => error
+            )
+        }
+    });
+    let outcome = if let Some(failure) = &failure {
         // Clean up any orphan mounts or serves left behind by the failed workflow execution
         cleanup_workflow_resources(app, backend, &workflow_id, run.run_id()).await;
-
-        notify(
-            app,
-            NotificationEvent::Workflow(WorkflowStage::Failed {
-                workflow_id: workflow_id.clone(),
-                workflow_name: workflow.name.clone(),
-                error: crate::localized_error!(
-                    "backendErrors.workflow.stepsFailed",
-                    "count" => failed_nodes
-                ),
-                failed_node_title: None,
-                origin: Origin::Workflow,
-            }),
-        );
+        Run::Failed(failure.clone())
     } else if is_cancelled {
-        notify(
-            app,
-            NotificationEvent::Workflow(WorkflowStage::Stopped {
-                workflow_id: workflow_id.clone(),
-                workflow_name: workflow.name.clone(),
-                origin: Origin::Workflow,
-            }),
-        );
+        Run::Stopped
     } else {
-        notify(
-            app,
-            NotificationEvent::Workflow(WorkflowStage::Completed {
-                workflow_id: workflow_id.clone(),
-                workflow_name: workflow.name.clone(),
-                duration_ms: total_duration_ms,
-                origin: Origin::Workflow,
-            }),
-        );
+        Run::Completed
+    };
+    // A workflow that told of its failure with a notification step of its own is not
+    // announced again.
+    if !(matches!(outcome, Run::Failed(_)) && state.failure_reported) {
+        announce(app, workflow, origin, elapsed, dry_run, outcome);
     }
 
     WorkflowExecutionResult {
@@ -565,11 +677,8 @@ async fn finish_run(
         skipped_nodes,
         duration_ms: total_duration_ms,
         dry_run,
-        error: if failed_nodes > 0 {
-            Some(crate::localized_error!(
-                "backendErrors.workflow.stepsFailed",
-                "count" => failed_nodes
-            ))
+        error: if failure.is_some() {
+            failure
         } else if is_cancelled {
             Some(crate::localized_error!(
                 "backendErrors.workflow.executionCancelled"
@@ -1126,6 +1235,67 @@ mod tests {
                 .contains("backendErrors.workflow.executionCancelled")
         );
         assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    fn a_step_nobody_renamed_is_named_with_its_remote() {
+        let step = |title_key: Option<&str>, remote: &str| WorkflowNode {
+            title: "Copy".into(),
+            title_key: title_key.map(String::from),
+            config: json!({"remoteName": remote}),
+            ..Default::default()
+        };
+        assert_eq!(step_name(&step(Some("copy"), "gdrive:")), "Copy (gdrive)");
+        assert_eq!(step_name(&step(None, "gdrive:")), "Copy");
+        assert_eq!(step_name(&step(Some("copy"), "")), "Copy");
+    }
+
+    #[tokio::test]
+    async fn an_unattended_workflow_load_failure_is_announced_but_manual_and_simulated_runs_are_not()
+     {
+        use crate::utils::app::notification::NotificationEvent;
+
+        let directory = tempfile::tempdir().unwrap();
+        let (app, _) = crate::services::settings::access::tests::app(directory.path());
+        let event = workflow_load_failure_announcement(
+            &app,
+            "missing-workflow",
+            &RunTrigger::Cron,
+            false,
+            "workflow not found".into(),
+        )
+        .await
+        .expect("a scheduled load failure needs an alert");
+        let NotificationEvent::Workflow(workflow, Run::Failed(error)) = event else {
+            panic!("expected a failed workflow notification");
+        };
+        assert_eq!(workflow.id, "missing-workflow");
+        assert_eq!(workflow.name, "missing-workflow");
+        assert_eq!(workflow.origin, Origin::Automation);
+        assert_eq!(error, "workflow not found");
+
+        assert!(
+            workflow_load_failure_announcement(
+                &app,
+                "missing-workflow",
+                &RunTrigger::Manual,
+                false,
+                "workflow not found".into(),
+            )
+            .await
+            .is_none()
+        );
+        assert!(
+            workflow_load_failure_announcement(
+                &app,
+                "missing-workflow",
+                &RunTrigger::Cron,
+                true,
+                "workflow not found".into(),
+            )
+            .await
+            .is_none()
+        );
     }
 
     #[test]

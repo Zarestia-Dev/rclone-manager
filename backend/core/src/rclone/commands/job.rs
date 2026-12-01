@@ -13,9 +13,7 @@ use crate::rclone::endpoints::core;
 use crate::rclone::endpoints::job;
 use crate::rclone::state::automations::AutomationsCache;
 use crate::rclone::state::job_report::job_report;
-use crate::utils::app::notification::JobStage;
-use crate::utils::app::notification::NotificationEvent;
-use crate::utils::app::notification::notify_job;
+use crate::utils::app::notification::{JobEvent, NotificationEvent, Run, Target, notify};
 use crate::utils::logging::log::log_operation;
 use crate::utils::types::jobs::JobCache;
 use crate::utils::types::jobs::JobInfo;
@@ -137,6 +135,11 @@ impl JobMetadata {
         self
     }
 
+    /// A simulated workflow run is visible on its workflow result, not as job alerts.
+    fn should_announce(&self) -> bool {
+        !(self.dry_run && starter::workflow_run(self.starter.as_ref()).is_some())
+    }
+
     #[must_use]
     pub fn with_no_cache(mut self, no_cache: bool) -> Self {
         self.no_cache = no_cache;
@@ -222,53 +225,29 @@ impl JobMetadata {
         Origin::of_work(self.origin.as_ref(), self.starter.as_ref())
     }
 
-    pub fn started_event(&self, backend: String) -> NotificationEvent {
-        NotificationEvent::Job(JobStage::Started {
-            backend,
-            remote: self.remote_name.clone(),
-            profile: self.profile_name().map(str::to_string),
-            job_type: self.job_type.clone(),
-            origin: self.resolved_origin(),
-            source: Some(self.source.join(", ")),
-            destination: Some(self.destination.clone()),
-        })
-    }
-
-    pub fn completed_event(&self, backend: String) -> NotificationEvent {
-        NotificationEvent::Job(JobStage::Completed {
-            backend,
-            remote: self.remote_name.clone(),
-            profile: self.profile_name().map(str::to_string),
-            job_type: self.job_type.clone(),
-            origin: self.resolved_origin(),
-            source: Some(self.source.join(", ")),
-            destination: Some(self.destination.clone()),
-        })
-    }
-
-    pub fn failed_event(&self, backend: String, error_msg: &str) -> NotificationEvent {
-        NotificationEvent::Job(JobStage::Failed {
-            backend,
-            remote: self.remote_name.clone(),
-            profile: self.profile_name().map(str::to_string),
-            job_type: self.job_type.clone(),
-            origin: self.resolved_origin(),
-            source: Some(self.source.join(", ")),
-            destination: Some(self.destination.clone()),
-            error: error_msg.to_string(),
-        })
-    }
-
-    pub(crate) fn stopped_event(&self, backend: String) -> NotificationEvent {
-        NotificationEvent::Job(JobStage::Stopped {
-            backend,
-            remote: self.remote_name.clone(),
-            profile: self.profile_name().map(str::to_string),
-            job_type: self.job_type.clone(),
-            origin: self.resolved_origin(),
-            source: Some(self.source.join(", ")),
-            destination: Some(self.destination.clone()),
-        })
+    /// The notification of this job reaching `run`. `automation_run` marks a job an
+    /// automation runs, which the automation announces as well.
+    pub fn notification(
+        &self,
+        backend: String,
+        run: Run,
+        automation_run: bool,
+    ) -> NotificationEvent {
+        NotificationEvent::Job(
+            JobEvent {
+                target: Target {
+                    backend,
+                    remote: self.remote_name.clone(),
+                    profile: self.profile_name().map(str::to_string),
+                },
+                origin: self.resolved_origin(),
+                job_type: self.job_type.clone(),
+                source: Some(self.source.join(", ")),
+                destination: Some(self.destination.clone()),
+                automation_run,
+            },
+            run,
+        )
     }
 }
 
@@ -432,11 +411,10 @@ pub async fn submit_job_with_options(
         }
         None => false,
     };
-    if !metadata.no_cache && metadata.job_type != JobType::Mount {
-        notify_job(
+    if !metadata.no_cache && metadata.job_type != JobType::Mount && metadata.should_announce() {
+        notify(
             &app,
-            metadata.started_event(context.backend_name.clone()),
-            announced,
+            metadata.notification(context.backend_name.clone(), Run::Started, announced),
         );
     }
     let output = if options.wait_for_completion {
@@ -965,11 +943,18 @@ fn dispatch_job_completion_effects(
     job_status: &Value,
     announced_by_automation: bool,
 ) {
-    let send = |event| notify_job(app, event, announced_by_automation);
+    let send = |run| {
+        if metadata.should_announce() {
+            notify(
+                app,
+                metadata.notification(backend_name.to_string(), run, announced_by_automation),
+            )
+        }
+    };
     if outcome.stopped {
         info!("{} Job {jobid} stopped by user.", metadata.job_type);
         if !metadata.no_cache {
-            send(metadata.stopped_event(backend_name.to_string()));
+            send(Run::Stopped);
         }
         return;
     }
@@ -988,7 +973,7 @@ fn dispatch_job_completion_effects(
                     app,
                 )),
             );
-            send(metadata.failed_event(backend_name.to_string(), &error_for_notify));
+            send(Run::Failed(error_for_notify));
         }
         return;
     }
@@ -1005,7 +990,7 @@ fn dispatch_job_completion_effects(
             )),
         );
         if metadata.job_type != JobType::Mount {
-            send(metadata.completed_event(backend_name.to_string()));
+            send(Run::Completed);
         }
     }
 }
@@ -1386,15 +1371,15 @@ mod tests {
         )
         .with_starter(Some(Starter::profile("daily")))
         .with_origin(Some(Origin::Dashboard));
-        for event in [
-            metadata.started_event("backend".into()),
-            metadata.completed_event("backend".into()),
-            metadata.failed_event("backend".into(), "failure"),
-            metadata.stopped_event("backend".into()),
+        for run in [
+            Run::Started,
+            Run::Completed,
+            Run::Failed("failure".into()),
+            Run::Stopped,
         ] {
-            let json = serde_json::to_value(event).unwrap().to_string();
+            let shown = format!("{:?}", metadata.notification("backend".into(), run, false));
             for value in ["backend", "drive", "daily", "src:a, src:b", "dst:"] {
-                assert!(json.contains(value), "{json}");
+                assert!(shown.contains(value), "{shown}");
             }
         }
     }
@@ -1742,71 +1727,53 @@ mod tests {
             .with_starter(profile.map(Starter::profile))
     }
 
+    fn job(meta: &JobMetadata, run: Run) -> JobEvent {
+        let NotificationEvent::Job(job, _) = meta.notification("test-backend".into(), run, true)
+        else {
+            panic!("expected a job event");
+        };
+        job
+    }
+
     #[test]
     fn test_started_event() {
-        let meta = make_meta(Some(Origin::FileManager), Some("daily"));
-        match meta.started_event("test-backend".to_string()) {
-            NotificationEvent::Job(JobStage::Started {
-                backend,
-                remote,
-                profile,
-                job_type,
-                origin,
-                ..
-            }) => {
-                assert_eq!(backend, "test-backend");
-                assert_eq!(remote, "gdrive:");
-                assert_eq!(profile, Some("daily".to_string()));
-                assert_eq!(job_type, JobType::Sync);
-                assert_eq!(origin, Origin::FileManager);
-            }
-            _ => panic!("expected JobStage::Started"),
-        }
+        let job = job(
+            &make_meta(Some(Origin::FileManager), Some("daily")),
+            Run::Started,
+        );
+        assert_eq!(job.target.backend, "test-backend");
+        assert_eq!(job.target.remote, "gdrive:");
+        assert_eq!(job.target.profile, Some("daily".to_string()));
+        assert_eq!(job.job_type, JobType::Sync);
+        assert_eq!(job.origin, Origin::FileManager);
+        assert!(job.automation_run);
     }
 
     #[test]
     fn test_completed_event_defaults_origin_to_system() {
-        let meta = make_meta(None, None);
-        match meta.completed_event("test-backend".to_string()) {
-            NotificationEvent::Job(JobStage::Completed {
-                backend,
-                remote,
-                profile,
-                job_type,
-                origin,
-                ..
-            }) => {
-                assert_eq!(backend, "test-backend");
-                assert_eq!(remote, "gdrive:");
-                assert_eq!(profile, None);
-                assert_eq!(job_type, JobType::Sync);
-                assert_eq!(origin, Origin::Internal);
-            }
-            _ => panic!("expected JobStage::Completed"),
-        }
+        let job = job(&make_meta(None, None), Run::Completed);
+        assert_eq!(job.target.profile, None);
+        assert_eq!(job.origin, Origin::Internal);
     }
 
     #[test]
-    fn test_failed_event_carries_error_message() {
-        let meta = make_meta(None, Some("p"));
-        match meta.failed_event("test-backend".to_string(), "disk full") {
-            NotificationEvent::Job(JobStage::Failed {
-                backend,
-                remote,
-                profile,
-                job_type,
-                error,
-                origin,
-                ..
-            }) => {
-                assert_eq!(backend, "test-backend");
-                assert_eq!(remote, "gdrive:");
-                assert_eq!(profile, Some("p".to_string()));
-                assert_eq!(job_type, JobType::Sync);
-                assert_eq!(error, "disk full");
-                assert_eq!(origin, Origin::Internal);
-            }
-            _ => panic!("expected JobStage::Failed"),
-        }
+    fn simulated_workflow_jobs_do_not_announce_but_other_jobs_still_do() {
+        let workflow_job = JobMetadata::new("gdrive:", JobType::Sync, vec!["src".into()], "dst")
+            .with_starter(Some(Starter::Workflow(starter::WorkflowRun::new(
+                "workflow-id",
+                "Nightly backup",
+                "copy-node",
+                vec![],
+            ))))
+            .with_dry_run(true);
+        assert!(!workflow_job.should_announce());
+
+        let workflow_job = workflow_job.with_dry_run(false);
+        assert!(workflow_job.should_announce());
+
+        let standalone_dry_run =
+            JobMetadata::new("gdrive:", JobType::Sync, vec!["src".into()], "dst")
+                .with_dry_run(true);
+        assert!(standalone_dry_run.should_announce());
     }
 }

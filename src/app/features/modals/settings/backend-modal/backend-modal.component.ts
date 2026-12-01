@@ -24,9 +24,11 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { NotificationService } from 'src/app/services/ui/notification.service';
+import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 
 import { EscapeCloseDirective } from '../../../../shared/directives/escape-close.directive';
 import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
+import { PillDirective } from 'src/app/shared/directives/pill.directive';
 
 type CopyKey = 'copyBackendFrom' | 'copyRemotesFrom' | 'copyFlowFrom';
 
@@ -70,6 +72,7 @@ const noCopySources = (): Record<CopyKey, string> => ({
     MatExpansionModule,
     MatSlideToggle,
     AlertBannerComponent,
+    PillDirective,
   ],
   templateUrl: './backend-modal.component.html',
   styleUrls: ['./backend-modal.component.scss', '../../../../styles/_shared-modal.scss'],
@@ -82,6 +85,7 @@ export class BackendModalComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
   private readonly fileSystemService = inject(FileSystemService);
+  private readonly backendTranslation = inject(BackendTranslationService);
 
   /** Cached validator factories — capture getters so the validator sees fresh state per CD cycle. */
   private readonly duplicateNameValidator = validationUtils.duplicateNameValidator({
@@ -90,8 +94,9 @@ export class BackendModalComponent implements OnInit {
     getMode: () =>
       (this.formMode() === 'add' ? 'create' : this.formMode()) as 'create' | 'edit' | null,
   });
+  /** An in-process backend's address is not in use, so a real rcd may take it. */
   private readonly duplicateHostValidator = validationUtils.duplicateHostValidator({
-    getExisting: () => this.backends(),
+    getExisting: () => this.backends().filter(b => !b.isInProcess),
     getEditingName: () => this.editingName() ?? undefined,
   });
 
@@ -150,6 +155,9 @@ export class BackendModalComponent implements OnInit {
     () => this.editingBackend()?.runtimeConfigPath ?? null
   );
   readonly isActiveEditing = computed(() => this.editingBackend()?.isActive ?? false);
+  readonly editingLocal = computed(() => this.editingBackend()?.isLocal ?? false);
+  /** Only the security settings apply to a backend that runs inside the app. */
+  readonly editingInProcess = computed(() => this.editingBackend()?.isInProcess ?? false);
 
   /** Editing a backend that already has a custom password: an empty field keeps it. */
   readonly keepsStoredPassword = signal(false);
@@ -310,11 +318,11 @@ export class BackendModalComponent implements OnInit {
     try {
       if (this.formMode() === 'edit' && editingName) {
         await this.backendService.updateBackend(
-          this.backendService.mapFormToConfig(formValue, editingName === 'Local', editingName)
+          this.backendService.mapFormToConfig(formValue, editingName)
         );
       } else {
         await this.backendService.addBackend({
-          ...this.backendService.mapFormToConfig(formValue, false),
+          ...this.backendService.mapFormToConfig(formValue),
           ...this.chosenCopySources(),
         });
       }
@@ -327,7 +335,7 @@ export class BackendModalComponent implements OnInit {
     } catch (error) {
       this.notificationService.showError(
         this.translate.instant('modals.backend.notifications.saveFailed', {
-          message: error instanceof Error ? error.message : String(error),
+          message: this.backendTranslation.translateBackendMessage(error),
         })
       );
     } finally {
@@ -336,8 +344,6 @@ export class BackendModalComponent implements OnInit {
   }
 
   async removeBackend(name: string): Promise<void> {
-    if (name === 'Local') return;
-
     const confirmed = await this.notificationService.confirmModal(
       this.translate.instant('modals.backend.delete.title'),
       this.translate.instant('modals.backend.delete.message', { name }),
@@ -356,7 +362,7 @@ export class BackendModalComponent implements OnInit {
     } catch (error) {
       this.notificationService.showError(
         this.translate.instant('modals.backend.notifications.deleteFailed', {
-          message: error instanceof Error ? error.message : String(error),
+          message: this.backendTranslation.translateBackendMessage(error),
         })
       );
     }
@@ -381,18 +387,13 @@ export class BackendModalComponent implements OnInit {
   }
 
   async removeConfigPassword(): Promise<void> {
-    const mode = this.formMode();
-    const editingName = this.editingName();
-    if (mode !== 'edit' || !editingName) return;
-
-    const backend = this.backends().find(b => b.name === editingName);
+    const backend = this.editingBackend();
     if (!backend) return;
 
     this.isSaving.set(true);
     try {
       await this.backendService.updateBackend({
-        name: editingName,
-        isLocal: backend.isLocal,
+        name: backend.name,
         host: backend.host,
         port: backend.port,
         configPath: backend.configPath,
@@ -404,7 +405,7 @@ export class BackendModalComponent implements OnInit {
     } catch (error) {
       this.notificationService.showError(
         this.translate.instant('modals.backend.notifications.saveFailed', {
-          message: String(error),
+          message: this.backendTranslation.translateBackendMessage(error),
         })
       );
     } finally {
@@ -415,14 +416,12 @@ export class BackendModalComponent implements OnInit {
   async selectConfigFile(): Promise<void> {
     if (!this.isActiveEditing()) return;
 
-    const editingName = this.editingName();
-    const isLocalBackend = editingName === 'Local';
     const currentPath = this.backendForm.get('config_path')?.value || undefined;
 
     try {
       let selectedPath: string | null = null;
 
-      if (isLocalBackend) {
+      if (this.editingLocal()) {
         selectedPath = await this.fileSystemService.selectFile(currentPath);
       } else {
         const config: FilePickerConfig = {

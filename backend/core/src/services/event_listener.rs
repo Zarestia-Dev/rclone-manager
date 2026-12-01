@@ -177,18 +177,6 @@ fn apply_setting_change(
     value: &Value,
 ) -> Option<&'static str> {
     match (category, key) {
-        #[cfg(feature = "notifications")]
-        ("general", "notifications") => {
-            if let Some(enabled) = value.as_bool() {
-                handle_notifications_change(app, enabled);
-            }
-        }
-        #[cfg(any(feature = "autostart", all(target_os = "linux", feature = "flatpak")))]
-        ("general", "start_on_startup") => {
-            if let Some(startup) = value.as_bool() {
-                app.host().set_autostart(startup);
-            }
-        }
         #[cfg(target_os = "android")]
         ("general", "keep_alive" | "start_on_boot") => {
             crate::services::lifecycle::keep_alive::request_sync(app);
@@ -259,56 +247,6 @@ fn apply_setting_change(
         _ => debug!("Unhandled setting change: {category}.{key}"),
     }
     None
-}
-
-#[cfg(feature = "notifications")]
-fn handle_notifications_change(app: &AppHandle, enabled: bool) {
-    debug!("Notifications changed to: {enabled}");
-    let app = app.clone();
-    spawn(async move {
-        use crate::services::alerts::cache;
-
-        let manager = app.state::<crate::services::settings::AppSettingsManager>();
-        let mut updated = false;
-
-        if cache::get_action(&manager, "default-os-toast").is_none()
-            || cache::get_rule(&manager, "default-rule").is_none()
-        {
-            let _ = crate::services::alerts::seed::seed_defaults(&manager);
-            updated = true;
-        }
-
-        if let Some(mut action) = cache::get_action(&manager, "default-os-toast")
-            && action.is_enabled() != enabled
-        {
-            action.set_enabled(enabled);
-            let _ = cache::upsert_action(&manager, action);
-            updated = true;
-        }
-
-        if let Some(mut rule) = cache::get_rule(&manager, "default-rule")
-            && rule.enabled != enabled
-        {
-            rule.enabled = enabled;
-            let _ = cache::upsert_rule(&manager, rule);
-            updated = true;
-        }
-
-        if updated {
-            let alert_cache = app.state::<cache::AlertRuleCache>();
-            alert_cache.reload_actions(&manager).await;
-            alert_cache.reload_rules(&manager).await;
-
-            crate::services::bridge::emit(
-                SYSTEM_SETTINGS_CHANGED,
-                SettingsChangeEvent {
-                    category: "alerts".to_string(),
-                    key: "*".to_string(),
-                    value: serde_json::Value::Null,
-                },
-            );
-        }
-    });
 }
 
 fn handle_restrict_mode_change(enabled: bool) {

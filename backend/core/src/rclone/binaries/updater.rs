@@ -113,6 +113,13 @@ pub async fn check_rclone_update(
         state.data.lock().state,
         UpdateState::Downloading | UpdateState::ReadyToRestart | UpdateState::Checking
     );
+    // The background check finds the same release every few hours; it is announced once.
+    let known = state
+        .data
+        .lock()
+        .pending_update
+        .as_ref()
+        .map(|update| update.version.clone());
     let result = perform_check_rclone_update(app_handle.clone(), channel).await;
     {
         let mut data = state.data.lock();
@@ -151,7 +158,7 @@ pub async fn check_rclone_update(
                     .contains(&result_meta.metadata.version)
             });
 
-        if !is_skipped {
+        if !is_skipped && known.as_deref() != Some(result_meta.metadata.version.as_str()) {
             notify(
                 &app_handle,
                 NotificationEvent::RcloneUpdate(UpdateStage::Available {

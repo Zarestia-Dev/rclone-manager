@@ -16,7 +16,7 @@ pub(crate) mod rc;
 
 /// The remote and the operation options of a node, in either of the shapes the editor saves.
 pub(crate) struct NodeOpConfig<'a> {
-    remote: &'a str,
+    pub(crate) remote: &'a str,
     config: &'a Value,
     empty_settings: Value,
 }
@@ -80,7 +80,7 @@ pub(crate) async fn execute_single_node(
         NodeKind::Condition => flow::condition_node(config).await,
         NodeKind::Stop => flow::handle_stop_node(config),
         NodeKind::Notification => {
-            notification::execute_notification_node(&ctx.app, node, workflow, config).await
+            notification::execute_notification_node(&ctx.app, node, workflow, config, dry_run).await
         }
         NodeKind::ExecScript => actions::handle_exec_script_node(config, cancel, dry_run).await,
         NodeKind::LogAudit => Ok(actions::log_audit_node(workflow, config)),

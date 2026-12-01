@@ -9,11 +9,15 @@ import { FileSystemService } from 'src/app/services/operations/file-system.servi
 import { LocalStorageService } from 'src/app/services/ui/state/local-storage.service';
 import { ValidatorRegistryService } from 'src/app/services/ui/validation/validator-registry.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
+import { NotificationService } from 'src/app/services/ui/notification.service';
+import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 
 describe('PreferencesModalComponent search', () => {
   let component: PreferencesModalComponent;
   const openTransferOptions = vi.fn();
   const getSettingValue = vi.fn();
+  const saveSetting = vi.fn();
+  const showError = vi.fn();
   const dialogData: { category?: string; title?: string } = {};
   /** The file browser's preferences, as its menu opens them. */
   const openFileBrowserPreferences = (): void => {
@@ -35,6 +39,11 @@ describe('PreferencesModalComponent search', () => {
         { provide: LocalStorageService, useValue: {} },
         { provide: ValidatorRegistryService, useValue: {} },
         { provide: ModalService, useValue: { openTransferOptions } },
+        { provide: NotificationService, useValue: { showError } },
+        {
+          provide: BackendTranslationService,
+          useValue: { translateBackendMessage: (error: unknown): string => `translated: ${error}` },
+        },
         {
           provide: AppSettingsService,
           useValue: {
@@ -61,6 +70,7 @@ describe('PreferencesModalComponent search', () => {
               },
             }),
             getSettingValue,
+            saveSetting,
           },
         },
       ],
@@ -72,6 +82,18 @@ describe('PreferencesModalComponent search', () => {
       },
     });
     component = TestBed.createComponent(PreferencesModalComponent).componentInstance;
+  });
+
+  it('shows why a setting could not be saved and puts the control back', async () => {
+    saveSetting.mockRejectedValueOnce('The entry could not be written');
+    const control = component.getFormControl('general', 'background_enabled');
+    control?.setValue(true);
+    component.updateSetting('general', 'background_enabled', true);
+    await vi.waitFor(() =>
+      expect(showError).toHaveBeenCalledWith('translated: The entry could not be written')
+    );
+    expect(saveSetting).toHaveBeenCalledWith('general', 'background_enabled', true);
+    expect(control?.value).toBe(false);
   });
 
   it.each([

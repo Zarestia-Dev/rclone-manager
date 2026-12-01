@@ -43,8 +43,8 @@ pub async fn get_active_operations_summary(
 ) -> Result<ActiveOperationsSummary, String> {
     let backend_manager = app.state::<crate::rclone::backend::BackendManager>();
 
-    let (active_jobs_count, active_mounts_count, active_serves_count) =
-        backend_manager.active_operation_counts().await;
+    let (jobs, active_mounts_count, active_serves_count) = backend_manager.device_work().await;
+    let active_jobs_count = jobs.jobs;
 
     let has_active_operations =
         active_jobs_count > 0 || active_mounts_count > 0 || active_serves_count > 0;

@@ -320,7 +320,8 @@
     "rules": "Pravidlá",
     "actions": "Akcie",
     "defaultActionName": "Systémové upozornenie",
-    "defaultRuleName": "Predvolené pravidlo",
+    "defaultRuleName": "Problémy a aktualizácie",
+    "finishedRuleName": "Dokončená práca",
     "unacknowledged": "Nepotvrdené",
     "acknowledgeAll": "Potvrdiť všetky",
     "clearHistory": "Vymazať históriu",
@@ -369,6 +370,8 @@
       "cooldown": "Ochranná lehota (sekundy)",
       "eventFilter": "Filter typu udalosti",
       "eventFilterHint": "Ak ponecháte prázdne, budú sa zhodovať všetky typy udalostí.",
+      "stageFilter": "Filter fázy",
+      "stageFilterHint": "Ak ponecháte prázdne, budú sa zhodovať všetky fázy. Oznámenie je niečo, na čo možno budete chcieť reagovať, napríklad dostupná aktualizácia.",
       "remoteFilter": "Filter vzdialených úložísk",
       "remoteFilterHint": "Ak ponecháte prázdne, budú sa zhodovať všetky vzdialené úložiská.",
       "originFilterHint": "Ak ponecháte prázdne, bude sa zhodovať akýkoľvek zdroj.",
@@ -396,6 +399,13 @@
       "automation": "Automatizácie",
       "system": "Systémové udalosti",
       "workflow": "Vizuálne pracovné postupy"
+    },
+    "stages": {
+      "started": "Spustené",
+      "succeeded": "Úspešné",
+      "failed": "Zlyhalo",
+      "stopped": "Zastavené",
+      "notice": "Oznámenie"
     },
     "action": {
       "basicInfo": "Základné informácie",
@@ -518,7 +528,7 @@
       },
       "notifications": {
         "label": "Zapnúť upozornenia",
-        "description": "Zobrazovať upozornenia na pracovnej ploche pri udalostiach aplikácie (pripojenia, synchronizácie, aktualizácie atď.)."
+        "description": "Zobrazovať systémové upozornenia. Udalosti, pri ktorých sa zobrazia, nastavíte v časti Výstrahy a upozornenia › Pravidlá; kým aplikáciu používate, zobrazia sa len pri zlyhaniach."
       },
       "restrict": {
         "label": "Obmedziť hodnoty",
@@ -620,6 +630,7 @@
       },
       "app_update_channel": {
         "label": "Kanál aktualizácií aplikácie",
+        "description": "Kanál „Stabilný“ ponúka iba stabilné verzie. Kanál „Beta“ ponúka najnovšiu verziu, stabilnú alebo beta verziu.",
         "options": {
           "stable": "Stabilný",
           "beta": "Beta"
@@ -781,6 +792,7 @@
   },
   "titlebar": {
     "addRemoteMenu": "Ponuka pridania vzdialeného úložiska",
+    "skipToNavigation": "Preskočiť na navigáciu",
     "home": "Domov",
     "internetStatus": "Stav pripojenia k internetu",
     "appMenu": "Ponuka aplikácie",
@@ -2363,7 +2375,8 @@
       "channelBeta": "Beta",
       "channelDev": "Vývojová",
       "channelStableDesc": "Odporúča sa pre väčšinu používateľov",
-      "channelBetaDesc": "Najnovšie funkcie",
+      "channelBetaDesc": "Najnovšia verzia, stabilná alebo beta",
+      "channelBetaDescRclone": "Najnovšia beta verzia z beta.rclone.org",
       "downloadPage": "Stránka na stiahnutie",
       "managedBuildNotice": "Túto zostavu nie je možné aktualizovať aktualizátorom aplikácie. Aktualizácie inštalujte ručne.",
       "openFlathub": "Otvoriť Flathub",
@@ -2585,6 +2598,7 @@
       "active": "Aktívny",
       "connecting": "Pripája sa...",
       "local": "Lokálny",
+      "inProcess": "Vstavaný rclone",
       "name": "Názov",
       "enableAuth": "Prispôsobiť overenie",
       "selectConfigFile": "Vybrať konfiguračný súbor",
@@ -4098,7 +4112,8 @@
       "completedViaStop": "Pracovný postup '{{name}}' bol dokončený uzlom zastavenia",
       "stoppedByUser": "Vykonávanie pracovného postupu zastavil používateľ",
       "finishedWithFailures": "Pracovný postup '{{name}}' skončil s neúspešnými krokmi: {{count}}",
-      "stepsFailed": "Neúspešné kroky: {{count}}",
+      "failedStep": "Krok '{{step}}': {{error}}",
+      "stepsFailed": "Krok '{{step}}': {{error}} (neúspešné kroky: {{count}})",
       "executionCancelled": "Vykonávanie pracovného postupu bolo zrušené",
       "summaryCheckDifferences": "Kontrola našla rozdiely ({{total}}): líšia sa {{differ}}, v cieli chýba {{dst}}, v zdroji chýba {{src}}.",
       "summaryCheckErrors": "Kontrola bola dokončená s chybami: {{count}}.",
@@ -4253,8 +4268,10 @@
       "notFound": "Backend '{{name}}' sa nenašiel",
       "cannotConnect": "Nie je možné pripojiť sa k '{{name}}': {{error}}",
       "connectionFailed": "Pripojenie zlyhalo: {{error}}",
-      "listFailedReverted": "Pripojenie prebehlo, ale výpis položiek backendu zlyhal: {{error}}. Vrátené na lokálny backend.",
-      "tooSlowReverted": "Backend prijal spojenie, ale výpis jeho položiek bol príliš pomalý. Vrátené na lokálny backend."
+      "listFailedReverted": "Pripojenie prebehlo, ale výpis položiek backendu zlyhal: {{error}}. Vrátené na „{{name}}“.",
+      "tooSlowReverted": "Backend prijal spojenie, ale výpis jeho položiek bol príliš pomalý. Vrátené na „{{name}}“.",
+      "tooSlow": "Výpis položiek je príliš pomalý",
+      "unexpectedAnswer": "Neočakávaná odpoveď servera: {{error}}"
     },
     "job": {
       "notFound": "Úloha sa nenašla",
@@ -4322,6 +4339,7 @@
       "androidInstallPermission": "V nastaveniach systému Android povoľte tejto aplikácii inštalovať aktualizácie a potom inštaláciu zopakujte.",
       "invalidAndroidPackage": "APK musí byť novšia verzia tejto aplikácie podpísaná tým istým vydavateľom.",
       "noPrivilegePrompt": "Tu sa nedá vyžiadať heslo správcu (pkexec s agentom polkit alebo sudo so zenity či kdialog). Stiahnite balík cez „Zobraziť na GitHube“ a nainštalujte ho v termináli: {{command}}",
+      "authorizationDenied": "Aktualizácia sa nenainštalovala, pretože nebolo udelené povolenie správcu.",
       "verificationFailed": "Aktualizáciu sa nepodarilo overiť: jej podpis, kontrolný súčet alebo metadáta sa nezhodujú.",
       "insecureDownload": "Aktualizácia nebola stiahnutá cez HTTPS.",
       "downloadTooLarge": "Stiahnutá aktualizácia je väčšia, ako sa očakávalo.",
@@ -4336,6 +4354,7 @@
       "saveFailed": "Uloženie nastavenia zlyhalo: {{error}}",
       "resetFailed": "Obnovenie nastavenia zlyhalo: {{error}}",
       "resetAllFailed": "Obnovenie všetkých nastavení zlyhalo: {{error}}",
+      "autostartFailed": "Zmena nastavenia „Spúšťať pri štarte systému“ zlyhala: {{error}}",
       "deleteFailed": "Odstránenie nastavení vzdialeného úložiska zlyhalo: {{error}}",
       "taskFailed": "Úloha nastavení zlyhala: {{error}}",
       "deleteEntryFailed": "Odstránenie položky nastavení zlyhalo: {{error}}",
@@ -4527,6 +4546,7 @@
       "automationStopped": "Automatizácia {{type}} zastavená",
       "allJobsStopped": "Všetky úlohy boli zastavené",
       "automationUnavailable": "Automatizácia nie je dostupná",
+      "testAlert": "Testovacia výstraha",
       "allServesStopped": "Všetky servery boli zastavené",
       "allUnmounted": "Všetky vzdialené úložiská boli odpojené",
       "updateFound": "K dispozícii je nová verzia",
@@ -4571,6 +4591,7 @@
       "serveStopped": "Server pre {{remote}} na {{backend}} bol zastavený.",
       "allJobsStopped": "Všetky aktívne úlohy boli úspešne ukončené.",
       "automationUnavailable": "Plány a sledovanie súborov sa nepodarilo spustiť: {{error}}",
+      "testAlert": "Toto je testovacia výstraha z RClone Manager.",
       "allServesStopped": "Všetky aktívne servery boli úspešne zatvorené.",
       "allUnmounted": "Všetky pripojenia vzdialených úložísk boli úspešne odpojené.",
       "automationStarted": "Automatizácia {{type}} '{{automation}}' beží na {{backend}}.",

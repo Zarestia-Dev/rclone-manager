@@ -75,10 +75,7 @@ pub struct GeneralSettings {
         label = "settings.general.start_on_startup.label",
         description = "settings.general.start_on_startup.description"
     )]
-    #[cfg(all(
-        any(feature = "autostart", feature = "flatpak"),
-        not(any(target_os = "android", target_os = "ios"))
-    ))]
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     pub start_on_startup: bool,
 
     #[setting(
@@ -166,10 +163,7 @@ impl Default for GeneralSettings {
             tray_icon_theme: "color".to_string(),
             #[cfg(feature = "notifications")]
             notifications: true,
-            #[cfg(all(
-                any(feature = "autostart", feature = "flatpak"),
-                not(any(target_os = "android", target_os = "ios"))
-            ))]
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
             start_on_startup: false,
             #[cfg(all(desktop, any(feature = "desktop", feature = "mobile")))]
             standalone_dialogs: false,
@@ -409,7 +403,14 @@ pub struct RuntimeSettings {
     )]
     pub app_skipped_updates: Vec<String>,
 
-    #[setting(label = "settings.runtime.app_update_channel.label", options(("stable", "settings.runtime.app_update_channel.options.stable"), ("beta", "settings.runtime.app_update_channel.options.beta")))]
+    #[setting(
+        label = "settings.runtime.app_update_channel.label",
+        description = "settings.runtime.app_update_channel.description",
+        options(
+            ("stable", "settings.runtime.app_update_channel.options.stable"),
+            ("beta", "settings.runtime.app_update_channel.options.beta")
+        )
+    )]
     pub app_update_channel: String,
 
     #[setting(
@@ -854,10 +855,7 @@ mod feature_tests {
         );
         assert_eq!(
             settings.get("start_on_startup").is_some(),
-            cfg!(all(
-                any(feature = "autostart", feature = "flatpak"),
-                not(any(target_os = "android", target_os = "ios"))
-            ))
+            cfg!(not(any(target_os = "android", target_os = "ios")))
         );
         assert_eq!(
             settings.get("system_accent_color"),

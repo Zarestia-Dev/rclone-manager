@@ -28,6 +28,7 @@ use serde_json::Value;
 use crate::context::AppHandle;
 use crate::rclone::backend::types::Backend;
 use crate::services::flow::workflow::types::{NodeKind, WorkflowNode};
+use crate::utils::types::origin::Origin;
 use crate::utils::types::starter::WorkflowRun;
 use tokio_util::sync::CancellationToken;
 
@@ -87,6 +88,17 @@ pub enum RunTrigger {
 }
 
 impl RunTrigger {
+    /// Where a run started this way was asked for: by hand, by an automation's schedule or
+    /// watcher, at startup, or by another workflow's job.
+    pub(crate) fn origin(&self) -> Origin {
+        match self {
+            Self::Manual => Origin::Dashboard,
+            Self::Cron | Self::Watcher => Origin::Automation,
+            Self::AppStart => Origin::Startup,
+            Self::JobEvent { .. } => Origin::Workflow,
+        }
+    }
+
     /// The workflows whose jobs led to a run started this way.
     pub(crate) fn ancestors(&self) -> &[String] {
         match self {

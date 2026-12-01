@@ -313,7 +313,8 @@
     "rules": "Règles",
     "actions": "Actions",
     "defaultActionName": "Notification OS",
-    "defaultRuleName": "Règle par Défaut",
+    "defaultRuleName": "Problèmes et mises à jour",
+    "finishedRuleName": "Tâches terminées",
     "unacknowledged": "Non acquittée",
     "acknowledgeAll": "Tout accepter",
     "clearHistory": "Effacez l'historique",
@@ -362,6 +363,8 @@
       "cooldown": "Temporisation (secondes)",
       "eventFilter": "Filtres de type événement",
       "eventFilterHint": "Laisser vide pour correspondre à tous les types d'événements.",
+      "stageFilter": "Filtre d'étape",
+      "stageFilterHint": "Laisser vide pour correspondre à toutes les étapes. Un avis est une information sur laquelle vous voudrez peut-être agir, comme une mise à jour disponible.",
       "remoteFilter": "Filtre du dépôt distant",
       "remoteFilterHint": "Laisser vide pour correspondre à tous les dépôts distants.",
       "originFilterHint": "Laisser vide pour correspondre à toute source d'origine.",
@@ -389,6 +392,13 @@
       "automation": "Automatisations",
       "system": "Évènements systèmes",
       "workflow": "Flux de travail visuels"
+    },
+    "stages": {
+      "started": "Démarré",
+      "succeeded": "Réussi",
+      "failed": "Échoué",
+      "stopped": "Arrêté",
+      "notice": "Avis"
     },
     "action": {
       "basicInfo": "Information de base",
@@ -509,7 +519,7 @@
       },
       "notifications": {
         "label": "Activer les notifications",
-        "description": "Afficher les notifications de bureau pour les événements de l'application (montages, synchronisations, mises à jour, etc.)."
+        "description": "Afficher des notifications système. Choisissez les événements concernés dans Alertes et notifications › Règles ; pendant que vous utilisez l'application, seuls les échecs sont signalés."
       },
       "restrict": {
         "label": "Restreindre valeurs",
@@ -611,6 +621,7 @@
       },
       "app_update_channel": {
         "label": "Canal de mise à jour de l'application",
+        "description": "Stable ne propose que des versions stables. Bêta propose la version la plus récente, qu'elle soit stable ou bêta.",
         "options": {
           "stable": "Stable",
           "beta": "Bêta"
@@ -774,6 +785,7 @@
   },
   "titlebar": {
     "addRemoteMenu": "Menu Ajouter un dépôt distant",
+    "skipToNavigation": "Aller à la navigation",
     "home": "Accueil",
     "internetStatus": "État de la connexion Internet",
     "appMenu": "Menu de l’application",
@@ -2297,7 +2309,8 @@
       "channelBeta": "Bêta",
       "channelDev": "Développement",
       "channelStableDesc": "Recommandé pour la majorité des utilisateurs",
-      "channelBetaDesc": "Dernières fonctionnalités",
+      "channelBetaDesc": "La version la plus récente, stable ou bêta",
+      "channelBetaDescRclone": "Dernière version bêta de beta.rclone.org",
       "downloadPage": "Télécharger la page",
       "managedBuildNotice": "Mise à jour automatique impossible pour cette version. Mise à jour manuelle requise.",
       "openFlathub": "Ouvrir Flathub",
@@ -2518,6 +2531,7 @@
       "active": "Actif",
       "connecting": "Connexion...",
       "local": "Local",
+      "inProcess": "rclone intégré",
       "name": "Nom",
       "enableAuth": "Personnaliser l'authentification",
       "selectConfigFile": "Sélectionnez le fichier de configuration",
@@ -3983,7 +3997,8 @@
       "completedViaStop": "Flux de travail « {{name}} » terminé via le nœud d'arrêt",
       "stoppedByUser": "L'exécution du flux de travail a été arrêtée par l'utilisateur",
       "finishedWithFailures": "Le flux de travail « {{name}} » s'est terminé avec des étapes en échec : {{count}}",
-      "stepsFailed": "Étapes en échec : {{count}}",
+      "failedStep": "Étape '{{step}}' : {{error}}",
+      "stepsFailed": "Étape '{{step}}' : {{error}} (étapes en échec : {{count}})",
       "executionCancelled": "Exécution du flux de travail annulée",
       "summaryCheckDifferences": "La vérification a trouvé des différences : {{total}} ({{differ}} différents, {{dst}} absents de la destination, {{src}} absents de la source).",
       "summaryCheckErrors": "La vérification s'est terminée avec des erreurs : {{count}}.",
@@ -4138,8 +4153,10 @@
       "notFound": "Backend '{{name}}' non trouvé",
       "cannotConnect": "Impossible de se connecter à « {{name}} » : {{error}}",
       "connectionFailed": "Échec de la connexion : {{error}}",
-      "listFailedReverted": "Connecté, mais la liste des éléments du backend a échoué : {{error}}. Retour à Local.",
-      "tooSlowReverted": "Le backend a accepté la connexion mais était trop lent pour lister ses éléments. Retour à Local."
+      "listFailedReverted": "Connecté, mais la liste des éléments du backend a échoué : {{error}}. Retour à « {{name}} ».",
+      "tooSlowReverted": "Le backend a accepté la connexion mais était trop lent pour lister ses éléments. Retour à « {{name}} ».",
+      "tooSlow": "Trop lent pour lister ses éléments",
+      "unexpectedAnswer": "Réponse inattendue du serveur : {{error}}"
     },
     "job": {
       "notFound": "Tâche introuvable",
@@ -4207,6 +4224,7 @@
       "androidInstallPermission": "Allow this app to install updates in Android settings, then retry installation.",
       "invalidAndroidPackage": "The APK must be a newer version of this application signed by the same publisher.",
       "noPrivilegePrompt": "Aucune demande de mot de passe administrateur n'est disponible ici (pkexec avec un agent polkit, ou sudo avec zenity ou kdialog). Téléchargez le paquet avec « Ouvrir le dépôt GitHub » et installez-le dans un terminal : {{command}}",
+      "authorizationDenied": "La mise à jour n'a pas été installée, car l'autorisation de l'administrateur n'a pas été accordée.",
       "verificationFailed": "La mise à jour n'a pas pu être vérifiée : sa signature, sa somme de contrôle ou ses métadonnées ne correspondent pas.",
       "insecureDownload": "Le téléchargement de la mise à jour n'a pas été fourni via HTTPS.",
       "downloadTooLarge": "Le téléchargement de la mise à jour est plus volumineux que prévu.",
@@ -4221,6 +4239,7 @@
       "saveFailed": "Échec de l'enregistrement du paramètre : {{error}}",
       "resetFailed": "Échec de la réinitialisation du paramètre : {{error}}",
       "resetAllFailed": "Échec de la réinitialisation de tous les paramètres : {{error}}",
+      "autostartFailed": "Impossible de modifier « Lancer au démarrage » : {{error}}",
       "deleteFailed": "Échec de la suppression des paramètres dépôt distants  : {{error}}",
       "taskFailed": "La tâche des paramètres a échoué : {{error}}",
       "deleteEntryFailed": "Impossible de supprimer l’entrée de paramètres : {{error}}",
@@ -4411,6 +4430,7 @@
       "automationStopped": "{{type}} Automatisation arrêtée",
       "allJobsStopped": "Touts les jobs sont arrêtées",
       "automationUnavailable": "Automatisation indisponible",
+      "testAlert": "Alerte de test",
       "allServesStopped": "Tous les serveurs sont arrêtés",
       "allUnmounted": "Tous les dépôts distants déconnectés",
       "updateFound": "Nouvelle version disponible",
@@ -4451,6 +4471,7 @@
       "serveStopped": "Arrêt du serveur pour {{remote}} sur {{backend}}.",
       "allJobsStopped": "Tous les jobs actifs ont été supprimés avec succès.",
       "automationUnavailable": "Les planifications et les observateurs de fichiers n'ont pas pu démarrer : {{error}}",
+      "testAlert": "Ceci est une alerte de test envoyée par RClone Manager.",
       "allServesStopped": "Tous les serveurs actifs ont été fermés avec succès.",
       "allUnmounted": "Touts les montages des dépôts distants ont bien été déconnectés.",
       "automationStarted": "L'automatisation {{type}} '{{automation}}' fonctionne sur {{backend}}.",

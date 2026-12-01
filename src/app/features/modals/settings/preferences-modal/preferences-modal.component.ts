@@ -34,6 +34,8 @@ import { NumberInputComponent } from '../../../../shared/components/number-input
 import { ValidatorRegistryService } from 'src/app/services/ui/validation/validator-registry.service';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
+import { NotificationService } from 'src/app/services/ui/notification.service';
+import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 import type { TransferOptionValues } from 'src/app/shared/modals/transfer-options-modal/transfer-options-modal.component';
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { LocalStorageService } from 'src/app/services/ui/state/local-storage.service';
@@ -107,6 +109,8 @@ export class PreferencesModalComponent {
   private readonly fb = inject(FormBuilder);
   private readonly appSettingsService = inject(AppSettingsService);
   private readonly modalService = inject(ModalService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly backendTranslation = inject(BackendTranslationService);
   private readonly localStorageService = inject(LocalStorageService);
   private readonly fileSystemService = inject(FileSystemService);
   private readonly validatorRegistry = inject(ValidatorRegistryService);
@@ -442,7 +446,10 @@ export class PreferencesModalComponent {
         this.setPendingChange(changeKey, { category, key, value: finalValue, metadata: meta });
       }
     } else if (!this.valuesEqual(meta.value, finalValue)) {
-      this.appSettingsService.saveSetting(category, key, finalValue);
+      this.appSettingsService.saveSetting(category, key, finalValue).catch(error => {
+        this.notificationService.showError(this.backendTranslation.translateBackendMessage(error));
+        this.resetControlValue(control, meta.value, meta);
+      });
     }
   }
 

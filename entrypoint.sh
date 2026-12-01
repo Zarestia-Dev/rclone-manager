@@ -16,8 +16,13 @@ if [ "$(id -u)" -eq 0 ]; then
     groupmod -o -g "$PGID" rclone-manager 2>/dev/null || true
     usermod -o -u "$PUID" rclone-manager 2>/dev/null || true
 
-    # Ensure critical volumes and data directories have the correct ownership
-    chown -R rclone-manager:rclone-manager /home/rclone-manager /app /data /config 2>/dev/null || true
+    # Hand the volumes to the requested user. Only a directory that does not belong to it yet is
+    # walked, so a restart with the same PUID/PGID does not scan a large /data.
+    for dir in /home/rclone-manager /data /config; do
+        if [ "$(stat -c %u:%g "$dir" 2>/dev/null)" != "$PUID:$PGID" ]; then
+            chown -R "$PUID:$PGID" "$dir" 2>/dev/null || true
+        fi
+    done
 
     # Enable user_allow_other in /etc/fuse.conf so non-root users (PUID/PGID) can mount with '--allow-other' (#303)
     if [ -f /etc/fuse.conf ]; then
@@ -55,53 +60,22 @@ if [ "$RCLONE_MANAGER_DATA_DIR" = "/data" ]; then
 fi
 
 # =============================================================================
-# 3. Runtime Rclone Provisioning
-# =============================================================================
-# Check if rclone exists in /data (either as 'rclone' or 'rclone-bin/rclone')
-if [ -x "/data/rclone" ]; then
-    RCLONE_BIN="/data/rclone"
-else
-    RCLONE_BIN="/data/rclone-bin/rclone"
-fi
-
-if [ ! -x "$RCLONE_BIN" ]; then
-    ARCH=$(dpkg --print-architecture)
-    
-    # Map Debian architecture nomenclature to Rclone release architecture nomenclature
-    case "$ARCH" in
-        amd64) RCLONE_ARCH="amd64" ;;
-        arm64) RCLONE_ARCH="arm64" ;;
-        i386)  RCLONE_ARCH="386"   ;;
-        armhf) RCLONE_ARCH="arm-v7" ;;
-        *)     RCLONE_ARCH="$ARCH" ;;
-    esac
-
-    mkdir -p /data/rclone-bin /tmp/rclone-dl
-    
-    curl -sL -o /tmp/rclone-dl/rclone.zip \
-        "https://downloads.rclone.org/rclone-current-linux-${RCLONE_ARCH}.zip"
-    
-    unzip -qo /tmp/rclone-dl/rclone.zip -d /tmp/rclone-dl
-    
-    cp /tmp/rclone-dl/rclone-*-linux-${RCLONE_ARCH}/rclone "/data/rclone-bin/rclone"
-    chmod 755 "/data/rclone-bin/rclone"
-    [ "$(id -u)" -eq 0 ] && chown rclone-manager:rclone-manager "/data/rclone-bin/rclone" 2>/dev/null || true
-    RCLONE_BIN="/data/rclone-bin/rclone"
-    
-    rm -rf /tmp/rclone-dl
-fi
-
-# Add the directory of the found/downloaded binary to PATH
-RCLONE_DIR=$(dirname "$RCLONE_BIN")
-export PATH="${RCLONE_DIR}:${PATH}"
-
-# =============================================================================
-# 6. Environment Cleanup
+# 3. Environment Cleanup
 # =============================================================================
 # The server reads RCLONE_MANAGER_* itself, so nothing is turned into command-line
 # arguments: those are visible to every user through ps and /proc/<pid>/cmdline,
-# the password included. Empty values (e.g. Compose `${UNSET_VAR}`) are dropped so
-# they count as unset instead of being parsed as an empty host, port or path.
+# the password included.
+
+# A credential may come from a file (Docker secret), where `docker inspect` cannot show it.
+for name in RCLONE_MANAGER_USER RCLONE_MANAGER_PASS; do
+    file="${name}_FILE"
+    if [ -z "${!name}" ] && [ -n "${!file}" ]; then
+        export "$name=$(cat "${!file}")"
+    fi
+done
+
+# Empty values (e.g. Compose `${UNSET_VAR}`) are dropped so they count as unset instead
+# of being parsed as an empty host, port or path.
 for name in RCLONE_MANAGER_HOST RCLONE_MANAGER_PORT RCLONE_MANAGER_USER \
             RCLONE_MANAGER_PASS RCLONE_MANAGER_TLS_CERT RCLONE_MANAGER_TLS_KEY; do
     if [ -z "${!name}" ]; then
@@ -110,7 +84,7 @@ for name in RCLONE_MANAGER_HOST RCLONE_MANAGER_PORT RCLONE_MANAGER_USER \
 done
 
 # =============================================================================
-# 7. Handover
+# 4. Handover
 # =============================================================================
 # Execute using setpriv to securely drop privileges from root to the requested UID/GID
 # while populating supplementary groups (PGIDS) for NFSv4 ACL compatibility.

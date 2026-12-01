@@ -184,6 +184,10 @@ pub struct RcApiEngine {
     pub process_backend: Option<String>,
     #[cfg(not(feature = "librclone"))]
     pub current_api_port: u16,
+    /// A restart asked for while a remote was selected. The Local engine kept running with
+    /// its mounts and jobs, and restarts when it is selected again.
+    #[cfg(not(feature = "librclone"))]
+    pub local_restart_pending: bool,
 }
 
 /// Thread-safe, async-friendly managed state for the engine

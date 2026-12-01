@@ -4,21 +4,23 @@ use crate::context::BackendContext;
 #[cfg(feature = "tauri-plugin-single-instance")]
 use rclone_manager_core::app::send_to;
 
-pub(super) fn register(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+/// `single_instance` is false for a start that only asks a question
+/// (`--print-paths`): it must answer itself, not hand over to the running app.
+pub(super) fn register(
+    builder: tauri::Builder<tauri::Wry>,
+    single_instance: bool,
+) -> tauri::Builder<tauri::Wry> {
     #[cfg(feature = "tauri-plugin-single-instance")]
-    let builder = register_single_instance(builder);
-
-    #[cfg(feature = "updater")]
-    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    let builder = if single_instance {
+        register_single_instance(builder)
+    } else {
+        builder
+    };
+    #[cfg(not(feature = "tauri-plugin-single-instance"))]
+    let _ = single_instance;
 
     #[cfg(feature = "tauri-plugin-deep-link")]
     let builder = builder.plugin(tauri_plugin_deep_link::init());
-
-    #[cfg(autostart_plugin)]
-    let builder = builder.plugin(tauri_plugin_autostart::init(
-        tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-        Some(vec!["--tray"]),
-    ));
 
     #[cfg(feature = "tauri-plugin-notification")]
     let builder = builder.plugin(tauri_plugin_notification::init());

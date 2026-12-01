@@ -21,8 +21,8 @@ struct AndroidHost(AppPaths);
 
 #[async_trait::async_trait]
 impl Host for AndroidHost {
-    fn update_method(&self) -> crate::services::updates::policy::UpdateMethod {
-        crate::services::updates::policy::UpdateMethod::Android
+    fn installation_kind(&self) -> crate::services::updates::policy::InstallationKind {
+        crate::services::updates::policy::InstallationKind::Android
     }
 
     fn resolve_paths(&self, _app: &CoreHandle) -> Result<AppPaths, String> {
@@ -60,6 +60,10 @@ impl Host for AndroidHost {
 
     fn cleanup(&self) {
         super::files::remove_temp_views(&self.0.cache_dir);
+    }
+
+    fn is_focused(&self) -> bool {
+        crate::rclone::backend::saf_bridge::is_app_in_foreground()
     }
 
     #[cfg(feature = "tauri-plugin-notification")]

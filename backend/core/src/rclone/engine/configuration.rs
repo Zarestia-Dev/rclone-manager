@@ -147,10 +147,7 @@ impl RcApiEngine {
         #[cfg(not(feature = "librclone"))]
         {
             let backend_manager = app.state::<BackendManager>();
-            let config_path_string = backend_manager
-                .get_local_config_path()
-                .await
-                .map_err(EngineError::ConfigValidationFailed)?;
+            let config_path_string = backend_manager.get_local().await.config_path;
 
             let execution_failed = |error: String| {
                 EngineError::ConfigValidationFailed(crate::localized_error!(

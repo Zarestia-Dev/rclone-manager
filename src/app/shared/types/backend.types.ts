@@ -10,6 +10,8 @@ export type RuntimeStatus =
 export interface BackendInfo {
   name: string;
   isLocal: boolean;
+  /** Runs inside the app through librclone: it has no address, API login or config path. */
+  isInProcess: boolean;
   isAuthGenerated: boolean;
   host: string;
   port: number;
@@ -38,7 +40,6 @@ export interface AddBackendArgs {
   name: string;
   host: string;
   port: number;
-  isLocal: boolean;
   username?: string;
   password?: string;
   configPassword?: string;

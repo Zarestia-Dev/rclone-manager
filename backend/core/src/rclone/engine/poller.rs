@@ -14,6 +14,7 @@ use crate::rclone::{
     backend::{BackendError, BackendManager, routing_transport::RoutingTransport, types::Backend},
     engine::lifecycle::{get_engine_status, start_engine_if_not_running},
 };
+use crate::utils::app::notification::{EngineStage, NotificationEvent, notify};
 use crate::utils::types::events::SYSTEM_STATUS;
 use crate::utils::types::monitoring::{SystemStatus, SystemStatusPayload};
 use crate::utils::types::state::{EngineState, RcloneState};
@@ -109,6 +110,8 @@ pub fn start_system_poller(app_handle: AppHandle) {
         let mut has_active_jobs = false;
         let mut restart_backoff = RestartBackoff::default();
         let mut inactive_reported = false;
+        // Set when the engine was lost, cleared by the next good poll: one report per outage.
+        let mut engine_lost_reported = false;
 
         loop {
             time::sleep(POLL_ACTIVE).await;
@@ -183,6 +186,7 @@ pub fn start_system_poller(app_handle: AppHandle) {
             }
             match result {
                 Ok(payload) => {
+                    engine_lost_reported = false;
                     has_active_jobs = payload.has_active_jobs;
                     if burst_ticks > 0 {
                         burst_ticks = burst_ticks.saturating_sub(1);
@@ -195,6 +199,20 @@ pub fn start_system_poller(app_handle: AppHandle) {
                         mark_engine_auth_failed(&app_handle, batch_err.to_string()).await;
                     } else {
                         error!("Poller batch failed, restarting engine: {batch_err}");
+                        // An engine stopped on purpose (an update, the shutdown) is no longer
+                        // running by now.
+                        if !engine_lost_reported
+                            && get_engine_status(&app_handle).await.running
+                            && !app_handle.state::<RcloneState>().is_shutting_down()
+                        {
+                            engine_lost_reported = true;
+                            notify(
+                                &app_handle,
+                                NotificationEvent::Engine(EngineStage::ConnectionFailed {
+                                    error: batch_err.to_string(),
+                                }),
+                            );
+                        }
                         crate::rclone::engine::lifecycle::mark_engine_dead(&app_handle).await;
                         restart_backoff.record_attempt(time::Instant::now());
                         start_engine_if_not_running(&app_handle).await;

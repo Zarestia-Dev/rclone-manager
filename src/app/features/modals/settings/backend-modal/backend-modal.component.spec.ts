@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialogRef } from '@angular/material/dialog';
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { BackendModalComponent } from './backend-modal.component';
 import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
@@ -12,6 +12,7 @@ import { BackendInfo } from '@app/types';
 const backend = (overrides: Partial<BackendInfo>): BackendInfo => ({
   name: 'NAS',
   isLocal: false,
+  isInProcess: false,
   isAuthGenerated: false,
   host: '10.0.0.5',
   port: 51900,
@@ -126,12 +127,30 @@ describe('BackendModalComponent', () => {
 
       expect(service['mapFormToConfig']).toHaveBeenCalledWith(
         expect.objectContaining({ host: '10.0.0.5', name: 'NAS' }),
-        false,
         'NAS'
       );
       expect(service['updateBackend']).toHaveBeenCalledWith({ mapped: true });
       expect(notifications.showSuccess).toHaveBeenCalledOnce();
       expect(component.formMode()).toBeNull();
+    });
+
+    it('translates the backend error of a failed save', async () => {
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('en', {
+        modals: { backend: { notifications: { saveFailed: 'Save failed: {{message}}' } } },
+        backendErrors: { backend: { notFound: 'No backend named {{name}}' } },
+      });
+      translate.use('en');
+      service['updateBackend'].mockRejectedValue(
+        JSON.stringify({ key: 'backendErrors.backend.notFound', params: { name: 'NAS' } })
+      );
+      component.startEdit(backend({}));
+
+      await component.saveBackend();
+
+      expect(notifications.showError).toHaveBeenCalledExactlyOnceWith(
+        'Save failed: No backend named NAS'
+      );
     });
 
     it('clears the form state when closed', () => {
@@ -142,6 +161,49 @@ describe('BackendModalComponent', () => {
       expect(component.keepsStoredPassword()).toBe(false);
       expect(component.backendForm.get('name')?.enabled).toBe(true);
       expect(component.backendForm.get('host')?.value).toBe('localhost');
+    });
+  });
+
+  describe('the in-process Local backend', () => {
+    const inProcess = backend({
+      name: 'Local',
+      isLocal: true,
+      isInProcess: true,
+      isActive: true,
+      host: '127.0.0.1',
+    });
+    const text = (): string => fixture.nativeElement.textContent;
+
+    beforeEach(async () => {
+      backends.update(list => [inProcess, ...list.slice(1)]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+    });
+
+    it('names where it runs instead of an address', () => {
+      expect(text()).toContain('modals.backend.inProcess');
+      expect(text()).not.toContain('127.0.0.1:51900');
+      expect(text()).toContain('10.0.0.5:51900');
+    });
+
+    it('leaves its unused address free for a real rcd', () => {
+      component.toggleAddForm();
+      component.backendForm.patchValue({ name: 'Termux', host: '127.0.0.1', port: 51900 });
+      expect(component.backendForm.get('host')?.hasError('duplicateHost')).toBe(false);
+
+      component.backendForm.patchValue({ host: '10.0.0.5' });
+      expect(component.backendForm.get('host')?.hasError('duplicateHost')).toBe(true);
+    });
+
+    it('edits only the security settings', async () => {
+      component.startEdit(inProcess);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.editingInProcess()).toBe(true);
+      expect(text()).not.toContain('modals.backend.connectionTab');
+      expect(text()).toContain('modals.backend.securityTab');
+      expect(text()).not.toContain('modals.backend.save');
     });
   });
 

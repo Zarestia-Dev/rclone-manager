@@ -313,7 +313,8 @@
     "rules": "Reglas",
     "actions": "Acciones",
     "defaultActionName": "Notificación del sistema",
-    "defaultRuleName": "Regla predeterminada",
+    "defaultRuleName": "Problemas y actualizaciones",
+    "finishedRuleName": "Trabajo terminado",
     "unacknowledged": "No reconocidas",
     "acknowledgeAll": "Reconocer todas",
     "clearHistory": "Limpiar historial",
@@ -362,6 +363,8 @@
       "cooldown": "Tiempo de espera (segundos)",
       "eventFilter": "Filtro de tipo de evento",
       "eventFilterHint": "Deje vacío para coincidir con todos los tipos de eventos.",
+      "stageFilter": "Filtro de etapa",
+      "stageFilterHint": "Deje vacío para coincidir con todas las etapas. Un aviso es algo ante lo que quizá quiera actuar, como una actualización disponible.",
       "remoteFilter": "Filtro de remoto",
       "remoteFilterHint": "Deje vacío para coincidir con todos los remotos.",
       "originFilterHint": "Dejar vacío para que coincida con cualquier fuente de origen.",
@@ -389,6 +392,13 @@
       "automation": "Automatizaciones",
       "system": "Eventos del Sistema",
       "workflow": "Flujos de trabajo visuales"
+    },
+    "stages": {
+      "started": "Iniciado",
+      "succeeded": "Exitoso",
+      "failed": "Fallido",
+      "stopped": "Detenido",
+      "notice": "Aviso"
     },
     "action": {
       "basicInfo": "Información Básica",
@@ -509,7 +519,7 @@
       },
       "notifications": {
         "label": "Habilitar notificaciones",
-        "description": "Mostrar notificaciones de escritorio para eventos de la aplicación (montajes, sincronizaciones, actualizaciones, etc.)."
+        "description": "Mostrar notificaciones del sistema. Elija qué eventos las muestran en Alertas y Notificaciones › Reglas; mientras usa la aplicación, solo se muestran las de fallos."
       },
       "restrict": {
         "label": "Restringir valores",
@@ -611,6 +621,7 @@
       },
       "app_update_channel": {
         "label": "Canal de actualización de la aplicación",
+        "description": "Estable ofrece solo versiones estables. Beta ofrece la versión más reciente, sea estable o beta.",
         "options": {
           "stable": "Estable",
           "beta": "Beta"
@@ -774,6 +785,7 @@
   },
   "titlebar": {
     "addRemoteMenu": "Añadir menú remoto",
+    "skipToNavigation": "Saltar a la navegación",
     "home": "Inicio",
     "internetStatus": "Estado de la conexión a Internet",
     "appMenu": "Menú de la aplicación",
@@ -2297,7 +2309,8 @@
       "channelBeta": "Beta",
       "channelDev": "Desarrollo",
       "channelStableDesc": "Recomendado para la mayoría de los usuarios",
-      "channelBetaDesc": "Últimas funciones",
+      "channelBetaDesc": "La versión más reciente, estable o beta",
+      "channelBetaDescRclone": "Última compilación beta de beta.rclone.org",
       "downloadPage": "Página de descarga",
       "managedBuildNotice": "Esta compilación no puede ser actualizada por el actualizador de la aplicación. Por favor, instala las actualizaciones manualmente.",
       "openFlathub": "Abrir Flathub",
@@ -2518,6 +2531,7 @@
       "active": "Activo",
       "connecting": "Conectando...",
       "local": "Local",
+      "inProcess": "rclone integrado",
       "name": "Nombre",
       "enableAuth": "Personalizar autenticación",
       "selectConfigFile": "Seleccionar archivo de configuración",
@@ -3983,7 +3997,8 @@
       "completedViaStop": "Flujo de trabajo '{{name}}' completado mediante el nodo de detención",
       "stoppedByUser": "La ejecución del flujo de trabajo fue detenida por el usuario",
       "finishedWithFailures": "El flujo de trabajo '{{name}}' terminó con pasos fallidos: {{count}}",
-      "stepsFailed": "Pasos fallidos: {{count}}",
+      "failedStep": "Paso '{{step}}': {{error}}",
+      "stepsFailed": "Paso '{{step}}': {{error}} (pasos fallidos: {{count}})",
       "executionCancelled": "Ejecución del flujo de trabajo cancelada",
       "summaryCheckDifferences": "La comprobación encontró diferencias: {{total}} ({{differ}} distintos, {{dst}} faltan en el destino, {{src}} faltan en el origen).",
       "summaryCheckErrors": "La comprobación terminó con errores: {{count}}.",
@@ -4138,8 +4153,10 @@
       "notFound": "Backend '{{name}}' no encontrado",
       "cannotConnect": "No se puede conectar con '{{name}}': {{error}}",
       "connectionFailed": "Error de conexión: {{error}}",
-      "listFailedReverted": "Conectado, pero falló al listar los elementos del backend: {{error}}. Se volvió a Local.",
-      "tooSlowReverted": "El backend aceptó la conexión pero tardó demasiado en listar sus elementos. Se volvió a Local."
+      "listFailedReverted": "Conectado, pero falló al listar los elementos del backend: {{error}}. Se volvió a «{{name}}».",
+      "tooSlowReverted": "El backend aceptó la conexión pero tardó demasiado en listar sus elementos. Se volvió a «{{name}}».",
+      "tooSlow": "Demasiado lento al listar sus elementos",
+      "unexpectedAnswer": "Respuesta inesperada del servidor: {{error}}"
     },
     "job": {
       "notFound": "Trabajo no encontrado",
@@ -4207,6 +4224,7 @@
       "androidInstallPermission": "Allow this app to install updates in Android settings, then retry installation.",
       "invalidAndroidPackage": "The APK must be a newer version of this application signed by the same publisher.",
       "noPrivilegePrompt": "Aquí no hay forma de pedir la contraseña de administrador (pkexec con un agente de polkit, o sudo con zenity o kdialog). Descarga el paquete con «Ver en GitHub» e instálalo en una terminal: {{command}}",
+      "authorizationDenied": "La actualización no se instaló porque no se concedió el permiso de administrador.",
       "verificationFailed": "No se pudo verificar la actualización: su firma, suma de comprobación o metadatos no coinciden.",
       "insecureDownload": "La descarga de la actualización no se sirvió mediante HTTPS.",
       "downloadTooLarge": "La descarga de la actualización es más grande de lo esperado.",
@@ -4221,6 +4239,7 @@
       "saveFailed": "Error al guardar la configuración: {{error}}",
       "resetFailed": "Error al restablecer la configuración: {{error}}",
       "resetAllFailed": "Error al restablecer todas las configuraciones: {{error}}",
+      "autostartFailed": "No se pudo cambiar «Iniciar al inicio»: {{error}}",
       "deleteFailed": "Error al eliminar configuraciones del remoto: {{error}}",
       "taskFailed": "La tarea de ajustes falló: {{error}}",
       "deleteEntryFailed": "No se pudo eliminar la entrada de ajustes: {{error}}",
@@ -4411,6 +4430,7 @@
       "automationStopped": "Automatización de {{type}} detenida",
       "allJobsStopped": "Todos los trabajos detenidos",
       "automationUnavailable": "Automatización no disponible",
+      "testAlert": "Alerta de prueba",
       "allServesStopped": "Todos los servidores detenidos",
       "allUnmounted": "Todos los remotos desconectados",
       "updateFound": "Nueva versión disponible",
@@ -4451,6 +4471,7 @@
       "serveStopped": "Servidor detenido para {{remote}} en {{backend}}.",
       "allJobsStopped": "Todos los trabajos activos se detuvieron con éxito.",
       "automationUnavailable": "No se pudieron iniciar las programaciones ni los observadores de archivos: {{error}}",
+      "testAlert": "Esta es una alerta de prueba de RClone Manager.",
       "allServesStopped": "Todos los servidores activos se cerraron con éxito.",
       "allUnmounted": "Todos los remotos se desconectaron con éxito.",
       "automationStarted": "La automatización {{type}} '{{automation}}' se está ejecutando en {{backend}}.",

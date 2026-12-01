@@ -41,9 +41,27 @@ impl AppPaths {
             return Ok(paths.inner().clone());
         }
         let paths = app.host().resolve_paths(app)?;
+        // Nothing has been created yet, so asking where the folders are leaves no trace.
+        if app
+            .try_state::<crate::services::cli::GeneralArgs>()
+            .is_some_and(|args| args.print_paths)
+        {
+            println!("{}", paths.report());
+            std::process::exit(0);
+        }
         paths.ensure_dirs()?;
         app.manage(paths);
         Self::from_app_handle(app)
+    }
+
+    /// What `--print-paths` prints: one line per folder, named as its option.
+    pub fn report(&self) -> String {
+        format!(
+            "data:  {}\ncache: {}\nlogs:  {}",
+            self.config_dir.display(),
+            self.cache_dir.display(),
+            self.logs_dir.display()
+        )
     }
 
     /// Ensure all directories exist
@@ -155,6 +173,17 @@ mod tests {
             calls: Default::default(),
         });
         (AppHandle::new(host.clone(), Default::default()), host)
+    }
+
+    #[test]
+    fn the_report_names_the_folders_as_their_options_do() {
+        let temp = tempfile::tempdir().unwrap();
+        let (app, _host) = test_context(temp.path());
+        let root = temp.path().display();
+        assert_eq!(
+            AppPaths::setup(&app).unwrap().report(),
+            format!("data:  {root}/data\ncache: {root}/cache\nlogs:  {root}/logs")
+        );
     }
 
     #[test]

@@ -19,4 +19,5 @@ pub const PRODUCT: rclone_manager_core::context::ProductInfo =
         release_prefix: "server-v",
         integration_key: "RCloneManagerHeadless",
         flatpak_id: "io.github.zarestia_dev.rclone-manager.server",
+        autostart_args: &[],
     };

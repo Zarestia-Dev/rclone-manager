@@ -313,7 +313,8 @@
     "rules": "Kurallar",
     "actions": "Eylemler",
     "defaultActionName": "Sistem Bildirimi",
-    "defaultRuleName": "Varsayılan Kural",
+    "defaultRuleName": "Sorunlar ve Güncellemeler",
+    "finishedRuleName": "Tamamlanan İşler",
     "unacknowledged": "Onaylanmamış",
     "acknowledgeAll": "Tümünü Onayla",
     "clearHistory": "Geçmişi Temizle",
@@ -362,6 +363,8 @@
       "cooldown": "Bekleme Süresi (Saniye)",
       "eventFilter": "Olay Tipi Filtresi",
       "eventFilterHint": "Tüm olay türlerini eşleştirmek için boş bırakın.",
+      "stageFilter": "Aşama Filtresi",
+      "stageFilterHint": "Tüm aşamaları eşleştirmek için boş bırakın. Duyuru, kullanılabilir bir güncelleme gibi işlem yapmak isteyebileceğiniz bir durumdur.",
       "remoteFilter": "Uzak Sunucu Filtresi",
       "remoteFilterHint": "Tüm uzak sunucuları eşleştirmek için boş bırakın.",
       "originFilterHint": "Herhangi bir kaynak kaynağını eşleştirmek için boş bırakın.",
@@ -389,6 +392,13 @@
       "automation": "Otomasyonlar",
       "system": "Sistem Olayları",
       "workflow": "Görsel İş Akışları"
+    },
+    "stages": {
+      "started": "Başlatıldı",
+      "succeeded": "Başarılı",
+      "failed": "Başarısız",
+      "stopped": "Durduruldu",
+      "notice": "Duyuru"
     },
     "action": {
       "basicInfo": "Temel Bilgiler",
@@ -509,7 +519,7 @@
       },
       "notifications": {
         "label": "Bildirimleri Etkinleştir",
-        "description": "Uygulama olayları için masaüstü bildirimlerini gösterir (bağlama, senkronizasyon, güncellemeler vb.)."
+        "description": "Sistem bildirimlerini gösterir. Hangi olayların bildirim göstereceği Uyarılar ve Bildirimler › Kurallar bölümünde belirlenir; uygulamayı kullanırken yalnızca hatalar bildirilir."
       },
       "restrict": {
         "label": "Değerleri Kısıtla",
@@ -611,6 +621,7 @@
       },
       "app_update_channel": {
         "label": "Uygulama Güncelleme Kanalı",
+        "description": "Kararlı seçeneği yalnızca kararlı sürümleri sunar. Beta seçeneği, kararlı ya da beta olsun, en yeni sürümü sunar.",
         "options": {
           "stable": "Kararlı",
           "beta": "Beta"
@@ -774,6 +785,7 @@
   },
   "titlebar": {
     "addRemoteMenu": "Uzak bağlantı menüsü ekle",
+    "skipToNavigation": "Gezinmeye atla",
     "home": "Ana Sayfa",
     "internetStatus": "İnternet bağlantı durumu",
     "appMenu": "Uygulama menüsü",
@@ -2338,7 +2350,8 @@
       "channelBeta": "Beta",
       "channelDev": "Geliştirme",
       "channelStableDesc": "Çoğu kullanıcı için önerilir",
-      "channelBetaDesc": "En yeni özellikler",
+      "channelBetaDesc": "En yeni sürüm, kararlı ya da beta",
+      "channelBetaDescRclone": "beta.rclone.org'daki en yeni beta derlemesi",
       "downloadPage": "İndirme Sayfası",
       "managedBuildNotice": "Bu yapı uygulamanın güncelleme yöneticisi tarafından güncellenemez. Lütfen güncellemeleri manuel olarak yükleyin.",
       "openFlathub": "Flathub'u Aç",
@@ -2559,6 +2572,7 @@
       "active": "Aktif",
       "connecting": "Bağlanıyor...",
       "local": "Yerel",
+      "inProcess": "Yerleşik rclone",
       "name": "Ad",
       "enableAuth": "Kimlik Doğrulamasını Özelleştir",
       "selectConfigFile": "Yapılandırma Dosyası Seç",
@@ -4023,7 +4037,8 @@
       "completedViaStop": "'{{name}}' iş akışı durdurma düğümüyle tamamlandı",
       "stoppedByUser": "İş akışı yürütmesi kullanıcı tarafından durduruldu",
       "finishedWithFailures": "'{{name}}' iş akışı {{count}} başarısız adımla bitti",
-      "stepsFailed": "{{count}} adım başarısız oldu",
+      "failedStep": "'{{step}}' adımı: {{error}}",
+      "stepsFailed": "'{{step}}' adımı: {{error}} (başarısız adım: {{count}})",
       "executionCancelled": "İş akışı yürütmesi iptal edildi",
       "summaryCheckDifferences": "Denetim {{total}} fark buldu: {{differ}} farklı, {{dst}} hedefte eksik, {{src}} kaynakta eksik.",
       "summaryCheckErrors": "Denetim {{count}} hatayla tamamlandı.",
@@ -4178,8 +4193,10 @@
       "notFound": "'{{name}}' arka ucu bulunamadı",
       "cannotConnect": "'{{name}}' ile bağlantı kurulamadı: {{error}}",
       "connectionFailed": "Bağlantı başarısız: {{error}}",
-      "listFailedReverted": "Bağlanıldı ancak arka uç öğeleri listelenemedi: {{error}}. Local'e geri dönüldü.",
-      "tooSlowReverted": "Arka uç bağlantıyı kabul etti ancak öğelerini listelemek için çok yavaştı. Local'e geri dönüldü."
+      "listFailedReverted": "Bağlanıldı ancak arka uç öğeleri listelenemedi: {{error}}. “{{name}}” arka ucuna geri dönüldü.",
+      "tooSlowReverted": "Arka uç bağlantıyı kabul etti ancak öğelerini listelemek için çok yavaştı. “{{name}}” arka ucuna geri dönüldü.",
+      "tooSlow": "Öğelerini listelemek için çok yavaş",
+      "unexpectedAnswer": "Sunucudan beklenmeyen yanıt: {{error}}"
     },
     "job": {
       "notFound": "İş bilgisi bulunamadı",
@@ -4247,6 +4264,7 @@
       "androidInstallPermission": "Android ayarlarında bu uygulamanın güncelleme yüklemesine izin verin ve yüklemeyi yeniden deneyin.",
       "invalidAndroidPackage": "APK, aynı yayıncı tarafından imzalanmış bu uygulamanın daha yeni bir sürümü olmalıdır.",
       "noPrivilegePrompt": "Burada yönetici parolasını soracak bir araç yok (polkit ajanıyla pkexec ya da zenity veya kdialog ile sudo). Paketi “GitHub'da Göster” ile indirip terminalde kurun: {{command}}",
+      "authorizationDenied": "Yönetici izni verilmediği için güncelleme kurulmadı.",
       "verificationFailed": "Güncelleme doğrulanamadı: imzası, sağlama toplamı veya meta verileri eşleşmiyor.",
       "insecureDownload": "Güncelleme indirmesi HTTPS üzerinden sunulmadı.",
       "downloadTooLarge": "Güncelleme indirmesi beklenenden büyük.",
@@ -4261,6 +4279,7 @@
       "saveFailed": "Ayar kaydedilemedi: {{error}}",
       "resetFailed": "Ayar sıfırlanamadı: {{error}}",
       "resetAllFailed": "Tüm ayarlar sıfırlanamadı: {{error}}",
+      "autostartFailed": "“Başlangıçta Çalıştır” ayarı değiştirilemedi: {{error}}",
       "deleteFailed": "Uzak bağlantı ayarları silinemedi: {{error}}",
       "taskFailed": "Ayar görevi başarısız oldu: {{error}}",
       "deleteEntryFailed": "Ayar girdisi silinemedi: {{error}}",
@@ -4451,6 +4470,7 @@
       "automationStopped": "{{type}} Otomasyonu Durduruldu",
       "allJobsStopped": "Tüm İşler Durduruldu",
       "automationUnavailable": "Otomasyon kullanılamıyor",
+      "testAlert": "Test Uyarısı",
       "allServesStopped": "Tüm Sunucular Durduruldu",
       "allUnmounted": "Tüm Bağlantılar Kesildi",
       "updateFound": "Yeni Sürüm Mevcut",
@@ -4495,6 +4515,7 @@
       "serveStopped": "{{backend}} üzerindeki {{remote}} için sunucu durduruldu.",
       "allJobsStopped": "Tüm aktif işler başarıyla sonlandırıldı.",
       "automationUnavailable": "Zamanlamalar ve dosya izleyicileri başlatılamadı: {{error}}",
+      "testAlert": "Bu, RClone Manager'dan gönderilen bir test uyarısıdır.",
       "allServesStopped": "Tüm aktif sunucular başarıyla kapatıldı.",
       "allUnmounted": "Tüm uzak bağlantılar başarıyla ayrıldı.",
       "automationStarted": "{{type}} otomasyonu '{{automation}}' {{backend}} üzerinde yürütülüyor.",

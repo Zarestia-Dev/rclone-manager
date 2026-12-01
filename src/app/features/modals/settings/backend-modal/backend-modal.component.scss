@@ -16,16 +16,6 @@
       grid-template-columns: 1fr;
     }
   }
-
-  .badge {
-    display: inline-block;
-    margin-left: var(--space-xs);
-    padding: 2px 6px;
-    font-size: var(--font-size-xs);
-    border-radius: var(--radius-xs);
-    background: rgba(var(--primary-color-rgb), 0.1);
-    color: var(--primary-color-text);
-  }
 }
 
 .backend-card {
@@ -181,28 +171,6 @@
     font-weight: 600;
     font-size: var(--font-size-base);
     color: var(--window-fg-color);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .badge {
-    font-size: var(--font-size-xs);
-    padding: 2px var(--space-xs);
-    border-radius: var(--radius-xs);
-    text-transform: uppercase;
-    font-weight: 600;
-    white-space: nowrap;
-
-    &.active {
-      background: var(--primary-color);
-      color: var(--primary-fg-color);
-    }
-
-    &.connecting {
-      background: rgba(var(--primary-color-rgb), 0.2);
-      color: var(--primary-color-text);
-    }
   }
 }
 
@@ -275,66 +243,4 @@
   flex-direction: column;
   gap: var(--space-md);
   padding: var(--space-md);
-}
-
-// ============================================================================
-// Security Tab Elements
-// ============================================================================
-.status-banner {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-md);
-  border-radius: var(--radius-sm);
-  background: var(--card-bg-color);
-  box-shadow: 0 0 0 1px var(--border-color);
-  box-shadow: var(--box-shadow);
-
-  &.encrypted {
-    border-color: rgba(var(--primary-color-rgb), 0.3);
-    color: var(--primary-color);
-
-    .status-text strong {
-      color: var(--primary-color);
-    }
-  }
-
-  &.unencrypted {
-    color: var(--dim-color);
-
-    .status-text strong {
-      color: var(--window-fg-color);
-    }
-  }
-
-  .status-text {
-    display: flex;
-    flex-direction: column;
-
-    strong {
-      font-size: var(--font-size-base);
-      font-weight: 500;
-    }
-  }
-}
-
-.info-card {
-  display: flex;
-  gap: var(--space-md);
-  padding: var(--space-md);
-  border-radius: var(--radius-sm);
-  background: rgba(var(--primary-color-rgb), 0.05);
-  border: 1px solid rgba(var(--primary-color-rgb), 0.1);
-  color: var(--window-fg-color);
-
-  mat-icon {
-    color: var(--primary-color);
-    flex-shrink: 0;
-  }
-
-  p {
-    margin: 0;
-    font-size: var(--font-size-sm);
-    line-height: 1.5;
-  }
 }

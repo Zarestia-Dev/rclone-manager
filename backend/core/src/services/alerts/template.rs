@@ -24,6 +24,8 @@ pub struct TemplateContext {
     pub backend: String,
     pub operation: String,
     pub origin: crate::utils::types::origin::Origin,
+    /// The name of the workflow the event is about; empty for other events.
+    pub workflow: String,
     pub timestamp: String,
     pub rule_id: String,
     pub rule_name: String,
@@ -62,6 +64,7 @@ impl TemplateContext {
         map.insert("ALERT_BACKEND".to_string(), self.backend.clone());
         map.insert("ALERT_OPERATION".to_string(), self.operation.clone());
         map.insert("ALERT_ORIGIN".to_string(), self.origin.as_str().to_owned());
+        map.insert("ALERT_WORKFLOW".to_string(), self.workflow.clone());
         map.insert("ALERT_TIMESTAMP".to_string(), self.timestamp.clone());
         map.insert("ALERT_RULE_ID".to_string(), self.rule_id.clone());
         map.insert("ALERT_RULE_NAME".to_string(), self.rule_name.clone());
@@ -94,6 +97,7 @@ impl TemplateContext {
             "backend".to_string(),
             "operation".to_string(),
             "origin".to_string(),
+            "workflow".to_string(),
             "timestamp".to_string(),
             "rule_id".to_string(),
             "rule_name".to_string(),
@@ -133,6 +137,7 @@ mod tests {
             backend: "backend".to_string(),
             operation: "upload".to_string(),
             origin: crate::utils::types::origin::Origin::Internal,
+            workflow: "Nightly".to_string(),
             timestamp: "2026-05-06T00:00:00Z".to_string(),
             rule_id: "rule-id".to_string(),
             rule_name: "rule-name".to_string(),
@@ -158,6 +163,7 @@ mod tests {
             "backend": "backend",
             "operation": "upload",
             "origin": "internal",
+            "workflow": "Nightly",
             "timestamp": "2026-05-06T00:00:00Z",
             "rule_id": "rule-id",
             "rule_name": "rule-name",

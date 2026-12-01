@@ -13,6 +13,7 @@
 #   RCLONE_MANAGER_PORT   — Listen port (default: 8080)
 #   RCLONE_MANAGER_USER   — Basic auth username
 #   RCLONE_MANAGER_PASS   — Basic auth password
+#   RCLONE_MANAGER_USER_FILE / RCLONE_MANAGER_PASS_FILE — Read them from a file (Docker secret) instead
 #   RCLONE_MANAGER_SECRET — Optional master password for rcman encrypted credentials. Without it (and without an OS keyring)
 #                           secrets are kept in memory only and are lost on restart.
 #   RCLONE_MANAGER_SECRET_PATH — If file exists and SECRET is unset, treat as password file (Docker secret). Otherwise, custom path for encrypted credential store.
@@ -20,29 +21,14 @@
 #   RCLONE_MANAGER_TLS_CERT / RCLONE_MANAGER_TLS_KEY — TLS certificate paths
 #
 # Volumes:
-#   /data                 — Persistent storage (rclone binary, app data)
+#   /data                 — Persistent storage (app data, and the rclone you update from the app)
 #   /config               — Rclone configuration directory
 # =============================================================================
 
 # -----------------------------------------------------------------------------
-# Stage 1: Build (frontend + backend via Cargo)
+# Stage 1: Frontend (Angular)
 # -----------------------------------------------------------------------------
-FROM node:bookworm AS builder
-
-# Install Rust toolchain and native build dependencies required by the server
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        build-essential \
-        curl \
-        fuse3 \
-        libdbus-1-dev \
-        libclang-dev \
-        libssl-dev \
-        pkg-config \
-    && rm -rf /var/lib/apt/lists/*
-
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-    | sh -s -- -y --default-toolchain nightly --profile minimal
-ENV PATH="/root/.cargo/bin:${PATH}"
+FROM node:lts-bookworm-slim AS frontend
 
 WORKDIR /app
 
@@ -50,13 +36,59 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 
-# Copy project source and build the server binary
-COPY . .
-RUN npm run build && cargo build --manifest-path backend/Cargo.toml \
-    --release -p rclone-manager-server
+# Only what `ng build` reads, so a Rust change does not rebuild the frontend
+COPY angular.json tsconfig*.json ./
+COPY src ./src
+COPY resources/i18n ./resources/i18n
+RUN npm run build
 
 # -----------------------------------------------------------------------------
-# Stage 2: Runtime
+# Stage 2: Server (Rust). The frontend is embedded in the executable.
+# -----------------------------------------------------------------------------
+FROM rust:bookworm AS server
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libclang-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY backend ./backend
+COPY resources/i18n ./resources/i18n
+COPY resources/updater.pub ./resources/updater.pub
+COPY --from=frontend /app/dist/rclone-manager/browser ./dist/rclone-manager/browser
+
+RUN CARGO_PROFILE_RELEASE_STRIP=true cargo build \
+    --manifest-path backend/Cargo.toml --release -p rclone-manager-server
+
+# -----------------------------------------------------------------------------
+# Stage 3: The latest rclone, from its official release, checked against the release's SHA256SUMS
+# -----------------------------------------------------------------------------
+FROM debian:bookworm-slim AS rclone
+
+ARG TARGETARCH
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        unzip \
+    && rm -rf /var/lib/apt/lists/*
+
+# A new rclone release changes this file, which rebuilds everything below it instead of
+# reusing the cached layers of an older release.
+ADD https://downloads.rclone.org/version.txt /tmp/version.txt
+
+RUN set -eu; \
+    release="$(cut -d' ' -f2 /tmp/version.txt)"; \
+    zip="rclone-${release}-linux-${TARGETARCH}.zip"; \
+    cd /tmp; \
+    curl -fsSO "https://downloads.rclone.org/${release}/${zip}"; \
+    curl -fsS "https://downloads.rclone.org/${release}/SHA256SUMS" | grep " ${zip}\$" | sha256sum -c -; \
+    unzip -q "${zip}"; \
+    install -m 755 "rclone-${release}-linux-${TARGETARCH}/rclone" /usr/local/bin/rclone
+
+# -----------------------------------------------------------------------------
+# Stage 4: Runtime
 # -----------------------------------------------------------------------------
 FROM debian:bookworm-slim
 
@@ -70,11 +102,7 @@ LABEL maintainer="Zarestia-Dev" \
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
         curl \
-        libdbus-1-3 \
         fuse3 \
-        gosu \
-        openssl \
-        unzip \
         util-linux \
     && rm -rf /var/lib/apt/lists/* \
     && (sed -i 's/#\s*user_allow_other/user_allow_other/' /etc/fuse.conf 2>/dev/null || true)
@@ -100,7 +128,8 @@ RUN mkdir -p \
 WORKDIR /app
 
 # Copy the built backend binary
-COPY --from=builder /app/backend/target/release/rclone-manager-server /usr/local/bin/rclone-manager-server
+COPY --from=server /app/backend/target/release/rclone-manager-server /usr/local/bin/rclone-manager-server
+COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
 
 # UI, translations, and templates are embedded in the executable.
 

@@ -1,12 +1,13 @@
 //! HTTP options shared by the standalone server and native tray host.
 use clap::{Args, Parser};
-use rclone_manager_core::services::cli::GeneralArgs;
+use rclone_manager_core::services::cli::{GeneralArgs, version_report};
 use std::path::PathBuf;
 
 #[derive(Parser, Debug, Clone)]
 #[command(
     name = "rclone-manager-server",
-    about = "RClone Manager - Headless Web UI for Rclone"
+    about = "RClone Manager Server - Web UI for Rclone",
+    version = version_report(None)
 )]
 pub(crate) struct CliArgs {
     #[command(flatten)]
@@ -122,6 +123,14 @@ mod tests {
         let args = CliArgs::parse_from(["server"]);
         assert!(crate::web::address::is_loopback_host(&args.server.host));
         assert_eq!(args.server.auth_credentials(), None);
+    }
+
+    #[test]
+    fn version_prints_the_system_and_stops_before_the_server_starts() {
+        for flag in ["--version", "-V"] {
+            let shown = CliArgs::try_parse_from(["server", flag]).unwrap_err();
+            assert_eq!(shown.kind(), clap::error::ErrorKind::DisplayVersion);
+        }
     }
 
     #[test]

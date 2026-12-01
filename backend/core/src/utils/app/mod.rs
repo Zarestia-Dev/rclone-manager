@@ -1,4 +1,6 @@
 pub mod audio;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub mod autostart;
 pub mod notification;
 pub mod paths;
 pub mod platform;
