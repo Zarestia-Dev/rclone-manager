@@ -724,10 +724,13 @@ mod tests {
 
         installed.insert("daily".into(), (Uuid::new_v4(), "0 3 * * *".into()));
         installed.insert("minutely".into(), (Uuid::new_v4(), "* * * * *".into()));
-        let now = Utc::now();
+        // The next run is worked out from the clock inside `next_wakeup`, which can be in the
+        // next minute already: bound it by the time before and after the call.
+        let before = Utc::now();
         let next = next_wakeup(&installed).expect("a valid expression has a next run");
-        assert!(next > now);
-        assert!(next - now <= chrono::Duration::seconds(60));
+        let after = Utc::now();
+        assert!(next > before);
+        assert!(next - after <= chrono::Duration::seconds(60));
     }
 
     #[tokio::test]
