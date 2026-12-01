@@ -507,6 +507,11 @@ impl RemoteSettings {
     }
 
     /// Load settings for all stored remotes and parse them type-safely into a Map.
+    ///
+    /// Each entry is keyed by the remote it was saved for (its `name`), not by its file
+    /// name: on a case-insensitive file system (macOS, Windows) `mega.json` also holds
+    /// the settings saved for `Mega`. A file named exactly after the remote wins over one
+    /// that only differs in case; an entry without a `name` keeps its file name.
     pub fn load_all(
         manager: &crate::services::settings::AppSettingsManager,
     ) -> std::collections::HashMap<String, Self> {
@@ -521,16 +526,24 @@ impl RemoteSettings {
             log::error!("Failed to read the saved remote settings: {error}");
             Default::default()
         });
-        all_values
-            .into_iter()
-            .filter_map(|(name, val)| match serde_json::from_value::<Self>(val) {
-                Ok(settings) => Some((name, settings)),
+        let mut by_remote = std::collections::HashMap::new();
+        for (key, val) in all_values {
+            let settings = match serde_json::from_value::<Self>(val) {
+                Ok(settings) => settings,
                 Err(error) => {
-                    log::error!("Ignoring the saved settings of remote '{name}': {error}");
-                    None
+                    log::error!("Ignoring the saved settings of remote '{key}': {error}");
+                    continue;
                 }
-            })
-            .collect()
+            };
+            let remote = match settings.name.as_deref() {
+                Some(name) if !name.is_empty() => name.to_string(),
+                _ => key.clone(),
+            };
+            if remote == key || !by_remote.contains_key(&remote) {
+                by_remote.insert(remote, settings);
+            }
+        }
+        by_remote
     }
 
     /// Returns the profile configs map for the given operation type.
@@ -558,6 +571,50 @@ impl RemoteSettings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn load_all_keys_settings_by_the_remote_they_were_saved_for() {
+        let directory = tempfile::tempdir().unwrap();
+        let manager =
+            crate::services::settings::manager::create_settings_manager(directory.path()).unwrap();
+        let remotes = manager.sub_settings("remotes").unwrap();
+        let mount = |fs: &str| serde_json::json!({ "Default": { "rclone": { "fs": fs } } });
+        // Saved for `Mega` on macOS into an existing `mega.json`.
+        remotes
+            .set(
+                "mega",
+                &serde_json::json!({ "name": "Mega", "mountConfigs": mount("Mega:/") }),
+            )
+            .unwrap();
+        // Two files for `Drive`: the one named exactly after it wins.
+        remotes
+            .set(
+                "drive",
+                &serde_json::json!({ "name": "Drive", "mountConfigs": mount("old:") }),
+            )
+            .unwrap();
+        remotes
+            .set(
+                "Drive",
+                &serde_json::json!({ "name": "Drive", "mountConfigs": mount("Drive:") }),
+            )
+            .unwrap();
+        // No `name` (written before it was stored): keyed by its file name.
+        remotes
+            .set("box", &serde_json::json!({ "mountConfigs": mount("box:") }))
+            .unwrap();
+
+        let all = RemoteSettings::load_all(&manager);
+        let mut names: Vec<_> = all.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["Drive", "Mega", "box"]);
+        let fs = |remote: &str| {
+            all[remote].mount_configs.as_ref().unwrap()["Default"].rclone["fs"].clone()
+        };
+        assert_eq!(fs("Mega"), "Mega:/");
+        assert_eq!(fs("Drive"), "Drive:");
+        assert_eq!(fs("box"), "box:");
+    }
 
     #[test]
     fn listmounts_entry_reads_the_mount_time_and_skips_entries_without_a_path() {
