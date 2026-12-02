@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { JobsOverviewPanelComponent } from './jobs-overview-panel.component';
-import { DEFAULT_JOB_STATS, ExecutionScope, JobInfo, JobStatus } from '@app/types';
+import { DEFAULT_JOB_STATS, ExecutionScope, GlobalStats, JobInfo, JobStatus } from '@app/types';
 import { JobManagementService } from 'src/app/services/operations/job-management.service';
 import { RcloneStatusService } from 'src/app/services/infrastructure/maintenance/rclone-status.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
@@ -22,6 +22,7 @@ describe('JobsOverviewPanelComponent', () => {
   const stopJob = vi.fn<JobManagementService['stopJob']>();
   const deleteJob = vi.fn<JobManagementService['deleteJob']>();
   const jobs = signal<JobInfo[]>([]);
+  const jobStats = signal<Partial<GlobalStats>>({});
 
   const baseJob = {
     execute_id: 'execution',
@@ -64,13 +65,15 @@ describe('JobsOverviewPanelComponent', () => {
     stopJob.mockReset().mockResolvedValue(undefined);
     deleteJob.mockReset().mockResolvedValue(undefined);
     jobs.set(mockJobs);
+    jobStats.set({ bytes: 200, totalBytes: 400, speed: 23 });
     const mockJobService = {
       jobs,
+      activeJobs: computed(() => jobs().filter(job => job.status === 'Running')),
       stopJob,
       deleteJob,
     };
     const mockStatusService = {
-      jobStats: signal({ bytes: 200, totalBytes: 400, speed: 23 }),
+      jobStats,
       isLoading: signal(false),
     };
     mockModalService = {
@@ -90,6 +93,64 @@ describe('JobsOverviewPanelComponent', () => {
     fixture = TestBed.createComponent(JobsOverviewPanelComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  const firstTransfer = {
+    bytes: 10,
+    dstFs: 'backup:',
+    eta: 2,
+    group: 'job/1',
+    name: 'first.bin',
+    percentage: 10,
+    size: 100,
+    speed: 40,
+    speedAvg: 30,
+    srcFs: 'drive:',
+  };
+  const shownSpeed = (): number | string | undefined =>
+    component.jobStatsItems().find(item => item.labelKey === 'generalOverview.jobs.speed')?.value;
+
+  it('shows live transfer speed even when rclone retains finished group speeds', () => {
+    const second = {
+      ...firstTransfer,
+      group: 'job/2',
+      name: 'second.bin',
+      speed: 80,
+      speedAvg: 50,
+    };
+
+    jobStats.set({ speed: 120, transferring: [firstTransfer, second] });
+    expect(shownSpeed()).toBe(80);
+
+    jobStats.set({ speed: 120, transferring: [second] });
+    expect(shownSpeed()).toBe(50);
+
+    // rclone omits the array when nothing is transferring.
+    jobStats.set({ speed: 120 });
+    expect(shownSpeed()).toBe(0);
+  });
+
+  it('shows zero when an active transfer has stalled', () => {
+    jobStats.set({ speed: 40, transferring: [{ ...firstTransfer, speedAvg: 0 }] });
+    expect(shownSpeed()).toBe(0);
+  });
+
+  it('counts both running jobs when rclone collapses their same-named transfers', () => {
+    const second = { ...firstTransfer, group: 'job/2', speed: 80, speedAvg: 50 };
+    const firstJob = {
+      ...mockJobs[0],
+      stats: { ...DEFAULT_JOB_STATS, transferring: [firstTransfer] },
+    };
+    const secondJob = {
+      ...mockJobs[1],
+      stats: { ...DEFAULT_JOB_STATS, transferring: [second] },
+    };
+    jobs.set([firstJob, secondJob]);
+    jobStats.set({ speed: 120, transferring: [second] });
+    expect(shownSpeed()).toBe(80);
+
+    jobs.set([{ ...firstJob, status: 'Stopped' }, secondJob]);
+    expect(shownSpeed()).toBe(50);
   });
 
   it("shows a running job's speed, time left and files in its row", () => {
