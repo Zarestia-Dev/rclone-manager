@@ -1,0 +1,111 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MatIconTestingModule } from '@angular/material/icon/testing';
+import { provideTranslateService } from '@ngx-translate/core';
+import { describe, expect, it, vi } from 'vitest';
+import { AlertAction, TelegramAction } from '@app/types';
+import { AlertService } from 'src/app/services/alerts/alert.service';
+import { FileSystemService } from 'src/app/services/operations/file-system.service';
+import { AlertActionEditorComponent } from './alert-action-editor.component';
+
+describe('Telegram topic settings', () => {
+  const close = vi.fn();
+  const topicInput = (
+    fixture: ComponentFixture<AlertActionEditorComponent>
+  ): HTMLInputElement | null =>
+    fixture.nativeElement.querySelector('input[formControlName="message_thread_id"]');
+
+  async function open(action?: AlertAction): Promise<ComponentFixture<AlertActionEditorComponent>> {
+    close.mockClear();
+    await TestBed.configureTestingModule({
+      imports: [AlertActionEditorComponent, MatIconTestingModule],
+      providers: [
+        provideTranslateService(),
+        { provide: MatDialogRef, useValue: { close } },
+        { provide: MAT_DIALOG_DATA, useValue: action ? { actionId: action.id } : {} },
+        { provide: FileSystemService, useValue: {} },
+        {
+          provide: AlertService,
+          useValue: {
+            actions: signal(action ? [action] : []),
+            getTemplateKeys: vi.fn().mockResolvedValue([]),
+            getActionIcon: (): string => 'telegram',
+          },
+        },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(AlertActionEditorComponent);
+    const editor = fixture.componentInstance;
+    if (!action) {
+      editor.selectKind('telegram');
+      editor.form.patchValue({
+        name: 'Updates',
+        chat_id: '-1001234567890',
+        bot_token: 'test-token',
+      });
+    }
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('saves the optional Topic ID as a number', async () => {
+    const fixture = await open();
+    const input = topicInput(fixture);
+    if (!input) throw new Error('Topic ID input is missing');
+    input.value = '37';
+    input.dispatchEvent(new Event('input'));
+    fixture.componentInstance.save();
+
+    expect(close).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'telegram',
+        chat_id: '-1001234567890',
+        message_thread_id: 37,
+      })
+    );
+  });
+
+  it('omits an empty Topic ID', async () => {
+    const fixture = await open();
+    fixture.componentInstance.save();
+
+    expect(close).toHaveBeenCalledOnce();
+    expect(close.mock.calls[0][0]).not.toHaveProperty('message_thread_id');
+  });
+
+  it('loads the saved topic and omits it after switching to CallMeBot', async () => {
+    const action: TelegramAction = {
+      kind: 'telegram',
+      id: 'test',
+      name: 'Updates',
+      enabled: true,
+      bot_token: 'test-token',
+      chat_id: '@updates',
+      message_thread_id: 37,
+      body_template: '{{body}}',
+      timeout_secs: 10,
+      retry_count: 0,
+    };
+    const fixture = await open(action);
+    expect(topicInput(fixture)?.value).toBe('37');
+    fixture.componentInstance.setTelegramMode('botless');
+    fixture.detectChanges();
+    fixture.componentInstance.save();
+
+    expect(topicInput(fixture)).toBeNull();
+    expect(close).toHaveBeenCalledOnce();
+    expect(close.mock.calls[0][0]).not.toHaveProperty('message_thread_id');
+  });
+
+  it.each(['0', '-1', '1.5', '2147483648'])('rejects Topic ID %s', async value => {
+    const fixture = await open();
+    const input = topicInput(fixture);
+    if (!input) throw new Error('Topic ID input is missing');
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    fixture.componentInstance.save();
+
+    expect(close).not.toHaveBeenCalled();
+  });
+});

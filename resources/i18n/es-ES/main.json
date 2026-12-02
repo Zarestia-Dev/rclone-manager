@@ -432,6 +432,7 @@
       "telegram_botless": "Sin Bot (CallMeBot)",
       "botToken": "Token del Bot",
       "chatId": "ID de chat",
+      "telegramTopicId": "ID del tema (opcional)",
       "usernameOrChatId": "Nombre de usuario / ID de chat",
       "phone": "Número de teléfono",
       "apiKey": "Clave API",

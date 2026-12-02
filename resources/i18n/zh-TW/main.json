@@ -428,6 +428,7 @@
       "telegram_botless": "無 Bot 模式 (CallMeBot)",
       "botToken": "機器人權杖 (Token) (Bot Token)",
       "chatId": "會話 ID (Chat ID)",
+      "telegramTopicId": "主題 ID（選填）",
       "usernameOrChatId": "使用者名稱 / 會話 ID",
       "phone": "電話號碼",
       "apiKey": "API 金鑰",

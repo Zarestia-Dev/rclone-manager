@@ -442,6 +442,7 @@
       "telegram_botless": "Bez bota (CallMeBot)",
       "botToken": "Token bota",
       "chatId": "ID chatu",
+      "telegramTopicId": "ID témy (voliteľné)",
       "usernameOrChatId": "Používateľské meno / ID chatu",
       "phone": "Telefónne číslo",
       "apiKey": "Kľúč API",

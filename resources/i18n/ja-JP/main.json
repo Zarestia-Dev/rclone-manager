@@ -425,6 +425,7 @@
       "telegram_botless": "Botレス (CallMeBot)",
       "botToken": "ボットトークン",
       "chatId": "チャット ID",
+      "telegramTopicId": "トピック ID（任意）",
       "usernameOrChatId": "ユーザー名 / チャット ID",
       "phone": "電話番号",
       "apiKey": "APIキー",

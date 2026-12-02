@@ -288,6 +288,22 @@
           }
         </mat-form-field>
 
+        @if (form.controls.telegram_mode.value === 'bot') {
+          <mat-form-field>
+            <mat-label>{{ 'alerts.action.telegramTopicId' | translate }}</mat-label>
+            <input matInput type="number" inputmode="numeric" formControlName="message_thread_id" />
+            @if (form.controls.message_thread_id.hasError('min')) {
+              <mat-error>{{ 'shared.validation.min' | translate: { val: 1 } }}</mat-error>
+            } @else if (form.controls.message_thread_id.hasError('max')) {
+              <mat-error>{{
+                'modals.preferences.validation.max' | translate: { val: maxTelegramTopicId }
+              }}</mat-error>
+            } @else if (form.controls.message_thread_id.hasError('integer')) {
+              <mat-error>{{ 'validators.integer' | translate }}</mat-error>
+            }
+          </mat-form-field>
+        }
+
         <div class="form-row">
           <mat-form-field>
             <mat-label>{{ 'alerts.action.timeout' | translate }}</mat-label>

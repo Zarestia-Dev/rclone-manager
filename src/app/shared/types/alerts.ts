@@ -73,6 +73,7 @@ export interface TelegramAction extends BaseAlertAction {
   mode?: 'bot' | 'botless';
   bot_token: string;
   chat_id: string;
+  message_thread_id?: number;
   body_template: string;
   timeout_secs: number;
   retry_count: number;

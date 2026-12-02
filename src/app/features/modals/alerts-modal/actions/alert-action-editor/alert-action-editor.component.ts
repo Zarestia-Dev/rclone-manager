@@ -20,6 +20,7 @@ import { AlertService } from 'src/app/services/alerts/alert.service';
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { AlertAction, AlertActionKind, ScriptAction, KindOption } from '@app/types';
 import { isServerMode } from 'src/app/services/infrastructure/platform/api-client.service';
+import { integerValidator } from 'src/app/shared/validators';
 import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
 
 export type HeaderFormGroup = FormGroup<{
@@ -84,6 +85,8 @@ export class AlertActionEditorComponent {
     return this.alertService.getActionIcon(this.form.controls.kind.value);
   }
 
+  readonly maxTelegramTopicId = 0x7fff_ffff;
+
   readonly form = this.fb.nonNullable.group({
     id: [''],
     name: ['', Validators.required],
@@ -104,6 +107,11 @@ export class AlertActionEditorComponent {
     telegram_mode: ['bot' as 'bot' | 'botless'],
     bot_token: [''],
     chat_id: [''],
+    message_thread_id: new FormControl<number | null>(null, [
+      integerValidator(),
+      Validators.min(1),
+      Validators.max(this.maxTelegramTopicId),
+    ]),
     // WhatsApp
     phone: [''],
     apikey: [''],
@@ -184,6 +192,7 @@ export class AlertActionEditorComponent {
           telegram_mode: action.mode || 'bot',
           bot_token: action.bot_token,
           chat_id: action.chat_id,
+          message_thread_id: action.message_thread_id ?? null,
           body_template: action.body_template,
           timeout_secs: action.timeout_secs,
           retry_count: action.retry_count,
@@ -302,6 +311,13 @@ export class AlertActionEditorComponent {
     }
 
     dynamicFields.forEach(f => this.form.controls[f].updateValueAndValidity());
+
+    const topic = this.form.controls.message_thread_id;
+    if (kind === 'telegram' && this.form.controls.telegram_mode.value === 'bot') {
+      topic.enable();
+    } else {
+      topic.disable();
+    }
   }
 
   setTelegramMode(mode: 'bot' | 'botless'): void {
@@ -447,6 +463,9 @@ export class AlertActionEditorComponent {
           mode: val.telegram_mode,
           bot_token: val.bot_token,
           chat_id: val.chat_id,
+          ...(val.telegram_mode === 'bot' && val.message_thread_id !== null
+            ? { message_thread_id: val.message_thread_id }
+            : {}),
           body_template: val.body_template,
           timeout_secs: val.timeout_secs,
           retry_count: val.retry_count,

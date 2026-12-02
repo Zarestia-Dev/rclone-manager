@@ -425,6 +425,7 @@
       "telegram_botless": "无 Bot 模式 (CallMeBot)",
       "botToken": "机器人令牌 (Bot Token)",
       "chatId": "会话 ID (Chat ID)",
+      "telegramTopicId": "话题 ID（可选）",
       "usernameOrChatId": "用户名 / 会话 ID",
       "phone": "电话号码",
       "apiKey": "API 密钥",
