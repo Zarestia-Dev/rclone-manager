@@ -69,7 +69,7 @@ jobs:
           sudo apt-get install -y \
             build-essential curl wget file \
             libgtk-3-dev libxdo-dev libssl-dev \
-            libappindicator3-dev librsvg2-dev patchelf xdg-utils \
+            libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils \
             libwebkit2gtk-4.1-dev
 
       - name: install dependencies (ubuntu-22.04-arm)
@@ -99,6 +99,17 @@ jobs:
           VERSION: ${{ steps.release_version.outputs.VERSION }}
         run: printf '{"bundle":{"windows":{"wix":{"version":"%s"}}}}\n' "${VERSION%%-*}" > backend/desktop/tauri.windows.conf.json
 
+      # The app uses tray-icon directly. Tauri's CLI only seeds linuxdeploy with
+      # AppIndicator when Tauri's own tray-icon feature is enabled (#393).
+      - name: Include Ayatana AppIndicator in the AppImage
+        if: startsWith(matrix.platform, 'ubuntu-')
+        run: |
+          libdir=$(pkg-config --variable=libdir ayatana-appindicator3-0.1)
+          test -f "$libdir/libayatana-appindicator3.so.1"
+          node -p 'JSON.stringify({ bundle: { linux: { appimage: { files: {
+            "/usr/lib/libayatana-appindicator3.so.1": process.argv[1]
+          } } } } })' "$libdir/libayatana-appindicator3.so.1" > backend/desktop/tauri.linux.conf.json
+
       - uses: tauri-apps/tauri-action@v1
         env:
           TAURI_FRONTEND_PATH: ${{ github.workspace }}
@@ -120,7 +131,7 @@ jobs:
       # libwayland-client, which left a blank window on Wayland sessions
       # (#146, #227). Both came from the bundler, so fail the draft release
       # if a bundler update brings either back.
-      - name: Check AppImage for X11 forcing and bundled libwayland-client
+      - name: Check AppImage graphics and tray libraries
         if: startsWith(matrix.platform, 'ubuntu-')
         shell: bash
         run: |
@@ -136,6 +147,9 @@ jobs:
             fi
             if [ -n "$(find "$work/squashfs-root" -name 'libwayland-client.so*' -print -quit)" ]; then
               echo "::error file=$image::bundles libwayland-client"; status=1
+            fi
+            if ! node scripts/check-appimage-tray.cjs "$work/squashfs-root"; then
+              echo "::error file=$image::missing bundled tray libraries"; status=1
             fi
             rm -rf "$work"
           done

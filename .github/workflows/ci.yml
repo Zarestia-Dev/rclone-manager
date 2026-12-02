@@ -46,8 +46,8 @@ jobs:
           path: dist/rclone-manager/browser
           retention-days: 1
       - run: npm run test:ci
-      - name: Release metadata and update manifest tests
-        run: node --test scripts/create-update-manifest.test.cjs scripts/publish-custom-updater.test.cjs scripts/release-version.test.cjs scripts/aur-depends.test.cjs
+      - name: Release packaging and update manifest tests
+        run: node --test scripts/create-update-manifest.test.cjs scripts/publish-custom-updater.test.cjs scripts/release-version.test.cjs scripts/aur-depends.test.cjs scripts/check-appimage-tray.test.cjs
 
   validate:
     name: Check on ${{ matrix.os }}
