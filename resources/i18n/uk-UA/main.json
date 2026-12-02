@@ -3659,7 +3659,11 @@
         "one": "{{count}} вкладка",
         "other": "{{count}} вкладки"
       },
-      "showTabs": "Показати відкриті вкладки"
+      "showTabs": "Показати відкриті вкладки",
+      "openTabsCount": {
+        "one": "{{count}} відкрита вкладка",
+        "other": "{{count}} відкритої вкладки"
+      }
     },
     "notifications": {
       "uploadSuccess": {
