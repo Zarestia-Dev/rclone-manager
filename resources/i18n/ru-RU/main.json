@@ -3659,7 +3659,11 @@
         "one": "{{count}} вкладка",
         "other": "{{count}} вкладки"
       },
-      "showTabs": "Показать открытые вкладки"
+      "showTabs": "Показать открытые вкладки",
+      "openTabsCount": {
+        "one": "{{count}} открытая вкладка",
+        "other": "{{count}} открытой вкладки"
+      }
     },
     "notifications": {
       "uploadSuccess": {
