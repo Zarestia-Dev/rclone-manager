@@ -435,6 +435,7 @@
       "telegram_botless": "Botsuz (CallMeBot)",
       "botToken": "Bot Erişim Belirteci",
       "chatId": "Sohbet Kimliği (Chat ID)",
+      "telegramTopicId": "Konu kimliği (isteğe bağlı)",
       "usernameOrChatId": "Kullanıcı Adı / Sohbet Kimliği",
       "phone": "Telefon Numarası",
       "apiKey": "API Anahtarı",
