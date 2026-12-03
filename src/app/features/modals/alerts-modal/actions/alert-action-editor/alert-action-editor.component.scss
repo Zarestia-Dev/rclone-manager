@@ -104,17 +104,10 @@
   gap: var(--space-sm);
   margin-bottom: var(--space-md);
   flex-wrap: wrap;
-
-  button.is-active {
-    background: rgba(var(--accent-color-rgb), 0.12) !important;
-    box-shadow: var(--ring-accent) !important;
-    color: var(--accent-color) !important;
-    font-weight: 600;
-  }
 }
 
 .mini-label {
-  font-size: 11px;
+  font-size: var(--font-size-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
   color: var(--dim-color);
@@ -148,28 +141,12 @@
   }
 }
 
-.empty-hint {
-  margin: 0;
-  font-size: var(--font-size-sm);
-  color: var(--dim-color);
-  text-align: center;
-  padding: var(--space-sm) 0;
-  opacity: 0.7;
-}
-
 .tags-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-}
+  gap: var(--space-xs);
 
-.tag {
-  background: var(--hover-bg-color);
-  box-shadow: var(--box-shadow);
-  padding: 1px 6px;
-  border-radius: var(--radius-xxs);
-  font-family: var(--font-mono);
-  font-size: 0.82em;
-  color: var(--accent-color);
-  user-select: text;
+  [appPill] {
+    user-select: text;
+  }
 }

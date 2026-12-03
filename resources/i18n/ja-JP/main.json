@@ -39,7 +39,6 @@
     "viewDetails": "詳細を見る",
     "moreActions": "その他の操作",
     "duplicate": "複製",
-    "clearAll": "すべてクリア",
     "acknowledge": "確認",
     "actions": "アクション",
     "savedSuccessfully": "正常に保存されました",
@@ -329,7 +328,6 @@
     "editAction": "アクションを編集",
     "testAction": "アクションをテスト",
     "testActionSuccess": "アラートアクションのテストが正常に完了しました。",
-    "testActionFailed": "アラートアクションのテストに失敗しました: {{error}}",
     "testActionError": "アラートアクションのテスト中にエラーが発生しました: {{error}}",
     "severityLevels": {
       "info": "情報",
@@ -355,16 +353,11 @@
       "severityMin": "最小重大度",
       "cooldown": "クールダウン（秒）",
       "eventFilter": "イベントタイプフィルタ",
-      "eventFilterHint": "全てのイベントタイプに一致させるには空欄にします。",
       "stageFilter": "ステージフィルタ",
       "stageFilterHint": "すべてのステージに一致させるには空欄にします。お知らせは、利用可能な更新など、対応が必要になりうる内容です。",
       "remoteFilter": "リモートフィルタ",
-      "remoteFilterHint": "全てのリモートに一致させるには空欄にします。",
-      "originFilterHint": "任意のソースに一致させるには空欄にします。",
       "backendFilter": "バックエンドフィルタ",
-      "backendFilterHint": "特定バックエンドのイベントのみを監視します。",
       "profileFilter": "プロファイルフィルタ",
-      "profileFilterHint": "特定プロファイルのイベントのみを監視します。",
       "autoAcknowledge": "自動確認",
       "autoAcknowledgeHint": "アラートを自動的に確認済みにします。すでにシステム通知を発行するアラートに最適です。",
       "actions": "実行するアクション",
@@ -373,8 +366,7 @@
       "filtersEmptyHint": "全てのイベントに一致させるには空欄にします。",
       "scopeFilters": "スコープフィルタ",
       "allEvents": "すべてのイベント",
-      "workflowFilter": "ワークフローフィルター",
-      "workflowFilterHint": "特定のワークフローでアラートを絞り込みます。"
+      "workflowFilter": "ワークフローフィルター"
     },
     "events": {
       "job": "ジョブ＆ファイル操作",
@@ -397,7 +389,6 @@
       "basicInfo": "基本情報",
       "configuration": "設定",
       "noActionsCreated": "アラートアクションはまだ作成されていません。",
-      "noHeaders": "カスタムヘッダーは設定されていません。",
       "kind": "アクションタイプ",
       "os_toast": "OS通知",
       "webhook": "Webhook (HTTP/S)",
@@ -453,18 +444,6 @@
       "presets": "プリセット",
       "discord": "Discord",
       "slack": "Slack",
-      "headerKey": "ヘッダー名",
-      "headerValue": "値",
-      "channelKind": "チャンネル種別",
-      "whatsappProvider": "WhatsAppプロバイダー",
-      "telegramMode": "Telegramモード",
-      "apikey": "APIキー",
-      "password": "パスワード",
-      "username": "ユーザー名",
-      "subject": "件名",
-      "mqttHost": "MQTTホスト",
-      "mqttPort": "MQTTポート",
-      "mqttTopic": "MQTTトピック",
       "addHeader": "ヘッダーを追加"
     },
     "noRulesHint": "アラートルールがまだ設定されていません。通知を受け取るためのルールを作成してください。",
@@ -2623,9 +2602,16 @@
       }
     },
     "oauth": {
-      "manualOpenPrompt": "ブラウザが自動的に開かない場合は、以下の認証リンクを使用してください:",
       "openLink": "リンクを開く",
-      "copyLink": "リンクをコピー"
+      "copyLink": "リンクをコピー",
+      "pasteHint": "その場合、プロバイダーはそのブラウザーを読み込めないアドレスへ移動させます。そのページのアドレス全体をコピーして、ここに貼り付けてください。",
+      "pastePlaceholder": "移動先のアドレスを貼り付け",
+      "finish": "サインインを完了",
+      "pasteTitle": "別のデバイスでサインインしていますか？",
+      "sent": "rclone に送信しました…",
+      "title": "サインイン",
+      "prompt": "サインインページで「{{name}}」へのアクセスを承認してください。ブラウザーで開かない場合は、下のボタンを使用してください。",
+      "otherMachine": "もう一方のマシンの rclone からサインインページを取得できませんでした。ブラウザーが開いている可能性があるそのマシンでサインインしてください。"
     },
     "remoteConfig": {
       "aria": {
@@ -4132,7 +4118,10 @@
       "quotaExceeded": "リモートストレージの API レート制限またはストレージ容量上限を超過しました。しばらく待ってから再試行してください。",
       "networkError": "リモートサーバーに接続できません。ネットワーク接続とリモートアドレスを確認してください。",
       "notFound": "ターゲットディレクトリまたはファイルがリモートで見つかりませんでした。",
-      "notInConfig": "リモート「{{remote}}」が rclone 設定にありません。アプリの外で削除または名前変更されたか、別の設定ファイルが使われています。"
+      "notInConfig": "リモート「{{remote}}」が rclone 設定にありません。アプリの外で削除または名前変更されたか、別の設定ファイルが使われています。",
+      "oauthCallbackInvalid": "貼り付けたテキストにサインインコードがありません。読み込めなかったページのアドレス全体をコピーしてください。",
+      "oauthNotWaiting": "この結果を待っているサインインはありません。終了している場合は、もう一度サインインしてください。",
+      "oauthCallbackOtherAttempt": "このアドレスは別のサインイン試行のものです。読み込めなかった最新のページからコピーしてください。"
     },
     "updater": {
       "noPending": "保留中のアップデートはありません",

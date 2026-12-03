@@ -19,6 +19,7 @@ export class AuthStateService {
   public readonly isAuthInProgress = this._isAuthInProgress.asReadonly();
   public readonly isAuthCancelled = this._isAuthCancelled.asReadonly();
   public readonly oauthUrl = this._oauthUrl.asReadonly();
+  public readonly currentRemoteName = this._currentRemoteName.asReadonly();
 
   constructor() {
     this.eventListenersService
@@ -77,6 +78,11 @@ export class AuthStateService {
       this.resetAuthState();
       this._cleanupInProgress.set(false);
     }
+  }
+
+  /** rclone's sign-in server lives only inside one config call, so its link ends with it. */
+  clearOAuthUrl(): void {
+    this._oauthUrl.set(null);
   }
 
   resetAuthState(): void {

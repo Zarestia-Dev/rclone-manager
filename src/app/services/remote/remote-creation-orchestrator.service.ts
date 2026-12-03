@@ -219,6 +219,8 @@ export class RemoteCreationOrchestrator {
         if (this.pendingConfig !== pending) return false;
         if (!isEdit) await this.discardRemote(pending.remoteData.name);
         throw error;
+      } finally {
+        this.authStateService.clearOAuthUrl();
       }
       if (this.pendingConfig !== pending || this.authStateService.isAuthCancelled()) return false;
       // Without nonInteractive rclone has already answered every question itself.
@@ -264,12 +266,15 @@ export class RemoteCreationOrchestrator {
     state: string,
     result: string
   ): Promise<RcConfigQuestionResponse> {
-    return this.remoteManagementService.updateRemote(
-      pending.remoteData.name,
-      pending.parameters,
-      { ...pending.opt, continue: true, state, result },
-      this.backendName
-    );
+    // The sign-in card must not cover the question that follows a sign-in.
+    return this.remoteManagementService
+      .updateRemote(
+        pending.remoteData.name,
+        pending.parameters,
+        { ...pending.opt, continue: true, state, result },
+        this.backendName
+      )
+      .finally(() => this.authStateService.clearOAuthUrl());
   }
 
   private async complete(pending: PendingConfig): Promise<boolean> {

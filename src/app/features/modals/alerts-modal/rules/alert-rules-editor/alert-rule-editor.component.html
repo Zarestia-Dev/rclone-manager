@@ -10,7 +10,7 @@
   </button>
 </header>
 
-<main [formGroup]="form" (ngSubmit)="save()">
+<main [formGroup]="form">
   <section class="form-section">
     <div class="section-label">
       <mat-icon svgIcon="info"></mat-icon>
@@ -61,7 +61,7 @@
           @for (a of actions(); track a.id) {
             <mat-option [value]="a.id">
               <div class="action-option">
-                <span class="action-name">{{ a.name }}</span>
+                <span class="action-name truncate">{{ a.name }}</span>
                 <span class="action-kind">
                   {{ 'alerts.action.' + a.kind | translate }}
                 </span>
@@ -74,10 +74,7 @@
             </mat-option>
           }
         </mat-select>
-        @if (
-          form.controls.action_ids.hasError('required') ||
-          form.controls.action_ids.hasError('minlength')
-        ) {
+        @if (form.controls.action_ids.hasError('required')) {
           <mat-error>{{ 'alerts.rule.actionRequired' | translate }}</mat-error>
         }
       </mat-form-field>
@@ -102,7 +99,7 @@
             @for (s of severities; track s) {
               <mat-option [value]="s">
                 <div class="severity-option">
-                  <span class="severity-dot" [style.background]="severityColors[s]"></span>
+                  <span class="severity-dot" [attr.data-tone]="severityTone(s)"></span>
                   {{ 'alerts.severityLevels.' + s | translate }}
                 </div>
               </mat-option>
@@ -113,7 +110,6 @@
         <mat-form-field>
           <mat-label>{{ 'alerts.rule.cooldown' | translate }}</mat-label>
           <input matInput type="number" formControlName="cooldown_secs" min="0" />
-          <span matSuffix class="field-suffix">sec</span>
         </mat-form-field>
       </div>
 
@@ -124,11 +120,6 @@
       <div class="form-row">
         <mat-form-field>
           <mat-label>{{ 'alerts.rule.eventFilter' | translate }}</mat-label>
-          <mat-icon
-            matPrefix
-            svgIcon="circle-info"
-            [attr.title]="'alerts.rule.eventFilterHint' | translate"
-          ></mat-icon>
           <mat-select formControlName="event_filter" multiple>
             @for (e of eventKinds; track e) {
               <mat-option [value]="e">{{ 'alerts.events.' + e | translate }}</mat-option>
@@ -138,11 +129,6 @@
 
         <mat-form-field>
           <mat-label>{{ 'alerts.rule.stageFilter' | translate }}</mat-label>
-          <mat-icon
-            matPrefix
-            svgIcon="circle-info"
-            [attr.title]="'alerts.rule.stageFilterHint' | translate"
-          ></mat-icon>
           <mat-select formControlName="stage_filter" multiple>
             @for (s of stages; track s) {
               <mat-option [value]="s">{{ 'alerts.stages.' + s | translate }}</mat-option>
@@ -154,11 +140,6 @@
       <div class="form-row">
         <mat-form-field>
           <mat-label>{{ 'alerts.rule.remoteFilter' | translate }}</mat-label>
-          <mat-icon
-            matPrefix
-            svgIcon="circle-info"
-            [attr.title]="'alerts.rule.remoteFilterHint' | translate"
-          ></mat-icon>
           <mat-select formControlName="remote_filter" multiple>
             @for (r of remotes(); track r.name) {
               <mat-option [value]="r.name">{{ r.name }}</mat-option>
@@ -170,11 +151,6 @@
       <div class="form-row">
         <mat-form-field>
           <mat-label>{{ 'alerts.rule.backendFilter' | translate }}</mat-label>
-          <mat-icon
-            matPrefix
-            svgIcon="circle-info"
-            [attr.title]="'alerts.rule.backendFilterHint' | translate"
-          ></mat-icon>
           <mat-select formControlName="backend_filter" multiple>
             @for (b of backends(); track b.name) {
               <mat-option [value]="b.name">{{ b.name }}</mat-option>
@@ -186,11 +162,6 @@
       <div class="form-row">
         <mat-form-field>
           <mat-label>{{ 'alerts.rule.profileFilter' | translate }}</mat-label>
-          <mat-icon
-            matPrefix
-            svgIcon="circle-info"
-            [attr.title]="'alerts.rule.profileFilterHint' | translate"
-          ></mat-icon>
           <mat-select formControlName="profile_filter" multiple>
             @for (p of allProfiles(); track p) {
               <mat-option [value]="p">{{ p }}</mat-option>
@@ -200,11 +171,6 @@
 
         <mat-form-field>
           <mat-label>{{ 'alerts.rule.workflowFilter' | translate }}</mat-label>
-          <mat-icon
-            matPrefix
-            svgIcon="circle-info"
-            [attr.title]="'alerts.rule.workflowFilterHint' | translate"
-          ></mat-icon>
           <mat-select formControlName="workflow_filter" multiple>
             @for (w of workflows(); track w.id) {
               <mat-option [value]="w.id">{{ w.name }}</mat-option>
@@ -215,11 +181,6 @@
 
       <mat-form-field>
         <mat-label>{{ 'alerts.origins.title' | translate }}</mat-label>
-        <mat-icon
-          matPrefix
-          svgIcon="circle-info"
-          [attr.title]="'alerts.rule.originFilterHint' | translate"
-        ></mat-icon>
         <mat-select formControlName="origin_filter" multiple>
           @for (o of origins; track o) {
             <mat-option [value]="o">{{ 'alerts.origins.' + o | translate }}</mat-option>
@@ -229,7 +190,8 @@
 
       <app-alert-banner
         severity="info"
-        [description]="'alerts.rule.filtersEmptyHint' | translate"
+        [title]="'alerts.rule.filtersEmptyHint' | translate"
+        [description]="'alerts.rule.stageFilterHint' | translate"
       />
     </div>
   </section>

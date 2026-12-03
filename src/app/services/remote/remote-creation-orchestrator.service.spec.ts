@@ -98,6 +98,7 @@ describe('RemoteCreationOrchestrator', () => {
     isAuthCancelled: WritableSignal<boolean>;
     oauthUrl: WritableSignal<string | null>;
     resetAuthState: ReturnType<typeof vi.fn>;
+    clearOAuthUrl: ReturnType<typeof vi.fn>;
     startAuth: ReturnType<typeof vi.fn>;
     cancelAuth: ReturnType<typeof vi.fn>;
   };
@@ -123,6 +124,7 @@ describe('RemoteCreationOrchestrator', () => {
       isAuthCancelled: signal(false),
       oauthUrl: signal(null),
       resetAuthState: vi.fn(() => auth.isAuthInProgress.set(false)),
+      clearOAuthUrl: vi.fn(() => auth.oauthUrl.set(null)),
       startAuth: vi.fn(async () => auth.isAuthInProgress.set(true)),
       cancelAuth: vi.fn().mockResolvedValue(undefined),
     };
@@ -311,6 +313,24 @@ describe('RemoteCreationOrchestrator', () => {
       remoteService.createRemote.mockResolvedValue(question);
       await service.createRemote(remote, config, stepwise);
       expect(service.interactiveFlowState().answer).toBe(answer);
+    });
+
+    it('drops the sign-in link once the call that signed in returns', async () => {
+      remoteService.createRemote.mockImplementation(async () => {
+        auth.oauthUrl.set('https://provider.example/authorize');
+        return username;
+      });
+      remoteService.updateRemote.mockImplementation(async () => {
+        auth.oauthUrl.set('https://provider.example/authorize');
+        return password;
+      });
+      await service.createRemote(remote, config, stepwise);
+      expect(service.interactiveFlowState().question).toEqual(username);
+      expect(service.oauthHelperUrl()).toBeNull();
+
+      await service.submitInteractiveAnswer('a@b.c');
+      expect(service.interactiveFlowState().question).toEqual(password);
+      expect(service.oauthHelperUrl()).toBeNull();
     });
 
     it('walks through every question and finishes after the last answer', async () => {

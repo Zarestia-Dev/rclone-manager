@@ -7,108 +7,30 @@ import {
   AlertHistoryPage,
   AlertRecord,
   AlertRule,
-  AlertSeverity,
   AlertStats,
-  SeverityStyle,
   SettingsChangeEvent,
 } from '@app/types';
 import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
 import { EventListenersService } from '../infrastructure/system/event-listeners.service';
-
-/** How each alert severity looks: `color` for fills and accent bars, `text` for text and icons. */
-export const SEVERITY_STYLES: Readonly<Record<AlertSeverity, SeverityStyle>> = {
-  critical: {
-    color: 'var(--warn-color)',
-    text: 'var(--warn-color-text)',
-    bg: 'rgba(var(--warn-color-rgb), 0.1)',
-    border: 'rgba(var(--warn-color-rgb), 0.3)',
-  },
-  high: {
-    color: 'var(--orange)',
-    text: 'var(--orange-text)',
-    bg: 'rgba(var(--orange-rgb), 0.1)',
-    border: 'rgba(var(--orange-rgb), 0.3)',
-  },
-  average: {
-    color: 'var(--accent-color)',
-    text: 'var(--accent-color-text)',
-    bg: 'rgba(var(--accent-color-rgb), 0.1)',
-    border: 'rgba(var(--accent-color-rgb), 0.3)',
-  },
-  warning: {
-    color: 'var(--yellow)',
-    text: 'var(--yellow-text)',
-    bg: 'rgba(var(--yellow-rgb), 0.1)',
-    border: 'rgba(var(--yellow-rgb), 0.3)',
-  },
-  info: {
-    color: 'var(--primary-color)',
-    text: 'var(--primary-color-text)',
-    bg: 'rgba(var(--primary-color-rgb), 0.1)',
-    border: 'rgba(var(--primary-color-rgb), 0.3)',
-  },
-};
 
 @Injectable({ providedIn: 'root' })
 export class AlertService extends TauriBaseService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly eventListeners = inject(EventListenersService);
 
-  // ── Raw local caches ─────────────────────────────────────────────────────
+  // ── State ────────────────────────────────────────────────────────────────
   private readonly _history = signal<AlertRecord[]>([]);
   private readonly _rules = signal<AlertRule[]>([]);
   private readonly _actions = signal<AlertAction[]>([]);
 
-  // ── Public state ─────────────────────────────────────────────────────────
-  readonly stats = signal<AlertStats>({
-    total: 0,
-    unacknowledged: 0,
-    critical: 0,
-    high: 0,
-    total_fired: 0,
-    by_severity: {},
-    by_rule: {},
-  });
-  readonly isLoading = signal(false);
-
-  // Filters
-  readonly filter = signal<AlertHistoryFilter>({ limit: 100 });
-  readonly searchTerm = signal('');
-  readonly rulesSearchTerm = signal('');
-  readonly actionsSearchTerm = signal('');
-
-  readonly testingActionIds = signal<Set<string>>(new Set());
-
-  // ── Derived / Filtered views (O(1) updates) ──────────────────────────────
-  readonly unacknowledged = computed(() => this.stats().unacknowledged);
-
-  readonly history = computed(() => {
-    const s = this.searchTerm().toLowerCase();
-    return s
-      ? this._history().filter(
-          a =>
-            a.title.toLowerCase().includes(s) ||
-            a.body.toLowerCase().includes(s) ||
-            a.remote?.toLowerCase().includes(s) ||
-            a.profile?.toLowerCase().includes(s) ||
-            a.workflow?.name.toLowerCase().includes(s)
-        )
-      : this._history();
-  });
-
-  readonly rules = computed(() => {
-    const s = this.rulesSearchTerm().toLowerCase();
-    return s ? this._rules().filter(r => r.name.toLowerCase().includes(s)) : this._rules();
-  });
-
-  readonly actions = computed(() => {
-    const s = this.actionsSearchTerm().toLowerCase();
-    return s ? this._actions().filter(a => a.name.toLowerCase().includes(s)) : this._actions();
-  });
-
+  readonly history = this._history.asReadonly();
+  readonly rules = this._rules.asReadonly();
+  readonly actions = this._actions.asReadonly();
   readonly actionsMap = computed(() => new Map(this._actions().map(a => [a.id, a])));
-
-  readonly severityStyles = SEVERITY_STYLES;
+  readonly unacknowledged = signal(0);
+  readonly isLoading = signal(false);
+  readonly filter = signal<AlertHistoryFilter>({ limit: 100 });
+  readonly testingActionIds = signal<Set<string>>(new Set());
 
   // ────────────────────────────────────────────────────────────────────────
 
@@ -132,7 +54,7 @@ export class AlertService extends TauriBaseService {
 
       this._rules.set(rules);
       this._actions.set(actions);
-      this.stats.set(stats);
+      this.unacknowledged.set(stats.unacknowledged);
 
       await this.fetchHistory();
     } finally {
@@ -157,42 +79,20 @@ export class AlertService extends TauriBaseService {
       .listenToAlertFired()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(newAlert => {
-        // Update history
-        this._history.update(h => {
-          const updated = [newAlert, ...h];
-          return updated.slice(0, this.filter().limit || 100);
-        });
+        const severity = this.filter().severity;
+        if (!severity || severity === newAlert.severity) {
+          this._history.update(h => [newAlert, ...h].slice(0, this.filter().limit || 100));
+        }
 
-        // Update rule fire counts
         this._rules.update(rules =>
           rules.map(r =>
             r.id === newAlert.rule_id
-              ? {
-                  ...r,
-                  fire_count: (r.fire_count || 0) + 1,
-                  last_fired: newAlert.timestamp,
-                }
+              ? { ...r, fire_count: (r.fire_count || 0) + 1, last_fired: newAlert.timestamp }
               : r
           )
         );
 
-        // Update stats
-        this.stats.update(s => {
-          const bySeverity = { ...s.by_severity };
-          bySeverity[newAlert.severity] = (bySeverity[newAlert.severity] || 0) + 1;
-
-          const byRule = { ...s.by_rule };
-          byRule[newAlert.rule_name] = (byRule[newAlert.rule_name] || 0) + 1;
-
-          return {
-            ...s,
-            total: s.total + 1,
-            total_fired: (s.total_fired || 0) + 1,
-            unacknowledged: newAlert.acknowledged ? s.unacknowledged : s.unacknowledged + 1,
-            by_severity: bySeverity,
-            by_rule: byRule,
-          };
-        });
+        if (!newAlert.acknowledged) this.unacknowledged.update(n => n + 1);
       });
 
     // The backend loads the rules after the interface has asked for them when the vault was
@@ -263,10 +163,10 @@ export class AlertService extends TauriBaseService {
     this._actions.update(actions => actions.filter(a => a.id !== id));
   }
 
-  async testAlertAction(id: string): Promise<boolean> {
+  async testAlertAction(id: string): Promise<void> {
     this.testingActionIds.update(set => new Set(set).add(id));
     try {
-      return await this.invokeCommand<boolean>('test_alert_action', { id });
+      await this.invokeCommand<boolean>('test_alert_action', { id });
     } finally {
       this.testingActionIds.update(set => {
         const next = new Set(set);
@@ -281,19 +181,19 @@ export class AlertService extends TauriBaseService {
   async acknowledgeAlert(id: string): Promise<void> {
     await this.invokeCommand<void>('acknowledge_alert', { id });
     this._history.update(h => h.map(a => (a.id === id ? { ...a, acknowledged: true } : a)));
-    this.stats.update(s => ({ ...s, unacknowledged: Math.max(0, s.unacknowledged - 1) }));
+    this.unacknowledged.update(n => Math.max(0, n - 1));
   }
 
   async acknowledgeAllAlerts(): Promise<void> {
     await this.invokeCommand<void>('acknowledge_all_alerts');
     this._history.update(h => h.map(a => ({ ...a, acknowledged: true })));
-    this.stats.update(s => ({ ...s, unacknowledged: 0 }));
+    this.unacknowledged.set(0);
   }
 
   async clearAlertHistory(): Promise<void> {
     await this.invokeCommand<void>('clear_alert_history');
     this._history.set([]);
-    this.stats.update(s => ({ ...s, unacknowledged: 0, total: 0 }));
+    this.unacknowledged.set(0);
   }
 
   async getTemplateKeys(): Promise<string[]> {
@@ -321,9 +221,5 @@ export class AlertService extends TauriBaseService {
       default:
         return 'bolt';
     }
-  }
-
-  getSeverityStyle(severity: AlertSeverity | string): SeverityStyle {
-    return this.severityStyles[severity as AlertSeverity] || this.severityStyles.info;
   }
 }

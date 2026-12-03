@@ -10,7 +10,7 @@
   </button>
 </header>
 
-<main [formGroup]="form" (ngSubmit)="save()">
+<main [formGroup]="form">
   <section class="form-section">
     <div class="section-label">
       <mat-icon svgIcon="info"></mat-icon>
@@ -33,15 +33,15 @@
       <!-- Kind chip selector -->
       <p class="kind-label">{{ 'alerts.action.kind' | translate }}</p>
       <div class="kind-grid">
-        @for (k of kinds; track k.value) {
+        @for (k of kinds; track k) {
           <button
             type="button"
             class="kind-chip"
-            [class.is-active]="form.controls.kind.value === k.value"
-            (click)="selectKind(k.value)"
+            [class.is-active]="form.controls.kind.value === k"
+            (click)="form.controls.kind.setValue(k)"
           >
-            <mat-icon [svgIcon]="alertService.getActionIcon(k.value)"></mat-icon>
-            <span>{{ k.label | translate }}</span>
+            <mat-icon [svgIcon]="alertService.getActionIcon(k)"></mat-icon>
+            <span>{{ 'alerts.action.' + k | translate }}</span>
           </button>
         }
       </div>
@@ -86,6 +86,9 @@
               placeholder="https://api.example.com/webhook"
               type="password"
             />
+            @if (form.controls.url.hasError('required')) {
+              <mat-error>{{ 'common.required' | translate }}</mat-error>
+            }
           </mat-form-field>
           <div class="toggle-row">
             <mat-slide-toggle formControlName="tls_verify">
@@ -106,7 +109,6 @@
           <mat-form-field>
             <mat-label>{{ 'alerts.action.timeout' | translate }}</mat-label>
             <input matInput type="number" formControlName="timeout_secs" />
-            <span matSuffix class="field-suffix">sec</span>
           </mat-form-field>
           <mat-form-field>
             <mat-label>{{ 'alerts.action.retryCount' | translate }}</mat-label>
@@ -140,9 +142,6 @@
               </mat-form-field>
             </div>
           }
-          @if (headers.length === 0) {
-            <p class="empty-hint">{{ 'alerts.action.noHeaders' | translate }}</p>
-          }
         </div>
 
         <mat-form-field>
@@ -153,7 +152,7 @@
         <app-alert-banner severity="info" [title]="'alerts.action.bodyTemplateHint' | translate">
           <div class="tags-row">
             @for (key of templateKeys(); track key) {
-              <code class="tag">{{ '{{' }}{{ key }}{{ '}}' }}</code>
+              <span appPill size="xs" tone="accent">{{ '{{' }}{{ key }}{{ '}}' }}</span>
             }
           </div>
         </app-alert-banner>
@@ -180,6 +179,9 @@
             >
               <mat-icon svgIcon="folder"></mat-icon>
             </button>
+            @if (form.controls.command.hasError('required')) {
+              <mat-error>{{ 'common.required' | translate }}</mat-error>
+            }
           </mat-form-field>
         </div>
 
@@ -197,7 +199,6 @@
           <mat-form-field>
             <mat-label>{{ 'alerts.action.timeout' | translate }}</mat-label>
             <input matInput type="number" formControlName="timeout_secs" />
-            <span matSuffix class="field-suffix">sec</span>
           </mat-form-field>
           <mat-form-field>
             <mat-label>{{ 'alerts.action.retryCount' | translate }}</mat-label>
@@ -212,7 +213,7 @@
         >
           <div class="tags-row">
             @for (key of templateKeys(); track key) {
-              <code class="tag">ALERT_{{ key.toUpperCase() }}</code>
+              <span appPill size="xs" tone="accent">ALERT_{{ key.toUpperCase() }}</span>
             }
           </div>
         </app-alert-banner>
@@ -231,23 +232,14 @@
       @if (form.controls.kind.value === 'telegram') {
         <div class="presets-row">
           <span class="mini-label">{{ 'alerts.action.mode' | translate }}</span>
-          <button
-            matButton="outlined"
-            type="button"
-            [class.is-active]="form.controls.telegram_mode.value === 'bot'"
-            (click)="setTelegramMode('bot')"
-          >
-            <mat-icon svgIcon="key"></mat-icon> {{ 'alerts.action.telegram_bot' | translate }}
-          </button>
-          <button
-            matButton="outlined"
-            type="button"
-            [class.is-active]="form.controls.telegram_mode.value === 'botless'"
-            (click)="setTelegramMode('botless')"
-          >
-            <mat-icon svgIcon="comment"></mat-icon>
-            {{ 'alerts.action.telegram_botless' | translate }}
-          </button>
+          <mat-button-toggle-group formControlName="telegram_mode">
+            <mat-button-toggle value="bot">
+              {{ 'alerts.action.telegram_bot' | translate }}
+            </mat-button-toggle>
+            <mat-button-toggle value="botless">
+              {{ 'alerts.action.telegram_botless' | translate }}
+            </mat-button-toggle>
+          </mat-button-toggle-group>
         </div>
 
         @if (form.controls.telegram_mode.value === 'bot') {
@@ -308,7 +300,6 @@
           <mat-form-field>
             <mat-label>{{ 'alerts.action.timeout' | translate }}</mat-label>
             <input matInput type="number" formControlName="timeout_secs" />
-            <span matSuffix class="field-suffix">sec</span>
           </mat-form-field>
           <mat-form-field>
             <mat-label>{{ 'alerts.action.retryCount' | translate }}</mat-label>
@@ -324,7 +315,7 @@
         <app-alert-banner severity="info" [title]="'alerts.action.messageTemplateHint' | translate">
           <div class="tags-row">
             @for (key of templateKeys(); track key) {
-              <code class="tag">{{ '{{' }}{{ key }}{{ '}}' }}</code>
+              <span appPill size="xs" tone="accent">{{ '{{' }}{{ key }}{{ '}}' }}</span>
             }
           </div>
         </app-alert-banner>
@@ -344,22 +335,12 @@
       @if (form.controls.kind.value === 'whatsapp') {
         <div class="presets-row">
           <span class="mini-label">{{ 'alerts.action.provider' | translate }}</span>
-          <button
-            matButton="outlined"
-            type="button"
-            [class.is-active]="form.controls.whatsapp_provider.value === 'callmebot'"
-            (click)="setWhatsappProvider('callmebot')"
-          >
-            <mat-icon svgIcon="whatsapp"></mat-icon> CallMeBot
-          </button>
-          <button
-            matButton="outlined"
-            type="button"
-            [class.is-active]="form.controls.whatsapp_provider.value === 'custom_gateway'"
-            (click)="setWhatsappProvider('custom_gateway')"
-          >
-            <mat-icon svgIcon="link"></mat-icon> {{ 'alerts.action.customGateway' | translate }}
-          </button>
+          <mat-button-toggle-group formControlName="whatsapp_provider">
+            <mat-button-toggle value="callmebot">CallMeBot</mat-button-toggle>
+            <mat-button-toggle value="custom_gateway">
+              {{ 'alerts.action.customGateway' | translate }}
+            </mat-button-toggle>
+          </mat-button-toggle-group>
         </div>
 
         <mat-form-field>
@@ -404,7 +385,6 @@
           <mat-form-field>
             <mat-label>{{ 'alerts.action.timeout' | translate }}</mat-label>
             <input matInput type="number" formControlName="timeout_secs" />
-            <span matSuffix class="field-suffix">sec</span>
           </mat-form-field>
           <mat-form-field>
             <mat-label>{{ 'alerts.action.retryCount' | translate }}</mat-label>
@@ -420,7 +400,7 @@
         <app-alert-banner severity="info" [title]="'alerts.action.messageTemplateHint' | translate">
           <div class="tags-row">
             @for (key of templateKeys(); track key) {
-              <code class="tag">{{ '{{' }}{{ key }}{{ '}}' }}</code>
+              <span appPill size="xs" tone="accent">{{ '{{' }}{{ key }}{{ '}}' }}</span>
             }
           </div>
         </app-alert-banner>
@@ -502,7 +482,7 @@
         <app-alert-banner severity="info" [title]="'alerts.action.messageTemplateHint' | translate">
           <div class="tags-row">
             @for (key of templateKeys(); track key) {
-              <code class="tag">{{ '{{' }}{{ key }}{{ '}}' }}</code>
+              <span appPill size="xs" tone="accent">{{ '{{' }}{{ key }}{{ '}}' }}</span>
             }
           </div>
         </app-alert-banner>
@@ -562,7 +542,6 @@
           <mat-form-field>
             <mat-label>{{ 'alerts.action.timeout' | translate }}</mat-label>
             <input matInput type="number" formControlName="timeout_secs" />
-            <span matSuffix class="field-suffix">sec</span>
           </mat-form-field>
           <mat-form-field>
             <mat-label>{{ 'alerts.action.retryCount' | translate }}</mat-label>
@@ -583,7 +562,7 @@
         <app-alert-banner severity="info" [title]="'alerts.action.messageTemplateHint' | translate">
           <div class="tags-row">
             @for (key of templateKeys(); track key) {
-              <code class="tag">{{ '{{' }}{{ key }}{{ '}}' }}</code>
+              <span appPill size="xs" tone="accent">{{ '{{' }}{{ key }}{{ '}}' }}</span>
             }
           </div>
         </app-alert-banner>

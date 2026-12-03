@@ -33,10 +33,7 @@ describe('AlertService loading', () => {
     auto_acknowledge: true,
   });
   const stats: AlertStats = {
-    total: 0,
     unacknowledged: 0,
-    critical: 0,
-    high: 0,
     total_fired: 0,
     by_severity: {},
     by_rule: {},

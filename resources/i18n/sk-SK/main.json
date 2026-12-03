@@ -39,7 +39,6 @@
     "viewDetails": "Zobraziť podrobnosti",
     "moreActions": "Ďalšie akcie",
     "duplicate": "Duplikovať",
-    "clearAll": "Vymazať všetko",
     "acknowledge": "Potvrdiť prijatie",
     "actions": "Akcie",
     "savedSuccessfully": "Úspešne uložené",
@@ -343,7 +342,6 @@
     "editAction": "Upraviť akciu",
     "testAction": "Otestovať akciu",
     "testActionSuccess": "Test akcie výstrahy bol úspešne dokončený.",
-    "testActionFailed": "Test akcie výstrahy zlyhal: {{error}}",
     "testActionError": "Pri testovaní akcie výstrahy sa vyskytla chyba: {{error}}",
     "severityLevels": {
       "info": "Informácia",
@@ -369,18 +367,12 @@
       "severityMin": "Minimálna závažnosť",
       "cooldown": "Ochranná lehota (sekundy)",
       "eventFilter": "Filter typu udalosti",
-      "eventFilterHint": "Ak ponecháte prázdne, budú sa zhodovať všetky typy udalostí.",
       "stageFilter": "Filter fázy",
       "stageFilterHint": "Ak ponecháte prázdne, budú sa zhodovať všetky fázy. Oznámenie je niečo, na čo možno budete chcieť reagovať, napríklad dostupná aktualizácia.",
       "remoteFilter": "Filter vzdialených úložísk",
-      "remoteFilterHint": "Ak ponecháte prázdne, budú sa zhodovať všetky vzdialené úložiská.",
-      "originFilterHint": "Ak ponecháte prázdne, bude sa zhodovať akýkoľvek zdroj.",
       "backendFilter": "Filter backendov",
-      "backendFilterHint": "Sledovať udalosti iba na konkrétnych backendoch.",
       "profileFilter": "Filter profilov",
-      "profileFilterHint": "Sledovať udalosti iba pre konkrétne profily.",
       "workflowFilter": "Filter pracovných postupov",
-      "workflowFilterHint": "Filtrovať výstrahy podľa konkrétnych pracovných postupov.",
       "autoAcknowledge": "Automaticky potvrdiť",
       "autoAcknowledgeHint": "Automaticky označí výstrahy ako potvrdené. Ideálne pre výstrahy, ktoré už spúšťajú systémové upozornenia.",
       "actions": "Akcie na spustenie",
@@ -410,11 +402,7 @@
     "action": {
       "basicInfo": "Základné informácie",
       "configuration": "Konfigurácia",
-      "channelKind": "Typ kanála",
-      "whatsappProvider": "Poskytovateľ WhatsApp",
-      "telegramMode": "Režim Telegram",
       "noActionsCreated": "Zatiaľ neboli vytvorené žiadne akcie výstrah.",
-      "noHeaders": "Nie sú nakonfigurované žiadne vlastné hlavičky.",
       "kind": "Typ akcie",
       "os_toast": "Systémové upozornenie",
       "webhook": "Webhook (HTTP/S)",
@@ -470,15 +458,6 @@
       "presets": "Predvoľby",
       "discord": "Discord",
       "slack": "Slack",
-      "headerKey": "Názov hlavičky",
-      "headerValue": "Hodnota",
-      "apikey": "Kľúč API",
-      "password": "Heslo",
-      "username": "Používateľské meno",
-      "subject": "Predmet",
-      "mqttHost": "Hostiteľ MQTT",
-      "mqttPort": "Port MQTT",
-      "mqttTopic": "Téma MQTT",
       "addHeader": "Pridať hlavičku"
     },
     "noRulesHint": "Zatiaľ nie sú nakonfigurované žiadne pravidlá výstrah. Vytvorte pravidlo, aby ste dostávali upozornenia.",
@@ -2716,9 +2695,16 @@
       }
     },
     "oauth": {
-      "manualOpenPrompt": "Ak sa prehliadač neotvoril automaticky, použite tento odkaz na overenie:",
       "openLink": "Otvoriť odkaz",
-      "copyLink": "Kopírovať odkaz"
+      "copyLink": "Kopírovať odkaz",
+      "pasteHint": "Poskytovateľ potom presmeruje tento prehliadač na adresu, ktorá sa nenačíta. Skopírujte celú adresu tej stránky a vložte ju sem.",
+      "pastePlaceholder": "Vložte adresu, na ktorú sa dostanete",
+      "finish": "Dokončiť prihlásenie",
+      "pasteTitle": "Prihlasujete sa na inom zariadení?",
+      "sent": "Odoslané do rclone…",
+      "title": "Prihlásenie",
+      "prompt": "Schváľte prístup k „{{name}}“ na stránke prihlásenia. Ak ju prehliadač neotvoril, použite tlačidlá nižšie.",
+      "otherMachine": "rclone na druhom počítači neposkytol stránku prihlásenia. Prihláste sa na tom počítači, kde sa mohol otvoriť prehliadač."
     },
     "remoteConfig": {
       "aria": {
@@ -4322,7 +4308,10 @@
       "quotaExceeded": "Prekročený limit požiadaviek API alebo kvóta úložiska vzdialeného úložiska. Skúste to neskôr.",
       "networkError": "Vzdialený server je nedostupný. Skontrolujte sieťové pripojenie a adresu vzdialeného úložiska.",
       "notFound": "Cieľový priečinok alebo súbor sa vo vzdialenom úložisku nenašiel.",
-      "notInConfig": "Vzdialené úložisko „{{remote}}“ nie je v konfigurácii rclone. Bolo odstránené alebo premenované mimo aplikácie, alebo sa používa iný konfiguračný súbor."
+      "notInConfig": "Vzdialené úložisko „{{remote}}“ nie je v konfigurácii rclone. Bolo odstránené alebo premenované mimo aplikácie, alebo sa používa iný konfiguračný súbor.",
+      "oauthCallbackInvalid": "Vložený text neobsahuje kód prihlásenia. Skopírujte celú adresu stránky, ktorá sa nenačítala.",
+      "oauthNotWaiting": "Žiadne prihlásenie nečaká na tento výsledok. Ak skončilo, prihláste sa znova.",
+      "oauthCallbackOtherAttempt": "Táto adresa patrí inému pokusu o prihlásenie. Skopírujte ju z poslednej stránky, ktorá sa nenačítala."
     },
     "updater": {
       "noPending": "Nie je k dispozícii žiadna čakajúca aktualizácia",

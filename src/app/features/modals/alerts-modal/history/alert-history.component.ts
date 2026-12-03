@@ -8,10 +8,11 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { AlertService } from 'src/app/services/alerts/alert.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
-import { AlertHistoryFilter, AlertSeverity } from '@app/types';
+import { alertSeverityTone, AlertSeverity } from '@app/types';
 import { SearchContainerComponent } from 'src/app/shared/components/search-container/search-container.component';
 
 import { PillDirective } from '../../../../shared/directives/pill.directive';
+
 @Component({
   selector: 'app-alert-history',
   imports: [
@@ -24,13 +25,14 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
     PillDirective,
   ],
   template: `
-    <div class="history-container">
+    <div class="list-container">
       <div class="toolbar">
         <div class="quick-filters">
           <button
             type="button"
             appPill
-            [style]="getFilterStyle(undefined)"
+            tone="primary"
+            [selected]="!alerts.filter().severity"
             (click)="setSeverityFilter(undefined)"
           >
             {{ 'common.all' | translate }}
@@ -40,7 +42,8 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
             <button
               type="button"
               appPill
-              [style]="getFilterStyle(sev)"
+              [tone]="severityTone(sev)"
+              [selected]="alerts.filter().severity === sev"
               (click)="setSeverityFilter(sev)"
             >
               {{ 'alerts.severityLevels.' + sev | translate }}
@@ -48,18 +51,17 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
           }
         </div>
 
-        <div class="stats-pill" [class.has-unread]="alerts.unacknowledged() > 0">
+        <span appPill size="sm" [tone]="alerts.unacknowledged() > 0 ? 'warn' : 'dim'">
           <mat-icon svgIcon="bell"></mat-icon>
           <strong>{{ alerts.unacknowledged() }}</strong>
-          <span>{{ 'alerts.unacknowledged' | translate }}</span>
-        </div>
+          {{ 'alerts.unacknowledged' | translate }}
+        </span>
 
         <div class="spacer"></div>
 
         <button
           type="button"
           matIconButton
-          [class.search-open]="searchVisible()"
           (click)="searchVisible.set(!searchVisible())"
           [attr.title]="'shared.search.toggle' | translate"
           [attr.aria-label]="'shared.search.toggle' | translate"
@@ -92,38 +94,9 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
 
       <app-search-container
         [visible]="searchVisible()"
-        [searchText]="alerts.searchTerm()"
-        (searchTextChange)="alerts.searchTerm.set($event)"
+        [searchText]="searchTerm()"
+        (searchTextChange)="searchTerm.set($event)"
       ></app-search-container>
-
-      <!-- Active filter tags -->
-      @if (hasActiveFilters()) {
-        <div class="active-filter-tags">
-          @if (alerts.filter().remote) {
-            <button
-              type="button"
-              appPill
-              tone="accent"
-              (click)="clearFilter('remote')"
-              [attr.title]="alerts.filter().remote"
-              [attr.aria-label]="alerts.filter().remote"
-            >
-              <mat-icon svgIcon="server"></mat-icon>
-              {{ alerts.filter().remote }}
-              <mat-icon svgIcon="circle-xmark"></mat-icon>
-            </button>
-          }
-          <button
-            type="button"
-            matButton="text"
-            (click)="clearFilters()"
-            [attr.title]="'common.clearAll' | translate"
-            [attr.aria-label]="'common.clearAll' | translate"
-          >
-            {{ 'common.clearAll' | translate }}
-          </button>
-        </div>
-      }
 
       <!-- Table -->
       <div class="table-wrap" [class.loading]="alerts.isLoading()">
@@ -141,20 +114,20 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
             <span>{{ 'alerts.noHistory' | translate }}</span>
             <p>{{ 'alerts.noHistoryDesc' | translate }}</p>
           </div>
+        } @else if (visibleHistory().length === 0 && alerts.history().length > 0) {
+          <div class="empty-state">
+            <span>{{ 'shared.search.title' | translate }}</span>
+          </div>
         }
 
         <!-- Data -->
-        @if (alerts.history().length > 0) {
-          <table mat-table [dataSource]="alerts.history()">
+        @if (visibleHistory().length > 0) {
+          <table mat-table [dataSource]="visibleHistory()">
             <!-- Severity -->
             <ng-container matColumnDef="severity">
               <th mat-header-cell *matHeaderCellDef>{{ 'alerts.severity' | translate }}</th>
-              <td mat-cell *matCellDef="let alert">
-                <span
-                  class="severity-badge"
-                  [style.color]="alerts.getSeverityStyle(alert.severity).text"
-                  [style.background]="alerts.getSeverityStyle(alert.severity).bg"
-                >
+              <td mat-cell *matCellDef="let alert" [attr.data-tone]="severityTone(alert.severity)">
+                <span appPill size="xs" [tone]="severityTone(alert.severity)">
                   {{ 'alerts.severityLevels.' + alert.severity | translate }}
                 </span>
               </td>
@@ -176,7 +149,7 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
                 <div class="content-top">
                   <span class="alert-title">{{ alert.title }}</span>
                   @if (alert.operation) {
-                    <span class="op-badge">{{ alert.operation }}</span>
+                    <span appPill size="xs" tone="purple">{{ alert.operation }}</span>
                   }
                 </div>
                 <span class="alert-body">{{ alert.body }}</span>
@@ -242,13 +215,15 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
                   <button
                     type="button"
                     matIconButton
-                    [class.btn-acked]="alert.acknowledged"
                     [disabled]="alert.acknowledged"
                     (click)="acknowledge(alert.id)"
                     [attr.title]="'common.acknowledge' | translate"
                     [attr.aria-label]="'common.acknowledge' | translate"
                   >
-                    <mat-icon svgIcon="check-circle"></mat-icon>
+                    <mat-icon
+                      svgIcon="check-circle"
+                      [attr.data-tone]="alert.acknowledged ? 'primary' : null"
+                    ></mat-icon>
                   </button>
                 </div>
               </td>
@@ -259,41 +234,16 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
               mat-row
               *matRowDef="let row; columns: displayedColumns"
               [class.row-acked]="row.acknowledged"
-              [style.--row-accent]="alerts.getSeverityStyle(row.severity).color"
             ></tr>
           </table>
         }
       </div>
     </div>
   `,
+  styleUrl: '../../../../styles/_alert-list.scss',
   styles: `
-    :host {
-      display: block;
-      height: 100%;
-    }
-
-    .history-container {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-    }
-
-    .toolbar {
-      display: flex;
-      align-items: center;
-      gap: var(--space-xs);
-      padding: var(--space-sm) var(--space-md);
-      flex-shrink: 0;
-      flex-wrap: wrap;
-    }
-
     .spacer {
       flex: 1;
-    }
-
-    .search-open {
-      background: rgba(var(--accent-color-rgb), 0.1);
-      color: var(--accent-color-text);
     }
 
     .quick-filters {
@@ -303,99 +253,16 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
       flex-wrap: wrap;
     }
 
-    .stats-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-xs);
-      padding: var(--space-xxs) var(--space-sm);
-      font-size: var(--font-size-sm);
-      color: var(--dim-color);
-      background: var(--bg-elevated-1);
-      border-radius: var(--radius-md);
-      box-shadow: var(--ring-border);
-      transition: var(--transition-fast);
-
-      mat-icon {
-        width: var(--icon-size-sm);
-        height: var(--icon-size-sm);
-        font-size: var(--icon-size-sm);
-      }
-
-      strong {
-        font-weight: 700;
-      }
-
-      &.has-unread {
-        color: var(--warn-color);
-        background: rgba(var(--warn-color-rgb), 0.1);
-        box-shadow: var(--ring-warn);
-      }
+    table {
+      min-width: 800px;
     }
 
-    .active-filter-tags {
-      display: flex;
-      align-items: center;
-      gap: var(--space-xs);
-      padding: 0 var(--space-md) var(--space-sm);
-      flex-wrap: wrap;
-      flex-shrink: 0;
-    }
-
-    .table-wrap {
-      flex: 1;
-      overflow: auto;
-      position: relative;
-      border-top: 1px solid var(--border-color);
-      transition: opacity 0.15s ease;
-
-      &.loading {
-        opacity: 0.5;
-        pointer-events: none;
-      }
-
-      table {
-        width: 100%;
-        min-width: 800px;
-      }
-    }
-
-    .mat-mdc-header-row {
-      height: 44px;
-    }
-
-    .mat-mdc-header-cell {
-      background: var(--window-bg-color) !important;
-      position: sticky;
-      top: 0;
-      z-index: 2;
-      border-bottom: 2px solid var(--border-color) !important;
-      border-right: 1px solid var(--border-color);
-      font-weight: 700;
-      font-size: var(--font-size-xs);
-      letter-spacing: 0.05em;
-      color: var(--dim-color);
-      white-space: nowrap;
-      padding: 0 var(--space-sm) !important;
-    }
-
-    .mat-mdc-cell {
-      padding: var(--space-sm) !important;
-      border-bottom: 1px solid var(--border-color) !important;
-      border-right: 1px solid var(--border-color);
+    .table-wrap .mat-mdc-cell {
       vertical-align: top;
     }
 
-    .mat-mdc-row {
-      --row-accent: transparent;
-      border-left: 3px solid var(--row-accent);
-      transition: background 0.1s ease;
-
-      &:hover {
-        background: var(--hover-bg-color);
-      }
-      &.row-acked {
-        opacity: 0.45;
-      }
+    .mat-mdc-row.row-acked {
+      opacity: 0.45;
     }
 
     .mat-column-severity {
@@ -412,16 +279,6 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
     }
     .mat-column-actions {
       width: 160px;
-    }
-
-    .severity-badge {
-      display: inline-block;
-      font-size: var(--font-size-xs);
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: var(--radius-xxs);
-      white-space: nowrap;
-      letter-spacing: 0.03em;
     }
 
     .date {
@@ -463,19 +320,6 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
       line-height: 1.4;
     }
 
-    .op-badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 1px var(--space-xs);
-      border-radius: var(--radius-xxs);
-      font-size: var(--font-size-xs);
-      font-weight: 700;
-      background: rgba(var(--purple-rgb), 0.12);
-      color: var(--purple);
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
     .meta-item {
       display: flex;
       align-items: center;
@@ -493,9 +337,8 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
     }
 
     .row-actions {
-      display: flex;
-      align-items: center;
       flex-wrap: wrap;
+      justify-content: flex-start;
       gap: var(--space-xs);
       padding: var(--space-xs) 0;
     }
@@ -511,11 +354,6 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
         font-size: var(--icon-size-sm);
       }
     }
-
-    .btn-acked {
-      color: var(--primary-color) !important;
-      opacity: 0.6;
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -524,53 +362,26 @@ export class AlertHistoryComponent {
   private readonly notificationService = inject(NotificationService);
 
   readonly searchVisible = signal(false);
+  readonly searchTerm = signal('');
   readonly displayedColumns = ['severity', 'time', 'content', 'meta', 'actions'];
   readonly severities: AlertSeverity[] = ['critical', 'high', 'average', 'warning', 'info'];
+  readonly severityTone = alertSeverityTone;
 
-  // "All" pill active style (uses primary / green)
-  private readonly allActiveStyle: Record<string, string> = {
-    background: 'rgba(var(--primary-color-rgb), 0.12)',
-    color: 'var(--primary-color-text)',
-    'border-color': 'rgba(var(--primary-color-rgb), 0.3)',
-  };
-
-  readonly hasActiveFilters = computed(() => {
-    const f = this.alerts.filter();
-    return !!f.remote;
+  readonly visibleHistory = computed(() => {
+    const term = this.searchTerm().toLowerCase();
+    return term
+      ? this.alerts
+          .history()
+          .filter(a =>
+            [a.title, a.body, a.rule_name, a.operation, a.remote, a.profile, a.workflow?.name].some(
+              text => text?.toLowerCase().includes(term)
+            )
+          )
+      : this.alerts.history();
   });
 
-  getFilterStyle(severity: AlertSeverity | undefined): Record<string, string> {
-    if (this.alerts.filter().severity !== severity) return {};
-    if (!severity) return this.allActiveStyle;
-    const s = this.alerts.getSeverityStyle(severity);
-    return { background: s.bg, color: s.text, 'border-color': s.border };
-  }
-
   setSeverityFilter(severity: AlertSeverity | undefined): void {
-    this.alerts.filter.update(f => {
-      const u = { ...f };
-      if (severity) {
-        u.severity = severity;
-      } else {
-        delete u.severity;
-      }
-      return u;
-    });
-    this.alerts.fetchHistory();
-  }
-
-  clearFilter(key: keyof AlertHistoryFilter): void {
-    this.alerts.filter.update(f => {
-      const u = { ...f };
-      delete u[key];
-      return u;
-    });
-    this.alerts.fetchHistory();
-  }
-
-  clearFilters(): void {
-    this.alerts.filter.set({ limit: 100 });
-    this.alerts.searchTerm.set('');
+    this.alerts.filter.update(f => ({ ...f, severity }));
     this.alerts.fetchHistory();
   }
 
@@ -597,12 +408,11 @@ export class AlertHistoryComponent {
       'common.delete',
       'common.cancel'
     );
-    if (confirmed) {
-      try {
-        await this.alerts.clearAlertHistory();
-      } catch (error) {
-        this.notificationService.showError(error);
-      }
+    if (!confirmed) return;
+    try {
+      await this.alerts.clearAlertHistory();
+    } catch (error) {
+      this.notificationService.showError(error);
     }
   }
 }

@@ -1,24 +1,23 @@
-import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
 import { FormatDatePipe } from '@app/pipes';
-import { NgClass } from '@angular/common';
 import { MatTableModule } from '@angular/material/table';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { AlertService } from 'src/app/services/alerts/alert.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
-import { AlertRule } from '@app/types';
+import { alertSeverityTone, AlertRule } from '@app/types';
 import { SearchContainerComponent } from 'src/app/shared/components/search-container/search-container.component';
 import { MatDialog } from '@angular/material/dialog';
 import { AlertRuleEditorComponent } from './alert-rules-editor/alert-rule-editor.component';
 
 import { PillDirective } from '../../../../shared/directives/pill.directive';
+
 @Component({
   selector: 'app-alert-rules',
   imports: [
-    NgClass,
     FormatDatePipe,
     MatTableModule,
     MatButtonModule,
@@ -29,7 +28,7 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
     PillDirective,
   ],
   template: `
-    <div class="rules-container">
+    <div class="list-container">
       <!-- Toolbar -->
       <div class="toolbar">
         <button
@@ -40,7 +39,7 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
           <mat-icon svgIcon="search"></mat-icon>
         </button>
 
-        <button matButton="filled" (click)="createRule()">
+        <button matButton="filled" (click)="openEditor()">
           <mat-icon svgIcon="plus"></mat-icon>
           {{ 'alerts.createRule' | translate }}
         </button>
@@ -48,8 +47,8 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
 
       <app-search-container
         [visible]="searchVisible()"
-        [searchText]="alerts.rulesSearchTerm()"
-        (searchTextChange)="onSearchChange($event)"
+        [searchText]="searchTerm()"
+        (searchTextChange)="searchTerm.set($event)"
       ></app-search-container>
 
       <div class="table-wrap" [class.loading]="alerts.isLoading()">
@@ -67,22 +66,26 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
             <span>{{ 'alerts.noRules' | translate }}</span>
             <p>{{ 'alerts.noRulesHint' | translate }}</p>
           </div>
+        } @else if (visibleRules().length === 0 && alerts.rules().length > 0) {
+          <div class="empty-state">
+            <span>{{ 'shared.search.title' | translate }}</span>
+          </div>
         }
 
         <!-- Table -->
-        @if (alerts.rules().length > 0) {
-          <table mat-table [dataSource]="alerts.rules()">
+        @if (visibleRules().length > 0) {
+          <table mat-table [dataSource]="visibleRules()">
             <!-- Severity -->
             <ng-container matColumnDef="severity">
               <th mat-header-cell *matHeaderCellDef>
                 {{ 'alerts.severity' | translate }}
               </th>
-              <td mat-cell *matCellDef="let rule">
-                <span
-                  class="severity-badge"
-                  [style.color]="alerts.getSeverityStyle(rule.severity_min).text"
-                  [style.background]="alerts.getSeverityStyle(rule.severity_min).bg"
-                >
+              <td
+                mat-cell
+                *matCellDef="let rule"
+                [attr.data-tone]="severityTone(rule.severity_min)"
+              >
+                <span appPill size="xs" [tone]="severityTone(rule.severity_min)">
                   {{ 'alerts.severityLevels.' + rule.severity_min | translate }}
                 </span>
               </td>
@@ -149,6 +152,35 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
                       }
                     </div>
                   }
+                  @if (rule.backend_filter.length > 0) {
+                    <div class="filter-group">
+                      @for (backend of rule.backend_filter; track backend) {
+                        <span appPill tone="accent">
+                          <mat-icon svgIcon="database"></mat-icon>
+                          {{ backend }}
+                        </span>
+                      }
+                    </div>
+                  }
+                  @if (rule.profile_filter.length > 0) {
+                    <div class="filter-group">
+                      @for (profile of rule.profile_filter; track profile) {
+                        <span appPill tone="accent">
+                          <mat-icon svgIcon="user"></mat-icon>
+                          {{ profile }}
+                        </span>
+                      }
+                    </div>
+                  }
+                  @if (rule.workflow_filter?.length > 0) {
+                    <div class="filter-group">
+                      <span appPill tone="accent">
+                        <mat-icon svgIcon="workflow"></mat-icon>
+                        {{ 'alerts.rule.workflowFilter' | translate }}:
+                        {{ rule.workflow_filter.length }}
+                      </span>
+                    </div>
+                  }
                   @if (rule.remote_filter.length > 0) {
                     <div class="filter-group">
                       @for (rem of rule.remote_filter; track rem) {
@@ -194,7 +226,7 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
               <td mat-cell *matCellDef="let rule">
                 <mat-slide-toggle
                   [checked]="rule.enabled"
-                  (change)="toggleRule(rule)"
+                  (change)="toggleRule(rule, $event)"
                   [attr.title]="
                     (rule.enabled ? 'automation.status.enabled' : 'automation.status.disabled')
                       | translate
@@ -210,7 +242,7 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
                 <div class="row-actions">
                   <button
                     matIconButton
-                    (click)="editRule(rule)"
+                    (click)="openEditor(rule.id)"
                     [attr.title]="'common.edit' | translate"
                   >
                     <mat-icon svgIcon="pen"></mat-icon>
@@ -230,93 +262,21 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
             <tr
               mat-row
               *matRowDef="let row; columns: displayedColumns"
-              [ngClass]="{ 'row-disabled': !row.enabled }"
-              [style.--row-accent]="alerts.getSeverityStyle(row.severity_min).color"
+              [class.row-disabled]="!row.enabled"
             ></tr>
           </table>
         }
       </div>
     </div>
   `,
+  styleUrl: '../../../../styles/_alert-list.scss',
   styles: `
-    :host {
-      display: block;
-      height: 100%;
+    table {
+      min-width: 720px;
     }
 
-    .rules-container {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-    }
-
-    .toolbar {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: var(--space-xs);
-      padding: var(--space-md);
-      flex-shrink: 0;
-    }
-
-    .table-wrap {
-      flex: 1;
-      overflow: auto;
-      position: relative;
-      border-top: 1px solid var(--border-color);
-      transition: opacity 0.2s ease;
-
-      &.loading {
-        opacity: 0.5;
-        pointer-events: none;
-      }
-
-      table {
-        width: 100%;
-        min-width: 720px;
-      }
-    }
-
-    .mat-mdc-header-row {
-      height: 44px;
-    }
-
-    .mat-mdc-header-cell {
-      background: var(--window-bg-color) !important;
-      position: sticky;
-      top: 0;
-      z-index: 2;
-      border-bottom: 2px solid var(--border-color) !important;
-      border-right: 1px solid var(--border-color);
-      font-weight: 700;
-      font-size: var(--font-size-xs);
-      letter-spacing: 0.05em;
-      color: var(--dim-color);
-      white-space: nowrap;
-      padding: 0 var(--space-sm) !important;
-    }
-
-    .mat-mdc-cell {
-      padding: var(--space-sm) !important;
-      border-bottom: 1px solid var(--border-color) !important;
-      border-right: 1px solid var(--border-color);
-
-      vertical-align: middle;
-    }
-
-    .mat-mdc-row {
-      --row-accent: transparent;
-      border-left: 3px solid var(--row-accent);
-      transition:
-        background 0.1s ease,
-        border-color 0.1s ease;
-
-      &:hover {
-        background: var(--hover-bg-color);
-      }
-      &.row-disabled {
-        opacity: 0.5;
-      }
+    .mat-mdc-row.row-disabled {
+      opacity: 0.5;
     }
 
     .mat-column-severity {
@@ -336,16 +296,6 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
     }
     .mat-column-actions {
       width: 96px;
-    }
-
-    .severity-badge {
-      display: inline-block;
-      font-size: var(--font-size-xs);
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: var(--radius-xxs);
-      white-space: nowrap;
-      letter-spacing: 0.03em;
     }
 
     .rule-name {
@@ -392,14 +342,13 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
     .filter-group {
       display: flex;
       flex-wrap: wrap;
-      gap: 4px;
+      gap: var(--space-xs);
     }
 
     .no-filters {
       font-size: var(--font-size-xs);
       color: var(--dim-color);
       font-style: italic;
-      opacity: 0.7;
     }
 
     .triggers-cell {
@@ -414,29 +363,12 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
       height: 18px;
       font-size: 18px;
       color: var(--dim-color);
-      opacity: 0.7;
-      transition:
-        opacity 0.1s ease,
-        color 0.1s ease;
       cursor: default;
-
-      &:hover {
-        opacity: 1;
-        color: var(--primary-color);
-      }
     }
 
     .no-value {
       color: var(--dim-color);
       font-size: var(--font-size-xs);
-      opacity: 0.5;
-    }
-
-    .row-actions {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: var(--space-xxs);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -447,9 +379,18 @@ export class AlertRulesComponent {
   private readonly notificationService = inject(NotificationService);
 
   readonly searchVisible = signal(false);
+  readonly searchTerm = signal('');
   readonly displayedColumns = ['severity', 'name', 'filters', 'triggers', 'status', 'actions'];
+  readonly severityTone = alertSeverityTone;
 
-  /** A rule without any filter; the filters the list does not show count too. */
+  readonly visibleRules = computed(() => {
+    const term = this.searchTerm().toLowerCase();
+    return term
+      ? this.alerts.rules().filter(r => r.name.toLowerCase().includes(term))
+      : this.alerts.rules();
+  });
+
+  /** A rule without any filter. */
   takesEveryEvent(rule: AlertRule): boolean {
     return [
       rule.event_filter,
@@ -462,37 +403,22 @@ export class AlertRulesComponent {
     ].every(filter => filter.length === 0);
   }
 
-  onSearchChange(term: string): void {
-    this.alerts.rulesSearchTerm.set(term);
-  }
-
-  createRule(): void {
+  openEditor(ruleId?: string): void {
     this.dialog
       .open(AlertRuleEditorComponent, {
         width: '600px',
         maxHeight: '80vh',
-        disableClose: false,
-        data: { ruleId: undefined },
+        data: { ruleId },
         panelClass: 'mobile-sheet-dialog',
       })
       .afterClosed()
-      .subscribe(async rule => {
-        if (rule) await this.alerts.saveAlertRule(rule);
-      });
-  }
-
-  editRule(rule: AlertRule): void {
-    this.dialog
-      .open(AlertRuleEditorComponent, {
-        width: '600px',
-        maxHeight: '80vh',
-        disableClose: false,
-        data: { ruleId: rule.id },
-        panelClass: 'mobile-sheet-dialog',
-      })
-      .afterClosed()
-      .subscribe(async updated => {
-        if (updated) await this.alerts.saveAlertRule(updated);
+      .subscribe(async (rule?: AlertRule) => {
+        if (!rule) return;
+        try {
+          await this.alerts.saveAlertRule(rule);
+        } catch (error) {
+          this.notificationService.showError(error);
+        }
       });
   }
 
@@ -503,12 +429,20 @@ export class AlertRulesComponent {
       'common.delete',
       'common.cancel'
     );
-    if (confirmed) {
+    if (!confirmed) return;
+    try {
       await this.alerts.deleteAlertRule(rule.id);
+    } catch (error) {
+      this.notificationService.showError(error);
     }
   }
 
-  async toggleRule(rule: AlertRule): Promise<void> {
-    await this.alerts.toggleAlertRule(rule.id, !rule.enabled);
+  async toggleRule(rule: AlertRule, event: MatSlideToggleChange): Promise<void> {
+    try {
+      await this.alerts.toggleAlertRule(rule.id, event.checked);
+    } catch (error) {
+      event.source.checked = rule.enabled;
+      this.notificationService.showError(error);
+    }
   }
 }

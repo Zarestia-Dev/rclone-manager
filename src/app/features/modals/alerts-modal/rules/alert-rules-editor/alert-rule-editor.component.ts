@@ -10,7 +10,14 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { AlertRule, AlertEventKind, AlertSeverity, AlertStage, Origin } from '@app/types';
+import {
+  alertSeverityTone,
+  AlertRule,
+  AlertEventKind,
+  AlertSeverity,
+  AlertStage,
+  Origin,
+} from '@app/types';
 import { AlertService } from 'src/app/services/alerts/alert.service';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
@@ -64,13 +71,7 @@ export class AlertRuleEditorComponent {
 
   readonly severities: AlertSeverity[] = ['info', 'warning', 'average', 'high', 'critical'];
 
-  readonly severityColors: Record<AlertSeverity, string> = {
-    info: 'var(--primary-color)',
-    warning: 'var(--warn-color)',
-    average: 'var(--accent-color)',
-    high: 'var(--yellow)',
-    critical: 'var(--orange)',
-  };
+  readonly severityTone = alertSeverityTone;
 
   readonly eventKinds: AlertEventKind[] = [
     'job',
@@ -110,10 +111,7 @@ export class AlertRuleEditorComponent {
     workflow_filter: [[] as string[]],
     origin_filter: [[] as Origin[]],
     auto_acknowledge: [false],
-    action_ids: [[] as string[], [Validators.required, Validators.minLength(1)]],
-    created_at: [new Date().toISOString()],
-    last_fired: [undefined as string | undefined],
-    fire_count: [0],
+    action_ids: [[] as string[], Validators.required],
   });
 
   constructor() {
@@ -133,9 +131,11 @@ export class AlertRuleEditorComponent {
 
   save(): void {
     if (this.form.invalid) return;
-    const val = this.form.getRawValue();
-    if (!val.action_ids.length) return;
-    this.dialogRef.close(val);
+    this.dialogRef.close({
+      ...this.data,
+      ...this.form.getRawValue(),
+      created_at: this.data?.created_at ?? new Date().toISOString(),
+    });
   }
 
   cancel(): void {

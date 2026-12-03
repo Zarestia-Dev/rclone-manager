@@ -9,7 +9,7 @@ import { AlertService } from 'src/app/services/alerts/alert.service';
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { AlertActionEditorComponent } from './alert-action-editor.component';
 
-describe('Telegram topic settings', () => {
+describe('AlertActionEditorComponent', () => {
   const close = vi.fn();
   const topicInput = (
     fixture: ComponentFixture<AlertActionEditorComponent>
@@ -38,7 +38,7 @@ describe('Telegram topic settings', () => {
     const fixture = TestBed.createComponent(AlertActionEditorComponent);
     const editor = fixture.componentInstance;
     if (!action) {
-      editor.selectKind('telegram');
+      editor.form.controls.kind.setValue('telegram');
       editor.form.patchValue({
         name: 'Updates',
         chat_id: '-1001234567890',
@@ -89,7 +89,7 @@ describe('Telegram topic settings', () => {
     };
     const fixture = await open(action);
     expect(topicInput(fixture)?.value).toBe('37');
-    fixture.componentInstance.setTelegramMode('botless');
+    fixture.componentInstance.form.controls.telegram_mode.setValue('botless');
     fixture.detectChanges();
     fixture.componentInstance.save();
 
@@ -107,5 +107,45 @@ describe('Telegram topic settings', () => {
     fixture.componentInstance.save();
 
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it('saves a script action with its retry count', async () => {
+    const editor = (await open()).componentInstance;
+    editor.form.controls.kind.setValue('script');
+    editor.form.patchValue({
+      name: 'Notify',
+      command: '/bin/notify.sh',
+      argsRaw: '-a  b',
+      retry_count: 2,
+    });
+    editor.save();
+
+    expect(close).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'script',
+        command: '/bin/notify.sh',
+        args: ['-a', 'b'],
+        retry_count: 2,
+      })
+    );
+  });
+
+  it.each([
+    ['mqtt', {}],
+    ['email', { smtp_server: 'smtp.example.com', to: 'you@example.com' }],
+  ] as const)('sends empty %s credentials as empty strings', async (kind, fields) => {
+    const editor = (await open()).componentInstance;
+    editor.form.controls.kind.setValue(kind);
+    editor.form.patchValue({ name: 'Broker', ...fields });
+    editor.save();
+
+    expect(close).toHaveBeenCalledWith(expect.objectContaining({ username: '', password: '' }));
+  });
+
+  it('does not mention everyone in the Discord preset', async () => {
+    const editor = (await open()).componentInstance;
+    editor.applyPreset('discord');
+
+    expect(editor.form.controls.body_template.value).not.toContain('@everyone');
   });
 });

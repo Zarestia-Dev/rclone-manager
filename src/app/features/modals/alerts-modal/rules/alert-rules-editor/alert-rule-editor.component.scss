@@ -44,7 +44,7 @@
   }
 
   span {
-    font-size: 10px;
+    font-size: var(--font-size-xs);
     font-weight: 700;
     letter-spacing: 0.07em;
     color: var(--dim-color);
@@ -64,9 +64,6 @@
 .action-name {
   font-weight: 500;
   color: var(--window-fg-color);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .action-kind {
@@ -86,5 +83,6 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
+  background: var(--tone);
   flex-shrink: 0;
 }

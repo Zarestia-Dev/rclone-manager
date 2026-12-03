@@ -23,7 +23,7 @@ import { ValidatorRegistryService } from 'src/app/services/ui/validation/validat
 import { IconService } from 'src/app/services/ui/icon.service';
 
 import { RemotePresetsService, PresetValues } from 'src/app/services/remote/remote-presets';
-import { CopyToClipboardDirective } from '../../../../shared/directives/copy-to-clipboard.directive';
+import { OauthHelperComponent } from '../../../../shared/components/oauth-helper/oauth-helper.component';
 import { EscapeCloseDirective } from '../../../../shared/directives/escape-close.directive';
 import {
   RemoteType,
@@ -75,7 +75,7 @@ import { ConfigFormSkeletonComponent } from 'src/app/shared/remote-config/config
     RemoteConfigStepComponent,
     OperationConfigComponent,
     TranslatePipe,
-    CopyToClipboardDirective,
+    OauthHelperComponent,
     AlertBannerComponent,
   ],
   providers: [RemoteCreationOrchestrator],

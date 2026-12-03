@@ -23,11 +23,10 @@ services:
 
     ports:
       - '8080:8080'
-      # Do NOT publish 53682 for OAuth: rclone's OAuth callback server listens on
-      # the container's 127.0.0.1 only, so a port mapping cannot reach it.
-      # For cloud remotes (Google Drive, OneDrive, Dropbox, etc.) either use
-      # 'network_mode: host' (see below), or answer 'No' to the browser question
-      # and paste a token made by 'rclone authorize' on another machine.
+      # 53682 is not needed for signing in to Google Drive, OneDrive, Dropbox, etc.:
+      # the app shows the provider's sign-in page, and you paste back the address the
+      # browser lands on (http://localhost:53682/?code=...). Publishing 53682 would not
+      # help anyway: rclone's sign-in server listens on the container's 127.0.0.1 only.
 
     volumes:
       - rclone-data:/data # App data, and the rclone you update from the app
@@ -67,7 +66,7 @@ services:
     #   - ./certs:/app/certs:ro
 
     # --- Optional: Host networking ---
-    # Uncomment to fix OAuth browser authentication (Google Drive, OneDrive, etc.)
+    # Lets a browser on the host finish a sign-in by itself, without pasting the address.
     # When enabled, remove the 'ports' section above — it's not needed — and set
     # RCLONE_MANAGER_PORT if 8080 is already used on the host.
     # The browser must reach the host's 127.0.0.1:53682. On a remote server, forward it:

@@ -39,7 +39,6 @@
     "viewDetails": "Ver detalles",
     "moreActions": "Más acciones",
     "duplicate": "Duplicar",
-    "clearAll": "Borrar todo",
     "acknowledge": "Confirmar",
     "actions": "Acciones",
     "savedSuccessfully": "Guardado con éxito",
@@ -336,7 +335,6 @@
     "editAction": "Editar acción",
     "testAction": "Probar acción",
     "testActionSuccess": "Prueba de acción de alerta completada con éxito.",
-    "testActionFailed": "La prueba de acción de alerta falló: {{error}}",
     "testActionError": "Se produjo un error al probar la acción de alerta: {{error}}",
     "severityLevels": {
       "info": "Información",
@@ -362,16 +360,11 @@
       "severityMin": "Severidad mínima",
       "cooldown": "Tiempo de espera (segundos)",
       "eventFilter": "Filtro de tipo de evento",
-      "eventFilterHint": "Deje vacío para coincidir con todos los tipos de eventos.",
       "stageFilter": "Filtro de etapa",
       "stageFilterHint": "Deje vacío para coincidir con todas las etapas. Un aviso es algo ante lo que quizá quiera actuar, como una actualización disponible.",
       "remoteFilter": "Filtro de remoto",
-      "remoteFilterHint": "Deje vacío para coincidir con todos los remotos.",
-      "originFilterHint": "Dejar vacío para que coincida con cualquier fuente de origen.",
       "backendFilter": "Filtro de Backend",
-      "backendFilterHint": "Monitorear eventos solo en backends específicos.",
       "profileFilter": "Filtro de Perfil",
-      "profileFilterHint": "Monitorear eventos solo para perfiles específicos.",
       "autoAcknowledge": "Reconocimiento automático",
       "autoAcknowledgeHint": "Marcar alertas como reconocidas automáticamente. Ideal para alertas que ya activan notificaciones del sistema.",
       "actions": "Acciones a activar",
@@ -380,8 +373,7 @@
       "filtersEmptyHint": "Dejar vacío para que coincida con todos los eventos.",
       "scopeFilters": "Filtros de Ámbito",
       "allEvents": "Todos los eventos",
-      "workflowFilter": "Filtro de flujos de trabajo",
-      "workflowFilterHint": "Filtra alertas por flujos de trabajo específicos."
+      "workflowFilter": "Filtro de flujos de trabajo"
     },
     "events": {
       "job": "Tareas y Operaciones de Archivos",
@@ -404,7 +396,6 @@
       "basicInfo": "Información Básica",
       "configuration": "Configuración",
       "noActionsCreated": "Aún no se han creado acciones de alerta.",
-      "noHeaders": "No hay cabeceras personalizadas configuradas.",
       "kind": "Tipo de Acción",
       "os_toast": "Notificación de SO",
       "webhook": "Webhook (HTTP/S)",
@@ -460,18 +451,6 @@
       "presets": "Preajustes",
       "discord": "Discord",
       "slack": "Slack",
-      "headerKey": "Nombre de Cabecera",
-      "headerValue": "Valor",
-      "channelKind": "Tipo de canal",
-      "whatsappProvider": "Proveedor de WhatsApp",
-      "telegramMode": "Modo de Telegram",
-      "apikey": "Clave API",
-      "password": "Contraseña",
-      "username": "Nombre de usuario",
-      "subject": "Asunto",
-      "mqttHost": "Host MQTT",
-      "mqttPort": "Puerto MQTT",
-      "mqttTopic": "Tema MQTT",
       "addHeader": "Añadir encabezado"
     },
     "noRulesHint": "Aún no hay reglas de alerta configuradas. Cree una regla para recibir notificaciones.",
@@ -2649,9 +2628,16 @@
       }
     },
     "oauth": {
-      "manualOpenPrompt": "Si el navegador no se abrió automáticamente, use este enlace de autenticación:",
       "openLink": "Abrir enlace",
-      "copyLink": "Copiar enlace"
+      "copyLink": "Copiar enlace",
+      "pasteHint": "El proveedor envía entonces ese navegador a una dirección que no se puede cargar. Copie la dirección completa de esa página y péguela aquí.",
+      "pastePlaceholder": "Pegue la dirección a la que llega",
+      "finish": "Finalizar inicio de sesión",
+      "pasteTitle": "¿Inicia sesión en otro dispositivo?",
+      "sent": "Enviado a rclone…",
+      "title": "Iniciar sesión",
+      "prompt": "Apruebe el acceso a «{{name}}» en la página de inicio de sesión. Si el navegador no la abrió, use los botones de abajo.",
+      "otherMachine": "rclone en el otro equipo no proporcionó la página de inicio de sesión. Inicie sesión en ese equipo, donde puede que se haya abierto un navegador."
     },
     "remoteConfig": {
       "aria": {
@@ -4207,7 +4193,10 @@
       "quotaExceeded": "Límite de tasa de API o cuota de almacenamiento excedida. Inténtelo más tarde.",
       "networkError": "No se puede conectar con el servidor remoto. Verifique su red y dirección remota.",
       "notFound": "El directorio o archivo de destino no se encontró en el servidor remoto.",
-      "notInConfig": "El remoto «{{remote}}» no está en la configuración de Rclone. Se eliminó o se renombró fuera de la aplicación, o se está usando otro archivo de configuración."
+      "notInConfig": "El remoto «{{remote}}» no está en la configuración de Rclone. Se eliminó o se renombró fuera de la aplicación, o se está usando otro archivo de configuración.",
+      "oauthCallbackInvalid": "El texto pegado no contiene ningún código de inicio de sesión. Copie la dirección completa de la página que no se pudo cargar.",
+      "oauthNotWaiting": "Ningún inicio de sesión espera este resultado. Si ya terminó, inicie sesión de nuevo.",
+      "oauthCallbackOtherAttempt": "Esta dirección pertenece a otro intento de inicio de sesión. Cópiela de la última página que no se pudo cargar."
     },
     "updater": {
       "noPending": "No hay actualizaciones pendientes",

@@ -5,13 +5,14 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use crate::rclone::backend::{
-    BackendManager, RcloneTransport, routing_transport::RoutingTransport,
+    BackendError, BackendManager, RcloneTransport, routing_transport::RoutingTransport,
 };
 use crate::rclone::commands::common::redact_value;
 use crate::rclone::commands::job::stop_job_on_backend;
 use crate::rclone::commands::mount::unmount_remote_on_backend;
 use crate::rclone::commands::serve::stop_serve_on_backend;
 use crate::rclone::endpoints::config;
+use crate::rclone::endpoints::operations;
 use crate::services::automation::commands::sync_flow_automations;
 use crate::services::flow::quick_run::commands::delete_quick_runs_for_remote;
 use crate::services::settings::AppSettingsManager;
@@ -34,9 +35,40 @@ impl Drop for OAuthPollerGuard {
     }
 }
 
+/// The provider's sign-in page that rclone's sign-in server (`http://127.0.0.1:53682/auth?state=…`)
+/// sends the browser on to. It opens in any browser, while the server's address only works on
+/// the machine rclone runs on.
+///
+/// rclone fetches the server's address itself, bound to the loopback address (`BindAddr`), so the
+/// redirect to the provider cannot leave the machine and the failure names the provider's address.
+/// That works for a local and a remote rclone alike. `None` when rclone answers otherwise, for
+/// example when the provider or a proxy is on that loopback address. The option goes in `_config`:
+/// rclone 1.76 cannot read an IP address given as the flat `bind_addr` parameter.
+async fn provider_auth_url(transport: &dyn RcloneTransport, local_url: &str) -> Option<String> {
+    let body = json!({
+        "fs": ":memory:",
+        "remote": "oauth-probe",
+        "url": local_url,
+        "_config": { "BindAddr": "127.0.0.1" },
+    });
+    match transport.rpc(operations::COPYURL, Some(&body)).await {
+        Err(BackendError::Rpc { message, .. }) => redirect_target(&message, local_url),
+        _ => None,
+    }
+}
+
+/// The address in a Go HTTP client error (`Get "<address>": <cause>`) when it is the provider's
+/// page: an http(s) address other than the one rclone was asked for.
+fn redirect_target(message: &str, local_url: &str) -> Option<String> {
+    let rest = message.split_once("Get \"")?.1;
+    let target = &rest[..rest.find('"')?];
+    let parsed = url::Url::parse(target).ok()?;
+    (target != local_url && matches!(parsed.scheme(), "http" | "https")).then(|| target.to_owned())
+}
+
 /// Spawn a background poller that watches `config/oauthstatus` and emits
 /// `RCLONE_OAUTH_URL` to the frontend when the OAuth server produces an
-/// auth URL.
+/// auth URL: the provider's page when rclone can name it, its own server's address otherwise.
 fn spawn_oauth_status_poller(
     app: AppHandle,
     transport: std::sync::Arc<dyn RcloneTransport>,
@@ -84,6 +116,9 @@ fn spawn_oauth_status_poller(
             if let Some(url) = auth_url {
                 if !url_emitted {
                     info!("OAuth auth URL available, emitting to frontend");
+                    let url = provider_auth_url(transport.as_ref(), &url)
+                        .await
+                        .unwrap_or(url);
                     crate::services::bridge::emit(RCLONE_OAUTH_URL, json!({ "url": url }));
                     url_emitted = true;
                 }
@@ -381,6 +416,47 @@ mod tests {
             "backendErrors.remote.oauthPortInUse"
         );
         assert_eq!(config_error("no region set".into()), "no region set");
+    }
+
+    #[test]
+    fn provider_page_is_read_from_the_failed_redirect() {
+        let local = "http://127.0.0.1:53682/auth?state=abc";
+        let provider = "https://www.dropbox.com/oauth2/authorize?client_id=x&state=abc";
+        assert_eq!(
+            redirect_target(
+                &format!(r#"Get "{provider}": dial tcp 162.125.1.18:443: connect: network is unreachable"#),
+                local
+            )
+            .as_deref(),
+            Some(provider)
+        );
+        // rclone 1.76 on Windows, as the HTTP transport hands it on.
+        let google =
+            "https://accounts.google.com/o/oauth2/auth?access_type=offline&client_id=x&state=abc";
+        assert_eq!(
+            redirect_target(
+                &format!(r#"Get "{google}": dial tcp 127.0.0.1:0->142.251.127.84:443: connectex: A socket operation was attempted to an unreachable network."#),
+                local
+            )
+            .as_deref(),
+            Some(google)
+        );
+        // The sign-in server itself could not be reached: no provider page.
+        assert_eq!(
+            redirect_target(
+                &format!(r#"Get "{local}": dial tcp: connection refused"#),
+                local
+            ),
+            None
+        );
+        assert_eq!(
+            redirect_target("CopyURL failed: 403 Forbidden", local),
+            None
+        );
+        assert_eq!(
+            redirect_target(r#"Get "javascript:alert(1)": x"#, local),
+            None
+        );
     }
 
     #[tokio::test]

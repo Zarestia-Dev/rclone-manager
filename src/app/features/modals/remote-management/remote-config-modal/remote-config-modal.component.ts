@@ -40,7 +40,7 @@ import {
   EditTarget,
   TemplateCategory,
 } from '@app/types';
-import { CopyToClipboardDirective } from '../../../../shared/directives/copy-to-clipboard.directive';
+import { OauthHelperComponent } from '../../../../shared/components/oauth-helper/oauth-helper.component';
 import { ProfileSwitcherComponent } from './profile-switcher/profile-switcher.component';
 import { ConfigModalSidebarComponent } from './config-modal-sidebar/config-modal-sidebar.component';
 import { ConfigModalFooterComponent } from './config-modal-footer/config-modal-footer.component';
@@ -73,7 +73,7 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
     AlertBannerComponent,
     InteractiveConfigStepComponent,
     SearchContainerComponent,
-    CopyToClipboardDirective,
+    OauthHelperComponent,
     ProfileSwitcherComponent,
     ConfigModalSidebarComponent,
     ConfigModalFooterComponent,

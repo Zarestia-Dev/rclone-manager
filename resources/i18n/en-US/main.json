@@ -39,7 +39,6 @@
     "viewDetails": "View Details",
     "moreActions": "More Actions",
     "duplicate": "Duplicate",
-    "clearAll": "Clear All",
     "acknowledge": "Acknowledge",
     "actions": "Actions",
     "savedSuccessfully": "Saved successfully",
@@ -336,7 +335,6 @@
     "editAction": "Edit Action",
     "testAction": "Test Action",
     "testActionSuccess": "Alert action test completed successfully.",
-    "testActionFailed": "Alert action test failed: {{error}}",
     "testActionError": "An error occurred while testing the alert action: {{error}}",
     "severityLevels": {
       "info": "Info",
@@ -362,18 +360,12 @@
       "severityMin": "Minimum Severity",
       "cooldown": "Cooldown (Seconds)",
       "eventFilter": "Event Type Filter",
-      "eventFilterHint": "Leave empty to match all event types.",
       "stageFilter": "Stage Filter",
       "stageFilterHint": "Leave empty to match every stage. A notice is something you may want to act on, such as an available update.",
       "remoteFilter": "Remote Filter",
-      "remoteFilterHint": "Leave empty to match all remotes.",
-      "originFilterHint": "Leave empty to match any origin source.",
       "backendFilter": "Backend Filter",
-      "backendFilterHint": "Monitor events only on specific backends.",
       "profileFilter": "Profile Filter",
-      "profileFilterHint": "Monitor events only for specific profiles.",
       "workflowFilter": "Workflow Filter",
-      "workflowFilterHint": "Filter alerts by specific workflows.",
       "autoAcknowledge": "Auto Acknowledge",
       "autoAcknowledgeHint": "Automatically mark alerts as acknowledged. Ideal for alerts that already trigger system notifications.",
       "actions": "Actions to Trigger",
@@ -403,11 +395,7 @@
     "action": {
       "basicInfo": "Basic Information",
       "configuration": "Configuration",
-      "channelKind": "Channel Type",
-      "whatsappProvider": "WhatsApp Provider",
-      "telegramMode": "Telegram Mode",
       "noActionsCreated": "No alert actions have been created yet.",
-      "noHeaders": "No custom headers configured.",
       "kind": "Action Type",
       "os_toast": "OS Notification",
       "webhook": "Webhook (HTTP/S)",
@@ -463,15 +451,6 @@
       "presets": "Presets",
       "discord": "Discord",
       "slack": "Slack",
-      "headerKey": "Header Name",
-      "headerValue": "Value",
-      "apikey": "API Key",
-      "password": "Password",
-      "username": "Username",
-      "subject": "Subject",
-      "mqttHost": "MQTT Host",
-      "mqttPort": "MQTT Port",
-      "mqttTopic": "MQTT Topic",
       "addHeader": "Add Header"
     },
     "noRulesHint": "No alert rules configured yet. Create a rule to receive notifications.",
@@ -2690,9 +2669,16 @@
       }
     },
     "oauth": {
-      "manualOpenPrompt": "If the browser did not open automatically, use this authentication link:",
       "openLink": "Open Link",
-      "copyLink": "Copy Link"
+      "copyLink": "Copy Link",
+      "pasteHint": "The provider then sends that browser to an address that cannot load. Copy that page's whole address and paste it here.",
+      "pastePlaceholder": "Paste the address it lands on",
+      "finish": "Finish sign-in",
+      "pasteTitle": "Signing in on another device?",
+      "sent": "Sent to rclone…",
+      "title": "Sign in",
+      "prompt": "Approve access to “{{name}}” on the sign-in page. If your browser did not open it, use the buttons below.",
+      "otherMachine": "rclone on the other machine did not give the sign-in page. Sign in on that machine, where a browser may have opened."
     },
     "remoteConfig": {
       "aria": {
@@ -4247,7 +4233,10 @@
       "quotaExceeded": "Remote storage API rate limit or storage quota exceeded. Please try again later.",
       "networkError": "Unable to reach the remote server. Please check your network connection and remote address.",
       "notFound": "Target directory or file was not found on the remote.",
-      "notInConfig": "The remote “{{remote}}” is not in the rclone config. It was deleted or renamed outside the app, or a different config file is in use."
+      "notInConfig": "The remote “{{remote}}” is not in the rclone config. It was deleted or renamed outside the app, or a different config file is in use.",
+      "oauthCallbackInvalid": "The pasted text has no sign-in code. Copy the whole address of the page that could not load.",
+      "oauthNotWaiting": "No sign-in is waiting for this result. If it ended, start the sign-in again.",
+      "oauthCallbackOtherAttempt": "This address belongs to another sign-in attempt. Copy it from the latest page that could not load."
     },
     "updater": {
       "noPending": "There is no pending update",

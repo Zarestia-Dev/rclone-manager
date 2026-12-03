@@ -319,6 +319,11 @@ export class RemoteManagementService extends TauriBaseService {
     return this.invokeCommand('cancel_oauth');
   }
 
+  /** Hands rclone the address a provider sent the browser to once the person approved access. */
+  async submitOAuthCallback(address: string): Promise<void> {
+    return this.invokeCommand('submit_oauth_callback', { address });
+  }
+
   async getLocalDrives(): Promise<LocalDrive[]> {
     return abortableRequest(this.scope.signal, () =>
       this.invokeCommand<LocalDrive[]>('get_local_drives')

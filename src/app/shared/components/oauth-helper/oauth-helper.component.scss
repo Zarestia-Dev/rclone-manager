@@ -1,0 +1,87 @@
+// Covers the modal it sits in (the shared modal host is positioned), like .loading-overlay.
+:host {
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-md);
+  background: color-mix(in srgb, var(--window-bg-color) 70%, transparent);
+}
+
+.oauth-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  width: 100%;
+  max-width: 420px;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: var(--space-lg);
+  border-radius: var(--radius-md);
+  background: var(--card-bg-color);
+  box-shadow: var(--shadow-popover);
+
+  h3 {
+    margin: 0;
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+    outline: none;
+  }
+
+  p {
+    margin: 0;
+    font-size: var(--font-size-sm);
+  }
+
+  mat-form-field {
+    width: 100%;
+  }
+}
+
+.oauth-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.oauth-footer {
+  justify-content: flex-end;
+  margin-top: var(--space-xs);
+}
+
+// A quiet disclosure row: the panel is a fallback, not a second task.
+.oauth-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  width: 100%;
+  margin-top: var(--space-xs);
+  padding: var(--space-sm) 0 0;
+  border: none;
+  border-top: 1px solid var(--border-color);
+  background: none;
+  color: var(--dim-color);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-align: start;
+  cursor: pointer;
+  transition: var(--transition-fast);
+
+  &:hover,
+  &:focus-visible {
+    color: var(--window-fg-color);
+  }
+}
+
+.oauth-paste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+
+  .oauth-hint {
+    color: var(--dim-color);
+  }
+}

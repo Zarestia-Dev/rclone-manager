@@ -39,7 +39,6 @@
     "viewDetails": "查看详情",
     "moreActions": "更多操作",
     "duplicate": "复制",
-    "clearAll": "清除全部",
     "acknowledge": "确认",
     "actions": "操作",
     "savedSuccessfully": "保存成功",
@@ -329,7 +328,6 @@
     "editAction": "编辑操作",
     "testAction": "测试操作",
     "testActionSuccess": "警报操作测试成功完成。",
-    "testActionFailed": "警报操作测试失败：{{error}}",
     "testActionError": "测试警报操作时出错：{{error}}",
     "severityLevels": {
       "info": "信息",
@@ -355,16 +353,11 @@
       "severityMin": "最低严重程度",
       "cooldown": "冷却时间（秒）",
       "eventFilter": "事件类型过滤",
-      "eventFilterHint": "留空以匹配所有事件类型。",
       "stageFilter": "阶段过滤",
       "stageFilterHint": "留空以匹配所有阶段。提示是您可能需要处理的事项，例如有可用的更新。",
       "remoteFilter": "远程过滤",
-      "remoteFilterHint": "留空以匹配所有远程。",
-      "originFilterHint": "留空以匹配任何来源。",
       "backendFilter": "后端过滤",
-      "backendFilterHint": "仅监控特定后端上的事件。",
       "profileFilter": "配置过滤",
-      "profileFilterHint": "仅监控特定配置文件的事件。",
       "autoAcknowledge": "自动确认",
       "autoAcknowledgeHint": "自动将警报标记为已确认。适用于已触发系统通知的警报。",
       "actions": "触发操作",
@@ -373,8 +366,7 @@
       "filtersEmptyHint": "留空以匹配所有事件。",
       "scopeFilters": "范围过滤器",
       "allEvents": "所有事件",
-      "workflowFilter": "工作流过滤器",
-      "workflowFilterHint": "按特定工作流筛选告警。"
+      "workflowFilter": "工作流过滤器"
     },
     "events": {
       "job": "任务与文件操作",
@@ -397,7 +389,6 @@
       "basicInfo": "基本信息",
       "configuration": "配置",
       "noActionsCreated": "尚未创建任何警报操作。",
-      "noHeaders": "未配置自定义请求头。",
       "kind": "操作类型",
       "os_toast": "系统通知",
       "webhook": "Webhook (HTTP/S)",
@@ -453,18 +444,6 @@
       "presets": "预设",
       "discord": "Discord",
       "slack": "Slack",
-      "headerKey": "请求头名称",
-      "headerValue": "值",
-      "channelKind": "渠道类型",
-      "whatsappProvider": "WhatsApp 服务商",
-      "telegramMode": "Telegram 模式",
-      "apikey": "API 密钥",
-      "password": "密码",
-      "username": "用户名",
-      "subject": "主题",
-      "mqttHost": "MQTT 主机",
-      "mqttPort": "MQTT 端口",
-      "mqttTopic": "MQTT 主题",
       "addHeader": "添加请求头"
     },
     "noRulesHint": "尚未配置警报规则。创建规则以接收通知。",
@@ -2623,9 +2602,16 @@
       }
     },
     "oauth": {
-      "manualOpenPrompt": "如果浏览器没有自动打开，请使用此认证链接：",
       "openLink": "打开链接",
-      "copyLink": "复制链接"
+      "copyLink": "复制链接",
+      "pasteHint": "提供商随后会将该浏览器跳转到一个无法加载的地址。请复制该页面的完整地址并粘贴到此处。",
+      "pastePlaceholder": "粘贴跳转到的地址",
+      "finish": "完成登录",
+      "pasteTitle": "在其他设备上登录？",
+      "sent": "已发送给 rclone…",
+      "title": "登录",
+      "prompt": "请在登录页面批准对“{{name}}”的访问。如果浏览器没有打开该页面，请使用下方的按钮。",
+      "otherMachine": "另一台计算机上的 rclone 未提供登录页面。请在那台计算机上登录，浏览器可能已在那里打开。"
     },
     "remoteConfig": {
       "aria": {
@@ -4132,7 +4118,10 @@
       "quotaExceeded": "远程存储 API 速率限制或配额已超限。请稍后重试。",
       "networkError": "无法连接到远程服务器。请检查网络连接及远程地址。",
       "notFound": "在远程上未找到目标目录或文件。",
-      "notInConfig": "远程“{{remote}}”不在 Rclone 配置中。它已在应用之外被删除或重命名，或者正在使用另一个配置文件。"
+      "notInConfig": "远程“{{remote}}”不在 Rclone 配置中。它已在应用之外被删除或重命名，或者正在使用另一个配置文件。",
+      "oauthCallbackInvalid": "粘贴的内容中没有登录代码。请复制无法加载的页面的完整地址。",
+      "oauthNotWaiting": "没有正在等待此结果的登录。如果登录已结束，请重新登录。",
+      "oauthCallbackOtherAttempt": "此地址属于另一次登录尝试。请从最近一次无法加载的页面复制。"
     },
     "updater": {
       "noPending": "暂无待处理更新",

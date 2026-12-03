@@ -1,0 +1,77 @@
+<section
+  class="oauth-card"
+  data-tone="accent"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="oauth-title"
+  cdkTrapFocus
+  [cdkTrapFocusAutoCapture]="true"
+>
+  <h3 id="oauth-title" tabindex="-1" cdkFocusInitial>{{ 'modals.oauth.title' | translate }}</h3>
+  @if (reachable()) {
+    <p>{{ 'modals.oauth.prompt' | translate: { name: remoteName() } }}</p>
+    <div class="oauth-row">
+      <a
+        matButton="filled"
+        [href]="url()"
+        target="_blank"
+        rel="noopener noreferrer"
+        [attr.title]="url()"
+      >
+        {{ 'modals.oauth.openLink' | translate }}
+        <mat-icon iconPositionEnd svgIcon="open-link"></mat-icon>
+      </a>
+      <button matButton="tonal" [appCopyToClipboard]="url()">
+        <mat-icon svgIcon="copy"></mat-icon>
+        {{ 'modals.oauth.copyLink' | translate }}
+      </button>
+    </div>
+
+    <button
+      type="button"
+      class="oauth-toggle"
+      [attr.aria-expanded]="expanded()"
+      aria-controls="oauth-paste"
+      (click)="expanded.set(!expanded())"
+    >
+      {{ 'modals.oauth.pasteTitle' | translate }}
+      <mat-icon [svgIcon]="expanded() ? 'chevron-up' : 'chevron-down'"></mat-icon>
+    </button>
+    @if (expanded()) {
+      <div id="oauth-paste" class="oauth-paste">
+        <p class="oauth-hint">{{ 'modals.oauth.pasteHint' | translate }}</p>
+        <mat-form-field subscriptSizing="dynamic">
+          <input
+            matInput
+            #addressInput
+            [value]="address()"
+            (input)="address.set(addressInput.value)"
+            (keydown.enter)="finish()"
+            [placeholder]="'modals.oauth.pastePlaceholder' | translate"
+            [attr.aria-label]="'modals.oauth.pastePlaceholder' | translate"
+            [disabled]="sent()"
+            spellcheck="false"
+            autocomplete="off"
+          />
+        </mat-form-field>
+      </div>
+    }
+  } @else {
+    <p>{{ 'modals.oauth.otherMachine' | translate }}</p>
+  }
+
+  <div class="oauth-row oauth-footer">
+    <button matButton="text" class="oauth-cancel" (click)="cancelAuth.emit()">
+      {{ 'common.cancel' | translate }}
+    </button>
+    @if (reachable() && expanded()) {
+      <button
+        matButton="filled"
+        [disabled]="!address().trim() || submitting() || sent()"
+        (click)="finish()"
+      >
+        {{ (sent() ? 'modals.oauth.sent' : 'modals.oauth.finish') | translate }}
+      </button>
+    }
+  </div>
+</section>

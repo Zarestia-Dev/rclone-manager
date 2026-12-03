@@ -7,6 +7,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { AlertService } from 'src/app/services/alerts/alert.service';
 import { EscapeCloseDirective } from 'src/app/shared/directives/escape-close.directive';
+import { PillDirective } from 'src/app/shared/directives/pill.directive';
 import { AlertHistoryComponent } from './history/alert-history.component';
 import { AlertRulesComponent } from './rules/alert-rules.component';
 import { AlertActionsComponent } from './actions/alert-actions.component';
@@ -19,6 +20,7 @@ import { AlertActionsComponent } from './actions/alert-actions.component';
     MatButtonModule,
     MatIconModule,
     TranslatePipe,
+    PillDirective,
     AlertHistoryComponent,
     AlertRulesComponent,
     AlertActionsComponent,
@@ -41,7 +43,9 @@ import { AlertActionsComponent } from './actions/alert-actions.component';
           <mat-icon svgIcon="bell" class="tab-icon"></mat-icon>
           <span>{{ 'alerts.history' | translate }}</span>
           @if (alerts.unacknowledged() > 0) {
-            <span class="tab-badge">{{ alerts.unacknowledged() }}</span>
+            <span appPill="solid" size="xs" tone="warn" class="tab-pill">{{
+              alerts.unacknowledged()
+            }}</span>
           }
         </ng-template>
         <div class="tab-content">
@@ -55,7 +59,7 @@ import { AlertActionsComponent } from './actions/alert-actions.component';
           <mat-icon svgIcon="filter" class="tab-icon"></mat-icon>
           <span>{{ 'alerts.rules' | translate }}</span>
           @if (alerts.rules().length > 0) {
-            <span class="tab-count">{{ alerts.rules().length }}</span>
+            <span appPill size="xs" tone="dim" class="tab-pill">{{ alerts.rules().length }}</span>
           }
         </ng-template>
         <div class="tab-content">
@@ -69,7 +73,7 @@ import { AlertActionsComponent } from './actions/alert-actions.component';
           <mat-icon svgIcon="bolt" class="tab-icon"></mat-icon>
           <span>{{ 'alerts.actions' | translate }}</span>
           @if (alerts.actions().length > 0) {
-            <span class="tab-count">{{ alerts.actions().length }}</span>
+            <span appPill size="xs" tone="dim" class="tab-pill">{{ alerts.actions().length }}</span>
           }
         </ng-template>
         <div class="tab-content">
@@ -92,29 +96,8 @@ import { AlertActionsComponent } from './actions/alert-actions.component';
       opacity: 0.7;
     }
 
-    .tab-badge,
-    .tab-count {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
+    .tab-pill {
       margin-left: var(--space-xs);
-      min-width: 18px;
-      height: 18px;
-      padding: 0 5px;
-      border-radius: 9px;
-      font-size: 11px;
-      font-weight: 700;
-      line-height: 1;
-    }
-
-    .tab-badge {
-      background: var(--warn-color);
-      color: var(--accent-fg-color);
-    }
-
-    .tab-count {
-      background: var(--bg-elevated-4);
-      color: var(--dim-color);
     }
   `,
   styleUrl: '../../../styles/_shared-modal.scss',

@@ -1,18 +1,19 @@
-import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
 import { MatTableModule } from '@angular/material/table';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { AlertService } from 'src/app/services/alerts/alert.service';
+import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
 import { AlertAction } from '@app/types';
 import { SearchContainerComponent } from 'src/app/shared/components/search-container/search-container.component';
 import { MatDialog } from '@angular/material/dialog';
 import { AlertActionEditorComponent } from './alert-action-editor/alert-action-editor.component';
-
 import { PillDirective } from '../../../../shared/directives/pill.directive';
+
 @Component({
   selector: 'app-alert-actions',
   imports: [
@@ -25,7 +26,7 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
     PillDirective,
   ],
   template: `
-    <div class="actions-container">
+    <div class="list-container">
       <!-- Toolbar -->
       <div class="toolbar">
         <button
@@ -36,7 +37,7 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
           <mat-icon svgIcon="search"></mat-icon>
         </button>
 
-        <button matButton="filled" (click)="createAction()">
+        <button matButton="filled" (click)="openEditor()">
           <mat-icon svgIcon="plus"></mat-icon>
           {{ 'alerts.createAction' | translate }}
         </button>
@@ -44,8 +45,8 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
 
       <app-search-container
         [visible]="searchVisible()"
-        [searchText]="alerts.actionsSearchTerm()"
-        (searchTextChange)="onSearchChange($event)"
+        [searchText]="searchTerm()"
+        (searchTextChange)="searchTerm.set($event)"
       ></app-search-container>
 
       <div class="table-wrap" [class.loading]="alerts.isLoading()">
@@ -63,11 +64,15 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
             <span>{{ 'alerts.noActions' | translate }}</span>
             <p>{{ 'alerts.noActionsHint' | translate }}</p>
           </div>
+        } @else if (visibleActions().length === 0 && alerts.actions().length > 0) {
+          <div class="empty-state">
+            <span>{{ 'shared.search.title' | translate }}</span>
+          </div>
         }
 
         <!-- Table -->
-        @if (alerts.actions().length > 0) {
-          <table mat-table [dataSource]="alerts.actions()">
+        @if (visibleActions().length > 0) {
+          <table mat-table [dataSource]="visibleActions()">
             <!-- Kind -->
             <ng-container matColumnDef="kind">
               <th mat-header-cell *matHeaderCellDef>
@@ -100,7 +105,7 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
               <td mat-cell *matCellDef="let action">
                 <mat-slide-toggle
                   [checked]="action.enabled"
-                  (change)="toggleAction(action)"
+                  (change)="toggleAction(action, $event)"
                   [attr.title]="
                     (action.enabled ? 'automation.status.enabled' : 'automation.status.disabled')
                       | translate
@@ -131,7 +136,7 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
                   <!-- Edit -->
                   <button
                     matIconButton
-                    (click)="editAction(action)"
+                    (click)="openEditor(action.id)"
                     [attr.title]="'common.edit' | translate"
                   >
                     <mat-icon svgIcon="pen"></mat-icon>
@@ -160,81 +165,14 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
       </div>
     </div>
   `,
+  styleUrl: '../../../../styles/_alert-list.scss',
   styles: `
-    :host {
-      display: block;
-      height: 100%;
+    table {
+      min-width: 640px;
     }
 
-    .actions-container {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-    }
-
-    .toolbar {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: var(--space-xs);
-      padding: var(--space-md);
-      flex-shrink: 0;
-    }
-
-    .table-wrap {
-      flex: 1;
-      overflow: auto;
-      position: relative;
-      border-top: 1px solid var(--border-color);
-      transition: opacity 0.2s ease;
-
-      &.loading {
-        opacity: 0.5;
-        pointer-events: none;
-      }
-
-      table {
-        width: 100%;
-        min-width: 640px;
-      }
-    }
-
-    .mat-mdc-header-row {
-      height: 44px;
-    }
-
-    /* ── Sticky Header ───────────────────────────────── */
-    .mat-mdc-header-cell {
-      background: var(--window-bg-color) !important;
-      position: sticky;
-      top: 0;
-      z-index: 2;
-      border-bottom: 2px solid var(--border-color) !important;
-      border-right: 1px solid var(--border-color);
-      font-weight: 700;
-      font-size: var(--font-size-xs);
-      letter-spacing: 0.05em;
-      color: var(--dim-color);
-      white-space: nowrap;
-      padding: 0 var(--space-sm) !important;
-    }
-
-    .mat-mdc-cell {
-      padding: var(--space-sm) !important;
-      border-bottom: 1px solid var(--border-color) !important;
-      border-right: 1px solid var(--border-color);
-      vertical-align: middle;
-    }
-
-    .mat-mdc-row {
-      transition: background 0.1s ease;
-
-      &:hover {
-        background: var(--hover-bg-color);
-      }
-      &.row-disabled {
-        opacity: 0.5;
-      }
+    .mat-mdc-row.row-disabled {
+      opacity: 0.5;
     }
 
     .mat-column-kind {
@@ -255,13 +193,6 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
       font-size: var(--font-size-md);
       color: var(--window-fg-color);
     }
-
-    .row-actions {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: var(--space-xxs);
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -269,42 +200,36 @@ export class AlertActionsComponent {
   public readonly alerts = inject(AlertService);
   private readonly dialog = inject(MatDialog);
   private readonly notificationService = inject(NotificationService);
+  private readonly backendTranslation = inject(BackendTranslationService);
   private readonly translate = inject(TranslateService);
 
   readonly searchVisible = signal(false);
+  readonly searchTerm = signal('');
   readonly displayedColumns = ['kind', 'name', 'status', 'actions'];
 
-  onSearchChange(term: string): void {
-    this.alerts.actionsSearchTerm.set(term);
-  }
+  readonly visibleActions = computed(() => {
+    const term = this.searchTerm().toLowerCase();
+    return term
+      ? this.alerts.actions().filter(a => a.name.toLowerCase().includes(term))
+      : this.alerts.actions();
+  });
 
-  createAction(): void {
+  openEditor(actionId?: string): void {
     this.dialog
       .open(AlertActionEditorComponent, {
         width: '600px',
         maxHeight: '80vh',
-        disableClose: false,
-        data: { actionId: undefined },
+        data: { actionId },
         panelClass: 'mobile-sheet-dialog',
       })
       .afterClosed()
-      .subscribe(async action => {
-        if (action) await this.alerts.saveAlertAction(action);
-      });
-  }
-
-  editAction(action: AlertAction): void {
-    this.dialog
-      .open(AlertActionEditorComponent, {
-        width: '600px',
-        maxHeight: '80vh',
-        disableClose: false,
-        data: { actionId: action.id },
-        panelClass: 'mobile-sheet-dialog',
-      })
-      .afterClosed()
-      .subscribe(async updated => {
-        if (updated) await this.alerts.saveAlertAction(updated);
+      .subscribe(async (action?: AlertAction) => {
+        if (!action) return;
+        try {
+          await this.alerts.saveAlertAction(action);
+        } catch (error) {
+          this.notificationService.showError(error);
+        }
       });
   }
 
@@ -315,33 +240,33 @@ export class AlertActionsComponent {
       'common.delete',
       'common.cancel'
     );
-    if (confirmed) {
+    if (!confirmed) return;
+    try {
       await this.alerts.deleteAlertAction(action.id);
+    } catch (error) {
+      this.notificationService.showError(error);
     }
   }
 
-  async toggleAction(action: AlertAction): Promise<void> {
-    await this.alerts.saveAlertAction({ ...action, enabled: !action.enabled });
+  async toggleAction(action: AlertAction, event: MatSlideToggleChange): Promise<void> {
+    try {
+      await this.alerts.saveAlertAction({ ...action, enabled: event.checked });
+    } catch (error) {
+      event.source.checked = action.enabled;
+      this.notificationService.showError(error);
+    }
   }
 
   async testAction(action: AlertAction): Promise<void> {
     try {
-      const success = await this.alerts.testAlertAction(action.id);
-      if (success) {
-        this.notificationService.showSuccess(this.translate.instant('alerts.testActionSuccess'));
-      } else {
-        this.notificationService.showError(
-          this.translate.instant('alerts.testActionFailed', {
-            error: this.translate.instant('common.error'),
-          })
-        );
-      }
-    } catch (err) {
-      const errorMsg = err instanceof Error ? err.message : String(err);
+      await this.alerts.testAlertAction(action.id);
+      this.notificationService.showSuccess(this.translate.instant('alerts.testActionSuccess'));
+    } catch (error) {
       this.notificationService.showError(
-        this.translate.instant('alerts.testActionError', { error: errorMsg })
+        this.translate.instant('alerts.testActionError', {
+          error: this.backendTranslation.translateBackendMessage(error),
+        })
       );
-      console.error('Test failed', err);
     }
   }
 }

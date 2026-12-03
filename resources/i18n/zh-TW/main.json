@@ -39,7 +39,6 @@
     "viewDetails": "檢視詳細資訊",
     "moreActions": "更多操作",
     "duplicate": "建立複本",
-    "clearAll": "全部清除",
     "acknowledge": "確認",
     "actions": "操作",
     "savedSuccessfully": "儲存成功",
@@ -329,7 +328,6 @@
     "editAction": "編輯操作",
     "testAction": "測試操作",
     "testActionSuccess": "警報操作測試成功完成。",
-    "testActionFailed": "警報操作測試失敗：{{error}}",
     "testActionError": "測試警報操作時出錯：{{error}}",
     "severityLevels": {
       "info": "資訊",
@@ -355,18 +353,12 @@
       "severityMin": "最低嚴重程度",
       "cooldown": "冷卻時間（秒）",
       "eventFilter": "事件型別過濾",
-      "eventFilterHint": "留空以匹配所有事件型別。",
       "stageFilter": "階段過濾",
       "stageFilterHint": "留空以匹配所有階段。提示是您可能需要處理的事項，例如有可用的更新。",
       "remoteFilter": "遠端過濾",
-      "remoteFilterHint": "留空以匹配所有遠端。",
-      "originFilterHint": "留空以匹配任何來源。",
       "backendFilter": "後端過濾",
-      "backendFilterHint": "僅監控特定後端上的事件。",
       "profileFilter": "設定過濾",
-      "profileFilterHint": "僅監控特定設定檔案的事件。",
       "workflowFilter": "工作流程篩選",
-      "workflowFilterHint": "依特定工作流程篩選警示。",
       "autoAcknowledge": "自動確認",
       "autoAcknowledgeHint": "自動將警報標記為已確認。適用於已觸發系統通知的警報。",
       "actions": "觸發操作",
@@ -396,11 +388,7 @@
     "action": {
       "basicInfo": "基本資訊",
       "configuration": "設定",
-      "channelKind": "頻道類型",
-      "whatsappProvider": "WhatsApp 服務商",
-      "telegramMode": "Telegram 模式",
       "noActionsCreated": "尚未建立任何警報操作。",
-      "noHeaders": "未設定自定義請求頭。",
       "kind": "操作型別",
       "os_toast": "系統通知",
       "webhook": "Webhook (HTTP/S)",
@@ -456,15 +444,6 @@
       "presets": "預設",
       "discord": "Discord",
       "slack": "Slack",
-      "headerKey": "請求頭名稱",
-      "headerValue": "值",
-      "apikey": "API 金鑰",
-      "password": "密碼",
-      "username": "使用者名稱",
-      "subject": "主旨",
-      "mqttHost": "MQTT 主機",
-      "mqttPort": "MQTT 連接埠",
-      "mqttTopic": "MQTT 主題",
       "addHeader": "新增標頭"
     },
     "noRulesHint": "尚未設定警報規則。建立規則以接收通知。",
@@ -2664,9 +2643,16 @@
       }
     },
     "oauth": {
-      "manualOpenPrompt": "如果瀏覽器沒有自動開啟，請使用此驗證連結：",
       "openLink": "開啟連結",
-      "copyLink": "複製連結"
+      "copyLink": "複製連結",
+      "pasteHint": "提供者隨後會將該瀏覽器導向一個無法載入的位址。請複製該頁面的完整位址並貼到這裡。",
+      "pastePlaceholder": "貼上導向的位址",
+      "finish": "完成登入",
+      "pasteTitle": "在其他裝置上登入？",
+      "sent": "已傳送給 rclone…",
+      "title": "登入",
+      "prompt": "請在登入頁面核准對「{{name}}」的存取。如果瀏覽器沒有開啟該頁面，請使用下方的按鈕。",
+      "otherMachine": "另一台電腦上的 rclone 未提供登入頁面。請在那台電腦上登入，瀏覽器可能已在那裡開啟。"
     },
     "remoteConfig": {
       "aria": {
@@ -4173,7 +4159,10 @@
       "quotaExceeded": "遠端連線 API 速率限制或配額已超限。請稍後重試。",
       "networkError": "無法連線到遠端伺服器。請檢查網路連線及遠端地址。",
       "notFound": "在遠端上未找到目標目錄或檔案。",
-      "notInConfig": "遠端「{{remote}}」不在 Rclone 設定中。它已在應用程式之外被刪除或重新命名，或正在使用另一個設定檔。"
+      "notInConfig": "遠端「{{remote}}」不在 Rclone 設定中。它已在應用程式之外被刪除或重新命名，或正在使用另一個設定檔。",
+      "oauthCallbackInvalid": "貼上的內容中沒有登入代碼。請複製無法載入的頁面的完整位址。",
+      "oauthNotWaiting": "沒有正在等待此結果的登入。若登入已結束，請重新登入。",
+      "oauthCallbackOtherAttempt": "此位址屬於另一次登入嘗試。請從最近一次無法載入的頁面複製。"
     },
     "updater": {
       "noPending": "暫無待處理更新",

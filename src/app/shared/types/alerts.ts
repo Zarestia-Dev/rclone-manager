@@ -1,14 +1,19 @@
 import type { Origin } from './origin';
+import type { PillTone } from './pill';
 
 export type AlertSeverity = 'critical' | 'high' | 'average' | 'warning' | 'info';
 
-export interface SeverityStyle {
-  /** The severity's colour, for fills and accent bars. */
-  color: string;
-  /** Text and icons in that colour, readable on a plain or tinted background. */
-  text: string;
-  bg: string;
-  border: string;
+const SEVERITY_TONE: Record<AlertSeverity, PillTone> = {
+  critical: 'warn',
+  high: 'orange',
+  average: 'accent',
+  warning: 'yellow',
+  info: 'primary',
+};
+
+/** The colour role of a severity. */
+export function alertSeverityTone(severity: AlertSeverity): PillTone {
+  return SEVERITY_TONE[severity];
 }
 
 export type AlertEventKind =
@@ -34,6 +39,9 @@ export interface AlertRule {
   last_fired?: string;
   fire_count?: number;
   auto_acknowledge?: boolean;
+  /** Not editable in the interface; kept so that saving a rule does not reset them. */
+  max_fire_count?: number;
+  body_filter?: string | null;
 }
 
 export type AlertActionKind =
@@ -62,6 +70,7 @@ export interface ScriptAction extends BaseAlertAction {
   args: string[];
   timeout_secs: number;
   env_vars: Record<string, string>;
+  retry_count: number;
 }
 
 export interface OsToastAction extends BaseAlertAction {
@@ -96,22 +105,21 @@ export interface MqttAction extends BaseAlertAction {
   port: number;
   use_tls: boolean;
   topic: string;
-  username?: string;
-  password?: string;
+  username: string;
+  password: string;
   qos: number;
   retain: boolean;
   body_template: string;
   timeout_secs: number;
   retry_count: number;
-  broker_url?: string;
 }
 
 export interface EmailAction extends BaseAlertAction {
   kind: 'email';
   smtp_server: string;
   smtp_port: number;
-  username?: string;
-  password?: string;
+  username: string;
+  password: string;
   from: string;
   to: string;
   subject_template: string;
@@ -162,9 +170,6 @@ export interface AlertRecord {
 }
 
 export interface AlertStats {
-  total: number;
-  critical: number;
-  high: number;
   total_fired: number;
   unacknowledged: number;
   by_severity: Record<string, number>;
@@ -187,9 +192,4 @@ export interface AlertHistoryPage {
   total: number;
   offset: number;
   limit: number;
-}
-
-export interface KindOption {
-  value: AlertActionKind;
-  label: string;
 }

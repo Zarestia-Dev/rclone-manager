@@ -1,4 +1,6 @@
 import { Component, inject, ChangeDetectionStrategy, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { merge } from 'rxjs';
 import {
   ReactiveFormsModule,
   FormBuilder,
@@ -11,19 +13,21 @@ import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { EscapeCloseDirective } from '../../../../../shared/directives/escape-close.directive';
+import { PillDirective } from '../../../../../shared/directives/pill.directive';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AlertService } from 'src/app/services/alerts/alert.service';
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
-import { AlertAction, AlertActionKind, ScriptAction, KindOption } from '@app/types';
+import { AlertAction, AlertActionKind, ScriptAction } from '@app/types';
 import { isServerMode } from 'src/app/services/infrastructure/platform/api-client.service';
 import { integerValidator } from 'src/app/shared/validators';
 import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
 
-export type HeaderFormGroup = FormGroup<{
+type HeaderFormGroup = FormGroup<{
   key: FormControl<string>;
   value: FormControl<string>;
 }>;
@@ -53,8 +57,10 @@ type ActionFieldKey =
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    MatButtonToggleModule,
     MatSlideToggleModule,
     TranslatePipe,
+    PillDirective,
     AlertBannerComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -69,16 +75,14 @@ export class AlertActionEditorComponent {
   readonly data?: AlertAction;
   templateKeys = signal<string[]>([]);
 
-  readonly kinds: KindOption[] = [
-    ...(isServerMode()
-      ? []
-      : [{ value: 'os_toast' as AlertActionKind, label: 'alerts.action.os_toast' }]),
-    { value: 'webhook', label: 'alerts.action.webhook' },
-    { value: 'script', label: 'alerts.action.script' },
-    { value: 'telegram', label: 'alerts.action.telegram' },
-    { value: 'whatsapp', label: 'alerts.action.whatsapp' },
-    { value: 'mqtt', label: 'alerts.action.mqtt' },
-    { value: 'email', label: 'alerts.action.email' },
+  readonly kinds: AlertActionKind[] = [
+    ...(isServerMode() ? [] : (['os_toast'] as const)),
+    'webhook',
+    'script',
+    'telegram',
+    'whatsapp',
+    'mqtt',
+    'email',
   ];
 
   get selectedKindIcon(): string {
@@ -144,7 +148,14 @@ export class AlertActionEditorComponent {
       this.patchFormWithAction(this.data);
     }
 
-    this.onKindChange();
+    this.updateValidators();
+    merge(
+      this.form.controls.kind.valueChanges,
+      this.form.controls.telegram_mode.valueChanges,
+      this.form.controls.whatsapp_provider.valueChanges
+    )
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.updateValidators());
     void this.alertService.getTemplateKeys().then(keys => this.templateKeys.set(keys));
   }
 
@@ -161,12 +172,7 @@ export class AlertActionEditorComponent {
         this.headers.clear();
         if (action.headers) {
           Object.entries(action.headers).forEach(([key, value]) => {
-            this.headers.push(
-              this.fb.nonNullable.group({
-                key: [key, Validators.required],
-                value: [value, Validators.required],
-              })
-            );
+            this.headers.push(this.fb.nonNullable.group({ key: [key], value: [value] }));
           });
         }
         this.form.patchValue({
@@ -185,6 +191,7 @@ export class AlertActionEditorComponent {
           command: action.command,
           argsRaw: action.args.join(' '),
           timeout_secs: action.timeout_secs,
+          retry_count: action.retry_count,
         });
         break;
 
@@ -212,46 +219,35 @@ export class AlertActionEditorComponent {
         });
         break;
 
-      case 'mqtt': {
-        let host = action.host;
-        let port = action.port;
-        let useTls = action.use_tls;
-        // Migrate legacy MQTT broker_url string if present
-        if (action.broker_url && !action.host) {
-          useTls = action.broker_url.startsWith('mqtts://');
-          const parts = action.broker_url.replace(/^mqtts?:\/\//, '').split(':');
-          host = parts[0] || 'localhost';
-          port = parts[1] ? parseInt(parts[1], 10) : useTls ? 8883 : 1883;
-        }
+      case 'mqtt':
         this.form.patchValue({
-          host: host || 'localhost',
-          port: port || (useTls ? 8883 : 1883),
-          use_tls: useTls ?? false,
+          host: action.host,
+          port: action.port,
+          use_tls: action.use_tls,
           topic: action.topic,
-          username: action.username || '',
-          password: action.password || '',
-          qos: action.qos ?? 0,
-          retain: action.retain ?? false,
+          username: action.username,
+          password: action.password,
+          qos: action.qos,
+          retain: action.retain,
           body_template: action.body_template,
           timeout_secs: action.timeout_secs,
-          retry_count: action.retry_count ?? 0,
+          retry_count: action.retry_count,
         });
         break;
-      }
 
       case 'email':
         this.form.patchValue({
           smtp_server: action.smtp_server,
           smtp_port: action.smtp_port,
-          username: action.username || '',
-          password: action.password || '',
+          username: action.username,
+          password: action.password,
           from: action.from,
           to: action.to,
           subject_template: action.subject_template,
           body_template: action.body_template,
           encryption: action.encryption,
           timeout_secs: action.timeout_secs,
-          retry_count: action.retry_count ?? 1,
+          retry_count: action.retry_count,
         });
         break;
 
@@ -260,14 +256,9 @@ export class AlertActionEditorComponent {
     }
   }
 
-  // ── Kind selection ───────────────────────────────────────────────
+  // ── Validators ───────────────────────────────────────────────────
 
-  selectKind(value: AlertActionKind): void {
-    this.form.controls.kind.setValue(value);
-    this.onKindChange();
-  }
-
-  onKindChange(): void {
+  private updateValidators(): void {
     const dynamicFields: ActionFieldKey[] = [
       'url',
       'command',
@@ -321,16 +312,6 @@ export class AlertActionEditorComponent {
     }
   }
 
-  setTelegramMode(mode: 'bot' | 'botless'): void {
-    this.form.controls.telegram_mode.setValue(mode);
-    this.onKindChange();
-  }
-
-  setWhatsappProvider(provider: 'callmebot' | 'custom_gateway'): void {
-    this.form.controls.whatsapp_provider.setValue(provider);
-    this.onKindChange();
-  }
-
   // ── Headers ──────────────────────────────────────────────────────
 
   get headers(): FormArray<HeaderFormGroup> {
@@ -338,12 +319,7 @@ export class AlertActionEditorComponent {
   }
 
   addHeader(): void {
-    this.headers.push(
-      this.fb.nonNullable.group({
-        key: ['', Validators.required],
-        value: ['', Validators.required],
-      })
-    );
+    this.headers.push(this.fb.nonNullable.group({ key: [''], value: [''] }));
   }
 
   removeHeader(index: number): void {
@@ -375,7 +351,6 @@ export class AlertActionEditorComponent {
         method: 'POST',
         body_template: JSON.stringify(
           {
-            content: '@everyone',
             embeds: [
               {
                 title: '{{title}}',
@@ -407,10 +382,7 @@ export class AlertActionEditorComponent {
 
     if (!hasContentType) {
       this.headers.push(
-        this.fb.nonNullable.group({
-          key: ['Content-Type', Validators.required],
-          value: ['application/json', Validators.required],
-        })
+        this.fb.nonNullable.group({ key: ['Content-Type'], value: ['application/json'] })
       );
     }
   }
@@ -453,6 +425,7 @@ export class AlertActionEditorComponent {
           command: val.command,
           args: val.argsRaw.trim() ? val.argsRaw.trim().split(/\s+/) : [],
           timeout_secs: val.timeout_secs,
+          retry_count: val.retry_count,
           env_vars: this.data?.kind === 'script' ? (this.data as ScriptAction).env_vars : {},
         };
         break;
@@ -495,8 +468,8 @@ export class AlertActionEditorComponent {
           port: val.port,
           use_tls: val.use_tls,
           topic: val.topic,
-          username: val.username || undefined,
-          password: val.password || undefined,
+          username: val.username,
+          password: val.password,
           qos: val.qos,
           retain: val.retain,
           body_template: val.body_template,
@@ -511,8 +484,8 @@ export class AlertActionEditorComponent {
           kind: 'email',
           smtp_server: val.smtp_server,
           smtp_port: val.smtp_port,
-          username: val.username || undefined,
-          password: val.password || undefined,
+          username: val.username,
+          password: val.password,
           from: val.from,
           to: val.to,
           subject_template: val.subject_template,
