@@ -39,7 +39,6 @@
     "viewDetails": "Detayları Görüntüle",
     "moreActions": "Diğer İşlemler",
     "duplicate": "Çoğalt",
-    "clearAll": "Tümünü Temizle",
     "acknowledge": "Onayla",
     "actions": "İşlemler",
     "savedSuccessfully": "Başarıyla kaydedildi",
@@ -336,7 +335,6 @@
     "editAction": "Eylemi Düzenle",
     "testAction": "Eylemi Test Et",
     "testActionSuccess": "Uyarı eylemi testi başarıyla tamamlandı.",
-    "testActionFailed": "Uyarı eylemi testi başarısız oldu: {{error}}",
     "testActionError": "Uyarı eylemi test edilirken bir hata oluştu: {{error}}",
     "severityLevels": {
       "info": "Bilgi",
@@ -362,18 +360,12 @@
       "severityMin": "Minimum Önem Derecesi",
       "cooldown": "Bekleme Süresi (Saniye)",
       "eventFilter": "Olay Tipi Filtresi",
-      "eventFilterHint": "Tüm olay türlerini eşleştirmek için boş bırakın.",
       "stageFilter": "Aşama Filtresi",
       "stageFilterHint": "Tüm aşamaları eşleştirmek için boş bırakın. Duyuru, kullanılabilir bir güncelleme gibi işlem yapmak isteyebileceğiniz bir durumdur.",
       "remoteFilter": "Uzak Sunucu Filtresi",
-      "remoteFilterHint": "Tüm uzak sunucuları eşleştirmek için boş bırakın.",
-      "originFilterHint": "Herhangi bir kaynak kaynağını eşleştirmek için boş bırakın.",
       "backendFilter": "Altyapı (Backend) Filtresi",
-      "backendFilterHint": "Sadece belirli altyapılardaki olayları izlemek için.",
       "profileFilter": "Profil Filtresi",
-      "profileFilterHint": "Sadece belirli profillerdeki olayları izlemek için.",
       "workflowFilter": "İş Akışı Filtresi",
-      "workflowFilterHint": "Uyarıları belirli iş akışlarına göre filtreleyin.",
       "autoAcknowledge": "Otomatik Onayla",
       "autoAcknowledgeHint": "Oluşan uyarıları otomatik olarak onaylandı olarak işaretle. Sistem bildirimi tetikleyen uyarılar için idealdir.",
       "actions": "Tetiklenecek Eylemler",
@@ -403,11 +395,7 @@
     "action": {
       "basicInfo": "Temel Bilgiler",
       "configuration": "Yapılandırma",
-      "channelKind": "Kanal Türü",
-      "whatsappProvider": "WhatsApp Sağlayıcısı",
-      "telegramMode": "Telegram Modu",
       "noActionsCreated": "Henüz hiçbir uyarı eylemi oluşturulmadı.",
-      "noHeaders": "Yapılandırılmış özel üstbilgi yok.",
       "kind": "Eylem Tipi",
       "os_toast": "Sistem Bildirimi",
       "webhook": "Webhook (HTTP/S)",
@@ -463,15 +451,6 @@
       "presets": "Hazır Ayarlar (Presets)",
       "discord": "Discord",
       "slack": "Slack",
-      "headerKey": "Başlık Adı",
-      "headerValue": "Değer",
-      "apikey": "API Anahtarı",
-      "password": "Şifre",
-      "username": "Kullanıcı Adı",
-      "subject": "Konu",
-      "mqttHost": "MQTT Sunucusu",
-      "mqttPort": "MQTT Portu",
-      "mqttTopic": "MQTT Konusu",
       "addHeader": "Başlık Ekle"
     },
     "noRulesHint": "Henüz yapılandırılmış uyarı kuralı yok. Bildirim almak için bir kural oluşturun.",
@@ -2690,9 +2669,16 @@
       }
     },
     "oauth": {
-      "manualOpenPrompt": "Tarayıcı otomatik olarak açılmadıysa bu kimlik doğrulama bağlantısını kullanın:",
       "openLink": "Bağlantıyı Aç",
-      "copyLink": "Bağlantıyı Kopyala"
+      "copyLink": "Bağlantıyı Kopyala",
+      "pasteHint": "Sağlayıcı bu durumda o tarayıcıyı yüklenemeyen bir adrese yönlendirir. O sayfanın adresinin tamamını kopyalayıp buraya yapıştırın.",
+      "pastePlaceholder": "Gittiği adresi yapıştırın",
+      "finish": "Oturum açmayı bitir",
+      "pasteTitle": "Başka bir cihazda mı oturum açıyorsunuz?",
+      "sent": "rclone'a gönderildi…",
+      "title": "Oturum aç",
+      "prompt": "Oturum açma sayfasında “{{name}}” erişimini onaylayın. Tarayıcı sayfayı açmadıysa aşağıdaki düğmeleri kullanın.",
+      "otherMachine": "Diğer makinedeki rclone oturum açma sayfasını vermedi. Tarayıcının açılmış olabileceği o makinede oturum açın."
     },
     "remoteConfig": {
       "aria": {
@@ -4247,7 +4233,10 @@
       "quotaExceeded": "Uzak depolama API hız sınırı veya depolama kotası aşıldı. Lütfen daha sonra tekrar deneyin.",
       "networkError": "Uzak sunucuya ulaşılamadı. Lütfen ağ bağlantınızı ve uzak bağlantı adresini kontrol edin.",
       "notFound": "Hedef dizin veya dosya uzak sunucuda bulunamadı.",
-      "notInConfig": "“{{remote}}” uzak bağlantısı Rclone yapılandırmasında yok. Uygulamanın dışında silinmiş ya da yeniden adlandırılmış veya başka bir yapılandırma dosyası kullanılıyor."
+      "notInConfig": "“{{remote}}” uzak bağlantısı Rclone yapılandırmasında yok. Uygulamanın dışında silinmiş ya da yeniden adlandırılmış veya başka bir yapılandırma dosyası kullanılıyor.",
+      "oauthCallbackInvalid": "Yapıştırılan metinde oturum açma kodu yok. Yüklenemeyen sayfanın adresinin tamamını kopyalayın.",
+      "oauthNotWaiting": "Bu sonucu bekleyen bir oturum açma yok. Bittiyse oturum açmayı yeniden başlatın.",
+      "oauthCallbackOtherAttempt": "Bu adres başka bir oturum açma denemesine ait. Adresi yüklenemeyen en son sayfadan kopyalayın."
     },
     "updater": {
       "noPending": "Bekleyen güncelleme yok",
