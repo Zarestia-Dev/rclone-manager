@@ -126,10 +126,39 @@ export class JobsOverviewPanelComponent {
     return totalBytes > 0 ? Math.min(100, (bytes / totalBytes) * 100) : 0;
   });
 
+  private readonly liveTransferSpeed = computed(() => {
+    // The top-level rclone speed includes groups whose last transfer has already ended.
+    let speed = 0;
+    const groupsByName = new Map<string, Set<string>>();
+    for (const transfer of this.jobStats().transferring ?? []) {
+      speed += transfer.speedAvg ?? transfer.speed ?? 0;
+      const groups = groupsByName.get(transfer.name) ?? new Set<string>();
+      groups.add(transfer.group);
+      groupsByName.set(transfer.name, groups);
+    }
+
+    if (!groupsByName.size) return speed;
+
+    // rclone's global list can collapse the same file name across groups.
+    for (const job of this.jobService.activeJobs()) {
+      for (const transfer of job.stats.transferring ?? []) {
+        const groups = groupsByName.get(transfer.name);
+        if (!groups || !transfer.group || groups.has(transfer.group)) continue;
+        groups.add(transfer.group);
+        speed += transfer.speedAvg ?? transfer.speed ?? 0;
+      }
+    }
+    return speed;
+  });
+
   readonly jobStatsItems = computed((): JobStatItem[] => {
     const s = this.jobStats();
     return [
-      { labelKey: 'generalOverview.jobs.speed', value: s.speed, formatAsBytes: true },
+      {
+        labelKey: 'generalOverview.jobs.speed',
+        value: this.liveTransferSpeed(),
+        formatAsBytes: true,
+      },
       { labelKey: 'generalOverview.jobs.transfers', value: `${s.transfers} / ${s.totalTransfers}` },
       { labelKey: 'generalOverview.jobs.checks', value: `${s.checks} / ${s.totalChecks}` },
       { labelKey: 'generalOverview.jobs.errors', value: s.errors, error: s.errors > 0 },
