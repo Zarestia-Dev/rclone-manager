@@ -471,6 +471,10 @@ pub struct TelegramAction {
     pub bot_token: String,
     #[setting(secret, label = "Chat ID / Username", input_type = "password")]
     pub chat_id: String,
+    /// Forum topic to post in (Bot API mode only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[setting(skip)]
+    pub message_thread_id: Option<u32>,
     #[setting(label = "Message Template", input_type = "textarea")]
     pub body_template: String,
     #[setting(label = "Timeout (s)", min = 1, max = 300)]
@@ -490,6 +494,7 @@ impl Default for TelegramAction {
             mode: default_telegram_mode(),
             bot_token: String::new(),
             chat_id: String::new(),
+            message_thread_id: None,
             body_template: String::new(),
             timeout_secs: 30,
             retry_count: 0,

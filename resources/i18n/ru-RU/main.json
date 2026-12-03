@@ -446,6 +446,7 @@
       "telegram_botless": "Без бота (CallMeBot)",
       "botToken": "Токен бота",
       "chatId": "ID чата",
+      "telegramTopicId": "ID темы (необязательно)",
       "usernameOrChatId": "Имя пользователя или ID чата",
       "phone": "Номер телефона",
       "apiKey": "Ключ API",
