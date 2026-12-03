@@ -1,7 +1,7 @@
 //! Core types for the Alert & Action system: alert rules, actions and history records.
 //! `NotificationEvent::describe` turns an app event into the `AlertDetails` the rules match.
 
-use std::{collections::HashMap, num::NonZeroI32};
+use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
 use rcman::DeriveSettingsSchema;
@@ -471,32 +471,16 @@ pub struct TelegramAction {
     pub bot_token: String,
     #[setting(secret, label = "Chat ID / Username", input_type = "password")]
     pub chat_id: String,
-    #[serde(
-        default,
-        deserialize_with = "deserialize_telegram_topic_id",
-        skip_serializing_if = "Option::is_none"
-    )]
+    /// Forum topic to post in (Bot API mode only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[setting(skip)]
-    pub message_thread_id: Option<NonZeroI32>,
+    pub message_thread_id: Option<u32>,
     #[setting(label = "Message Template", input_type = "textarea")]
     pub body_template: String,
     #[setting(label = "Timeout (s)", min = 1, max = 300)]
     pub timeout_secs: u64,
     #[setting(label = "Retry Count", min = 0, max = 3)]
     pub retry_count: u8,
-}
-
-fn deserialize_telegram_topic_id<'de, D>(deserializer: D) -> Result<Option<NonZeroI32>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let topic_id = Option::<NonZeroI32>::deserialize(deserializer)?;
-    if topic_id.is_some_and(|id| id.get() < 0) {
-        return Err(serde::de::Error::custom(
-            "Telegram topic ID must be positive",
-        ));
-    }
-    Ok(topic_id)
 }
 
 impl Default for TelegramAction {

@@ -85,7 +85,8 @@ export class AlertActionEditorComponent {
     return this.alertService.getActionIcon(this.form.controls.kind.value);
   }
 
-  readonly maxTelegramTopicId = 0x7fff_ffff;
+  /** The Bot API says 32-bit signed integers are safe for its Integer fields. */
+  readonly maxTelegramTopicId = 2_147_483_647;
 
   readonly form = this.fb.nonNullable.group({
     id: [''],
@@ -463,7 +464,7 @@ export class AlertActionEditorComponent {
           mode: val.telegram_mode,
           bot_token: val.bot_token,
           chat_id: val.chat_id,
-          ...(val.telegram_mode === 'bot' && val.message_thread_id !== null
+          ...(val.telegram_mode === 'bot' && val.message_thread_id
             ? { message_thread_id: val.message_thread_id }
             : {}),
           body_template: val.body_template,

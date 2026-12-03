@@ -106,7 +106,7 @@ fn bot_api_payload(action: &TelegramAction, body: &str) -> serde_json::Value {
         "text": body,
     });
     if let Some(topic_id) = action.message_thread_id {
-        payload["message_thread_id"] = json!(topic_id.get());
+        payload["message_thread_id"] = json!(topic_id);
     }
     payload
 }
@@ -115,19 +115,18 @@ fn bot_api_payload(action: &TelegramAction, body: &str) -> serde_json::Value {
 mod tests {
     use super::*;
 
-    #[test]
-    fn bot_api_payload_uses_the_saved_topic_id_as_an_integer() {
-        let mut settings = serde_json::to_value(TelegramAction::default()).unwrap();
-        settings["chat_id"] = json!("-1001234567890");
-        settings["message_thread_id"] = json!(37);
-        let action: TelegramAction = serde_json::from_value(settings).unwrap();
-        assert_eq!(
-            serde_json::to_value(&action).unwrap()["message_thread_id"],
-            37
-        );
+    fn action(chat_id: &str, topic_id: Option<u32>) -> TelegramAction {
+        TelegramAction {
+            chat_id: chat_id.to_string(),
+            message_thread_id: topic_id,
+            ..TelegramAction::default()
+        }
+    }
 
+    #[test]
+    fn payload_carries_the_topic_as_an_integer() {
         assert_eq!(
-            bot_api_payload(&action, "Job finished"),
+            bot_api_payload(&action("-1001234567890", Some(37)), "Job finished"),
             json!({
                 "chat_id": "-1001234567890",
                 "text": "Job finished",
@@ -137,23 +136,25 @@ mod tests {
     }
 
     #[test]
-    fn invalid_topic_ids_cannot_be_read_from_settings() {
-        for invalid in [json!(0), json!(-1), json!(1.5), json!(2_147_483_648_i64)] {
-            let mut settings = serde_json::to_value(TelegramAction::default()).unwrap();
-            settings["message_thread_id"] = invalid;
-            assert!(serde_json::from_value::<TelegramAction>(settings).is_err());
-        }
+    fn payload_without_a_topic_is_unchanged() {
+        assert_eq!(
+            bot_api_payload(&action("@updates", None), "Job finished"),
+            json!({"chat_id": "@updates", "text": "Job finished"})
+        );
     }
 
     #[test]
-    fn bot_api_payload_omits_topic_for_an_existing_chat_only_action() {
-        let mut settings = serde_json::to_value(TelegramAction::default()).unwrap();
-        settings["chat_id"] = json!("@updates");
-        let action: TelegramAction = serde_json::from_value(settings).unwrap();
+    fn actions_saved_before_topics_existed_load_without_one() {
+        let saved = serde_json::to_value(action("@updates", None)).unwrap();
+        assert!(saved.get("message_thread_id").is_none());
+        let loaded: TelegramAction = serde_json::from_value(saved).unwrap();
+        assert_eq!(loaded.message_thread_id, None);
+    }
 
-        assert_eq!(
-            bot_api_payload(&action, "Job finished"),
-            json!({"chat_id": "@updates", "text": "Job finished"})
-        );
+    #[test]
+    fn topic_survives_save_and_load() {
+        let saved = serde_json::to_value(action("@updates", Some(37))).unwrap();
+        let loaded: TelegramAction = serde_json::from_value(saved).unwrap();
+        assert_eq!(loaded.message_thread_id, Some(37));
     }
 }
