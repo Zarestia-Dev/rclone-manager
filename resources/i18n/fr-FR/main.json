@@ -39,7 +39,6 @@
     "viewDetails": "Voir les détails",
     "moreActions": "Plus d'actions",
     "duplicate": "Dupliquer",
-    "clearAll": "Tout effacer",
     "acknowledge": "Acquitter",
     "actions": "Actions",
     "savedSuccessfully": "Enregistré avec succès",
@@ -336,7 +335,6 @@
     "editAction": "Modifier une Action",
     "testAction": "Tester une Action",
     "testActionSuccess": "Test de l'action d'alerte terminé avec succès.",
-    "testActionFailed": "Échec du test d'action d'alerte: {{error}}",
     "testActionError": "Une erreur s'est produite lors du test de l'action d'alerte: {{error}}",
     "severityLevels": {
       "info": "Info",
@@ -362,18 +360,12 @@
       "severityMin": "Gravité minimale",
       "cooldown": "Temporisation (secondes)",
       "eventFilter": "Filtres de type événement",
-      "eventFilterHint": "Laisser vide pour correspondre à tous les types d'événements.",
       "stageFilter": "Filtre d'étape",
       "stageFilterHint": "Laisser vide pour correspondre à toutes les étapes. Un avis est une information sur laquelle vous voudrez peut-être agir, comme une mise à jour disponible.",
       "remoteFilter": "Filtre du dépôt distant",
-      "remoteFilterHint": "Laisser vide pour correspondre à tous les dépôts distants.",
-      "originFilterHint": "Laisser vide pour correspondre à toute source d'origine.",
       "backendFilter": "Filtre Backend",
-      "backendFilterHint": "Surveiller les événements uniquement sur les backends spécifiques.",
       "profileFilter": "Filtre du profil",
-      "profileFilterHint": "Surveiller les événements uniquement pour des profils spécifiques.",
       "workflowFilter": "Filtre de flux",
-      "workflowFilterHint": "Filtrer les alertes par flux spécifiques.",
       "autoAcknowledge": "Acquittement automatique",
       "autoAcknowledgeHint": "Marquer les alertes comme automatiquement reconnues. Idéal pour les alertes qui déclenchent déjà des notifications système.",
       "actions": "Actions de déclenchement",
@@ -403,11 +395,7 @@
     "action": {
       "basicInfo": "Information de base",
       "configuration": "Configuration",
-      "channelKind": "Type de canal",
-      "whatsappProvider": "Fournisseur WhatsApp",
-      "telegramMode": "Mode Telegram",
       "noActionsCreated": "Aucune action d’alerte n’a encore été créée.",
-      "noHeaders": "Aucun en-tête personnalisé configuré.",
       "kind": "Type action",
       "os_toast": "Notification OS",
       "webhook": "Webhook (HTTP/S)",
@@ -463,15 +451,6 @@
       "presets": "Préréglages",
       "discord": "Discord",
       "slack": "Slack",
-      "headerKey": "Nom de l'en-tête",
-      "headerValue": "Valeur",
-      "apikey": "Clé API",
-      "password": "Mot de passe",
-      "username": "Nom d'utilisateur",
-      "subject": "Objet",
-      "mqttHost": "Hôte MQTT",
-      "mqttPort": "Port MQTT",
-      "mqttTopic": "Sujet MQTT",
       "addHeader": "Ajouter un en-tête"
     },
     "noRulesHint": "Aucune règle d'alerte configurée. Créez une règle pour recevoir des notifications.",
@@ -2690,9 +2669,16 @@
       }
     },
     "oauth": {
-      "manualOpenPrompt": "Si le navigateur ne s'est pas ouvert automatiquement, utilisez ce lien d'authentification :",
       "openLink": "Ouvrir le lien",
-      "copyLink": "Copier le Lien"
+      "copyLink": "Copier le Lien",
+      "pasteHint": "Le fournisseur renvoie alors ce navigateur vers une adresse qui ne peut pas se charger. Copiez l'adresse complète de cette page et collez-la ici.",
+      "pastePlaceholder": "Collez l'adresse sur laquelle vous arrivez",
+      "finish": "Terminer la connexion",
+      "pasteTitle": "Connexion depuis un autre appareil ?",
+      "sent": "Envoyé à rclone…",
+      "title": "Connexion",
+      "prompt": "Autorisez l'accès à « {{name}} » sur la page de connexion. Si le navigateur ne l'a pas ouverte, utilisez les boutons ci-dessous.",
+      "otherMachine": "rclone sur l'autre machine n'a pas fourni la page de connexion. Connectez-vous sur cette machine, où un navigateur s'est peut-être ouvert."
     },
     "remoteConfig": {
       "aria": {
@@ -4247,7 +4233,10 @@
       "quotaExceeded": "Limite de débit d'API ou quota de stockage distant dépassé. Veuillez réessayer ultérieurement.",
       "networkError": "Impossible de joindre le serveur distant. Veuillez vérifier votre connexion et l'adresse distante.",
       "notFound": "Le répertoire ou fichier cible est introuvable sur le distant.",
-      "notInConfig": "Le distant « {{remote}} » ne figure pas dans la configuration rclone. Il a été supprimé ou renommé en dehors de l’application, ou un autre fichier de configuration est utilisé."
+      "notInConfig": "Le distant « {{remote}} » ne figure pas dans la configuration rclone. Il a été supprimé ou renommé en dehors de l’application, ou un autre fichier de configuration est utilisé.",
+      "oauthCallbackInvalid": "Le texte collé ne contient aucun code de connexion. Copiez l'adresse complète de la page qui n'a pas pu se charger.",
+      "oauthNotWaiting": "Aucune connexion n'attend ce résultat. Si elle est terminée, recommencez la connexion.",
+      "oauthCallbackOtherAttempt": "Cette adresse appartient à une autre tentative de connexion. Copiez-la depuis la dernière page qui n'a pas pu se charger."
     },
     "updater": {
       "noPending": "Aucune mise à jour en attente",
