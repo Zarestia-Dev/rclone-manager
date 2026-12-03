@@ -39,7 +39,6 @@
     "viewDetails": "Ver detalhes",
     "moreActions": "Mais ações",
     "duplicate": "Duplicar",
-    "clearAll": "Limpar tudo",
     "acknowledge": "Reconhecer",
     "actions": "Ações",
     "savedSuccessfully": "Salvo com sucesso",
@@ -336,7 +335,6 @@
     "editAction": "Editar Ação",
     "testAction": "Ação de Teste",
     "testActionSuccess": "Teste de ação de alerta concluído com sucesso.",
-    "testActionFailed": "Teste de ação de alerta falhou: {{error}}",
     "testActionError": "Ocorreu um erro ao testar a ação de alerta: {{error}}",
     "severityLevels": {
       "info": "Informação",
@@ -362,18 +360,12 @@
       "severityMin": "Severidade Mínima",
       "cooldown": "Tempo de recarga (Segundos)",
       "eventFilter": "Filtro do Tipo de Evento",
-      "eventFilterHint": "Deixe em branco para corresponder a todos os tipos de evento.",
       "stageFilter": "Filtro de Etapa",
       "stageFilterHint": "Deixe em branco para corresponder a todas as etapas. Um aviso é algo em que você pode querer agir, como uma atualização disponível.",
       "remoteFilter": "Filtro Remoto",
-      "remoteFilterHint": "Deixe vazio para correspondência a todos os controles remotos.",
-      "originFilterHint": "Deixe em branco para corresponder a qualquer origem de fonte.",
       "backendFilter": "Filtro de Backend",
-      "backendFilterHint": "Monitore eventos apenas em backends específicos.",
       "profileFilter": "Filtro de Perfil",
-      "profileFilterHint": "Monitore apenas eventos para perfis específicos.",
       "workflowFilter": "Filtro de fluxo de trabalho",
-      "workflowFilterHint": "Filtrar alertas por fluxos de trabalho específicos.",
       "autoAcknowledge": "Reconhecer Automático",
       "autoAcknowledgeHint": "Marcar automaticamente os alertas como reconhecidas. Ótimo para alertas que já acionam notificações do sistema.",
       "actions": "Ações para Despertar",
@@ -403,11 +395,7 @@
     "action": {
       "basicInfo": "Informações Básicas",
       "configuration": "Configuração",
-      "channelKind": "Tipo de canal",
-      "whatsappProvider": "Provedor WhatsApp",
-      "telegramMode": "Modo Telegram",
       "noActionsCreated": "Nenhum ação de alerta foi criada ainda.",
-      "noHeaders": "Nenhuma configuração de cabeçalhos personalizados foi configurada.",
       "kind": "Tipo de Ação",
       "os_toast": "Notificação do OS",
       "webhook": "Webhook (HTTP/S)",
@@ -463,15 +451,6 @@
       "presets": "Predefinições",
       "discord": "Discordo",
       "slack": "Slack",
-      "headerKey": "Nome do Cabecalho",
-      "headerValue": "Valor",
-      "apikey": "Chave de API",
-      "password": "Senha",
-      "username": "Nome de usuário",
-      "subject": "Assunto",
-      "mqttHost": "Host MQTT",
-      "mqttPort": "Porta MQTT",
-      "mqttTopic": "Tópico MQTT",
       "addHeader": "Adicionar cabeçalho"
     },
     "noRulesHint": "Nenhuma regra de alerta configurada ainda. Crie uma regra para receber notificações.",
@@ -2690,9 +2669,16 @@
       }
     },
     "oauth": {
-      "manualOpenPrompt": "Se o navegador não abriu automaticamente, utilize esse link de autenticação:",
       "openLink": "Abrir Link",
-      "copyLink": "Copiar Link"
+      "copyLink": "Copiar Link",
+      "pasteHint": "O provedor então envia esse navegador para um endereço que não carrega. Copie o endereço completo dessa página e cole aqui.",
+      "pastePlaceholder": "Cole o endereço de destino",
+      "finish": "Concluir login",
+      "pasteTitle": "Está fazendo login em outro dispositivo?",
+      "sent": "Enviado ao rclone…",
+      "title": "Login",
+      "prompt": "Aprove o acesso a “{{name}}” na página de login. Se o navegador não a abriu, utilize os botões abaixo.",
+      "otherMachine": "O rclone no outro computador não forneceu a página de login. Faça login nesse computador, onde um navegador pode ter sido aberto."
     },
     "remoteConfig": {
       "aria": {
@@ -4247,7 +4233,10 @@
       "quotaExceeded": "Limite de requisições de API ou cota de armazenamento remoto excedida. Tente novamente mais tarde.",
       "networkError": "Não foi possível conectar ao servidor remoto. Verifique sua conexão e o endereço remoto.",
       "notFound": "Diretório ou arquivo de destino não encontrado no remoto.",
-      "notInConfig": "O remoto “{{remote}}” não está na configuração do Rclone. Ele foi excluído ou renomeado fora do aplicativo, ou outro arquivo de configuração está em uso."
+      "notInConfig": "O remoto “{{remote}}” não está na configuração do Rclone. Ele foi excluído ou renomeado fora do aplicativo, ou outro arquivo de configuração está em uso.",
+      "oauthCallbackInvalid": "O texto colado não contém um código de login. Copie o endereço completo da página que não carregou.",
+      "oauthNotWaiting": "Nenhum login está aguardando este resultado. Se já terminou, faça login novamente.",
+      "oauthCallbackOtherAttempt": "Este endereço pertence a outra tentativa de login. Copie-o da última página que não carregou."
     },
     "updater": {
       "noPending": "Não há atualizações pendentes",
