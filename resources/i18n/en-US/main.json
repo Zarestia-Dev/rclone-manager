@@ -435,6 +435,7 @@
       "telegram_botless": "Bot-less (CallMeBot)",
       "botToken": "Bot Token",
       "chatId": "Chat ID",
+      "telegramTopicId": "Topic ID (optional)",
       "usernameOrChatId": "Username / Chat ID",
       "phone": "Phone Number",
       "apiKey": "API Key",
