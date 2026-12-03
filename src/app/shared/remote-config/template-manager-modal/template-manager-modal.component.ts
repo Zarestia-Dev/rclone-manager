@@ -28,10 +28,12 @@ import {
   UserPresetTemplate,
   TemplateCategory,
   TEMPLATE_CATEGORIES,
+  FLAG_TYPES,
   isTemplateCategory,
   isTemplateCategoryRecord,
 } from '@app/types';
 import { parseTypedValue, formatValueDisplay, deepEqual } from 'src/app/shared/utils';
+import { FlagConfigService } from 'src/app/services/remote/flag-config.service';
 import { UserTemplateService } from 'src/app/services/remote/user-template.service';
 import { SearchContainerComponent } from '../../components/search-container/search-container.component';
 import { CodeEditorToolbarComponent } from '../../components/code-editor-toolbar/code-editor-toolbar.component';
@@ -118,6 +120,7 @@ export interface ManageCategoryView {
 export class TemplateManagerModalComponent {
   private readonly fb = inject(FormBuilder);
   readonly userTemplateService = inject(UserTemplateService);
+  private readonly flagConfig = inject(FlagConfigService);
   private readonly presetsService = inject(RemotePresetsService);
   private readonly notificationService = inject(NotificationService);
   private readonly translate = inject(TranslateService);
@@ -126,6 +129,7 @@ export class TemplateManagerModalComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly availableCategories = TEMPLATE_CATEGORIES;
+  readonly saving = signal(false);
 
   // === Top-level UI state ===
   readonly mode = signal<'save' | 'manage'>(this.data?.mode ?? 'save');
@@ -482,15 +486,21 @@ export class TemplateManagerModalComponent {
   }
 
   // === Save handlers ===
-  onSaveTemplate(): void {
-    if (this.saveForm.invalid) return;
+  async onSaveTemplate(): Promise<void> {
+    if (this.saveForm.invalid || this.saving() || this.hasSaveJsonError()) return;
     const formVal = this.saveForm.getRawValue();
     const name = formVal.name.trim();
     if (!name) return;
 
-    const filteredValues = buildCategoryValuesFromEntries(
-      this.settingEntries().filter(e => e.selected)
-    );
+    const filteredValues = this.buildSelectedJson();
+    if (
+      !(await this.validateFlags(filteredValues)) ||
+      this.mode() !== 'save' ||
+      this.hasSaveJsonError() ||
+      !deepEqual(formVal, this.saveForm.getRawValue()) ||
+      !deepEqual(filteredValues, this.buildSelectedJson())
+    )
+      return;
 
     const created = this.userTemplateService.saveTemplate({
       name,
@@ -502,10 +512,14 @@ export class TemplateManagerModalComponent {
     this.selectedTemplateId.set(created.id);
   }
 
-  onSaveManageTemplate(): void {
+  private hasSaveJsonError(): boolean {
+    return this.saveViewMode() === 'json' && !!this.saveJsonError();
+  }
+
+  async onSaveManageTemplate(): Promise<void> {
     const id = this.selectedTemplateId();
     const tpl = this.selectedTemplate();
-    if (!id || !tpl) return;
+    if (!id || !tpl || this.saving()) return;
 
     let finalValues = this.draftValues();
 
@@ -525,12 +539,73 @@ export class TemplateManagerModalComponent {
       }
     }
 
+    const name = this.draftName();
+    const description = this.draftDescription();
+    if (
+      !(await this.validateFlags(finalValues, tpl.values)) ||
+      this.mode() !== 'manage' ||
+      this.selectedTemplate() !== tpl ||
+      this.draftName() !== name ||
+      this.draftDescription() !== description ||
+      !deepEqual(finalValues, this.draftValues()) ||
+      (this.manageViewMode() === 'json' && this.jsonParseError())
+    )
+      return;
+
     this.userTemplateService.updateTemplate({
       ...tpl,
-      name: this.draftName() || tpl.name,
-      description: this.draftDescription(),
+      name: name || tpl.name,
+      description,
       values: finalValues,
     });
+  }
+
+  /** Remote options are provider-specific. A reusable template has no required provider. */
+  private async validateFlags(
+    values: UserPresetTemplate['values'],
+    previous: UserPresetTemplate['values'] = {}
+  ): Promise<boolean> {
+    this.saving.set(true);
+    try {
+      const serveType = values.serve?.['type'];
+      const invalid = (
+        await Promise.all(
+          FLAG_TYPES.map(async category => {
+            // A different serve protocol can invalidate fields whose values did not change.
+            const old =
+              category === 'serve' && serveType !== previous.serve?.['type']
+                ? undefined
+                : previous[category];
+            const keys = Object.entries(values[category] ?? {})
+              .filter(
+                ([key, value]) => !old || !Object.hasOwn(old, key) || !deepEqual(value, old[key])
+              )
+              .map(([key]) => key);
+            if (!keys.length) return [];
+
+            const fields =
+              category === 'serve' && typeof serveType === 'string' && serveType
+                ? await this.flagConfig.loadServeFlagFields(serveType)
+                : ((await this.flagConfig.loadConfigFields([category]))[category] ?? []);
+            const names = new Set(fields.flatMap(field => [field.Name, field.FieldName]));
+            return keys.filter(key => !names.has(key)).map(key => `${category}.${key}`);
+          })
+        )
+      ).flat();
+
+      if (this.destroyRef.destroyed) return false;
+      if (!invalid.length) return true;
+      this.notificationService.showError({
+        key: 'backendErrors.rclone.invalidFlags',
+        params: { error: invalid.join(', ') },
+      });
+      return false;
+    } catch (error) {
+      if (!this.destroyRef.destroyed) this.notificationService.showError(error);
+      return false;
+    } finally {
+      this.saving.set(false);
+    }
   }
 
   createNewDraftTemplate(): void {

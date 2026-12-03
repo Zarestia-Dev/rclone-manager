@@ -8,16 +8,22 @@ import {
   TemplateManagerModalComponent,
   TemplateManagerModalData,
 } from './template-manager-modal.component';
+import { FlagConfigService } from 'src/app/services/remote/flag-config.service';
 import { UserTemplateService } from 'src/app/services/remote/user-template.service';
 import { RemotePresetsService } from 'src/app/services/remote/remote-presets';
 import { NotificationService } from 'src/app/services/ui/notification.service';
-import { UserPresetTemplate } from '@app/types';
+import { RcConfigOption, UserPresetTemplate } from '@app/types';
 
 describe('TemplateManagerModalComponent', () => {
   let fixture: ComponentFixture<TemplateManagerModalComponent>;
   let component: TemplateManagerModalComponent;
   let dialogRefSpy: { close: ReturnType<typeof vi.fn> };
-  let notificationServiceSpy: { confirmModal: ReturnType<typeof vi.fn> };
+  let notificationServiceSpy: {
+    confirmModal: ReturnType<typeof vi.fn>;
+    showError: ReturnType<typeof vi.fn>;
+  };
+  const loadConfigFields = vi.fn<FlagConfigService['loadConfigFields']>();
+  const loadServeFlagFields = vi.fn<FlagConfigService['loadServeFlagFields']>();
   let userTemplatesSignal: ReturnType<typeof signal<UserPresetTemplate[]>>;
   let userTemplateServiceSpy: {
     userTemplates: typeof userTemplatesSignal;
@@ -47,7 +53,28 @@ describe('TemplateManagerModalComponent', () => {
 
   beforeEach(async () => {
     dialogRefSpy = { close: vi.fn() };
-    notificationServiceSpy = { confirmModal: vi.fn().mockResolvedValue(true) };
+    notificationServiceSpy = {
+      confirmModal: vi.fn().mockResolvedValue(true),
+      showError: vi.fn(),
+    };
+    loadConfigFields.mockReset();
+    loadServeFlagFields.mockReset();
+    const field = (Name: string, FieldName = Name): RcConfigOption => ({
+      Name,
+      FieldName,
+      Help: '',
+      Default: '',
+      DefaultStr: '',
+      Value: '',
+      Type: 'string',
+      Advanced: false,
+    });
+    loadConfigFields.mockResolvedValue({
+      vfs: [field('dir_cache_time', 'DirCacheTime')],
+      mount: [field('allow_other', 'AllowOther')],
+      copy: [field('createEmptySrcDirs')],
+    });
+    loadServeFlagFields.mockResolvedValue([field('type'), field('sftp_only')]);
     userTemplatesSignal = signal<UserPresetTemplate[]>([sampleTemplate]);
     userTemplateServiceSpy = {
       userTemplates: userTemplatesSignal,
@@ -71,6 +98,7 @@ describe('TemplateManagerModalComponent', () => {
         { provide: MatDialogRef, useValue: dialogRefSpy },
         { provide: MAT_DIALOG_DATA, useValue: mockData },
         { provide: NotificationService, useValue: notificationServiceSpy },
+        { provide: FlagConfigService, useValue: { loadConfigFields, loadServeFlagFields } },
         { provide: UserTemplateService, useValue: userTemplateServiceSpy },
         { provide: RemotePresetsService, useValue: remotePresetsServiceSpy },
       ],
@@ -120,13 +148,13 @@ describe('TemplateManagerModalComponent', () => {
     expect(component.settingEntries().length).toBe(0);
   });
 
-  it('should save template and transition to manage mode', () => {
+  it('should save template and transition to manage mode', async () => {
     component.saveForm.setValue({
       name: 'My New Template',
       description: 'Test description',
     });
 
-    component.onSaveTemplate();
+    await component.onSaveTemplate();
 
     expect(userTemplateServiceSpy.saveTemplate).toHaveBeenCalledWith({
       name: 'My New Template',
@@ -139,13 +167,72 @@ describe('TemplateManagerModalComponent', () => {
     expect(component.selectedTemplateId()).toBe('tpl-new');
   });
 
-  it('should not save template when form is invalid', () => {
+  it('refuses to save a copy-only option under mount', async () => {
+    component.saveForm.controls.name.setValue('Mount template');
+    component.addKeyToCategory('mount', 'createEmptySrcDirs', 'true');
+
+    await component.onSaveTemplate();
+
+    expect(userTemplateServiceSpy.saveTemplate).not.toHaveBeenCalled();
+    expect(notificationServiceSpy.showError).toHaveBeenCalledWith({
+      key: 'backendErrors.rclone.invalidFlags',
+      params: { error: 'mount.createEmptySrcDirs' },
+    });
+  });
+
+  it('refuses to save an unknown field from the manage JSON editor', async () => {
+    component.mode.set('manage');
+    component.selectTemplate('tpl-1');
+    fixture.detectChanges();
+    component.manageViewMode.set('json');
+    component.jsonEditorContent.set(JSON.stringify({ mount: { typo_option: true } }));
+
+    await component.onSaveManageTemplate();
+
+    expect(userTemplateServiceSpy.updateTemplate).not.toHaveBeenCalled();
+  });
+
+  it('saves valid operation, serve subtype, and provider settings together', async () => {
+    component.saveForm.controls.name.setValue('Valid template');
+    component.addKeyToCategory('mount', 'AllowOther', 'true');
+    component.addKeyToCategory('copy', 'createEmptySrcDirs', 'true');
+    component.addKeyToCategory('serve', 'type', 'sftp');
+    component.addKeyToCategory('serve', 'sftp_only', 'enabled');
+    component.addKeyToCategory('remote', 'provider_specific_key', 'example');
+
+    await component.onSaveTemplate();
+
+    expect(loadServeFlagFields).toHaveBeenCalledWith('sftp');
+    expect(userTemplateServiceSpy.saveTemplate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        values: {
+          vfs: { dir_cache_time: '30m' },
+          mount: { AllowOther: true },
+          copy: { createEmptySrcDirs: true },
+          serve: { type: 'sftp', sftp_only: 'enabled' },
+          remote: { provider_specific_key: 'example' },
+        },
+      })
+    );
+  });
+
+  it('does not persist a draft that changed during validation', async () => {
+    component.saveForm.controls.name.setValue('Draft');
+    const pending = component.onSaveTemplate();
+    component.addKeyToCategory('mount', 'wrong_key', 'true');
+    await pending;
+
+    expect(userTemplateServiceSpy.saveTemplate).not.toHaveBeenCalled();
+    expect(component.saving()).toBe(false);
+  });
+
+  it('should not save template when form is invalid', async () => {
     component.saveForm.setValue({
       name: '   ',
       description: '',
     });
 
-    component.onSaveTemplate();
+    await component.onSaveTemplate();
     expect(userTemplateServiceSpy.saveTemplate).not.toHaveBeenCalled();
   });
 
@@ -187,13 +274,13 @@ describe('TemplateManagerModalComponent', () => {
     expect(component.isManageDirty()).toBe(true);
   });
 
-  it('should update template in manage mode', () => {
+  it('should update template in manage mode', async () => {
     component.mode.set('manage');
     component.selectedTemplateId.set('tpl-1');
     component.updateTemplateName('Updated Name');
     component.updateTemplateDesc('Updated Desc');
 
-    component.onSaveManageTemplate();
+    await component.onSaveManageTemplate();
 
     expect(userTemplateServiceSpy.updateTemplate).toHaveBeenCalledWith({
       id: 'tpl-1',

@@ -479,6 +479,7 @@
       mat-flat-button
       color="primary"
       [disabled]="
+        saving() ||
         saveForm.invalid ||
         selectedKeysCount() === 0 ||
         (saveViewMode() === 'json' && !!saveJsonError())
@@ -493,7 +494,9 @@
       type="button"
       mat-flat-button
       color="primary"
-      [disabled]="!isManageDirty() || (manageViewMode() === 'json' && !!jsonParseError())"
+      [disabled]="
+        saving() || !isManageDirty() || (manageViewMode() === 'json' && !!jsonParseError())
+      "
       (click)="onSaveManageTemplate()"
     >
       <mat-icon svgIcon="floppy-disk"></mat-icon>
