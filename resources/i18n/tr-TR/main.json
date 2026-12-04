@@ -801,7 +801,8 @@
       "about": "RClone Yöneticisi Hakkında",
       "quickRemote": "Hızlı Uzak Bağlantı",
       "detailedRemote": "Detaylı Uzak Bağlantı",
-      "wizard": "Sihirbaz"
+      "wizard": "Sihirbaz",
+      "templateManager": "Şablon Yöneticisi"
     }
   },
   "onboarding": {
@@ -1422,6 +1423,7 @@
       "importDestPath": "Hedef Yolunu İçe Aktar",
       "importMountPoint": "Bağlama Noktasını İçe Aktar",
       "applyToTask": "Göreve Uygula",
+      "applyToTemplate": "Şablona Uygula",
       "appliedToast": {
         "one": "{{count}} ayar başarıyla içe aktarıldı",
         "other": "{{count}} ayar başarıyla içe aktarıldı"
@@ -1437,9 +1439,6 @@
       "resultHelp": "Kopyala düğmesine tıklayın ve bu değeri gereken yere yapıştırın.",
       "applyToField": "Gizlenmiş değeri alana uygula",
       "apply": "Alana Uygula"
-    },
-    "presets": {
-      "noRemoteSelected": "Lütfen önce bir uzak bağlantı seçin"
     },
     "remoteConfig": {
       "remoteName": "Uzak Bağlantı Adı",
@@ -1488,7 +1487,7 @@
       "requiredBadge": "Gerekli",
       "nextQuestionHelp": "Devam etmek için bir sonraki soruyu yanıtlayın.",
       "defaultValue": "Varsayılan değer:",
-      "defaultPrefix": "Varsayılan:",
+      "defaultHint": "Varsayılan: {{value}}",
       "yes": "Evet",
       "no": "Hayır",
       "chooseOption": "Bir seçenek belirleyin",
@@ -5301,40 +5300,17 @@
   },
   "templates": {
     "title": "Şablonlar",
-    "presetTitle": "Hazır Ayarlar ve Şablonlar",
-    "applyPresets": "Varsayılan Hazır Ayarları Uygula",
-    "defaultPresets": "Varsayılan Ön Ayarlar",
-    "defaultPresetsDesc": "Bu uzak bağlantı türü ve sistem için optimize edilmiş temel yapılandırma.",
-    "userTemplates": "Kayıtlı Kullanıcı Şablonları",
-    "saveAsTemplate": "Mevcut Ayarları Şablon Olarak Kaydet...",
-    "manageTemplates": "Şablonları Yönet...",
-    "manageTitle": "Şablonları Yönet",
     "noUserTemplates": "Henüz kaydedilmiş özel şablon yok.",
     "newTitle": "Yeni Şablon",
     "templateName": "Şablon Adı",
     "templateDesc": "Açıklama (isteğe bağlı)",
-    "selectAllKeys": "Tüm Anahtarları Seç",
-    "deselectAllKeys": "Tüm Seçimleri Kaldır",
-    "addKeyToCategory": "Kategoriye Anahtar Ekle",
-    "addKey": "Anahtar Ekle",
-    "removeKey": "Anahtarı Kaldır",
     "deleteTemplate": "Şablonu Sil",
     "deleteConfirm": "\"{{name}}\" şablonunu silmek istediğinizden emin misiniz?",
-    "noCatKeys": "{{category}} kategorisinde henüz ayar yapılandırılmamış.",
-    "visualView": "Görsel Denetleyici",
-    "jsonView": "JSON Düzenleyici",
-    "key": "Anahtar",
-    "value": "Değer",
+    "discardConfirm": "Bu şablonda kaydedilmemiş değişiklikler var. Atılsın mı?",
     "namePlaceholder": "Örn. Hızlı S3 Yedekleme Ayarlarım",
     "descPlaceholder": "Bu ayarların kısa bir açıklaması...",
-    "keyPlaceholder": "Örn. dir_cache_time",
-    "valuePlaceholder": "Örn. 10m",
-    "selectedCount": "{{selected}} / {{total}} seçildi",
-    "keyCount": {
-      "one": "{{count}} anahtar",
-      "other": "{{count}} anahtar"
-    },
-    "zeroKeys": "0 anahtar",
+    "configuredSections": "Yapılandırılan bölümler",
+    "nothingConfigured": "Henüz bir şey ayarlanmadı. Kenar çubuğundan bir bölüm açıp bir seçeneği değiştirin.",
     "applySuccess": "\"{{name}}\" şablonu başarıyla uygulandı.",
     "savedSuccess": "\"{{name}}\" şablonu başarıyla kaydedildi.",
     "deletedSuccess": "Şablon başarıyla silindi.",
@@ -5351,7 +5327,33 @@
     "diffNew": "Yeni",
     "apply": "Şablonu Uygula",
     "noChangesDetected": "Bu şablondaki tüm ayarlar mevcut değerlerinizle zaten eşleşiyor.",
-    "selectCategoriesToApply": "Kategoriler ve Ayarlar"
+    "selectCategoriesToApply": "Kategoriler ve Ayarlar",
+    "backToList": "Şablonlara dön",
+    "details": "Ad ve açıklama",
+    "groupOperations": "İşlemler",
+    "groupShared": "Paylaşılan seçenekler",
+    "groupRemote": "Uzak Bağlantı",
+    "remoteNote": "Uzak bağlantı seçenekleri sağlayıcıya bağlıdır. Seçeneklerini düzenlemek için bir sağlayıcı seçin; diğer sağlayıcıların seçenekleri şablonda kalır.",
+    "saveCurrentTitle": "Mevcut ayarları kaydet",
+    "copyName": "{{name}} (kopya)",
+    "editCopy": "Kopyasını düzenle",
+    "contextHint": "Uygulanacak şablonu seçin. Şunları doldurabilir: {{sections}}",
+    "group": {
+      "mine": "Şablonlarınız",
+      "builtIn": "Yerleşik (yeni uzak bağlantılar için)"
+    },
+    "builtIn": {
+      "recommended": "Önerilen ayarlar",
+      "objectStorage": "Nesne depolama (S3, B2, GCS)",
+      "webdav": "WebDAV",
+      "nextcloud": "Nextcloud / ownCloud"
+    },
+    "builtInDescription": {
+      "recommended": "Her yeni uzak bağlantının başladığı tam VFS önbelleği ve dengeli aktarım ayarları.",
+      "objectStorage": "Önerilen ayarlar ve S3, Backblaze B2 ile Google Cloud Storage için iyileştirmeler: paralel yükleme, daha büyük parçalar, HTTP/2 kapalı.",
+      "webdav": "WebDAV sunucuları için biraz daha uzun geri yazma gecikmesi içeren önerilen ayarlar.",
+      "nextcloud": "Nextcloud ve ownCloud için daha büyük yükleme parça boyutu içeren WebDAV ayarları."
+    }
   },
   "navigation": {},
   "provision": {
