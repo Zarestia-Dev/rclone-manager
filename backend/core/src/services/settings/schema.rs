@@ -79,6 +79,14 @@ pub struct GeneralSettings {
     pub start_on_startup: bool,
 
     #[setting(
+        label = "settings.general.start_on_startup_early.label",
+        description = "settings.general.start_on_startup_early.description"
+    )]
+    #[cfg(all(windows, feature = "tray"))]
+    #[serde(default)]
+    pub start_on_startup_early: bool,
+
+    #[setting(
         label = "settings.general.notifications.label",
         description = "settings.general.notifications.description"
     )]
@@ -165,6 +173,8 @@ impl Default for GeneralSettings {
             notifications: true,
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             start_on_startup: false,
+            #[cfg(all(windows, feature = "tray"))]
+            start_on_startup_early: false,
             #[cfg(all(desktop, any(feature = "desktop", feature = "mobile")))]
             standalone_dialogs: false,
             #[cfg(all(
@@ -856,6 +866,10 @@ mod feature_tests {
         assert_eq!(
             settings.get("start_on_startup").is_some(),
             cfg!(not(any(target_os = "android", target_os = "ios")))
+        );
+        assert_eq!(
+            settings.get("start_on_startup_early"),
+            cfg!(all(windows, feature = "tray")).then_some(&serde_json::Value::Bool(false))
         );
         assert_eq!(
             settings.get("system_accent_color"),

@@ -8,6 +8,34 @@ use crate::context::AppHandle;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
+#[cfg(all(windows, feature = "tray"))]
+mod windows_task;
+
+#[cfg(all(windows, feature = "tray"))]
+pub(crate) use windows_task::Mode as WindowsMode;
+
+#[cfg(all(windows, feature = "tray"))]
+pub(crate) fn change_windows<T>(
+    app: &AppHandle,
+    mode: impl FnOnce() -> Result<Option<WindowsMode>, String>,
+    refresh: bool,
+    save: impl FnOnce() -> Result<T, String>,
+) -> Result<T, String> {
+    windows_task::change(
+        app.product().display_name,
+        executable()?,
+        mode,
+        refresh,
+        save,
+    )
+}
+
+/// Called by the Windows installer before the executable is removed.
+#[cfg(all(windows, feature = "tray"))]
+pub fn remove_windows_startup_task() -> Result<(), String> {
+    windows_task::cleanup(executable()?)
+}
+
 /// Read at start: once a package update replaces the file, Linux names the running
 /// executable as deleted.
 static EXECUTABLE: LazyLock<Result<PathBuf, String>> =
@@ -142,6 +170,26 @@ pub async fn sync(app: &AppHandle) -> Result<(), String> {
     }
     if cfg!(debug_assertions) {
         return Ok(());
+    }
+    #[cfg(all(windows, feature = "tray"))]
+    if app.product().mode == "desktop" {
+        use crate::services::settings::{AppSettingsManager, blocking};
+        let app = app.clone();
+        let startup_app = app.clone();
+        return blocking(&app, move |manager: &AppSettingsManager| {
+            change_windows(
+                &startup_app,
+                || {
+                    let settings = manager.get_all().map_err(|error| error.to_string())?;
+                    Ok(settings.general.start_on_startup.then(|| {
+                        WindowsMode::from_settings(true, settings.general.start_on_startup_early)
+                    }))
+                },
+                true,
+                || Ok(()),
+            )
+        })
+        .await?;
     }
     set(app, true).await
 }

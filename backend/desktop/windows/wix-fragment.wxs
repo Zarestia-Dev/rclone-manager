@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Fragment>
+    <CustomAction Id="RemoveEarlyStartupTask" FileKey="Path"
+                  ExeCommand="--remove-windows-startup-task"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="RemoveEarlyStartupTask" Before="RemoveFiles">
+        Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE
+      </Custom>
+    </InstallExecuteSequence>
+
     <!-- Define the SendToFolder directory structure under the root TARGETDIR -->
     <DirectoryRef Id="TARGETDIR">
       <Directory Id="AppDataFolder" Name="AppData">

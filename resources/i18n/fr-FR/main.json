@@ -497,6 +497,10 @@
         "label": "Lancer au démarrage",
         "description": "Démarrer automatiquement l'application au démarrage du système. Un coffre verrouillé reste verrouillé tant que vous n'ouvrez pas l'application."
       },
+      "start_on_startup_early": {
+        "label": "Démarrer plus tôt à la connexion",
+        "description": "Si le démarrage automatique est activé, le Planificateur de tâches Windows ouvre cette copie dans la zone de notification dès la connexion."
+      },
       "notifications": {
         "label": "Activer les notifications",
         "description": "Afficher des notifications système. Choisissez les événements concernés dans Alertes et notifications › Règles ; pendant que vous utilisez l'application, seuls les échecs sont signalés."

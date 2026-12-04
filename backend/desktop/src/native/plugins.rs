@@ -83,11 +83,19 @@ fn register_single_instance(builder: tauri::Builder<tauri::Wry>) -> tauri::Build
                 crate::utils::spawn(async move {
                     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
 
-                    let app_for_main = app_clone.clone();
-                    let _ = app_clone.run_on_main_thread(move || {
+                    #[cfg(windows)]
+                    {
                         log::info!("Second instance detected, presenting main window");
-                        crate::desktop::window::present_main_window(&app_for_main);
-                    });
+                        crate::desktop::window::request_main_window(&app_clone);
+                    }
+                    #[cfg(not(windows))]
+                    {
+                        let app_for_main = app_clone.clone();
+                        let _ = app_clone.run_on_main_thread(move || {
+                            log::info!("Second instance detected, presenting main window");
+                            crate::desktop::window::present_main_window(&app_for_main);
+                        });
+                    }
                 });
             })
             .build(),
