@@ -801,7 +801,8 @@
       "about": "O RClone Manager",
       "quickRemote": "Remoto Rápido",
       "detailedRemote": "Remoto Detalhado",
-      "wizard": "Assistente"
+      "wizard": "Assistente",
+      "templateManager": "Gerenciador de Modelos"
     }
   },
   "onboarding": {
@@ -1422,6 +1423,7 @@
       "importDestPath": "Caminho de Destino de Importação",
       "importMountPoint": "Importar Ponto de Montagem",
       "applyToTask": "Aplicar à Tarefa",
+      "applyToTemplate": "Aplicar ao Modelo",
       "appliedToast": {
         "one": "{{count}} opção importada com sucesso",
         "other": "{{count}} opções importadas com sucesso"
@@ -1437,9 +1439,6 @@
       "resultHelp": "Clique no botão de cópia e cole o valor onde for necessário.",
       "applyToField": "Aplicar valor obscurecido ao campo",
       "apply": "Aplicar ao Campo"
-    },
-    "presets": {
-      "noRemoteSelected": "Por favor, selecione um remote primeiro"
     },
     "remoteConfig": {
       "remoteName": "Nome Remoto",
@@ -1488,7 +1487,7 @@
       "requiredBadge": "Requerido",
       "nextQuestionHelp": "Responder à próxima pergunta para continuar.",
       "defaultValue": "Valor padrão:",
-      "defaultPrefix": "Padrão:",
+      "defaultHint": "Padrão: {{value}}",
       "yes": "Sim",
       "no": "Não",
       "chooseOption": "Escolha uma opção",
@@ -5301,40 +5300,17 @@
   },
   "templates": {
     "title": "Modelos",
-    "presetTitle": "Predefinições e Modelos",
-    "applyPresets": "Aplicar Predefinições Padrão",
-    "defaultPresets": "Predefinições padrão",
-    "defaultPresetsDesc": "Configuração básica otimizada para este tipo de remoto e sistema.",
-    "userTemplates": "Modelos Salvos do Usuário",
-    "saveAsTemplate": "Salvar Configurações Atuais como Modelo...",
-    "manageTemplates": "Gerenciar Modelos...",
-    "manageTitle": "Gerenciar Modelos",
     "noUserTemplates": "Nenhum modelo personalizado salvo ainda.",
     "newTitle": "Novo Modelo",
     "templateName": "Nome do Modelo",
     "templateDesc": "Descrição (opcional)",
-    "selectAllKeys": "Selecionar Todas as Chaves",
-    "deselectAllKeys": "Desmarcar Todas as Chaves",
-    "addKeyToCategory": "Adicionar Chave à Categoria",
-    "addKey": "Adicionar Chave",
-    "removeKey": "Remover Chave",
     "deleteTemplate": "Excluir Modelo",
     "deleteConfirm": "Tem certeza de que deseja excluir o modelo \"{{name}}\"?",
-    "noCatKeys": "Nenhuma configuração em {{category}} ainda.",
-    "visualView": "Inspetor Visual",
-    "jsonView": "Editor JSON",
-    "key": "Chave",
-    "value": "Valor",
+    "discardConfirm": "Este modelo tem alterações não salvas. Descartá-las?",
     "namePlaceholder": "ex.: Minhas configurações rápidas de backup S3",
     "descPlaceholder": "Breve descrição destas configurações...",
-    "keyPlaceholder": "ex.: dir_cache_time",
-    "valuePlaceholder": "ex.: 10m",
-    "selectedCount": "{{selected}} / {{total}} selecionados",
-    "keyCount": {
-      "one": "{{count}} chave",
-      "other": "{{count}} chaves"
-    },
-    "zeroKeys": "0 chaves",
+    "configuredSections": "Seções configuradas",
+    "nothingConfigured": "Nada foi definido ainda. Abra uma seção na barra lateral e altere uma opção.",
     "applySuccess": "Modelo \"{{name}}\" aplicado com sucesso.",
     "savedSuccess": "Modelo \"{{name}}\" salvo com sucesso.",
     "deletedSuccess": "Modelo excluído com sucesso.",
@@ -5351,7 +5327,33 @@
     "diffNew": "Novo",
     "apply": "Aplicar Modelo",
     "noChangesDetected": "Todas as configurações deste modelo já correspondem aos valores atuais.",
-    "selectCategoriesToApply": "Categorias e Configurações"
+    "selectCategoriesToApply": "Categorias e Configurações",
+    "backToList": "Voltar aos modelos",
+    "details": "Nome e descrição",
+    "groupOperations": "Operações",
+    "groupShared": "Opções compartilhadas",
+    "groupRemote": "Remoto",
+    "remoteNote": "As opções do remoto dependem do fornecedor. Escolha um fornecedor para editar as opções dele; as opções de outros fornecedores permanecem no modelo.",
+    "saveCurrentTitle": "Salvar as configurações atuais",
+    "copyName": "{{name}} (cópia)",
+    "editCopy": "Editar uma cópia",
+    "contextHint": "Escolha um modelo para aplicar. Ele pode preencher: {{sections}}",
+    "group": {
+      "mine": "Seus modelos",
+      "builtIn": "Integrados (para novos remotos)"
+    },
+    "builtIn": {
+      "recommended": "Configurações recomendadas",
+      "objectStorage": "Armazenamento de objetos (S3, B2, GCS)",
+      "webdav": "WebDAV",
+      "nextcloud": "Nextcloud / ownCloud"
+    },
+    "builtInDescription": {
+      "recommended": "Cache VFS completo e configurações de transferência equilibradas com que cada novo remoto começa.",
+      "objectStorage": "As configurações recomendadas mais o ajuste para S3, Backblaze B2 e Google Cloud Storage: envios em paralelo, blocos maiores e sem HTTP/2.",
+      "webdav": "As configurações recomendadas com um atraso de gravação em segundo plano um pouco maior para servidores WebDAV.",
+      "nextcloud": "As configurações de WebDAV com um tamanho de bloco de envio maior para Nextcloud e ownCloud."
+    }
   },
   "navigation": {},
   "provision": {
