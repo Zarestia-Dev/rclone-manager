@@ -40,6 +40,27 @@ describe('EscapeCloseDirective', () => {
     expect(mockDialogRef.close).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves the dialog open when a child control has already handled Escape', () => {
+    TestBed.configureTestingModule({
+      imports: [TestHostComponent],
+      providers: [
+        { provide: MatDialogRef, useValue: mockDialogRef },
+        { provide: MatDialog, useValue: mockDialog },
+      ],
+    });
+
+    fixture = TestBed.createComponent(TestHostComponent);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    root.addEventListener('keydown', event => event.preventDefault());
+
+    root.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    );
+
+    expect(mockDialogRef.close).not.toHaveBeenCalled();
+  });
+
   it('should NOT close dialog when Escape is pressed and another dialog is top of stack', () => {
     mockDialog.openDialogs = [mockDialogRef, mockOtherDialogRef];
 

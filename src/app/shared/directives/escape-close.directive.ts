@@ -14,7 +14,7 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
  *   @Component({ hostDirectives: [EscapeCloseDirective] })
  *
  * The directive is a no-op when not inside a MatDialog (the `MatDialogRef` injection is optional).
- * Only closes the dialog if it is the top-most active dialog in the MatDialog stack.
+ * Leaves the dialog open if a child control handled Escape or another dialog is on top.
  */
 @Directive({
   selector: '[appEscapeClose]',
@@ -23,9 +23,9 @@ export class EscapeCloseDirective {
   private readonly dialogRef = inject(MatDialogRef<unknown>, { optional: true });
   private readonly dialog = inject(MatDialog, { optional: true });
 
-  @HostListener('document:keydown.escape')
-  close(): void {
-    if (!this.dialogRef) return;
+  @HostListener('document:keydown.escape', ['$event'])
+  close(event: Event): void {
+    if (event.defaultPrevented || !this.dialogRef) return;
     if (this.dialog && this.dialog.openDialogs.length > 0) {
       const topDialog = this.dialog.openDialogs[this.dialog.openDialogs.length - 1];
       if (topDialog !== this.dialogRef) {
