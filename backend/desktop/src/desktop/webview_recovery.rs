@@ -8,7 +8,6 @@
 //! Refresh button when the renderer exits.
 
 /// What to do with a window whose webview can no longer draw.
-#[cfg(any(all(windows, feature = "desktop"), test))]
 #[derive(Debug, PartialEq, Eq)]
 enum Recovery {
     /// Destroy the main window and build a new one in its place.
@@ -18,7 +17,6 @@ enum Recovery {
     Destroy,
 }
 
-#[cfg(any(all(windows, feature = "desktop"), test))]
 fn recovery_for(label: &str, was_visible: bool) -> Recovery {
     if label == "main" && was_visible {
         Recovery::RecreateMain
@@ -28,7 +26,6 @@ fn recovery_for(label: &str, was_visible: bool) -> Recovery {
 }
 
 /// Watches the window's webview for a browser process exit and recovers the window.
-#[cfg(all(windows, feature = "desktop"))]
 pub(crate) fn watch(window: &tauri::WebviewWindow) {
     use tauri::Manager;
 
@@ -45,7 +42,6 @@ pub(crate) fn watch(window: &tauri::WebviewWindow) {
     }
 }
 
-#[cfg(all(windows, feature = "desktop"))]
 unsafe fn register(
     controller: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Controller,
     app: tauri::AppHandle,
@@ -80,7 +76,6 @@ unsafe fn register(
     }
 }
 
-#[cfg(all(windows, feature = "desktop"))]
 fn recover(app: &tauri::AppHandle, label: &str) {
     use tauri::Manager;
 
