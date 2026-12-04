@@ -367,6 +367,7 @@ async fn watch_loop(
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut awake: Option<AwakeHold> = None;
     let mut resolved = HashMap::new();
+    resolve_roots(&roots, &mut resolved);
     loop {
         // A missing root alone does not keep the device awake: it may stay missing for days.
         let waiting = !changes.waiting.is_empty() || in_flight.is_some();
@@ -393,6 +394,7 @@ async fn watch_loop(
             },
             _ = tick.tick(), if busy => {
                 retry_missing_roots(&mut watcher, &pending_roots, &mut changes);
+                resolve_roots(&roots, &mut resolved);
                 settle_run(&mut in_flight, &mut changes, &id).await;
                 if in_flight.is_some() || !changes.is_quiet(config.delay) || changes.waiting.is_empty() {
                     continue;

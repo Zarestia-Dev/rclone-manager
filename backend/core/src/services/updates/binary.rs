@@ -165,7 +165,7 @@ fn replace_bundle_as_administrator(
 
 /// The shell script that replaces `bundle` with `candidate`: the old bundle stays
 /// aside until the copy has worked and is put back when it has not.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", all(test, unix)))]
 fn bundle_swap_script(bundle: &Path, candidate: &Path) -> String {
     use crate::utils::process::command::shell_quote;
     let bundle = bundle.to_string_lossy();
