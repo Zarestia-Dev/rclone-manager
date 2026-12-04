@@ -56,6 +56,8 @@ jni = "0.22"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Registry", "Win32_System_Threading"] }
 # Reads the system accent colour (see native/accent.rs).
 windows = { version = "0.62", features = ["Foundation", "UI", "UI_ViewManagement"], optional = true }
+# Recovers windows whose WebView2 browser process exited (see desktop/webview_recovery.rs).
+webview2-com = { version = "0.39", optional = true }
 [target.'cfg(target_os = "macos")'.dependencies]
 # Reads the system accent colour (see native/accent.rs).
 block2 = { version = "0.6", optional = true }
@@ -77,6 +79,7 @@ desktop = [
     "tauri/devtools",
     "dep:zbus",
     "dep:windows",
+    "dep:webview2-com",
     "dep:block2",
     "dep:objc2",
     "dep:objc2-app-kit",

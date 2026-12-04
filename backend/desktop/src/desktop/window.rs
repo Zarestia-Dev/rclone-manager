@@ -45,6 +45,8 @@ pub fn create_app_window(app_handle: &tauri::AppHandle) -> tauri::Result<()> {
             .title(crate::app::PRODUCT.display_name);
 
     let window = apply_platform_config(builder).build()?;
+    #[cfg(all(windows, feature = "desktop"))]
+    super::webview_recovery::watch(&window);
     focus_window(&window);
 
     #[cfg(target_os = "macos")]
@@ -141,6 +143,8 @@ pub async fn new_window(app_handle: tauri::AppHandle, opts: WindowOptions) -> bo
         .build()
     {
         Ok(window) => {
+            #[cfg(all(windows, feature = "desktop"))]
+            super::webview_recovery::watch(&window);
             focus_window(&window);
             #[cfg(target_os = "macos")]
             crate::native::dock::update_macos_dock_visibility(&app_handle);
