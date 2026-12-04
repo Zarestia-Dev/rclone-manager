@@ -4758,6 +4758,7 @@ dependencies = [
  "tokio",
  "url",
  "urlencoding",
+ "webview2-com",
  "windows",
  "windows-sys 0.61.2",
  "zbus 6.1.0",
