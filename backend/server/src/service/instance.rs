@@ -160,16 +160,22 @@ fn run(app: &AppHandle, path: &Path) {
     });
 }
 
-/// The startup scan and the watcher can both see a request; renaming it is atomic,
-/// so only one of them gets it.
+/// The startup scan and the watcher can both see a request; creating the claim file
+/// fails for all but one of them. (Renaming the request is not enough: on Windows
+/// it works through a handle, so two renames of the same file can both succeed.)
 fn take(path: &Path) -> Option<Request> {
     if path.extension().is_none_or(|extension| extension != "json") {
         return None;
     }
-    let taken = path.with_extension("taken");
-    std::fs::rename(path, &taken).ok()?;
-    let bytes = std::fs::read(&taken);
-    let _ = std::fs::remove_file(&taken);
+    let claim = path.with_extension("taken");
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&claim)
+        .ok()?;
+    let bytes = std::fs::read(path);
+    let _ = std::fs::remove_file(path);
+    let _ = std::fs::remove_file(&claim);
     let bytes = bytes.ok()?;
     serde_json::from_slice(&bytes)
         .inspect_err(|error| log::warn!("Ignoring invalid SendTo request: {error}"))
