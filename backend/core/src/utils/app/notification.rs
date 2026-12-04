@@ -118,6 +118,10 @@ pub enum EngineStage {
 #[derive(Debug, Clone)]
 pub enum SystemStage {
     AllJobsStopped,
+    /// The backend never became ready for the automatic mounts.
+    StartupMountsUnavailable {
+        error: String,
+    },
     /// Cron schedules and file watchers could not be prepared at startup.
     AutomationUnavailable {
         error: String,
@@ -430,6 +434,12 @@ impl NotificationEvent {
             Self::System(SystemStage::AllJobsStopped) => {
                 alert(Kind::System, Stopped, "allJobsStopped", &[])
             }
+            Self::System(SystemStage::StartupMountsUnavailable { error }) => alert(
+                Kind::System,
+                Failed,
+                "startupMountsUnavailable",
+                &[("error", error)],
+            ),
             Self::System(SystemStage::AutomationUnavailable { error }) => alert(
                 Kind::System,
                 Failed,
@@ -549,6 +559,7 @@ mod tests {
             NotificationEvent::Engine(EngineStage::Restarted),
             NotificationEvent::Engine(EngineStage::RestartFailed { error: error() }),
             NotificationEvent::System(SystemStage::AllJobsStopped),
+            NotificationEvent::System(SystemStage::StartupMountsUnavailable { error: error() }),
             NotificationEvent::System(SystemStage::AutomationUnavailable { error: error() }),
         ]);
         for update in [
