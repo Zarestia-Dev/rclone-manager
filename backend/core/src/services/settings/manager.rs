@@ -6,10 +6,19 @@ use crate::services::settings::schema::AppSettings;
 
 /// Creates a new `AppSettingsManager` with all necessary sub-settings.
 pub fn create_settings_manager(config_dir: &Path) -> Result<AppSettingsManager, String> {
-    let mut builder = rcman::SettingsManager::builder("rclone-manager", env!("CARGO_PKG_VERSION"))
+    let builder = rcman::SettingsManager::builder("rclone-manager", env!("CARGO_PKG_VERSION"))
         .with_config_dir(config_dir)
-        .with_env_prefix("RCLONE_MANAGER")
-        .with_env_credentials()
+        .with_env_prefix("RCLONE_MANAGER");
+    // Tests keep secrets in memory: on a macOS CI runner a keychain read waits
+    // on an access prompt nobody answers, and tests must not write to the
+    // developer's own keychain.
+    #[cfg(not(test))]
+    let builder = builder.with_env_credentials();
+    #[cfg(test)]
+    let builder = builder.with_credential_config(rcman::CredentialConfig::Custom(
+        std::sync::Arc::new(rcman::MemoryBackend::new()),
+    ));
+    let mut builder = builder
         .with_vault()
         .with_schema::<AppSettings>()
         .with_sub_settings(

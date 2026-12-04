@@ -4,7 +4,12 @@
 //! to automatically start any profiles that are configured with autoStart: true
 
 use crate::context::AppHandle;
+use crate::rclone::backend::connectivity::{HealthStatus, check_api_health};
+use crate::rclone::backend::{BackendManager, routing_transport::RoutingTransport};
 use crate::services::settings::AppSettingsManager;
+use crate::services::settings::access;
+use crate::utils::app::notification::{NotificationEvent, SystemStage, notify};
+use crate::utils::types::state::RcloneState;
 use crate::{
     rclone::{
         backend::types::Backend,
@@ -20,7 +25,55 @@ use crate::{
 };
 use log::{info, warn};
 use std::collections::HashMap;
+use std::future::Future;
 use std::time::Duration;
+use tokio_util::sync::CancellationToken;
+
+const MOUNT_READINESS_TIMEOUT: Duration = Duration::from_secs(10);
+const MOUNT_READINESS_POLL_INTERVAL: Duration = Duration::from_millis(250);
+
+#[derive(Debug, PartialEq, Eq)]
+enum MountReadiness {
+    Ready,
+    AuthenticationRejected,
+    TimedOut,
+    Cancelled,
+}
+
+/// Wait once for the startup mounts as a group. The deadline covers slow probes too.
+async fn wait_for_mount_readiness<Fut>(
+    shutdown: &CancellationToken,
+    timeout: Duration,
+    mut check: impl FnMut() -> Fut,
+) -> MountReadiness
+where
+    Fut: Future<Output = HealthStatus>,
+{
+    let probe = async {
+        loop {
+            match check().await {
+                HealthStatus::Healthy => return MountReadiness::Ready,
+                HealthStatus::AuthRequired => return MountReadiness::AuthenticationRejected,
+                HealthStatus::Unreachable => {
+                    tokio::time::sleep(MOUNT_READINESS_POLL_INTERVAL).await
+                }
+            }
+        }
+    };
+    tokio::select! {
+        biased;
+        () = shutdown.cancelled() => MountReadiness::Cancelled,
+        outcome = tokio::time::timeout(timeout, probe) => outcome.unwrap_or(MountReadiness::TimedOut),
+    }
+}
+
+fn has_auto_start_mounts(settings: &HashMap<String, RemoteSettings>) -> bool {
+    settings.values().any(|remote| {
+        remote
+            .get_configs(OperationType::Mount)
+            .is_some_and(|profiles| profiles.values().any(|config| config.app.auto_start))
+    })
+}
 
 /// Auto-start all profiles that have autoStart: true
 /// This is called during app initialization.
@@ -34,6 +87,7 @@ pub async fn autostart_profiles(
     snapshot: Option<(Backend, HashMap<String, RemoteSettings>)>,
 ) {
     info!("Starting auto-start profiles check...");
+    let session_revision = access::revision(&app);
     let (backend, settings_map) = match snapshot {
         Some(snapshot) => snapshot,
         None => {
@@ -44,10 +98,57 @@ pub async fn autostart_profiles(
         }
     };
 
+    let readiness = if has_auto_start_mounts(&settings_map) {
+        let manager = app.state::<BackendManager>();
+        wait_for_mount_readiness(
+            &app.state::<RcloneState>().shutdown,
+            MOUNT_READINESS_TIMEOUT,
+            async || {
+                // A restart can replace Local's generated credentials. Resolve the
+                // same backend by name on each probe rather than freezing its auth.
+                let Some(current) = manager.get(&backend.name).await else {
+                    return HealthStatus::Unreachable;
+                };
+                let generating_auth = current.is_local && !current.has_valid_auth();
+                let transport = RoutingTransport::for_backend(app.clone(), current);
+                match check_api_health(transport.as_ref()).await {
+                    HealthStatus::AuthRequired if generating_auth => HealthStatus::Unreachable,
+                    health => health,
+                }
+            },
+        )
+        .await
+    } else {
+        MountReadiness::Ready
+    };
+
+    if access::require_session(&app, session_revision).is_err() {
+        return;
+    }
+    let skip_mounts = match readiness {
+        MountReadiness::Ready => false,
+        MountReadiness::AuthenticationRejected | MountReadiness::TimedOut => {
+            let error = if readiness == MountReadiness::AuthenticationRejected {
+                crate::localized_error!("backendErrors.rclone.rcAuthFailed", "error" => "HTTP 401/403")
+            } else {
+                crate::localized_error!("backendErrors.rclone.startupTimeout", "seconds" => MOUNT_READINESS_TIMEOUT.as_secs())
+            };
+            notify(
+                &app,
+                NotificationEvent::System(SystemStage::StartupMountsUnavailable { error }),
+            );
+            true
+        }
+        MountReadiness::Cancelled => return,
+    };
+
     let mut tasks: Vec<tokio::task::JoinHandle<()>> = Vec::new();
 
     for (remote_name, settings) in &settings_map {
         for &op_type in OperationType::ALL {
+            if skip_mounts && op_type == OperationType::Mount {
+                continue;
+            }
             if let Some(configs) = settings.get_configs(op_type) {
                 push_auto_start_tasks(
                     &mut tasks,
@@ -244,6 +345,59 @@ mod tests {
         Arc,
         atomic::{AtomicBool, Ordering},
     };
+
+    #[tokio::test]
+    async fn mounting_can_start_when_a_temporarily_unreachable_backend_recovers() {
+        let shutdown = CancellationToken::new();
+        let mut probes = 0;
+        let outcome = wait_for_mount_readiness(&shutdown, Duration::from_secs(2), || {
+            probes += 1;
+            std::future::ready(if probes == 1 {
+                HealthStatus::Unreachable
+            } else {
+                HealthStatus::Healthy
+            })
+        })
+        .await;
+        assert_eq!(outcome, MountReadiness::Ready);
+        assert_eq!(probes, 2);
+    }
+
+    #[tokio::test]
+    async fn the_mount_deadline_covers_a_hung_probe() {
+        let shutdown = CancellationToken::new();
+        let outcome = wait_for_mount_readiness(&shutdown, Duration::from_millis(20), || {
+            std::future::pending::<HealthStatus>()
+        })
+        .await;
+        assert_eq!(outcome, MountReadiness::TimedOut);
+    }
+
+    #[tokio::test]
+    async fn shutdown_cancels_the_mount_wait_even_during_a_probe() {
+        let shutdown = CancellationToken::new();
+        let (entered, entered_probe) = tokio::sync::oneshot::channel();
+        let mut entered = Some(entered);
+        let wait = wait_for_mount_readiness(&shutdown, Duration::from_secs(3), || {
+            entered.take().unwrap().send(()).unwrap();
+            std::future::pending::<HealthStatus>()
+        });
+        let (outcome, ()) = tokio::join!(wait, async {
+            entered_probe.await.unwrap();
+            shutdown.cancel();
+        });
+        assert_eq!(outcome, MountReadiness::Cancelled);
+    }
+
+    #[tokio::test]
+    async fn authentication_rejection_stops_the_mount_wait() {
+        let shutdown = CancellationToken::new();
+        let outcome = wait_for_mount_readiness(&shutdown, Duration::from_secs(2), || {
+            std::future::ready(HealthStatus::AuthRequired)
+        })
+        .await;
+        assert_eq!(outcome, MountReadiness::AuthenticationRejected);
+    }
 
     fn app_with_state() -> AppHandle {
         let app = AppHandle::default();

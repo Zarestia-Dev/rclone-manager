@@ -9,7 +9,7 @@
     matIconButton
     [cdkMenuTriggerFor]="customAddMenu() ?? addRemoteMenu"
     [attr.aria-label]="'titlebar.addRemoteMenu' | translate"
-    [attr.title]="'titlebar.addRemoteMenu' | translate"
+    [appKeyboardHint]="'titlebar.addRemoteMenu' | translate"
     data-tauri-drag-region="false"
   >
     <mat-icon svgIcon="plus" aria-hidden="true"></mat-icon>
@@ -24,7 +24,7 @@
       matIconButton
       (click)="onHomeClicked()"
       [attr.aria-label]="'titlebar.home' | translate"
-      [attr.title]="'titlebar.home' | translate"
+      [appKeyboardHint]="'titlebar.home' | translate"
       data-tauri-drag-region="false"
     >
       <mat-icon svgIcon="rclone" aria-hidden="true"></mat-icon>
@@ -41,7 +41,7 @@
       (click)="connectionService.runInternetCheck()"
       [disabled]="connectionService.status() === 'checking'"
       [attr.aria-label]="'titlebar.internetStatus' | translate"
-      [attr.title]="connectionService.getTooltip()"
+      [appKeyboardHint]="connectionService.getTooltip()"
       data-tauri-drag-region="false"
     >
       @if (connectionService.status() !== 'checking') {
@@ -63,7 +63,7 @@
         matIconButton
         (click)="detachOverlay()"
         [attr.aria-label]="'nautilus.contextMenu.openNewWindow' | translate"
-        [attr.title]="'nautilus.contextMenu.openNewWindow' | translate"
+        [appKeyboardHint]="'nautilus.contextMenu.openNewWindow' | translate"
         data-tauri-drag-region="false"
       >
         <mat-icon svgIcon="open-link" aria-hidden="true"></mat-icon>
@@ -73,7 +73,7 @@
       matIconButton
       (click)="closeOverlay()"
       [attr.aria-label]="'common.close' | translate"
-      [attr.title]="'common.close' | translate"
+      [appKeyboardHint]="'common.close' | translate"
       data-tauri-drag-region="false"
     >
       <mat-icon svgIcon="circle-xmark" aria-hidden="true"></mat-icon>
