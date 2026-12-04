@@ -1,18 +1,19 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MatIconRegistry } from '@angular/material/icon';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PreferencesModalComponent } from './preferences-modal.component';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { LocalStorageService } from 'src/app/services/ui/state/local-storage.service';
-import { ValidatorRegistryService } from 'src/app/services/ui/validation/validator-registry.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 
-describe('PreferencesModalComponent search', () => {
+describe('PreferencesModalComponent', () => {
+  let fixture: ComponentFixture<PreferencesModalComponent>;
   let component: PreferencesModalComponent;
   const openTransferOptions = vi.fn();
   const getSettingValue = vi.fn();
@@ -37,7 +38,13 @@ describe('PreferencesModalComponent search', () => {
         { provide: MAT_DIALOG_DATA, useValue: dialogData },
         { provide: FileSystemService, useValue: {} },
         { provide: LocalStorageService, useValue: {} },
-        { provide: ValidatorRegistryService, useValue: {} },
+        {
+          provide: MatIconRegistry,
+          useValue: {
+            getNamedSvgIcon: (): Observable<SVGElement> =>
+              of(document.createElementNS('http://www.w3.org/2000/svg', 'svg')),
+          },
+        },
         { provide: ModalService, useValue: { openTransferOptions } },
         { provide: NotificationService, useValue: { showError } },
         {
@@ -57,6 +64,37 @@ describe('PreferencesModalComponent search', () => {
                   description: 'settings.backgroundHelp',
                 },
               },
+              'general.default_view': {
+                value_type: 'select',
+                default: 'main',
+                value: 'main',
+                metadata: { label: 'settings.viewLabel' },
+                options: [{ value: 'main', label: 'settings.mainView' }],
+              },
+              'general.poll_interval': {
+                value_type: 'int',
+                default: 5,
+                value: 5,
+                metadata: { label: 'settings.intervalLabel' },
+              },
+              'general.profile_name': {
+                value_type: 'string',
+                default: '',
+                value: 'Kim',
+                metadata: { label: 'settings.profileLabel' },
+              },
+              'general.binary_path': {
+                value_type: 'file',
+                default: '',
+                value: '/tmp/rclone',
+                metadata: { label: 'settings.pathLabel' },
+              },
+              'general.flags': {
+                value_type: 'string[]',
+                default: [],
+                value: [],
+                metadata: { label: 'settings.flagsLabel' },
+              },
               'unknown.hidden': { default: false, metadata: { label: 'settings.backgroundLabel' } },
               'nautilus.starred': {
                 default: [],
@@ -74,14 +112,50 @@ describe('PreferencesModalComponent search', () => {
           },
         },
       ],
-    }).overrideComponent(PreferencesModalComponent, { set: { template: '', imports: [] } });
+    });
     TestBed.inject(TranslateService).setTranslation('tr', {
       settings: {
         backgroundLabel: 'Arka planda çalış',
         backgroundHelp: 'Pencere kapalıyken devam et.',
+        viewLabel: 'Başlangıç görünümü',
+        mainView: 'Ana menü',
+        intervalLabel: 'Yenileme aralığı',
+        profileLabel: 'Profil adı',
+        pathLabel: 'Rclone yolu',
+        flagsLabel: 'Ek bayraklar',
+      },
+      modals: {
+        preferences: {
+          resetToDefault: 'Varsayılana sıfırla',
+          aria: {
+            filePathFor: '{{name}} için dosya yolu',
+            browseFor: '{{name}} için gözat',
+            addNewItem: 'Yeni {{name}} öğesi ekle',
+          },
+        },
       },
     });
-    component = TestBed.createComponent(PreferencesModalComponent).componentInstance;
+    fixture = TestBed.createComponent(PreferencesModalComponent);
+    component = fixture.componentInstance;
+  });
+
+  it.each([
+    ['Arka planda çalış', 'button[role="switch"]', 'Arka planda çalış'],
+    ['Başlangıç görünümü', '[role="combobox"]', 'Başlangıç görünümü'],
+    ['Yenileme aralığı', 'app-number-input input', 'Yenileme aralığı'],
+    ['Profil adı', 'input', 'Profil adı'],
+    ['Rclone yolu', 'input', 'Rclone yolu için dosya yolu'],
+    ['Rclone yolu', 'button[matSuffix]', 'Rclone yolu için gözat'],
+    ['Rclone yolu', '.reset-btn', 'Varsayılana sıfırla: Rclone yolu'],
+    ['Ek bayraklar', 'button', 'Yeni Ek bayraklar öğesi ekle'],
+  ])('uses the translated title of %s to name its %s', (title, selector, name) => {
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const row = Array.from(root.querySelectorAll('.setting-item')).find(
+      item => item.querySelector('.setting-title span')?.textContent?.trim() === title
+    );
+
+    expect(row?.querySelector(selector)?.getAttribute('aria-label')).toBe(name);
   });
 
   it('shows why a setting could not be saved and puts the control back', async () => {

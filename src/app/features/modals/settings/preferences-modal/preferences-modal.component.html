@@ -238,11 +238,7 @@
         matIconButton
         class="reset-btn"
         (click)="resetSetting(setting.category, setting.key)"
-        [attr.aria-label]="
-          ('modals.preferences.resetToDefault' | translate) +
-          ': ' +
-          setting.meta?.metadata?.display_name
-        "
+        [attr.aria-label]="('modals.preferences.resetToDefault' | translate) + ': ' + setting.label"
         [attr.title]="'modals.preferences.resetToDefault' | translate"
       >
         <mat-icon svgIcon="rotate-right"></mat-icon>
@@ -263,6 +259,7 @@
         @if (meta.value_type === 'bool') {
           <mat-slide-toggle
             [formControl]="$any(setting.control)"
+            [aria-label]="setting.label"
             (change)="onValueChange(setting.category, setting.key)"
           ></mat-slide-toggle>
         } @else {
@@ -275,7 +272,7 @@
             [isFloat]="false"
             [isSensitive]="false"
             [allowNegative]="meta.min === undefined || meta.min < 0"
-            [ariaLabel]="meta.metadata?.display_name || ''"
+            [ariaLabel]="setting.label"
             (inputBlur)="onBlur(setting.category, setting.key)"
           />
         }
@@ -304,7 +301,7 @@
               <mat-form-field class="input-field no-subscript">
                 <mat-select
                   [formControl]="$any(setting.control)"
-                  [attr.aria-label]="meta.metadata?.display_name"
+                  [aria-label]="setting.label"
                   (selectionChange)="onValueChange(setting.category, setting.key)"
                 >
                   @for (option of setting.options; track option.value) {
@@ -352,8 +349,7 @@
                   matButton="outlined"
                   (click)="addArrayItem(setting.category, setting.key)"
                   [attr.aria-label]="
-                    'modals.preferences.aria.addNewItem'
-                      | translate: { name: meta.metadata?.display_name }
+                    'modals.preferences.aria.addNewItem' | translate: { name: setting.label }
                   "
                 >
                   <mat-icon svgIcon="plus"></mat-icon>
@@ -396,7 +392,7 @@
     <input
       matInput
       [formControl]="$any(setting.control)"
-      [attr.aria-label]="setting.meta?.metadata?.display_name"
+      [attr.aria-label]="setting.label"
       [placeholder]="(setting.meta?.metadata?.placeholder | translate) || ''"
       (blur)="onBlur(setting.category, setting.key)"
       (keydown.enter)="onBlur(setting.category, setting.key)"
@@ -416,18 +412,14 @@
       (input)="onPathInput(setting.category, setting.key)"
       (blur)="onBlur(setting.category, setting.key)"
       [attr.aria-label]="
-        'modals.preferences.aria.' + type + 'PathFor'
-          | translate: { name: setting.meta?.metadata?.display_name }
+        'modals.preferences.aria.' + type + 'PathFor' | translate: { name: setting.label }
       "
     />
     <button
       matIconButton
       matSuffix
       (click)="openPicker(setting.category, setting.key, type)"
-      [attr.aria-label]="
-        'modals.preferences.aria.browseFor'
-          | translate: { name: setting.meta?.metadata?.display_name }
-      "
+      [attr.aria-label]="'modals.preferences.aria.browseFor' | translate: { name: setting.label }"
     >
       <mat-icon [svgIcon]="type"></mat-icon>
     </button>
