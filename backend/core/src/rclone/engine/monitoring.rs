@@ -2,7 +2,7 @@ use crate::context::AppHandle;
 use log::{debug, warn};
 use std::time::Duration;
 
-use crate::rclone::backend::transport::BackendError;
+use crate::rclone::backend::transport::{BackendError, RcloneTransport};
 use crate::rclone::endpoints::core;
 use crate::utils::types::state::{RcApiEngine, RcloneState};
 
@@ -47,27 +47,7 @@ impl RcApiEngine {
     pub async fn check_api_health_with_status(app: &AppHandle) -> HealthStatus {
         let transport = app.state::<RcloneState>().transport.clone();
 
-        match transport
-            .rpc_with_timeout(core::VERSION, None, API_HEALTH_TIMEOUT)
-            .await
-        {
-            Ok(_) => {
-                debug!("API health check: healthy");
-                HealthStatus::Healthy
-            }
-            Err(BackendError::Rpc {
-                status,
-                ref message,
-                endpoint: _,
-            }) if status == 401 || status == 403 => {
-                warn!("API health check: auth rejected (HTTP {status}): {message}");
-                HealthStatus::AuthRequired
-            }
-            Err(e) => {
-                debug!("API health check: unreachable ({e})");
-                HealthStatus::Unreachable
-            }
-        }
+        check_api_health(transport.as_ref()).await
     }
 
     pub async fn wait_until_ready(
@@ -122,6 +102,30 @@ impl RcApiEngine {
                 debug!("API health check timed out after {timeout_secs}s");
                 Err(WaitReadyError::Timeout)
             }
+        }
+    }
+}
+
+pub(crate) async fn check_api_health(transport: &dyn RcloneTransport) -> HealthStatus {
+    match transport
+        .rpc_with_timeout(core::VERSION, None, API_HEALTH_TIMEOUT)
+        .await
+    {
+        Ok(_) => {
+            debug!("API health check: healthy");
+            HealthStatus::Healthy
+        }
+        Err(BackendError::Rpc {
+            status,
+            ref message,
+            endpoint: _,
+        }) if status == 401 || status == 403 => {
+            warn!("API health check: auth rejected (HTTP {status}): {message}");
+            HealthStatus::AuthRequired
+        }
+        Err(e) => {
+            debug!("API health check: unreachable ({e})");
+            HealthStatus::Unreachable
         }
     }
 }
