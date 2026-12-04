@@ -1,12 +1,11 @@
 use crate::context::AppHandle;
-use log::{debug, warn};
+use log::debug;
 use std::time::Duration;
 
-use crate::rclone::backend::transport::BackendError;
-use crate::rclone::endpoints::core;
+pub use crate::rclone::backend::connectivity::HealthStatus;
+use crate::rclone::backend::connectivity::check_api_health;
 use crate::utils::types::state::{RcApiEngine, RcloneState};
 
-const API_HEALTH_TIMEOUT: Duration = Duration::from_secs(2);
 /// rcd usually answers within a couple of hundred milliseconds, so the first
 /// probes are close together and back off to the slow interval for a stuck start.
 const API_READY_POLL_START: Duration = Duration::from_millis(25);
@@ -14,13 +13,6 @@ const API_READY_POLL_MAX: Duration = Duration::from_millis(500);
 
 fn next_ready_poll(current: Duration) -> Duration {
     (current * 2).min(API_READY_POLL_MAX)
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HealthStatus {
-    Healthy,
-    AuthRequired,
-    Unreachable,
 }
 
 impl RcApiEngine {
@@ -47,27 +39,7 @@ impl RcApiEngine {
     pub async fn check_api_health_with_status(app: &AppHandle) -> HealthStatus {
         let transport = app.state::<RcloneState>().transport.clone();
 
-        match transport
-            .rpc_with_timeout(core::VERSION, None, API_HEALTH_TIMEOUT)
-            .await
-        {
-            Ok(_) => {
-                debug!("API health check: healthy");
-                HealthStatus::Healthy
-            }
-            Err(BackendError::Rpc {
-                status,
-                ref message,
-                endpoint: _,
-            }) if status == 401 || status == 403 => {
-                warn!("API health check: auth rejected (HTTP {status}): {message}");
-                HealthStatus::AuthRequired
-            }
-            Err(e) => {
-                debug!("API health check: unreachable ({e})");
-                HealthStatus::Unreachable
-            }
-        }
+        check_api_health(transport.as_ref()).await
     }
 
     pub async fn wait_until_ready(
@@ -149,116 +121,10 @@ impl std::error::Error for WaitReadyError {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rclone::backend::{RcloneTransport, TransportKind};
-    use parking_lot::Mutex;
-    use serde_json::{Value, json};
-    use std::sync::{Arc, atomic::AtomicBool};
-
-    struct HealthTransport(Mutex<Option<Result<Value, BackendError>>>);
-
-    #[async_trait::async_trait]
-    impl RcloneTransport for HealthTransport {
-        async fn kind(&self) -> TransportKind {
-            TransportKind::HttpDaemon
-        }
-
-        async fn rpc(
-            &self,
-            endpoint: &str,
-            payload: Option<&Value>,
-        ) -> Result<Value, BackendError> {
-            assert_eq!(endpoint, core::VERSION);
-            assert!(payload.is_none());
-            let response = self.0.lock().take();
-            match response {
-                Some(result) => result,
-                None => std::future::pending().await,
-            }
-        }
-
-        async fn read_file(
-            &self,
-            _remote: &str,
-            _path: &str,
-            _range: Option<(u64, Option<u64>)>,
-        ) -> Result<Box<dyn tokio::io::AsyncRead + Unpin + Send>, BackendError> {
-            panic!("health checks must not read files")
-        }
-    }
-
-    fn app_with_response(response: Option<Result<Value, BackendError>>) -> AppHandle {
-        let app = AppHandle::default();
-        app.manage(RcloneState {
-            poller_visible: AtomicBool::new(true),
-            ..RcloneState::new(
-                reqwest::Client::new(),
-                Arc::new(HealthTransport(Mutex::new(response))),
-            )
-        });
-        app
-    }
-
     #[test]
     fn test_engine_process_alive_no_process() {
         let engine = RcApiEngine::default();
         assert!(!engine.is_process_alive());
-    }
-
-    #[tokio::test]
-    async fn health_checks_classify_rpc_responses_and_transport_errors() {
-        for (response, expected) in [
-            (Ok(json!({"version": "v1.73.0"})), HealthStatus::Healthy),
-            (Ok(Value::Null), HealthStatus::Healthy),
-            (
-                Err(BackendError::NotConnected("offline".into())),
-                HealthStatus::Unreachable,
-            ),
-            (
-                Err(BackendError::Timeout(API_HEALTH_TIMEOUT)),
-                HealthStatus::Unreachable,
-            ),
-            (
-                Err(BackendError::Other("connection failed".into())),
-                HealthStatus::Unreachable,
-            ),
-        ] {
-            let app = app_with_response(Some(response));
-            assert_eq!(
-                RcApiEngine::check_api_health_with_status(&app).await,
-                expected
-            );
-        }
-
-        for status in [401, 403, 404, 500] {
-            let app = app_with_response(Some(Err(BackendError::Rpc {
-                endpoint: core::VERSION.into(),
-                status,
-                message: "server response & 旅行".into(),
-            })));
-            let expected = if status == 401 || status == 403 {
-                HealthStatus::AuthRequired
-            } else {
-                HealthStatus::Unreachable
-            };
-            assert_eq!(
-                RcApiEngine::check_api_health_with_status(&app).await,
-                expected
-            );
-        }
-    }
-
-    #[tokio::test]
-    async fn health_check_times_out_when_the_transport_does_not_respond() {
-        let app = app_with_response(None);
-        let started = std::time::Instant::now();
-        let status = tokio::time::timeout(
-            API_HEALTH_TIMEOUT + Duration::from_secs(1),
-            RcApiEngine::check_api_health_with_status(&app),
-        )
-        .await
-        .expect("health check must enforce its timeout");
-        assert_eq!(status, HealthStatus::Unreachable);
-        assert!(started.elapsed() >= API_HEALTH_TIMEOUT);
     }
 
     #[test]
