@@ -24,6 +24,7 @@ import { FlowOverlayService } from 'src/app/services/ui/flow-overlay.service';
 import { isMobile } from 'src/app/services/infrastructure/platform/api-client.service';
 import { WindowControlsComponent } from 'src/app/shared/components/window-controls/window-controls.component';
 import { AppMenuComponent } from 'src/app/shared/components/app-menu/app-menu.component';
+import { KeyboardHintDirective } from 'src/app/shared/directives/keyboard-hint.directive';
 
 @Component({
   selector: 'app-titlebar',
@@ -32,6 +33,7 @@ import { AppMenuComponent } from 'src/app/shared/components/app-menu/app-menu.co
     CdkMenuModule,
     MatIconModule,
     MatButtonModule,
+    KeyboardHintDirective,
     TranslatePipe,
     WindowControlsComponent,
     AppMenuComponent,
