@@ -47,6 +47,7 @@ import { RcloneStatusService } from 'src/app/services/infrastructure/maintenance
 import { LocalStorageService } from 'src/app/services/ui/state/local-storage.service';
 import { syncResponsiveSidebar } from 'src/app/shared/utils';
 import { quoteToken } from '../shared/utils/rc/rc-console.util';
+import { KeyboardHintDirective } from 'src/app/shared/directives/keyboard-hint.directive';
 
 @Component({
   selector: 'app-home',
@@ -59,6 +60,7 @@ import { quoteToken } from '../shared/utils/rc/rc-console.util';
     MatCheckboxModule,
     MatIconModule,
     MatButtonModule,
+    KeyboardHintDirective,
     MatToolbarModule,
     CdkMenuModule,
     SidebarComponent,

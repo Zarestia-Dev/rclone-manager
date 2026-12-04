@@ -19,7 +19,7 @@
       matIconButton
       class="sidebar-button"
       (click)="sidenav.toggle()"
-      [attr.title]="'sidebar.toggleSidebar' | translate"
+      [appKeyboardHint]="'sidebar.toggleSidebar' | translate"
       [attr.aria-label]="'sidebar.toggleSidebar' | translate"
       [attr.aria-expanded]="isSidebarOpen()"
     >
@@ -33,7 +33,7 @@
         matIconButton
         class="ellipsis-button"
         [cdkMenuTriggerFor]="remoteOptionsMenu"
-        [attr.title]="'common.moreActions' | translate"
+        [appKeyboardHint]="'common.moreActions' | translate"
         [attr.aria-label]="'common.moreActions' | translate"
       >
         <mat-icon svgIcon="ellipsis-vertical" aria-hidden="true"></mat-icon>
