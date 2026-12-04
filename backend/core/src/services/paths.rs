@@ -179,10 +179,15 @@ mod tests {
     fn the_report_names_the_folders_as_their_options_do() {
         let temp = tempfile::tempdir().unwrap();
         let (app, _host) = test_context(temp.path());
-        let root = temp.path().display();
+        let folder = |name: &str| temp.path().join(name).display().to_string();
         assert_eq!(
             AppPaths::setup(&app).unwrap().report(),
-            format!("data:  {root}/data\ncache: {root}/cache\nlogs:  {root}/logs")
+            format!(
+                "data:  {}\ncache: {}\nlogs:  {}",
+                folder("data"),
+                folder("cache"),
+                folder("logs")
+            )
         );
     }
 

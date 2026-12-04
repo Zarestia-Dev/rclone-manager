@@ -602,6 +602,12 @@ async fn top_level_entries(staging: &Path) -> Result<Vec<String>, AppError> {
 /// Free space on the disk that holds `path`, when the system reports that disk.
 fn available_space(path: &Path) -> Option<u64> {
     let path = std::fs::canonicalize(path).ok()?;
+    // Windows canonical paths start with `\\?\`, which no disk mount point does.
+    #[cfg(windows)]
+    let path = path
+        .to_str()
+        .and_then(|path| path.strip_prefix(r"\\?\"))
+        .map_or(path.clone(), std::path::PathBuf::from);
     sysinfo::Disks::new_with_refreshed_list()
         .iter()
         .filter(|disk| path.starts_with(disk.mount_point()))

@@ -80,6 +80,22 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends             libwebkit2gtk-4.1-dev libayatana-appindicator3-dev             librsvg2-dev libxdo-dev libssl-dev patchelf
+      # The settings tests reach the OS credential store through rcman. A runner has no
+      # unlocked store of its own, so the call waits for a prompt nobody can answer.
+      - name: Set up the macOS keychain
+        if: runner.os == 'macOS'
+        run: |
+          security create-keychain -p "" ci.keychain
+          security default-keychain -s ci.keychain
+          security unlock-keychain -p "" ci.keychain
+          security set-keychain-settings -lut 21600 ci.keychain
+          security list-keychains -d user -s ci.keychain $(security list-keychains -d user | tr -d '"')
+      - name: Start the Windows credential service
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Set-Service -Name VaultSvc -StartupType Automatic
+          Start-Service -Name VaultSvc
       - name: No local dependency overrides
         if: runner.os == 'Linux'
         run: |
