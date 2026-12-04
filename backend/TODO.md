@@ -171,3 +171,34 @@ objects; a new value means rclone restarted and none of them exist any more.
   working until they finish.
 - [ ] Merge like the mount guess: what the app started in this session always wins over what
   the group tells, and the settings are read only for jobs new to the cache.
+
+# Delete: offer rclone's other removal calls
+
+Delete runs one call today: `operations/delete` for a folder (files only, obeys filters,
+leaves the directories in place) and `operations/deletefile` for a single file
+(`rclone/commands/sync.rs`). Rclone has more ways to remove things, and the profile editor
+should let the user pick one, each with a short description of what it does and what it
+leaves behind. The default stays what Delete does now, so saved profiles and Quick Runs
+behave as before and need no migration.
+
+- [ ] Add a "mode" choice to the Delete operation (profile editor and Quick Run editor), the
+  current behaviour as the default and first entry, with the text under each entry:
+  - **Delete files** (default, `operations/delete`): removes the files, obeys include/exclude
+    filters, keeps the folders.
+  - **Delete files and empty folders**: `operations/delete`, then `operations/rmdirs`
+    (`leaveRoot` so the chosen folder itself stays).
+  - **Purge** (`operations/purge`): removes the folder with everything in it, ignores
+    filters; the backend may do it in one server-side step.
+  - **Remove empty folders** (`operations/rmdirs`, with a "keep the folder itself" option):
+    touches no file.
+  - **Empty the trash** (`operations/cleanup`): already a workflow node (`nodes/rc.rs`);
+    only the backends that support it.
+- [ ] Store the mode in the delete config (default when absent = today's behaviour), pick
+  the endpoint in `sync.rs` from it, and make the confirmation text, the job label and the
+  dry-run summary say which mode runs. Purge ignores filters, so the editor must say so
+  next to the filter list.
+- [ ] Check in rclone's source what each call does with `dry_run`, the job `_async` path and
+  filters (purge ignores them; read `Rmdirs` before deciding), and show the filter list
+  only for the modes that obey it.
+- [ ] Texts in every language (`npm run audit:i18n`, native-speaker pass), tests for the
+  mode → endpoint mapping and for "no mode = delete".

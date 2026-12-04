@@ -25,6 +25,7 @@ import { SettingControlComponent } from 'src/app/shared/components/setting-contr
 import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
 import { IconService } from 'src/app/services/ui/icon.service';
 import { ConfigSearchService } from 'src/app/services/remote/config-search.service';
+import { optionKey } from 'src/app/services/remote/utils/remote-config.utils';
 
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 
@@ -85,33 +86,33 @@ export class FlagConfigStepComponent {
 
     return fields
       .filter(field => {
-        const key = field.Name || field.FieldName;
+        const key = optionKey(field);
         return (
           !this.isMount() ||
           !this.showWindowsMountTarget() ||
           !(MOUNT_NETWORK_MODE_KEYS.includes(key) || MOUNT_VOLUME_NAME_KEYS.includes(key))
         );
       })
-      .map(field => {
-        const controlKey = field.Name || field.FieldName;
-        const defaultMethod = field.DefaultStr;
+      .map(option => {
+        const controlKey = optionKey(option);
+        const defaultMethod = option.DefaultStr;
         // An omitted method lets rclone choose even if the backend lists no "mount" method.
-        if (
+        const needsDefaultMethod =
           this.isMount() &&
           this.showWindowsMountTarget() &&
           controlKey === 'mountType' &&
           defaultMethod &&
-          field.Examples?.length &&
-          !field.Examples.some(example => example.Value === defaultMethod)
-        ) {
-          field = {
-            ...field,
-            Examples: [
-              { Value: defaultMethod, Help: 'wizards.remoteConfig.defaultMountMethod' },
-              ...field.Examples,
-            ],
-          };
-        }
+          option.Examples?.length &&
+          !option.Examples.some(example => example.Value === defaultMethod);
+        const field = needsDefaultMethod
+          ? {
+              ...option,
+              Examples: [
+                { Value: defaultMethod, Help: 'wizards.remoteConfig.defaultMountMethod' },
+                ...(option.Examples ?? []),
+              ],
+            }
+          : option;
         return { field, controlKey, trackKey: field.FieldName ?? field.Name ?? '' };
       });
   });
@@ -141,17 +142,12 @@ export class FlagConfigStepComponent {
         return;
       }
 
-      const checkValue = (): void => {
-        const allowOtherVal =
-          options.get('AllowOther')?.value ||
-          options.get('allow_other')?.value ||
-          options.get('allow-other')?.value;
-        this.isAllowOtherEnabled.set(!!allowOtherVal);
-      };
+      const checkValue = (): void =>
+        this.isAllowOtherEnabled.set(!!options.get('allow_other')?.value);
 
       checkValue();
 
-      const sub = options.valueChanges.subscribe(() => checkValue());
+      const sub = options.valueChanges.subscribe(checkValue);
       onCleanup(() => sub.unsubscribe());
     });
   }

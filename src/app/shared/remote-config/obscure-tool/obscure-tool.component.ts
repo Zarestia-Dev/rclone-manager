@@ -1,4 +1,13 @@
-import { Component, ChangeDetectionStrategy, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  ChangeDetectionStrategy,
+  ElementRef,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { FormsModule, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -33,6 +42,7 @@ import { RcloneOptionTranslatePipe } from '@app/pipes';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ObscureToolComponent {
+  private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly remoteService = inject(RemoteManagementService);
   private readonly backendTranslation = inject(BackendTranslationService);
   readonly translate = inject(TranslateService);
@@ -52,6 +62,17 @@ export class ObscureToolComponent {
 
   // Form Controls
   readonly targetFieldCtrl = new FormControl('');
+
+  constructor() {
+    // The tools sit at the top of a scrolled form: bring an opened one into view.
+    effect(() => {
+      if (this.visible()) {
+        this.hostEl.nativeElement
+          .closest('.modal-content')
+          ?.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+  }
 
   togglePasswordVisibility(): void {
     this.hidePassword.update(v => !v);

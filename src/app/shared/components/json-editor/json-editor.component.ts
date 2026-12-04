@@ -1,3 +1,4 @@
+import { optionKey } from 'src/app/services/remote/utils/remote-config.utils';
 import * as pathUtils from 'src/app/shared/utils/path.utils';
 import {
   Component,
@@ -166,7 +167,7 @@ class ExampleButtonWidget extends WidgetType {
 function buildRcloneCompletionSource(
   getFieldDefs: () => RcConfigOption[],
   getFlagType: () => SharedProfileType | null,
-  getFieldKey: (f: RcConfigOption) => string = f => f.Name || f.FieldName
+  getFieldKey: (f: RcConfigOption) => string = optionKey
 ) {
   return (context: CompletionContext): CompletionResult | null => {
     const tree = syntaxTree(context.state);
@@ -322,7 +323,7 @@ export class JsonEditorComponent {
 
   /** Resolves the canonical key for a field definition. */
   readonly fieldKey = (f: RcConfigOption): string =>
-    this.preferFieldName() ? f.FieldName || f.Name : f.Name || f.FieldName;
+    this.preferFieldName() ? f.FieldName || f.Name : optionKey(f);
 
   readonly restrictMode = toSignal(
     this.appSettingsService
@@ -538,9 +539,7 @@ export class JsonEditorComponent {
 
       const buildCliArgumentDiagnostic = (kText: string, from: number, to: number): Diagnostic => {
         const matched = this.lookupOption(kText);
-        const suggestion = matched
-          ? matched.option.Name || matched.option.FieldName
-          : toSnakeCase(kText);
+        const suggestion = matched ? optionKey(matched.option) : toSnakeCase(kText);
         return {
           from,
           to,
@@ -587,9 +586,7 @@ export class JsonEditorComponent {
                     }),
                   });
                 } else {
-                  const suggestion = matched
-                    ? matched.option.Name || matched.option.FieldName
-                    : null;
+                  const suggestion = matched ? optionKey(matched.option) : null;
                   const message = suggestion
                     ? this.translateService.instant(
                         'shared.jsonEditor.camelCaseSuggestionWarning',
@@ -725,7 +722,7 @@ export class JsonEditorComponent {
               const keyText = rawKey.replace(/^"|"$/g, '');
 
               let fieldDef = fieldDefs.find(
-                f => (f.Name || f.FieldName) === keyText || f.FieldName === keyText
+                f => optionKey(f) === keyText || f.FieldName === keyText
               );
               if (!fieldDef) {
                 const cleanKey = keyText
@@ -822,9 +819,7 @@ export class JsonEditorComponent {
       if (key.startsWith('-')) {
         if (!cliArg) {
           const matched = this.lookupOption(key);
-          const suggestion = matched
-            ? matched.option.Name || matched.option.FieldName
-            : toSnakeCase(key);
+          const suggestion = matched ? optionKey(matched.option) : toSnakeCase(key);
           cliArg = { key, suggestion };
         }
         continue;
@@ -834,7 +829,7 @@ export class JsonEditorComponent {
         const matched = this.lookupOption(key);
         if (matched) {
           if (this.isCompatible(matched.block, currentBlock)) {
-            const suggestion = matched.option.Name || matched.option.FieldName;
+            const suggestion = optionKey(matched.option);
             suggestions.push({ key, suggestion });
           } else {
             wrongBlocks.push({ key, block: matched.block });

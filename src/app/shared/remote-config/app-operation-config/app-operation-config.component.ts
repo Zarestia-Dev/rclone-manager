@@ -15,7 +15,13 @@ import {
 
 import { NgTemplateOutlet } from '@angular/common';
 import { merge } from 'rxjs';
-import { FormGroup, ReactiveFormsModule, FormArray, FormControl } from '@angular/forms';
+import {
+  FormBuilder,
+  FormGroup,
+  ReactiveFormsModule,
+  FormArray,
+  FormControl,
+} from '@angular/forms';
 
 import { MatButtonModule } from '@angular/material/button';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
@@ -53,6 +59,7 @@ import { PathFieldComponent } from 'src/app/shared/components/path-field/path-fi
 import { formatCronHumanReadable } from 'src/app/services/i18n/cron-locale.mapper';
 import { UrlPreviewComponent } from 'src/app/shared/components/url-preview/url-preview.component';
 import { ConfigSearchService } from 'src/app/services/remote/config-search.service';
+import { createPathFormGroup } from 'src/app/services/remote/utils/config-form.utils';
 
 import { WindowsMountTargetComponent } from '../windows-mount-target/windows-mount-target.component';
 import { PillDirective } from '../../directives/pill.directive';
@@ -75,7 +82,6 @@ interface PathItem {
     NgTemplateOutlet,
     HeaderControlsDirective,
     ReactiveFormsModule,
-    NgTemplateOutlet,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
@@ -122,6 +128,7 @@ export class OperationConfigComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly backendService = inject(BackendService);
   private readonly configSearch = inject(ConfigSearchService);
+  private readonly fb = inject(FormBuilder);
 
   readonly fullDestPath = computed(() => {
     this.formVersion();
@@ -277,7 +284,7 @@ export class OperationConfigComponent {
         ]
       )
   );
-  readonly isMobilePlatform = computed(() => isMobile());
+  private readonly isMobilePlatform = isMobile();
   readonly selectedMountType = computed(() => {
     this.formVersion();
     const fg = this.opFormGroup();
@@ -288,13 +295,13 @@ export class OperationConfigComponent {
   });
   readonly isLocalMobileSafMount = computed(
     () =>
-      this.isMobilePlatform() &&
+      this.isMobilePlatform &&
       this.backendService.isLocalBackend() &&
       this.selectedMountType() === 'saf'
   );
   readonly isLocalMobileNonSafMount = computed(
     () =>
-      this.isMobilePlatform() &&
+      this.isMobilePlatform &&
       this.backendService.isLocalBackend() &&
       this.selectedMountType() !== 'saf'
   );
@@ -587,26 +594,13 @@ export class OperationConfigComponent {
     });
   }
 
-  addPath(
-    group: PathDirection,
-    initial?: { type: string; path: string; remote?: string; filename?: string }
-  ): void {
+  addPath(group: PathDirection, initial?: Partial<PathGroup> & { filename?: string }): void {
     if (group === 'dest') return;
     const array = this.opFormGroup().get(group) as FormArray;
     if (!array) return;
 
-    const controls: Record<string, FormControl> = {
-      type: new FormControl(initial?.type ?? 'currentRemote'),
-      path: new FormControl(initial?.path ?? ''),
-      remote: new FormControl(initial?.remote ?? ''),
-    };
-
-    if (this.operationType() === 'copyurl') {
-      controls['filename'] = new FormControl(initial?.filename ?? '');
-    }
-
     array.markAsDirty();
-    array.push(new FormGroup(controls));
+    array.push(createPathFormGroup(this.fb, initial));
     this.formVersion.update(v => v + 1);
   }
 

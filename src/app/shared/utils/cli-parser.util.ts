@@ -52,19 +52,6 @@ export const VERB_MAP: Record<string, { verb: string; mountSubtype?: string }> =
   rmdirs: { verb: 'delete' },
 };
 
-const WRAPPER_TOKENS = new Set([
-  'sudo',
-  'nohup',
-  'nice',
-  'time',
-  'env',
-  'wsl',
-  'exec',
-  'sh',
-  'bash',
-  '-c',
-]);
-
 export function stripQuotes(token: string): string {
   const len = token.length;
   if (
@@ -116,12 +103,23 @@ export function tokenize(input: string): string[] {
     const char = input[i];
     const nextChar = input[i + 1];
 
-    if (char === '\\' && (nextChar === '\n' || nextChar === '\r')) {
+    // A line break after `\` (sh), `^` (cmd) or a backtick (PowerShell) continues the command.
+    const inQuote = inDoubleQuote || inSingleQuote;
+    const continues =
+      char === '\\' || (!inQuote && (char === '^' || (char === '`' && !inBacktick)));
+    if (continues && (nextChar === '\n' || nextChar === '\r')) {
       if (nextChar === '\r' && input[i + 2] === '\n') {
         i += 2;
       } else {
         i += 1;
       }
+      continue;
+    }
+
+    // `My\ Files` is one word in a shell; a Windows path such as `C:\dir\ ` ends in its backslash.
+    if (char === '\\' && nextChar === ' ' && !inQuote && !/^[A-Za-z]:|^\\\\/.test(current)) {
+      current += ' ';
+      i++;
       continue;
     }
 
@@ -186,22 +184,11 @@ export function parseCLI(cliString: string, existingBools: Set<string>): ParsedC
   let mountSubtype: string | undefined;
   const positionalArgs: string[] = [];
 
-  // Filter out leading wrappers and rclone binary invocations
-  let startIndex = 0;
-  while (startIndex < rawTokens.length) {
-    const t = rawTokens[startIndex];
-    if (isRcloneBinary(t)) {
-      startIndex++;
-      break;
-    }
-    if (WRAPPER_TOKENS.has(t.toLowerCase())) {
-      startIndex++;
-      continue;
-    }
-    break;
-  }
-
-  const tokens = rawTokens.slice(startIndex);
+  // Everything up to the rclone binary is a wrapper (`sudo -u me`, `nice -n 5`, `FOO=bar`, `wsl`).
+  // Only the words before the verb are searched: a path later on may also end in `/rclone`.
+  const verbIndex = rawTokens.findIndex(t => Object.hasOwn(VERB_MAP, t.toLowerCase()));
+  const head = verbIndex === -1 ? rawTokens : rawTokens.slice(0, verbIndex);
+  const tokens = rawTokens.slice(head.findIndex(isRcloneBinary) + 1);
   const len = tokens.length;
 
   for (let i = 0; i < len; i++) {

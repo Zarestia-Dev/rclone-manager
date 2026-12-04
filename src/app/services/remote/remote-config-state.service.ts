@@ -1,3 +1,4 @@
+import { optionKey } from './utils/remote-config.utils';
 import { BackendService } from '../infrastructure/system/backend.service';
 import { Injectable, Signal, computed, signal, inject, DestroyRef, effect } from '@angular/core';
 import { FormGroup, Validators, FormControl, FormBuilder } from '@angular/forms';
@@ -30,11 +31,13 @@ import {
 } from './utils/config-form.utils';
 import {
   getConfigCategories,
+  toTemplateCategory,
   isProviderReady,
   matchesProviderRule,
   resolveProviderField,
 } from './utils/config-metadata.utils';
 import { ConfigResourceState } from './utils/config-resource-state';
+import { toRemoteType } from './utils/provider-metadata.utils';
 import { ConfigEditorTools } from '../../shared/remote-config/config-editor-tools';
 import { INITIAL_COMMAND_OPTIONS } from './utils/command-options.util';
 import { findCloneName, findUniqueName } from './utils/unique-name.util';
@@ -72,7 +75,7 @@ import {
   getRcloneCfg,
   getRuntimeRemoteProfiles,
 } from 'src/app/shared/utils/profile-config.util';
-import { ImportResult } from './cli-flag-mapper.service';
+import { ImportApplyEvent, ImportResult } from './cli-flag-mapper.service';
 import {
   LINKED_OPTION_TYPES,
   mergeImportedFlags,
@@ -97,10 +100,7 @@ export interface DialogData {
 interface ProfileUsage {
   inUse: boolean;
   count: number;
-  opType: string;
 }
-
-// ── Module-level constants (previously instance/static fields, recreated per dialog open) ───
 
 const PROFILE_TYPES: readonly SharedProfileType[] = [...FLAG_TYPES, 'runtimeRemote'];
 const JOB_TYPES: ReadonlySet<SharedProfileType> = new Set(SYNC_TYPES);
@@ -198,7 +198,6 @@ export class RemoteConfigStateService {
 
   readonly isAuthInProgress = this.authStateService.isAuthInProgress;
   readonly isAuthCancelled = this.authStateService.isAuthCancelled;
-  readonly oauthUrl = this.authStateService.oauthUrl;
   readonly interactiveFlowState = this.orchestrator.interactiveFlowState;
 
   readonly isRemoteConfigLoading = computed(() => this.metadata.isLoading('remote'));
@@ -207,8 +206,6 @@ export class RemoteConfigStateService {
 
   readonly remoteTypes = signal<RemoteType[]>([]);
   readonly existingRemotes = signal<string[]>([]);
-  readonly mountTypes = this.flagConfigService.mountTypes;
-  readonly availableServeTypes = this.flagConfigService.availableServeTypes;
   readonly selectedServeType = signal('http');
 
   readonly dynamicRemoteFields = signal<RcConfigOption[]>([]);
@@ -381,9 +378,20 @@ export class RemoteConfigStateService {
     return this.dynamicFlagFields()[flagType] ?? [];
   }
 
-  getProfileTemplateValues(type: FlagType): Record<string, unknown> {
+  getProfileTemplateValues(type: FlagType | 'runtimeRemote'): Record<string, unknown> {
     const name = this.selectedProfileName()[type];
     if (!name) return {};
+    if (type === 'runtimeRemote') {
+      if (this.profileFormOwners.get(type) === name) {
+        const options = this.runtimeRemoteConfigGroup.getRawValue();
+        delete options['type'];
+        return this.valueMapper.cleanData(options, this.dynamicRuntimeRemoteFields());
+      }
+      const remote = this.currentRemoteName();
+      return structuredClone(
+        getRuntimeRemoteProfiles(this.readProfileRecord(type, name), remote)[remote] ?? {}
+      );
+    }
     if (this.profileFormOwners.get(type) === name) {
       const options = this.remoteConfigForm.get(`${type}Config.options`) as FormGroup;
       return this.valueMapper.cleanData(options.getRawValue(), this.getDynamicFlagFields(type));
@@ -568,14 +576,14 @@ export class RemoteConfigStateService {
     }
   }
 
-  replaceDynamicFormControls(): void {
+  private replaceDynamicFormControls(): void {
     reconcileDynamicControls(this.remoteForm, this.dynamicRemoteFields(), {
       preserveKeys: new Set(['name', 'type']),
       reset: true,
     });
   }
 
-  replaceRuntimeRemoteFormControls(): void {
+  private replaceRuntimeRemoteFormControls(): void {
     reconcileDynamicControls(this.runtimeRemoteConfigGroup, this.dynamicRuntimeRemoteFields(), {
       preserveKeys: new Set(['type']),
       reset: true,
@@ -666,9 +674,7 @@ export class RemoteConfigStateService {
   private async loadRemoteTypes(): Promise<void> {
     const providers = await this.remoteManagementService.getRemoteTypes();
     if (this.destroyRef.destroyed) return;
-    this.remoteTypes.set(
-      providers.map(p => ({ value: p.name, label: p.description, overview: p.overview }))
-    );
+    this.remoteTypes.set(providers.map(toRemoteType));
   }
 
   private async ensureFlagFields(type: Exclude<FlagType, 'serve'>): Promise<boolean> {
@@ -787,18 +793,22 @@ export class RemoteConfigStateService {
     );
   }
 
-  applyPresets(remoteType: string): void {
+  private applyPresets(remoteType: string): void {
     const vendor = this.remoteForm.get('vendor')?.value;
-    const preset = this.presetsService.resolvePresets(remoteType, vendor);
-    this.applyTemplate(preset, null);
+    const { remote, ...profiles } = this.presetsService.resolvePresets(remoteType, vendor);
+    this.applyTemplate(profiles, null);
+    // A preset's remote options are the new remote's own; a template's are the runtime remote's.
+    if (remote) {
+      this.remoteForm.patchValue(remote, { emitEvent: false });
+      for (const key of Object.keys(remote)) this.onRemoteFieldChanged(key, true);
+    }
   }
 
   applyTemplate(
     values: Partial<Record<TemplateCategory, Record<string, unknown>>>,
     context?: EditTarget
   ): void {
-    const targetContext = context !== undefined ? context : null;
-    const allowed = getConfigCategories(targetContext);
+    const allowed = getConfigCategories(context);
     const isAllowed = (cat: TemplateCategory): boolean => allowed.includes(cat);
 
     const patchProfile = (
@@ -817,6 +827,16 @@ export class RemoteConfigStateService {
           ...p,
           [type]: { ...p[type], [selected]: { ...current, ...overrides } },
         }));
+      } else if (type === 'runtimeRemote') {
+        const remote = this.currentRemoteName();
+        const scoped = getRuntimeRemoteProfiles(current, remote);
+        this.profiles.update(p => ({
+          ...p,
+          [type]: {
+            ...p[type],
+            [selected]: { ...scoped, [remote]: { ...scoped[remote], ...overrides } },
+          },
+        }));
       } else {
         const rclone = { ...((current['rclone'] as Record<string, unknown> | undefined) ?? {}) };
         Object.assign(rclone, overrides);
@@ -833,18 +853,15 @@ export class RemoteConfigStateService {
       }
     };
 
-    for (const type of FLAG_TYPES) {
-      if (isAllowed(type)) patchProfile(type, values[type]);
-    }
-
-    if (values.remote && isAllowed('remote')) {
-      this.remoteForm.patchValue(values.remote, { emitEvent: false });
-      for (const key of Object.keys(values.remote)) this.onRemoteFieldChanged(key, true);
+    for (const type of PROFILE_TYPES) {
+      const category = toTemplateCategory(type);
+      if (isAllowed(category)) patchProfile(type, values[category]);
     }
 
     const active = context ?? this.activeStepType();
-    for (const type of FLAG_TYPES) {
-      if (!isAllowed(type) || !values[type]) continue;
+    for (const type of PROFILE_TYPES) {
+      const category = toTemplateCategory(type);
+      if (!isAllowed(category) || !values[category]) continue;
       this.profileFormOwners.delete(type);
       if (type === active) {
         const name = this.selectedProfileName()[type];
@@ -931,7 +948,7 @@ export class RemoteConfigStateService {
     return {
       disabled: true,
       reason: this.translate.instant('modals.remoteConfig.profile.disabledReason.inUse', {
-        operation: isJob ? `${t} job` : t,
+        operation: this.translate.instant(`modals.remoteConfig.steps.${t}`),
       }),
     };
   }
@@ -959,22 +976,22 @@ export class RemoteConfigStateService {
           const profile = data as Record<string, unknown>;
           return ((getAppCfg(profile) ?? profile) as Record<string, unknown>)[key] === name;
         }).length;
-      return { inUse: count > 0, count, opType: 'profile' };
+      return { inUse: count > 0, count };
     }
     const r = this.currentRemoteName();
     if (JOB_TYPES.has(type)) {
       const j = this.jobManagementService.getActiveJobsForRemote(r, name);
-      return { inUse: j.length > 0, count: j.length, opType: 'job' };
+      return { inUse: j.length > 0, count: j.length };
     }
     if (type === 'mount') {
       const m = this.mountManagementService.getMountsForRemoteProfile(r, name);
-      return { inUse: m.length > 0, count: m.length, opType: 'mount' };
+      return { inUse: m.length > 0, count: m.length };
     }
     if (type === 'serve') {
       const s = this.serveManagementService.getServesForRemoteProfile(r, name);
-      return { inUse: s.length > 0, count: s.length, opType: 'serve' };
+      return { inUse: s.length > 0, count: s.length };
     }
-    return { inUse: false, count: 0, opType: '' };
+    return { inUse: false, count: 0 };
   }
 
   startAddProfile(type: string): void {
@@ -1099,7 +1116,7 @@ export class RemoteConfigStateService {
           this.translate.instant('modals.remoteConfig.profile.inUseWarning', {
             name,
             count: u.count,
-            type: u.opType,
+            type: this.translate.instant(`modals.remoteConfig.steps.${t}`),
           })
         );
         return;
@@ -1125,7 +1142,11 @@ export class RemoteConfigStateService {
       [type]: { ...p[type as SharedProfileType], tempName: name },
     }));
   }
-  setProfileMode(type: SharedProfileType, mode: 'view' | 'edit' | 'add', tempName = ''): void {
+  private setProfileMode(
+    type: SharedProfileType,
+    mode: 'view' | 'edit' | 'add',
+    tempName = ''
+  ): void {
     this.profileState.update(p => ({ ...p, [type]: { mode, tempName } }));
   }
 
@@ -1146,7 +1167,7 @@ export class RemoteConfigStateService {
     }
   }
 
-  highlightField(key: string, flagType: SharedProfileType, profileName: string): void {
+  private highlightField(key: string, flagType: SharedProfileType, profileName: string): void {
     this.highlightedFields.update(list =>
       list.some(
         h => h.controlKey === key && h.flagType === flagType && h.profileName === profileName
@@ -1376,13 +1397,7 @@ export class RemoteConfigStateService {
    *  - 'override': replaces an existing profile's config with the merged values
    *  - 'patch': merges into the currently selected profile
    */
-  async applyImportResult(event: {
-    result: ImportResult;
-    profileName: string;
-    mode: 'new' | 'override' | 'patch';
-    importSourcePath: boolean;
-    importDestPath: boolean;
-  }): Promise<void> {
+  async applyImportResult(event: ImportApplyEvent): Promise<void> {
     const { result, profileName, mode, importSourcePath, importDestPath } = event;
     const targetType = (result.verb || this.editTarget() || 'sync') as SharedProfileType;
     const activeProfileName =
@@ -1547,7 +1562,7 @@ export class RemoteConfigStateService {
     }
   }
 
-  async populateProfileForm(
+  private async populateProfileForm(
     type: SharedProfileType,
     config: Record<string, unknown>
   ): Promise<void> {
@@ -1628,7 +1643,7 @@ export class RemoteConfigStateService {
       group,
       Object.fromEntries(
         this.dynamicRuntimeRemoteFields().map(field => [
-          field.Name || field.FieldName,
+          optionKey(field),
           opts[field.FieldName] ?? opts[field.Name] ?? field.Value ?? field.Default,
         ])
       )
@@ -1653,7 +1668,7 @@ export class RemoteConfigStateService {
       prune: true,
     });
     const defaults = Object.fromEntries(
-      fields.map(field => [field.Name || field.FieldName, field.Value ?? field.Default ?? null])
+      fields.map(field => [optionKey(field), field.Value ?? field.Default ?? null])
     );
     patchConfigOptions(options, { ...defaults, ...incoming }, fields);
   }

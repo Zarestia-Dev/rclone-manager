@@ -794,7 +794,8 @@
       "about": "关于 RClone Manager",
       "quickRemote": "快速远程存储",
       "detailedRemote": "详细远程存储",
-      "wizard": "向导"
+      "wizard": "向导",
+      "templateManager": "模板管理器"
     }
   },
   "onboarding": {
@@ -1406,6 +1407,7 @@
       "importDestPath": "导入目标路径",
       "importMountPoint": "导入挂载点",
       "applyToTask": "应用到任务",
+      "applyToTemplate": "应用到模板",
       "appliedToast": {
         "other": "已成功导入 {{count}} 个配置项"
       }
@@ -1468,7 +1470,7 @@
       "requiredBadge": "必填",
       "nextQuestionHelp": "回答下一个问题以继续",
       "defaultValue": "默认值：",
-      "defaultPrefix": "默认值：",
+      "defaultHint": "默认值：{{value}}",
       "yes": "是",
       "no": "否",
       "chooseOption": "选择一个选项",
@@ -1724,9 +1726,6 @@
         "title": "每月1号",
         "description": "每月1号午夜执行"
       }
-    },
-    "presets": {
-      "noRemoteSelected": "请先选择一个远程存储"
     }
   },
   "backup": {
@@ -5185,39 +5184,17 @@
   },
   "templates": {
     "title": "模板",
-    "presetTitle": "预设与模板",
-    "applyPresets": "应用默认预设",
-    "defaultPresets": "默认预设",
-    "defaultPresetsDesc": "针对此远程类型和系统优化的基准配置。",
-    "userTemplates": "已保存的用户模板",
-    "saveAsTemplate": "将当前设置保存为模板...",
-    "manageTemplates": "管理模板...",
-    "manageTitle": "管理模板",
     "noUserTemplates": "尚未保存自定义模板。",
     "newTitle": "新建模板",
     "templateName": "模板名称",
     "templateDesc": "描述（可选）",
-    "selectAllKeys": "全选键",
-    "deselectAllKeys": "取消全选键",
-    "addKeyToCategory": "向分类添加键",
-    "addKey": "添加键",
-    "removeKey": "移除键",
     "deleteTemplate": "删除模板",
     "deleteConfirm": "确定要删除模板“{{name}}”吗？",
-    "noCatKeys": "{{category}} 分类中尚未配置任何设置。",
-    "visualView": "可视化检查器",
-    "jsonView": "JSON 编辑器",
-    "key": "键",
-    "value": "值",
+    "discardConfirm": "此模板有未保存的更改。要放弃吗？",
     "namePlaceholder": "例如：我的快速 S3 备份设置",
     "descPlaceholder": "这些设置的简要描述...",
-    "keyPlaceholder": "例如：dir_cache_time",
-    "valuePlaceholder": "例如：10m",
-    "selectedCount": "已选 {{selected}} / {{total}} 项",
-    "keyCount": {
-      "other": "{{count}} 个键"
-    },
-    "zeroKeys": "0 个键",
+    "configuredSections": "已配置的部分",
+    "nothingConfigured": "尚未设置任何内容。请在侧边栏中打开一个部分并更改选项。",
     "applySuccess": "已成功应用模板 \"{{name}}\"。",
     "savedSuccess": "已成功保存模板 \"{{name}}\"。",
     "deletedSuccess": "已成功删除模板。",
@@ -5234,7 +5211,33 @@
     "diffNew": "新值",
     "apply": "应用模板",
     "noChangesDetected": "该模板中的所有设置已与当前值完全一致。",
-    "selectCategoriesToApply": "分类与设置"
+    "selectCategoriesToApply": "分类与设置",
+    "backToList": "返回模板列表",
+    "details": "名称和描述",
+    "groupOperations": "操作",
+    "groupShared": "共享选项",
+    "groupRemote": "远程存储",
+    "remoteNote": "远程存储的选项取决于服务商。选择一个服务商即可编辑其选项；其他服务商的选项会保留在模板中。",
+    "saveCurrentTitle": "保存当前设置",
+    "copyName": "{{name}}（副本）",
+    "editCopy": "编辑副本",
+    "contextHint": "选择要应用的模板。可填充：{{sections}}",
+    "group": {
+      "mine": "我的模板",
+      "builtIn": "内置（用于新的远程存储）"
+    },
+    "builtIn": {
+      "recommended": "推荐设置",
+      "objectStorage": "对象存储 (S3, B2, GCS)",
+      "webdav": "WebDAV",
+      "nextcloud": "Nextcloud / ownCloud"
+    },
+    "builtInDescription": {
+      "recommended": "每个新远程存储默认使用的完整 VFS 缓存和均衡的传输设置。",
+      "objectStorage": "推荐设置，外加针对 S3、Backblaze B2 和 Google Cloud Storage 的优化：并行上传、更大的分块、关闭 HTTP/2。",
+      "webdav": "推荐设置，并为 WebDAV 服务器略微延长写回延迟。",
+      "nextcloud": "WebDAV 设置，并为 Nextcloud 和 ownCloud 使用更大的上传分块大小。"
+    }
   },
   "navigation": {},
   "provision": {

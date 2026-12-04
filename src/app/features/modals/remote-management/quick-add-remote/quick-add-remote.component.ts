@@ -7,7 +7,7 @@ import {
   DestroyRef,
 } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { of } from 'rxjs';
+import { Observable } from 'rxjs';
 import { MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -40,17 +40,11 @@ import { RemoteConfigStepComponent } from 'src/app/shared/remote-config/remote-c
 import { INITIAL_COMMAND_OPTIONS } from 'src/app/services/remote/utils/command-options.util';
 import { mapFormToConfigProfile } from '../../../../services/remote/utils/profile-mapper.utils';
 import { createConfigFormGroup } from 'src/app/services/remote/utils/config-form.utils';
+import { toRemoteType } from 'src/app/services/remote/utils/provider-metadata.utils';
+import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
+import { ConfigFormSkeletonComponent } from 'src/app/shared/remote-config/config-form-skeleton/config-form-skeleton.component';
 
-const QUICK_SYNC_OPS = ['sync', 'copy', 'bisync', 'move'] as const;
-
-interface OperationsFormValue {
-  mount: Record<string, unknown>;
-  sync: Record<string, unknown>;
-  copy: Record<string, unknown>;
-  bisync: Record<string, unknown>;
-  move: Record<string, unknown>;
-  serve: Record<string, unknown>;
-}
+type OperationsFormValue = Record<OperationType, Record<string, unknown>>;
 
 interface SetupFormValue {
   name: string;
@@ -58,9 +52,6 @@ interface SetupFormValue {
   vendor?: string;
   [key: string]: unknown;
 }
-
-import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
-import { ConfigFormSkeletonComponent } from 'src/app/shared/remote-config/config-form-skeleton/config-form-skeleton.component';
 
 @Component({
   selector: 'app-quick-add-remote',
@@ -159,13 +150,19 @@ export class QuickAddRemoteComponent {
     initialValue: this.quickAddForm.status,
   });
 
-  readonly setupTypeValue = toSignal(this.setupFormGroup.get('type')?.valueChanges ?? of(''), {
-    initialValue: (this.setupFormGroup.get('type')?.value ?? '') as string,
-  });
+  readonly setupTypeValue = toSignal(
+    this.setupFormGroup.controls['type'].valueChanges as Observable<string>,
+    {
+      initialValue: this.setupFormGroup.controls['type'].value as string,
+    }
+  );
 
-  readonly setupNameValue = toSignal(this.setupFormGroup.get('name')?.valueChanges ?? of(''), {
-    initialValue: (this.setupFormGroup.get('name')?.value ?? '') as string,
-  });
+  readonly setupNameValue = toSignal(
+    this.setupFormGroup.controls['name'].valueChanges as Observable<string>,
+    {
+      initialValue: this.setupFormGroup.controls['name'].value as string,
+    }
+  );
 
   // ── Auth state ───────────────────────────────────────────────────────────
   readonly isAuthInProgress = this.authStateService.isAuthInProgress;
@@ -202,13 +199,7 @@ export class QuickAddRemoteComponent {
         this.remoteManagementService.getRemotes(),
       ]);
 
-      this.remoteTypes.set(
-        oauthSupportedRemotes.map(remote => ({
-          value: remote.name,
-          label: remote.description,
-          overview: remote.overview,
-        }))
-      );
+      this.remoteTypes.set(oauthSupportedRemotes.map(toRemoteType));
       this.existingRemotes.set(existingRemotes);
 
       const remoteNameControl = this.setupFormGroup.get('name');
@@ -297,41 +288,26 @@ export class QuickAddRemoteComponent {
     operations: OperationsFormValue,
     preset: PresetValues
   ): RemoteConfigSections {
-    const buildProfile = (
-      type: string,
-      opData: Record<string, unknown>
-    ): Record<string, unknown> => {
-      return mapFormToConfigProfile(type, opData, {
-        remoteName,
-      });
-    };
-
-    const mountProfile = buildProfile('mount', operations.mount);
-    if (preset.mount && Object.keys(preset.mount).length) {
-      const rclone = (mountProfile['rclone'] as Record<string, unknown> | undefined) ?? {};
-      mountProfile['rclone'] = rclone;
-      const { mountType, ...otherMountOpts } = preset.mount;
-      if (mountType) {
-        rclone['mountType'] = mountType;
-      }
-      if (Object.keys(otherMountOpts).length) {
-        Object.assign(rclone, otherMountOpts);
-      }
+    const profiles = Object.fromEntries(
+      this.operationNames.map(type => [
+        type,
+        mapFormToConfigProfile(type, operations[type], { remoteName }),
+      ])
+    );
+    if (preset.mount) {
+      profiles['mount']['rclone'] = {
+        ...(profiles['mount']['rclone'] as Record<string, unknown> | undefined),
+        ...preset.mount,
+      };
     }
 
     return {
-      [REMOTE_CONFIG_KEYS.mount]: {
-        [DEFAULT_PROFILE_NAME]: mountProfile,
-      },
       ...Object.fromEntries(
-        QUICK_SYNC_OPS.map(type => [
+        this.operationNames.map(type => [
           REMOTE_CONFIG_KEYS[type],
-          { [DEFAULT_PROFILE_NAME]: buildProfile(type, operations[type]) },
+          { [DEFAULT_PROFILE_NAME]: profiles[type] },
         ])
       ),
-      [REMOTE_CONFIG_KEYS.serve]: {
-        [DEFAULT_PROFILE_NAME]: buildProfile('serve', operations.serve),
-      },
       ...(preset.vfs && Object.keys(preset.vfs).length
         ? { [REMOTE_CONFIG_KEYS.vfs]: { [DEFAULT_PROFILE_NAME]: preset.vfs } }
         : {}),
@@ -345,8 +321,6 @@ export class QuickAddRemoteComponent {
   // ── Interactive OAuth flow ─────────────────────────────────────────────────
 
   async onInteractiveContinue(answer: string | number | boolean | null): Promise<void> {
-    if (this.interactiveFlowState().isProcessing) return;
-    this.interactiveFlowState.update(state => ({ ...state, answer, isProcessing: true }));
     const completed = await this.orchestrator.submitInteractiveAnswer(answer);
     if (completed) this.dialogRef.close(true);
   }

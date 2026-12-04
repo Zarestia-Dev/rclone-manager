@@ -84,13 +84,18 @@ describe('RemoteConfigModalComponent', () => {
     expect(component.currentValues().vfs?.['vfs_cache_mode']).toBe('full');
   });
 
-  it('updates provider template values and excludes the remote identity', () => {
+  it('offers the runtime remote as the remote section of a template', () => {
+    const profile = vi.fn().mockReturnValue({ chunk_size: '64M' });
+    TestBed.inject(RemoteConfigStateService).getProfileTemplateValues = profile;
+    activeStep.set('runtimeRemote');
+    expect(component.currentValues()).toEqual({ remote: { chunk_size: '64M' } });
+    expect(profile).toHaveBeenCalledWith('runtimeRemote');
+  });
+
+  it('takes no template for the remote itself', () => {
     activeStep.set('remote');
-    expect(component.currentValues().remote).toEqual({ token: 'initial' });
-    remoteForm.get('token')?.setValue('changed');
-    expect(component.currentValues().remote).toEqual({ token: 'changed' });
-    remoteForm.get('token')?.setValue('');
-    expect(component.currentValues().remote).toEqual({ token: '' });
+    expect(component.applicableCategories()).toEqual([]);
+    expect(component.currentValues()).toEqual({});
   });
 
   it('does not close after an unsuccessful answer submission', async () => {

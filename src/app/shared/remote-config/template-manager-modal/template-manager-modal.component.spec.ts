@@ -3,467 +3,369 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { provideTranslateService } from '@ngx-translate/core';
 import { signal } from '@angular/core';
+import { By } from '@angular/platform-browser';
 
 import {
   TemplateManagerModalComponent,
   TemplateManagerModalData,
 } from './template-manager-modal.component';
 import { FlagConfigService } from 'src/app/services/remote/flag-config.service';
-import { UserTemplateService } from 'src/app/services/remote/user-template.service';
+import { RemoteManagementService } from 'src/app/services/remote/remote-management.service';
+import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { RemotePresetsService } from 'src/app/services/remote/remote-presets';
+import { UserTemplateService } from 'src/app/services/remote/user-template.service';
+import { ModalService } from 'src/app/services/ui/modal.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
-import { RcConfigOption, UserPresetTemplate } from '@app/types';
+import { UserPresetTemplate } from '@app/types';
+import {
+  TemplateEditorComponent,
+  templateSection,
+} from '../template-editor/template-editor.component';
+
+const FAST_S3: UserPresetTemplate = {
+  id: 'tpl-1',
+  name: 'Fast S3',
+  description: 'Optimized S3 transfer settings',
+  values: { vfs: { dir_cache_time: '1h' }, backend: { transfers: 8 } },
+};
+const PHOTOS: UserPresetTemplate = {
+  id: 'tpl-2',
+  name: 'Photo backup',
+  values: { copy: { no_traverse: true } },
+};
 
 describe('TemplateManagerModalComponent', () => {
   let fixture: ComponentFixture<TemplateManagerModalComponent>;
   let component: TemplateManagerModalComponent;
-  let dialogRefSpy: { close: ReturnType<typeof vi.fn> };
-  let notificationServiceSpy: {
-    confirmModal: ReturnType<typeof vi.fn>;
-    showError: ReturnType<typeof vi.fn>;
-  };
-  const loadConfigFields = vi.fn<FlagConfigService['loadConfigFields']>();
-  const loadServeFlagFields = vi.fn<FlagConfigService['loadServeFlagFields']>();
-  let userTemplatesSignal: ReturnType<typeof signal<UserPresetTemplate[]>>;
-  let userTemplateServiceSpy: {
-    userTemplates: typeof userTemplatesSignal;
-    saveTemplate: ReturnType<typeof vi.fn>;
-    updateTemplate: ReturnType<typeof vi.fn>;
-    deleteTemplate: ReturnType<typeof vi.fn>;
-  };
-  let remotePresetsServiceSpy: {
-    resolvePresets: ReturnType<typeof vi.fn>;
+  const dialogRef = { close: vi.fn() };
+  const confirmModal = vi.fn();
+  const openQuickRunEditor = vi.fn();
+  const openRemoteConfig = vi.fn();
+  const drive = { name: 'drive', type: 'drive' };
+  const templates = signal<UserPresetTemplate[]>([]);
+  const service = {
+    userTemplates: templates,
+    saveTemplate: vi.fn(),
+    updateTemplate: vi.fn(),
+    deleteTemplate: vi.fn(),
   };
 
-  const sampleTemplate: UserPresetTemplate = {
-    id: 'tpl-1',
-    name: 'Fast S3',
-    description: 'Optimized S3 transfer settings',
-    values: {
-      vfs: { dir_cache_time: '1h' },
-    },
-  };
-
-  const mockData: TemplateManagerModalData = {
-    mode: 'save',
-    currentValues: {
-      vfs: { dir_cache_time: '30m' },
-    },
-  };
-
-  beforeEach(async () => {
-    dialogRefSpy = { close: vi.fn() };
-    notificationServiceSpy = {
-      confirmModal: vi.fn().mockResolvedValue(true),
-      showError: vi.fn(),
-    };
-    loadConfigFields.mockReset();
-    loadServeFlagFields.mockReset();
-    const field = (Name: string, FieldName = Name): RcConfigOption => ({
-      Name,
-      FieldName,
-      Help: '',
-      Default: '',
-      DefaultStr: '',
-      Value: '',
-      Type: 'string',
-      Advanced: false,
-    });
-    loadConfigFields.mockResolvedValue({
-      vfs: [field('dir_cache_time', 'DirCacheTime')],
-      mount: [field('allow_other', 'AllowOther')],
-      copy: [field('createEmptySrcDirs')],
-    });
-    loadServeFlagFields.mockResolvedValue([field('type'), field('sftp_only')]);
-    userTemplatesSignal = signal<UserPresetTemplate[]>([sampleTemplate]);
-    userTemplateServiceSpy = {
-      userTemplates: userTemplatesSignal,
-      saveTemplate: vi.fn().mockImplementation((input: Omit<UserPresetTemplate, 'id'>) => ({
-        id: 'tpl-new',
-        ...input,
-      })),
-      updateTemplate: vi.fn(),
-      deleteTemplate: vi.fn(),
-    };
-    remotePresetsServiceSpy = {
-      resolvePresets: vi.fn().mockReturnValue({
-        vfs: { dir_cache_time: '15m' },
-      }),
-    };
-
-    await TestBed.configureTestingModule({
+  function create(data: TemplateManagerModalData): void {
+    TestBed.configureTestingModule({
       imports: [TemplateManagerModalComponent],
       providers: [
         provideTranslateService(),
-        { provide: MatDialogRef, useValue: dialogRefSpy },
-        { provide: MAT_DIALOG_DATA, useValue: mockData },
-        { provide: NotificationService, useValue: notificationServiceSpy },
-        { provide: FlagConfigService, useValue: { loadConfigFields, loadServeFlagFields } },
-        { provide: UserTemplateService, useValue: userTemplateServiceSpy },
-        { provide: RemotePresetsService, useValue: remotePresetsServiceSpy },
+        { provide: MatDialogRef, useValue: dialogRef },
+        { provide: MAT_DIALOG_DATA, useValue: data },
+        { provide: NotificationService, useValue: { confirmModal, showError: vi.fn() } },
+        {
+          provide: FlagConfigService,
+          useValue: {
+            loadConfigFields: vi.fn().mockResolvedValue({}),
+            loadServeFlagFields: vi.fn().mockResolvedValue([]),
+          },
+        },
+        {
+          provide: RemoteManagementService,
+          useValue: {
+            getRemoteTypes: vi.fn().mockResolvedValue([]),
+            getRemoteConfigFields: vi.fn().mockResolvedValue([]),
+          },
+        },
+        {
+          provide: RemotePresetsService,
+          useValue: {
+            getBuiltInTemplates: (): unknown[] => [
+              { key: 'recommended', values: { vfs: { vfs_cache_mode: 'full' }, remote: {} } },
+              { key: 'objectStorage', remoteType: 's3', values: { remote: { chunk_size: '32M' } } },
+            ],
+          },
+        },
+        { provide: ModalService, useValue: { openQuickRunEditor, openRemoteConfig } },
+        {
+          provide: RemoteFacadeService,
+          useValue: {
+            orderedVisibleRemotes: signal([drive]),
+            remoteSettings: signal({ drive: { syncConfigs: { 'Photo backup': {} } } }),
+          },
+        },
+        { provide: UserTemplateService, useValue: service },
       ],
-    }).compileComponents();
-
+    });
     fixture = TestBed.createComponent(TemplateManagerModalComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    templates.set([FAST_S3, PHOTOS]);
   });
 
-  it('should create and initialize in save mode with entries extracted from currentValues', () => {
-    expect(component).toBeTruthy();
-    expect(component.mode()).toBe('save');
-    expect(component.settingEntries().length).toBe(1);
-    expect(component.settingEntries()[0].key).toBe('dir_cache_time');
-    expect(component.settingEntries()[0].value).toBe('30m');
-    expect(component.selectedKeysCount()).toBe(1);
+  it('opens on the list in manage mode', () => {
+    create({ mode: 'manage' });
+    expect(component.editing()).toBeNull();
+    expect(component.visibleCards().map(card => card.template.id)).toEqual([
+      'tpl-1',
+      'tpl-2',
+      'builtin:recommended',
+      'builtin:objectStorage',
+    ]);
   });
 
-  it('should toggle search visibility and reset query when closed', () => {
-    expect(component.isSearchVisible()).toBe(false);
-    component.toggleSearch();
-    expect(component.isSearchVisible()).toBe(true);
-
-    component.keySearchQuery.set('dir_cache');
-    component.toggleSearch();
-    expect(component.isSearchVisible()).toBe(false);
-    expect(component.keySearchQuery()).toBe('');
+  it('lists the user templates and the built-in ones in groups of their own', () => {
+    create({ mode: 'manage' });
+    expect(component.groups().map(group => [group.key, group.cards.length])).toEqual([
+      ['mine', 2],
+      ['builtIn', 2],
+    ]);
+    const [recommended] = component.groups()[1].cards;
+    expect(recommended.builtIn).toBe(true);
+    expect(recommended.template.values).toEqual({ vfs: { vfs_cache_mode: 'full' } });
   });
 
-  it('should handle key selection methods (toggle, select all, deselect all, remove)', () => {
-    const entryId = component.settingEntries()[0].id;
-
-    component.toggleEntry(entryId);
-    expect(component.settingEntries()[0].selected).toBe(false);
-    expect(component.selectedKeysCount()).toBe(0);
-
-    component.selectAllKeys();
-    expect(component.settingEntries()[0].selected).toBe(true);
-    expect(component.selectedKeysCount()).toBe(1);
-
-    component.deselectAllKeys();
-    expect(component.settingEntries()[0].selected).toBe(false);
-    expect(component.selectedKeysCount()).toBe(0);
-
-    component.removeSaveKey(entryId);
-    expect(component.settingEntries().length).toBe(0);
+  it('keeps the heading of the user templates while there are none', () => {
+    templates.set([]);
+    create({ mode: 'manage' });
+    expect(component.groups().map(group => [group.key, group.cards.length])).toEqual([
+      ['mine', 0],
+      ['builtIn', 2],
+    ]);
+    component.query.set('zzz');
+    expect(component.groups()).toEqual([]);
   });
 
-  it('should save template and transition to manage mode', async () => {
-    component.saveForm.setValue({
-      name: 'My New Template',
-      description: 'Test description',
+  it('edits a built-in template only as a new template made from a copy', () => {
+    create({ mode: 'manage' });
+    const [recommended] = component.groups()[1].cards;
+    component.edit(recommended.template);
+    expect(component.editing()?.id).toBeUndefined();
+    expect(component.editing()?.draft.values).toEqual({ vfs: { vfs_cache_mode: 'full' } });
+    expect(component.editing()?.draft.name).toBe('templates.builtIn.recommended');
+    component.onSaved({ name: 'Mine', values: { vfs: { vfs_cache_mode: 'full' } } });
+    expect(service.saveTemplate).toHaveBeenCalled();
+    expect(service.updateTemplate).not.toHaveBeenCalled();
+  });
+
+  it('counts the options of each section, in category order', () => {
+    create({ mode: 'manage' });
+    const [card] = component.visibleCards();
+    expect(card.sections.map(section => [section.key, section.count])).toEqual([
+      ['vfs', 1],
+      ['backend', 1],
+    ]);
+    expect(card.look.icon).toBe(templateSection('vfs').icon);
+  });
+
+  it('lists the options of a section as name = value lines for the pill title', () => {
+    templates.set([
+      {
+        id: 'tpl-3',
+        name: 'Mixed',
+        values: { vfs: { dir_cache_time: '1h', read_only: false, x: { a: 1 } } },
+      },
+    ]);
+    create({ mode: 'manage' });
+    const [card] = component.visibleCards();
+    expect(card.sections[0].details).toBe('dir_cache_time = 1h\nread_only = false\nx = {"a":1}');
+  });
+
+  it('does not show passwords and keys in the pill title', () => {
+    templates.set([
+      {
+        id: 'tpl-4',
+        name: 'Secret',
+        values: { remote: { pass: 'obscured', client_secret: 'x', region: 'eu' } },
+      },
+    ]);
+    create({ mode: 'manage' });
+    const [card] = component.visibleCards();
+    expect(card.sections[0].details).toBe('pass = •••\nclient_secret = •••\nregion = eu');
+  });
+
+  it('offers only the categories some template uses as filters', () => {
+    create({ mode: 'manage' });
+    expect(component.categories().map(category => category.key)).toEqual([
+      'copy',
+      'vfs',
+      'backend',
+      'remote',
+    ]);
+  });
+
+  it('narrows the list by category and by search text', () => {
+    create({ mode: 'manage' });
+    component.toggleFilter('copy');
+    expect(component.visibleCards().map(card => card.template.id)).toEqual(['tpl-2']);
+    component.toggleFilter('copy');
+    expect(component.visibleCards()).toHaveLength(4);
+    component.query.set('fast s3');
+    expect(component.visibleCards().map(card => card.template.id)).toEqual(['tpl-1']);
+  });
+
+  it('applies no template and offers no saving without an editor behind it', () => {
+    create({ mode: 'manage' });
+    expect(component.inContext).toBe(false);
+  });
+
+  describe('opened from an editor', () => {
+    const data: TemplateManagerModalData = {
+      mode: 'manage',
+      currentValues: { vfs: { dir_cache_time: '30m' }, filter: {} },
+      applicableCategories: ['vfs', 'filter'],
+    };
+
+    it('saves the editor values as a template, without the empty sections', () => {
+      create(data);
+      expect(component.inContext).toBe(true);
+      component.saveCurrent();
+      expect(component.editing()).toEqual({
+        draft: { name: '', values: { vfs: { dir_cache_time: '30m' } } },
+        fromCurrent: true,
+      });
     });
 
-    await component.onSaveTemplate();
+    it('names the sections a template can fill', () => {
+      create({ ...data, applicableCategories: ['copy', 'filter'] });
+      expect(component.sectionNames()).toBe(
+        'modals.remoteConfig.steps.copy, modals.remoteConfig.steps.filter'
+      );
+    });
 
-    expect(userTemplateServiceSpy.saveTemplate).toHaveBeenCalledWith({
-      name: 'My New Template',
-      description: 'Test description',
-      values: {
-        vfs: { dir_cache_time: '30m' },
+    it('hands the picked template to the editor and closes', () => {
+      create(data);
+      component.apply(FAST_S3);
+      expect(dialogRef.close).toHaveBeenCalledWith({ template: FAST_S3 });
+    });
+
+    it('applies only a template that has a section the editor has', () => {
+      create({ ...data, applicableCategories: ['copy'] });
+      const [fast, photos] = component.visibleCards();
+      expect(fast.canApply).toBe(false);
+      expect(fast.sections.every(section => !section.applicable)).toBe(true);
+      expect(photos.canApply).toBe(true);
+    });
+  });
+
+  it('opens an empty editor in new mode', () => {
+    create({ mode: 'new' });
+    expect(component.editing()).toEqual({
+      draft: { name: '', values: {} },
+      fromCurrent: false,
+    });
+  });
+
+  it('creates a template from a new draft and returns to the list', () => {
+    create({ mode: 'new' });
+    const draft = { name: 'Mine', values: { vfs: { dir_cache_time: '1h' } } };
+    component.onSaved(draft);
+    expect(service.saveTemplate).toHaveBeenCalledWith(draft);
+    expect(service.updateTemplate).not.toHaveBeenCalled();
+    expect(component.editing()).toBeNull();
+  });
+
+  it('updates the template that is being edited', () => {
+    create({ mode: 'manage' });
+    component.edit(FAST_S3);
+    expect(component.editing()?.id).toBe('tpl-1');
+    component.onSaved({ name: 'Faster S3', values: FAST_S3.values });
+    expect(service.updateTemplate).toHaveBeenCalledWith({
+      id: 'tpl-1',
+      name: 'Faster S3',
+      values: FAST_S3.values,
+    });
+  });
+
+  it('edits a copy, not the saved template', () => {
+    create({ mode: 'manage' });
+    component.edit(FAST_S3);
+    const draft = component.editing()?.draft;
+    if (draft?.values.vfs) draft.values.vfs['dir_cache_time'] = '2h';
+    expect(FAST_S3.values.vfs).toEqual({ dir_cache_time: '1h' });
+  });
+
+  it('duplicates a template under a copy name', () => {
+    create({ mode: 'manage' });
+    component.duplicate(FAST_S3);
+    expect(service.saveTemplate).toHaveBeenCalledWith({
+      name: 'templates.copyName',
+      description: FAST_S3.description,
+      values: FAST_S3.values,
+    });
+  });
+
+  it('deletes only after the user confirms', async () => {
+    create({ mode: 'manage' });
+    confirmModal.mockResolvedValueOnce(false);
+    await component.remove(FAST_S3);
+    expect(service.deleteTemplate).not.toHaveBeenCalled();
+    confirmModal.mockResolvedValueOnce(true);
+    await component.remove(FAST_S3);
+    expect(service.deleteTemplate).toHaveBeenCalledWith('tpl-1');
+  });
+
+  it('asks before giving up edits that were not saved', async () => {
+    create({ mode: 'new' });
+    const name = fixture.debugElement.query(By.directive(TemplateEditorComponent)).componentInstance
+      .meta.controls.name;
+    name.setValue('Mine');
+    name.markAsDirty();
+    confirmModal.mockResolvedValueOnce(false);
+    await component.back();
+    expect(component.editing()).not.toBeNull();
+    await component.onClose();
+    expect(dialogRef.close).not.toHaveBeenCalled();
+    confirmModal.mockResolvedValueOnce(true);
+    await component.back();
+    expect(component.editing()).toBeNull();
+  });
+
+  it('opens a Quick Run of the template with its first operation', () => {
+    create({ mode: 'manage' });
+    component.createQuickRun(PHOTOS);
+    expect(dialogRef.close).toHaveBeenCalled();
+    expect(openQuickRunEditor).toHaveBeenCalledWith({ initialOpType: 'copy', template: PHOTOS });
+  });
+
+  it('opens the profile editor of the chosen remote on a new profile made of the template', () => {
+    create({ mode: 'manage' });
+    expect(component.canAddProfile(PHOTOS)).toBe(true);
+    component.addProfile(PHOTOS, drive as never);
+    expect(dialogRef.close).toHaveBeenCalled();
+    expect(openRemoteConfig).toHaveBeenCalledWith({
+      remoteName: 'drive',
+      remoteType: 'drive',
+      editTarget: 'copy',
+      targetProfile: 'Photo backup',
+      initialProfile: {
+        type: 'copy',
+        name: 'Photo backup',
+        settings: { copyConfigs: { 'Photo backup': { app: {}, rclone: { no_traverse: true } } } },
       },
     });
-    expect(component.mode()).toBe('manage');
-    expect(component.selectedTemplateId()).toBe('tpl-new');
   });
 
-  it('refuses to save a copy-only option under mount', async () => {
-    component.saveForm.controls.name.setValue('Mount template');
-    component.addKeyToCategory('mount', 'createEmptySrcDirs', 'true');
+  it('offers no profile for a template without an operation', () => {
+    create({ mode: 'manage' });
+    const onlyShared: UserPresetTemplate = { id: 'tpl-3', name: 'VFS', values: { vfs: { a: 1 } } };
+    expect(component.canAddProfile(onlyShared)).toBe(false);
+    component.addProfile(onlyShared, drive as never);
+    expect(openRemoteConfig).not.toHaveBeenCalled();
+  });
 
-    await component.onSaveTemplate();
-
-    expect(userTemplateServiceSpy.saveTemplate).not.toHaveBeenCalled();
-    expect(notificationServiceSpy.showError).toHaveBeenCalledWith({
-      key: 'backendErrors.rclone.invalidFlags',
-      params: { error: 'mount.createEmptySrcDirs' },
+  it('opens a Quick Run as a sync when the template has no operation', () => {
+    create({ mode: 'manage' });
+    const onlyShared: UserPresetTemplate = { id: 'tpl-3', name: 'VFS', values: { vfs: { a: 1 } } };
+    component.createQuickRun(onlyShared);
+    expect(openQuickRunEditor).toHaveBeenCalledWith({
+      initialOpType: 'sync',
+      template: onlyShared,
     });
   });
 
-  it('refuses to save an unknown field from the manage JSON editor', async () => {
-    component.mode.set('manage');
-    component.selectTemplate('tpl-1');
-    fixture.detectChanges();
-    component.manageViewMode.set('json');
-    component.jsonEditorContent.set(JSON.stringify({ mount: { typo_option: true } }));
-
-    await component.onSaveManageTemplate();
-
-    expect(userTemplateServiceSpy.updateTemplate).not.toHaveBeenCalled();
-  });
-
-  it('saves valid operation, serve subtype, and provider settings together', async () => {
-    component.saveForm.controls.name.setValue('Valid template');
-    component.addKeyToCategory('mount', 'AllowOther', 'true');
-    component.addKeyToCategory('copy', 'createEmptySrcDirs', 'true');
-    component.addKeyToCategory('serve', 'type', 'sftp');
-    component.addKeyToCategory('serve', 'sftp_only', 'enabled');
-    component.addKeyToCategory('remote', 'provider_specific_key', 'example');
-
-    await component.onSaveTemplate();
-
-    expect(loadServeFlagFields).toHaveBeenCalledWith('sftp');
-    expect(userTemplateServiceSpy.saveTemplate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        values: {
-          vfs: { dir_cache_time: '30m' },
-          mount: { AllowOther: true },
-          copy: { createEmptySrcDirs: true },
-          serve: { type: 'sftp', sftp_only: 'enabled' },
-          remote: { provider_specific_key: 'example' },
-        },
-      })
-    );
-  });
-
-  it('does not persist a draft that changed during validation', async () => {
-    component.saveForm.controls.name.setValue('Draft');
-    const pending = component.onSaveTemplate();
-    component.addKeyToCategory('mount', 'wrong_key', 'true');
-    await pending;
-
-    expect(userTemplateServiceSpy.saveTemplate).not.toHaveBeenCalled();
-    expect(component.saving()).toBe(false);
-  });
-
-  it('should not save template when form is invalid', async () => {
-    component.saveForm.setValue({
-      name: '   ',
-      description: '',
-    });
-
-    await component.onSaveTemplate();
-    expect(userTemplateServiceSpy.saveTemplate).not.toHaveBeenCalled();
-  });
-
-  it('should prompt confirmation when deleting template and delete on accept', async () => {
-    component.mode.set('manage');
-    component.selectedTemplateId.set('tpl-1');
-
-    await component.onDeleteUserTemplate('tpl-1');
-
-    expect(notificationServiceSpy.confirmModal).toHaveBeenCalled();
-    expect(userTemplateServiceSpy.deleteTemplate).toHaveBeenCalledWith('tpl-1');
-  });
-
-  it('should not delete template when user cancels confirmation', async () => {
-    notificationServiceSpy.confirmModal.mockResolvedValue(false);
-    component.mode.set('manage');
-    component.selectedTemplateId.set('tpl-1');
-
-    await component.onDeleteUserTemplate('tpl-1');
-
-    expect(notificationServiceSpy.confirmModal).toHaveBeenCalled();
-    expect(userTemplateServiceSpy.deleteTemplate).not.toHaveBeenCalled();
-  });
-
-  it('should detect dirty state in manage mode when draft differs from saved template', () => {
-    component.mode.set('manage');
-    component.selectedTemplateId.set('tpl-1');
-    fixture.detectChanges();
-
-    expect(component.isManageDirty()).toBe(false);
-
-    component.updateTemplateName('Renamed S3');
-    expect(component.isManageDirty()).toBe(true);
-
-    component.updateTemplateName(sampleTemplate.name);
-    expect(component.isManageDirty()).toBe(false);
-
-    component.updateTemplateDesc('Different description');
-    expect(component.isManageDirty()).toBe(true);
-  });
-
-  it('should update template in manage mode', async () => {
-    component.mode.set('manage');
-    component.selectedTemplateId.set('tpl-1');
-    component.updateTemplateName('Updated Name');
-    component.updateTemplateDesc('Updated Desc');
-
-    await component.onSaveManageTemplate();
-
-    expect(userTemplateServiceSpy.updateTemplate).toHaveBeenCalledWith({
-      id: 'tpl-1',
-      name: 'Updated Name',
-      description: 'Updated Desc',
-      values: sampleTemplate.values,
-    });
-  });
-
-  it('should add a key to a category in save mode and manage mode', () => {
-    component.mode.set('save');
-    component.addKeyToCategory('mount', 'read_only', 'true');
-
-    const mountEntry = component.settingEntries().find(e => e.id === 'mount:read_only');
-    expect(mountEntry).toBeDefined();
-    expect(mountEntry?.value).toBe(true);
-
-    component.mode.set('manage');
-    component.addKeyToCategory('mount', 'allow_other', 'true');
-
-    expect(component.draftValues().mount?.['allow_other']).toBe(true);
-
-    component.removeKeyFromCategory('mount', 'allow_other');
-    expect(component.draftValues().mount?.['allow_other']).toBeUndefined();
-  });
-
-  it('should apply default presets in save mode', () => {
-    component.mode.set('save');
-    component.applyDefaultPresets();
-
-    expect(remotePresetsServiceSpy.resolvePresets).toHaveBeenCalled();
-    const vfsEntry = component.settingEntries().find(e => e.id === 'vfs:dir_cache_time');
-    expect(vfsEntry?.value).toBe('15m');
-  });
-
-  it('should close dialog when onClose is called', () => {
-    component.onClose();
-    expect(dialogRefSpy.close).toHaveBeenCalled();
-  });
-
-  it('should show empty state without manage-control-bar when no templates exist in manage mode', async () => {
-    userTemplatesSignal.set([]);
-    component.mode.set('manage');
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(component.selectedTemplate()).toBeNull();
-    const compiled = fixture.nativeElement as HTMLElement;
-    const emptyState = compiled.querySelector('.empty-state');
-    expect(emptyState).toBeTruthy();
-  });
-
-  it('should switch to save mode and reset form when createNewDraftTemplate is called from empty state', () => {
-    component.mode.set('manage');
-    component.saveForm.setValue({
-      name: 'Existing',
-      description: 'Desc',
-    });
-
-    component.createNewDraftTemplate();
-
-    expect(component.mode()).toBe('save');
-    expect(component.saveForm.getRawValue()).toEqual({
-      name: '',
-      description: '',
-    });
-    expect(component.settingEntries()).toEqual([]);
-  });
-
-  it('should reactively compute saveCategories and filter by search query', () => {
-    const vfsCat = component.saveCategories().find(c => c.category === 'vfs');
-    expect(vfsCat).toBeDefined();
-    expect(vfsCat?.totalCount).toBe(1);
-    expect(vfsCat?.selectedCount).toBe(1);
-    expect(vfsCat?.entries.length).toBe(1);
-    expect(vfsCat?.isVisible).toBe(true);
-
-    // Search for a matching key
-    component.keySearchQuery.set('dir_cache');
-    const matchedVfs = component.saveCategories().find(c => c.category === 'vfs');
-    expect(matchedVfs?.isVisible).toBe(true);
-    expect(matchedVfs?.entries.length).toBe(1);
-
-    // Search for a non-matching key
-    component.keySearchQuery.set('non_existent_key_xyz');
-    const unmatchedVfs = component.saveCategories().find(c => c.category === 'vfs');
-    expect(unmatchedVfs?.isVisible).toBe(false);
-    expect(unmatchedVfs?.entries.length).toBe(0);
-    expect(component.hasAnyMatchingSaveCategory()).toBe(false);
-  });
-
-  it.each(['--dir-cache-time', 'dirCacheTime', 'dir  cache\ttime', 'vfs time'])(
-    'uses consistent key matching for %s in save and manage views',
-    query => {
-      component.mode.set('manage');
-      component.selectedTemplateId.set('tpl-1');
-      fixture.detectChanges();
-      component.keySearchQuery.set(query);
-      expect(
-        component
-          .saveCategories()
-          .find(c => c.category === 'vfs')
-          ?.entries.map(e => e.key)
-      ).toEqual(['dir_cache_time']);
-      expect(
-        component
-          .manageCategories()
-          .find(c => c.category === 'vfs')
-          ?.entries.map(e => e.key)
-      ).toEqual(['dir_cache_time']);
-      component.keySearchQuery.set('');
-      expect(component.settingEntries()).toHaveLength(1);
-      expect(component.selectedKeysCount()).toBe(1);
-      expect(component.isManageDirty()).toBe(false);
-    }
-  );
-
-  it('should reactively compute manageCategories and display values', () => {
-    component.mode.set('manage');
-    component.selectedTemplateId.set('tpl-1');
-
-    const vfsManage = component.manageCategories().find(c => c.category === 'vfs');
-    expect(vfsManage).toBeDefined();
-    expect(vfsManage?.totalCount).toBe(1);
-    expect(vfsManage?.entries[0].key).toBe('dir_cache_time');
-    expect(vfsManage?.entries[0].displayValue).toBe('1h');
-  });
-
-  it('should reset manage draft back to selectedTemplate on onReset', () => {
-    component.mode.set('manage');
-    component.selectedTemplateId.set('tpl-1');
-    fixture.detectChanges();
-
-    expect(component.isManageDirty()).toBe(false);
-
-    component.updateTemplateName('Modified S3 Name');
-    component.addKeyToCategory('mount', 'attr_timeout', '5s');
-    expect(component.isManageDirty()).toBe(true);
-
-    component.onReset();
-    expect(component.draftName()).toBe(sampleTemplate.name);
-    expect(component.draftValues()).toEqual(sampleTemplate.values);
-    expect(component.isManageDirty()).toBe(false);
-  });
-
-  it('should update draftValues and dirty state in real-time when handleManageJsonInput receives valid JSON', () => {
-    component.mode.set('manage');
-    component.selectedTemplateId.set('tpl-1');
-    fixture.detectChanges();
-
-    expect(component.isManageDirty()).toBe(false);
-
-    const updatedJson = JSON.stringify({
-      vfs: { dir_cache_time: '2h' },
-      mount: { read_only: true },
-    });
-    (component as unknown as { handleManageJsonInput: (t: string) => void }).handleManageJsonInput(
-      updatedJson
-    );
-
-    expect(component.jsonParseError()).toBeNull();
-    expect(component.draftValues()).toEqual({
-      vfs: { dir_cache_time: '2h' },
-      mount: { read_only: true },
-    });
-    expect(component.isManageDirty()).toBe(true);
-
-    const vfsCat = component.manageCategories().find(c => c.category === 'vfs');
-    expect(vfsCat?.entries[0].displayValue).toBe('2h');
-  });
-
-  it('should set jsonParseError and not update draftValues when handleManageJsonInput receives invalid JSON', () => {
-    component.mode.set('manage');
-    component.selectedTemplateId.set('tpl-1');
-    fixture.detectChanges();
-
-    const previousValues = component.draftValues();
-    (component as unknown as { handleManageJsonInput: (t: string) => void }).handleManageJsonInput(
-      '{ invalid json'
-    );
-
-    expect(component.jsonParseError()).toBeTruthy();
-    expect(component.draftValues()).toEqual(previousValues);
+  it('closes the dialog', async () => {
+    create({ mode: 'manage' });
+    await component.onClose();
+    expect(dialogRef.close).toHaveBeenCalled();
   });
 });

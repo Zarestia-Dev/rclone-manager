@@ -1,193 +1,119 @@
-.manage-control-bar {
+.toolbar {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-md);
   justify-content: space-between;
   flex-wrap: wrap;
+  gap: var(--space-sm);
 
-  .bar-left {
+  .actions {
     display: flex;
-    align-items: center;
+    flex-wrap: wrap;
     gap: var(--space-xs);
-    flex: 1;
-    min-width: 0;
-
-    mat-form-field {
-      flex: 1;
-      min-width: 140px;
-    }
+    margin-left: auto;
   }
 
-  .bar-right {
+  .filters {
     display: flex;
-    align-items: center;
+    flex-wrap: wrap;
     gap: var(--space-xs);
-    flex-shrink: 0;
-
-    .view-mode-toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-xxs);
-      padding: var(--space-xxs);
-      border-radius: var(--radius-sm);
-      background: var(--bg-elevated-1);
-
-      .toggle-btn {
-        color: var(--dim-color);
-        &.active {
-          background: rgba(var(--primary-color-rgb), 0.16);
-          color: var(--primary-color);
-        }
-      }
-    }
   }
 }
 
-.template-edit-fields {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  padding: var(--space-xs) var(--space-md);
-  flex-wrap: wrap;
-
-  .tpl-name-field {
-    flex: 1;
-  }
-
-  .tpl-desc-field {
-    flex: 2;
-  }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--space-sm);
 }
 
-.visual-inspector {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
+.template-card {
+  position: relative;
   display: flex;
   flex-direction: column;
+  background: var(--card-bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--card-border-radius);
 
-  mat-expansion-panel {
-    border-radius: 0;
+  &:hover {
+    background: var(--hover-bg-color);
   }
 
-  .category-panel-content {
+  .card-open {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
     gap: var(--space-xs);
+    padding: var(--space-md);
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
 
-    .cat-inline-add {
-      display: flex;
-      align-items: center;
-      gap: var(--space-xs);
-      flex-wrap: wrap;
-
-      .inline-key-field,
-      .inline-val-field {
-        flex: 1;
-        min-width: 140px;
-      }
-    }
-
-    .cat-kv-list {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-xs);
-
-      .kv-item {
-        display: flex;
-        align-items: center;
-        gap: var(--space-sm);
-        padding: var(--space-xs) var(--space-sm);
-        border-radius: var(--radius-sm);
-        background: var(--bg-elevated-1);
-        transition: var(--transition-fast);
-        box-shadow: var(--box-shadow);
-
-        &:hover {
-          background: var(--hover-bg-color);
-        }
-
-        &.selected {
-          background: rgba(var(--primary-color-rgb), 0.05);
-        }
-
-        &.unselected {
-          opacity: 0.55;
-        }
-
-        .kv-key {
-          flex: 1;
-          min-width: 0;
-          font-family: var(--font-mono);
-          font-size: var(--font-size-sm);
-          font-weight: 600;
-          color: var(--window-fg-color);
-        }
-
-        .kv-val {
-          max-width: 240px;
-          flex-shrink: 0;
-          font-family: var(--font-mono);
-        }
-      }
-    }
-  }
-}
-
-@media (max-width: 600px) {
-  .manage-control-bar {
-    padding: var(--space-xs) var(--space-sm);
-    gap: var(--space-xs);
-
-    .bar-left {
-      width: 100%;
-      flex: 1 1 100%;
-      flex-wrap: wrap;
-      gap: var(--space-xxs);
-    }
-
-    .bar-right {
-      width: 100%;
-      flex: 1 1 100%;
-      justify-content: flex-end;
-      gap: var(--space-xs);
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
     }
   }
 
-  .template-edit-fields {
-    padding: var(--space-xs) var(--space-sm);
+  // The head leaves room for the menu button at the top right.
+  .card-head {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-sm);
+    width: 100%;
+    min-width: 0;
+    padding-right: var(--space-lg);
+  }
+
+  .tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-xs);
+    background: rgba(var(--tone-rgb), 0.16);
+    color: var(--tone);
+  }
+
+  .card-title {
+    display: flex;
     flex-direction: column;
-    align-items: stretch;
-
-    .tpl-name-field,
-    .tpl-desc-field {
-      width: 100%;
-      flex: none;
-    }
+    min-width: 0;
+    flex: 1;
   }
 
-  .category-panel-content .cat-inline-add {
-    flex-direction: column;
-    align-items: stretch;
-
-    .inline-key-field,
-    .inline-val-field {
-      width: 100%;
-      min-width: 0;
-    }
-
-    button {
-      width: 100%;
-    }
+  .name {
+    font-weight: 700;
   }
 
-  .cat-kv-list .kv-item {
-    gap: var(--space-xs);
-    padding: var(--space-xs);
+  .description {
+    color: var(--dim-color);
+    font-size: var(--font-size-md);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
 
-    .kv-val {
-      max-width: 130px;
-    }
+  .sections {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xxs);
+    width: 100%;
+    margin-top: auto;
+  }
+
+  .card-actions {
+    position: absolute;
+    top: var(--space-xs);
+    right: var(--space-xs);
+    display: flex;
   }
 }

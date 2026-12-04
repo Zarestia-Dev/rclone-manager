@@ -87,6 +87,10 @@ export class TitlebarComponent implements OnInit {
         action: (): void => this.openRemoteConfigModal(),
       },
       {
+        label: 'titlebar.menu.templateManager',
+        action: (): void => this.openTemplateModal(),
+      },
+      {
         label: 'titlebar.menu.wizard',
         action: (): void => this.openWizardModal(),
       },
@@ -132,6 +136,10 @@ export class TitlebarComponent implements OnInit {
 
   openRemoteConfigModal(): void {
     this.modalService.openRemoteConfig();
+  }
+
+  openTemplateModal(): void {
+    this.modalService.openTemplateManager({ mode: 'manage' });
   }
 
   openWizardModal(): void {

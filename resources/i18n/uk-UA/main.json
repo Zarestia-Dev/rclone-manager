@@ -815,7 +815,8 @@
       "about": "Про RClone Manager",
       "quickRemote": "Швидке сховище",
       "detailedRemote": "Сховище з деталями",
-      "wizard": "Майстер"
+      "wizard": "Майстер",
+      "templateManager": "Менеджер шаблонів"
     }
   },
   "onboarding": {
@@ -1454,6 +1455,7 @@
       "importDestPath": "Імпортувати шлях призначення",
       "importMountPoint": "Імпортувати точку монтування",
       "applyToTask": "Застосувати до завдання",
+      "applyToTemplate": "Застосувати до шаблону",
       "appliedToast": {
         "one": "Успішно імпортовано {{count}} параметр",
         "few": "Успішно імпортовано {{count}} параметри",
@@ -1519,7 +1521,7 @@
       "requiredBadge": "Обовʼязково",
       "nextQuestionHelp": "Дайте відповідь на наступне запитання, щоб продовжити.",
       "defaultValue": "Типове значення:",
-      "defaultPrefix": "Типово:",
+      "defaultHint": "Типово: {{value}}",
       "yes": "Так",
       "no": "Ні",
       "chooseOption": "Виберіть варіант",
@@ -1778,9 +1780,6 @@
         "title": "Першого числа місяця",
         "description": "1-го числа опівночі"
       }
-    },
-    "presets": {
-      "noRemoteSelected": "Будь ласка, спочатку виберіть віддалене підключення"
     }
   },
   "backup": {
@@ -5410,42 +5409,17 @@
   },
   "templates": {
     "title": "Шаблони",
-    "presetTitle": "Пресети та шаблони",
-    "applyPresets": "Застосувати типові пресети",
-    "defaultPresets": "Стандартні налаштування",
-    "defaultPresetsDesc": "Базова конфігурація, оптимізована для цього типу віддаленого сховища та системи.",
-    "userTemplates": "Збережені шаблони користувача",
-    "saveAsTemplate": "Зберегти поточні налаштування як шаблон...",
-    "manageTemplates": "Керування шаблонами...",
-    "manageTitle": "Керування шаблонами",
     "noUserTemplates": "Немає збережених власних шаблонів.",
     "newTitle": "Новий шаблон",
     "templateName": "Назва шаблону",
     "templateDesc": "Опис (необов'язково)",
-    "selectAllKeys": "Вибрати всі ключі",
-    "deselectAllKeys": "Зняти вибір з усіх ключів",
-    "addKeyToCategory": "Додати ключ до категорії",
-    "addKey": "Додати ключ",
-    "removeKey": "Видалити ключ",
     "deleteTemplate": "Видалити шаблон",
     "deleteConfirm": "Ви дійсно хочете видалити шаблон «{{name}}»?",
-    "noCatKeys": "У категорії {{category}} ще немає налаштувань.",
-    "visualView": "Візуальний інспектор",
-    "jsonView": "Редактор JSON",
-    "key": "Ключ",
-    "value": "Значення",
+    "discardConfirm": "У цьому шаблоні є незбережені зміни. Відхилити їх?",
     "namePlaceholder": "напр., Мої швидкі налаштування резервного копіювання S3",
     "descPlaceholder": "Короткий опис цих налаштувань...",
-    "keyPlaceholder": "напр., dir_cache_time",
-    "valuePlaceholder": "напр., 10m",
-    "selectedCount": "{{selected}} / {{total}} вибрано",
-    "keyCount": {
-      "one": "{{count}} ключ",
-      "few": "{{count}} ключі",
-      "many": "{{count}} ключів",
-      "other": "{{count}} ключа"
-    },
-    "zeroKeys": "0 ключів",
+    "configuredSections": "Налаштовані розділи",
+    "nothingConfigured": "Поки що нічого не задано. Відкрийте розділ на бічній панелі та змініть параметр.",
     "applySuccess": "Шаблон \"{{name}}\" успішно застосовано.",
     "savedSuccess": "Шаблон \"{{name}}\" успішно збережено.",
     "deletedSuccess": "Шаблон успішно видалено.",
@@ -5462,7 +5436,33 @@
     "diffNew": "Нове",
     "apply": "Застосувати шаблон",
     "noChangesDetected": "Усі налаштування в цьому шаблоні вже відповідають поточним значенням.",
-    "selectCategoriesToApply": "Категорії та налаштування"
+    "selectCategoriesToApply": "Категорії та налаштування",
+    "backToList": "Назад до шаблонів",
+    "details": "Назва й опис",
+    "groupOperations": "Операції",
+    "groupShared": "Спільні параметри",
+    "groupRemote": "Сховище",
+    "remoteNote": "Параметри сховища залежать від провайдера. Виберіть провайдера, щоб змінити його параметри; параметри інших провайдерів залишаються в шаблоні.",
+    "saveCurrentTitle": "Зберегти поточні налаштування",
+    "copyName": "{{name}} (копія)",
+    "editCopy": "Редагувати копію",
+    "contextHint": "Виберіть шаблон для застосування. Він може заповнити: {{sections}}",
+    "group": {
+      "mine": "Ваші шаблони",
+      "builtIn": "Вбудовані (для нових віддалених підключень)"
+    },
+    "builtIn": {
+      "recommended": "Рекомендовані налаштування",
+      "objectStorage": "Об'єктне сховище (S3, B2, GCS)",
+      "webdav": "WebDAV",
+      "nextcloud": "Nextcloud / ownCloud"
+    },
+    "builtInDescription": {
+      "recommended": "Повний кеш VFS і збалансовані налаштування передавання, з яких починається кожне нове підключення.",
+      "objectStorage": "Рекомендовані налаштування плюс оптимізація для S3, Backblaze B2 і Google Cloud Storage: паралельне завантаження, більші фрагменти, без HTTP/2.",
+      "webdav": "Рекомендовані налаштування з трохи більшою затримкою відкладеного запису для серверів WebDAV.",
+      "nextcloud": "Налаштування WebDAV із більшим розміром фрагмента завантаження для Nextcloud і ownCloud."
+    }
   },
   "navigation": {},
   "provision": {

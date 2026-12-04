@@ -29,6 +29,7 @@ import {
   syncNonInteractiveOption,
 } from 'src/app/services/remote/utils/command-options.util';
 import { findUniqueName } from 'src/app/services/remote/utils/unique-name.util';
+import { optionKey } from 'src/app/services/remote/utils/remote-config.utils';
 
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 
@@ -201,7 +202,7 @@ export class RemoteConfigStepComponent {
         .filter(
           field => field.Name === providerName || !matchesProviderRule(field.Provider, provider)
         )
-        .map(field => field.Name || field.FieldName),
+        .map(optionKey),
     ];
   });
 
@@ -306,7 +307,7 @@ export class RemoteConfigStepComponent {
       untracked(() => {
         for (const field of fields) {
           if (!field.Provider) continue;
-          const control = form.get(field.Name || field.FieldName);
+          const control = form.get(optionKey(field));
           if (!control) continue;
           const visible = matchesProviderRule(field.Provider, provider);
           if (visible && control.disabled) control.enable({ emitEvent: false });

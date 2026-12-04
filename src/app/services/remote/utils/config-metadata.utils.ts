@@ -2,19 +2,29 @@ import {
   FlagType,
   OPERATION_REGISTRY,
   RcConfigOption,
+  SharedProfileType,
   TEMPLATE_CATEGORIES,
   TemplateCategory,
 } from '@app/types';
 
+/** A template's `remote` section is the options of the runtime remote profile. */
+export function toTemplateCategory(type: SharedProfileType): TemplateCategory {
+  return type === 'runtimeRemote' ? 'remote' : type;
+}
+
+export function toProfileType(category: TemplateCategory): SharedProfileType {
+  return category === 'remote' ? 'runtimeRemote' : category;
+}
+
 export function getConfigCategories(context?: string | null): readonly TemplateCategory[] {
   if (!context) return TEMPLATE_CATEGORIES;
-  if (context === 'remote') return ['remote'];
-  if (context === 'runtimeRemote') return [];
+  if (context === 'remote') return [];
+  if (context === 'runtimeRemote') return ['remote'];
   const operation = OPERATION_REGISTRY.find(op => op.key === context);
   const categories: TemplateCategory[] = [context as FlagType];
   if (operation?.hasLinkedProfiles) {
     if (operation.supportsVfs) categories.push('vfs');
-    categories.push('filter', 'backend');
+    categories.push('filter', 'backend', 'remote');
   }
   return categories;
 }

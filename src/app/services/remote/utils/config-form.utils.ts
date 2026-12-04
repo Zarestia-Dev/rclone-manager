@@ -1,3 +1,4 @@
+import { optionKey } from './remote-config.utils';
 import { DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -51,7 +52,7 @@ export function createConfigFormGroup(
     type === 'serve' ? { type: 'http' } : type === 'mount' ? { mountType: 'mount' } : {};
   const staticDefaults = Object.fromEntries(
     (staticFlagDefinitions[type] ?? []).map(field => [
-      field.Name || field.FieldName,
+      optionKey(field),
       field.Value ?? field.Default ?? null,
     ])
   );
@@ -107,7 +108,7 @@ export function reconcileDynamicControls(
   fields: readonly RcConfigOption[],
   options: DynamicControlOptions = {}
 ): void {
-  const keys = new Set(fields.map(field => field.Name || field.FieldName).filter(Boolean));
+  const keys = new Set(fields.map(optionKey).filter(Boolean));
   for (const key of Object.keys(group.controls)) {
     if (options.preserveKeys?.has(key)) continue;
     if (options.reset || (options.prune && !keys.has(key))) {
@@ -115,7 +116,7 @@ export function reconcileDynamicControls(
     }
   }
   for (const field of fields) {
-    const key = field.Name || field.FieldName;
+    const key = optionKey(field);
     if (!key) continue;
     const existing = group.get(key);
     if (existing) {
@@ -150,7 +151,7 @@ export function patchConfigOptions(
   );
   for (const [key, value] of Object.entries(values)) {
     const field = definitions.get(key);
-    const controlKey = field ? field.Name || field.FieldName : key;
+    const controlKey = field ? optionKey(field) : key;
     const control = group.get(controlKey);
     if (control) control.setValue(value, { onlySelf: true, emitEvent: false });
     else group.addControl(controlKey, new FormControl(value), { emitEvent: false });

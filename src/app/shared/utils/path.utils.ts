@@ -525,6 +525,60 @@ export function splitFsPath(
   };
 }
 
+export interface ConnectionString {
+  /** The remote as written: `:s3` for a backend made on the fly, or a configured remote's name. */
+  remote: string;
+  params: { key: string; value: string }[];
+  path: string;
+}
+
+/**
+ * Splits an rclone path that carries options of its own, such as
+ * `:s3,region="eu:1",env_auth=false:bucket/dir`. A value ends at a comma or colon unless it is
+ * in single or double quotes, where a doubled quote stands for the quote itself, and a parameter
+ * without a value means `true` (rclone's `fs/fspath`). Returns null for a plain `remote:path` or
+ * local path.
+ */
+export function parseConnectionString(fs: string): ConnectionString | null {
+  const end = (from: number, stops: string): number => {
+    let i = from;
+    while (i < fs.length && !stops.includes(fs[i])) i++;
+    return i;
+  };
+
+  const nameEnd = end(1, ',:');
+  const remote = fs.slice(0, nameEnd);
+  if (fs[nameEnd] !== ',' || !/^:?[\p{L}\p{N}_.+@ -]+$/u.test(remote)) return null;
+  const params: ConnectionString['params'] = [];
+
+  let i = nameEnd;
+  while (fs[i] === ',') {
+    const keyEnd = end(i + 1, '=,:');
+    const key = fs.slice(i + 1, keyEnd);
+    let value = 'true'; // a parameter without a value switches the option on
+    i = keyEnd;
+    if (fs[i] === '=') {
+      value = '';
+      const quote = fs[i + 1] === '"' || fs[i + 1] === "'" ? fs[i + 1] : '';
+      if (quote) {
+        i += 2;
+        for (; i < fs.length; i++) {
+          if (fs[i] !== quote) value += fs[i];
+          else if (fs[i + 1] === quote) value += fs[i++];
+          else break;
+        }
+        i++;
+      } else {
+        const valueEnd = end(i + 1, ',:');
+        value = fs.slice(i + 1, valueEnd);
+        i = valueEnd;
+      }
+    }
+    if (key) params.push({ key, value });
+  }
+  return fs[i] === ':' ? { remote, params, path: fs.slice(i + 1) } : null;
+}
+
 /**
  * Parses user-typed location string into a matching ExplorerRoot and path.
  */

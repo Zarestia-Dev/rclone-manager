@@ -47,7 +47,7 @@ import { RemoteConfigStepComponent } from 'src/app/shared/remote-config/remote-c
 import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
 import { SearchContainerComponent } from 'src/app/shared/components/search-container/search-container.component';
 import { CliImportComponent } from 'src/app/shared/remote-config/cli-import/cli-import.component';
-import { ImportResult } from 'src/app/services/remote/cli-flag-mapper.service';
+import { ImportApplyEvent } from 'src/app/services/remote/cli-flag-mapper.service';
 import { ObscureToolComponent } from 'src/app/shared/remote-config/obscure-tool/obscure-tool.component';
 import {
   PresetTemplateBarComponent,
@@ -177,6 +177,8 @@ export class QuickRunEditorComponent implements OnInit {
     { type: string; fields: RcConfigOption[]; form: FormGroup }
   >();
   readonly runtimeRemoteIdentity = signal('');
+  /** A template's remote options wait here until the runtime remote form of the chosen remote is loaded. */
+  private pendingRemoteValues: Record<string, unknown> | null = null;
   readonly flagLoadFailed = computed(
     () => this.metadata.hasFailed('flags') || this.metadata.hasFailed('serve')
   );
@@ -263,6 +265,10 @@ export class QuickRunEditorComponent implements OnInit {
   private readonly formVersion = signal(0);
 
   readonly applicableCategories = computed(() => getConfigCategories(this.currentOpType()));
+  /** The sections that are flag forms; `remote` is the runtime remote form. */
+  private readonly flagCategories = computed(() =>
+    this.applicableCategories().filter((type): type is FlagType => type !== 'remote')
+  );
 
   readonly isActiveTabInvalid = computed(() => {
     this.formVersion();
@@ -288,7 +294,7 @@ export class QuickRunEditorComponent implements OnInit {
     return (
       this.form.controls['name'].invalid ||
       this.form.controls['remoteName'].invalid ||
-      this.applicableCategories().some(type => this.getOpFormGroup(type).invalid) ||
+      this.flagCategories().some(type => this.getOpFormGroup(type).invalid) ||
       [...this.runtimeDrafts.values()].some(draft => draft.form.invalid)
     );
   });
@@ -335,8 +341,9 @@ export class QuickRunEditorComponent implements OnInit {
       : (target?.remoteName ?? this.dialogData?.initialRemoteName ?? '');
     this.form.patchValue(
       {
-        name: node?.title ?? target?.name ?? '',
-        description: node?.subtitle ?? target?.description ?? '',
+        name: node?.title ?? target?.name ?? this.dialogData?.template?.name ?? '',
+        description:
+          node?.subtitle ?? target?.description ?? this.dialogData?.template?.description ?? '',
         operationType: opType,
         remoteName: remote,
       },
@@ -350,6 +357,8 @@ export class QuickRunEditorComponent implements OnInit {
       : target?.config;
     this.populateFormFromSeed(seed);
     this.fieldsReady = this.loadAllFlagFields();
+    const template = this.dialogData?.template;
+    if (template) void this.onApplyTemplate({ sourceName: template.name, values: template.values });
 
     this.form.controls['operationType'].valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -442,8 +451,30 @@ export class QuickRunEditorComponent implements OnInit {
         this.runtimeRemoteFields.set(fields);
         this.runtimeRemoteForm.set(group);
         this.runtimeRemoteIdentity.set(remote);
+        this.applyPendingRemoteValues();
       }
     );
+  }
+
+  /** Fills the loaded runtime remote form with the options of its own provider. */
+  private applyPendingRemoteValues(): void {
+    const values = this.pendingRemoteValues;
+    const remote = this.currentRemoteName();
+    if (!values || !remote || this.runtimeRemoteIdentity() !== remote) return;
+    this.pendingRemoteValues = null;
+    const fields = this.runtimeRemoteFields();
+    const known = new Set(fields.flatMap(field => [field.Name, field.FieldName]));
+    const own = Object.fromEntries(Object.entries(values).filter(([key]) => known.has(key)));
+    if (!Object.keys(own).length) return;
+    const form = this.runtimeRemoteForm();
+    patchConfigOptions(form, own, fields);
+    form.markAsDirty();
+  }
+
+  private cleanRuntimeRemote(form: FormGroup, fields: RcConfigOption[]): Record<string, unknown> {
+    const raw = form.getRawValue() as Record<string, unknown>;
+    delete raw['type'];
+    return this.valueMapper.cleanData(raw, fields);
   }
 
   private populateFormFromSeed(seed?: QuickRunConfig): void {
@@ -510,9 +541,7 @@ export class QuickRunEditorComponent implements OnInit {
 
   private async loadAllFlagFields(): Promise<void> {
     const operation = this.currentOpType();
-    const types = this.applicableCategories().filter(
-      (type): type is FlagType => type !== 'remote' && type !== 'serve'
-    );
+    const types = this.flagCategories().filter(type => type !== 'serve');
     if (operation !== 'serve') this.metadata.clear('serve');
     await Promise.all([
       this.metadata.load(
@@ -632,11 +661,9 @@ export class QuickRunEditorComponent implements OnInit {
     control.markAsTouched();
   }
 
-  async onCliImportApply(event: {
-    result: ImportResult;
-    importSourcePath: boolean;
-    importDestPath: boolean;
-  }): Promise<void> {
+  async onCliImportApply(
+    event: Pick<ImportApplyEvent, 'result' | 'importSourcePath' | 'importDestPath'>
+  ): Promise<void> {
     const { result, importSourcePath, importDestPath } = event;
     if (result.verb && ALL_PRIMARY_ACTIONS.includes(result.verb as PrimaryActionType))
       this.selectOperation(result.verb);
@@ -656,7 +683,7 @@ export class QuickRunEditorComponent implements OnInit {
       this.currentRemoteName()
     );
     await this.applyOperationConfig(op, merged);
-    for (const type of this.applicableCategories()) {
+    for (const type of this.flagCategories()) {
       if (type === op) continue;
       patchConfigOptions(
         this.getOpFormGroup(type).get('options') as FormGroup,
@@ -723,9 +750,7 @@ export class QuickRunEditorComponent implements OnInit {
     if (!this.isWorkflowMode() && !this.showOnTray) app.showOnTray = false;
     const rclone = mapped['rclone'] as Record<string, unknown>;
 
-    const sharedTypes = this.applicableCategories().filter(
-      (type): type is FlagType => type !== 'remote' && type !== opType
-    );
+    const sharedTypes = this.flagCategories().filter(type => type !== opType);
 
     for (const flagType of sharedTypes) {
       const cleaned = this.cleanOptions(flagType);
@@ -736,15 +761,14 @@ export class QuickRunEditorComponent implements OnInit {
       ...((this.seedRcloneConfig?.['remotes'] as Record<string, unknown> | undefined) ?? {}),
     };
     // The visible form is the source of truth for the current remote; drafts cover the others.
-    const currentRaw = this.runtimeRemoteForm().getRawValue() as Record<string, unknown>;
-    delete currentRaw['type'];
-    const currentCleaned = this.valueMapper.cleanData(currentRaw, this.runtimeRemoteFields());
+    const currentCleaned = this.cleanRuntimeRemote(
+      this.runtimeRemoteForm(),
+      this.runtimeRemoteFields()
+    );
     if (Object.keys(currentCleaned).length) remotes[remoteName] = currentCleaned;
     else delete remotes[remoteName];
     for (const [name, draft] of this.runtimeDrafts) {
-      const raw = draft.form.getRawValue() as Record<string, unknown>;
-      delete raw['type'];
-      const cleaned = this.valueMapper.cleanData(raw, draft.fields);
+      const cleaned = this.cleanRuntimeRemote(draft.form, draft.fields);
       if (Object.keys(cleaned).length) remotes[name] = cleaned;
       else delete remotes[name];
     }
@@ -775,7 +799,14 @@ export class QuickRunEditorComponent implements OnInit {
   }
 
   readonly currentValues = (): Partial<Record<TemplateCategory, Record<string, unknown>>> =>
-    Object.fromEntries(this.applicableCategories().map(type => [type, this.cleanOptions(type)]));
+    Object.fromEntries(
+      this.applicableCategories().map(type => [
+        type,
+        type === 'remote'
+          ? this.cleanRuntimeRemote(this.runtimeRemoteForm(), this.runtimeRemoteFields())
+          : this.cleanOptions(type),
+      ])
+    );
 
   /** The options of one flag section as the backend expects them: typed, without empty values. */
   private cleanOptions(type: string): Record<string, unknown> {
@@ -790,6 +821,11 @@ export class QuickRunEditorComponent implements OnInit {
     for (const category of this.applicableCategories()) {
       const values = event.values[category];
       if (!values) continue;
+      if (category === 'remote') {
+        this.pendingRemoteValues = { ...this.pendingRemoteValues, ...values };
+        this.applyPendingRemoteValues();
+        continue;
+      }
       const group = this.getOpFormGroup(category);
       if (category === operation) {
         const current = mapFormToConfigProfile(operation, group.getRawValue(), {

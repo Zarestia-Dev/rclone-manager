@@ -1,4 +1,3 @@
-import { isAbortError } from 'src/app/shared/utils/abortable-request.util';
 import { DestroyRef, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { merge } from 'rxjs';
@@ -81,40 +80,26 @@ export class FlagConfigService extends TauriBaseService {
     if (existing) return existing;
 
     const loader = memoizedLoader(async () => {
-      try {
-        const [flags, serveTypes] = await Promise.all([
-          this.invokeCommand<RcConfigOption[]>('get_serve_flags', { serveType }),
-          this.serveTypesLoader.load(),
-        ]);
-        const staticFlags = (staticFlagDefinitions['serve'] || []).map(option => ({ ...option }));
-        const translationKeys = serveTranslationKeys[serveType] ?? {};
-        const combined = [
-          ...staticFlags,
-          ...(flags ?? []).map(flag =>
-            translationKeys[flag.Name]
-              ? { ...flag, TranslationKey: translationKeys[flag.Name] }
-              : flag
-          ),
-        ];
-        this.decorateServeTypeOption(combined, serveTypes);
-        return combined;
-      } catch (error) {
-        if (!isAbortError(error))
-          console.error(`Error loading serve flags for ${serveType}:`, error);
-        throw error;
-      }
+      const [flags, serveTypes] = await Promise.all([
+        this.invokeCommand<RcConfigOption[]>('get_serve_flags', { serveType }),
+        this.serveTypesLoader.load(),
+      ]);
+      const staticFlags = (staticFlagDefinitions['serve'] || []).map(option => ({ ...option }));
+      const translationKeys = serveTranslationKeys[serveType] ?? {};
+      const combined = [
+        ...staticFlags,
+        ...(flags ?? []).map(flag =>
+          translationKeys[flag.Name]
+            ? { ...flag, TranslationKey: translationKeys[flag.Name] }
+            : flag
+        ),
+      ];
+      this.decorateServeTypeOption(combined, serveTypes);
+      return combined;
     });
 
     this.serveFlagsLoaders.set(serveType, loader);
     return loader;
-  }
-
-  async getMountTypes(): Promise<string[]> {
-    return this.mountTypesLoader.load();
-  }
-
-  async getServeTypes(): Promise<string[]> {
-    return this.serveTypesLoader.load();
   }
 
   async getGroupedOptions(): Promise<GroupedRCloneOptions> {
@@ -122,17 +107,12 @@ export class FlagConfigService extends TauriBaseService {
   }
 
   async applyOption(block: string, fullFieldName: string, value: unknown): Promise<void> {
-    try {
-      await this.invokeCommand('set_rclone_option', {
-        blockName: block,
-        optionName: fullFieldName,
-        value,
-      });
-      this.invalidate();
-    } catch (error) {
-      console.error(`Failed to set RClone option ${block}.${fullFieldName}:`, error);
-      throw error;
-    }
+    await this.invokeCommand('set_rclone_option', {
+      blockName: block,
+      optionName: fullFieldName,
+      value,
+    });
+    this.invalidate();
   }
 
   async loadAllFlagFields(): Promise<Record<FlagType, RcConfigOption[]>> {
@@ -140,20 +120,10 @@ export class FlagConfigService extends TauriBaseService {
   }
 
   async loadFlagFields(type: FlagType): Promise<RcConfigOption[]> {
-    try {
-      if (SYNC_FLAG_TYPES.has(type)) {
-        const flags = await this.invokeCommand<RcConfigOption[]>('get_operation_flags', {
-          operation: type,
-        });
-        return flags ?? [];
-      }
-      const command = `get_${type}_flags`;
-      const flags = await this.invokeCommand<RcConfigOption[]>(command);
-      return flags ?? [];
-    } catch (error) {
-      console.error(`Error loading ${type} flags:`, error);
-      throw error;
-    }
+    const flags = SYNC_FLAG_TYPES.has(type)
+      ? await this.invokeCommand<RcConfigOption[]>('get_operation_flags', { operation: type })
+      : await this.invokeCommand<RcConfigOption[]>(`get_${type}_flags`);
+    return flags ?? [];
   }
 
   async loadServeFlagFields(serveType: string): Promise<RcConfigOption[]> {

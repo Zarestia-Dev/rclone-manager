@@ -63,6 +63,7 @@
 
           @if (flagSteps.length) {
             <app-preset-template-bar
+              [contextName]="data.destination"
               [applicableCategories]="flagSteps"
               [currentValues]="currentValues"
               (applyTemplate)="onApplyTemplate($event)"

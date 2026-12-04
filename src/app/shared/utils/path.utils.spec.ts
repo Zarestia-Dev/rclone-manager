@@ -977,3 +977,63 @@ describe('Quick Runs and profiles as owners of a folder', () => {
     ]);
   });
 });
+
+describe('parseConnectionString', () => {
+  it('splits an on-the-fly backend, its options and its path', () => {
+    expect(
+      pathUtils.parseConnectionString(
+        ':drive,scope=drive.readonly,service_account_file=/etc/rclone/sa.json,impersonate=me@corp.com:Projeler'
+      )
+    ).toEqual({
+      remote: ':drive',
+      params: [
+        { key: 'scope', value: 'drive.readonly' },
+        { key: 'service_account_file', value: '/etc/rclone/sa.json' },
+        { key: 'impersonate', value: 'me@corp.com' },
+      ],
+      path: 'Projeler',
+    });
+  });
+
+  it('reads quoted values with colons, commas and doubled quotes', () => {
+    expect(
+      pathUtils.parseConnectionString(
+        ':s3,endpoint="https://minio.example.com",note=\'a,b\',q="say ""hi""",region=us-east-1:bucket/dir:x'
+      )
+    ).toEqual({
+      remote: ':s3',
+      params: [
+        { key: 'endpoint', value: 'https://minio.example.com' },
+        { key: 'note', value: 'a,b' },
+        { key: 'q', value: 'say "hi"' },
+        { key: 'region', value: 'us-east-1' },
+      ],
+      path: 'bucket/dir:x',
+    });
+  });
+
+  it('treats a parameter without a value as true, and keeps an empty path', () => {
+    expect(pathUtils.parseConnectionString('myremote,env_auth,no_check_bucket=false:')).toEqual({
+      remote: 'myremote',
+      params: [
+        { key: 'env_auth', value: 'true' },
+        { key: 'no_check_bucket', value: 'false' },
+      ],
+      path: '',
+    });
+  });
+
+  it('returns null for a plain remote, a local path or a broken string', () => {
+    const plain = [
+      'remote:path',
+      ':s3:bucket',
+      '/data,backup:x',
+      'C:\\data',
+      '/plain/local/path',
+      ':s3,region=us-east-1',
+      ':s3,endpoint="https://unterminated:bucket',
+      '',
+    ];
+    for (const fs of plain) expect(pathUtils.parseConnectionString(fs)).withContext(fs).toBeNull();
+  });
+});

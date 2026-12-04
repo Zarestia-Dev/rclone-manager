@@ -46,7 +46,10 @@ import { ConfigModalSidebarComponent } from './config-modal-sidebar/config-modal
 import { ConfigModalFooterComponent } from './config-modal-footer/config-modal-footer.component';
 import { EscapeCloseDirective } from '../../../../shared/directives/escape-close.directive';
 import { ApplyTemplateEvent } from '../../../../shared/remote-config/preset-template-bar/preset-template-bar.component';
-import { getConfigCategories } from '../../../../services/remote/utils/config-metadata.utils';
+import {
+  getConfigCategories,
+  toProfileType,
+} from '../../../../services/remote/utils/config-metadata.utils';
 import { syncResponsiveSidebar } from 'src/app/shared/utils';
 
 import { ConfigFormSkeletonComponent } from 'src/app/shared/remote-config/config-form-skeleton/config-form-skeleton.component';
@@ -96,7 +99,7 @@ export class RemoteConfigModalComponent {
   private readonly notificationService = inject(NotificationService);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly orchestrator = inject(RemoteCreationOrchestrator);
+  protected readonly orchestrator = inject(RemoteCreationOrchestrator);
 
   readonly LINKED_PROFILE_TYPES = LINKED_PROFILE_TYPES;
 
@@ -180,29 +183,16 @@ export class RemoteConfigModalComponent {
     this.hostEl.nativeElement.querySelector('.modal-content')?.scrollTo(0, 0);
   }
 
-  handleInteractiveAnswerUpdate(newAnswer: string | number | boolean | null): void {
-    this.orchestrator.updateInteractiveAnswer(newAnswer);
-  }
-
   async onSubmit(): Promise<void> {
     if (this.state.isSaveDisabled()) return;
     try {
-      const result = this.state.isEditingExisting()
+      const saved = this.state.isEditingExisting()
         ? await this.handleEditMode()
         : await this.handleCreateMode();
-      if (result.success && !this.state.isAuthCancelled()) this.close();
+      if (saved && !this.state.isAuthCancelled()) this.close();
     } catch (error) {
       console.error('Submission error:', error);
-
-      let errorMessage = this.translate.instant(
-        'modals.remoteConfig.errors.interactiveProcessingFailed'
-      );
-      if (error instanceof Error) {
-        errorMessage = error.message;
-      } else if (typeof error === 'string') {
-        errorMessage = error;
-      }
-      this.notificationService.showError(errorMessage);
+      this.notificationService.showError(error);
     } finally {
       if (
         this.state.isEditingExisting() &&
@@ -214,33 +204,30 @@ export class RemoteConfigModalComponent {
     }
   }
 
-  private async handleCreateMode(): Promise<{ success: boolean }> {
+  private handleCreateMode(): Promise<boolean> {
     const remoteData = this.state.cleanFormData(this.state.remoteForm.getRawValue());
-    const success = await this.orchestrator.createRemote(
+    return this.orchestrator.createRemote(
       remoteData,
       this.buildFinalConfig(),
       this.state.commandOptions()
     );
-    return { success };
   }
 
-  private async handleEditMode(): Promise<{ success: boolean }> {
+  private async handleEditMode(): Promise<boolean> {
     const remoteName = this.state.currentRemoteName();
     const target = this.state.editTarget();
 
     if (target === 'remote' || target === null) {
       const remoteData = this.state.cleanFormData(this.state.remoteForm.getRawValue());
-      const success = await this.orchestrator.editRemote(
+      return this.orchestrator.editRemote(
         remoteData,
         () => (target === null ? this.state.saveRemoteProfiles(remoteName) : Promise.resolve(true)),
         this.state.commandOptions()
       );
-      return { success };
     }
 
     await this.authStateService.startAuth(remoteName, true);
-    const success = await this.state.saveRemoteProfiles(remoteName, target);
-    return { success };
+    return this.state.saveRemoteProfiles(remoteName, target);
   }
 
   private buildFinalConfig(): RemoteConfigSections {
@@ -277,27 +264,9 @@ export class RemoteConfigModalComponent {
   }
 
   onInteractiveContinue(answer: string | number | boolean | null): void {
-    if (this.state.interactiveFlowState().isProcessing) return;
-    this.state.interactiveFlowState.update(s => ({
-      ...s,
-      isProcessing: true,
-      answer: answer != null ? String(answer) : '',
-    }));
     void this.orchestrator.submitInteractiveAnswer(answer).then(completed => {
       if (completed) this.close();
     });
-  }
-
-  async cancelAuth(): Promise<void> {
-    await this.orchestrator.cancelAuth();
-  }
-
-  toggleSearchVisibility(): void {
-    this.state.tools.toggle('search');
-  }
-
-  onSearchInput(query: string): void {
-    this.state.searchQuery.set(query);
   }
 
   scrollToSection(sectionId: string): void {
@@ -342,7 +311,7 @@ export class RemoteConfigModalComponent {
   }
 
   onSearchToggled(): void {
-    this.toggleSearchVisibility();
+    this.state.tools.toggle('search');
     this.closeSidebarIfOver();
   }
 
@@ -362,19 +331,8 @@ export class RemoteConfigModalComponent {
     const applicable = new Set(this.applicableCategories());
     const result: Partial<Record<TemplateCategory, Record<string, unknown>>> = {};
 
-    if (applicable.has('remote')) {
-      const remoteRaw = this.state.remoteForm.getRawValue();
-      const remoteClean = (this.state.cleanFormData(remoteRaw) as Record<string, unknown>) ?? {};
-      const cleanRemoteData: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(remoteClean)) {
-        if (k !== 'name' && k !== 'type') cleanRemoteData[k] = v;
-      }
-      result.remote = cleanRemoteData;
-    }
-
     for (const cat of applicable) {
-      if (cat === 'remote') continue;
-      result[cat] = this.state.getProfileTemplateValues(cat);
+      result[cat] = this.state.getProfileTemplateValues(toProfileType(cat));
     }
 
     return result;

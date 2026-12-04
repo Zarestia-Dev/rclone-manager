@@ -90,7 +90,7 @@
           </button>
 
           <app-preset-template-bar
-            [remoteType]="selectedRemoteType()"
+            [contextName]="form.get('name')?.value || undefined"
             [applicableCategories]="applicableCategories()"
             [currentValues]="currentValues"
             (applyTemplate)="onApplyTemplate($event)"

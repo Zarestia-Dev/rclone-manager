@@ -34,5 +34,7 @@ export interface UserPresetTemplate {
   id: string;
   name: string;
   description?: string;
+  /** The provider the `remote` values belong to: their form needs it. */
+  remoteType?: string;
   values: Partial<Record<TemplateCategory, Record<string, unknown>>>;
 }

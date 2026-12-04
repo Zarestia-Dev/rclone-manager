@@ -1,4 +1,9 @@
-import type { PillTone } from '@app/types';
+import type { PillTone, RemoteProvider, RemoteType } from '@app/types';
+
+/** A provider as the type picker lists it. */
+export function toRemoteType(provider: RemoteProvider): RemoteType {
+  return { value: provider.name, label: provider.description, overview: provider.overview };
+}
 
 const TIER_TONES = {
   'Tier 1': 'primary',

@@ -794,7 +794,8 @@
       "about": "關於 RClone Manager",
       "quickRemote": "快速新增遠端連線",
       "detailedRemote": "詳細新增遠端連線",
-      "wizard": "精靈"
+      "wizard": "精靈",
+      "templateManager": "模板管理員"
     }
   },
   "onboarding": {
@@ -1406,6 +1407,7 @@
       "importDestPath": "匯入目標路徑",
       "importMountPoint": "匯入掛載點",
       "applyToTask": "應用到任務",
+      "applyToTemplate": "應用到模板",
       "appliedToast": {
         "other": "已成功匯入 {{count}} 個設定專案"
       }
@@ -1420,9 +1422,6 @@
       "resultHelp": "點選複製按鈕並將該值貼上到需要的地方。",
       "applyToField": "應用混淆後的值到欄位",
       "apply": "應用到欄位"
-    },
-    "presets": {
-      "noRemoteSelected": "請先選擇遠端"
     },
     "remoteConfig": {
       "remoteName": "遠端連線名稱",
@@ -1471,7 +1470,7 @@
       "requiredBadge": "必填",
       "nextQuestionHelp": "回答下一個問題以繼續",
       "defaultValue": "預設值：",
-      "defaultPrefix": "預設值：",
+      "defaultHint": "預設值：{{value}}",
       "yes": "是",
       "no": "否",
       "chooseOption": "選擇一個選項",
@@ -5226,39 +5225,17 @@
   },
   "templates": {
     "title": "模板",
-    "presetTitle": "預設與模板",
-    "applyPresets": "應用預設預設",
-    "defaultPresets": "預設配置",
-    "defaultPresetsDesc": "針對此遠端類型和系統最佳化的基準設定。",
-    "userTemplates": "已儲存的使用者模板",
-    "saveAsTemplate": "將當前設定儲存為模板...",
-    "manageTemplates": "管理模板...",
-    "manageTitle": "管理模板",
     "noUserTemplates": "尚未儲存自定義模板。",
     "newTitle": "新增模板",
     "templateName": "模板名稱",
     "templateDesc": "描述（可選）",
-    "selectAllKeys": "全選鍵",
-    "deselectAllKeys": "取消全選鍵",
-    "addKeyToCategory": "向分類新增鍵",
-    "addKey": "新增鍵",
-    "removeKey": "移除鍵",
     "deleteTemplate": "刪除模板",
     "deleteConfirm": "確定要刪除模板「{{name}}」嗎？",
-    "noCatKeys": "{{category}} 分類中尚未設定任何設定。",
-    "visualView": "視覺化檢查器",
-    "jsonView": "JSON 編輯器",
-    "key": "鍵",
-    "value": "值",
+    "discardConfirm": "此模板有未儲存的更改。要捨棄嗎？",
     "namePlaceholder": "例如：我的快速 S3 備份設定",
     "descPlaceholder": "這些設定的簡要描述...",
-    "keyPlaceholder": "例如：dir_cache_time",
-    "valuePlaceholder": "例如：10m",
-    "selectedCount": "已選 {{selected}} / {{total}} 項",
-    "keyCount": {
-      "other": "{{count}} 個鍵"
-    },
-    "zeroKeys": "0 個鍵",
+    "configuredSections": "已設定的部分",
+    "nothingConfigured": "尚未設定任何內容。請在側邊欄中開啟一個部分並變更選項。",
     "applySuccess": "已成功應用模板 \"{{name}}\"。",
     "savedSuccess": "已成功儲存模板 \"{{name}}\"。",
     "deletedSuccess": "已成功刪除模板。",
@@ -5275,7 +5252,33 @@
     "diffNew": "新值",
     "apply": "套用模板",
     "noChangesDetected": "該模板中的所有設定已與目前值完全一致。",
-    "selectCategoriesToApply": "分類與設定"
+    "selectCategoriesToApply": "分類與設定",
+    "backToList": "返回模板列表",
+    "details": "名稱與描述",
+    "groupOperations": "操作",
+    "groupShared": "共享選項",
+    "groupRemote": "遠端連線",
+    "remoteNote": "遠端連線的選項取決於服務商。選擇一個服務商即可編輯其選項；其他服務商的選項會保留在模板中。",
+    "saveCurrentTitle": "儲存當前設定",
+    "copyName": "{{name}}（副本）",
+    "editCopy": "編輯副本",
+    "contextHint": "選擇要套用的模板。可填入：{{sections}}",
+    "group": {
+      "mine": "我的模板",
+      "builtIn": "內建（用於新的遠端）"
+    },
+    "builtIn": {
+      "recommended": "推薦設定",
+      "objectStorage": "物件儲存 (S3, B2, GCS)",
+      "webdav": "WebDAV",
+      "nextcloud": "Nextcloud / ownCloud"
+    },
+    "builtInDescription": {
+      "recommended": "每個新遠端預設使用的完整 VFS 快取與均衡的傳輸設定。",
+      "objectStorage": "推薦設定，外加針對 S3、Backblaze B2 與 Google Cloud Storage 的最佳化：平行上傳、更大的區塊、停用 HTTP/2。",
+      "webdav": "推薦設定，並為 WebDAV 伺服器稍微延長寫回延遲。",
+      "nextcloud": "WebDAV 設定，並為 Nextcloud 與 ownCloud 使用更大的上傳區塊大小。"
+    }
   },
   "navigation": {},
   "provision": {

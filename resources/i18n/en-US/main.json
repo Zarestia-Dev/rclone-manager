@@ -801,7 +801,8 @@
       "about": "About RClone Manager",
       "quickRemote": "Quick Remote",
       "detailedRemote": "Detailed Remote",
-      "wizard": "Wizard"
+      "wizard": "Wizard",
+      "templateManager": "Template Manager"
     }
   },
   "onboarding": {
@@ -1422,6 +1423,7 @@
       "importDestPath": "Import Destination Path",
       "importMountPoint": "Import Mount Point",
       "applyToTask": "Apply to Task",
+      "applyToTemplate": "Apply to Template",
       "appliedToast": {
         "one": "Successfully imported {{count}} option",
         "other": "Successfully imported {{count}} options"
@@ -1437,9 +1439,6 @@
       "resultHelp": "Click the copy button and paste this value where needed.",
       "applyToField": "Apply obscured value to field",
       "apply": "Apply to Field"
-    },
-    "presets": {
-      "noRemoteSelected": "Please select a remote first"
     },
     "remoteConfig": {
       "remoteName": "Remote Name",
@@ -1488,7 +1487,7 @@
       "requiredBadge": "Required",
       "nextQuestionHelp": "Answer the next question to continue.",
       "defaultValue": "Default value:",
-      "defaultPrefix": "Default:",
+      "defaultHint": "Default: {{value}}",
       "yes": "Yes",
       "no": "No",
       "chooseOption": "Choose an option",
@@ -5301,40 +5300,17 @@
   },
   "templates": {
     "title": "Templates",
-    "presetTitle": "Presets & Templates",
-    "applyPresets": "Apply Default Presets",
-    "defaultPresets": "Default Presets",
-    "defaultPresetsDesc": "Baseline configuration optimized for this remote type and system.",
-    "userTemplates": "Saved User Templates",
-    "saveAsTemplate": "Save Current Settings as Template...",
-    "manageTemplates": "Manage Templates...",
-    "manageTitle": "Manage Templates",
     "noUserTemplates": "No custom templates saved yet.",
     "newTitle": "New Template",
     "templateName": "Template Name",
     "templateDesc": "Description (optional)",
-    "selectAllKeys": "Select All Keys",
-    "deselectAllKeys": "Deselect All Keys",
-    "addKeyToCategory": "Add Key to Category",
-    "addKey": "Add Key",
-    "removeKey": "Remove Key",
     "deleteTemplate": "Delete Template",
     "deleteConfirm": "Are you sure you want to delete template \"{{name}}\"?",
-    "noCatKeys": "No settings in {{category}} configured yet.",
-    "visualView": "Visual Inspector",
-    "jsonView": "JSON Editor",
-    "key": "Key",
-    "value": "Value",
+    "discardConfirm": "This template has unsaved changes. Discard them?",
     "namePlaceholder": "e.g. My Fast S3 Backup Settings",
     "descPlaceholder": "Brief description of these settings...",
-    "keyPlaceholder": "e.g. dir_cache_time",
-    "valuePlaceholder": "e.g. 10m",
-    "selectedCount": "{{selected}} / {{total}} selected",
-    "keyCount": {
-      "one": "{{count}} key",
-      "other": "{{count}} keys"
-    },
-    "zeroKeys": "0 keys",
+    "configuredSections": "Configured sections",
+    "nothingConfigured": "Nothing is set yet. Open a section in the sidebar and change an option.",
     "applySuccess": "Template \"{{name}}\" applied successfully.",
     "savedSuccess": "Template \"{{name}}\" saved successfully.",
     "deletedSuccess": "Template deleted successfully.",
@@ -5351,7 +5327,33 @@
     "diffNew": "New",
     "apply": "Apply Template",
     "noChangesDetected": "All settings in this template already match your current values.",
-    "selectCategoriesToApply": "Categories & Settings"
+    "selectCategoriesToApply": "Categories & Settings",
+    "backToList": "Back to templates",
+    "details": "Name & description",
+    "groupOperations": "Operations",
+    "groupShared": "Shared options",
+    "groupRemote": "Remote",
+    "remoteNote": "Remote options depend on the provider. Choose a provider to edit its options; options of other providers stay in the template.",
+    "saveCurrentTitle": "Save current settings",
+    "copyName": "{{name}} (copy)",
+    "editCopy": "Edit a copy",
+    "contextHint": "Choose a template to apply. It can fill: {{sections}}",
+    "group": {
+      "mine": "Your templates",
+      "builtIn": "Built-in (for new remotes)"
+    },
+    "builtIn": {
+      "recommended": "Recommended settings",
+      "objectStorage": "Object storage (S3, B2, GCS)",
+      "webdav": "WebDAV",
+      "nextcloud": "Nextcloud / ownCloud"
+    },
+    "builtInDescription": {
+      "recommended": "Full VFS cache and balanced transfer settings that every new remote starts with.",
+      "objectStorage": "The recommended settings plus tuning for S3, Backblaze B2 and Google Cloud Storage: parallel uploads, larger chunks, no HTTP/2.",
+      "webdav": "The recommended settings with a slightly longer write-back delay for WebDAV servers.",
+      "nextcloud": "The WebDAV settings with a larger upload chunk size for Nextcloud and ownCloud."
+    }
   },
   "navigation": {},
   "provision": {

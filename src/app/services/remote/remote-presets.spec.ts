@@ -137,4 +137,20 @@ describe('RemotePresetsService', () => {
       expect(presets.mount?.['network_mode']).toBeUndefined();
     });
   });
+
+  describe('getBuiltInTemplates', () => {
+    it('lists what a new remote of each kind is given', () => {
+      const templates = service.getBuiltInTemplates();
+      expect(templates.map(template => template.key)).toEqual([
+        'recommended',
+        'objectStorage',
+        'webdav',
+        'nextcloud',
+      ]);
+      expect(templates[0].values).toEqual(service.resolvePresets(''));
+      expect(templates[1].remoteType).toBe('s3');
+      expect(templates[1].values.remote?.['disable_checksum']).toBe(true);
+      expect(templates[3].values.remote?.['nextcloud_chunk_size']).toBe('64M');
+    });
+  });
 });

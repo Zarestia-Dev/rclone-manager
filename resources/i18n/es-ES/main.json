@@ -801,7 +801,8 @@
       "about": "Acerca de RClone Manager",
       "quickRemote": "Remoto rápido",
       "detailedRemote": "Remoto detallado",
-      "wizard": "Asistente"
+      "wizard": "Asistente",
+      "templateManager": "Administrador de plantillas"
     }
   },
   "onboarding": {
@@ -1422,6 +1423,7 @@
       "importDestPath": "Importar ruta de destino",
       "importMountPoint": "Importar punto de montaje",
       "applyToTask": "Aplicar a la tarea",
+      "applyToTemplate": "Aplicar a la plantilla",
       "appliedToast": {
         "one": "Se importó correctamente {{count}} opción",
         "other": "Se importaron correctamente {{count}} opciones"
@@ -1485,7 +1487,7 @@
       "requiredBadge": "Requerido",
       "nextQuestionHelp": "Responda la siguiente pregunta para continuar.",
       "defaultValue": "Valor predeterminado:",
-      "defaultPrefix": "Predeterminado:",
+      "defaultHint": "Predeterminado: {{value}}",
       "yes": "Sí",
       "no": "No",
       "chooseOption": "Elige una opción",
@@ -1742,9 +1744,6 @@
         "title": "Primero del mes",
         "description": "Primer día a medianoche"
       }
-    },
-    "presets": {
-      "noRemoteSelected": "Por favor, seleccione un remoto primero"
     }
   },
   "backup": {
@@ -5261,40 +5260,17 @@
   },
   "templates": {
     "title": "Plantillas",
-    "presetTitle": "Ajustes preestablecidos y plantillas",
-    "applyPresets": "Aplicar ajustes preestablecidos predeterminados",
-    "defaultPresets": "Valores predeterminados",
-    "defaultPresetsDesc": "Configuración base optimizada para este tipo de remoto y sistema.",
-    "userTemplates": "Plantillas de usuario guardadas",
-    "saveAsTemplate": "Guardar configuración actual como plantilla...",
-    "manageTemplates": "Administrar plantillas...",
-    "manageTitle": "Administrar plantillas",
     "noUserTemplates": "Aún no hay plantillas personalizadas guardadas.",
     "newTitle": "Nueva plantilla",
     "templateName": "Nombre de la plantilla",
     "templateDesc": "Descripción (opcional)",
-    "selectAllKeys": "Seleccionar todas las claves",
-    "deselectAllKeys": "Deseleccionar todas las claves",
-    "addKeyToCategory": "Agregar clave a la categoría",
-    "addKey": "Agregar clave",
-    "removeKey": "Eliminar clave",
     "deleteTemplate": "Eliminar plantilla",
     "deleteConfirm": "¿Está seguro de que desea eliminar la plantilla \"{{name}}\"?",
-    "noCatKeys": "No hay configuraciones en {{category}} aún.",
-    "visualView": "Inspector visual",
-    "jsonView": "Editor JSON",
-    "key": "Clave",
-    "value": "Valor",
+    "discardConfirm": "Esta plantilla tiene cambios sin guardar. ¿Descartarlos?",
     "namePlaceholder": "p. ej., Mi configuración rápida de respaldo S3",
     "descPlaceholder": "Breve descripción de estos ajustes...",
-    "keyPlaceholder": "p. ej., dir_cache_time",
-    "valuePlaceholder": "p. ej., 10m",
-    "selectedCount": "{{selected}} / {{total}} seleccionados",
-    "keyCount": {
-      "one": "{{count}} clave",
-      "other": "{{count}} claves"
-    },
-    "zeroKeys": "0 claves",
+    "configuredSections": "Secciones configuradas",
+    "nothingConfigured": "Aún no hay nada configurado. Abre una sección de la barra lateral y cambia una opción.",
     "applySuccess": "Plantilla \"{{name}}\" aplicada correctamente.",
     "savedSuccess": "Plantilla \"{{name}}\" guardada correctamente.",
     "deletedSuccess": "Plantilla eliminada correctamente.",
@@ -5311,7 +5287,33 @@
     "diffNew": "Nuevo",
     "apply": "Aplicar plantilla",
     "noChangesDetected": "Todos los ajustes de esta plantilla ya coinciden con los valores actuales.",
-    "selectCategoriesToApply": "Categorías y ajustes"
+    "selectCategoriesToApply": "Categorías y ajustes",
+    "backToList": "Volver a las plantillas",
+    "details": "Nombre y descripción",
+    "groupOperations": "Operaciones",
+    "groupShared": "Opciones compartidas",
+    "groupRemote": "Remoto",
+    "remoteNote": "Las opciones del remoto dependen del proveedor. Elija un proveedor para editar sus opciones; las opciones de otros proveedores permanecen en la plantilla.",
+    "saveCurrentTitle": "Guardar la configuración actual",
+    "copyName": "{{name}} (copia)",
+    "editCopy": "Editar una copia",
+    "contextHint": "Elige una plantilla para aplicar. Puede rellenar: {{sections}}",
+    "group": {
+      "mine": "Tus plantillas",
+      "builtIn": "Integradas (para remotos nuevos)"
+    },
+    "builtIn": {
+      "recommended": "Ajustes recomendados",
+      "objectStorage": "Almacenamiento de objetos (S3, B2, GCS)",
+      "webdav": "WebDAV",
+      "nextcloud": "Nextcloud / ownCloud"
+    },
+    "builtInDescription": {
+      "recommended": "Caché VFS completa y ajustes de transferencia equilibrados con los que empieza cada remoto nuevo.",
+      "objectStorage": "Los ajustes recomendados más el ajuste para S3, Backblaze B2 y Google Cloud Storage: subidas en paralelo, fragmentos más grandes y sin HTTP/2.",
+      "webdav": "Los ajustes recomendados con un retraso de escritura diferida algo mayor para servidores WebDAV.",
+      "nextcloud": "Los ajustes de WebDAV con un tamaño de fragmento de subida mayor para Nextcloud y ownCloud."
+    }
   },
   "navigation": {},
   "provision": {

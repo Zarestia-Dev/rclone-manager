@@ -15,6 +15,7 @@ import {
   matchesConfigSearchText,
   resolveOptionExamples,
   findProfileKey,
+  optionKey,
 } from './remote-config.utils';
 
 describe('configuration search', () => {
@@ -775,6 +776,14 @@ describe('remote-config.utils', () => {
     it('handles missing maps', () => {
       expect(findProfileKey(undefined, 'Default')).toBeUndefined();
       expect(findProfileKey(null, 'Default')).toBeUndefined();
+    });
+  });
+
+  describe('optionKey', () => {
+    it('uses the name, then the field name, then nothing', () => {
+      expect(optionKey({ Name: 'allow_other', FieldName: 'AllowOther' })).toBe('allow_other');
+      expect(optionKey({ Name: '', FieldName: 'AllowOther' })).toBe('AllowOther');
+      expect(optionKey({ Name: '', FieldName: '' })).toBe('');
     });
   });
 });

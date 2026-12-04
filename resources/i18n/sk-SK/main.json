@@ -808,7 +808,8 @@
       "about": "O aplikácii RClone Manager",
       "quickRemote": "Rýchle vzdialené úložisko",
       "detailedRemote": "Podrobné vzdialené úložisko",
-      "wizard": "Sprievodca"
+      "wizard": "Sprievodca",
+      "templateManager": "Správca šablón"
     }
   },
   "onboarding": {
@@ -1438,6 +1439,7 @@
       "importDestPath": "Importovať cieľovú cestu",
       "importMountPoint": "Importovať bod pripojenia",
       "applyToTask": "Použiť na úlohu",
+      "applyToTemplate": "Použiť na šablónu",
       "appliedToast": {
         "one": "Úspešne importovaná {{count}} možnosť",
         "few": "Úspešne importované {{count}} možnosti",
@@ -1454,9 +1456,6 @@
       "resultHelp": "Kliknite na tlačidlo kopírovania a vložte túto hodnotu tam, kde ju potrebujete.",
       "applyToField": "Použiť zamaskovanú hodnotu v poli",
       "apply": "Použiť v poli"
-    },
-    "presets": {
-      "noRemoteSelected": "Najprv vyberte vzdialené úložisko"
     },
     "remoteConfig": {
       "remoteName": "Názov vzdialeného úložiska",
@@ -1505,7 +1504,7 @@
       "requiredBadge": "Povinné",
       "nextQuestionHelp": "Pokračujte odpoveďou na ďalšiu otázku.",
       "defaultValue": "Predvolená hodnota:",
-      "defaultPrefix": "Predvolené:",
+      "defaultHint": "Predvolené: {{value}}",
       "yes": "Áno",
       "no": "Nie",
       "chooseOption": "Vyberte možnosť",
@@ -5377,41 +5376,17 @@
   },
   "templates": {
     "title": "Šablóny",
-    "presetTitle": "Predvoľby a šablóny",
-    "applyPresets": "Použiť predvolené predvoľby",
-    "defaultPresets": "Predvolené predvoľby",
-    "defaultPresetsDesc": "Základná konfigurácia optimalizovaná pre tento typ vzdialeného úložiska a systém.",
-    "userTemplates": "Uložené používateľské šablóny",
-    "saveAsTemplate": "Uložiť aktuálne nastavenia ako šablónu...",
-    "manageTemplates": "Spravovať šablóny...",
-    "manageTitle": "Spravovať šablóny",
     "noUserTemplates": "Zatiaľ nie sú uložené žiadne vlastné šablóny.",
     "newTitle": "Nová šablóna",
     "templateName": "Názov šablóny",
     "templateDesc": "Popis (voliteľné)",
-    "selectAllKeys": "Vybrať všetky kľúče",
-    "deselectAllKeys": "Zrušiť výber všetkých kľúčov",
-    "addKeyToCategory": "Pridať kľúč do kategórie",
-    "addKey": "Pridať kľúč",
-    "removeKey": "Odstrániť kľúč",
     "deleteTemplate": "Odstrániť šablónu",
     "deleteConfirm": "Naozaj chcete odstrániť šablónu „{{name}}“?",
-    "noCatKeys": "V kategórii {{category}} zatiaľ nie sú nakonfigurované žiadne nastavenia.",
-    "visualView": "Vizuálny inšpektor",
-    "jsonView": "Editor JSON",
-    "key": "Kľúč",
-    "value": "Hodnota",
+    "discardConfirm": "Táto šablóna má neuložené zmeny. Zahodiť ich?",
     "namePlaceholder": "napr. Moje rýchle nastavenia zálohy S3",
     "descPlaceholder": "Stručný popis týchto nastavení...",
-    "keyPlaceholder": "napr. dir_cache_time",
-    "valuePlaceholder": "napr. 10m",
-    "selectedCount": "Vybrané: {{selected}} / {{total}}",
-    "keyCount": {
-      "one": "{{count}} kľúč",
-      "few": "{{count}} kľúče",
-      "other": "{{count}} kľúčov"
-    },
-    "zeroKeys": "Kľúče: 0",
+    "configuredSections": "Nastavené sekcie",
+    "nothingConfigured": "Zatiaľ nie je nič nastavené. Otvorte sekciu v bočnom paneli a zmeňte možnosť.",
     "applySuccess": "Šablóna „{{name}}“ bola úspešne použitá.",
     "savedSuccess": "Šablóna „{{name}}“ bola úspešne uložená.",
     "deletedSuccess": "Šablóna bola úspešne odstránená.",
@@ -5428,7 +5403,33 @@
     "diffNew": "Nové",
     "apply": "Použiť šablónu",
     "noChangesDetected": "Všetky nastavenia v tejto šablóne sa už zhodujú s vašimi aktuálnymi hodnotami.",
-    "selectCategoriesToApply": "Kategórie a nastavenia"
+    "selectCategoriesToApply": "Kategórie a nastavenia",
+    "backToList": "Späť na šablóny",
+    "details": "Názov a popis",
+    "groupOperations": "Operácie",
+    "groupShared": "Spoločné možnosti",
+    "groupRemote": "Vzdialené úložisko",
+    "remoteNote": "Možnosti vzdialeného úložiska závisia od poskytovateľa. Vyberte poskytovateľa a upravte jeho možnosti; možnosti ostatných poskytovateľov zostanú v šablóne.",
+    "saveCurrentTitle": "Uložiť aktuálne nastavenia",
+    "copyName": "{{name}} (kópia)",
+    "editCopy": "Upraviť kópiu",
+    "contextHint": "Vyberte šablónu na použitie. Môže vyplniť: {{sections}}",
+    "group": {
+      "mine": "Vaše šablóny",
+      "builtIn": "Vstavané (pre nové úložiská)"
+    },
+    "builtIn": {
+      "recommended": "Odporúčané nastavenia",
+      "objectStorage": "Objektové úložisko (S3, B2, GCS)",
+      "webdav": "WebDAV",
+      "nextcloud": "Nextcloud / ownCloud"
+    },
+    "builtInDescription": {
+      "recommended": "Úplná VFS cache a vyvážené nastavenia prenosu, s ktorými začína každé nové úložisko.",
+      "objectStorage": "Odporúčané nastavenia plus ladenie pre S3, Backblaze B2 a Google Cloud Storage: paralelné nahrávanie, väčšie bloky, bez HTTP/2.",
+      "webdav": "Odporúčané nastavenia s o niečo dlhším oneskorením spätného zápisu pre servery WebDAV.",
+      "nextcloud": "Nastavenia WebDAV s väčšou veľkosťou bloku nahrávania pre Nextcloud a ownCloud."
+    }
   },
   "navigation": {},
   "provision": {

@@ -78,9 +78,9 @@
         @if (hasInitialized()) {
           <app-search-container
             [visible]="state.isSearchVisible()"
-            (searchToggle)="toggleSearchVisibility()"
+            (searchToggle)="state.tools.toggle('search')"
             [searchText]="state.searchQuery()"
-            (searchTextChange)="onSearchInput($event)"
+            (searchTextChange)="state.searchQuery.set($event)"
             [placeholder]="'shared.search.placeholder'"
             [ariaLabel]="'shared.search.ariaLabel'"
           ></app-search-container>
@@ -106,7 +106,7 @@
                 [question]="flow.question"
                 [canceling]="state.isAuthCancelled()"
                 [processing]="flow.isProcessing"
-                (answerChange)="handleInteractiveAnswerUpdate($event)"
+                (answerChange)="orchestrator.updateInteractiveAnswer($event)"
               />
             </section>
           }
@@ -285,10 +285,10 @@
   (prevStep)="prevStep()"
   (nextStep)="nextStep()"
   (submitForm)="onSubmit()"
-  (cancelAuth)="cancelAuth()"
+  (cancelAuth)="orchestrator.cancelAuth()"
   (interactiveContinue)="onInteractiveContinue($event)"
 />
 
 @if (state.oauthHelperUrl(); as oauthUrl) {
-  <app-oauth-helper [url]="oauthUrl" (cancelAuth)="cancelAuth()" />
+  <app-oauth-helper [url]="oauthUrl" (cancelAuth)="orchestrator.cancelAuth()" />
 }

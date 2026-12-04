@@ -1,7 +1,8 @@
-import * as cliParser from 'src/app/shared/utils/cli-parser.util';
 import {
   Component,
   ChangeDetectionStrategy,
+  ElementRef,
+  effect,
   inject,
   input,
   output,
@@ -18,14 +19,28 @@ import { MatRadioModule } from '@angular/material/radio';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { SharedProfileType, EditTarget } from '@app/types';
+import { SharedProfileType, EditTarget, OPERATION_TONE } from '@app/types';
 import {
   CliFlagMapperService,
+  ImportApplyEvent,
+  ImportMode,
   ImportResult,
 } from 'src/app/services/remote/cli-flag-mapper.service';
 import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
+import { PillDirective } from 'src/app/shared/directives/pill.directive';
+import { ConnectionString, parseConnectionString } from 'src/app/shared/utils/path.utils';
+import { hasMacro } from 'src/app/shared/utils/cli-parser.util';
 
-type ProfileMode = 'new' | 'override' | 'patch';
+/** A path of the command, as the preview shows it and the apply step offers it. */
+interface PathRow {
+  role: 'source' | 'dest';
+  /** Translation keys. */
+  label: string;
+  importLabel: string;
+  value: string;
+  connection: ConnectionString | null;
+  hasMacro: boolean;
+}
 
 @Component({
   selector: 'app-cli-import',
@@ -40,12 +55,14 @@ type ProfileMode = 'new' | 'override' | 'patch';
     MatCheckboxModule,
     TranslatePipe,
     AlertBannerComponent,
+    PillDirective,
   ],
   templateUrl: './cli-import.component.html',
   styleUrl: './cli-import.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CliImportComponent {
+  private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mapper = inject(CliFlagMapperService);
 
   // Inputs & Outputs
@@ -53,28 +70,35 @@ export class CliImportComponent {
   readonly remoteType = input('');
   readonly activeStep = input<EditTarget>(null);
   readonly isQuickRun = input(false);
+  /** A template keeps options only: no paths are offered, and the options are applied to it. */
+  readonly isTemplate = input(false);
   readonly existingProfiles = input<Record<SharedProfileType, string[]>>(
     {} as Record<SharedProfileType, string[]>
   );
 
-  readonly apply = output<{
-    result: ImportResult;
-    profileName: string;
-    mode: ProfileMode;
-    importSourcePath: boolean;
-    importDestPath: boolean;
-  }>();
+  readonly apply = output<ImportApplyEvent>();
+  protected readonly operationTone = OPERATION_TONE;
 
   // State Signals
   readonly cliInput = signal('');
   readonly importResult = signal<ImportResult | null>(null);
-  readonly profileMode = signal<ProfileMode>('new');
+  readonly profileMode = signal<ImportMode>('new');
   readonly newProfileName = signal('');
   readonly validationError = signal<string | null>(null);
-  readonly importSourcePath = signal(true);
-  readonly importDestPath = signal(true);
+  readonly imports = signal({ source: true, dest: true });
   readonly selectedFlags = signal<Set<string>>(new Set());
   readonly selectedOverrideProfile = signal('');
+
+  constructor() {
+    // The tools sit at the top of a scrolled form: bring an opened one into view.
+    effect(() => {
+      if (this.visible()) {
+        this.hostEl.nativeElement
+          .closest('.modal-content')
+          ?.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+  }
 
   // Derivations
   readonly effectiveProfileType = computed<SharedProfileType | null>(() => {
@@ -114,45 +138,79 @@ export class CliImportComponent {
     () => this.importResult()?.classified.filter(f => f.status === 'unknown') ?? []
   );
 
-  readonly macroFlags = computed(() => {
+  /** Where the command reads and writes, as the preview shows it. */
+  readonly paths = computed<PathRow[]>(() => {
     const res = this.importResult();
     if (!res) return [];
 
     const type = this.effectiveProfileType();
-    const isMount = type === 'mount';
-    const isServe = type === 'serve';
-    const items: { source: string; value: string }[] = [];
-
-    if (res.sourcePath && cliParser.hasMacro(res.sourcePath)) {
-      items.push({
-        source: isMount || isServe ? 'wizards.cliImport.remote' : 'wizards.cliImport.source',
-        value: res.sourcePath,
-      });
+    const row = (
+      role: PathRow['role'],
+      label: string,
+      importLabel: string,
+      value = ''
+    ): PathRow => ({
+      role,
+      label: `wizards.cliImport.${label}`,
+      importLabel: `wizards.cliImport.${importLabel}`,
+      value,
+      connection: parseConnectionString(value),
+      hasMacro: hasMacro(value),
+    });
+    const rows = [
+      row(
+        'source',
+        type === 'mount' || type === 'serve' ? 'remote' : 'source',
+        'importSourcePath',
+        res.sourcePath
+      ),
+    ];
+    if (type !== 'serve') {
+      rows.push(
+        row(
+          'dest',
+          type === 'mount' ? 'mountPoint' : 'destination',
+          type === 'mount' ? 'importMountPoint' : 'importDestPath',
+          res.destPath
+        )
+      );
     }
-    if (res.destPath && cliParser.hasMacro(res.destPath)) {
-      items.push({
-        source: isMount ? 'wizards.cliImport.mountPoint' : 'wizards.cliImport.destination',
-        value: res.destPath,
-      });
-    }
-
-    for (const f of res.classified) {
-      if (f.flag.hasMacro) {
-        items.push({ source: `--${f.flag.key}`, value: String(f.flag.value) });
-      }
-    }
-
-    return items;
+    return rows.filter(r => r.value);
   });
+
+  /** The paths that can be applied: a template keeps options only. */
+  readonly importablePaths = computed(() => (this.isTemplate() ? [] : this.paths()));
+
+  /** Values the backend resolves when the job starts; a path's name is a translation key. */
+  readonly macros = computed(() => [
+    ...this.importablePaths()
+      .filter(row => row.hasMacro)
+      .map(row => ({ label: row.label, translate: true, value: row.value })),
+    ...(this.importResult()?.classified ?? [])
+      .filter(item => item.flag.hasMacro)
+      .map(item => ({
+        label: `--${item.flag.key}`,
+        translate: false,
+        value: String(item.flag.value),
+      })),
+  ]);
+
+  /** Names what the import fills in when the editor is not a profile; null for a profile. */
+  readonly applyTarget = computed(() =>
+    this.isTemplate()
+      ? 'wizards.cliImport.applyToTemplate'
+      : this.isQuickRun()
+        ? 'wizards.cliImport.applyToTask'
+        : null
+  );
 
   readonly isApplyDisabled = computed(() => {
     const result = this.importResult();
     if (!result) return true;
 
-    const hasFlags = this.selectedFlags().size > 0;
-    const hasPaths =
-      (result.sourcePath && this.importSourcePath()) || (result.destPath && this.importDestPath());
-    if (!hasFlags && !hasPaths) return true;
+    const imports = this.imports();
+    const hasPaths = this.importablePaths().some(row => imports[row.role]);
+    if (this.selectedFlags().size === 0 && !hasPaths) return true;
 
     if (this.isQuickRun()) {
       return false;
@@ -213,12 +271,10 @@ export class CliImportComponent {
         return;
       }
 
-      this.validationError.set(null);
+      this.resetPreview();
       this.importResult.set(result);
       const mapped = result.classified.filter(f => f.status === 'mapped').map(f => f.flag.key);
       this.selectedFlags.set(new Set(mapped));
-      this.importSourcePath.set(true);
-      this.importDestPath.set(true);
       if (this.isQuickRun()) {
         this.profileMode.set('patch');
       } else {
@@ -233,10 +289,17 @@ export class CliImportComponent {
 
   clearInput(): void {
     this.cliInput.set('');
+    this.resetPreview();
+  }
+
+  setImport(role: PathRow['role'], value: boolean): void {
+    this.imports.update(imports => ({ ...imports, [role]: value }));
+  }
+
+  private resetPreview(): void {
     this.importResult.set(null);
     this.validationError.set(null);
-    this.importSourcePath.set(true);
-    this.importDestPath.set(true);
+    this.imports.set({ source: true, dest: true });
     this.selectedFlags.set(new Set());
     this.selectedOverrideProfile.set('');
   }
@@ -270,8 +333,8 @@ export class CliImportComponent {
       result: filteredResult,
       profileName,
       mode,
-      importSourcePath: this.importSourcePath(),
-      importDestPath: this.importDestPath(),
+      importSourcePath: this.imports().source,
+      importDestPath: this.imports().dest,
     });
   }
 

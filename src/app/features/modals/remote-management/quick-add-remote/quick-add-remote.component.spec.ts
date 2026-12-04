@@ -149,10 +149,4 @@ describe('QuickAddRemoteComponent submission', () => {
     await component.onInteractiveContinue('yes');
     expect(close).toHaveBeenCalledExactlyOnceWith(true);
   });
-
-  it('ignores repeated continuation clicks while processing', async () => {
-    flow.update(state => ({ ...state, isProcessing: true }));
-    await component.onInteractiveContinue('yes');
-    expect(submitAnswer).not.toHaveBeenCalled();
-  });
 });

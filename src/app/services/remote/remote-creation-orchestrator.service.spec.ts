@@ -460,11 +460,18 @@ describe('RemoteCreationOrchestrator', () => {
       expect(service.interactiveFlowState().isActive).toBe(false);
     });
 
+    it('ignores an answer while the previous one is processed', async () => {
+      remoteService.createRemote.mockResolvedValue(username);
+      await service.createRemote(remote, config, stepwise);
+      service.interactiveFlowState.update(state => ({ ...state, isProcessing: true }));
+      expect(await service.submitInteractiveAnswer('a@b.c')).toBe(false);
+      expect(remoteService.updateRemote).not.toHaveBeenCalled();
+    });
+
     it('keeps a failed answer retryable without claiming completion', async () => {
       remoteService.createRemote.mockResolvedValue(username);
       remoteService.updateRemote.mockRejectedValue(new Error('network failure'));
       await service.createRemote(remote, config, stepwise);
-      service.interactiveFlowState.update(state => ({ ...state, isProcessing: true }));
       expect(await service.submitInteractiveAnswer('a@b.c')).toBe(false);
       expect(service.interactiveFlowState()).toMatchObject({
         isActive: true,
@@ -567,6 +574,15 @@ describe('RemoteCreationOrchestrator', () => {
       expect(notifySuccess).toHaveBeenCalledOnce();
       expect(openWizard).not.toHaveBeenCalled();
       expect(auth.resetAuthState).toHaveBeenCalledOnce();
+    });
+
+    it('lets the question be answered again when saving the edit returns false', async () => {
+      const save = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+      remoteService.updateRemote.mockResolvedValueOnce(username).mockResolvedValueOnce(done);
+      await service.editRemote(edited, save, stepwise);
+      expect(await service.submitInteractiveAnswer('a@b.c')).toBe(false);
+      expect(service.interactiveFlowState()).toMatchObject({ isActive: true, isProcessing: false });
+      expect(await service.submitInteractiveAnswer(null)).toBe(true);
     });
 
     it('with nonInteractive it asks rclone for questions through config/update, not config/create', async () => {

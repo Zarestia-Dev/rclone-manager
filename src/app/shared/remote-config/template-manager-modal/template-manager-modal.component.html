@@ -27,480 +27,183 @@
 <app-search-container
   [visible]="isSearchVisible()"
   (searchToggle)="toggleSearch()"
-  [searchText]="keySearchQuery()"
-  (searchTextChange)="keySearchQuery.set($event)"
+  [searchText]="query()"
+  (searchTextChange)="query.set($event)"
 ></app-search-container>
 
-<main class="dull">
-  <mat-tab-group
-    [selectedIndex]="mode() === 'save' ? 0 : 1"
-    (selectedIndexChange)="mode.set($event === 0 ? 'save' : 'manage')"
-  >
-    <!-- TAB 0: NEW TEMPLATE -->
-    <mat-tab>
-      <ng-template matTabLabel>
+<main>
+  @if (inContext) {
+    <app-alert-banner
+      severity="info"
+      icon="tune"
+      [title]="data?.contextName ?? ''"
+      [description]="'templates.contextHint' | translate: { sections: sectionNames() }"
+    >
+      <button bannerAction type="button" matButton="tonal" (click)="saveCurrent()">
+        <mat-icon svgIcon="floppy-disk"></mat-icon>
+        <span>{{ 'templates.saveCurrentTitle' | translate }}</span>
+      </button>
+    </app-alert-banner>
+  }
+  <div class="toolbar">
+    <div class="filters">
+      <button type="button" appPill [selected]="!filter()" tone="accent" (click)="filter.set(null)">
+        {{ 'common.all' | translate }}
+      </button>
+      @for (category of categories(); track category.key) {
+        <button
+          type="button"
+          appPill
+          [tone]="category.tone"
+          [selected]="filter() === category.key"
+          (click)="toggleFilter(category.key)"
+        >
+          <mat-icon [svgIcon]="category.icon"></mat-icon>
+          {{ category.label | translate }}
+        </button>
+      }
+    </div>
+    <div class="actions">
+      <button type="button" matButton="filled" data-tone="accent" (click)="createTemplate()">
+        <mat-icon svgIcon="plus"></mat-icon>
         <span>{{ 'templates.newTitle' | translate }}</span>
-      </ng-template>
+      </button>
+    </div>
+  </div>
 
-      <div class="manage-control-bar">
-        <div class="bar-left">
-          <span appPill tone="primary" size="xs">
-            {{ selectedKeysCount() }} / {{ settingEntries().length }}
-          </span>
-          <button
-            type="button"
-            mat-button
-            (click)="selectAllKeys()"
-            [title]="'templates.selectAllKeys' | translate"
-          >
-            {{ 'common.selectAll' | translate }}
-          </button>
-          <button
-            type="button"
-            mat-button
-            (click)="deselectAllKeys()"
-            [title]="'templates.deselectAllKeys' | translate"
-          >
-            {{ 'common.deselectAll' | translate }}
-          </button>
-          <button
-            type="button"
-            mat-icon-button
-            (click)="applyDefaultPresets()"
-            [title]="'templates.applyPresets' | translate"
-          >
-            <mat-icon svgIcon="reset-wrench"></mat-icon>
-          </button>
-        </div>
-
-        <div class="bar-right">
-          <div class="view-mode-toggle">
+  @for (group of groups(); track group.key) {
+    <span class="section-label">{{ 'templates.group.' + group.key | translate }}</span>
+    @if (group.cards.length) {
+      <div class="grid">
+        @for (card of group.cards; track card.template.id) {
+          <div class="template-card">
             <button
               type="button"
-              mat-icon-button
-              class="toggle-btn"
-              [class.active]="saveViewMode() === 'visual'"
-              (click)="toggleViewMode('save', 'visual')"
-              [title]="'templates.visualView' | translate"
+              class="card-open"
+              [attr.title]="(inContext ? 'templates.apply' : 'common.moreActions') | translate"
+              [disabled]="inContext && !card.canApply"
+              [cdkMenuTriggerFor]="inContext ? null : openMenu"
+              [cdkMenuTriggerData]="{ $implicit: card.template }"
+              (click)="inContext && apply(card.template)"
             >
-              <mat-icon svgIcon="tune"></mat-icon>
-            </button>
-
-            <button
-              type="button"
-              mat-icon-button
-              class="toggle-btn"
-              [class.active]="saveViewMode() === 'json'"
-              (click)="toggleViewMode('save', 'json')"
-              [title]="'templates.jsonView' | translate"
-            >
-              <mat-icon svgIcon="code"></mat-icon>
-            </button>
-          </div>
-        </div>
-      </div>
-      <mat-divider></mat-divider>
-      @if (saveViewMode() === 'visual') {
-        <div class="visual-inspector">
-          @if (!keySearchQuery().trim()) {
-            <div class="template-edit-fields" [formGroup]="saveForm">
-              <mat-form-field class="tpl-name-field no-subscript">
-                <mat-label>{{ 'templates.templateName' | translate }}</mat-label>
-                <input
-                  matInput
-                  formControlName="name"
-                  [placeholder]="'templates.namePlaceholder' | translate"
-                />
-              </mat-form-field>
-
-              <mat-form-field class="tpl-desc-field no-subscript">
-                <mat-label>{{ 'templates.templateDesc' | translate }}</mat-label>
-                <input
-                  matInput
-                  formControlName="description"
-                  [placeholder]="'templates.descPlaceholder' | translate"
-                />
-              </mat-form-field>
-            </div>
-          }
-          <mat-accordion multi class="dull">
-            @for (cat of saveCategories(); track cat.category) {
-              @if (cat.isVisible) {
-                <mat-expansion-panel [expanded]="cat.isExpanded" class="dull">
-                  <mat-expansion-panel-header>
-                    <mat-panel-title>
-                      <span appPill tone="primary" size="xs">{{ cat.category }}</span>
-                    </mat-panel-title>
-                    <mat-panel-description>
-                      <span appPill size="xs" [tone]="cat.totalCount > 0 ? 'primary' : 'dim'">
-                        @if (cat.totalCount > 0) {
-                          {{
-                            'templates.selectedCount'
-                              | translate
-                                : {
-                                    selected: cat.selectedCount,
-                                    total: cat.totalCount,
-                                  }
-                          }}
-                        } @else {
-                          {{ 'templates.zeroKeys' | translate }}
-                        }
-                      </span>
-                    </mat-panel-description>
-                  </mat-expansion-panel-header>
-
-                  <div class="category-panel-content">
-                    <div class="cat-inline-add">
-                      <mat-form-field class="inline-key-field no-subscript">
-                        <mat-label>{{ 'templates.key' | translate }}</mat-label>
-                        <input
-                          #keyInput
-                          matInput
-                          [placeholder]="'templates.keyPlaceholder' | translate"
-                          (keyup.enter)="addKeyToCategory(cat.category, keyInput, valInput)"
-                        />
-                      </mat-form-field>
-
-                      <mat-form-field class="inline-val-field no-subscript">
-                        <mat-label>{{ 'templates.value' | translate }}</mat-label>
-                        <input
-                          #valInput
-                          matInput
-                          [placeholder]="'templates.valuePlaceholder' | translate"
-                          (keyup.enter)="addKeyToCategory(cat.category, keyInput, valInput)"
-                        />
-                      </mat-form-field>
-
-                      <button
-                        type="button"
-                        mat-flat-button
-                        color="primary"
-                        [title]="'templates.addKeyToCategory' | translate"
-                        (click)="addKeyToCategory(cat.category, keyInput, valInput)"
-                      >
-                        <mat-icon svgIcon="plus"></mat-icon>
-                        <span>{{ 'templates.addKey' | translate }}</span>
-                      </button>
-                    </div>
-
-                    @if (cat.entries.length > 0) {
-                      <div class="cat-kv-list">
-                        @for (entry of cat.entries; track entry.id) {
-                          <div
-                            class="kv-item"
-                            [class.selected]="entry.selected"
-                            [class.unselected]="!entry.selected"
-                          >
-                            <mat-checkbox
-                              [checked]="entry.selected"
-                              (change)="toggleEntry(entry.id)"
-                            >
-                            </mat-checkbox>
-                            <code class="kv-key truncate" [title]="entry.key">{{ entry.key }}</code>
-                            <code
-                              appPill
-                              tone="dim"
-                              size="xs"
-                              class="kv-val truncate"
-                              [title]="entry.displayValue"
-                            >
-                              {{ entry.displayValue }}
-                            </code>
-                            <button
-                              type="button"
-                              class="action-button"
-                              [title]="'templates.removeKey' | translate"
-                              (click)="removeSaveKey(entry.id)"
-                            >
-                              <mat-icon svgIcon="close"></mat-icon>
-                            </button>
-                          </div>
-                        }
-                      </div>
-                    } @else {
-                      <div class="empty-state">
-                        <mat-icon svgIcon="info"></mat-icon>
-                        <p>{{ 'templates.noCatKeys' | translate: { category: cat.category } }}</p>
-                      </div>
-                    }
-                  </div>
-                </mat-expansion-panel>
-              }
-            }
-          </mat-accordion>
-
-          @if (keySearchQuery().trim() && !hasAnyMatchingSaveCategory()) {
-            <div class="empty-state">
-              <mat-icon svgIcon="search"></mat-icon>
-              <p>{{ 'shared.search.title' | translate }}</p>
-            </div>
-          }
-        </div>
-      } @else {
-        <app-code-editor-toolbar [editor]="saveCodeEditor()" language="JSON" />
-        <div #saveEditorContainer class="code-mirror"></div>
-      }
-    </mat-tab>
-
-    <!-- TAB 1: MANAGE TEMPLATES -->
-    <mat-tab>
-      <ng-template matTabLabel>
-        <span>{{ 'templates.manageTitle' | translate }}</span>
-      </ng-template>
-
-      @if (!selectedTemplate()) {
-        <div class="empty-state">
-          <mat-icon svgIcon="info"></mat-icon>
-          <p>{{ 'templates.noUserTemplates' | translate }}</p>
-          <button type="button" mat-flat-button color="primary" (click)="createNewDraftTemplate()">
-            <mat-icon svgIcon="plus"></mat-icon>
-            <span>{{ 'templates.newTitle' | translate }}</span>
-          </button>
-        </div>
-      } @else {
-        <div class="manage-control-bar">
-          <div class="bar-left">
-            <mat-form-field class="no-subscript">
-              <mat-label>{{ 'templates.userTemplates' | translate }}</mat-label>
-              <mat-select
-                [value]="selectedTemplateId()"
-                (selectionChange)="selectTemplate($event.value)"
-              >
-                @for (tpl of userTemplateService.userTemplates(); track tpl.id) {
-                  <mat-option [value]="tpl.id">
-                    {{ tpl.name }}
-                  </mat-option>
+              <span class="card-head">
+                <span class="tile" [attr.data-tone]="card.look.tone">
+                  <mat-icon [svgIcon]="card.look.icon"></mat-icon>
+                </span>
+                <span class="card-title">
+                  <span class="name truncate">{{ card.template.name }}</span>
+                  <span class="description">{{ card.template.description }}</span>
+                </span>
+              </span>
+              <span class="sections">
+                @for (section of card.sections; track section.key) {
+                  <span
+                    appPill
+                    size="xs"
+                    [tone]="section.applicable ? section.tone : 'dim'"
+                    [attr.title]="section.details"
+                  >
+                    <mat-icon [svgIcon]="section.icon"></mat-icon>
+                    {{ section.label | translate }} · {{ section.count }}
+                  </span>
                 }
-              </mat-select>
-            </mat-form-field>
-
-            <button
-              type="button"
-              mat-icon-button
-              (click)="applyDefaultPresets()"
-              [title]="'templates.applyPresets' | translate"
-            >
-              <mat-icon svgIcon="reset-wrench"></mat-icon>
+              </span>
             </button>
-          </div>
-
-          <div class="bar-right">
-            <div class="view-mode-toggle">
-              <button
-                type="button"
-                mat-icon-button
-                class="toggle-btn"
-                [class.active]="manageViewMode() === 'visual'"
-                (click)="toggleViewMode('manage', 'visual')"
-                [title]="'templates.visualView' | translate"
-              >
-                <mat-icon svgIcon="tune"></mat-icon>
-              </button>
-
-              <button
-                type="button"
-                mat-icon-button
-                class="toggle-btn"
-                [class.active]="manageViewMode() === 'json'"
-                (click)="toggleViewMode('manage', 'json')"
-                [title]="'templates.jsonView' | translate"
-              >
-                <mat-icon svgIcon="code"></mat-icon>
-              </button>
-            </div>
-
-            <button
-              type="button"
-              mat-icon-button
-              [title]="'templates.deleteTemplate' | translate"
-              (click)="onDeleteUserTemplate(selectedTemplate()!.id)"
-            >
-              <mat-icon svgIcon="trash" data-tone="warn"></mat-icon>
-            </button>
-          </div>
-        </div>
-        <mat-divider></mat-divider>
-        @if (manageViewMode() === 'visual') {
-          <div class="visual-inspector">
-            @if (!keySearchQuery().trim()) {
-              <div class="template-edit-fields">
-                <mat-form-field class="tpl-name-field no-subscript">
-                  <mat-label>{{ 'templates.templateName' | translate }}</mat-label>
-                  <input
-                    matInput
-                    [value]="draftName()"
-                    [placeholder]="'templates.namePlaceholder' | translate"
-                    (input)="updateTemplateName($any($event.target).value)"
-                  />
-                </mat-form-field>
-
-                <mat-form-field class="tpl-desc-field no-subscript">
-                  <mat-label>{{ 'templates.templateDesc' | translate }}</mat-label>
-                  <input
-                    matInput
-                    [value]="draftDescription()"
-                    [placeholder]="'templates.descPlaceholder' | translate"
-                    (input)="updateTemplateDesc($any($event.target).value)"
-                  />
-                </mat-form-field>
-              </div>
-            }
-            <mat-accordion multi class="dull">
-              @for (cat of manageCategories(); track cat.category) {
-                @if (cat.isVisible) {
-                  <mat-expansion-panel [expanded]="cat.isExpanded" class="dull">
-                    <mat-expansion-panel-header>
-                      <mat-panel-title>
-                        <span appPill tone="primary" size="xs">{{ cat.category }}</span>
-                      </mat-panel-title>
-                      <mat-panel-description>
-                        <span appPill size="xs" [tone]="cat.totalCount > 0 ? 'primary' : 'dim'">
-                          @if (cat.totalCount > 0) {
-                            {{ 'templates.keyCount' | translate: { count: cat.totalCount } }}
-                          } @else {
-                            {{ 'templates.zeroKeys' | translate }}
-                          }
-                        </span>
-                      </mat-panel-description>
-                    </mat-expansion-panel-header>
-
-                    <div class="category-panel-content">
-                      <div class="cat-inline-add">
-                        <mat-form-field class="inline-key-field no-subscript">
-                          <mat-label>{{ 'templates.key' | translate }}</mat-label>
-                          <input
-                            #mKeyInput
-                            matInput
-                            [placeholder]="'templates.keyPlaceholder' | translate"
-                            (keyup.enter)="addKeyToCategory(cat.category, mKeyInput, mValInput)"
-                          />
-                        </mat-form-field>
-
-                        <mat-form-field class="inline-val-field no-subscript">
-                          <mat-label>{{ 'templates.value' | translate }}</mat-label>
-                          <input
-                            #mValInput
-                            matInput
-                            [placeholder]="'templates.valuePlaceholder' | translate"
-                            (keyup.enter)="addKeyToCategory(cat.category, mKeyInput, mValInput)"
-                          />
-                        </mat-form-field>
-
-                        <button
-                          type="button"
-                          mat-flat-button
-                          color="primary"
-                          [title]="'templates.addKeyToCategory' | translate"
-                          (click)="addKeyToCategory(cat.category, mKeyInput, mValInput)"
-                        >
-                          <mat-icon svgIcon="plus"></mat-icon>
-                          <span>{{ 'templates.addKey' | translate }}</span>
-                        </button>
-                      </div>
-
-                      @if (cat.entries.length > 0) {
-                        <div class="cat-kv-list">
-                          @for (entry of cat.entries; track entry.key) {
-                            <div class="kv-item">
-                              <code class="kv-key truncate" [title]="entry.key">{{
-                                entry.key
-                              }}</code>
-                              <code
-                                appPill
-                                tone="dim"
-                                size="xs"
-                                class="kv-val truncate"
-                                [title]="entry.displayValue"
-                              >
-                                {{ entry.displayValue }}
-                              </code>
-                              <button
-                                type="button"
-                                class="action-button"
-                                [title]="'templates.removeKey' | translate"
-                                (click)="removeKeyFromCategory(cat.category, entry.key)"
-                              >
-                                <mat-icon svgIcon="close"></mat-icon>
-                              </button>
-                            </div>
-                          }
-                        </div>
-                      } @else {
-                        <div class="empty-state">
-                          <mat-icon svgIcon="info"></mat-icon>
-                          <p>{{ 'templates.noCatKeys' | translate: { category: cat.category } }}</p>
-                        </div>
-                      }
-                    </div>
-                  </mat-expansion-panel>
-                }
-              }
-            </mat-accordion>
-
-            @if (keySearchQuery().trim() && !hasAnyMatchingManageCategory()) {
-              <div class="empty-state">
-                <mat-icon svgIcon="search"></mat-icon>
-                <p>{{ 'shared.search.title' | translate }}</p>
+            @if (!card.builtIn) {
+              <div class="card-actions">
+                <button
+                  type="button"
+                  class="action-button"
+                  [cdkMenuTriggerFor]="cardMenu"
+                  [cdkMenuTriggerData]="{ $implicit: card.template }"
+                  [attr.title]="'common.moreActions' | translate"
+                  [attr.aria-label]="'common.moreActions' | translate"
+                >
+                  <mat-icon svgIcon="ellipsis-vertical"></mat-icon>
+                </button>
               </div>
             }
           </div>
-        } @else {
-          <app-code-editor-toolbar [editor]="manageCodeEditor()" language="JSON" />
-          <div #manageEditorContainer class="code-mirror"></div>
         }
-      }
-    </mat-tab>
-  </mat-tab-group>
+      </div>
+    } @else {
+      <div class="empty-state">
+        <mat-icon svgIcon="bookmark"></mat-icon>
+        <span>{{ 'templates.noUserTemplates' | translate }}</span>
+      </div>
+    }
+  } @empty {
+    <div class="empty-state">
+      <mat-icon svgIcon="search"></mat-icon>
+      <span>{{ 'shared.search.title' | translate }}</span>
+    </div>
+  }
 </main>
 
-<footer>
-  @if (mode() === 'manage' && selectedTemplate()) {
-    <button
-      type="button"
-      matIconButton
-      data-tone="warn"
-      [disabled]="!isManageDirty()"
-      (click)="onReset()"
-      [attr.title]="'common.reset' | translate"
-      [attr.aria-label]="'common.reset' | translate"
-    >
-      <mat-icon svgIcon="refresh"></mat-icon>
+<ng-template #openMenu let-template>
+  <div cdkMenu class="material-context-menu">
+    <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="edit(template)">
+      <mat-icon svgIcon="pen"></mat-icon>
+      <span>{{ (isBuiltIn(template) ? 'templates.editCopy' : 'common.edit') | translate }}</span>
     </button>
-  }
+    @if (canAddProfile(template)) {
+      <button
+        cdkMenuItem
+        class="menu-item"
+        [disabled]="!remotes().length"
+        [cdkMenuTriggerFor]="remoteMenu"
+        [cdkMenuTriggerData]="{ $implicit: template }"
+      >
+        <mat-icon svgIcon="plus"></mat-icon>
+        <span>{{ 'modals.remoteConfig.profile.add' | translate }}</span>
+        <mat-icon class="ml-auto" svgIcon="chevron-right"></mat-icon>
+      </button>
+    }
+    <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="createQuickRun(template)">
+      <mat-icon svgIcon="quick-run"></mat-icon>
+      <span>{{ 'flow.addMenu.quickRun' | translate }}</span>
+    </button>
+  </div>
+</ng-template>
 
-  <div class="spacer"></div>
+<ng-template #remoteMenu let-template>
+  <div cdkMenu class="material-context-menu">
+    @for (remote of remotes(); track remote.name) {
+      <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="addProfile(template, remote)">
+        <span>{{ remote.name }}</span>
+      </button>
+    }
+  </div>
+</ng-template>
 
-  @if (mode() === 'save') {
-    <button type="button" mat-button (click)="onClose()">
-      {{ 'common.cancel' | translate }}
+<ng-template #cardMenu let-template>
+  <div cdkMenu class="material-context-menu">
+    @if (inContext) {
+      <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="edit(template)">
+        <mat-icon svgIcon="pen"></mat-icon>
+        <span>{{ 'common.edit' | translate }}</span>
+      </button>
+    }
+    <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="duplicate(template)">
+      <mat-icon svgIcon="copy"></mat-icon>
+      <span>{{ 'common.duplicate' | translate }}</span>
     </button>
-    <button
-      type="button"
-      mat-flat-button
-      color="primary"
-      [disabled]="
-        saving() ||
-        saveForm.invalid ||
-        selectedKeysCount() === 0 ||
-        (saveViewMode() === 'json' && !!saveJsonError())
-      "
-      (click)="onSaveTemplate()"
-    >
-      <mat-icon svgIcon="floppy-disk"></mat-icon>
-      <span>{{ 'common.save' | translate }}</span>
+    <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="remove(template)">
+      <mat-icon svgIcon="trash" data-tone="warn"></mat-icon>
+      <span>{{ 'common.delete' | translate }}</span>
     </button>
-  } @else if (selectedTemplate()) {
-    <button
-      type="button"
-      mat-flat-button
-      color="primary"
-      [disabled]="
-        saving() || !isManageDirty() || (manageViewMode() === 'json' && !!jsonParseError())
-      "
-      (click)="onSaveManageTemplate()"
-    >
-      <mat-icon svgIcon="floppy-disk"></mat-icon>
-      <span>{{ 'common.save' | translate }}</span>
-    </button>
-  }
-</footer>
+  </div>
+</ng-template>
+
+@if (editing(); as current) {
+  <app-template-editor
+    animate.enter="slide-overlay-enter"
+    animate.leave="slide-overlay-leave"
+    [draft]="current.draft"
+    [isNew]="!current.id"
+    [fromCurrent]="current.fromCurrent"
+    (saved)="onSaved($event)"
+    (back)="back()"
+    (closeRequested)="onClose()"
+  />
+}

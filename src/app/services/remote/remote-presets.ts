@@ -44,8 +44,8 @@ const BASE_PRESET: PresetValues = {
   },
 };
 
-// Family-specific overrides (merged on top of BASE)
-const FAMILY_PRESETS: Record<StorageFamily, PresetValues> = {
+// Family-specific overrides (merged on top of BASE); other remotes get the base alone
+const FAMILY_PRESETS: Partial<Record<StorageFamily, PresetValues>> = {
   s3: {
     backend: {
       disable_http2: true,
@@ -60,90 +60,63 @@ const FAMILY_PRESETS: Record<StorageFamily, PresetValues> = {
       vfs_write_back: '20s',
     },
   },
-  generic: {},
+};
+
+const OBJECT_STORAGE_REMOTE: PresetValues = {
+  remote: {
+    disable_checksum: true,
+    upload_concurrency: 8,
+    chunk_size: '32M',
+  },
 };
 
 // Provider-specific remote configuration overrides
 const PROVIDER_REMOTE_PRESETS: Record<string, PresetValues> = {
-  s3: {
-    remote: {
-      disable_checksum: true,
-      upload_concurrency: 8,
-      chunk_size: '32M',
-    },
-  },
-  b2: {
-    remote: {
-      disable_checksum: true,
-      upload_concurrency: 8,
-      chunk_size: '32M',
-    },
-  },
+  s3: OBJECT_STORAGE_REMOTE,
+  b2: OBJECT_STORAGE_REMOTE,
 };
+
+const NEXTCLOUD_REMOTE: PresetValues = { remote: { nextcloud_chunk_size: '64M' } };
 
 // Vendor-specific remote presets (provider -> vendor mapping)
 const VENDOR_PRESETS: Record<string, Record<string, PresetValues>> = {
   webdav: {
-    nextcloud: {
-      remote: {
-        nextcloud_chunk_size: '64M',
-      },
-    },
-    owncloud: {
-      remote: {
-        nextcloud_chunk_size: '64M',
-      },
-    },
+    nextcloud: NEXTCLOUD_REMOTE,
+    owncloud: NEXTCLOUD_REMOTE,
   },
 };
 
-// OS-specific configuration overrides
-const OS_PRESETS: Record<'windows' | 'macos' | 'linux' | 'android', PresetValues> = {
-  windows: {
-    mount: { network_mode: true },
-  },
-  macos: {
-    mount: {
-      noapplexattr: true,
-      noappledouble: true,
-    },
-  },
-  linux: {},
-  android: {
-    vfs: {
-      vfs_cache_mode: 'full',
-      vfs_cache_max_size: '50G',
-      vfs_cache_min_free_space: '2G',
-      vfs_cache_max_age: '24h',
-      vfs_write_back: '10s',
-    },
-    mount: {
-      mountType: 'saf',
-    },
-  },
-};
-
-// OS matching rules (ordered by priority to avoid 'darwin' matching 'win')
+// OS-specific overrides, in priority order so that 'darwin' is not taken for 'win'; Linux needs none
 const OS_PRESET_RULES: { matches: (os: string) => boolean; preset: PresetValues }[] = [
   {
-    matches: (os: string) => os.includes('android'),
-    preset: OS_PRESETS.android,
+    matches: os => os.includes('android'),
+    preset: {
+      vfs: {
+        vfs_cache_mode: 'full',
+        vfs_cache_max_size: '50G',
+        vfs_cache_min_free_space: '2G',
+        vfs_cache_max_age: '24h',
+        vfs_write_back: '10s',
+      },
+      mount: { mountType: 'saf' },
+    },
   },
   {
-    matches: (os: string) => os.includes('darwin') || os.includes('mac') || os.includes('ios'),
-    preset: OS_PRESETS.macos,
+    matches: os => os.includes('darwin') || os.includes('mac') || os.includes('ios'),
+    preset: { mount: { noapplexattr: true, noappledouble: true } },
   },
   {
-    matches: (os: string) => os.startsWith('win') || os.includes('windows'),
-    preset: OS_PRESETS.windows,
-  },
-  {
-    matches: () => true, // Fallback default (linux)
-    preset: OS_PRESETS.linux,
+    matches: os => os.startsWith('win') || os.includes('windows'),
+    preset: { mount: { network_mode: true } },
   },
 ];
 
-// Helper to perform deep merge of preset objects
+/** Provider and vendor names are matched without case or spaces. */
+function normalizeName(name: string): string {
+  return name.toLowerCase().replace(/\s+/g, '');
+}
+
+// Merges each group of options of two presets, the source winning
 function mergePresets(target: PresetValues, source: PresetValues): PresetValues {
   return {
     vfs: { ...target.vfs, ...source.vfs },
@@ -164,7 +137,7 @@ export class RemotePresetsService {
    */
   getStorageFamily(remoteType: string): StorageFamily {
     if (!remoteType) return 'generic';
-    return REMOTE_FAMILY_MAP[remoteType.toLowerCase().replace(/\s+/g, '')] || 'generic';
+    return REMOTE_FAMILY_MAP[normalizeName(remoteType)] || 'generic';
   }
 
   getTargetPlatform(): string {
@@ -174,29 +147,39 @@ export class RemotePresetsService {
     ).toLowerCase();
   }
 
+  /** What a new remote gets, per kind of remote, as the template list shows it. */
+  getBuiltInTemplates(): { key: string; remoteType?: string; values: PresetValues }[] {
+    return [
+      { key: 'recommended', values: this.resolvePresets('') },
+      { key: 'objectStorage', remoteType: 's3', values: this.resolvePresets('s3') },
+      { key: 'webdav', remoteType: 'webdav', values: this.resolvePresets('webdav') },
+      {
+        key: 'nextcloud',
+        remoteType: 'webdav',
+        values: this.resolvePresets('webdav', 'nextcloud'),
+      },
+    ];
+  }
+
   /**
    * Resolves the merged presets based on the remote type and target OS/platform.
    */
   resolvePresets(remoteType: string, vendor?: string): PresetValues {
     let merged = { ...BASE_PRESET };
 
-    const family = this.getStorageFamily(remoteType);
-    if (FAMILY_PRESETS[family]) merged = mergePresets(merged, FAMILY_PRESETS[family]);
+    const familyPreset = FAMILY_PRESETS[this.getStorageFamily(remoteType)];
+    if (familyPreset) merged = mergePresets(merged, familyPreset);
 
-    const typeLower = remoteType.toLowerCase().replace(/\s+/g, '');
-    if (PROVIDER_REMOTE_PRESETS[typeLower]) {
-      merged = mergePresets(merged, PROVIDER_REMOTE_PRESETS[typeLower]);
-    }
+    const type = normalizeName(remoteType);
+    const providerPreset = PROVIDER_REMOTE_PRESETS[type];
+    if (providerPreset) merged = mergePresets(merged, providerPreset);
 
-    if (vendor) {
-      const vendorLower = vendor.toLowerCase().replace(/\s+/g, '');
-      const vendorPreset = VENDOR_PRESETS[typeLower]?.[vendorLower];
-      if (vendorPreset) merged = mergePresets(merged, vendorPreset);
-    }
+    const vendorPreset = vendor ? VENDOR_PRESETS[type]?.[normalizeName(vendor)] : undefined;
+    if (vendorPreset) merged = mergePresets(merged, vendorPreset);
 
     const osPlatform = this.getTargetPlatform();
-    const matchedRule = OS_PRESET_RULES.find(rule => rule.matches(osPlatform));
-    if (matchedRule) merged = mergePresets(merged, matchedRule.preset);
+    const osPreset = OS_PRESET_RULES.find(rule => rule.matches(osPlatform))?.preset;
+    if (osPreset) merged = mergePresets(merged, osPreset);
 
     return merged;
   }

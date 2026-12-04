@@ -8,12 +8,10 @@ import { EventListenersService } from '../infrastructure/system/event-listeners.
 @Injectable({ providedIn: 'root' })
 export class UserTemplateService extends TauriBaseService {
   private readonly _templates = signal<UserPresetTemplate[]>([]);
-  private readonly _loaded = signal<boolean>(false);
   private readonly eventListeners = inject(EventListenersService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly userTemplates = this._templates.asReadonly();
-  readonly loaded = this._loaded.asReadonly();
 
   constructor() {
     super();
@@ -42,8 +40,6 @@ export class UserTemplateService extends TauriBaseService {
       }
     } catch (err) {
       console.warn('[UserTemplateService] Failed to load templates from backend:', err);
-    } finally {
-      this._loaded.set(true);
     }
   }
 

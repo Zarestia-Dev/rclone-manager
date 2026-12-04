@@ -21,6 +21,9 @@
       <button cdkMenuItem (cdkMenuItemTriggered)="newWorkflow()" class="menu-item">
         <span>{{ 'flow.addMenu.workflow' | translate }}</span>
       </button>
+      <button cdkMenuItem (cdkMenuItemTriggered)="openTemplateManager()" class="menu-item">
+        <span>{{ 'titlebar.menu.templateManager' | translate }}</span>
+      </button>
       <button cdkMenuItem (cdkMenuItemTriggered)="openWizard()" class="menu-item">
         <span>{{ 'titlebar.menu.wizard' | translate }}</span>
       </button>

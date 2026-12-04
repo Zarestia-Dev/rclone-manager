@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { getProviderTier, getRemoteFeatureLabelKey } from './provider-metadata.utils';
+import { getProviderTier, getRemoteFeatureLabelKey, toRemoteType } from './provider-metadata.utils';
+import type { RemoteProvider } from '@app/types';
 
 describe('provider metadata', () => {
   it.each([
@@ -38,4 +39,13 @@ describe('provider metadata', () => {
     'leaves unknown feature %s available for the original-name fallback',
     feature => expect(getRemoteFeatureLabelKey(feature)).toBeUndefined()
   );
+
+  it('shows a provider as a remote type', () => {
+    const provider = { name: 's3', description: 'Amazon S3', overview: null } as RemoteProvider;
+    expect(toRemoteType(provider)).toEqual({
+      value: 's3',
+      label: 'Amazon S3',
+      overview: null,
+    });
+  });
 });

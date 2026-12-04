@@ -794,7 +794,8 @@
       "about": "RClone Manager について",
       "quickRemote": "クイックリモート作成",
       "detailedRemote": "詳細リモート作成",
-      "wizard": "ウィザード"
+      "wizard": "ウィザード",
+      "templateManager": "テンプレート管理"
     }
   },
   "onboarding": {
@@ -1406,6 +1407,7 @@
       "importDestPath": "転送先パスをインポート",
       "importMountPoint": "マウントポイントをインポート",
       "applyToTask": "タスクに適用",
+      "applyToTemplate": "テンプレートに適用",
       "appliedToast": {
         "other": "{{count}} 件の設定を正常にインポートしました"
       }
@@ -1468,7 +1470,7 @@
       "requiredBadge": "必須",
       "nextQuestionHelp": "続行するには次の質問に答えてください。",
       "defaultValue": "デフォルト値:",
-      "defaultPrefix": "デフォルト:",
+      "defaultHint": "デフォルト: {{value}}",
       "yes": "はい",
       "no": "いいえ",
       "chooseOption": "オプションを選択",
@@ -1724,9 +1726,6 @@
         "title": "毎月1日",
         "description": "毎月1日の午前0時"
       }
-    },
-    "presets": {
-      "noRemoteSelected": "最初にリモートを選択してください"
     }
   },
   "backup": {
@@ -5185,39 +5184,17 @@
   },
   "templates": {
     "title": "テンプレート",
-    "presetTitle": "プリセットとテンプレート",
-    "applyPresets": "デフォルトのプリセットを適用",
-    "defaultPresets": "デフォルトプリセット",
-    "defaultPresetsDesc": "このリモートタイプとシステムに最適化された基本設定。",
-    "userTemplates": "保存されたユーザーテンプレート",
-    "saveAsTemplate": "現在の設定をテンプレートとして保存...",
-    "manageTemplates": "テンプレートの管理...",
-    "manageTitle": "テンプレートの管理",
     "noUserTemplates": "保存されたカスタムテンプレートはまだありません。",
     "newTitle": "新規テンプレート",
     "templateName": "テンプレート名",
     "templateDesc": "説明（任意）",
-    "selectAllKeys": "すべてのキーを選択",
-    "deselectAllKeys": "すべての選択を解除",
-    "addKeyToCategory": "カテゴリにキーを追加",
-    "addKey": "キーを追加",
-    "removeKey": "キーを削除",
     "deleteTemplate": "テンプレートを削除",
     "deleteConfirm": "テンプレート「{{name}}」を削除してもよろしいですか？",
-    "noCatKeys": "{{category}} に設定された項目はまだありません。",
-    "visualView": "ビジュアルインスペクター",
-    "jsonView": "JSONエディター",
-    "key": "キー",
-    "value": "値",
+    "discardConfirm": "このテンプレートには未保存の変更があります。破棄しますか？",
     "namePlaceholder": "例: 高速S3バックアップ設定",
     "descPlaceholder": "これらの設定の簡単な説明...",
-    "keyPlaceholder": "例: dir_cache_time",
-    "valuePlaceholder": "例: 10m",
-    "selectedCount": "{{selected}} / {{total}} 件選択中",
-    "keyCount": {
-      "other": "{{count}} 個のキー"
-    },
-    "zeroKeys": "0 個のキー",
+    "configuredSections": "設定済みのセクション",
+    "nothingConfigured": "まだ何も設定されていません。サイドバーのセクションを開いて、オプションを変更してください。",
     "applySuccess": "テンプレート \"{{name}}\" を正常に適用しました。",
     "savedSuccess": "テンプレート \"{{name}}\" を正常に保存しました。",
     "deletedSuccess": "テンプレートを正常に削除しました。",
@@ -5234,7 +5211,33 @@
     "diffNew": "新規",
     "apply": "テンプレートを適用",
     "noChangesDetected": "このテンプレートのすべての設定は既に現在の値と一致しています。",
-    "selectCategoriesToApply": "カテゴリーと設定"
+    "selectCategoriesToApply": "カテゴリーと設定",
+    "backToList": "テンプレート一覧に戻る",
+    "details": "名前と説明",
+    "groupOperations": "操作",
+    "groupShared": "共有オプション",
+    "groupRemote": "リモート",
+    "remoteNote": "リモートのオプションはプロバイダーによって異なります。プロバイダーを選ぶと、そのオプションを編集できます。他のプロバイダーのオプションはテンプレートに残ります。",
+    "saveCurrentTitle": "現在の設定を保存",
+    "copyName": "{{name}}（コピー）",
+    "editCopy": "コピーを編集",
+    "contextHint": "適用するテンプレートを選んでください。設定できるセクション：{{sections}}",
+    "group": {
+      "mine": "自分のテンプレート",
+      "builtIn": "内蔵（新しいリモート用）"
+    },
+    "builtIn": {
+      "recommended": "推奨設定",
+      "objectStorage": "オブジェクトストレージ (S3, B2, GCS)",
+      "webdav": "WebDAV",
+      "nextcloud": "Nextcloud / ownCloud"
+    },
+    "builtInDescription": {
+      "recommended": "新しいリモートが最初に使う、完全な VFS キャッシュとバランスの取れた転送設定です。",
+      "objectStorage": "推奨設定に、S3・Backblaze B2・Google Cloud Storage 向けの調整（並列アップロード、大きめのチャンク、HTTP/2 なし）を加えたものです。",
+      "webdav": "推奨設定に、WebDAV サーバー向けの少し長めの書き戻し遅延を加えたものです。",
+      "nextcloud": "WebDAV の設定に、Nextcloud と ownCloud 向けの大きめのアップロードチャンクサイズを加えたものです。"
+    }
   },
   "navigation": {},
   "provision": {

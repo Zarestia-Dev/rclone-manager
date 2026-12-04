@@ -1,3 +1,9 @@
+import { optionKey } from './remote-config.utils';
+import {
+  legacyGroupOptions,
+  legacyMountPoint,
+  splitLegacyCopyUrlDest,
+} from './legacy-config.utils';
 import * as pathUtils from 'src/app/shared/utils/path.utils';
 import {
   RcConfigOption,
@@ -43,7 +49,7 @@ const CONFIG_METADATA_KEYS: ReadonlySet<string> = new Set([
   ...Object.keys(APP_CONFIG_DEFAULTS),
   'app',
   'rclone',
-  'showOnTray', // Legacy profile metadata must not become an rclone option.
+  'showOnTray', // Profile metadata, not an rclone option.
   'mountType',
   'type',
   'name',
@@ -63,9 +69,6 @@ const SERVE_TYPE_KEY = 'type';
 const DEFAULT_SERVE_TYPE = 'http';
 const DEFAULT_MOUNT_TYPE = 'mount';
 
-// Legacy compat keys — older config formats that should be flattened into options
-const LEGACY_FLATTEN_KEYS = new Set(['_config', 'mountOpt', '_filter']);
-
 export function getTopLevelKeysForProfile(type: string): string[] {
   const mapping = OPERATION_PATH_MAPPINGS[type as SharedProfileType];
   if (!mapping) return [];
@@ -80,7 +83,7 @@ export function getTopLevelKeysForProfile(type: string): string[] {
   }
 
   const flatDefs = staticFlagDefinitions[type as OperationType] || [];
-  keys.push(...flatDefs.map(f => f.Name || f.FieldName));
+  keys.push(...flatDefs.map(optionKey));
 
   return keys;
 }
@@ -251,8 +254,11 @@ function mapCopyUrlToForm(
 
   let legacyFilename = '';
   if (!filenames && !autoFilename && parsedDst.path) {
-    legacyFilename = pathUtils.getFilename(parsedDst.path);
-    parsedDst.path = ctx.pathService.getParentPath(parsedDst.path);
+    const split = splitLegacyCopyUrlDest(parsedDst.path, path =>
+      ctx.pathService.getParentPath(path)
+    );
+    legacyFilename = split.filename;
+    parsedDst.path = split.folder;
   }
 
   return {
@@ -324,16 +330,9 @@ function collectIncomingOptions(rcloneConfig: Record<string, unknown>): Record<s
 
   for (const [k, v] of Object.entries(rcloneConfig)) {
     if (CONFIG_METADATA_KEYS.has(k)) continue;
-
-    if (LEGACY_FLATTEN_KEYS.has(k)) {
-      if (v && typeof v === 'object' && !Array.isArray(v)) {
-        for (const [nk, nv] of Object.entries(v as Record<string, unknown>)) {
-          incomingOptions[nk] = nv;
-        }
-      }
-    } else {
-      incomingOptions[k] = v;
-    }
+    const legacyOptions = legacyGroupOptions(k, v);
+    if (legacyOptions) Object.assign(incomingOptions, legacyOptions);
+    else incomingOptions[k] = v;
   }
 
   return incomingOptions;
@@ -364,7 +363,7 @@ export function mapConfigToFormProfile(
 
   if (type === 'mount') {
     const rawMountType = rcloneConfig[MOUNT_TYPE_KEY];
-    const mountPoint = String(rcloneConfig['mountPoint'] ?? rcloneConfig['mount_point'] ?? '');
+    const mountPoint = legacyMountPoint(rcloneConfig);
     incomingOptions[MOUNT_TYPE_KEY] =
       rawMountType || (mountPoint.startsWith('saf://') ? 'saf' : 'mount');
   } else if (type === 'serve') {

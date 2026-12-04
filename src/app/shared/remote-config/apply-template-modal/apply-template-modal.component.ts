@@ -18,6 +18,8 @@ import {
 } from '../template-diff.utils';
 
 import { PillDirective } from '../../directives/pill.directive';
+import { templateSection } from '../template-editor/template-editor.component';
+
 export interface ApplyTemplateModalData {
   template: UserPresetTemplate;
   currentValues?: Partial<Record<TemplateCategory, Record<string, unknown>>>;
@@ -59,9 +61,9 @@ export class ApplyTemplateModalComponent {
 
   readonly diffResult = computed<TemplateDiffResult>(() =>
     computeTemplateDiff(
-      this.data?.currentValues,
-      this.template?.values,
-      this.data?.applicableCategories
+      this.data.currentValues,
+      this.template.values,
+      this.data.applicableCategories
     )
   );
 
@@ -70,28 +72,22 @@ export class ApplyTemplateModalComponent {
   );
 
   readonly filteredValues = computed(() =>
-    filterTemplateValues(this.template?.values ?? {}, {
+    filterTemplateValues(this.template.values, {
       strategy: this.strategy(),
       selectedCategories: Array.from(this.selectedCategories()),
-      currentValues: this.data?.currentValues,
-      applicableCategories: this.data?.applicableCategories,
+      currentValues: this.data.currentValues,
+      applicableCategories: this.data.applicableCategories,
     })
   );
 
-  readonly filteredKeysCount = computed(() => {
-    const vals = this.filteredValues();
-    let count = 0;
-    for (const catObj of Object.values(vals)) {
-      if (catObj && typeof catObj === 'object') {
-        count += Object.keys(catObj).length;
-      }
-    }
-    return count;
-  });
+  readonly filteredKeysCount = computed(() =>
+    Object.values(this.filteredValues()).reduce(
+      (count, options) => count + Object.keys(options ?? {}).length,
+      0
+    )
+  );
 
-  setStrategy(strategy: ApplyStrategy): void {
-    this.strategy.set(strategy);
-  }
+  readonly sectionOf = templateSection;
 
   isCategorySelected(cat: TemplateCategory): boolean {
     return this.selectedCategories().has(cat);

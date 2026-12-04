@@ -99,7 +99,6 @@ describe('UserTemplateService', () => {
 
       await service.syncFromBackend();
 
-      expect(service.loaded()).toBe(true);
       expect(service.userTemplates().length).toBe(1);
       expect(service.userTemplates()[0]).toEqual({
         id: 'tpl-1',
@@ -117,7 +116,6 @@ describe('UserTemplateService', () => {
 
       await service.syncFromBackend();
 
-      expect(service.loaded()).toBe(true);
       expect(service.userTemplates()).toEqual([]);
     });
   });

@@ -72,7 +72,7 @@ describe('ApplyTemplateModalComponent', () => {
     expect(component.strategy()).toBe('overwrite');
     expect(component.filteredKeysCount()).toBe(3);
 
-    component.setStrategy('fill-empty');
+    component.strategy.set('fill-empty');
     expect(component.strategy()).toBe('fill-empty');
 
     // In fill-empty strategy, dir_cache_time is already set in currentValues,

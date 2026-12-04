@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { RcConfigOption, TEMPLATE_CATEGORIES } from '@app/types';
 import {
   getConfigCategories,
+  toProfileType,
+  toTemplateCategory,
   isProviderReady,
   matchesProviderRule,
   resolveProviderField,
@@ -23,29 +25,36 @@ describe('configuration metadata', () => {
       expect(getConfigCategories(undefined)).toEqual(TEMPLATE_CATEGORIES);
     });
 
-    it('should return only remote category for remote context', () => {
-      expect(getConfigCategories('remote')).toEqual(['remote']);
+    it('should take no template for the remote itself; its options are the runtime remote', () => {
+      expect(getConfigCategories('remote')).toEqual([]);
+      expect(getConfigCategories('runtimeRemote')).toEqual(['remote']);
     });
 
     it('should return only shared category for shared profiles', () => {
       expect(getConfigCategories('vfs')).toEqual(['vfs']);
       expect(getConfigCategories('filter')).toEqual(['filter']);
       expect(getConfigCategories('backend')).toEqual(['backend']);
-      expect(getConfigCategories('runtimeRemote')).toEqual([]);
     });
 
     it('should return operation and linked profiles without vfs for non-vfs operations like sync and copy', () => {
-      expect(getConfigCategories('sync')).toEqual(['sync', 'filter', 'backend']);
-      expect(getConfigCategories('copy')).toEqual(['copy', 'filter', 'backend']);
-      expect(getConfigCategories('move')).toEqual(['move', 'filter', 'backend']);
-      expect(getConfigCategories('bisync')).toEqual(['bisync', 'filter', 'backend']);
-      expect(getConfigCategories('check')).toEqual(['check', 'filter', 'backend']);
+      expect(getConfigCategories('sync')).toEqual(['sync', 'filter', 'backend', 'remote']);
+      expect(getConfigCategories('copy')).toEqual(['copy', 'filter', 'backend', 'remote']);
+      expect(getConfigCategories('move')).toEqual(['move', 'filter', 'backend', 'remote']);
+      expect(getConfigCategories('bisync')).toEqual(['bisync', 'filter', 'backend', 'remote']);
+      expect(getConfigCategories('check')).toEqual(['check', 'filter', 'backend', 'remote']);
     });
 
-    it('should return operation with vfs, filter, and backend for operations supporting vfs (mount, serve)', () => {
-      expect(getConfigCategories('mount')).toEqual(['mount', 'vfs', 'filter', 'backend']);
-      expect(getConfigCategories('serve')).toEqual(['serve', 'vfs', 'filter', 'backend']);
+    it('should return operation with vfs, filter, backend and remote for operations supporting vfs (mount, serve)', () => {
+      expect(getConfigCategories('mount')).toEqual(['mount', 'vfs', 'filter', 'backend', 'remote']);
+      expect(getConfigCategories('serve')).toEqual(['serve', 'vfs', 'filter', 'backend', 'remote']);
     });
+  });
+
+  it('maps the remote section of a template to the runtime remote profile and back', () => {
+    expect(toProfileType('remote')).toBe('runtimeRemote');
+    expect(toProfileType('mount')).toBe('mount');
+    expect(toTemplateCategory('runtimeRemote')).toBe('remote');
+    expect(toTemplateCategory('vfs')).toBe('vfs');
   });
 
   it('selects an explicit provider or the metadata discriminator', () => {

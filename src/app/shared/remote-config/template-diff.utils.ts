@@ -1,4 +1,16 @@
-import { TemplateCategory, isTemplateCategory } from '@app/types';
+import {
+  PendingProfile,
+  REMOTE_CONFIG_KEYS,
+  FlagType,
+  TemplateCategory,
+  UserPresetTemplate,
+  isTemplateCategory,
+} from '@app/types';
+import {
+  getConfigCategories,
+  toTemplateCategory,
+} from 'src/app/services/remote/utils/config-metadata.utils';
+import { findUniqueName } from 'src/app/services/remote/utils/unique-name.util';
 import { deepEqual, formatValueDisplay } from 'src/app/shared/utils';
 
 export type DiffStatus = 'added' | 'modified' | 'unchanged';
@@ -24,6 +36,15 @@ export interface TemplateDiffResult {
   totalUnchanged: number;
   totalCount: number;
   hasChanges: boolean;
+}
+
+/** The sections of a template's values that hold any option. */
+export function nonEmptySections(
+  values: UserPresetTemplate['values']
+): UserPresetTemplate['values'] {
+  return Object.fromEntries(
+    Object.entries(values).filter(([, options]) => Object.keys(options ?? {}).length)
+  );
 }
 
 export function isValueEmpty(val: unknown): boolean {
@@ -113,13 +134,12 @@ export interface FilterTemplateOptions {
   strategy: ApplyStrategy;
   selectedCategories: readonly TemplateCategory[];
   currentValues?: Partial<Record<TemplateCategory, Record<string, unknown>>>;
-  selectedItemIds?: ReadonlySet<string>;
   applicableCategories?: readonly TemplateCategory[];
 }
 
 /**
- * Filters template values based on user-chosen categories, strategy (overwrite vs fill-empty),
- * individual item selections, and optional context-applicable categories.
+ * Filters template values based on user-chosen categories, strategy (overwrite vs fill-empty)
+ * and optional context-applicable categories.
  */
 export function filterTemplateValues(
   templateValues: Partial<Record<TemplateCategory, Record<string, unknown>>>,
@@ -139,11 +159,6 @@ export function filterTemplateValues(
     for (const [key, val] of Object.entries(kvObj)) {
       if (val === undefined) continue;
 
-      const itemId = `${cat}:${key}`;
-      if (options.selectedItemIds && !options.selectedItemIds.has(itemId)) {
-        continue;
-      }
-
       if (options.strategy === 'fill-empty') {
         const currentVal = currentCatObj?.[key];
         if (!isValueEmpty(currentVal)) {
@@ -161,4 +176,49 @@ export function filterTemplateValues(
   }
 
   return result;
+}
+
+/**
+ * A template as a new profile of one operation, for a remote's profile editor to open with: the
+ * operation's options in `rclone`, and each shared section the operation uses (VFS, filter,
+ * backend, and the template's remote options as the runtime remote of `remoteName`) as a profile
+ * of its own that the new profile points to. A name that is taken gets a number; `existing` is
+ * what the remote's settings hold now.
+ */
+export function buildTemplateProfile(
+  template: Pick<UserPresetTemplate, 'name' | 'values'>,
+  operation: FlagType,
+  existing: Readonly<Record<string, unknown>>,
+  remoteName: string
+): PendingProfile | null {
+  const configKey = (REMOTE_CONFIG_KEYS as Readonly<Record<string, string | undefined>>)[operation];
+  if (!configKey) return null;
+  const takenIn = (key: string): string[] => {
+    const map = existing[key];
+    return map && typeof map === 'object' ? Object.keys(map) : [];
+  };
+
+  const name = findUniqueName(template.name, takenIn(configKey));
+  const app: Record<string, unknown> = {};
+  const settings: Record<string, Record<string, unknown>> = {};
+  for (const shared of ['vfs', 'filter', 'backend', 'runtimeRemote'] as const) {
+    const category = toTemplateCategory(shared);
+    const options = template.values[category];
+    if (
+      !options ||
+      !Object.keys(options).length ||
+      !getConfigCategories(operation).includes(category)
+    )
+      continue;
+    const sharedName = findUniqueName(template.name, takenIn(REMOTE_CONFIG_KEYS[shared]));
+    app[`${shared}Profile`] = sharedName;
+    const copy = structuredClone(options);
+    settings[REMOTE_CONFIG_KEYS[shared]] = {
+      [sharedName]: shared === 'runtimeRemote' ? { [remoteName]: copy } : copy,
+    };
+  }
+  settings[configKey] = {
+    [name]: { app, rclone: structuredClone(template.values[operation] ?? {}) },
+  };
+  return { type: operation, name, settings };
 }

@@ -1,3 +1,4 @@
+import { optionKey } from './utils/remote-config.utils';
 import { Injectable } from '@angular/core';
 import { RcConfigOption, SENSITIVE_KEYS } from '@app/types';
 import { isIntType, isFloatType } from 'src/app/shared/utils';
@@ -181,6 +182,12 @@ export class RcloneValueMapperService {
       case 'Bits':
       case 'DumpFlags':
         return Array.isArray(value) ? value.join(',') : value;
+      case 'stringArray':
+      case '[]string':
+      case 'List':
+        // One flag is one entry; a comma belongs to the pattern (`*.{jpg,png}`).
+        if (typeof value !== 'string') return value;
+        return value ? [value] : [];
       case 'CommaSepList':
         if (Array.isArray(value)) return value;
         if (value == null) return [];
@@ -200,12 +207,12 @@ export class RcloneValueMapperService {
   }
 
   cleanData(formData: Record<string, unknown>, fields: RcConfigOption[]): Record<string, unknown> {
-    const map = new Map(fields.map(f => [f.Name || f.FieldName, f]));
+    const map = new Map(fields.map(f => [optionKey(f), f]));
     return Object.entries(formData).reduce(
       (acc, [k, v]) => {
         const f = map.get(k);
         if (f) {
-          if (!this.isDefaultValue(v, f)) acc[f.Name || f.FieldName] = v;
+          if (!this.isDefaultValue(v, f)) acc[optionKey(f)] = v;
         } else if (v !== undefined && v !== null && v !== '') acc[k] = v;
         return acc;
       },
@@ -226,7 +233,7 @@ export class RcloneValueMapperService {
         );
       })
       .map(field => ({
-        key: field.Name || field.FieldName || '',
+        key: optionKey(field),
         name: field.FieldName || field.Name || '',
         help: field.Help || '',
       }));

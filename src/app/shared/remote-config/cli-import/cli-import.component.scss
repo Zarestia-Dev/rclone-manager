@@ -28,13 +28,9 @@
   }
 
   .info-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--space-xs);
-
-    @media (min-width: 600px) {
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    }
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
   }
 
   .info-item {
@@ -52,12 +48,38 @@
 
     .value {
       font-size: var(--font-size-sm);
-      word-break: break-word;
       overflow-wrap: anywhere;
+    }
 
-      &.highlight {
-        font-weight: 600;
-        color: var(--accent-color);
+    // An item that is not a plain value sits left, as wide as its content.
+    [appPill] {
+      align-self: flex-start;
+    }
+
+    .connection {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+
+    .connection-params {
+      display: grid;
+      grid-template-columns: 22ch minmax(0, 1fr);
+      gap: var(--space-xxs) var(--space-sm);
+      margin: 0;
+      font-size: var(--font-size-xs);
+
+      dt {
+        color: var(--dim-color);
+        font-family: var(--font-mono);
+        overflow-wrap: anywhere;
+      }
+
+      dd {
+        margin: 0;
+        font-family: var(--font-mono);
+        overflow-wrap: anywhere;
       }
     }
   }
@@ -169,17 +191,6 @@
 
     &.unmapped-item {
       color: var(--warn-color);
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: var(--space-xxs);
-
-      .flag-guidance-text {
-        font-size: var(--font-size-xs);
-        color: var(--dim-color);
-        font-weight: normal;
-        margin-left: 2px;
-      }
     }
 
     &.select-row {

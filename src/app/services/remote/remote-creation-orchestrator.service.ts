@@ -113,7 +113,6 @@ export class RemoteCreationOrchestrator {
   ): Promise<boolean> {
     if (this.authStateService.isAuthInProgress()) return false;
     const { name, type, parameters } = splitRemoteData(remoteData);
-    if (this.authStateService.isAuthInProgress()) return false;
     const opt = this.remoteManagementService.buildOpt(commandOptions);
     return this.runFlow({ remoteData, parameters, opt, finalConfig }, false, () =>
       this.remoteManagementService.createRemote(name, type, parameters, opt, this.backendName)
@@ -140,21 +139,29 @@ export class RemoteCreationOrchestrator {
     );
   }
 
+  /** Answers the open question. False while another answer is processed or the flow goes on. */
   async submitInteractiveAnswer(answer: string | number | boolean | null): Promise<boolean> {
     try {
       const state = this.interactiveFlowState();
       const pending = this.pendingConfig;
-      if (!state.isActive || !state.question || !pending) return false;
+      if (state.isProcessing || !state.isActive || !state.question || !pending) return false;
+      this.interactiveFlowState.update(current => ({ ...current, answer, isProcessing: true }));
       // A completed backend flow can retry saving settings without submitting the last answer again.
-      if (state.question.State === '') return await this.complete(pending);
-
-      const result =
-        state.question.Option?.Type === 'bool'
-          ? convertBoolAnswerToString(answer)
-          : String(answer ?? '');
-      const response = await this.answerQuestion(pending, state.question.State, result);
-      if (this.pendingConfig !== pending) return false;
-      return await this.advance(response, pending);
+      let completed: boolean;
+      if (state.question.State === '') {
+        completed = await this.complete(pending);
+      } else {
+        const result =
+          state.question.Option?.Type === 'bool'
+            ? convertBoolAnswerToString(answer)
+            : String(answer ?? '');
+        const response = await this.answerQuestion(pending, state.question.State, result);
+        if (this.pendingConfig !== pending) return false;
+        completed = await this.advance(response, pending);
+      }
+      // A save that failed without throwing leaves the question open to answer again.
+      if (!completed) this.interactiveFlowState.update(s => ({ ...s, isProcessing: false }));
+      return completed;
     } catch (error) {
       console.error('Error processing interactive response:', error);
       this.interactiveFlowState.update(s => ({ ...s, isProcessing: false }));

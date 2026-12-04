@@ -824,6 +824,42 @@ describe('RemoteConfigStateService', () => {
     });
   });
 
+  describe('a template remote section is the runtime remote', () => {
+    beforeEach(() => {
+      service.initProfiles({ remoteType: 'drive' });
+      service.remoteForm.patchValue({ name: 'gdrive' });
+    });
+
+    it('patches the runtime remote profile of the remote, keeping what it has', () => {
+      service.updateProfileConfig('runtimeRemote', 'Default', {
+        gdrive: { chunk_size: '8M' },
+        other: { region: 'eu' },
+      });
+      service.applyTemplate({ remote: { upload_cutoff: '1G' } }, 'runtimeRemote');
+      expect(service.profiles().runtimeRemote['Default']).toEqual({
+        gdrive: { chunk_size: '8M', upload_cutoff: '1G' },
+        other: { region: 'eu' },
+      });
+      expect(service.getProfileTemplateValues('runtimeRemote')).toEqual({
+        chunk_size: '8M',
+        upload_cutoff: '1G',
+      });
+    });
+
+    it('is applied from the steps of the operations that link a runtime remote', () => {
+      service.applyTemplate({ remote: { chunk_size: '64M' } }, 'mount');
+      expect(service.profiles().runtimeRemote['Default']).toEqual({
+        gdrive: { chunk_size: '64M' },
+      });
+    });
+
+    it('is not applied to the remote itself', () => {
+      service.applyTemplate({ remote: { chunk_size: '64M' } }, 'remote');
+      expect(service.profiles().runtimeRemote['Default']).toBeUndefined();
+      expect(service.remoteForm.get('chunk_size')).toBeNull();
+    });
+  });
+
   describe('init error handling on clone failure', () => {
     it('should throw and leave the notification to the modal that opened the state', async () => {
       const notificationService = TestBed.inject(NotificationService);

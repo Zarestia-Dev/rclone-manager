@@ -104,13 +104,15 @@ export interface RestorePreviewOptions {
 }
 
 export interface TemplateManagerResult {
-  action?: string;
+  /** The template picked to be applied to the editor behind the manager. */
   template?: UserPresetTemplate;
 }
 
 export interface TemplateManagerModalOptions {
-  mode: 'save' | 'manage';
+  mode: 'manage' | 'new';
   currentValues?: Partial<Record<TemplateCategory, Record<string, unknown>>>;
+  applicableCategories?: readonly TemplateCategory[];
+  contextName?: string;
 }
 
 export interface ApplyTemplateModalOptions {
@@ -131,6 +133,8 @@ export interface QuickRunEditorModalOptions {
   initialOpType?: PrimaryActionType;
   initialRemoteName?: string;
   workflowNode?: WorkflowNode;
+  /** A template whose options fill the new Quick Run. */
+  template?: UserPresetTemplate;
 }
 
 const sanitizeLabel = (str: string): string => str.replace(/[^a-zA-Z0-9_-]/g, '-');
@@ -875,11 +879,13 @@ export class ModalService extends TauriBaseService {
     options: TemplateManagerModalOptions
   ): DialogRefLike<TResult> {
     return this.openModal('template-manager', {
-      ...STANDARD_MODAL_SIZE,
+      ...CONFIG_MODAL_SIZE,
       disableClose: true,
       data: {
         mode: options.mode,
         currentValues: options.currentValues,
+        applicableCategories: options.applicableCategories,
+        contextName: options.contextName,
       },
     });
   }

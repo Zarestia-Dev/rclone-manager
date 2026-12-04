@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { computeTemplateDiff, filterTemplateValues, isValueEmpty } from './template-diff.utils';
+import {
+  buildTemplateProfile,
+  nonEmptySections,
+  computeTemplateDiff,
+  filterTemplateValues,
+  isValueEmpty,
+} from './template-diff.utils';
 import { TemplateCategory } from '@app/types';
 
 describe('template-diff.utils', () => {
@@ -145,18 +151,6 @@ describe('template-diff.utils', () => {
       expect(res.mount?.['read_only']).toBe(true); // Was empty, so filled
     });
 
-    it('should respect selectedItemIds filter if provided', () => {
-      const res = filterTemplateValues(templateValues, {
-        strategy: 'overwrite',
-        selectedCategories: ['vfs'],
-        currentValues,
-        selectedItemIds: new Set(['vfs:vfs_cache_mode']),
-      });
-
-      expect(res.vfs?.['dir_cache_time']).toBeUndefined();
-      expect(res.vfs?.['vfs_cache_mode']).toBe('full');
-    });
-
     it('should filter out categories that are not in applicableCategories', () => {
       const res = filterTemplateValues(templateValues, {
         strategy: 'overwrite',
@@ -186,6 +180,84 @@ describe('template-diff.utils', () => {
       expect(res.byCategory.mount).toBeUndefined();
       expect(res.byCategory.sync?.length).toBe(1);
       expect(res.totalCount).toBe(1);
+    });
+  });
+
+  describe('nonEmptySections', () => {
+    it('keeps only the sections that hold options', () => {
+      expect(nonEmptySections({ vfs: { a: 1 }, filter: {}, backend: undefined })).toEqual({
+        vfs: { a: 1 },
+      });
+      expect(nonEmptySections({})).toEqual({});
+    });
+  });
+
+  describe('buildTemplateProfile', () => {
+    const template = {
+      name: 'Media',
+      values: {
+        mount: { allow_other: true },
+        vfs: { vfs_cache_mode: 'full' },
+        filter: { max_age: '30d' },
+        backend: { transfers: 8 },
+        remote: { chunk_size: '64M' },
+      },
+    };
+
+    it('makes the operation profile and a profile for each shared section it uses', () => {
+      expect(buildTemplateProfile(template, 'mount', {}, 'gdrive')).toEqual({
+        type: 'mount',
+        name: 'Media',
+        settings: {
+          vfsConfigs: { Media: { vfs_cache_mode: 'full' } },
+          filterConfigs: { Media: { max_age: '30d' } },
+          backendConfigs: { Media: { transfers: 8 } },
+          runtimeRemoteConfigs: { Media: { gdrive: { chunk_size: '64M' } } },
+          mountConfigs: {
+            Media: {
+              app: {
+                vfsProfile: 'Media',
+                filterProfile: 'Media',
+                backendProfile: 'Media',
+                runtimeRemoteProfile: 'Media',
+              },
+              rclone: { allow_other: true },
+            },
+          },
+        },
+      });
+    });
+
+    it('leaves out the sections the operation does not have', () => {
+      const profile = buildTemplateProfile(
+        { ...template, values: { ...template.values, sync: { a: 1 } } },
+        'sync',
+        {},
+        'gdrive'
+      );
+      expect(Object.keys(profile?.settings ?? {}).sort()).toEqual([
+        'backendConfigs',
+        'filterConfigs',
+        'runtimeRemoteConfigs',
+        'syncConfigs',
+      ]);
+    });
+
+    it('numbers a name that the remote already has', () => {
+      const profile = buildTemplateProfile(
+        template,
+        'mount',
+        { mountConfigs: { Media: {} }, vfsConfigs: { Media: {}, 'Media-1': {} } },
+        'gdrive'
+      );
+      expect(profile?.name).toBe('Media-1');
+      expect(profile?.settings['vfsConfigs']).toEqual({ 'Media-2': { vfs_cache_mode: 'full' } });
+    });
+
+    it('does not share the template values', () => {
+      const profile = buildTemplateProfile(template, 'mount', {}, 'gdrive');
+      (profile?.settings['vfsConfigs']['Media'] as Record<string, unknown>)['x'] = 1;
+      expect(template.values.vfs).toEqual({ vfs_cache_mode: 'full' });
     });
   });
 });

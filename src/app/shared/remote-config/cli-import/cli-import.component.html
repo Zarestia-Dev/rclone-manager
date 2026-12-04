@@ -45,49 +45,43 @@
       </section>
 
       @if (importResult(); as result) {
-        @let verb = result.verb ?? '';
-
         <section class="preview-section">
           <div class="detected-info">
             <h4>{{ 'wizards.cliImport.detectedTitle' | translate }}</h4>
             <div class="info-grid">
               <div class="info-item">
-                <span class="label">{{ 'wizards.cliImport.operation' | translate }}:</span>
-                <span class="value" [class.highlight]="verb">
-                  {{ verb || ('wizards.cliImport.patch' | translate) }}
-                </span>
+                <span class="label">{{ 'wizards.cliImport.operation' | translate }}</span>
+                @if (result.verb; as verb) {
+                  <span appPill size="sm" [tone]="operationTone[verb]">{{ verb }}</span>
+                } @else {
+                  <span class="value">{{ 'wizards.cliImport.patch' | translate }}</span>
+                }
               </div>
 
               @if (result.serveSubtype) {
                 <div class="info-item">
-                  <span class="label">{{ 'wizards.cliImport.serveType' | translate }}:</span>
+                  <span class="label">{{ 'wizards.cliImport.serveType' | translate }}</span>
                   <code class="value">{{ result.serveSubtype }}</code>
                 </div>
               }
 
-              @if (result.sourcePath) {
+              @for (path of paths(); track path.role) {
                 <div class="info-item">
-                  <span class="label">
-                    {{
-                      verb === 'mount' || verb === 'serve'
-                        ? ('wizards.cliImport.remote' | translate)
-                        : ('wizards.cliImport.source' | translate)
-                    }}
-                  </span>
-                  <code class="value">{{ result.sourcePath }}</code>
-                </div>
-              }
-
-              @if (result.destPath && verb !== 'serve') {
-                <div class="info-item">
-                  <span class="label">
-                    {{
-                      verb === 'mount'
-                        ? ('wizards.cliImport.mountPoint' | translate)
-                        : ('wizards.cliImport.destination' | translate)
-                    }}
-                  </span>
-                  <code class="value">{{ result.destPath }}</code>
+                  <span class="label">{{ path.label | translate }}</span>
+                  @if (path.connection; as connection) {
+                    <span class="connection">
+                      <span appPill size="xs" tone="accent">{{ connection.remote }}</span>
+                      <code class="value">{{ connection.path }}</code>
+                    </span>
+                    <dl class="connection-params">
+                      @for (param of connection.params; track $index) {
+                        <dt>{{ param.key }}</dt>
+                        <dd>{{ param.value }}</dd>
+                      }
+                    </dl>
+                  } @else {
+                    <code class="value">{{ path.value }}</code>
+                  }
                 </div>
               }
             </div>
@@ -99,9 +93,10 @@
                 <div class="preview-group-header">
                   <h5 class="success-header">
                     <mat-icon svgIcon="check-circle"></mat-icon>
-                    {{ 'wizards.cliImport.mappedFlags' | translate }} ({{ selectedFlags().size }}/{{
-                      flags.length
-                    }})
+                    {{ 'wizards.cliImport.mappedFlags' | translate }}
+                    <span appPill size="xs" tone="primary">
+                      {{ selectedFlags().size }}/{{ flags.length }}
+                    </span>
                   </h5>
                   <div class="selection-actions">
                     <button
@@ -146,7 +141,7 @@
             }
           }
 
-          @if (macroFlags(); as macros) {
+          @if (macros(); as macros) {
             @if (macros.length > 0) {
               <div class="preview-group">
                 <h5 class="info-header">
@@ -155,9 +150,11 @@
                 </h5>
                 <p class="macro-desc">{{ 'wizards.cliImport.macroDesc' | translate }}</p>
                 <div class="flag-list">
-                  @for (macro of macros; track macro.source) {
+                  @for (macro of macros; track macro.label) {
                     <div class="flag-row">
-                      <code class="flag-key">{{ macro.source | translate }}</code>
+                      <code class="flag-key">
+                        {{ macro.translate ? (macro.label | translate) : macro.label }}
+                      </code>
                       <span class="arrow">:</span>
                       <code class="flag-val">{{ macro.value }}</code>
                     </div>
@@ -172,15 +169,13 @@
               <div class="preview-group">
                 <h5 class="error-header">
                   <mat-icon svgIcon="question"></mat-icon>
-                  {{ 'wizards.cliImport.unrecognizedFlags' | translate }} ({{ unknowns.length }})
+                  {{ 'wizards.cliImport.unrecognizedFlags' | translate }}
+                  <span appPill size="xs" tone="warn">{{ unknowns.length }}</span>
                 </h5>
                 <div class="flag-list">
                   @for (item of unknowns; track item.flag.raw) {
                     <div class="flag-row unmapped-item">
                       <code>{{ item.flag.raw }}</code>
-                      @if (item.guidance) {
-                        <span class="flag-guidance-text">{{ item.guidance }}</span>
-                      }
                     </div>
                   }
                 </div>
@@ -189,37 +184,16 @@
           }
 
           <div class="profile-apply-section no-subscript">
-            <h4>
-              {{
-                (isQuickRun() ? 'wizards.cliImport.applyToTask' : 'wizards.cliImport.applyConfig')
-                  | translate
-              }}
-            </h4>
+            <h4>{{ applyTarget() ?? 'wizards.cliImport.applyConfig' | translate }}</h4>
 
-            @if (result.sourcePath || result.destPath) {
-              @if (result.sourcePath) {
-                <mat-checkbox
-                  [ngModel]="importSourcePath()"
-                  (ngModelChange)="importSourcePath.set($event)"
-                  [ngModelOptions]="{ standalone: true }"
-                >
-                  {{ 'wizards.cliImport.importSourcePath' | translate }}
-                </mat-checkbox>
-              }
-              @if (result.destPath && verb !== 'serve') {
-                <mat-checkbox
-                  [ngModel]="importDestPath()"
-                  (ngModelChange)="importDestPath.set($event)"
-                  [ngModelOptions]="{ standalone: true }"
-                >
-                  {{
-                    (verb === 'mount'
-                      ? 'wizards.cliImport.importMountPoint'
-                      : 'wizards.cliImport.importDestPath'
-                    ) | translate
-                  }}
-                </mat-checkbox>
-              }
+            @for (path of importablePaths(); track path.role) {
+              <mat-checkbox
+                [ngModel]="imports()[path.role]"
+                (ngModelChange)="setImport(path.role, $event)"
+                [ngModelOptions]="{ standalone: true }"
+              >
+                {{ path.importLabel | translate }}
+              </mat-checkbox>
             }
 
             @if (!result.verb && !isQuickRun()) {
@@ -259,7 +233,6 @@
                     [ngModel]="newProfileName()"
                     (ngModelChange)="newProfileName.set($event)"
                     [ngModelOptions]="{ standalone: true }"
-                    placeholder="e.g. daily-backup"
                   />
                 </mat-form-field>
               }
@@ -288,12 +261,10 @@
             >
               <mat-icon svgIcon="check-circle"></mat-icon>
               {{
-                (isQuickRun()
-                  ? 'wizards.cliImport.applyToTask'
-                  : profileMode() === 'patch'
+                applyTarget() ??
+                  (profileMode() === 'patch'
                     ? 'wizards.cliImport.applyPatch'
-                    : 'wizards.cliImport.applyToProfile'
-                ) | translate
+                    : 'wizards.cliImport.applyToProfile') | translate
               }}
             </button>
           </div>

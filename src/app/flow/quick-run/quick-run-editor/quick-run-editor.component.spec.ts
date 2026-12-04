@@ -382,6 +382,21 @@ describe('QuickRunEditorComponent', () => {
     expect(serveOpts?.contains('user')).toBe(true);
     expect(serveOpts?.contains('pass')).toBe(true);
   });
+  it('starts a Quick Run made from a template with its name and description', async () => {
+    dialogData.initialOpType = 'sync';
+    dialogData.template = {
+      id: 'tpl-1',
+      name: 'Safe nightly sync',
+      description: 'Follows renames',
+      values: {},
+    };
+    const opened = TestBed.createComponent(QuickRunEditorComponent);
+    opened.detectChanges();
+    await opened.whenStable();
+    expect(opened.componentInstance.form.get('name')?.value).toBe('Safe nightly sync');
+    expect(opened.componentInstance.form.get('description')?.value).toBe('Follows renames');
+  });
+
   it.each(['mount', 'archivecreate', 'cryptcheck'] as const)(
     'initializes the requested %s operation before loading fields',
     async operation => {
@@ -638,6 +653,42 @@ describe('QuickRunEditorComponent', () => {
   it('labels an operation by its type label, then its action label, then its key', () => {
     expect(component.getOperationLabel('sync')).toBe('dashboard.appDetail.sync');
     expect(component.getOperationLabel('not-an-operation')).toBe('not-an-operation');
+  });
+
+  describe('a template remote section is the runtime remote', () => {
+    const region = {
+      Name: 'region',
+      FieldName: 'region',
+      Type: 'string',
+      Help: '',
+      Default: '',
+      DefaultStr: '',
+    };
+
+    beforeEach(() => {
+      vi.mocked(TestBed.inject(RemoteManagementService).getRemoteConfigFields).mockResolvedValue([
+        region,
+      ]);
+    });
+
+    it('fills the runtime remote form of the chosen remote and offers it back', async () => {
+      component.form.patchValue({ name: 'Remote', remoteName: 'test-remote' });
+      await fixture.whenStable();
+      await component.onApplyTemplate({
+        sourceName: 'Eu',
+        values: { remote: { region: 'eu', other_provider_option: 1 } },
+      });
+      expect(component.runtimeRemoteForm().get('region')?.value).toBe('eu');
+      expect(component.runtimeRemoteForm().contains('other_provider_option')).toBe(false);
+      expect(component.currentValues().remote).toEqual({ region: 'eu' });
+    });
+
+    it('waits for a remote to be chosen', async () => {
+      await component.onApplyTemplate({ sourceName: 'Eu', values: { remote: { region: 'eu' } } });
+      component.form.patchValue({ name: 'Remote', remoteName: 'test-remote' });
+      await fixture.whenStable();
+      expect(component.runtimeRemoteForm().get('region')?.value).toBe('eu');
+    });
   });
 
   it('offers the current option values of every applicable section for templates', () => {

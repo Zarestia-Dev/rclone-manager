@@ -9,7 +9,7 @@ import { RemoteManagementService } from './remote-management.service';
 import { RcloneValueMapperService } from './rclone-value-mapper.service';
 import { RcConfigOption, SharedProfileType } from '@app/types';
 import type { ParsedCLI } from 'src/app/shared/utils/cli-parser.util';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The spec exercises flag classification and lookup-table construction. None of them touch the network, so we stub out the two
 // dependencies that would otherwise pull in HttpClient + TranslateService +
@@ -500,6 +500,96 @@ describe('CliFlagMapperService', () => {
       expect(result.classified[1].status).toBe('mapped');
       expect(result.classified[1].flagType).toBe('sync');
       expect(result.classified[1].fieldName).toBe('backup_dir');
+    });
+
+    describe('repeated flags and enums', () => {
+      const field = (
+        Name: string,
+        Type: string,
+        extra: Partial<RcConfigOption> = {}
+      ): RcConfigOption => ({ Name, FieldName: Name, Type, Help: '', DefaultStr: '', ...extra });
+
+      it('collects a repeated list flag into one row with every value', () => {
+        const table = service.buildLookupTable(
+          fields({ filter: [field('exclude', 'stringArray')] })
+        );
+        const parsed = cliParser.parseCLI(
+          "rclone sync a: b: --exclude '*.tmp' --exclude '*.{jpg,png}' --exclude .DS_Store",
+          new Set()
+        );
+        const { classified } = service.classify(parsed, table);
+        expect(classified).toHaveLength(1);
+        expect(classified[0]).toMatchObject({
+          status: 'mapped',
+          fieldName: 'exclude',
+          coercedValue: ['*.tmp', '*.{jpg,png}', '.DS_Store'],
+        });
+        expect(classified[0].flag.raw).toBe(
+          '--exclude *.tmp --exclude *.{jpg,png} --exclude .DS_Store'
+        );
+      });
+
+      it('keeps the last value of a repeated option that is not a list', () => {
+        const table = service.buildLookupTable(fields({ sync: [field('transfers', 'int')] }));
+        const parsed = cliParser.parseCLI(
+          'rclone sync a: b: --transfers 4 --transfers 16',
+          new Set()
+        );
+        const { classified } = service.classify(parsed, table);
+        expect(classified).toHaveLength(1);
+        expect(classified[0].coercedValue).toBe(16);
+      });
+
+      it('keeps a comma in a single list flag as part of the value', () => {
+        const table = service.buildLookupTable(
+          fields({ filter: [field('include', 'stringArray')] })
+        );
+        const parsed = cliParser.parseCLI("rclone sync a: b: --include '*.{a,b}'", new Set());
+        expect(service.classify(parsed, table).classified[0].coercedValue).toEqual(['*.{a,b}']);
+      });
+
+      it.each([
+        ['soft', 'SOFT'],
+        ['Cautious', 'CAUTIOUS'],
+        ['HARD', 'HARD'],
+        ['other', 'other'],
+      ])('writes the enum value %s as %s', (typed, expected) => {
+        const examples = ['HARD', 'SOFT', 'CAUTIOUS'].map(Value => ({ Value, Help: '' }));
+        const table = service.buildLookupTable(
+          fields({ sync: [field('cutoff_mode', 'HARD|SOFT|CAUTIOUS', { Examples: examples })] })
+        );
+        const parsed = cliParser.parseCLI(`rclone sync a: b: --cutoff-mode ${typed}`, new Set());
+        expect(service.classify(parsed, table).classified[0].coercedValue).toBe(expected);
+      });
+
+      it('keeps a value as typed when the examples are only suggestions', () => {
+        const examples = [{ Value: 'Standard', Help: '' }];
+        const table = service.buildLookupTable(
+          fields({
+            sync: [field('storage_class', 'string', { Examples: examples, Exclusive: false })],
+          })
+        );
+        const parsed = cliParser.parseCLI('rclone sync a: b: --storage-class standard', new Set());
+        expect(service.classify(parsed, table).classified[0].coercedValue).toBe('standard');
+      });
+    });
+
+    it('does not let a boolean backend flag swallow the path after it', async () => {
+      const table = service.buildLookupTable(
+        fields({
+          runtimeRemote: [
+            { Name: 'skip_gdocs', FieldName: 'SkipGdocs', Type: 'bool', Help: '', DefaultStr: '' },
+          ],
+        }),
+        'drive'
+      );
+      vi.spyOn(service, 'getGlobalLookupTable').mockResolvedValue(table);
+      const result = await service.importCliCommand(
+        'rclone copy --drive-skip-gdocs drive:src /dst',
+        'drive'
+      );
+      expect(result).toMatchObject({ verb: 'copy', sourcePath: 'drive:src', destPath: '/dst' });
+      expect(result.classified[0]).toMatchObject({ status: 'mapped', coercedValue: true });
     });
   });
 });

@@ -1,3 +1,4 @@
+import { optionKey } from './utils/remote-config.utils';
 import { Injectable, inject } from '@angular/core';
 import { RcConfigOption, SharedProfileType } from '@app/types';
 import { FlagConfigService } from './flag-config.service';
@@ -14,8 +15,9 @@ export interface ClassifiedFlag {
   status: FlagStatus;
   flagType?: SharedProfileType;
   fieldName?: string;
+  /** The option's rclone type, which decides how a repeated flag combines. */
+  fieldType?: string;
   coercedValue?: unknown;
-  guidance?: string;
 }
 
 export interface ImportResult {
@@ -27,10 +29,40 @@ export interface ImportResult {
   classified: ClassifiedFlag[];
 }
 
+export type ImportMode = 'new' | 'override' | 'patch';
+
+/** What the CLI import hands to the editor it was opened from. */
+export interface ImportApplyEvent {
+  result: ImportResult;
+  profileName: string;
+  mode: ImportMode;
+  importSourcePath: boolean;
+  importDestPath: boolean;
+}
+
 export interface LookupEntry {
   option: RcConfigOption;
   flagType: SharedProfileType;
   supportedFlagTypes: Set<SharedProfileType>;
+}
+
+/** Flags that rclone collects into a list when they are given more than once. */
+const REPEATABLE_TYPES: ReadonlySet<string> = new Set(['stringArray', '[]string', 'List']);
+
+/** A flag given twice: a list collects both values, any other option keeps the last, as rclone does. */
+function combineRepeated(first: ClassifiedFlag, next: ClassifiedFlag): ClassifiedFlag {
+  if (
+    !REPEATABLE_TYPES.has(first.fieldType ?? '') ||
+    !Array.isArray(first.coercedValue) ||
+    !Array.isArray(next.coercedValue)
+  ) {
+    return next;
+  }
+  return {
+    ...first,
+    flag: { ...first.flag, raw: `${first.flag.raw} ${next.flag.raw}` },
+    coercedValue: [...first.coercedValue, ...next.coercedValue],
+  };
 }
 
 @Injectable({ providedIn: 'root' })
@@ -38,9 +70,6 @@ export class CliFlagMapperService {
   private flagConfigService = inject(FlagConfigService);
   private remoteManagementService = inject(RemoteManagementService);
   private valueMapper = inject(RcloneValueMapperService);
-
-  private booleanFlagsCache: Set<string> | null = null;
-  private readonly lookupTablesCache = new Map<string, Record<string, LookupEntry>>();
 
   buildLookupTable(
     flagFields: Record<SharedProfileType, RcConfigOption[]>,
@@ -94,59 +123,69 @@ export class CliFlagMapperService {
     preferredType?: string
   ): ImportResult {
     const targetPref = (preferredType || parsed.verb) as SharedProfileType | undefined;
+    const classified: ClassifiedFlag[] = [];
+    // A flag given twice is one option: its row is found by the option it sets.
+    const rowOfOption = new Map<string, number>();
 
-    const classified: ClassifiedFlag[] = parsed.flags.map(flag => {
-      let keyLower = flag.key.toLowerCase();
-
-      // Check short flag aliases (e.g. -P -> progress, -v -> verbose)
-      if (SHORT_FLAG_ALIASES[flag.key] || SHORT_FLAG_ALIASES[keyLower]) {
-        keyLower = SHORT_FLAG_ALIASES[flag.key] || SHORT_FLAG_ALIASES[keyLower];
+    for (const flag of parsed.flags) {
+      const entry = this.classifyFlag(flag, lookupTable, targetPref);
+      const optionId = entry.status === 'mapped' ? `${entry.flagType}/${entry.fieldName}` : '';
+      const row = rowOfOption.get(optionId);
+      if (row !== undefined) {
+        classified[row] = combineRepeated(classified[row], entry);
+        continue;
       }
-
-      // 1. Direct match
-      let match = lookupTable[keyLower] || lookupTable[keyLower.replace(/[-_]/g, '')];
-
-      // 2. Negated boolean flag match (e.g. --no-traverse -> traverse = false)
-      let isNegated = false;
-      if (!match && keyLower.startsWith('no-')) {
-        const unnegatedKey = keyLower.substring(3);
-        const candidate =
-          lookupTable[unnegatedKey] || lookupTable[unnegatedKey.replace(/[-_]/g, '')];
-        if (
-          candidate &&
-          (candidate.option.Type === 'bool' || candidate.option.Type === 'Tristate')
-        ) {
-          match = candidate;
-          isNegated = true;
-        }
-      }
-
-      if (match) {
-        const coercedValue = isNegated
-          ? false
-          : this.valueMapper.humanToMachine(flag.value, match.option.Type);
-        const resolvedFlagType =
-          targetPref && match.supportedFlagTypes.has(targetPref) ? targetPref : match.flagType;
-
-        return {
-          flag,
-          status: 'mapped',
-          flagType: resolvedFlagType,
-          fieldName: match.option.Name || match.option.FieldName,
-          coercedValue,
-        };
-      }
-      return { flag, status: 'unknown' };
-    });
+      if (optionId) rowOfOption.set(optionId, classified.length);
+      classified.push(entry);
+    }
 
     return { ...parsed, classified };
   }
 
-  async getGlobalLookupTable(remoteType?: string): Promise<Record<string, LookupEntry>> {
-    const cacheKey = remoteType || '__none__';
-    const cached = this.lookupTablesCache.get(cacheKey);
-    if (cached) return cached;
+  private classifyFlag(
+    flag: cliParser.ParsedCLIFlag,
+    lookupTable: Record<string, LookupEntry>,
+    targetPref: SharedProfileType | undefined
+  ): ClassifiedFlag {
+    // Short flag aliases (e.g. -P -> progress, -v -> verbose)
+    const keyLower = SHORT_FLAG_ALIASES[flag.key] ?? flag.key.toLowerCase();
+    const find = (key: string): LookupEntry | undefined =>
+      lookupTable[key] ?? lookupTable[key.replace(/[-_]/g, '')];
 
+    let match = find(keyLower);
+    let isNegated = false;
+    // A negated boolean flag (--no-traverse -> traverse = false)
+    if (!match && keyLower.startsWith('no-')) {
+      const candidate = find(keyLower.substring(3));
+      if (candidate && (candidate.option.Type === 'bool' || candidate.option.Type === 'Tristate')) {
+        match = candidate;
+        isNegated = true;
+      }
+    }
+    if (!match) return { flag, status: 'unknown' };
+
+    return {
+      flag,
+      status: 'mapped',
+      flagType:
+        targetPref && match.supportedFlagTypes.has(targetPref) ? targetPref : match.flagType,
+      fieldName: optionKey(match.option),
+      fieldType: match.option.Type,
+      coercedValue: isNegated ? false : this.coerce(flag.value, match.option),
+    };
+  }
+
+  /** rclone reads an enum in any case (`--log-level info`), but the form lists the exact spelling. */
+  private coerce(value: string | boolean, option: RcConfigOption): unknown {
+    const coerced = this.valueMapper.humanToMachine(value, option.Type);
+    if (typeof coerced !== 'string' || option.Exclusive === false) return coerced;
+    const lower = coerced.toLowerCase();
+    return (
+      option.Examples?.find(example => example.Value.toLowerCase() === lower)?.Value ?? coerced
+    );
+  }
+
+  async getGlobalLookupTable(remoteType?: string): Promise<Record<string, LookupEntry>> {
     const flagFields = await this.flagConfigService.loadAllFlagFields();
     let runtimeRemoteFields: RcConfigOption[] = [];
 
@@ -158,30 +197,7 @@ export class CliFlagMapperService {
       }
     }
 
-    const table = this.buildLookupTable(
-      { ...flagFields, runtimeRemote: runtimeRemoteFields },
-      remoteType
-    );
-    this.lookupTablesCache.set(cacheKey, table);
-    return table;
-  }
-
-  async getBooleanFlags(): Promise<Set<string>> {
-    if (this.booleanFlagsCache) return this.booleanFlagsCache;
-    const flagFields = await this.flagConfigService.loadAllFlagFields();
-    const bools = new Set<string>();
-
-    for (const fields of Object.values(flagFields)) {
-      for (const f of fields) {
-        if (f.Type !== 'bool' && f.Type !== 'Tristate') continue;
-        const name = (f.Name || f.FieldName || '').toLowerCase();
-        if (!name) continue;
-        bools.add(name);
-        bools.add(name.replace(/_/g, '-'));
-      }
-    }
-    this.booleanFlagsCache = bools;
-    return bools;
+    return this.buildLookupTable({ ...flagFields, runtimeRemote: runtimeRemoteFields }, remoteType);
   }
 
   async importCliCommand(
@@ -189,10 +205,13 @@ export class CliFlagMapperService {
     remoteType?: string,
     preferredType?: string
   ): Promise<ImportResult> {
-    const [boolFlags, lookupTable] = await Promise.all([
-      this.getBooleanFlags(),
-      this.getGlobalLookupTable(remoteType),
-    ]);
+    const lookupTable = await this.getGlobalLookupTable(remoteType);
+    // A flag that takes no value must not swallow the word after it.
+    const boolFlags = new Set(
+      Object.entries(lookupTable)
+        .filter(([, { option }]) => option.Type === 'bool' || option.Type === 'Tristate')
+        .map(([key]) => key)
+    );
     return this.classify(cliParser.parseCLI(cliString, boolFlags), lookupTable, preferredType);
   }
 }

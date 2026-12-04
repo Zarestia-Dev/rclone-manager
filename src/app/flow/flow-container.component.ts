@@ -140,6 +140,12 @@ export class FlowContainerComponent {
     this.closeSidebarIfOver();
   }
 
+  /** Open the template manager with the list of saved templates. */
+  openTemplateManager(): void {
+    this.modalService.openTemplateManager({ mode: 'manage' });
+    this.closeSidebarIfOver();
+  }
+
   /** The "What do you want to do?" wizard, the same entry as the main menu's add button. */
   openWizard(): void {
     this.modalService.openWizard();

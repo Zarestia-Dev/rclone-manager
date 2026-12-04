@@ -99,11 +99,9 @@ export class InteractiveConfigStepComponent {
     const q = this.question();
     const fallback = this.translate.instant('wizards.remoteConfig.enterValue');
     if (!q) return fallback;
-    if (q.Option?.DefaultStr) {
-      return `${this.translate.instant('wizards.remoteConfig.defaultPrefix')} ${q.Option.DefaultStr}`;
-    }
-    if (q.Option?.Default !== undefined && q.Option?.Default !== null) {
-      return `${this.translate.instant('wizards.remoteConfig.defaultPrefix')} ${q.Option.Default}`;
+    const value = q.Option?.DefaultStr || q.Option?.Default;
+    if (value !== undefined && value !== null && value !== '') {
+      return this.translate.instant('wizards.remoteConfig.defaultHint', { value: String(value) });
     }
     return fallback;
   });
