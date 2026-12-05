@@ -499,6 +499,10 @@
         "label": "Start on Startup",
         "description": "Automatically start the app when the system starts. A locked vault stays locked until you open the app."
       },
+      "start_on_startup_early": {
+        "label": "Start early at sign-in",
+        "description": "When Start on Startup is on, use Windows Task Scheduler to open this copy in the system tray as soon as you sign in."
+      },
       "notifications": {
         "label": "Enable Notifications",
         "description": "Show system notifications. Choose which events show one in Alerts & Notifications › Rules; while you are using the app, only failures show one."
