@@ -16,7 +16,7 @@ use std::cell::RefCell;
 use std::sync::OnceLock;
 use std::sync::atomic::Ordering;
 use tray_icon::menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
-use tray_icon::{Icon, MouseButton, TrayIcon, TrayIconBuilder, TrayIconEvent};
+use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
 thread_local! {
     /// Only the UI thread ever stores a tray here.
@@ -198,11 +198,12 @@ fn create_or_show(app: &AppHandle, visuals: TrayVisuals) {
         .with_icon(icon(icon_kind))
         .with_tooltip(&tooltip)
         .with_menu(Box::new(menu))
+        .with_menu_on_left_click(!cfg!(windows) || super::web_ui(app))
         .build();
     match built {
         Ok(tray) => {
             TRAY.with_borrow_mut(|stored| *stored = Some(tray));
-            listen_for_double_clicks(app);
+            listen_for_open_clicks(app);
             let mut cache = state.visuals();
             cache.plan = Some(plan);
             cache.tooltip = Some(tooltip);
@@ -217,22 +218,69 @@ fn create_or_show(app: &AppHandle, visuals: TrayVisuals) {
     }
 }
 
-/// A double click opens the main window. A web UI host opens nothing: the browser
-/// is reached through the menu.
-fn listen_for_double_clicks(app: &AppHandle) {
+/// A web UI host reaches its browser through the menu.
+fn listen_for_open_clicks(app: &AppHandle) {
     if super::web_ui(app) {
         return;
     }
     let app = app.clone();
     TrayIconEvent::set_event_handler(Some(move |event: TrayIconEvent| {
-        if let TrayIconEvent::DoubleClick {
-            button: MouseButton::Left,
-            ..
-        } = event
-        {
+        if opens_main_view(&event, cfg!(windows)) {
             app.host().open_view(TrayView::Main);
         }
     }));
+}
+
+fn opens_main_view(event: &TrayIconEvent, windows: bool) -> bool {
+    match event {
+        TrayIconEvent::Click {
+            id,
+            button: MouseButton::Left,
+            button_state: MouseButtonState::Up,
+            ..
+        } => windows && id.as_ref() == "main-tray",
+        TrayIconEvent::DoubleClick {
+            id,
+            button: MouseButton::Left,
+            ..
+        } => !windows && id.as_ref() == "main-tray",
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod click_tests {
+    use super::*;
+
+    #[test]
+    fn windows_opens_on_left_release_and_leaves_the_right_button_to_the_menu() {
+        let click = |button, button_state| TrayIconEvent::Click {
+            id: tray_icon::TrayIconId::new("main-tray"),
+            position: Default::default(),
+            rect: Default::default(),
+            button,
+            button_state,
+        };
+        let left = click(MouseButton::Left, MouseButtonState::Up);
+        assert!(opens_main_view(&left, true));
+        assert!(!opens_main_view(&left, false));
+        assert!(!opens_main_view(
+            &click(MouseButton::Left, MouseButtonState::Down),
+            true
+        ));
+        assert!(!opens_main_view(
+            &click(MouseButton::Right, MouseButtonState::Up),
+            true
+        ));
+        let double = TrayIconEvent::DoubleClick {
+            id: left.id().clone(),
+            position: Default::default(),
+            rect: Default::default(),
+            button: MouseButton::Left,
+        };
+        assert!(!opens_main_view(&double, true));
+        assert!(opens_main_view(&double, false));
+    }
 }
 
 fn apply(app: &AppHandle, visuals: TrayVisuals) -> Result<(), String> {

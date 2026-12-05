@@ -39,6 +39,22 @@ pub fn present_main_window(app: &tauri::AppHandle) {
     }
 }
 
+#[cfg(windows)]
+pub(crate) fn request_main_window(app: &tauri::AppHandle) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    static OPENING: AtomicBool = AtomicBool::new(false);
+    if OPENING.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let app = app.clone();
+    // WebView2 creation can deadlock inside the native tray event callback.
+    crate::utils::spawn_blocking(move || {
+        present_main_window(&app);
+        OPENING.store(false, Ordering::Release);
+    });
+}
+
 pub fn create_app_window(app_handle: &tauri::AppHandle) -> tauri::Result<()> {
     let builder =
         tauri::WebviewWindowBuilder::new(app_handle, "main", tauri::WebviewUrl::default())

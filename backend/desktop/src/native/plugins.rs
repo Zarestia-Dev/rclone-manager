@@ -57,7 +57,17 @@ fn register_single_instance(builder: tauri::Builder<tauri::Wry>) -> tauri::Build
     builder.plugin(
         si_builder
             .callback(|app: &crate::context::AppHandle, argv, cwd| {
-                if let Ok(cli_args) = <crate::cli::CliArgs as clap::Parser>::try_parse_from(&argv)
+                let parsed = <crate::cli::CliArgs as clap::Parser>::try_parse_from(&argv);
+                // A machine-wide Windows startup entry can still launch a second copy in the tray.
+                #[cfg(windows)]
+                if parsed
+                    .as_ref()
+                    .is_ok_and(|args| args.start_in_tray() && args.general.send_to_remote.is_none())
+                {
+                    return;
+                }
+
+                if let Ok(cli_args) = parsed
                     && let Some(remote) = cli_args.general.send_to_remote
                 {
                     let core = app.backend().clone();
@@ -83,11 +93,19 @@ fn register_single_instance(builder: tauri::Builder<tauri::Wry>) -> tauri::Build
                 crate::utils::spawn(async move {
                     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
 
-                    let app_for_main = app_clone.clone();
-                    let _ = app_clone.run_on_main_thread(move || {
+                    #[cfg(windows)]
+                    {
                         log::info!("Second instance detected, presenting main window");
-                        crate::desktop::window::present_main_window(&app_for_main);
-                    });
+                        crate::desktop::window::request_main_window(&app_clone);
+                    }
+                    #[cfg(not(windows))]
+                    {
+                        let app_for_main = app_clone.clone();
+                        let _ = app_clone.run_on_main_thread(move || {
+                            log::info!("Second instance detected, presenting main window");
+                            crate::desktop::window::present_main_window(&app_for_main);
+                        });
+                    }
                 });
             })
             .build(),

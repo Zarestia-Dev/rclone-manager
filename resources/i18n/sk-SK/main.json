@@ -506,6 +506,10 @@
         "label": "Spúšťať pri štarte systému",
         "description": "Automaticky spustí aplikáciu pri štarte systému. Zamknutý trezor zostane zamknutý, kým aplikáciu neotvoríte."
       },
+      "start_on_startup_early": {
+        "label": "Spustiť skôr pri prihlásení",
+        "description": "Keď je zapnuté automatické spustenie, Plánovač úloh Windows spustí túto kópiu v oblasti oznámení hneď po prihlásení."
+      },
       "notifications": {
         "label": "Zapnúť upozornenia",
         "description": "Zobrazovať systémové upozornenia. Udalosti, pri ktorých sa zobrazia, nastavíte v časti Výstrahy a upozornenia › Pravidlá; kým aplikáciu používate, zobrazia sa len pri zlyhaniach."
@@ -797,7 +801,7 @@
       "dark": "Tmavá téma",
       "import": "Importovať",
       "export": "Exportovať",
-      "preferences": "Predvoľby",
+      "preferences": "Nastavenia",
       "advanced": "Pokročilé nastavenia",
       "flags": "Prepínače rclone",
       "rcConsole": "Konzola RC",
@@ -1785,7 +1789,7 @@
       },
       "settings": {
         "title": "Nastavenia aplikácie",
-        "description": "Vaše predvoľby a konfigurácia aplikácie"
+        "description": "Vaše nastavenia a konfigurácia aplikácie"
       },
       "backendConfig": {
         "title": "Konfigurácia backendu",
@@ -2165,7 +2169,7 @@
     "actions": {
       "quit": "Ukončiť aplikáciu",
       "showShortcuts": "Zobraziť klávesové skratky",
-      "openPreferences": "Otvoriť predvoľby",
+      "openPreferences": "Otvoriť nastavenia",
       "openFlags": "Otvoriť prepínače rclone",
       "openRcConsole": "Otvoriť konzolu RC",
       "openVault": "Otvoriť trezor",
@@ -2424,8 +2428,8 @@
       "searchPlaceholder": "Hľadať v záznamoch..."
     },
     "preferences": {
-      "title": "Predvoľby",
-      "fileBrowserTitle": "Predvoľby Prehliadača súborov",
+      "title": "Nastavenia",
+      "fileBrowserTitle": "Nastavenia prehliadača súborov",
       "searchResults": "Výsledky vyhľadávania",
       "searchPlaceholder": "Hľadať v nastaveniach...",
       "resetAll": "Obnoviť všetky nastavenia",
@@ -2503,7 +2507,7 @@
       "allConfigs": "Všetky konfigurácie",
       "singleRemote": "Jedno vzdialené úložisko",
       "singleRemoteDesc": "Exportovať konfiguráciu jedného konkrétneho vzdialeného úložiska",
-      "appPreferences": "Predvoľby aplikácie",
+      "appPreferences": "Nastavenia aplikácie",
       "configFiles": "Konfiguračné súbory",
       "externalConfig": "Externý konfiguračný súbor",
       "profiles": "Zahrnúť profily",
@@ -2511,7 +2515,7 @@
       "categories": {
         "settings": {
           "label": "Nastavenia aplikácie",
-          "description": "Hlavné nastavenia a predvoľby aplikácie"
+          "description": "Hlavné nastavenia aplikácie"
         },
         "backend": {
           "label": "Backend",
@@ -3807,7 +3811,7 @@
       "streamNote": "Súbory sa po jednom posielajú do rclone na inom počítači, ktorý pre ne nepoužíva možnosti kopírovania, Filter ani Backend. Platia iba vlastné možnosti cieľa.",
       "nothingToSet": "Pre toto nahrávanie nie sú žiadne možnosti na nastavenie.",
       "useAsDefault": "Používať tieto možnosti predvolene",
-      "dontAskAgain": "Už sa nepýtať (Predvoľby Prehliadača súborov)",
+      "dontAskAgain": "Už sa nepýtať (nastavenia prehliadača súborov)",
       "start": "Spustiť"
     },
     "conflicts": {
