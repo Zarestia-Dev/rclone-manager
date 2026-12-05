@@ -499,6 +499,10 @@
         "label": "Başlangıçta Çalıştır",
         "description": "Sistem başlatıldığında uygulamayı otomatik olarak başlatır. Kilitli kasa, uygulamayı açana kadar kilitli kalır."
       },
+      "start_on_startup_early": {
+        "label": "Oturum açarken erken başlat",
+        "description": "Otomatik başlatma açıkken Windows Görev Zamanlayıcı, oturum açar açmaz bu kopyayı sistem tepsisinde başlatır."
+      },
       "notifications": {
         "label": "Bildirimleri Etkinleştir",
         "description": "Sistem bildirimlerini gösterir. Hangi olayların bildirim göstereceği Uyarılar ve Bildirimler › Kurallar bölümünde belirlenir; uygulamayı kullanırken yalnızca hatalar bildirilir."
