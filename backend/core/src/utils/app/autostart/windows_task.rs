@@ -14,7 +14,7 @@ use windows::Win32::System::Com::{
 use windows::Win32::System::TaskScheduler::*;
 use windows::Win32::System::Variant::VARIANT;
 use windows::core::{BSTR, Interface};
-use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_SET_VALUE};
+use winreg::enums::{HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE};
 use winreg::{RegKey, RegValue};
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -23,6 +23,34 @@ const APPROVAL_KEY: &str =
 const TASK_PREFIX: &str = "RClone Manager Early Startup ";
 const SOURCE: &str = "io.github.zarestia_dev.rclone-manager";
 const TRAY_ARGS: &str = "--tray";
+
+/// A legacy machine-wide Run entry and a per-user task can launch together, before
+/// either instance has created Tauri's window for receiving single-instance events.
+pub fn claim_tray_startup() -> io::Result<Option<OwnedHandle>> {
+    let profile = if cfg!(debug_assertions) {
+        "dev"
+    } else {
+        "release"
+    };
+    claim_session_mutex(&format!(r"Local\{SOURCE}.tray-start.{profile}"))
+}
+
+fn claim_session_mutex(name: &str) -> io::Result<Option<OwnedHandle>> {
+    use windows_sys::Win32::{Foundation::GetLastError, System::Threading::CreateMutexW};
+
+    let name: Vec<_> = name.encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        // Keeping the first handle alive keeps the session-local name reserved.
+        let handle = CreateMutexW(null(), 0, name.as_ptr());
+        let status = GetLastError();
+        if handle.is_null() {
+            return Err(io::Error::from_raw_os_error(status as i32));
+        }
+        let handle = OwnedHandle::from_raw_handle(handle);
+        Ok((status != ERROR_ALREADY_EXISTS.0).then_some(handle))
+    }
+}
+
 // Separate Windows sessions of the same account share one Run value and one task.
 struct UserLock(OwnedHandle);
 
@@ -72,6 +100,26 @@ impl Mode {
     }
 }
 
+pub(crate) struct Transition {
+    pub from: Mode,
+    pub to: Mode,
+}
+
+impl Transition {
+    fn scheduler_state<T>(&self, result: Result<T, String>) -> Result<Option<T>, String> {
+        match result {
+            Ok(state) => Ok(Some(state)),
+            Err(error) if self.from == Mode::Early || self.to == Mode::Early => Err(error),
+            Err(error) => {
+                log::debug!(
+                    "Could not inspect Task Scheduler for regular Windows startup: {error}"
+                );
+                Ok(None)
+            }
+        }
+    }
+}
+
 struct ComApartment;
 
 impl ComApartment {
@@ -100,6 +148,12 @@ struct Task {
     definition: ITaskDefinition,
     path: PathBuf,
     matches_settings: bool,
+}
+
+struct Registration {
+    // Drop the task's COM reference before the scheduler uninitializes COM.
+    task: Option<Task>,
+    scheduler: Scheduler,
 }
 
 impl Scheduler {
@@ -313,7 +367,8 @@ struct RunEntry<'a> {
 }
 
 impl<'a> RunEntry<'a> {
-    fn snapshot(root: RegKey, name: &'a str) -> io::Result<Self> {
+    fn snapshot(name: &'a str) -> io::Result<Self> {
+        let root = RegKey::predef(HKEY_CURRENT_USER);
         Ok(Self {
             command: Self::value(&root, RUN_KEY, name)?,
             approval: Self::value(&root, APPROVAL_KEY, name)?,
@@ -399,37 +454,36 @@ fn same_path(left: &Path, right: &Path) -> bool {
 pub(super) fn change<T>(
     name: &str,
     path: &Path,
-    mode: impl FnOnce() -> Result<Option<Mode>, String>,
+    mode: impl FnOnce() -> Result<Option<Transition>, String>,
     refresh: bool,
     save: impl FnOnce() -> Result<T, String>,
 ) -> Result<T, String> {
     let sid = current_user_sid().map_err(|error| error.to_string())?;
     let _lock = UserLock::acquire(&sid).map_err(|error| error.to_string())?;
-    let Some(mode) = mode()? else {
+    let Some(transition) = mode()? else {
         return save();
     };
-    let scheduler = Scheduler::connect(sid).map_err(message)?;
-    let task = scheduler.task()?;
-    if refresh
-        && task
-            .as_ref()
-            .is_some_and(|task| !same_path(&task.path, path) && task.path.is_file())
-    {
+    let mode = transition.to;
+    let registration = transition.scheduler_state((|| {
+        let scheduler = Scheduler::connect(sid).map_err(message)?;
+        let task = scheduler.task()?;
+        Ok(Registration { task, scheduler })
+    })())?;
+    let (scheduler, task) = match &registration {
+        Some(registration) => (Some(&registration.scheduler), registration.task.as_ref()),
+        None => (None, None),
+    };
+    if refresh && task.is_some_and(|task| !same_path(&task.path, path) && task.path.is_file()) {
         // Launching a second copy must not replace the selected working executable.
         return save();
     }
-    let user = RunEntry::snapshot(RegKey::predef(HKEY_CURRENT_USER), name).map_err(io_message)?;
-    let system =
-        RunEntry::snapshot(RegKey::predef(HKEY_LOCAL_MACHINE), name).map_err(io_message)?;
+    let user = RunEntry::snapshot(name).map_err(io_message)?;
     let mut changed_run = false;
     let mut changed_task = false;
 
     let result = (|| {
-        if mode == Mode::Early {
-            if !task
-                .as_ref()
-                .is_some_and(|task| task.matches_settings && same_path(&task.path, path))
-            {
+        if let Some(scheduler) = scheduler.filter(|_| mode == Mode::Early) {
+            if !task.is_some_and(|task| task.matches_settings && same_path(&task.path, path)) {
                 scheduler.install(path).map_err(message)?;
                 changed_task = true;
             }
@@ -443,37 +497,30 @@ pub(super) fn change<T>(
             }
         }
         if mode == Mode::Standard {
-            let command = format!(
-                "{} {TRAY_ARGS}",
-                super::quote_path(&path.display().to_string())
-            );
-            if !user.is_active(&command).map_err(io_message)?
-                && !system.is_active(&command).map_err(io_message)?
-            {
+            let quoted_path = super::quote_path(&path.display().to_string());
+            let command = format!("{quoted_path} {TRAY_ARGS}");
+            if !user.is_active(&command).map_err(io_message)? {
                 changed_run = true;
-                // Keep auto-launch's existing scope selection and StartupApproved handling.
-                super::entry(name, path, &[TRAY_ARGS])?
-                    .enable()
-                    .map_err(|error| error.to_string())?;
-                if !user.is_active(&command).map_err(io_message)?
-                    && !system.is_active(&command).map_err(io_message)?
-                {
+                auto_launch::AutoLaunch::new(
+                    name,
+                    &quoted_path,
+                    auto_launch::WindowsEnableMode::CurrentUser,
+                    &[TRAY_ARGS],
+                )
+                .enable()
+                .map_err(|error| error.to_string())?;
+                if !user.is_active(&command).map_err(io_message)? {
                     return Err(message(windows::core::Error::from_hresult(
                         ERROR_INVALID_DATA.to_hresult(),
                     )));
                 }
             }
-        } else {
-            // Previous elevated launches may have put the original entry in HKLM.
-            for old in [&system, &user] {
-                if old.command.is_some() {
-                    changed_run = true;
-                    old.remove(RUN_KEY).map_err(io_message)?;
-                }
-            }
+        } else if user.command.is_some() {
+            changed_run = true;
+            user.remove(RUN_KEY).map_err(io_message)?;
         }
 
-        if mode != Mode::Early && task.is_some() {
+        if let Some(scheduler) = scheduler.filter(|_| mode != Mode::Early && task.is_some()) {
             scheduler.remove().map_err(message)?;
             changed_task = true;
         }
@@ -481,8 +528,8 @@ pub(super) fn change<T>(
     })();
 
     if result.is_err() {
-        if changed_task {
-            let restored = match &task {
+        if let Some(scheduler) = scheduler.filter(|_| changed_task) {
+            let restored = match task {
                 Some(task) => scheduler.register(&task.definition),
                 None => scheduler.remove(),
             };
@@ -492,7 +539,6 @@ pub(super) fn change<T>(
         }
         if changed_run {
             user.restore();
-            system.restore();
         }
     }
 
@@ -537,6 +583,89 @@ mod tests {
     fn only_enabled_startup_can_select_either_registration() {
         assert!(Mode::from_settings(true, false) == Mode::Standard);
         assert!(Mode::from_settings(true, true) == Mode::Early);
+    }
+
+    #[test]
+    fn overlapping_tray_launches_share_one_session_reservation() {
+        let name = format!(r"Local\{SOURCE}.tray-start-test.{}", std::process::id());
+        let first = claim_session_mutex(&name).unwrap().unwrap();
+        assert!(claim_session_mutex(&name).unwrap().is_none());
+        drop(first);
+        assert!(claim_session_mutex(&name).unwrap().is_some());
+    }
+
+    #[test]
+    fn regular_startup_can_change_with_an_unavailable_scheduler() {
+        for (from, to) in [(Mode::Off, Mode::Standard), (Mode::Standard, Mode::Off)] {
+            let state = Transition { from, to }.scheduler_state::<()>(Err("unavailable".into()));
+            assert_eq!(state, Ok(None));
+        }
+    }
+
+    #[test]
+    fn entering_and_leaving_early_startup_requires_a_working_scheduler() {
+        for (from, to) in [
+            (Mode::Off, Mode::Early),
+            (Mode::Standard, Mode::Early),
+            (Mode::Early, Mode::Standard),
+            (Mode::Early, Mode::Off),
+        ] {
+            let state = Transition { from, to }.scheduler_state::<()>(Err("unavailable".into()));
+            assert_eq!(state, Err("unavailable".into()));
+        }
+    }
+
+    #[test]
+    #[ignore = "uses a disposable Run value on a Windows test machine"]
+    fn regular_startup_updates_the_registry_when_scheduler_com_cannot_initialize() {
+        use windows::Win32::System::Com::COINIT_APARTMENTTHREADED;
+
+        std::thread::spawn(|| {
+            // Scheduler::connect requires MTA. Establish an incompatible COM apartment
+            // on this thread to exercise its real failure without stopping a system service.
+            let _apartment = unsafe {
+                CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok().unwrap();
+                ComApartment
+            };
+            assert!(Scheduler::connect(current_user_sid().unwrap()).is_err());
+
+            struct RestoreRun<'a>(RunEntry<'a>);
+            impl Drop for RestoreRun<'_> {
+                fn drop(&mut self) {
+                    self.0.restore();
+                }
+            }
+
+            let name = format!("RClone Manager Startup Test {}", std::process::id());
+            let initial = RunEntry::snapshot(&name).unwrap();
+            assert!(initial.command.is_none() && initial.approval.is_none());
+            let entry = RestoreRun(initial);
+            // A concurrent sign-in must never execute anything from this test value.
+            let path = std::env::temp_dir().join(format!("{name} - nonexistent.exe"));
+            assert!(!path.exists());
+            let command = format!(
+                "{} {TRAY_ARGS}",
+                super::super::quote_path(&path.display().to_string())
+            );
+            let transition = |from, to| {
+                change(
+                    &name,
+                    &path,
+                    || Ok(Some(Transition { from, to })),
+                    false,
+                    || Ok(()),
+                )
+            };
+
+            transition(Mode::Off, Mode::Standard).unwrap();
+            assert!(entry.0.is_active(&command).unwrap());
+            assert!(transition(Mode::Standard, Mode::Early).is_err());
+            assert!(entry.0.is_active(&command).unwrap());
+            transition(Mode::Standard, Mode::Off).unwrap();
+            assert!(!entry.0.is_active(&command).unwrap());
+        })
+        .join()
+        .unwrap();
     }
 
     #[test]

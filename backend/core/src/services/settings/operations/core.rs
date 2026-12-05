@@ -64,7 +64,7 @@ fn windows_startup_change<T>(
     early: Option<bool>,
     persist: impl FnOnce() -> Result<T, String>,
 ) -> Result<T, String> {
-    use crate::utils::app::autostart::{WindowsMode, change_windows};
+    use crate::utils::app::autostart::{WindowsMode, WindowsTransition, change_windows};
 
     change_windows(
         app,
@@ -75,10 +75,16 @@ fn windows_startup_change<T>(
             if startup.is_none() && !enabled {
                 return Ok(None);
             }
-            Ok(Some(WindowsMode::from_settings(
-                enabled,
-                early.unwrap_or(settings.general.start_on_startup_early),
-            )))
+            Ok(Some(WindowsTransition {
+                from: WindowsMode::from_settings(
+                    settings.general.start_on_startup,
+                    settings.general.start_on_startup_early,
+                ),
+                to: WindowsMode::from_settings(
+                    enabled,
+                    early.unwrap_or(settings.general.start_on_startup_early),
+                ),
+            }))
         },
         false,
         persist,
@@ -214,11 +220,14 @@ pub async fn reset_settings(app: AppHandle) -> Result<(), String> {
     let changes = blocking(&app, move |manager| {
         #[cfg(all(windows, feature = "tray"))]
         if windows_startup {
-            use crate::utils::app::autostart::{WindowsMode, change_windows};
+            use crate::utils::app::autostart::{WindowsMode, WindowsTransition, change_windows};
             return change_windows(&startup_app, || {
-                let enabled: bool = manager.get("general.start_on_startup")
-                    .map_err(|error| error.to_string())?;
-                Ok(enabled.then_some(WindowsMode::Off))
+                let settings = manager.get_all().map_err(|error| error.to_string())?;
+                let enabled = settings.general.start_on_startup;
+                Ok(enabled.then_some(WindowsTransition {
+                    from: WindowsMode::from_settings(enabled, settings.general.start_on_startup_early),
+                    to: WindowsMode::Off,
+                }))
             }, false, || manager.reset_all().map_err(|error| error.to_string()))
             .map_err(|error| crate::localized_error!("backendErrors.settings.resetAllFailed", "error" => error));
         }

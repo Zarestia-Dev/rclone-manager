@@ -12,12 +12,14 @@ use std::sync::LazyLock;
 mod windows_task;
 
 #[cfg(all(windows, feature = "tray"))]
-pub(crate) use windows_task::Mode as WindowsMode;
+pub use windows_task::claim_tray_startup;
+#[cfg(all(windows, feature = "tray"))]
+pub(crate) use windows_task::{Mode as WindowsMode, Transition as WindowsTransition};
 
 #[cfg(all(windows, feature = "tray"))]
 pub(crate) fn change_windows<T>(
     app: &AppHandle,
-    mode: impl FnOnce() -> Result<Option<WindowsMode>, String>,
+    mode: impl FnOnce() -> Result<Option<WindowsTransition>, String>,
     refresh: bool,
     save: impl FnOnce() -> Result<T, String>,
 ) -> Result<T, String> {
@@ -182,7 +184,14 @@ pub async fn sync(app: &AppHandle) -> Result<(), String> {
                 || {
                     let settings = manager.get_all().map_err(|error| error.to_string())?;
                     Ok(settings.general.start_on_startup.then(|| {
-                        WindowsMode::from_settings(true, settings.general.start_on_startup_early)
+                        let mode = WindowsMode::from_settings(
+                            true,
+                            settings.general.start_on_startup_early,
+                        );
+                        WindowsTransition {
+                            from: mode,
+                            to: mode,
+                        }
                     }))
                 },
                 true,
