@@ -140,6 +140,9 @@ impl Host for NativeHost {
     fn open_view(&self, view: crate::services::tray::actions::TrayView<'_>) {
         use crate::services::tray::actions::TrayView;
         match view {
+            #[cfg(windows)]
+            TrayView::Main => crate::desktop::window::request_main_window(&self.0),
+            #[cfg(not(windows))]
             TrayView::Main => crate::desktop::window::present_main_window(&self.0),
             TrayView::FileBrowser(remote) => {
                 log::info!("Tray: opening in-app browser for {remote:?}");

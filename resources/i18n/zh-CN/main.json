@@ -490,6 +490,10 @@
         "label": "开机自启",
         "description": "系统启动时自动运行本应用。已锁定的保管库在您打开应用之前会保持锁定。"
       },
+      "start_on_startup_early": {
+        "label": "登录时提前启动",
+        "description": "启用自动启动后，Windows 任务计划程序会在你登录时立即将此副本启动到系统托盘。"
+      },
       "notifications": {
         "label": "启用通知",
         "description": "显示系统通知。在“警报与通知 › 规则”中设置哪些事件会显示通知；在您使用应用时，仅显示失败通知。"

@@ -499,6 +499,10 @@
         "label": "Começar no Começo",
         "description": "Começar o aplicativo automaticamente quando o sistema iniciar. Um cofre bloqueado continua bloqueado até você abrir o app."
       },
+      "start_on_startup_early": {
+        "label": "Iniciar mais cedo ao entrar",
+        "description": "Com a inicialização automática ativada, o Agendador de Tarefas do Windows abre esta cópia na bandeja do sistema assim que você entra."
+      },
       "notifications": {
         "label": "Ativar Notificações",
         "description": "Mostrar notificações do sistema. Escolha quais eventos geram notificação em Alertas e Notificações › Regras; enquanto você usa o aplicativo, apenas falhas geram notificação."
