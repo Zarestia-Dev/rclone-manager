@@ -499,6 +499,10 @@
         "label": "Iniciar al inicio",
         "description": "Iniciar automáticamente la aplicación cuando se inicia el sistema. Una bóveda bloqueada permanece bloqueada hasta que abras la aplicación."
       },
+      "start_on_startup_early": {
+        "label": "Iniciar antes al iniciar sesión",
+        "description": "Si el inicio automático está activado, el Programador de tareas de Windows abre esta copia en la bandeja del sistema al iniciar sesión."
+      },
       "notifications": {
         "label": "Habilitar notificaciones",
         "description": "Mostrar notificaciones del sistema. Elija qué eventos las muestran en Alertas y Notificaciones › Reglas; mientras usa la aplicación, solo se muestran las de fallos."
