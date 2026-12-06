@@ -1131,6 +1131,40 @@ button {
 }
 
 // ============================================================================
+// FORCED COLORS (Windows High Contrast)
+// ============================================================================
+// Forced colors replace every author colour and drop box-shadow, so a selected or current
+// control that differs from the others only by a tint or an inner ring looks like all the
+// others. Here it takes the system selection colours instead, as lists do in the OS. The
+// selection is read from ARIA state, so anything that tells assistive tech it is selected
+// also shows it here. Material's own controls (options, tabs, button toggles) mark their
+// selection in forced colors themselves and are left alone.
+@media (forced-colors: active) {
+  :is(
+    [aria-pressed="true"],
+    [aria-current]:not([aria-current="false"]),
+    [role="tab"][aria-selected="true"],
+    [role="option"][aria-selected="true"],
+    [role="radio"][aria-checked="true"],
+    .app-pill[data-selected]
+  ):not(.mat-mdc-option, .mdc-tab, .mat-button-toggle-button) {
+    background-color: Highlight !important;
+
+    // Every colour here is a system colour, so nothing needs forcing; without this the browser
+    // draws a Canvas backplate behind the label, which hides HighlightText text.
+    &,
+    & * {
+      forced-color-adjust: none;
+      color: HighlightText !important;
+    }
+
+    &:focus-visible {
+      --focus-ring-color: HighlightText;
+    }
+  }
+}
+
+// ============================================================================
 // SECTION 6: COMPONENT STYLES
 // ============================================================================
 mat-tab-group,
