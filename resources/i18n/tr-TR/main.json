@@ -501,7 +501,7 @@
       },
       "start_on_startup_early": {
         "label": "Oturum açarken erken başlat",
-        "description": "Otomatik başlatma açıkken Windows Görev Zamanlayıcı, oturum açar açmaz bu kopyayı sistem tepsisinde başlatır."
+        "description": "Windows Görev Zamanlayıcı, oturum açar açmaz bu kopyayı sistem tepsisinde başlatır."
       },
       "notifications": {
         "label": "Bildirimleri Etkinleştir",
@@ -4462,7 +4462,8 @@
       "automationFailed": "{{type}} Otomasyon Hatası",
       "automationStopped": "{{type}} Otomasyonu Durduruldu",
       "allJobsStopped": "Tüm İşler Durduruldu",
-      "startupMountsUnavailable": "Başlangıç bağlantıları atlandı",
+      "startupWaiting": "rclone motoru bekleniyor",
+      "startupFailed": "Başlatma başarısız oldu",
       "automationUnavailable": "Otomasyon kullanılamıyor",
       "testAlert": "Test Uyarısı",
       "allServesStopped": "Tüm Sunucular Durduruldu",
@@ -4508,7 +4509,8 @@
       "serveFailed": "{{backend}} üzerindeki {{remote}} için sunucu başlatılamadı: {{error}}",
       "serveStopped": "{{backend}} üzerindeki {{remote}} için sunucu durduruldu.",
       "allJobsStopped": "Tüm aktif işler başarıyla sonlandırıldı.",
-      "startupMountsUnavailable": "rclone API’sine erişilemediği için başlangıçta bağlanacak sürücüler atlandı: {{error}}",
+      "startupWaiting": "Uygulamayla birlikte başlayacak bağlantılar ve diğer görevler, rclone motoru çalışır çalışmaz başlayacak.",
+      "startupFailed": "RClone Manager başlatma işlemini tamamlayamadı. Yeniden denemek için uygulamayı yeniden başlatın: {{error}}",
       "automationUnavailable": "Zamanlamalar ve dosya izleyicileri başlatılamadı: {{error}}",
       "testAlert": "Bu, RClone Manager'dan gönderilen bir test uyarısıdır.",
       "allServesStopped": "Tüm aktif sunucular başarıyla kapatıldı.",
