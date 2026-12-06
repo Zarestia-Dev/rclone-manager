@@ -501,7 +501,7 @@
       },
       "start_on_startup_early": {
         "label": "Start early at sign-in",
-        "description": "When Start on Startup is on, use Windows Task Scheduler to open this copy in the system tray as soon as you sign in."
+        "description": "Uses Windows Task Scheduler to open this copy in the system tray as soon as you sign in."
       },
       "notifications": {
         "label": "Enable Notifications",
@@ -4462,7 +4462,8 @@
       "automationFailed": "{{type}} Automation Error",
       "automationStopped": "{{type}} Automation Stopped",
       "allJobsStopped": "All Jobs Stopped",
-      "startupMountsUnavailable": "Startup mounts skipped",
+      "startupWaiting": "Waiting for the rclone engine",
+      "startupFailed": "Startup failed",
       "automationUnavailable": "Automation Unavailable",
       "testAlert": "Test Alert",
       "allServesStopped": "All Servers Stopped",
@@ -4508,7 +4509,8 @@
       "serveFailed": "Failed to start serve for {{remote}} on {{backend}}: {{error}}",
       "serveStopped": "Stopped serve for {{remote}} on {{backend}}.",
       "allJobsStopped": "Successfully terminated all active jobs.",
-      "startupMountsUnavailable": "Drives configured to mount at startup were skipped because the rclone API was unavailable: {{error}}",
+      "startupWaiting": "Mounts and other tasks set to start with the app will start as soon as the rclone engine runs.",
+      "startupFailed": "RClone Manager could not finish starting. Restart the app to try again: {{error}}",
       "automationUnavailable": "Schedules and file watchers could not be started: {{error}}",
       "testAlert": "This is a test alert from RClone Manager.",
       "allServesStopped": "Successfully closed all active servers.",
