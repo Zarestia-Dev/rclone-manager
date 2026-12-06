@@ -41,8 +41,6 @@
     "duplicate": "Дублювати",
     "acknowledge": "Підтвердити",
     "actions": "Дії",
-    "savedSuccessfully": "Успішно збережено",
-    "deletedSuccessfully": "Успішно видалено",
     "notConfigured": "Не налаштовано",
     "unknown": "Невідомо",
     "notAvailable": "Н/Д",
@@ -314,11 +312,8 @@
     }
   },
   "rcloneUpdate": {
-    "cancelled": "Завантаження оновлення Rclone скасовано.",
     "cancelFailed": "Не вдалося скасувати завантаження оновлення Rclone.",
-    "failed": "Не вдалося оновити: {{error}}",
-    "skipped": "Версію Rclone {{version}} пропущено",
-    "restored": "Версію Rclone {{version}} відновлено"
+    "failed": "Не вдалося оновити: {{error}}"
   },
   "alerts": {
     "title": "Сповіщення та повідомлення",
@@ -694,7 +689,6 @@
         "description": "Перед вивантаженням, а також перед копіюванням або переміщенням до іншого віддаленого підключення показує параметри передавання. Параметри за замовчуванням уже заповнені, також можна імпортувати шаблон."
       }
     },
-    "remoteSaved": "Віддалене сховище успішно збережено",
     "remoteSaveFailed": "Не вдалося зберегти віддалене сховище: {{error}}",
     "wizard": {
       "show_mascot": {
@@ -1014,7 +1008,6 @@
         "resolveToSrc": "Копіювати до джерела",
         "copyUrl": "Копіювати URL",
         "download": "Завантажити файл",
-        "successSync": "Операцію синхронізації файлу успішно розпочато",
         "failSync": "Не вдалося синхронізувати файл: {{error}}",
         "successCopyUrl": "Посилання для завантаження скопійовано в буфер обміну",
         "failCopyUrl": "Не вдалося згенерувати посилання для завантаження",
@@ -1048,8 +1041,7 @@
         }
       },
       "messages": {
-        "resolveFailed": "Не вдалося вирішити розбіжність файлів: {{error}}",
-        "resolveStarted": "Розв'язання невідповідності файлів розпочато"
+        "resolveFailed": "Не вдалося вирішити розбіжність файлів: {{error}}"
       },
       "titleDelete": "Видалення файлів",
       "titleActivity": "Активність",
@@ -1113,12 +1105,6 @@
           "many": "Переглянути {{count}} конфліктів…",
           "other": "Переглянути {{count}} конфлікту…"
         },
-        "started": {
-          "one": "Розпочато копіювання {{count}} файлу",
-          "few": "Розпочато копіювання {{count}} файлів",
-          "many": "Розпочато копіювання {{count}} файлів",
-          "other": "Розпочато копіювання {{count}} файлу"
-        },
         "partial": "Розпочато копіювань: {{started}}, зі збоєм: {{failed}}"
       },
       "compare": {
@@ -1167,7 +1153,6 @@
       "conflicts": {
         "empty": "У цьому запуску немає конфліктів.",
         "loadFailed": "Не вдалося завантажити конфлікти.",
-        "resolved": "Вирішено: {{name}}",
         "keptPath1": "Залишено версію з Path1",
         "keptPath2": "Залишено версію з Path2"
       }
@@ -1318,8 +1303,6 @@
         "clearCache": "Очистити кеш метаданих",
         "refreshAll": "Оновити всі дані",
         "messages": {
-          "prioritized": "«{{name}}» пріоритезовано",
-          "delayedSeconds": "Відкладено на {{seconds}} с",
           "actionFailed": "Дія не вдалася: {{error}}",
           "removed": "Вилучено «{{path}}»",
           "removeFailed": "Файл неможливо вилучити",
@@ -1861,14 +1844,12 @@
     "restartFailed": "Не вдалося перезапустити застосунок: {{error}}",
     "availableNotification": "Доступне оновлення: {{version}}. Відкрийте «Про програму», щоб встановити.",
     "noUpdateAvailable": "Оновлень немає",
-    "skipVersion": "Оновлення {{version}} буде пропущено",
     "confirmApply": {
       "title": "Застосувати оновлення",
       "message": "Apply the update? The application may restart. Active transfers, mounts, serves, and workflows may be interrupted.",
       "confirm": "Застосувати",
       "cancel": "Скасувати"
-    },
-    "restored": "Оновлення {{version}} відновлено"
+    }
   },
   "fileBrowser": {
     "resolveRemoteFailed": "Не вдалося визначити сховище для цього елемента",
@@ -1972,6 +1953,7 @@
     "operations": {
       "title": "Операції",
       "completed": "Завершено",
+      "finishedToast": "{{type}} · {{what}} · {{status}}",
       "failed": "Не вдалося",
       "cancelled": "Скасовано",
       "cancelJob": "Скасувати",
@@ -2053,12 +2035,10 @@
       "save": "Зберегти",
       "edit": "Редагувати",
       "cancel": "Скасувати",
-      "saveSuccess": "Файл успішно збережено",
       "saveError": "Не вдалося зберегти файл",
       "archiveContents": "Вміст архіву",
       "shortcutTargets": "Цілі ярлика",
       "extract": "Видобути",
-      "extracting": "Видобування {{name}}...",
       "errorExtract": "Не вдалося видобути архів",
       "errorListArchive": "Не вдалося отримати вміст архіву",
       "openNative": "Відкрити у зовнішньому додатку",
@@ -2604,10 +2584,7 @@
         "switchFailed": "Не вдалося перемкнути: {{message}}",
         "connectionSuccess": "Зʼєднання успішне",
         "fileSelectFailed": "Не вдалося вибрати файл",
-        "updated": "Бекенд успішно оновлено",
-        "added": "Бекенд успішно додано",
         "saveFailed": "Не вдалося зберегти бекенд: {{message}}",
-        "deleted": "Бекенд успішно видалено",
         "deleteFailed": "Не вдалося видалити бекенд: {{message}}",
         "onlyActiveBackend": "Перемкніться на цей бекенд, щоб змінити його файл конфігурації."
       },
@@ -2796,7 +2773,6 @@
         "saveSuccess": "Збережено: {{field}}",
         "saveError": "Не вдалося зберегти {{field}}: {{error}}",
         "loadError": "Не вдалося завантажити flags Rclone",
-        "resetAllSuccess": "Усі flags Rclone скинуто до типових",
         "resetAllError": "Не вдалося скинути flags Rclone"
       },
       "reset": {
@@ -3754,34 +3730,16 @@
         "other": "Не вдалося прочитати {{count}} вибраного елемента, їх не буде вивантажено."
       },
       "trashEmptied": "Операцію очищення завершено",
-      "rmdirsStarted": "Вилучення порожніх тек у «{{name}}»...",
       "deleteStarted": {
         "one": "Видалення {{count}} елемента...",
         "few": "Видалення {{count}} елементів...",
         "many": "Видалення {{count}} елементів...",
         "other": "Видалення {{count}} елемента..."
       },
-      "copyStarted": {
-        "one": "Копіювання {{count}} елемента...",
-        "few": "Копіювання {{count}} елементів...",
-        "many": "Копіювання {{count}} елементів...",
-        "other": "Копіювання {{count}} елемента..."
-      },
-      "moveStarted": {
-        "one": "Переміщення {{count}} елемента...",
-        "few": "Переміщення {{count}} елементів...",
-        "many": "Переміщення {{count}} елементів...",
-        "other": "Переміщення {{count}} елемента..."
-      },
-      "renameStarted": "Операцію перейменування розпочато",
       "undoComplete": "Дію успішно скасовано",
       "redoComplete": "Дію успішно повторено",
-      "copyUrlStarted": "Завантаження з URL...",
-      "getPublicLinkStarted": "Створення публічного посилання...",
-      "archiveCreateStarted": "Створення архіву розпочато...",
       "sendToAdded": "Додано '{{remote}}{{path}}' до контекстного меню файлового менеджера",
-      "sendToRemoved": "Вилучено '{{remote}}{{path}}' з контекстного меню файлового менеджера",
-      "indexStarted": "Запис списків каталогів..."
+      "sendToRemoved": "Вилучено '{{remote}}{{path}}' з контекстного меню файлового менеджера"
     },
     "androidShare": {
       "uploadHere": {
@@ -4421,36 +4379,18 @@
     },
     "remote": {
       "created": "Сховище {{name}} успішно створено",
-      "updated": "Сховище {{name}} успішно оновлено",
-      "deleted": "Сховище {{name}} успішно видалено"
-    },
-    "backend": {
-      "switched": "Перемкнено на бекенд {{name}}"
+      "updated": "Сховище {{name}} успішно оновлено"
     },
     "rclone": {
       "updated": "Rclone успішно оновлено (канал {{channel}})",
       "mountPluginInstalled": "Плагін монтування успішно встановлено",
       "remoteRestartRequired": "Rclone оновлено на віддаленому сервері. Перезапустіть службу rclone на сервері вручну, щоб застосувати нову версію."
     },
-    "job": {
-      "stopped": "Завдання успішно зупинено",
-      "deleted": "Завдання успішно видалено",
-      "retried": "Завдання {{id}} запущено повторно"
-    },
     "security": {
-      "passwordRemoved": "Пароль успішно вилучено",
-      "passwordStored": "Пароль успішно збережено",
-      "unencrypted": "Конфігурацію успішно розшифровано",
-      "encrypted": "Конфігурацію успішно зашифровано",
       "passwordChanged": "Пароль конфігурації успішно змінено"
     },
     "vault": {
-      "unlocked": "Сховище успішно розблоковано",
-      "locked": "Сховище успішно заблоковано",
-      "enabled": "Шифрування сховища успішно ввімкнено",
-      "disabled": "Шифрування сховища вимкнено",
-      "passwordChanged": "Майстер-пароль сховища успішно змінено",
-      "timeoutUpdated": "Таймаут автоблокування оновлено"
+      "passwordChanged": "Майстер-пароль сховища успішно змінено"
     }
   },
   "overviews": {
@@ -4817,8 +4757,7 @@
     "refreshUi": "Оновити інтерфейс",
     "clearCache": "Очистити кеш",
     "openDevTools": "Відкрити інструменти розробника",
-    "openDevToolsError": "Не вдалося відкрити DevTools",
-    "cleared": "Дані очищено"
+    "openDevToolsError": "Не вдалося відкрити DevTools"
   },
   "flow": {
     "title": "Потоки",
@@ -5399,8 +5338,7 @@
         }
       },
       "editor": {
-        "configureNode": "Налаштування вузла: {{type}}",
-        "nodeSaved": "Параметри вузла робочого процесу оновлено"
+        "configureNode": "Налаштування вузла: {{type}}"
       },
       "emptyState": {
         "title": "Ласкаво просимо до конструктора робочих процесів",
@@ -5426,9 +5364,6 @@
     "descPlaceholder": "Короткий опис цих налаштувань...",
     "configuredSections": "Налаштовані розділи",
     "nothingConfigured": "Поки що нічого не задано. Відкрийте розділ на бічній панелі та змініть параметр.",
-    "applySuccess": "Шаблон \"{{name}}\" успішно застосовано.",
-    "savedSuccess": "Шаблон \"{{name}}\" успішно збережено.",
-    "deletedSuccess": "Шаблон успішно видалено.",
     "applyModalTitle": "Застосувати шаблон",
     "applyStrategy": "Стратегія застосування",
     "strategyOverwrite": "Перезаписати всі значення",
@@ -5470,7 +5405,6 @@
       "nextcloud": "Налаштування WebDAV із більшим розміром фрагмента завантаження для Nextcloud і ownCloud."
     }
   },
-  "navigation": {},
   "provision": {
     "stages": {
       "downloading": "Завантаження...",

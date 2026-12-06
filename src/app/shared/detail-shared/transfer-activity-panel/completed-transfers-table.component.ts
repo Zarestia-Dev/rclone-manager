@@ -1,4 +1,3 @@
-import * as pathUtils from 'src/app/shared/utils/path.utils';
 import { ActivityProgressComponent } from './activity-progress.component';
 import { ActivityPathsComponent } from './activity-paths.component';
 import { Component, input, inject, ChangeDetectionStrategy, computed } from '@angular/core';
@@ -224,12 +223,6 @@ export class CompletedTransfersTableComponent extends BaseTransfersTableComponen
     this.resolvingIds.update(s => new Set(s).add(item.uniqueId));
     try {
       await this.ops.copyFile(item);
-
-      this.notifications.showSuccess(
-        this.translate.instant('shared.transferActivity.messages.resolveStarted', {
-          name: pathUtils.extractName(item.name),
-        })
-      );
     } catch (e) {
       console.error('Failed to resolve failed transfer:', e);
       this.notifications.showError(

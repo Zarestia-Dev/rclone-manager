@@ -326,10 +326,6 @@ export class NautilusActionsService {
     const { item, remoteName } = this._resolveItemRemoteInfo();
     if (!item || !remoteName) return;
 
-    this.notificationService.showInfo(
-      this.translate.instant('nautilus.notifications.getPublicLinkStarted')
-    );
-
     try {
       const result = await this.remoteOps.getPublicLink(remoteName, item.entry.Path);
       if (result && result.url) {

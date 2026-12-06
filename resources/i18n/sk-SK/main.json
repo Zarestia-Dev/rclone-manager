@@ -41,8 +41,6 @@
     "duplicate": "Duplikovať",
     "acknowledge": "Potvrdiť prijatie",
     "actions": "Akcie",
-    "savedSuccessfully": "Úspešne uložené",
-    "deletedSuccessfully": "Úspešne odstránené",
     "notConfigured": "Nenakonfigurované",
     "unknown": "Neznáme",
     "notAvailable": "Nedostupné",
@@ -307,11 +305,8 @@
     }
   },
   "rcloneUpdate": {
-    "cancelled": "Sťahovanie aktualizácie rclone bolo zrušené.",
     "cancelFailed": "Zrušenie sťahovania aktualizácie rclone zlyhalo.",
-    "failed": "Aktualizácia zlyhala: {{error}}",
-    "skipped": "Verzia rclone {{version}} bola preskočená",
-    "restored": "Verzia rclone {{version}} bola obnovená"
+    "failed": "Aktualizácia zlyhala: {{error}}"
   },
   "alerts": {
     "title": "Výstrahy a upozornenia",
@@ -472,7 +467,6 @@
     "resetFailed": "Obnovenie {{key}} na predvolenú hodnotu zlyhalo.",
     "loadFailed": "Nastavenia aplikácie sa nepodarilo načítať.",
     "remoteResetSuccess": "Nastavenia pre {{remote}} boli úspešne obnovené",
-    "remoteSaved": "Vzdialené úložisko bolo úspešne uložené",
     "remoteSaveFailed": "Uloženie vzdialeného úložiska zlyhalo: {{error}}",
     "general": {
       "tray_enabled": {
@@ -1007,7 +1001,6 @@
         "resolveToSrc": "Kopírovať do zdroja",
         "copyUrl": "Kopírovať URL",
         "download": "Stiahnuť súbor",
-        "successSync": "Synchronizácia súboru bola úspešne spustená",
         "failSync": "Synchronizácia súboru zlyhala: {{error}}",
         "successCopyUrl": "URL na stiahnutie bola skopírovaná do schránky",
         "failCopyUrl": "Vygenerovanie URL na stiahnutie zlyhalo",
@@ -1016,7 +1009,6 @@
         "resolveChoose": "Vyberte, ktorú verziu ponechať"
       },
       "messages": {
-        "resolveStarted": "Riešenie nezhody súborov bolo spustené",
         "resolveFailed": "Vyriešenie nezhody súborov zlyhalo: {{error}}"
       },
       "empty": {
@@ -1101,11 +1093,6 @@
           "few": "Skontrolovať {{count}} konflikty…",
           "other": "Skontrolovať {{count}} konfliktov…"
         },
-        "started": {
-          "one": "Spustilo sa kopírovanie {{count}} súboru",
-          "few": "Spustilo sa kopírovanie {{count}} súborov",
-          "other": "Spustilo sa kopírovanie {{count}} súborov"
-        },
         "partial": "Spustené kópie: {{started}}, zlyhané: {{failed}}"
       },
       "compare": {
@@ -1153,7 +1140,6 @@
       "conflicts": {
         "empty": "V tomto behu nie sú žiadne konflikty.",
         "loadFailed": "Konflikty sa nepodarilo načítať.",
-        "resolved": "Vyriešené: {{name}}",
         "keptPath1": "Ponechaná verzia z Path1",
         "keptPath2": "Ponechaná verzia z Path2"
       }
@@ -1304,8 +1290,6 @@
         "clearCache": "Vymazať vyrovnávaciu pamäť metadát",
         "refreshAll": "Obnoviť všetky údaje",
         "messages": {
-          "prioritized": "'{{name}}' dostal prednosť",
-          "delayedSeconds": "Odložené o {{seconds}} s",
           "actionFailed": "Akcia zlyhala: {{error}}",
           "removed": "Odstránené: '{{path}}'",
           "removeFailed": "Súbor nie je možné odstrániť",
@@ -1842,14 +1826,12 @@
     "restartFailed": "Reštart aplikácie zlyhal: {{error}}",
     "availableNotification": "K dispozícii je aktualizácia: {{version}}. Nainštalujete ju v časti O aplikácii.",
     "noUpdateAvailable": "Nie je k dispozícii žiadna aktualizácia",
-    "skipVersion": "Aktualizácia {{version}} bude preskočená",
     "confirmApply": {
       "title": "Použiť aktualizáciu",
       "message": "Použiť aktualizáciu? Aplikácia sa môže reštartovať. Aktívne prenosy, pripojenia, servery a pracovné postupy môžu byť prerušené.",
       "confirm": "Použiť",
       "cancel": "Zrušiť"
-    },
-    "restored": "Aktualizácia {{version}} bola obnovená"
+    }
   },
   "fileBrowser": {
     "resolveRemoteFailed": "Pre túto položku sa nepodarilo určiť vzdialené úložisko",
@@ -1953,6 +1935,7 @@
     "operations": {
       "title": "Operácie",
       "completed": "Dokončené",
+      "finishedToast": "{{type}} · {{what}} · {{status}}",
       "failed": "Zlyhalo",
       "cancelled": "Zrušené",
       "cancelJob": "Zrušiť",
@@ -2029,12 +2012,10 @@
       "save": "Uložiť",
       "edit": "Upraviť",
       "cancel": "Zrušiť",
-      "saveSuccess": "Súbor bol úspešne uložený",
       "saveError": "Uloženie súboru zlyhalo",
       "archiveContents": "Obsah archívu",
       "shortcutTargets": "Ciele odkazov",
       "extract": "Rozbaliť",
-      "extracting": "Rozbaľuje sa {{name}}...",
       "errorExtract": "Rozbalenie archívu zlyhalo",
       "errorListArchive": "Výpis obsahu archívu zlyhal",
       "openNative": "Otvoriť v externej aplikácii",
@@ -2619,10 +2600,7 @@
         "switchFailed": "Prepnutie zlyhalo: {{message}}",
         "connectionSuccess": "Spojenie bolo úspešné",
         "fileSelectFailed": "Výber súboru zlyhal",
-        "updated": "Backend bol úspešne aktualizovaný",
-        "added": "Backend bol úspešne pridaný",
         "saveFailed": "Uloženie backendu zlyhalo: {{message}}",
-        "deleted": "Backend bol úspešne odstránený",
         "deleteFailed": "Odstránenie backendu zlyhalo: {{message}}",
         "onlyActiveBackend": "Ak chcete zmeniť konfiguračný súbor tohto backendu, najprv naň prepnite."
       },
@@ -2810,7 +2788,6 @@
         "saveSuccess": "Uložené: {{field}}",
         "saveError": "Uloženie {{field}} zlyhalo: {{error}}",
         "loadError": "Načítanie prepínačov rclone zlyhalo",
-        "resetAllSuccess": "Všetky prepínače rclone boli obnovené na predvolené hodnoty",
         "resetAllError": "Obnovenie prepínačov rclone zlyhalo"
       },
       "reset": {
@@ -3738,31 +3715,15 @@
         "other": "{{count}} vybraných položiek sa nepodarilo prečítať a nenahrajú sa."
       },
       "trashEmptied": "Čistenie bolo dokončené",
-      "rmdirsStarted": "Odstraňujú sa prázdne priečinky v „{{name}}“...",
       "deleteStarted": {
         "one": "Odstraňuje sa {{count}} položka...",
         "few": "Odstraňujú sa {{count}} položky...",
         "other": "Odstraňuje sa {{count}} položiek..."
       },
-      "copyStarted": {
-        "one": "Kopíruje sa {{count}} položka...",
-        "few": "Kopírujú sa {{count}} položky...",
-        "other": "Kopíruje sa {{count}} položiek..."
-      },
-      "moveStarted": {
-        "one": "Presúva sa {{count}} položka...",
-        "few": "Presúvajú sa {{count}} položky...",
-        "other": "Presúva sa {{count}} položiek..."
-      },
-      "renameStarted": "Premenovanie bolo spustené",
       "undoComplete": "Vrátenie späť bolo úspešné",
       "redoComplete": "Zopakovanie bolo úspešné",
-      "copyUrlStarted": "Sťahuje sa z URL...",
-      "getPublicLinkStarted": "Generuje sa verejný odkaz...",
-      "archiveCreateStarted": "Vytváranie archívu bolo spustené...",
       "sendToAdded": "'{{remote}}{{path}}' bolo pridané do ponuky správcu súborov",
-      "sendToRemoved": "'{{remote}}{{path}}' bolo odstránené z ponuky správcu súborov",
-      "indexStarted": "Zapisujú sa výpisy priečinkov..."
+      "sendToRemoved": "'{{remote}}{{path}}' bolo odstránené z ponuky správcu súborov"
     },
     "androidShare": {
       "uploadHere": {
@@ -4388,36 +4349,18 @@
     },
     "remote": {
       "created": "Vzdialené úložisko {{name}} bolo úspešne vytvorené",
-      "updated": "Vzdialené úložisko {{name}} bolo úspešne aktualizované",
-      "deleted": "Vzdialené úložisko {{name}} bolo úspešne odstránené"
-    },
-    "backend": {
-      "switched": "Prepnuté na backend {{name}}"
+      "updated": "Vzdialené úložisko {{name}} bolo úspešne aktualizované"
     },
     "rclone": {
       "updated": "Rclone bol úspešne aktualizovaný (kanál {{channel}})",
       "mountPluginInstalled": "Doplnok na pripojenie bol úspešne nainštalovaný",
       "remoteRestartRequired": "Rclone bol aktualizovaný na vzdialenom serveri. Na použitie novej verzie ručne reštartujte vzdialenú službu rclone."
     },
-    "job": {
-      "stopped": "Úloha bola úspešne zastavená",
-      "deleted": "Úloha bola úspešne odstránená",
-      "retried": "Úloha {{id}} beží znova"
-    },
     "security": {
-      "passwordRemoved": "Heslo bolo úspešne odstránené",
-      "passwordStored": "Heslo bolo úspešne uložené",
-      "unencrypted": "Konfigurácia bola úspešne dešifrovaná",
-      "encrypted": "Konfigurácia bola úspešne zašifrovaná",
       "passwordChanged": "Heslo ku konfigurácii bolo úspešne zmenené"
     },
     "vault": {
-      "unlocked": "Trezor bol úspešne odomknutý",
-      "locked": "Trezor bol úspešne zamknutý",
-      "enabled": "Šifrovanie trezoru bolo úspešne zapnuté",
-      "disabled": "Šifrovanie trezoru bolo úspešne vypnuté",
-      "passwordChanged": "Hlavné heslo trezoru bolo úspešne zmenené",
-      "timeoutUpdated": "Časový limit automatického zamknutia bol úspešne aktualizovaný"
+      "passwordChanged": "Hlavné heslo trezoru bolo úspešne zmenené"
     }
   },
   "overviews": {
@@ -4784,8 +4727,7 @@
     "refreshUi": "Obnoviť rozhranie",
     "clearCache": "Vymazať vyrovnávaciu pamäť",
     "openDevTools": "Otvoriť nástroje pre vývojárov",
-    "openDevToolsError": "Otvorenie DevTools zlyhalo",
-    "cleared": "Údaje boli vymazané"
+    "openDevToolsError": "Otvorenie DevTools zlyhalo"
   },
   "flow": {
     "title": "Flow",
@@ -5367,8 +5309,7 @@
         }
       },
       "editor": {
-        "configureNode": "Konfigurovať uzol: {{type}}",
-        "nodeSaved": "Nastavenia uzla pracovného postupu boli aktualizované"
+        "configureNode": "Konfigurovať uzol: {{type}}"
       },
       "emptyState": {
         "title": "Vitajte v nástroji na tvorbu pracovných postupov",
@@ -5393,9 +5334,6 @@
     "descPlaceholder": "Stručný popis týchto nastavení...",
     "configuredSections": "Nastavené sekcie",
     "nothingConfigured": "Zatiaľ nie je nič nastavené. Otvorte sekciu v bočnom paneli a zmeňte možnosť.",
-    "applySuccess": "Šablóna „{{name}}“ bola úspešne použitá.",
-    "savedSuccess": "Šablóna „{{name}}“ bola úspešne uložená.",
-    "deletedSuccess": "Šablóna bola úspešne odstránená.",
     "applyModalTitle": "Použiť šablónu",
     "applyStrategy": "Spôsob použitia",
     "strategyOverwrite": "Prepísať všetky hodnoty",
@@ -5437,7 +5375,6 @@
       "nextcloud": "Nastavenia WebDAV s väčšou veľkosťou bloku nahrávania pre Nextcloud a ownCloud."
     }
   },
-  "navigation": {},
   "provision": {
     "stages": {
       "downloading": "Sťahuje sa...",

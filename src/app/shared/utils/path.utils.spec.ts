@@ -19,6 +19,7 @@ import {
   getFullDisplayPath,
   getDisplaySegment,
   extractName,
+  nameOf,
   isLocalPath,
   isTrulyLocalPath,
   splitFsPath,
@@ -294,6 +295,20 @@ describe('path.utils', () => {
       expect(getDisplaySegment(cloudRoot, '')).toBe('Google Drive');
       expect(extractName('folder/file.txt')).toBe('file.txt');
       expect(extractName('', 'remoteName')).toBe('remoteName');
+    });
+  });
+
+  describe('nameOf', () => {
+    it('names the last segment of a remote or local path', () => {
+      expect(nameOf('drive:Archive')).toBe('Archive');
+      expect(nameOf('drive:docs/report.pdf')).toBe('report.pdf');
+      expect(nameOf('/home/user/photo.jpg')).toBe('photo.jpg');
+    });
+
+    it('keeps the root itself when there is nothing after it', () => {
+      expect(nameOf('drive:')).toBe('drive:');
+      expect(nameOf('/')).toBe('/');
+      expect(nameOf('')).toBe('');
     });
   });
 

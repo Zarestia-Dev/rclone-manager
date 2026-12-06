@@ -11,7 +11,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { BisyncConflict } from '@app/types';
 import { JobManagementService } from 'src/app/services/operations/job-management.service';
@@ -42,7 +42,6 @@ export class BisyncConflictsComponent {
   private readonly fileOps = inject(RemoteFileOperationsService);
   private readonly notifications = inject(NotificationService);
   private readonly modals = inject(ModalService);
-  private readonly translate = inject(TranslateService);
   private readonly backendTranslation = inject(BackendTranslationService);
 
   readonly jobId = input.required<number>();
@@ -175,9 +174,6 @@ export class BisyncConflictsComponent {
       );
       this.settled.update(map => new Map(map).set(key, keep));
       this.selection.update(selection => withMember(selection, key, false));
-      this.notifications.showSuccess(
-        this.translate.instant('shared.transferActivity.conflicts.resolved', { name: key })
-      );
     } catch (error) {
       console.error('Failed to resolve the bisync conflict:', error);
       this.notifications.showError(

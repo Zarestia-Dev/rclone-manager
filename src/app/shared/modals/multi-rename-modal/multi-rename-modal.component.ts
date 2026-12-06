@@ -251,9 +251,6 @@ export class MultiRenameModalComponent {
         });
 
       await this.remoteOps.renameBatch(renameItems, 'filemanager');
-      this.notifications.showSuccess(
-        this.translate.instant('nautilus.notifications.renameStarted')
-      );
       this.dismiss(true);
     } catch (err) {
       console.error('Batch rename failed', err);

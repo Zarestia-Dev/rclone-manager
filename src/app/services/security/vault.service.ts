@@ -147,13 +147,7 @@ export class VaultService extends TauriBaseService {
   async unlockVault(password: string): Promise<void> {
     this._isBusy.set(true);
     try {
-      await this.invokeWithNotification(
-        'unlock_vault',
-        { password },
-        {
-          successKey: 'backendSuccess.vault.unlocked',
-        }
-      );
+      await this.invokeWithNotification('unlock_vault', { password });
       this.lastTouchTime = Date.now();
     } finally {
       await this.refreshAfterOperation();
@@ -168,9 +162,7 @@ export class VaultService extends TauriBaseService {
   async lockVault(): Promise<void> {
     this._isBusy.set(true);
     try {
-      await this.invokeWithNotification('lock_vault', undefined, {
-        successKey: 'backendSuccess.vault.locked',
-      });
+      await this.invokeWithNotification('lock_vault');
     } finally {
       await this.refreshAfterOperation();
       this._isBusy.set(false);
@@ -184,13 +176,7 @@ export class VaultService extends TauriBaseService {
   async enableVault(password: string, timeoutSecs?: number): Promise<void> {
     this._isBusy.set(true);
     try {
-      await this.invokeWithNotification(
-        'enable_vault',
-        { password, timeoutSecs },
-        {
-          successKey: 'backendSuccess.vault.enabled',
-        }
-      );
+      await this.invokeWithNotification('enable_vault', { password, timeoutSecs });
       this.lastTouchTime = Date.now();
     } finally {
       await this.refreshAfterOperation();
@@ -205,13 +191,7 @@ export class VaultService extends TauriBaseService {
   async disableVault(password: string): Promise<void> {
     this._isBusy.set(true);
     try {
-      await this.invokeWithNotification(
-        'disable_vault',
-        { password },
-        {
-          successKey: 'backendSuccess.vault.disabled',
-        }
-      );
+      await this.invokeWithNotification('disable_vault', { password });
     } finally {
       await this.refreshAfterOperation();
       this._isBusy.set(false);
@@ -243,13 +223,7 @@ export class VaultService extends TauriBaseService {
   async setVaultLockTimeout(timeoutSecs?: number): Promise<void> {
     this._isBusy.set(true);
     try {
-      await this.invokeWithNotification(
-        'set_vault_lock_timeout',
-        { timeoutSecs },
-        {
-          successKey: 'backendSuccess.vault.timeoutUpdated',
-        }
-      );
+      await this.invokeWithNotification('set_vault_lock_timeout', { timeoutSecs });
     } finally {
       await this.refreshAfterOperation();
       this._isBusy.set(false);

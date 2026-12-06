@@ -181,6 +181,18 @@ impl Host for NativeHost {
     ) -> Result<(), String> {
         super::notification::dispatch(&self.0, ctx)
     }
+    #[cfg(desktop)]
+    fn present_main_window(&self) {
+        #[cfg(windows)]
+        crate::desktop::window::request_main_window(&self.0);
+        #[cfg(not(windows))]
+        {
+            let app = self.0.clone();
+            let _ = self.0.run_on_main_thread(move || {
+                crate::desktop::window::present_main_window(&app);
+            });
+        }
+    }
     fn is_focused(&self) -> bool {
         use tauri::Manager;
         self.0

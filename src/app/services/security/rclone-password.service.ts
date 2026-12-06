@@ -32,25 +32,19 @@ export class RclonePasswordService extends TauriBaseService {
   /**
    * Store password securely
    */
-  async storePassword(password: string, options?: { showSuccess?: boolean }): Promise<void> {
+  async storePassword(password: string): Promise<void> {
     await this.invokeWithNotification(
       'store_config_password',
       { password },
-      {
-        successKey:
-          options?.showSuccess === false ? undefined : 'backendSuccess.security.passwordStored',
-        errorKey: 'backendErrors.security.storeFailed',
-      }
+      { errorKey: 'backendErrors.security.storeFailed' }
     );
   }
 
   /**
    * Remove stored password
    */
-  async removeStoredPassword(options?: { showSuccess?: boolean }): Promise<void> {
+  async removeStoredPassword(): Promise<void> {
     await this.invokeWithNotification('remove_config_password', undefined, {
-      successKey:
-        options?.showSuccess === false ? undefined : 'backendSuccess.security.passwordRemoved',
       errorKey: 'backendErrors.security.rcloneError',
     });
   }
@@ -91,7 +85,6 @@ export class RclonePasswordService extends TauriBaseService {
       'encrypt_config',
       { password },
       {
-        successKey: 'backendSuccess.security.encrypted',
         errorKey: 'backendErrors.security.encryptFailed',
       }
     );
@@ -105,7 +98,6 @@ export class RclonePasswordService extends TauriBaseService {
       'unencrypt_config',
       { password },
       {
-        successKey: 'backendSuccess.security.unencrypted',
         errorKey: 'backendErrors.security.decryptFailed',
       }
     );

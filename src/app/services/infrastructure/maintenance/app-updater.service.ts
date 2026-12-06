@@ -234,12 +234,10 @@ export class AppUpdaterService extends TauriBaseService {
 
   async skipVersion(version: string): Promise<void> {
     if (!(await this.settings.skipVersion(version))) return;
-    this.notificationService.showInfo(this.translate.instant('updates.skipVersion', { version }));
   }
 
   async unskipVersion(version: string): Promise<void> {
     if (!(await this.settings.unskipVersion(version))) return;
-    this.notificationService.showSuccess(this.translate.instant('updates.restored', { version }));
     await this.checkForUpdates();
   }
 

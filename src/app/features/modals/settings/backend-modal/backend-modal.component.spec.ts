@@ -120,7 +120,7 @@ describe('BackendModalComponent', () => {
       expect(component.backendForm.get('password')?.hasError('required')).toBe(true);
     });
 
-    it('saves an edit through the shared form mapping and reports it once', async () => {
+    it('saves an edit through the shared form mapping and closes the form', async () => {
       component.startEdit(backend({ hasAuth: false }));
 
       await component.saveBackend();
@@ -130,7 +130,7 @@ describe('BackendModalComponent', () => {
         'NAS'
       );
       expect(service['updateBackend']).toHaveBeenCalledWith({ mapped: true });
-      expect(notifications.showSuccess).toHaveBeenCalledOnce();
+      expect(notifications.showSuccess).not.toHaveBeenCalled();
       expect(component.formMode()).toBeNull();
     });
 

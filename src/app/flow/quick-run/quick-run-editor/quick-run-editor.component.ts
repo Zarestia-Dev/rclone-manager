@@ -614,9 +614,6 @@ export class QuickRunEditorComponent implements OnInit {
           subtitle: input.description,
           config: { remoteName: input.remoteName, config: input.config },
         });
-        this.notificationService.showSuccess(
-          this.translate.instant('flow.workflow.editor.nodeSaved')
-        );
       } else if (!(await this.quickRunService.save(input))) return;
       this.closed.emit();
       this.dialogRef?.close(true);
@@ -840,9 +837,5 @@ export class QuickRunEditorComponent implements OnInit {
         group.markAsDirty();
       }
     }
-    if (!this.flagLoadFailed())
-      this.notificationService.showSuccess(
-        this.translate.instant('templates.applySuccess', { name: event.sourceName })
-      );
   }
 }

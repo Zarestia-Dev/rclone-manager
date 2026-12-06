@@ -399,8 +399,6 @@ export class DebugService extends TauriBaseService {
         console.error('Failed to clear caches:', err);
       }
     }
-
-    this.notificationService.showSuccess(this.t('developerTools.cleared'));
   }
 
   private t(key: string): string {

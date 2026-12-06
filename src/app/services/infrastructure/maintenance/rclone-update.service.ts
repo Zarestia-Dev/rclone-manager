@@ -126,7 +126,6 @@ export class RcloneUpdateService extends TauriBaseService {
     this._isCancelling.set(true);
     try {
       await this.invokeWithNotification('cancel_rclone_update', undefined, {
-        successKey: 'rcloneUpdate.cancelled',
         errorKey: 'rcloneUpdate.cancelFailed',
       });
     } catch (error) {
@@ -161,14 +160,10 @@ export class RcloneUpdateService extends TauriBaseService {
 
   async skipVersion(version: string): Promise<void> {
     if (!(await this.settings.skipVersion(version))) return;
-    this.notificationService.showInfo(this.translate.instant('rcloneUpdate.skipped', { version }));
   }
 
   async unskipVersion(version: string): Promise<void> {
     if (!(await this.settings.unskipVersion(version))) return;
-    this.notificationService.showSuccess(
-      this.translate.instant('rcloneUpdate.restored', { version })
-    );
     void this.checkForUpdates();
   }
 

@@ -13,7 +13,8 @@ import {
   JobStatsUpdatedEvent,
 } from '@app/types';
 
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import { NotificationService } from '../ui/notification.service';
 
 describe('JobManagementService', () => {
   let service: JobManagementService;
@@ -355,6 +356,79 @@ describe('JobManagementService', () => {
       await refresh;
       expect(mockApiClient.invoke).toHaveBeenCalledTimes(2);
       expect(service.jobs()).toHaveLength(2);
+    });
+  });
+
+  describe('Finished work', () => {
+    let showSuccess: ReturnType<typeof vi.spyOn>;
+    let instant: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      showSuccess = vi.spyOn(TestBed.inject(NotificationService), 'showSuccess');
+      instant = vi.spyOn(TestBed.inject(TranslateService), 'instant');
+    });
+
+    const end = (overrides: Partial<JobInfo>, ended = true): void =>
+      jobCacheChanged$.next({
+        jobId: 1,
+        backendName: 'Local',
+        job: createMockJob({ origin: 'filemanager', job_type: 'copy', ...overrides }),
+        ended,
+      });
+
+    it('tells the user that a job they started has finished, by the name of its file', () => {
+      end({ source: 'drive:docs/report.pdf' });
+
+      expect(showSuccess).toHaveBeenCalledOnce();
+      expect(instant).toHaveBeenCalledWith('fileBrowser.operations.finishedToast', {
+        type: 'fileBrowser.operations.types.copy',
+        what: 'report.pdf',
+        status: 'fileBrowser.operations.completed',
+      });
+    });
+
+    it('counts the items of a job with several sources', () => {
+      end({ source: ['drive:a', 'drive:b', 'drive:c'] });
+
+      expect(instant).toHaveBeenCalledWith('fileBrowser.operations.itemsCount', { count: 3 });
+      expect(showSuccess).toHaveBeenCalledOnce();
+    });
+
+    it('names the destination of a job that has no source', () => {
+      end({ job_type: 'index', source: '', destination: 'drive:site' });
+
+      expect(instant).toHaveBeenCalledWith(
+        'fileBrowser.operations.finishedToast',
+        expect.objectContaining({ what: 'site' })
+      );
+    });
+
+    it.each<[string, Partial<JobInfo>, boolean?]>([
+      ['a change that did not end the job', {}, false],
+      ['a job that failed', { status: 'Failed' }],
+      ['a job that was stopped', { status: 'Stopped' }],
+      ['a job of an automation', { origin: 'automation' }],
+      [
+        'a job of a workflow',
+        {
+          origin: 'dashboard',
+          starter: {
+            kind: 'workflow',
+            workflowId: 'wf',
+            workflowName: 'Workflow',
+            nodeId: 'n',
+            ancestors: [],
+          },
+        },
+      ],
+      ['an upload, which says so itself', { job_type: 'upload' }],
+      ['a download, which says so itself', { job_type: 'download' }],
+      ['a listing', { job_type: 'list' }],
+      ['a part of another job', { parent_job_id: 7 }],
+    ])('says nothing about %s', (_name, overrides, ended = true) => {
+      end(overrides, ended);
+
+      expect(showSuccess).not.toHaveBeenCalled();
     });
   });
 

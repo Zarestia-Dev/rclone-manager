@@ -50,14 +50,7 @@ export class UserTemplateService extends TauriBaseService {
 
     this._templates.set([newTemplate, ...previous]);
 
-    this.invokeWithNotification(
-      'save_user_template',
-      { id, template: input },
-      {
-        successKey: 'templates.savedSuccess',
-        successParams: { name: newTemplate.name },
-      }
-    ).catch(err => {
+    this.invokeWithNotification('save_user_template', { id, template: input }).catch(err => {
       console.warn('[UserTemplateService] Failed to save template to rcman backend:', err);
       this._templates.set(previous);
     });
@@ -78,14 +71,7 @@ export class UserTemplateService extends TauriBaseService {
     this._templates.set(list);
 
     const { id, ...template } = updated;
-    this.invokeWithNotification(
-      'update_user_template',
-      { id, template },
-      {
-        successKey: 'templates.savedSuccess',
-        successParams: { name: updated.name },
-      }
-    ).catch(err => {
+    this.invokeWithNotification('update_user_template', { id, template }).catch(err => {
       console.warn('[UserTemplateService] Failed to update template on rcman backend:', err);
       this._templates.set(previous);
     });
@@ -96,13 +82,7 @@ export class UserTemplateService extends TauriBaseService {
     const updated = previous.filter(t => t.id !== id);
     this._templates.set(updated);
 
-    this.invokeWithNotification(
-      'delete_user_template',
-      { id },
-      {
-        successKey: 'templates.deletedSuccess',
-      }
-    ).catch(err => {
+    this.invokeWithNotification('delete_user_template', { id }).catch(err => {
       console.warn('[UserTemplateService] Failed to delete template on rcman backend:', err);
       this._templates.set(previous);
     });

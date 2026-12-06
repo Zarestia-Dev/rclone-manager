@@ -323,11 +323,7 @@ export class CheckResultsTableComponent extends BaseTransfersTableComponent {
       await this.review([item]);
       return;
     }
-    if (await this.resolve(item, resolution)) {
-      this.notifications.showSuccess(
-        this.translate.instant('shared.transferActivity.actions.successSync')
-      );
-    }
+    await this.resolve(item, resolution);
   }
 
   protected async applyOneWay(): Promise<void> {
@@ -343,11 +339,7 @@ export class CheckResultsTableComponent extends BaseTransfersTableComponent {
     } finally {
       this.bulkBusy.set(false);
     }
-    if (started === items.length) {
-      this.notifications.showSuccess(
-        this.translate.instant('shared.transferActivity.bulk.started', { count: started })
-      );
-    } else if (started > 0) {
+    if (started > 0 && started < items.length) {
       this.notifications.showError(
         this.translate.instant('shared.transferActivity.bulk.partial', {
           started,
@@ -374,20 +366,12 @@ export class CheckResultsTableComponent extends BaseTransfersTableComponent {
         this.modals
           .openCheckCompare({
             entries: items.map(item => ({ name: item.name, ...compareSidesOf(item) })),
-            apply: (index, direction) => void this.resolveAndSay(items[index], direction),
+            apply: (index, direction) => void this.resolve(items[index], direction),
           })
           .afterClosed()
       );
     } finally {
       this.bulkBusy.set(false);
-    }
-  }
-
-  private async resolveAndSay(item: CompletedTransfer, direction: CheckDirection): Promise<void> {
-    if (await this.resolve(item, direction)) {
-      this.notifications.showSuccess(
-        this.translate.instant('shared.transferActivity.actions.successSync')
-      );
     }
   }
 

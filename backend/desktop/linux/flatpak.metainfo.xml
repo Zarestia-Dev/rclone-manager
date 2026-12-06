@@ -104,6 +104,36 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.3.8" date="2026-12-06">
+      <description>
+        <p>Added</p>
+        <ul>
+          <li>Sign In From Another Device: A remote that needs a sign-in shows the provider's page with Open Link and Copy Link, and accepts the address pasted back when the browser is on another device.</li>
+          <li>Arch Linux package for the desktop app, which updates itself with pacman.</li>
+          <li>Start early at sign-in on Windows, and a single click on the tray icon opens the window.</li>
+          <li>Notification when the rclone engine stops responding.</li>
+          <li>--version and --print-paths options, and any setting from an environment variable.</li>
+          <li>Template Manager shortcut (Ctrl + Alt + M).</li>
+        </ul>
+        <p>Changed</p>
+        <ul>
+          <li>Fewer pop-up messages and system notifications, with two new default rules: Problems and Updates, and Finished Work.</li>
+          <li>The app installs its own updates on every system from one signed catalog.</li>
+          <li>The tray appears before the engine starts, and startup waits for the engine as long as it takes.</li>
+          <li>Redesigned Template Manager and a clearer CLI import.</li>
+          <li>Docker image comes with rclone and restarts faster.</li>
+        </ul>
+        <p>Fixed</p>
+        <ul>
+          <li>Alert rules limited to some workflows never fired.</li>
+          <li>MQTT alerts were lost after a quiet moment.</li>
+          <li>Mounts set to start with the app were skipped when rclone was slow.</li>
+          <li>Start at login now works with a space in the path and reports failures.</li>
+          <li>The window no longer stays blank after the WebView2 process exits on Windows.</li>
+          <li>Escape no longer closes a dialog over a control that used the key.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.7" date="2026-11-27">
       <description>
         <p>Added</p>

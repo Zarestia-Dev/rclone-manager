@@ -14,7 +14,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { MatSidenavModule, MatDrawerMode } from '@angular/material/sidenav';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 
 import { PROFILE_ICONS, RcConfigOption, getOperationDef } from '@app/types';
 import { FlagConfigService } from 'src/app/services/remote/flag-config.service';
@@ -124,7 +124,6 @@ export class TransferOptionsModalComponent {
   private readonly backend = inject(BackendService);
   private readonly remoteFacade = inject(RemoteFacadeService);
   private readonly notifications = inject(NotificationService);
-  private readonly translate = inject(TranslateService);
   readonly iconService = inject(IconService);
   readonly data = inject<TransferOptionsModalData>(MAT_DIALOG_DATA);
 
@@ -278,9 +277,6 @@ export class TransferOptionsModalComponent {
       if (values) patchConfigOptions(this.optionsGroup(flag), values, this.flagFields()[flag]);
     }
     this.form.markAsDirty();
-    this.notifications.showSuccess(
-      this.translate.instant('templates.applySuccess', { name: event.sourceName })
-    );
   }
 
   /** The options as set: only the sections and remotes that have some. */

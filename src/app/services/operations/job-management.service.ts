@@ -20,6 +20,7 @@ import {
   JobStatsUpdatedEvent,
   JOB_STATUS,
   Origin,
+  getExecutionOrigin,
   isProfileScoped,
   profileOf,
   quickRunIdOf,
@@ -30,12 +31,39 @@ import {
 import { EventListenersService } from '../infrastructure/system/event-listeners.service';
 import { groupBy } from '../remote/utils/remote-config.utils';
 import { CoalescedTask } from 'src/app/shared/utils/coalesced-task.util';
+import { nameOf } from 'src/app/shared/utils/path.utils';
 import {
   compareJobsNewestFirst,
   findLatestJob,
   isNewerJobStats,
   normalizeJobStats,
 } from 'src/app/shared/utils/job-query.util';
+
+/**
+ * The jobs whose end is announced to the user who started them: the result of these is rarely on
+ * the screen they are looking at when the job ends. Uploads and downloads announce themselves.
+ */
+const ANNOUNCED_TYPES: ReadonlySet<JobActionType> = new Set<JobActionType>([
+  'copy',
+  'move',
+  'sync',
+  'bisync',
+  'check',
+  'delete',
+  'cleanup',
+  'rmdirs',
+  'rename',
+  'copyurl',
+  'archivecreate',
+  'archiveextract',
+  'index',
+]);
+/** The origins of work the user started by hand; the ones the default "finished work" rule names. */
+const ANNOUNCED_ORIGINS: ReadonlySet<Origin> = new Set<Origin>([
+  'dashboard',
+  'filemanager',
+  'quickrun',
+]);
 
 @Injectable({
   providedIn: 'root',
@@ -83,6 +111,7 @@ export class JobManagementService extends TauriBaseService {
       .listenToJobCacheChanged()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(event => {
+        if (event.ended) this.announceFinished(event.job);
         // While the whole list loads, its answer may be older than this change: load it again.
         // Before the first answer the selected backend is not known yet.
         if (this.statsDuringRefresh || !this.selectedBackend) refresh();
@@ -111,6 +140,34 @@ export class JobManagementService extends TauriBaseService {
       .subscribe(event => {
         this.updateJobStats(event);
       });
+  }
+
+  /**
+   * Tells that work the user started has finished. The system notification is withheld while the
+   * window has focus, and a failure is never withheld, so only a success needs saying here.
+   */
+  private announceFinished(job: JobInfo | null): void {
+    if (
+      !job ||
+      job.status !== JOB_STATUS.Completed ||
+      job.parent_job_id ||
+      !ANNOUNCED_TYPES.has(job.job_type) ||
+      !ANNOUNCED_ORIGINS.has(getExecutionOrigin(job))
+    ) {
+      return;
+    }
+    const sources = [job.source].flat().filter(Boolean);
+    const what =
+      sources.length > 1
+        ? this.translate.instant('fileBrowser.operations.itemsCount', { count: sources.length })
+        : nameOf(sources[0] ?? job.destination ?? '');
+    this.notificationService.showSuccess(
+      this.translate.instant('fileBrowser.operations.finishedToast', {
+        type: this.translate.instant(`fileBrowser.operations.types.${job.job_type}`),
+        what,
+        status: this.translate.instant('fileBrowser.operations.completed'),
+      })
+    );
   }
 
   /** Puts the job an event carries into the list, or takes it out, without loading the list. */
@@ -341,8 +398,6 @@ export class JobManagementService extends TauriBaseService {
       'stop_job',
       { jobid },
       {
-        successKey: 'backendSuccess.job.stopped',
-        successParams: { id: jobid.toString() },
         errorKey: 'backendErrors.job.executionFailed',
         errorParams: { id: jobid.toString() },
       }
@@ -359,8 +414,6 @@ export class JobManagementService extends TauriBaseService {
       'delete_job',
       { jobid },
       {
-        successKey: 'backendSuccess.job.deleted',
-        successParams: { id: jobid.toString() },
         errorKey: 'backendErrors.job.executionFailed',
         errorParams: { id: jobid.toString() },
       }
@@ -369,11 +422,7 @@ export class JobManagementService extends TauriBaseService {
 
   /** Runs a failed or stopped job again as a new job (only its failed parts, for a batch). */
   async retryJob(jobid: number): Promise<number> {
-    return this.invokeWithNotification<number>(
-      'retry_job',
-      { jobid },
-      { successKey: 'backendSuccess.job.retried', successParams: { id: jobid.toString() } }
-    );
+    return this.invokeWithNotification<number>('retry_job', { jobid });
   }
 
   /** Removes finished jobs from the list at once, without a notification for each. */

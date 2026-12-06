@@ -271,7 +271,7 @@ describe('WorkflowStorageService', () => {
     expect(state.currentWorkflow()).toBe(canvas);
   });
 
-  it('duplicateWorkflowWithFeedback duplicates and loads workflow into state', async () => {
+  it('duplicateAndOpenWorkflow duplicates and loads workflow into state', async () => {
     const wf: WorkflowDefinition = {
       id: 'wf-orig',
       name: 'Original Flow',
@@ -282,7 +282,7 @@ describe('WorkflowStorageService', () => {
     };
     await service.saveWorkflow(wf);
 
-    const dup = await service.duplicateWorkflowWithFeedback('wf-orig');
+    const dup = await service.duplicateAndOpenWorkflow('wf-orig');
     expect(dup).not.toBeNull();
     expect(dup?.name).toContain('Original Flow (Copy)');
   });
@@ -528,7 +528,7 @@ describe('WorkflowStorageService', () => {
 
       await service.createAndOpenWorkflow();
       await service.openTemplate(template.id);
-      expect(await service.duplicateWorkflowWithFeedback('wf-a')).toBeNull();
+      expect(await service.duplicateAndOpenWorkflow('wf-a')).toBeNull();
 
       expect(confirm).toHaveBeenCalledTimes(3);
       expect(state.currentWorkflowId()).toBe('wf-a');

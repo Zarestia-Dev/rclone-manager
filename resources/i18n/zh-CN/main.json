@@ -41,8 +41,6 @@
     "duplicate": "复制",
     "acknowledge": "确认",
     "actions": "操作",
-    "savedSuccessfully": "保存成功",
-    "deletedSuccessfully": "删除成功",
     "notConfigured": "未配置",
     "unknown": "未知",
     "notAvailable": "不适用",
@@ -293,11 +291,8 @@
     }
   },
   "rcloneUpdate": {
-    "cancelled": "Rclone 更新下载已取消。",
     "cancelFailed": "取消 Rclone 更新下载失败。",
-    "failed": "更新失败：{{error}}",
-    "skipped": "已跳过 Rclone 版本 {{version}}",
-    "restored": "已恢复 Rclone 版本 {{version}}"
+    "failed": "更新失败：{{error}}"
   },
   "alerts": {
     "title": "警报与通知",
@@ -673,7 +668,6 @@
         "description": "在上传，或复制、移动到其他远程存储之前，显示传输选项。默认传输选项已预先填好，也可以导入模板。"
       }
     },
-    "remoteSaved": "远程存储已成功保存",
     "remoteSaveFailed": "保存远程存储失败：{{error}}",
     "wizard": {
       "show_mascot": {
@@ -993,7 +987,6 @@
         "resolveToSrc": "复制到源",
         "copyUrl": "复制 URL",
         "download": "下载文件",
-        "successSync": "文件同步操作成功启动",
         "failSync": "同步文件失败: {{error}}",
         "successCopyUrl": "下载 URL 已复制到剪贴板",
         "failCopyUrl": "生成下载 URL 失败",
@@ -1024,8 +1017,7 @@
         }
       },
       "messages": {
-        "resolveFailed": "解决文件不匹配失败：{{error}}",
-        "resolveStarted": "文件不匹配处理已开始"
+        "resolveFailed": "解决文件不匹配失败：{{error}}"
       },
       "titleDelete": "删除活动",
       "titleActivity": "活动",
@@ -1077,9 +1069,6 @@
         "review": {
           "other": "查看 {{count}} 个冲突…"
         },
-        "started": {
-          "other": "已开始复制 {{count}} 个文件"
-        },
         "partial": "已开始 {{started}} 个复制任务,{{failed}} 个失败"
       },
       "compare": {
@@ -1125,7 +1114,6 @@
       "conflicts": {
         "empty": "本次运行没有冲突。",
         "loadFailed": "无法加载冲突。",
-        "resolved": "已解决 {{name}}",
         "keptPath1": "已保留 Path1 的版本",
         "keptPath2": "已保留 Path2 的版本"
       }
@@ -1276,8 +1264,6 @@
         "clearCache": "清除元数据缓存",
         "refreshAll": "刷新所有数据",
         "messages": {
-          "prioritized": "'{{name}}' 已优先",
-          "delayedSeconds": "延迟 {{seconds}} 秒",
           "actionFailed": "操作失败：{{error}}",
           "removed": "'{{path}}' 已移除",
           "removeFailed": "文件无法移除",
@@ -1804,14 +1790,12 @@
     "restartFailed": "重启应用失败：{{error}}",
     "availableNotification": "有可用更新：{{version}}，打开关于页面安装",
     "noUpdateAvailable": "暂无更新",
-    "skipVersion": "将跳过更新 {{version}}",
     "confirmApply": {
       "title": "应用更新",
       "message": "Apply the update? The application may restart. Active transfers, mounts, serves, and workflows may be interrupted.",
       "confirm": "应用",
       "cancel": "取消"
-    },
-    "restored": "已恢复版本 {{version}}"
+    }
   },
   "fileBrowser": {
     "resolveRemoteFailed": "无法解析此项目的远程存储",
@@ -1915,6 +1899,7 @@
     "operations": {
       "title": "操作",
       "completed": "已完成",
+      "finishedToast": "{{type}} · {{what}} · {{status}}",
       "failed": "失败",
       "cancelled": "已取消",
       "cancelJob": "取消",
@@ -1981,12 +1966,10 @@
       "save": "保存",
       "edit": "编辑",
       "cancel": "取消",
-      "saveSuccess": "文件保存成功",
       "saveError": "文件保存失败",
       "archiveContents": "归档内容",
       "shortcutTargets": "快捷方式目标",
       "extract": "解压",
-      "extracting": "正在解压 \"{{name}}\"...",
       "errorExtract": "解压归档失败",
       "errorListArchive": "列出归档内容失败",
       "openNative": "在外部应用中打开",
@@ -2526,10 +2509,7 @@
         "switchFailed": "切换失败：{{message}}",
         "connectionSuccess": "连接成功",
         "fileSelectFailed": "选择文件失败",
-        "updated": "后端更新成功",
-        "added": "后端添加成功",
         "saveFailed": "保存后端失败：{{message}}",
-        "deleted": "后端删除成功",
         "deleteFailed": "后端删除失败：{{message}}",
         "onlyActiveBackend": "请切换到此后端以修改其配置文件。"
       },
@@ -2715,7 +2695,6 @@
         "saveSuccess": "已保存：{{field}}",
         "saveError": "保存 {{field}} 失败：{{error}}",
         "loadError": "加载 Rclone 标志失败",
-        "resetAllSuccess": "所有 Rclone 标志已恢复默认",
         "resetAllError": "恢复 Rclone 标志失败"
       },
       "reset": {
@@ -3580,25 +3559,13 @@
         "other": "无法读取 {{count}} 个所选项目，这些项目不会被上传。"
       },
       "trashEmptied": "清理操作完成",
-      "rmdirsStarted": "正在删除 \"{{name}}\" 中的空文件夹...",
       "deleteStarted": {
         "other": "正在删除 {{count}} 项..."
       },
-      "copyStarted": {
-        "other": "正在复制 {{count}} 项..."
-      },
-      "moveStarted": {
-        "other": "正在移动 {{count}} 项..."
-      },
-      "renameStarted": "重命名操作已开始",
       "undoComplete": "撤销成功",
       "redoComplete": "重做成功",
-      "copyUrlStarted": "正在从 URL 下载...",
-      "getPublicLinkStarted": "正在生成公共链接...",
-      "archiveCreateStarted": "已开始创建归档操作...",
       "sendToAdded": "已将“{{remote}}{{path}}”添加至文件管理器右键菜单",
-      "sendToRemoved": "已将“{{remote}}{{path}}”从文件管理器右键菜单移除",
-      "indexStarted": "正在写入目录列表..."
+      "sendToRemoved": "已将“{{remote}}{{path}}”从文件管理器右键菜单移除"
     },
     "androidShare": {
       "uploadHere": {
@@ -4196,36 +4163,18 @@
     },
     "remote": {
       "created": "远程存储 {{name}} 创建成功",
-      "updated": "远程存储 {{name}} 更新成功",
-      "deleted": "远程存储 {{name}} 删除成功"
-    },
-    "backend": {
-      "switched": "已切换到后端 {{name}}"
+      "updated": "远程存储 {{name}} 更新成功"
     },
     "rclone": {
       "updated": "Rclone 更新成功（{{channel}} 通道）",
       "mountPluginInstalled": "挂载插件安装成功",
       "remoteRestartRequired": "Rclone 已在远程服务器上更新。请手动重启远程 rclone 服务以应用新版本。"
     },
-    "job": {
-      "stopped": "任务已停止",
-      "deleted": "任务已删除",
-      "retried": "任务 {{id}} 已重新运行"
-    },
     "security": {
-      "passwordRemoved": "密码已移除",
-      "passwordStored": "密码存储成功",
-      "unencrypted": "配置已解密",
-      "encrypted": "配置已加密",
       "passwordChanged": "配置密码已修改"
     },
     "vault": {
-      "unlocked": "保管库解锁成功",
-      "locked": "保管库已成功锁定",
-      "enabled": "保管库加密已成功启用",
-      "disabled": "保管库加密已停用",
-      "passwordChanged": "保管库主密码已成功更改",
-      "timeoutUpdated": "自动锁定超时已更新"
+      "passwordChanged": "保管库主密码已成功更改"
     }
   },
   "overviews": {
@@ -4592,8 +4541,7 @@
     "refreshUi": "刷新界面",
     "clearCache": "清空缓存",
     "openDevTools": "打开开发者工具",
-    "openDevToolsError": "打开开发者工具失败",
-    "cleared": "数据已清空"
+    "openDevToolsError": "打开开发者工具失败"
   },
   "flow": {
     "title": "流程",
@@ -5174,8 +5122,7 @@
         }
       },
       "editor": {
-        "configureNode": "配置节点：{{type}}",
-        "nodeSaved": "工作流节点设置已更新"
+        "configureNode": "配置节点：{{type}}"
       },
       "emptyState": {
         "title": "欢迎使用工作流构建器",
@@ -5201,9 +5148,6 @@
     "descPlaceholder": "这些设置的简要描述...",
     "configuredSections": "已配置的部分",
     "nothingConfigured": "尚未设置任何内容。请在侧边栏中打开一个部分并更改选项。",
-    "applySuccess": "已成功应用模板 \"{{name}}\"。",
-    "savedSuccess": "已成功保存模板 \"{{name}}\"。",
-    "deletedSuccess": "已成功删除模板。",
     "applyModalTitle": "应用模板",
     "applyStrategy": "应用策略",
     "strategyOverwrite": "覆盖所有现有值",
@@ -5245,7 +5189,6 @@
       "nextcloud": "WebDAV 设置，并为 Nextcloud 和 ownCloud 使用更大的上传分块大小。"
     }
   },
-  "navigation": {},
   "provision": {
     "stages": {
       "downloading": "正在下载...",

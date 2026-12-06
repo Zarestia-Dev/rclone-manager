@@ -129,7 +129,7 @@ describe('BisyncConflictsComponent', () => {
       'notes/b.md',
       'notes/c.md',
     ]);
-    expect(showSuccess).toHaveBeenCalledOnce();
+    expect(showSuccess).not.toHaveBeenCalled();
 
     answer('toDestination');
     await fixture.componentInstance['resolveOne'](conflicts[1]);

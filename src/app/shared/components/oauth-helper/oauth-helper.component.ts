@@ -24,8 +24,8 @@ import { isServerMode } from '../../../services/infrastructure/platform/api-clie
  * A card over the whole modal while rclone waits for a provider sign-in. From a browser on
  * another device the provider sends the person to an address that cannot load; pasting that
  * address here hands the result to rclone from the machine it runs on. The paste panel starts
- * open where the browser is usually elsewhere (the server app, a remote rclone) and closed on the
- * desktop.
+ * open in the server app, whose browser is on another device, and closed in the desktop app, which
+ * catches the redirect of its own browser itself, also for a remote rclone.
  */
 @Component({
   selector: 'app-oauth-helper',
@@ -59,7 +59,7 @@ export class OauthHelperComponent {
   readonly reachable = computed(
     () => this.isLocalBackend() || !this.url().startsWith('http://127.0.0.1:')
   );
-  readonly expanded = signal(isServerMode() || !this.isLocalBackend());
+  readonly expanded = signal(isServerMode());
   readonly address = signal('');
   readonly submitting = signal(false);
   /** rclone has the result and is finishing the sign-in. */

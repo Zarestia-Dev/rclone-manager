@@ -321,39 +321,24 @@ export class VfsControlPanelComponent {
   // ============ Queue Actions ============
 
   async prioritizeUpload(item: VfsQueueItem): Promise<void> {
-    await this.updateExpiry(
-      item,
-      PRIORITY_EXPIRY,
-      this.translate.instant('shared.vfsControl.actions.messages.prioritized', { name: item.name })
-    );
+    await this.updateExpiry(item, PRIORITY_EXPIRY);
   }
 
   async delayUpload(item: VfsQueueItem): Promise<void> {
-    await this.updateExpiry(
-      item,
-      DELAY_EXPIRY,
-      this.translate.instant('shared.vfsControl.actions.messages.delayedSeconds', {
-        seconds: DELAY_EXPIRY,
-      })
-    );
+    await this.updateExpiry(item, DELAY_EXPIRY);
   }
 
   async setCustomDelay(item: VfsQueueItem): Promise<void> {
     const seconds = this.delaySliderValue();
-    await this.updateExpiry(
-      item,
-      seconds,
-      this.translate.instant('shared.vfsControl.actions.messages.delayedSeconds', { seconds })
-    );
+    await this.updateExpiry(item, seconds);
     this.showDelaySlider.set(null);
   }
 
-  private async updateExpiry(item: VfsQueueItem, expiry: number, msg: string): Promise<void> {
+  private async updateExpiry(item: VfsQueueItem, expiry: number): Promise<void> {
     const fs = this.selectedVfs()?.name;
     if (!fs) return;
     try {
       await this.vfsService.setQueueExpiry(fs, item.id, expiry, false);
-      this.notification.showInfo(msg);
       void this.refreshStatsAndQueue();
     } catch (e) {
       this.notification.showError(

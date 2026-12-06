@@ -443,6 +443,14 @@ export function extractName(path: string, remoteName?: string): string {
   return remoteName ?? '';
 }
 
+/** A path's last name: `Archive` for `drive:Archive`, and the root itself for `drive:` or `/`. */
+export function nameOf(fs: string): string {
+  const name = getFilename(fs) || fs;
+  if (fs.includes('/')) return name;
+  const colon = name.indexOf(':');
+  return colon >= 0 && colon < name.length - 1 ? name.slice(colon + 1) : name;
+}
+
 export function isMultiPath(path: string | string[]): boolean {
   return Array.isArray(path) && path.length > 1;
 }
