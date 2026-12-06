@@ -41,8 +41,6 @@
     "duplicate": "Dupliquer",
     "acknowledge": "Acquitter",
     "actions": "Actions",
-    "savedSuccessfully": "Enregistré avec succès",
-    "deletedSuccessfully": "Supprimé avec succès",
     "notConfigured": "Non configuré",
     "unknown": "Inconnu",
     "notAvailable": "N/D",
@@ -300,11 +298,8 @@
     }
   },
   "rcloneUpdate": {
-    "cancelled": "Téléchargement de la mise à jour de rclone annulé.",
     "cancelFailed": "Échec de l'annulation du téléchargement de la mise à jour de rclone.",
-    "failed": "Échec de la mise à jour: {{error}}",
-    "skipped": "Version de rclone {{version}} ignorée",
-    "restored": "Version de rclone {{version}} restaurée"
+    "failed": "Échec de la mise à jour: {{error}}"
   },
   "alerts": {
     "title": "Alertes et notifications",
@@ -465,7 +460,6 @@
     "resetFailed": "Échec de la réinitialisation de {{key}} par défaut.",
     "loadFailed": "Impossible de charger les paramètres de l'application.",
     "remoteResetSuccess": "Les paramètres {{remote}} ont été réinitialisés avec succès",
-    "remoteSaved": "Remote enregistré avec succès",
     "remoteSaveFailed": "Échec de l'enregistrement du remote : {{error}}",
     "general": {
       "tray_enabled": {
@@ -1000,7 +994,6 @@
         "resolveToSrc": "Copier vers la source",
         "copyUrl": "Copier l'URL",
         "download": "Télécharger le fichier",
-        "successSync": "Opération de synchronisation du fichier démarrée avec succès",
         "failSync": "Échec de la synchronisation du fichier : {{error}}",
         "successCopyUrl": "URL de téléchargement copiée dans le presse-papiers",
         "failCopyUrl": "Échec de la génération de l'URL de téléchargement",
@@ -1009,7 +1002,6 @@
         "resolveChoose": "Choisir la version à conserver"
       },
       "messages": {
-        "resolveStarted": "La résolution du conflit de fichiers a commencé",
         "resolveFailed": "Échec de la résolution du conflit de fichiers : {{error}}"
       },
       "empty": {
@@ -1089,10 +1081,6 @@
           "one": "Examiner {{count}} conflit…",
           "other": "Examiner {{count}} conflits…"
         },
-        "started": {
-          "one": "Copie de {{count}} fichier lancée",
-          "other": "Copie de {{count}} fichiers lancée"
-        },
         "partial": "{{started}} copies lancées, {{failed}} en échec"
       },
       "compare": {
@@ -1139,7 +1127,6 @@
       "conflicts": {
         "empty": "Aucun conflit dans cette exécution.",
         "loadFailed": "Impossible de charger les conflits.",
-        "resolved": "{{name}} résolu",
         "keptPath1": "Version de Path1 conservée",
         "keptPath2": "Version de Path2 conservée"
       }
@@ -1290,8 +1277,6 @@
         "clearCache": "Effacer le cache des métadonnées",
         "refreshAll": "Rafraichir toutes les données",
         "messages": {
-          "prioritized": "'{{name}}' priorisée",
-          "delayedSeconds": "{{seconds}}s retardées",
           "actionFailed": "Échec de l'action : {{error}}",
           "removed": "Supprimé '{{path}}'",
           "removeFailed": "Le fichier ne peut être supprimé",
@@ -1823,14 +1808,12 @@
     "restartFailed": "Impossible de redémarrer l'application : {{error}}",
     "availableNotification": "Mise à jour disponible : {{version}}. Ouvert à l'installation.",
     "noUpdateAvailable": "Aucune mise à jour disponible",
-    "skipVersion": "La mise à jour {{version}} sera ignorée",
     "confirmApply": {
       "title": "Appliquer la mise à jour",
       "message": "Apply the update? The application may restart. Active transfers, mounts, serves, and workflows may be interrupted.",
       "confirm": "Appliquer",
       "cancel": "Annuler"
-    },
-    "restored": "Mise à jour de {{version}} restaurée"
+    }
   },
   "fileBrowser": {
     "resolveRemoteFailed": "Impossible de résoudre le dépôt distant pour cet élément",
@@ -1934,6 +1917,7 @@
     "operations": {
       "title": "Opérations",
       "completed": "Terminé",
+      "finishedToast": "{{type}} · {{what}} · {{status}}",
       "failed": "Échec",
       "cancelled": "Annulé",
       "cancelJob": "Annuler",
@@ -2005,12 +1989,10 @@
       "save": "Sauvegarder",
       "edit": "Modifier",
       "cancel": "Annuler",
-      "saveSuccess": "Fichier enregistré avec succès",
       "saveError": "Échec d'enregistrement du fichier",
       "archiveContents": "Contenu des archives",
       "shortcutTargets": "Cibles des raccourcis",
       "extract": "Extraire",
-      "extracting": "Extraction de {{name}}...",
       "errorExtract": "Impossible d'extraire l'archive",
       "errorListArchive": "Impossible de lister le contenu des archives",
       "openNative": "Ouvrir avec une application externe",
@@ -2593,10 +2575,7 @@
         "switchFailed": "Échec du changement : {{message}}",
         "connectionSuccess": "Connexion réussie",
         "fileSelectFailed": "Échec de la sélection du fichier",
-        "updated": "Backend mis à jour avec succès",
-        "added": "Backend ajouté avec succès",
         "saveFailed": "Échec de la sauvegarde du backend : {{message}}",
-        "deleted": "Backend supprimé avec succès",
         "deleteFailed": "Échec de la suppression du backend : {{message}}",
         "onlyActiveBackend": "Veuillez basculer vers ce backend pour modifier son fichier de configuration."
       },
@@ -2783,7 +2762,6 @@
         "saveSuccess": "Enregistré : {{field}}",
         "saveError": "Impossible d'enregistrer {{field}}: {{error}}",
         "loadError": "Impossible de charger les flags de rclone",
-        "resetAllSuccess": "Tous les flags de rclone réinitialisés aux valeurs par défaut",
         "resetAllError": "Échec de la réinitialisation des flags de rclone"
       },
       "reset": {
@@ -3679,28 +3657,14 @@
         "other": "{{count}} éléments sélectionnés n'ont pas pu être lus et ne seront pas téléversés."
       },
       "trashEmptied": "Opération de nettoyage terminée",
-      "rmdirsStarted": "Suppression des dossiers vides dans \"{{name}}\"...",
       "deleteStarted": {
         "one": "Suppression de {{count}} élément...",
         "other": "Suppression de {{count}} éléments..."
       },
-      "copyStarted": {
-        "one": "Copie de {{count}} élément...",
-        "other": "Copie de {{count}} éléments..."
-      },
-      "moveStarted": {
-        "one": "Déplacement de {{count}} élément...",
-        "other": "Déplacement de {{count}} éléments..."
-      },
-      "renameStarted": "Opération de renommage démarrée",
       "undoComplete": "Annulation réussie",
       "redoComplete": "Rétablissement réussi",
-      "copyUrlStarted": "Téléchargement depuis l'URL...",
-      "getPublicLinkStarted": "Génération du lien public...",
-      "archiveCreateStarted": "Création de l'archive démarrée...",
       "sendToAdded": "'{{remote}}{{path}}' ajouté au menu du gestionnaire de fichiers",
-      "sendToRemoved": "'{{remote}}{{path}}' retiré du menu du gestionnaire de fichiers",
-      "indexStarted": "Écriture des listes de répertoire..."
+      "sendToRemoved": "'{{remote}}{{path}}' retiré du menu du gestionnaire de fichiers"
     },
     "androidShare": {
       "uploadHere": {
@@ -4312,36 +4276,18 @@
     },
     "remote": {
       "created": "Dépôt distant {{name}} créé avec succès",
-      "updated": "Dépôt distant {{name}} mis à jour avec succès",
-      "deleted": "Dépôt distant {{name}}  supprimé avec succès"
-    },
-    "backend": {
-      "switched": "Basculé vers le backend {{name}}"
+      "updated": "Dépôt distant {{name}} mis à jour avec succès"
     },
     "rclone": {
       "updated": "Rclone mis à jour avec succès ( canal{{channel}})",
       "mountPluginInstalled": "Plug-in de montage installé avec succès",
       "remoteRestartRequired": "Rclone a été mis à jour sur le serveur distant. Veuillez redémarrer le service de Rclone distant manuellement pour appliquer la nouvelle version."
     },
-    "job": {
-      "stopped": "Job arrêté avec succès",
-      "deleted": "Le job a été supprimé",
-      "retried": "Le job {{id}} est relancé"
-    },
     "security": {
-      "passwordRemoved": "Mot de passe supprimé avec succès",
-      "passwordStored": "Mot de passe stocké avec succès",
-      "unencrypted": "Configuration déchiffrée avec succès",
-      "encrypted": "Configuration chiffrée avec succès",
       "passwordChanged": "Mot de passe de configuration modifié avec succès"
     },
     "vault": {
-      "unlocked": "Coffre-fort déverrouillé avec succès",
-      "locked": "Coffre-fort verrouillé avec succès",
-      "enabled": "Chiffrement du coffre-fort activé avec succès",
-      "disabled": "Chiffrement du coffre-fort désactivé avec succès",
-      "passwordChanged": "Mot de passe maître changé avec succès",
-      "timeoutUpdated": "Délai de verrouillage automatique mis à jour"
+      "passwordChanged": "Mot de passe maître changé avec succès"
     }
   },
   "overviews": {
@@ -4708,8 +4654,7 @@
     "refreshUi": "Actualiser l'interface utilisateur",
     "clearCache": "Vider le cache",
     "openDevTools": "Ouvrir les outils de développement",
-    "openDevToolsError": "Impossible d'ouvrir DevTools",
-    "cleared": "Données effacées"
+    "openDevToolsError": "Impossible d'ouvrir DevTools"
   },
   "flow": {
     "title": "Flux",
@@ -5291,8 +5236,7 @@
         }
       },
       "editor": {
-        "configureNode": "Configurer le nœud : {{type}}",
-        "nodeSaved": "Paramètres du nœud de flux de travail mis à jour"
+        "configureNode": "Configurer le nœud : {{type}}"
       },
       "emptyState": {
         "title": "Bienvenue dans le constructeur de flux",
@@ -5317,9 +5261,6 @@
     "descPlaceholder": "Brève description de ces paramètres...",
     "configuredSections": "Sections configurées",
     "nothingConfigured": "Rien n'est encore défini. Ouvrez une section dans la barre latérale et modifiez une option.",
-    "applySuccess": "Modèle \"{{name}}\" appliqué avec succès.",
-    "savedSuccess": "Modèle \"{{name}}\" enregistré avec succès.",
-    "deletedSuccess": "Modèle supprimé avec succès.",
     "applyModalTitle": "Appliquer le modèle",
     "applyStrategy": "Stratégie d'application",
     "strategyOverwrite": "Écraser toutes les valeurs",
@@ -5361,7 +5302,6 @@
       "nextcloud": "Les réglages WebDAV avec une taille de fragment d'envoi plus grande pour Nextcloud et ownCloud."
     }
   },
-  "navigation": {},
   "provision": {
     "stages": {
       "downloading": "Téléchargement...",
