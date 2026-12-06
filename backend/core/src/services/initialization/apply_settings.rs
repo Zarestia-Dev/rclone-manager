@@ -5,12 +5,6 @@ use crate::{
     services::settings::{rclone_backend::load_backend_options, schema::AppSettings},
 };
 
-/// Apply every core setting: the ones the engine needs, then the application's own.
-pub async fn apply_core_settings(app_handle: &crate::context::AppHandle, settings: &AppSettings) {
-    apply_engine_settings(app_handle, settings).await;
-    apply_app_settings(settings);
-}
-
 /// Apply the settings a freshly started engine needs (bandwidth limit and rclone backend options)
 pub async fn apply_engine_settings(app_handle: &crate::context::AppHandle, settings: &AppSettings) {
     // Bandwidth Limits

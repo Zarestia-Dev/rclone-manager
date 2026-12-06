@@ -1,2 +1,4 @@
 # Normalize all text files to LF endings on checkout/commit
 * text=auto eol=lf
+# cmd.exe misreads some batch files with LF endings
+*.cmd text eol=crlf

@@ -152,6 +152,8 @@ Section Uninstall
     ${EndIf}
   ${EndIf}
   !insertmacro WAIT_FOR_APP "$INSTDIR\${EXE}" "${PRODUCTNAME}"
+  ; The task of an early start at login names the executable; it removes the task.
+  ExecWait '"$INSTDIR\${EXE}" --remove-windows-startup-task'
   Delete "$INSTDIR\${EXE}"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"

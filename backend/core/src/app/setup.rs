@@ -77,7 +77,9 @@ pub fn setup_context(
     app.manage(backend_manager);
     app.manage(rcman_manager);
 
-    app.manage(tokio::sync::Mutex::new(RcApiEngine::default()));
+    let engine = RcApiEngine::default();
+    app.manage(engine.phase_watch());
+    app.manage(tokio::sync::Mutex::new(engine));
 
     let transport: Arc<dyn crate::rclone::backend::RcloneTransport> = Arc::new(
         rclone::backend::routing_transport::RoutingTransport::new(app_handle.clone()),

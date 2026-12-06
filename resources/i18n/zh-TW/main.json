@@ -494,7 +494,7 @@
       },
       "start_on_startup_early": {
         "label": "登入時提早啟動",
-        "description": "啟用自動啟動後，Windows 工作排程器會在你登入時立即將此副本啟動至系統匣。"
+        "description": "Windows 工作排程器會在你登入時立即將此副本啟動至系統匣。"
       },
       "notifications": {
         "label": "啟用通知",
@@ -4387,7 +4387,8 @@
       "automationFailed": "{{type}} 自動化錯誤",
       "automationStopped": "{{type}} 自動化已停止",
       "allJobsStopped": "所有任務已停止",
-      "startupMountsUnavailable": "已略過啟動時掛載",
+      "startupWaiting": "正在等待 rclone 引擎",
+      "startupFailed": "啟動失敗",
       "automationUnavailable": "自動化無法使用",
       "testAlert": "測試警報",
       "allServesStopped": "所有伺服器已停止",
@@ -4433,7 +4434,8 @@
       "serveFailed": "無法在 {{backend}} 上為遠端連線 {{remote}} 啟動服務：{{error}}",
       "serveStopped": "已停止 {{backend}} 上 {{remote}} 的服務。",
       "allJobsStopped": "已成功終止所有活動任務。",
-      "startupMountsUnavailable": "由於 rclone API 無法使用，已略過設定為啟動時掛載的磁碟機：{{error}}",
+      "startupWaiting": "設定為隨應用程式啟動的掛載和其他工作，將在 rclone 引擎執行後立即開始。",
+      "startupFailed": "RClone Manager 無法完成啟動。請重新啟動應用程式以再試一次：{{error}}",
       "automationUnavailable": "無法啟動排程和檔案監看：{{error}}",
       "testAlert": "這是來自 RClone Manager 的測試警報。",
       "allServesStopped": "已成功關閉所有活動伺服器。",

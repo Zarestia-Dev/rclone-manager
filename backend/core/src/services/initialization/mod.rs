@@ -14,10 +14,11 @@ use crate::services::settings::AppSettingsManager;
 use crate::utils::app::notification::{NotificationEvent, SystemStage, notify};
 #[cfg(not(feature = "librclone"))]
 use crate::utils::constants::LOCAL_BACKEND_NAME;
-use crate::utils::types::events::{ALERTS_CACHE_CHANGED, APP_EVENT, SYSTEM_SETTINGS_CHANGED};
+use crate::utils::types::events::{
+    ALERTS_CACHE_CHANGED, SYSTEM_SETTINGS_CHANGED, UPDATE_TRAY_MENU,
+};
 use crate::utils::types::state::RcloneState;
 use log::{debug, error, info, warn};
-use serde_json::json;
 
 /// Handles async startup tasks using a phased approach
 pub async fn initialization(app_handle: crate::context::AppHandle) -> Result<(), String> {
@@ -48,11 +49,19 @@ pub async fn initialization(app_handle: crate::context::AppHandle) -> Result<(),
         return Ok(());
     }
 
-    let result = initialize_unlocked(app_handle).await;
-    if let Err(error) = &result {
-        bridge::emit(
-            APP_EVENT,
-            json!({ "status": "startup_failed", "message": error }),
+    let result = initialize_unlocked(app_handle.clone()).await;
+    // A lock during startup is no failure: the unlock starts it again.
+    if let Err(error) = &result
+        && !crate::services::settings::access::is_locked(&app_handle)
+        && !state.is_shutting_down()
+    {
+        // Nothing would start it again, and the poller would wait for it forever.
+        crate::rclone::engine::lifecycle::mark_startup_complete(&app_handle);
+        notify(
+            &app_handle,
+            NotificationEvent::System(SystemStage::StartupFailed {
+                error: error.clone(),
+            }),
         );
     }
     result
@@ -93,10 +102,31 @@ async fn restore_saf_mounts(app: &AppHandle) {
 async fn initialize_unlocked(app_handle: AppHandle) -> Result<(), String> {
     let state = app_handle.state::<RcloneState>();
     let session_revision = crate::services::settings::access::revision(&app_handle);
+    // Whether startup goes on: not once the app shuts down, nor after the session it began
+    // in was locked (the unlock starts it again).
+    let proceed = || -> Result<bool, String> {
+        if state.is_shutting_down() {
+            return Ok(false);
+        }
+        crate::services::settings::access::require_session(&app_handle, session_revision)?;
+        Ok(true)
+    };
+    // A start that only runs a Send To transfer exits when it is done. What starts with the
+    // app (the tray, automations, auto-starts, update checks) is left to the app.
+    let transfer_only = app_handle
+        .try_state::<crate::services::cli::GeneralArgs>()
+        .is_some_and(|args| args.send_to_remote.is_some());
 
     if let Err(e) = async_core_setup(&app_handle).await {
         error!("Phase 0 Core Setup failed: {e}");
         return Err(e);
+    }
+
+    // Before the engine: a start in the tray has no other window, and everything below can
+    // take a while. The menu fills in as the caches load.
+    #[cfg(feature = "tray")]
+    if !transfer_only && let Err(e) = crate::services::tray::native::start(&app_handle).await {
+        error!("Failed to setup tray: {e}");
     }
 
     if let Err(e) = bootstrap::init_all(&app_handle).await {
@@ -114,6 +144,15 @@ async fn initialize_unlocked(app_handle: AppHandle) -> Result<(), String> {
 
     #[cfg(target_os = "android")]
     restore_saf_mounts(&app_handle).await;
+
+    if !proceed()? {
+        return Ok(());
+    }
+    if transfer_only {
+        info!("Started for a Send To transfer: automations and auto-starts stay off");
+        crate::rclone::engine::lifecycle::mark_startup_complete(&app_handle);
+        return Ok(());
+    }
 
     info!("Phase 4: Starting services...");
 
@@ -134,31 +173,24 @@ async fn initialize_unlocked(app_handle: AppHandle) -> Result<(), String> {
 
     crate::services::lifecycle::auto_updater::init_auto_updater(app_handle.clone());
 
-    #[cfg(feature = "tray")]
-    {
-        if let Err(e) = crate::services::tray::native::start(&app_handle).await {
-            error!("Failed to setup tray: {e}");
-        }
-    }
-
-    if state.is_shutting_down() {
+    if !proceed()? {
         return Ok(());
     }
-    crate::services::settings::access::require_session(&app_handle, session_revision)?;
     if autostarts.is_some() {
         for failure in start_automation_runtime(&app_handle).await {
             error!("{failure}");
         }
     }
-    if state.is_shutting_down() {
+    if !proceed()? {
         return Ok(());
     }
-    crate::services::settings::access::require_session(&app_handle, session_revision)?;
     // Optional remote auto-starts can be slow; monitoring must already be
     // available while those operations are starting.
     crate::rclone::engine::lifecycle::mark_startup_complete(&app_handle);
     #[cfg(target_os = "android")]
     crate::services::lifecycle::keep_alive::request_sync(&app_handle);
+    // The tray was built before the Quick Runs and Workflows were loaded.
+    bridge::emit(UPDATE_TRAY_MENU, ());
 
     info!("Phase 5: Running post-initialization tasks");
     let remotes = autostarts.map(|autostarts| autostarts.start(&app_handle));
@@ -199,8 +231,7 @@ pub async fn refresh_system(app_handle: AppHandle) -> Result<(), String> {
                 &app_handle,
                 "settings_reload",
             )
-            .await;
-            true
+            .await
         }
         _ => false,
     };
@@ -209,8 +240,9 @@ pub async fn refresh_system(app_handle: AppHandle) -> Result<(), String> {
 
     rclone_env::load_stored_config_password(manager.inner());
 
-    // A restarted engine's post-start setup has already refreshed the remote caches. A failed
-    // refresh must not leave the rest of the restore unapplied, so it is reported last.
+    // A restarted engine's post-start setup has already refreshed the remote caches and applied
+    // the engine settings. A failed refresh must not leave the rest of the restore unapplied, so
+    // it is reported last.
     let cache_result = initialize_caches(&app_handle, !restarted).await;
 
     crate::services::automation::commands::reload_automations_from_configs(&app_handle).await?;
@@ -218,7 +250,10 @@ pub async fn refresh_system(app_handle: AppHandle) -> Result<(), String> {
     app_handle
         .state::<std::sync::Arc<crate::services::settings::access::VaultAccess>>()
         .set_language(&settings.general.language, manager.is_vault_enabled());
-    apply_settings::apply_core_settings(&app_handle, &settings).await;
+    if !restarted {
+        apply_settings::apply_engine_settings(&app_handle, &settings).await;
+    }
+    apply_settings::apply_app_settings(&settings);
 
     bridge::emit(
         crate::utils::types::events::REMOTE_SETTINGS_CHANGED,
@@ -363,11 +398,15 @@ async fn async_core_setup(app_handle: &AppHandle) -> Result<(), String> {
     crate::utils::logging::log::init_logging(&settings.developer.log_level, app_handle.clone())
         .map_err(|e| format!("Failed to initialize logging: {e}"))?;
 
+    // Windows asks Task Scheduler, which takes a while; nothing below waits for it.
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    if settings.general.start_on_startup
-        && let Err(error) = crate::utils::app::autostart::sync(app_handle).await
-    {
-        error!("Failed to refresh the start-at-login entry: {error}");
+    if settings.general.start_on_startup {
+        let app = app_handle.clone();
+        crate::utils::spawn(async move {
+            if let Err(error) = crate::utils::app::autostart::sync(&app).await {
+                error!("Failed to refresh the start-at-login entry: {error}");
+            }
+        });
     }
 
     info!("Phase 0 Core Setup complete");

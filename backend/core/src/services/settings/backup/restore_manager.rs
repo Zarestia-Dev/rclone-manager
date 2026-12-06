@@ -24,6 +24,9 @@ pub async fn restore_settings(
             crate::localized_error!("backendErrors.vault.operationFailed", "error" => rcman::Error::ConfigLocked),
         );
     }
+    // A restored start-at-login setting has to move the entry, as the preferences do.
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let startup_before = manager.get_all().ok().map(|settings| settings.general);
     let mut options = rcman::RestoreOptions::from_path(&backup_path)
         .restore_settings(true)
         .overwrite(true)
@@ -81,6 +84,12 @@ pub async fn restore_settings(
     };
     // Even an error can follow a managed commit or an incomplete rollback.
     let refresh = crate::services::initialization::refresh_system(app.clone()).await;
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    if let Some(before) = startup_before
+        && let Err(error) = crate::utils::app::autostart::apply_restored(&app, before).await
+    {
+        log::error!("Failed to apply the restored start-at-login setting: {error}");
+    }
     crate::services::settings::vault::emit_vault_state(&app, "restored");
     match (outcome, refresh) {
         (Ok(message), Ok(())) => Ok(message),

@@ -499,7 +499,7 @@
       },
       "start_on_startup_early": {
         "label": "Iniciar antes al iniciar sesión",
-        "description": "Si el inicio automático está activado, el Programador de tareas de Windows abre esta copia en la bandeja del sistema al iniciar sesión."
+        "description": "El Programador de tareas de Windows abre esta copia en la bandeja del sistema en cuanto inicias sesión."
       },
       "notifications": {
         "label": "Habilitar notificaciones",
@@ -4422,7 +4422,8 @@
       "automationFailed": "Error en automatización de {{type}}",
       "automationStopped": "Automatización de {{type}} detenida",
       "allJobsStopped": "Todos los trabajos detenidos",
-      "startupMountsUnavailable": "Montajes de inicio omitidos",
+      "startupWaiting": "Esperando al motor de rclone",
+      "startupFailed": "Error al iniciar",
       "automationUnavailable": "Automatización no disponible",
       "testAlert": "Alerta de prueba",
       "allServesStopped": "Todos los servidores detenidos",
@@ -4464,7 +4465,8 @@
       "serveFailed": "Error al iniciar el servicio para {{remote}} en {{backend}}: {{error}}",
       "serveStopped": "Servidor detenido para {{remote}} en {{backend}}.",
       "allJobsStopped": "Todos los trabajos activos se detuvieron con éxito.",
-      "startupMountsUnavailable": "Se omitieron las unidades configuradas para montarse al inicio porque la API de rclone no estaba disponible: {{error}}",
+      "startupWaiting": "Los montajes y otras tareas configurados para iniciarse con la aplicación se iniciarán en cuanto el motor de rclone esté en marcha.",
+      "startupFailed": "RClone Manager no pudo terminar de iniciarse. Reinicia la aplicación para volver a intentarlo: {{error}}",
       "automationUnavailable": "No se pudieron iniciar las programaciones ni los observadores de archivos: {{error}}",
       "testAlert": "Esta es una alerta de prueba de RClone Manager.",
       "allServesStopped": "Todos los servidores activos se cerraron con éxito.",

@@ -31,6 +31,9 @@ const POLL_ACTIVE: Duration = Duration::from_secs(1);
 /// Wait before the second restart attempt of an engine that stays down. It doubles up to
 /// the maximum, so a missing binary or an unreachable remote is not retried every tick.
 const RESTART_BACKOFF_START: Duration = Duration::from_secs(2);
+/// Failed polls in a row before the engine counts as lost. One slow answer, such as while
+/// the mounts of the startup load, must not restart it: a restart ends its mounts and jobs.
+const FAILED_POLLS_BEFORE_RESTART: u32 = 3;
 const RESTART_BACKOFF_MAX: Duration = Duration::from_secs(30);
 
 fn next_restart_delay(current: Duration) -> Duration {
@@ -112,6 +115,7 @@ pub fn start_system_poller(app_handle: AppHandle) {
         let mut inactive_reported = false;
         // Set when the engine was lost, cleared by the next good poll: one report per outage.
         let mut engine_lost_reported = false;
+        let mut failed_polls = 0;
 
         loop {
             time::sleep(POLL_ACTIVE).await;
@@ -184,9 +188,11 @@ pub fn start_system_poller(app_handle: AppHandle) {
                 burst_ticks = BURST_TICK_COUNT;
                 continue;
             }
+            let mut restart = false;
             match result {
                 Ok(payload) => {
                     engine_lost_reported = false;
+                    failed_polls = 0;
                     has_active_jobs = payload.has_active_jobs;
                     if burst_ticks > 0 {
                         burst_ticks = burst_ticks.saturating_sub(1);
@@ -197,7 +203,11 @@ pub fn start_system_poller(app_handle: AppHandle) {
                     if is_auth_error(&batch_err) {
                         error!("Poller batch failed with auth error (not restarting): {batch_err}");
                         mark_engine_auth_failed(&app_handle, batch_err.to_string()).await;
+                    } else if failed_polls + 1 < FAILED_POLLS_BEFORE_RESTART {
+                        failed_polls += 1;
+                        warn!("Poller batch failed ({failed_polls} in a row): {batch_err}");
                     } else {
+                        failed_polls = 0;
                         error!("Poller batch failed, restarting engine: {batch_err}");
                         // An engine stopped on purpose (an update, the shutdown) is no longer
                         // running by now.
@@ -215,13 +225,17 @@ pub fn start_system_poller(app_handle: AppHandle) {
                         }
                         crate::rclone::engine::lifecycle::mark_engine_dead(&app_handle).await;
                         restart_backoff.record_attempt(time::Instant::now());
-                        start_engine_if_not_running(&app_handle).await;
+                        restart = true;
                     }
                     burst_ticks = BURST_TICK_COUNT;
                     crate::services::bridge::emit(SYSTEM_STATUS, SystemStatusPayload::error());
                 }
             }
             drop(selection_guard);
+            // A start can take seconds; a backend switch meanwhile must not wait for it.
+            if restart {
+                start_engine_if_not_running(&app_handle).await;
+            }
 
             if let Some(delay) = idle_delay(is_visible, burst_ticks, has_active_jobs) {
                 time::sleep(delay).await;

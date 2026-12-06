@@ -186,6 +186,8 @@ export interface RcloneFlagMetadata {
   placeholder?: string;
   /** Kept with the settings but not shown in the preferences window. */
   hidden?: boolean;
+  /** The `category.key` of an on/off setting that has to be on for this one to apply. */
+  depends_on?: string;
 }
 
 export interface SettingMetadata<T = ConfigValue> {

@@ -12,30 +12,20 @@ use std::sync::LazyLock;
 mod windows_task;
 
 #[cfg(all(windows, feature = "tray"))]
-pub use windows_task::claim_tray_startup;
+pub use windows_task::handle_startup_args;
 #[cfg(all(windows, feature = "tray"))]
 pub(crate) use windows_task::{Mode as WindowsMode, Transition as WindowsTransition};
 
+/// Applies a change of the Windows startup mode around `save`: whether the change itself
+/// failed (and was undone) or `save` did, is told apart by the nesting of the result.
 #[cfg(all(windows, feature = "tray"))]
-pub(crate) fn change_windows<T>(
+pub(crate) fn change_windows<T, E>(
     app: &AppHandle,
     mode: impl FnOnce() -> Result<Option<WindowsTransition>, String>,
     refresh: bool,
-    save: impl FnOnce() -> Result<T, String>,
-) -> Result<T, String> {
-    windows_task::change(
-        app.product().display_name,
-        executable()?,
-        mode,
-        refresh,
-        save,
-    )
-}
-
-/// Called by the Windows installer before the executable is removed.
-#[cfg(all(windows, feature = "tray"))]
-pub fn remove_windows_startup_task() -> Result<(), String> {
-    windows_task::cleanup(executable()?)
+    save: impl FnOnce() -> Result<T, E>,
+) -> Result<Result<T, E>, String> {
+    windows_task::change(app.product(), executable()?, mode, refresh, save)
 }
 
 /// Read at start: once a package update replaces the file, Linux names the running
@@ -98,11 +88,14 @@ fn quote_desktop_entry(path: &str) -> String {
     quoted.replace('\\', "\\\\")
 }
 
+/// On Windows the entry is the user's own, also when the app runs elevated: a machine-wide
+/// one would start the app for every user, and turning it off without elevation fails.
 fn entry(name: &str, path: &Path, args: &[&str]) -> Result<auto_launch::AutoLaunch, String> {
     auto_launch::AutoLaunchBuilder::new()
         .set_app_name(name)
         .set_app_path(&quote_path(&path.display().to_string()))
         .set_args(args)
+        .set_windows_enable_mode(auto_launch::WindowsEnableMode::CurrentUser)
         .build()
         .map_err(|error| error.to_string())
 }
@@ -147,7 +140,10 @@ pub async fn set(app: &AppHandle, enabled: bool) -> Result<(), String> {
     if sandboxed() {
         return request_background(app, enabled).await;
     }
-    let entry = app_entry(app)?;
+    write(&app_entry(app)?, enabled)
+}
+
+fn write(entry: &auto_launch::AutoLaunch, enabled: bool) -> Result<(), String> {
     if enabled {
         entry.enable()
     } else {
@@ -174,33 +170,82 @@ pub async fn sync(app: &AppHandle) -> Result<(), String> {
         return Ok(());
     }
     #[cfg(all(windows, feature = "tray"))]
-    if app.product().mode == "desktop" {
-        use crate::services::settings::{AppSettingsManager, blocking};
-        let app = app.clone();
-        let startup_app = app.clone();
-        return blocking(&app, move |manager: &AppSettingsManager| {
-            change_windows(
-                &startup_app,
-                || {
-                    let settings = manager.get_all().map_err(|error| error.to_string())?;
-                    Ok(settings.general.start_on_startup.then(|| {
-                        let mode = WindowsMode::from_settings(
-                            true,
-                            settings.general.start_on_startup_early,
-                        );
-                        WindowsTransition {
-                            from: mode,
-                            to: mode,
-                        }
-                    }))
-                },
-                true,
-                || Ok(()),
-            )
+    {
+        change_windows_to_saved(app, true, |saved| {
+            let mode =
+                WindowsMode::from_settings(saved.start_on_startup, saved.start_on_startup_early);
+            (mode != WindowsMode::Off).then_some(WindowsTransition {
+                from: mode,
+                to: mode,
+            })
         })
-        .await?;
+        .await
     }
-    set(app, true).await
+    #[cfg(not(all(windows, feature = "tray")))]
+    {
+        set(app, true).await
+    }
+}
+
+/// Applies the change `transition` picks from the saved settings, with nothing more to save.
+#[cfg(all(windows, feature = "tray"))]
+async fn change_windows_to_saved(
+    app: &AppHandle,
+    refresh: bool,
+    transition: impl FnOnce(
+        &crate::services::settings::schema::GeneralSettings,
+    ) -> Option<WindowsTransition>
+    + Send
+    + 'static,
+) -> Result<(), String> {
+    use crate::services::settings::{AppSettingsManager, blocking};
+    let startup_app = app.clone();
+    blocking(app, move |manager: &AppSettingsManager| {
+        change_windows(
+            &startup_app,
+            || {
+                let saved = manager.get_all().map_err(|error| error.to_string())?;
+                Ok(transition(&saved.general))
+            },
+            refresh,
+            || Ok::<_, String>(()),
+        )
+    })
+    .await??
+}
+
+/// Moves the entry along with start-at-login settings that changed without the preferences,
+/// such as by restoring a backup: `before` holds what they were. Unchanged settings leave
+/// the entry alone, which another copy of the app may share.
+pub async fn apply_restored(
+    app: &AppHandle,
+    before: crate::services::settings::schema::GeneralSettings,
+) -> Result<(), String> {
+    #[cfg(all(windows, feature = "tray"))]
+    {
+        change_windows_to_saved(app, false, move |after| {
+            let from =
+                WindowsMode::from_settings(before.start_on_startup, before.start_on_startup_early);
+            let to =
+                WindowsMode::from_settings(after.start_on_startup, after.start_on_startup_early);
+            (from != to).then_some(WindowsTransition { from, to })
+        })
+        .await
+    }
+    #[cfg(not(all(windows, feature = "tray")))]
+    {
+        use crate::services::settings::AppSettingsManager;
+        let after = app
+            .state::<AppSettingsManager>()
+            .get_all()
+            .map_err(|error| error.to_string())?
+            .general
+            .start_on_startup;
+        if after == before.start_on_startup {
+            return Ok(());
+        }
+        set(app, after).await
+    }
 }
 
 /// Removes the entry another product left under `name` (for example the app this one

@@ -1,88 +1,102 @@
-use crate::utils::types::state::{EnginePhase, RcApiEngine};
+use crate::utils::types::state::{EnginePhase, EnginePhaseWatch, RcApiEngine};
 
 pub const DEFAULT_API_PORT: u16 = 51900;
 
-#[cfg(not(feature = "librclone"))]
 impl Default for RcApiEngine {
     fn default() -> Self {
         Self {
             phase: EnginePhase::default(),
+            published: tokio::sync::watch::Sender::new(EnginePhase::default()),
             process: None,
+            #[cfg(not(feature = "librclone"))]
             process_backend: None,
+            #[cfg(not(feature = "librclone"))]
             current_api_port: DEFAULT_API_PORT,
+            #[cfg(not(feature = "librclone"))]
             local_restart_pending: false,
         }
     }
 }
 
 impl RcApiEngine {
+    /// Follows the phase from outside the engine's lock.
+    #[must_use]
+    pub fn phase_watch(&self) -> EnginePhaseWatch {
+        EnginePhaseWatch(self.published.subscribe())
+    }
+
+    fn set_phase(&mut self, phase: EnginePhase) {
+        self.published.send_replace(phase.clone());
+        self.phase = phase;
+    }
+
     /// Mark the engine as currently running and operational.
     pub fn mark_running(&mut self) {
-        self.phase = EnginePhase::Running;
+        self.set_phase(EnginePhase::Running);
     }
 
     /// Mark the engine as stopped (no process running).
     pub fn mark_stopped(&mut self) {
-        self.phase = EnginePhase::Stopped;
+        self.set_phase(EnginePhase::Stopped);
     }
 
     /// Mark the engine as shutting down.
     pub fn mark_stopping(&mut self) {
-        self.phase = EnginePhase::Stopping;
+        self.set_phase(EnginePhase::Stopping);
     }
 
     /// Mark the engine as starting.
     pub fn mark_starting(&mut self) {
-        self.phase = EnginePhase::Starting;
+        self.set_phase(EnginePhase::Starting);
     }
 
     #[cfg(not(feature = "librclone"))]
     pub fn set_updating(&mut self, updating: bool) {
         if updating {
-            self.phase = EnginePhase::Updating;
+            self.set_phase(EnginePhase::Updating);
         } else if matches!(self.phase, EnginePhase::Updating) {
-            self.phase = EnginePhase::Stopped;
+            self.set_phase(EnginePhase::Stopped);
         }
     }
 
     /// Mark the engine as having a password-related failure
     /// (rclone config file encryption password missing/wrong).
     pub fn mark_password_failed(&mut self) {
-        self.phase = EnginePhase::FailedPassword;
+        self.set_phase(EnginePhase::FailedPassword);
     }
 
     /// Mark the engine as having an RC API HTTP-auth failure
     /// (`--rc-user` / `--rc-pass` rejected by rcd with 401/403).
     pub fn mark_auth_failed(&mut self, message: String) {
-        self.phase = EnginePhase::FailedAuth { message };
+        self.set_phase(EnginePhase::FailedAuth { message });
     }
 
     /// Mark the engine as having a binary-path failure (desktop only).
     #[cfg(not(feature = "librclone"))]
     pub fn mark_path_failed(&mut self) {
-        self.phase = EnginePhase::FailedPath;
+        self.set_phase(EnginePhase::FailedPath);
     }
 
     /// Mark the engine as having a version-too-old failure (desktop only).
     #[cfg(not(feature = "librclone"))]
     pub fn mark_version_failed(&mut self, version: String, required: String) {
-        self.phase = EnginePhase::FailedVersion { version, required };
+        self.set_phase(EnginePhase::FailedVersion { version, required });
     }
 
     /// Mark the engine as having a port-in-use failure (desktop only).
     #[cfg(not(feature = "librclone"))]
     pub fn mark_port_failed(&mut self, port: u16, message: String) {
-        self.phase = EnginePhase::FailedPort { port, message };
+        self.set_phase(EnginePhase::FailedPort { port, message });
     }
 
     /// Mark the engine as having an unspecified failure.
     pub fn mark_other_failed(&mut self, message: String) {
-        self.phase = EnginePhase::FailedOther { message };
+        self.set_phase(EnginePhase::FailedOther { message });
     }
 
     pub fn clear_errors(&mut self) {
         if self.phase.is_failed() {
-            self.phase = EnginePhase::Stopped;
+            self.set_phase(EnginePhase::Stopped);
         }
     }
 

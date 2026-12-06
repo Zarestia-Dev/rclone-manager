@@ -98,6 +98,8 @@ overrides:
     contents:
       - src: backend/target/package/rclone-manager-server.exe
         dst: /Program Files/RClone Manager Server/rclone-manager-server.exe
+    scripts:
+      preremove: backend/server/package/preremove.cmd
 rpm:
   scripts:
     posttrans: backend/server/package/postinstall.sh

@@ -26,7 +26,11 @@ pub async fn load_settings(app: AppHandle) -> Result<serde_json::Value, String> 
 
 /// Adds or removes the start-at-login entry when `general.start_on_startup` takes a value.
 /// A failure reaches the user, who is told the entry could not be changed.
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[cfg(not(any(
+    target_os = "android",
+    target_os = "ios",
+    all(windows, feature = "tray")
+)))]
 async fn apply_start_on_startup(
     app: &AppHandle,
     category: &str,
@@ -46,7 +50,13 @@ async fn apply_start_on_startup(
     Ok(())
 }
 
-#[cfg(any(target_os = "android", target_os = "ios"))]
+/// Android and iOS have no such entry; a Windows build with a tray changes it together with
+/// the setting, in [`persist_with_startup`].
+#[cfg(any(
+    target_os = "android",
+    target_os = "ios",
+    all(windows, feature = "tray")
+))]
 async fn apply_start_on_startup(
     _app: &AppHandle,
     _category: &str,
@@ -56,35 +66,50 @@ async fn apply_start_on_startup(
     Ok(())
 }
 
+/// Runs `persist`. On Windows with a tray, a change of the start-at-login settings (`value`
+/// is what the setting becomes) moves the registration with it and is undone if `persist`
+/// fails; the outer error is the registration's, the inner one `persist`'s.
 #[cfg(all(windows, feature = "tray"))]
-fn windows_startup_change<T>(
+fn persist_with_startup<T>(
     app: &AppHandle,
     manager: &crate::services::settings::AppSettingsManager,
-    startup: Option<bool>,
-    early: Option<bool>,
-    persist: impl FnOnce() -> Result<T, String>,
-) -> Result<T, String> {
+    category: &str,
+    key: &str,
+    value: &serde_json::Value,
+    persist: impl FnOnce() -> Result<T, rcman::Error>,
+) -> Result<Result<T, rcman::Error>, String> {
     use crate::utils::app::autostart::{WindowsMode, WindowsTransition, change_windows};
 
+    let new_value = |name: &str| {
+        (category == "general" && key == name)
+            .then(|| value.as_bool())
+            .flatten()
+    };
+    let (startup, early) = (
+        new_value("start_on_startup"),
+        new_value("start_on_startup_early"),
+    );
+    if startup.is_none() && early.is_none() {
+        return Ok(persist());
+    }
     change_windows(
         app,
         || {
-            let settings = manager.get_all().map_err(|error| error.to_string())?;
-            let enabled = startup.unwrap_or(settings.general.start_on_startup);
-            // Selecting a preferred mode while startup is off only saves the preference.
-            if startup.is_none() && !enabled {
-                return Ok(None);
-            }
-            Ok(Some(WindowsTransition {
-                from: WindowsMode::from_settings(
-                    settings.general.start_on_startup,
-                    settings.general.start_on_startup_early,
-                ),
-                to: WindowsMode::from_settings(
-                    enabled,
-                    early.unwrap_or(settings.general.start_on_startup_early),
-                ),
-            }))
+            let general = manager
+                .get_all()
+                .map_err(|error| error.to_string())?
+                .general;
+            let from = WindowsMode::from_settings(
+                general.start_on_startup,
+                general.start_on_startup_early,
+            );
+            let to = WindowsMode::from_settings(
+                startup.unwrap_or(general.start_on_startup),
+                early.unwrap_or(general.start_on_startup_early),
+            );
+            // Choosing a mode while startup is off only saves the preference.
+            Ok((from != WindowsMode::Off || to != WindowsMode::Off)
+                .then_some(WindowsTransition { from, to }))
         },
         false,
         persist,
@@ -94,11 +119,16 @@ fn windows_startup_change<T>(
     )
 }
 
-#[cfg(all(windows, feature = "tray"))]
-fn windows_startup_setting(app: &AppHandle, category: &str, key: &str) -> bool {
-    app.product().mode == "desktop"
-        && category == "general"
-        && matches!(key, "start_on_startup" | "start_on_startup_early")
+#[cfg(not(all(windows, feature = "tray")))]
+fn persist_with_startup<T>(
+    _app: &AppHandle,
+    _manager: &crate::services::settings::AppSettingsManager,
+    _category: &str,
+    _key: &str,
+    _value: &serde_json::Value,
+    persist: impl FnOnce() -> Result<T, rcman::Error>,
+) -> Result<Result<T, rcman::Error>, String> {
+    Ok(persist())
 }
 
 /// Save a single setting
@@ -108,37 +138,22 @@ pub async fn save_setting(
     key: String,
     value: serde_json::Value,
 ) -> Result<(), String> {
-    #[cfg(all(windows, feature = "tray"))]
-    let windows_startup = windows_startup_setting(&app, &category, &key) && value.is_boolean();
-    #[cfg(not(all(windows, feature = "tray")))]
-    let windows_startup = false;
-    if !windows_startup {
-        // Before saving: a setting that could not take effect is not left saved as on.
-        apply_start_on_startup(&app, &category, &key, &value).await?;
-    }
+    // Before saving: a setting that could not take effect is not left saved as on.
+    apply_start_on_startup(&app, &category, &key, &value).await?;
     let (saved_category, saved_key, saved_value) = (category.clone(), key.clone(), value.clone());
-    #[cfg(all(windows, feature = "tray"))]
     let startup_app = app.clone();
     blocking(&app, move |manager| {
-        let persist = || manager.save_setting(&saved_category, &saved_key, &saved_value);
-        #[cfg(all(windows, feature = "tray"))]
-        if windows_startup {
-            return windows_startup_change(
-                &startup_app,
-                manager,
-                (saved_key == "start_on_startup")
-                    .then(|| saved_value.as_bool())
-                    .flatten(),
-                (saved_key == "start_on_startup_early")
-                    .then(|| saved_value.as_bool())
-                    .flatten(),
-                || persist().map_err(|error| error.to_string()),
-            );
-        }
-        persist()
-            .map_err(|e| crate::localized_error!("backendErrors.settings.saveFailed", "error" => e))
+        persist_with_startup(
+            &startup_app,
+            manager,
+            &saved_category,
+            &saved_key,
+            &saved_value,
+            || manager.save_setting(&saved_category, &saved_key, &saved_value),
+        )
     })
-    .await??;
+    .await??
+    .map_err(|e| crate::localized_error!("backendErrors.settings.saveFailed", "error" => e))?;
 
     if category == "general" && key == "language" {
         sync_interface_language(&app).await;
@@ -163,30 +178,21 @@ pub async fn reset_setting(
     category: String,
     key: String,
 ) -> Result<serde_json::Value, String> {
-    #[cfg(all(windows, feature = "tray"))]
-    let windows_startup = windows_startup_setting(&app, &category, &key);
-    #[cfg(not(all(windows, feature = "tray")))]
-    let windows_startup = false;
     let (reset_category, reset_key) = (category.clone(), key.clone());
-    #[cfg(all(windows, feature = "tray"))]
     let startup_app = app.clone();
     let default_value = blocking(&app, move |manager| {
-        let persist = || manager.reset_setting(&reset_category, &reset_key);
-        #[cfg(all(windows, feature = "tray"))]
-        if windows_startup {
-            return windows_startup_change(
-                &startup_app,
-                manager,
-                (reset_key == "start_on_startup").then_some(false),
-                (reset_key == "start_on_startup_early").then_some(false),
-                || persist().map_err(|error| error.to_string()),
-            );
-        }
-        persist().map_err(
-            |e| crate::localized_error!("backendErrors.settings.resetFailed", "error" => e),
+        // Both start-at-login settings are off by default.
+        persist_with_startup(
+            &startup_app,
+            manager,
+            &reset_category,
+            &reset_key,
+            &json!(false),
+            || manager.reset_setting(&reset_category, &reset_key),
         )
     })
-    .await??;
+    .await??
+    .map_err(|e| crate::localized_error!("backendErrors.settings.resetFailed", "error" => e))?;
 
     if category == "general" && key == "language" {
         sync_interface_language(&app).await;
@@ -201,9 +207,7 @@ pub async fn reset_setting(
         },
     );
 
-    if !windows_startup {
-        apply_start_on_startup(&app, &category, &key, &default_value).await?;
-    }
+    apply_start_on_startup(&app, &category, &key, &default_value).await?;
 
     info!("Setting {category}.{key} reset to default.");
     Ok(default_value)
@@ -211,29 +215,20 @@ pub async fn reset_setting(
 
 /// Reset all settings to defaults
 pub async fn reset_settings(app: AppHandle) -> Result<(), String> {
-    #[cfg(all(windows, feature = "tray"))]
-    let windows_startup = app.product().mode == "desktop";
-    #[cfg(not(all(windows, feature = "tray")))]
-    let windows_startup = false;
-    #[cfg(all(windows, feature = "tray"))]
     let startup_app = app.clone();
     let changes = blocking(&app, move |manager| {
-        #[cfg(all(windows, feature = "tray"))]
-        if windows_startup {
-            use crate::utils::app::autostart::{WindowsMode, WindowsTransition, change_windows};
-            return change_windows(&startup_app, || {
-                let settings = manager.get_all().map_err(|error| error.to_string())?;
-                let enabled = settings.general.start_on_startup;
-                Ok(enabled.then_some(WindowsTransition {
-                    from: WindowsMode::from_settings(enabled, settings.general.start_on_startup_early),
-                    to: WindowsMode::Off,
-                }))
-            }, false, || manager.reset_all().map_err(|error| error.to_string()))
-            .map_err(|error| crate::localized_error!("backendErrors.settings.resetAllFailed", "error" => error));
-        }
-        manager.reset_all().map_err(|e| crate::localized_error!("backendErrors.settings.resetAllFailed", "error" => e))
+        // Everything off includes start on startup.
+        persist_with_startup(
+            &startup_app,
+            manager,
+            "general",
+            "start_on_startup",
+            &json!(false),
+            || manager.reset_all(),
+        )
     })
-    .await??;
+    .await??
+    .map_err(|e| crate::localized_error!("backendErrors.settings.resetAllFailed", "error" => e))?;
 
     sync_interface_language(&app).await;
 
@@ -247,7 +242,7 @@ pub async fn reset_settings(app: AppHandle) -> Result<(), String> {
         },
     );
 
-    if !windows_startup && let Some(value) = payload.get("general.start_on_startup") {
+    if let Some(value) = payload.get("general.start_on_startup") {
         apply_start_on_startup(&app, "general", "start_on_startup", value).await?;
     }
 
@@ -321,7 +316,11 @@ mod tests {
         assert_eq!(reset_changes_payload(Vec::new()), json!({}));
     }
 
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    #[cfg(not(any(
+        target_os = "android",
+        target_os = "ios",
+        all(windows, feature = "tray")
+    )))]
     mod start_on_startup {
         use super::*;
         use crate::utils::app::autostart::Recorded;

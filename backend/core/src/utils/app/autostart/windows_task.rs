@@ -5,6 +5,8 @@ use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::{Path, PathBuf};
 use std::ptr::null;
 
+use crate::context::ProductInfo;
+
 use windows::Win32::Foundation::{
     ERROR_ALREADY_EXISTS, ERROR_FILE_NOT_FOUND, ERROR_INVALID_DATA, VARIANT_FALSE, VARIANT_TRUE,
 };
@@ -20,34 +22,64 @@ use winreg::{RegKey, RegValue};
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const APPROVAL_KEY: &str =
     r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-const TASK_PREFIX: &str = "RClone Manager Early Startup ";
-const SOURCE: &str = "io.github.zarestia_dev.rclone-manager";
-const TRAY_ARGS: &str = "--tray";
 
-/// A legacy machine-wide Run entry and a per-user task can launch together, before
-/// either instance has created Tauri's window for receiving single-instance events.
-pub fn claim_tray_startup() -> io::Result<Option<OwnedHandle>> {
+/// How long a second launch waits for the first one to end before it leaves.
+const CLAIM_WAIT_MS: u32 = 3_000;
+/// What the installers start the executable with, while it still exists, to remove the task.
+const REMOVE_TASK_ARG: &str = "--remove-windows-startup-task";
+
+/// Acts on what the Windows startup asks of this process, before anything else starts. The
+/// installers' cleanup ends it here. A start with the arguments of the startup entry holds a
+/// name for the life of the process, and one that finds it taken ends: a machine-wide Run
+/// entry and a per-user task can launch together, before either instance has created
+/// Tauri's window for receiving single-instance events. A restart starts the new process
+/// while the old one is still ending, so a launch waits for it.
+pub fn handle_startup_args(product: &ProductInfo) -> Option<OwnedHandle> {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if args == [REMOVE_TASK_ARG] {
+        let result = super::executable().and_then(|path| cleanup(product, path));
+        if let Err(error) = &result {
+            eprintln!("{error}");
+        }
+        std::process::exit(i32::from(result.is_err()));
+    }
+    if args.is_empty() || args != product.autostart_args {
+        return None;
+    }
     let profile = if cfg!(debug_assertions) {
         "dev"
     } else {
         "release"
     };
-    claim_session_mutex(&format!(r"Local\{SOURCE}.tray-start.{profile}"))
+    let name = format!(r"Local\{}.startup.{profile}", product.flatpak_id);
+    match lock_named(&name, CLAIM_WAIT_MS) {
+        Ok(Some(guard)) => Some(guard),
+        Ok(None) => std::process::exit(0),
+        Err(error) => {
+            eprintln!("Could not reserve the Windows startup: {error}");
+            None
+        }
+    }
 }
 
-fn claim_session_mutex(name: &str) -> io::Result<Option<OwnedHandle>> {
-    use windows_sys::Win32::{Foundation::GetLastError, System::Threading::CreateMutexW};
+/// Takes a named mutex, waiting up to `wait_ms` for its owner to release it or end. It stays
+/// taken for as long as the handle (and the thread that took it) lives.
+fn lock_named(name: &str, wait_ms: u32) -> io::Result<Option<OwnedHandle>> {
+    use windows_sys::Win32::Foundation::{WAIT_ABANDONED, WAIT_OBJECT_0, WAIT_TIMEOUT};
+    use windows_sys::Win32::System::Threading::{CreateMutexW, WaitForSingleObject};
 
     let name: Vec<_> = name.encode_utf16().chain(std::iter::once(0)).collect();
     unsafe {
-        // Keeping the first handle alive keeps the session-local name reserved.
         let handle = CreateMutexW(null(), 0, name.as_ptr());
-        let status = GetLastError();
         if handle.is_null() {
-            return Err(io::Error::from_raw_os_error(status as i32));
+            return Err(io::Error::last_os_error());
         }
         let handle = OwnedHandle::from_raw_handle(handle);
-        Ok((status != ERROR_ALREADY_EXISTS.0).then_some(handle))
+        match WaitForSingleObject(handle.as_raw_handle(), wait_ms) {
+            WAIT_OBJECT_0 | WAIT_ABANDONED => Ok(Some(handle)),
+            WAIT_TIMEOUT => Ok(None),
+            _ => Err(io::Error::last_os_error()),
+        }
     }
 }
 
@@ -55,25 +87,14 @@ fn claim_session_mutex(name: &str) -> io::Result<Option<OwnedHandle>> {
 struct UserLock(OwnedHandle);
 
 impl UserLock {
-    fn acquire(sid: &str) -> io::Result<Self> {
-        use windows_sys::Win32::Foundation::{WAIT_ABANDONED, WAIT_OBJECT_0, WAIT_TIMEOUT};
-        use windows_sys::Win32::System::Threading::{CreateMutexW, WaitForSingleObject};
-        let name: Vec<_> = format!(r"Global\{SOURCE}.startup.{sid}")
-            .encode_utf16()
-            .chain(std::iter::once(0))
-            .collect();
-        unsafe {
-            let handle = CreateMutexW(null(), 0, name.as_ptr());
-            if handle.is_null() {
-                return Err(io::Error::last_os_error());
-            }
-            let handle = OwnedHandle::from_raw_handle(handle);
-            match WaitForSingleObject(handle.as_raw_handle(), 10_000) {
-                WAIT_OBJECT_0 | WAIT_ABANDONED => Ok(Self(handle)),
-                WAIT_TIMEOUT => Err(io::Error::from_raw_os_error(WAIT_TIMEOUT as i32)),
-                _ => Err(io::Error::last_os_error()),
-            }
-        }
+    fn acquire(product: &ProductInfo, sid: &str) -> io::Result<Self> {
+        use windows_sys::Win32::Foundation::WAIT_TIMEOUT;
+        lock_named(
+            &format!(r"Global\{}.startup.{sid}", product.flatpak_id),
+            10_000,
+        )?
+        .map(Self)
+        .ok_or_else(|| io::Error::from_raw_os_error(WAIT_TIMEOUT as i32))
     }
 }
 
@@ -120,6 +141,16 @@ impl Transition {
     }
 }
 
+/// Tasks of a product share this beginning, then the sid of the user they belong to.
+fn task_prefix(product: &ProductInfo) -> String {
+    format!("{} Early Startup ", product.display_name)
+}
+
+/// What the task passes to the executable: what the regular startup entry does.
+fn task_arguments(product: &ProductInfo) -> String {
+    product.autostart_args.join(" ")
+}
+
 struct ComApartment;
 
 impl ComApartment {
@@ -141,6 +172,7 @@ struct Scheduler {
     folder: ITaskFolder,
     name: BSTR,
     user: BSTR,
+    product: ProductInfo,
     _apartment: ComApartment,
 }
 
@@ -157,7 +189,7 @@ struct Registration {
 }
 
 impl Scheduler {
-    fn connect(sid: String) -> windows::core::Result<Self> {
+    fn connect(product: &ProductInfo, sid: String) -> windows::core::Result<Self> {
         let apartment = ComApartment::initialize()?;
         // The local Task Scheduler uses the caller's Windows identity.
         unsafe {
@@ -166,13 +198,14 @@ impl Scheduler {
             let empty = VARIANT::default();
             service.Connect(&empty, &empty, &empty, &empty)?;
             let folder = service.GetFolder(&BSTR::from("\\"))?;
-            let name = BSTR::from(format!("{TASK_PREFIX}{sid}"));
+            let name = BSTR::from(format!("{}{sid}", task_prefix(product)));
             let user = BSTR::from(sid);
             Ok(Self {
                 service,
                 folder,
                 name,
                 user,
+                product: *product,
                 _apartment: apartment,
             })
         }
@@ -184,7 +217,7 @@ impl Scheduler {
             Err(error) if error.code() == ERROR_FILE_NOT_FOUND.to_hresult() => return Ok(None),
             Err(error) => return Err(error.to_string()),
         };
-        Task::read(&task)?.map(Some).ok_or_else(|| {
+        Task::read(&task, &self.product)?.map(Some).ok_or_else(|| {
             message(windows::core::Error::from_hresult(
                 ERROR_ALREADY_EXISTS.to_hresult(),
             ))
@@ -213,7 +246,7 @@ impl Scheduler {
             let definition = self.service.NewTask(0)?;
             definition
                 .RegistrationInfo()?
-                .SetSource(&BSTR::from(SOURCE))?;
+                .SetSource(&BSTR::from(self.product.flatpak_id))?;
             let principal = definition.Principal()?;
             principal.SetUserId(&self.user)?;
             principal.SetLogonType(TASK_LOGON_INTERACTIVE_TOKEN)?;
@@ -225,7 +258,7 @@ impl Scheduler {
 
             let action: IExecAction = definition.Actions()?.Create(TASK_ACTION_EXEC)?.cast()?;
             action.SetPath(&wide_path(path))?;
-            action.SetArguments(&BSTR::from(TRAY_ARGS))?;
+            action.SetArguments(&BSTR::from(task_arguments(&self.product)))?;
             action.SetWorkingDirectory(&wide_path(directory))?;
 
             let settings = definition.Settings()?;
@@ -243,7 +276,7 @@ impl Scheduler {
 }
 
 impl Task {
-    fn read(task: &IRegisteredTask) -> Result<Option<Self>, String> {
+    fn read(task: &IRegisteredTask, product: &ProductInfo) -> Result<Option<Self>, String> {
         unsafe {
             let definition = task.Definition().map_err(message)?;
             let mut source = BSTR::new();
@@ -251,7 +284,7 @@ impl Task {
                 .RegistrationInfo()
                 .and_then(|info| info.Source(&mut source))
                 .map_err(message)?;
-            if source != SOURCE {
+            if source != product.flatpak_id {
                 return Ok(None);
             }
 
@@ -289,7 +322,7 @@ impl Task {
                     .is_ok();
 
             let matches_settings = task.Enabled().map_err(message)? == VARIANT_TRUE
-                && arguments == TRAY_ARGS
+                && arguments == task_arguments(product).as_str()
                 && path
                     .parent()
                     .is_some_and(|parent| same_path(parent, &directory))
@@ -355,7 +388,7 @@ fn current_user_sid() -> io::Result<String> {
     }
 }
 
-fn message(error: windows::core::Error) -> String {
+fn message(error: impl ToString) -> String {
     error.to_string()
 }
 
@@ -388,22 +421,24 @@ impl<'a> RunEntry<'a> {
         }
     }
 
-    fn is_active(&self, command: &str) -> io::Result<bool> {
-        let registration = self
-            .root
-            .open_subkey_with_flags(RUN_KEY, KEY_READ)
-            .and_then(|key| key.get_value::<String, _>(self.name));
-        let registration = match registration {
-            Ok(value) => value,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
-            Err(error) => return Err(error),
-        };
-        let approved = Self::value(&self.root, APPROVAL_KEY, self.name)?;
-        // Explorer records the disable date in the final eight bytes of StartupApproved.
-        let enabled = approved.is_none_or(|value| {
-            value.bytes.len() < 8 || value.bytes.iter().rev().take(8).all(|byte| *byte == 0)
-        });
-        Ok(registration == command && enabled)
+    /// Explorer records the date it was turned off in the last eight bytes of the approval.
+    fn turned_off(&self) -> bool {
+        self.approval.as_ref().is_some_and(|value| {
+            value.bytes.len() >= 8 && value.bytes.iter().rev().take(8).any(|byte| *byte != 0)
+        })
+    }
+
+    /// Whether the entry is on and runs what `entry` writes (`auto-launch` joins the
+    /// path and the arguments with a space).
+    fn starts(&self, entry: &auto_launch::AutoLaunch) -> bool {
+        use winreg::types::FromRegValue;
+        let expected = format!("{} {}", entry.get_app_path(), entry.get_args().join(" "));
+        !self.turned_off()
+            && self
+                .command
+                .as_ref()
+                .and_then(|value| String::from_reg_value(value).ok())
+                .is_some_and(|command| command == expected)
     }
 
     fn remove(&self, key: &str) -> io::Result<()> {
@@ -441,31 +476,28 @@ impl<'a> RunEntry<'a> {
     }
 }
 
-fn io_message(error: io::Error) -> String {
-    error.to_string()
-}
-
 fn same_path(left: &Path, right: &Path) -> bool {
     left.as_os_str().eq_ignore_ascii_case(right.as_os_str())
         || matches!((left.canonicalize(), right.canonicalize()), (Ok(a), Ok(b)) if a == b)
 }
 
 /// Keep both original registrations available for rollback, including a different portable copy.
-pub(super) fn change<T>(
-    name: &str,
+/// The outer error is the registration's, the inner one `save`'s; either undoes the change.
+pub(super) fn change<T, E>(
+    product: &ProductInfo,
     path: &Path,
     mode: impl FnOnce() -> Result<Option<Transition>, String>,
     refresh: bool,
-    save: impl FnOnce() -> Result<T, String>,
-) -> Result<T, String> {
-    let sid = current_user_sid().map_err(|error| error.to_string())?;
-    let _lock = UserLock::acquire(&sid).map_err(|error| error.to_string())?;
+    save: impl FnOnce() -> Result<T, E>,
+) -> Result<Result<T, E>, String> {
+    let sid = current_user_sid().map_err(message)?;
+    let _lock = UserLock::acquire(product, &sid).map_err(message)?;
     let Some(transition) = mode()? else {
-        return save();
+        return Ok(save());
     };
     let mode = transition.to;
     let registration = transition.scheduler_state((|| {
-        let scheduler = Scheduler::connect(sid).map_err(message)?;
+        let scheduler = Scheduler::connect(product, sid).map_err(message)?;
         let task = scheduler.task()?;
         Ok(Registration { task, scheduler })
     })())?;
@@ -475,9 +507,10 @@ pub(super) fn change<T>(
     };
     if refresh && task.is_some_and(|task| !same_path(&task.path, path) && task.path.is_file()) {
         // Launching a second copy must not replace the selected working executable.
-        return save();
+        return Ok(save());
     }
-    let user = RunEntry::snapshot(name).map_err(io_message)?;
+    let user = RunEntry::snapshot(product.display_name).map_err(message)?;
+    let run = super::entry(product.display_name, path, product.autostart_args)?;
     let mut changed_run = false;
     let mut changed_task = false;
 
@@ -496,38 +529,27 @@ pub(super) fn change<T>(
                 )));
             }
         }
+        // Only this user's entry changes: a machine-wide one also starts the app for others.
+        // A refresh leaves an entry that is current, or that the user turned off in Task
+        // Manager, as it is; writing it would turn it back on.
         if mode == Mode::Standard {
-            let quoted_path = super::quote_path(&path.display().to_string());
-            let command = format!("{quoted_path} {TRAY_ARGS}");
-            if !user.is_active(&command).map_err(io_message)? {
+            if !user.starts(&run) && !(refresh && user.turned_off()) {
                 changed_run = true;
-                auto_launch::AutoLaunch::new(
-                    name,
-                    &quoted_path,
-                    auto_launch::WindowsEnableMode::CurrentUser,
-                    &[TRAY_ARGS],
-                )
-                .enable()
-                .map_err(|error| error.to_string())?;
-                if !user.is_active(&command).map_err(io_message)? {
-                    return Err(message(windows::core::Error::from_hresult(
-                        ERROR_INVALID_DATA.to_hresult(),
-                    )));
-                }
+                super::write(&run, true)?;
             }
         } else if user.command.is_some() {
             changed_run = true;
-            user.remove(RUN_KEY).map_err(io_message)?;
+            user.remove(RUN_KEY).map_err(message)?;
         }
 
         if let Some(scheduler) = scheduler.filter(|_| mode != Mode::Early && task.is_some()) {
             scheduler.remove().map_err(message)?;
             changed_task = true;
         }
-        save()
+        Ok(save())
     })();
 
-    if result.is_err() {
+    if !matches!(result, Ok(Ok(_))) {
         if let Some(scheduler) = scheduler.filter(|_| changed_task) {
             let restored = match task {
                 Some(task) => scheduler.register(&task.definition),
@@ -546,9 +568,9 @@ pub(super) fn change<T>(
 }
 
 /// Installers remove only the task pointing to the executable they are about to delete.
-pub(super) fn cleanup(path: &Path) -> Result<(), String> {
-    let sid = current_user_sid().map_err(|error| error.to_string())?;
-    let scheduler = Scheduler::connect(sid).map_err(message)?;
+fn cleanup(product: &ProductInfo, path: &Path) -> Result<(), String> {
+    let sid = current_user_sid().map_err(message)?;
+    let scheduler = Scheduler::connect(product, sid).map_err(message)?;
     // A machine-wide MSI is uninstalled by the installer service and may have
     // registered tasks from several interactive users.
     unsafe {
@@ -559,8 +581,8 @@ pub(super) fn cleanup(path: &Path) -> Result<(), String> {
         for index in 1..=tasks.Count().map_err(message)? {
             let task = tasks.get_Item(&VARIANT::from(index)).map_err(message)?;
             let name = task.Name().map_err(message)?;
-            if name.to_string().starts_with(TASK_PREFIX)
-                && Task::read(&task)?.is_some_and(|task| same_path(&task.path, path))
+            if name.to_string().starts_with(&task_prefix(product))
+                && Task::read(&task, product)?.is_some_and(|task| same_path(&task.path, path))
             {
                 scheduler.folder.DeleteTask(&name, 0).map_err(message)?;
             }
@@ -585,13 +607,56 @@ mod tests {
         assert!(Mode::from_settings(true, true) == Mode::Early);
     }
 
+    fn desktop() -> ProductInfo {
+        ProductInfo {
+            display_name: "RClone Manager",
+            flatpak_id: "io.github.zarestia_dev.rclone-manager",
+            autostart_args: &["--tray"],
+            ..Default::default()
+        }
+    }
+
+    fn server() -> ProductInfo {
+        ProductInfo {
+            display_name: "RClone Manager Server",
+            flatpak_id: "io.github.zarestia_dev.rclone-manager.server",
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn each_product_has_its_own_task_and_arguments() {
+        assert_eq!(task_prefix(&desktop()), "RClone Manager Early Startup ");
+        // One product's tasks never begin like the other's.
+        assert!(!task_prefix(&server()).starts_with(&task_prefix(&desktop())));
+        assert_eq!(task_arguments(&desktop()), "--tray");
+        assert_eq!(task_arguments(&server()), "");
+    }
+
     #[test]
     fn overlapping_tray_launches_share_one_session_reservation() {
-        let name = format!(r"Local\{SOURCE}.tray-start-test.{}", std::process::id());
-        let first = claim_session_mutex(&name).unwrap().unwrap();
-        assert!(claim_session_mutex(&name).unwrap().is_none());
+        let name = format!(
+            r"Local\rclone-manager-test.tray-start.{}",
+            std::process::id()
+        );
+        let first = lock_named(&name, 0).unwrap().unwrap();
+        // A mutex belongs to the thread that took it, so another launch is another thread.
+        let second =
+            std::thread::scope(|scope| scope.spawn(|| lock_named(&name, 50)).join().unwrap());
+        assert!(second.unwrap().is_none());
         drop(first);
-        assert!(claim_session_mutex(&name).unwrap().is_some());
+        assert!(lock_named(&name, 0).unwrap().is_some());
+    }
+
+    #[test]
+    fn a_restart_takes_over_from_the_launch_that_is_ending() {
+        let name = format!(r"Local\rclone-manager-test.restart.{}", std::process::id());
+        // The ending launch no longer runs, but its handle still names the mutex.
+        let ending =
+            std::thread::scope(|scope| scope.spawn(|| lock_named(&name, 0)).join().unwrap());
+        let ending = ending.unwrap().unwrap();
+        assert!(lock_named(&name, 50).unwrap().is_some());
+        drop(ending);
     }
 
     #[test]
@@ -627,7 +692,20 @@ mod tests {
                 CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok().unwrap();
                 ComApartment
             };
-            assert!(Scheduler::connect(current_user_sid().unwrap()).is_err());
+            assert!(Scheduler::connect(&desktop(), current_user_sid().unwrap()).is_err());
+
+            let name: &'static str =
+                Box::leak(format!("RClone Manager Startup Test {}", std::process::id()).into());
+            let product = ProductInfo {
+                display_name: name,
+                ..desktop()
+            };
+            // A concurrent sign-in must never execute anything from this test value.
+            let path = std::env::temp_dir().join(format!("{name} - nonexistent.exe"));
+            assert!(!path.exists());
+            let run = super::super::entry(name, &path, product.autostart_args).unwrap();
+            let initial = RunEntry::snapshot(name).unwrap();
+            assert!(initial.command.is_none() && initial.approval.is_none());
 
             struct RestoreRun<'a>(RunEntry<'a>);
             impl Drop for RestoreRun<'_> {
@@ -635,34 +713,61 @@ mod tests {
                     self.0.restore();
                 }
             }
-
-            let name = format!("RClone Manager Startup Test {}", std::process::id());
-            let initial = RunEntry::snapshot(&name).unwrap();
-            assert!(initial.command.is_none() && initial.approval.is_none());
-            let entry = RestoreRun(initial);
-            // A concurrent sign-in must never execute anything from this test value.
-            let path = std::env::temp_dir().join(format!("{name} - nonexistent.exe"));
-            assert!(!path.exists());
-            let command = format!(
-                "{} {TRAY_ARGS}",
-                super::super::quote_path(&path.display().to_string())
-            );
-            let transition = |from, to| {
+            let restore = RestoreRun(initial);
+            let change_mode = |from, to, refresh| {
                 change(
-                    &name,
+                    &product,
                     &path,
                     || Ok(Some(Transition { from, to })),
-                    false,
-                    || Ok(()),
+                    refresh,
+                    || Ok::<_, String>(()),
                 )
             };
+            let user = || RunEntry::snapshot(name).unwrap();
 
-            transition(Mode::Off, Mode::Standard).unwrap();
-            assert!(entry.0.is_active(&command).unwrap());
-            assert!(transition(Mode::Standard, Mode::Early).is_err());
-            assert!(entry.0.is_active(&command).unwrap());
-            transition(Mode::Standard, Mode::Off).unwrap();
-            assert!(!entry.0.is_active(&command).unwrap());
+            assert!(
+                change_mode(Mode::Off, Mode::Standard, false)
+                    .unwrap()
+                    .is_ok()
+            );
+            assert!(user().starts(&run));
+            assert!(change_mode(Mode::Standard, Mode::Early, false).is_err());
+            assert!(user().starts(&run));
+            // Off in Task Manager: a refresh keeps it off, the user's own choice turns it on.
+            let mut off = vec![3, 0, 0, 0];
+            off.extend_from_slice(&[1; 8]);
+            restore
+                .0
+                .root
+                .create_subkey(APPROVAL_KEY)
+                .unwrap()
+                .0
+                .set_raw_value(
+                    name,
+                    &RegValue {
+                        bytes: off.into(),
+                        vtype: winreg::enums::REG_BINARY,
+                    },
+                )
+                .unwrap();
+            assert!(
+                change_mode(Mode::Standard, Mode::Standard, true)
+                    .unwrap()
+                    .is_ok()
+            );
+            assert!(user().turned_off());
+            assert!(
+                change_mode(Mode::Off, Mode::Standard, false)
+                    .unwrap()
+                    .is_ok()
+            );
+            assert!(user().starts(&run));
+            assert!(
+                change_mode(Mode::Standard, Mode::Off, false)
+                    .unwrap()
+                    .is_ok()
+            );
+            assert!(user().command.is_none());
         })
         .join()
         .unwrap();

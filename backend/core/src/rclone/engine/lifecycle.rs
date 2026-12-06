@@ -8,7 +8,7 @@ use crate::utils::{
     app::notification::{EngineStage, NotificationEvent, notify},
     types::{
         events::{EngineStatus, RCLONE_ENGINE_STATUS_CHANGED},
-        state::{EnginePhase, EngineState, RcApiEngine, RcloneState},
+        state::{EnginePhase, EnginePhaseWatch, EngineState, RcApiEngine, RcloneState},
     },
 };
 
@@ -156,10 +156,27 @@ impl EngineStatusInfo {
     }
 }
 
+/// Read without the engine's lock, so it answers at once while the engine starts.
 pub async fn get_engine_status(app: &AppHandle) -> EngineStatusInfo {
-    let state = app.state::<EngineState>();
-    let engine = state.lock().await;
-    EngineStatusInfo::from(&engine.phase)
+    EngineStatusInfo::from(&*app.state::<EnginePhaseWatch>().0.borrow())
+}
+
+/// Waits until the engine runs, for at most `timeout` when one is given. Returns `false`
+/// when the time passes first or the app begins to shut down.
+pub async fn wait_until_running(app: &AppHandle, timeout: Option<std::time::Duration>) -> bool {
+    let mut phase = app.state::<EnginePhaseWatch>().0.clone();
+    let shutdown = app.state::<RcloneState>().shutdown.clone();
+    let running = async { phase.wait_for(EnginePhase::is_operational).await.is_ok() };
+    tokio::select! {
+        biased;
+        () = shutdown.cancelled() => false,
+        running = async {
+            match timeout {
+                Some(timeout) => tokio::time::timeout(timeout, running).await.unwrap_or(false),
+                None => running.await,
+            }
+        } => running,
+    }
 }
 
 pub async fn start_engine_if_not_running(app: &AppHandle) {
@@ -266,12 +283,9 @@ fn emit_phase_status(phase: &EnginePhase) {
 ///
 /// Decision tree:
 ///
-/// 1. **Probe the active backend's API** (regardless of whether we own a child
-///    process). The previous implementation only treated the API as healthy
-///    if `self.process.is_some()` AND alive — so a leftover rcd from a prior
-///    session (or an external remote rcd) was always reported as "not healthy"
-///    and the code blindly tried to spawn a new one. That broke remote
-///    backends and caused the "stuck on 401" loop.
+/// 1. **Probe the active backend's API**, whether or not we own a child process: a
+///    leftover rcd from a prior session, or a remote one, is reused instead of
+///    spawning a second daemon.
 ///
 /// 2. Branch on `HealthStatus`:
 ///    * `Healthy`      → reuse it, skip the spawn, run post-start.
@@ -284,8 +298,8 @@ fn emit_phase_status(phase: &EnginePhase) {
 ///      this is also a terminal failure.
 ///
 /// 3. For local backends only, run the existing `spawn_process` +
-///    `wait_until_ready` flow. `wait_until_ready` now fails fast on
-///    `AuthRequired` instead of looping until the 10s timeout — the rcd we
+///    `wait_until_ready` flow. `wait_until_ready` fails fast on
+///    `AuthRequired` instead of waiting for the 10s timeout: the rcd we
 ///    just spawned should accept our credentials, so a 401 here means the
 ///    password generation / config injection is broken.
 #[cfg(not(feature = "librclone"))]
@@ -505,16 +519,19 @@ pub fn restart_for_config_change(app: &AppHandle, change_type: &str) {
     let app = app.clone();
     let change_type = change_type.to_string();
 
-    crate::utils::spawn(async move { restart_and_report(&app, &change_type).await });
+    crate::utils::spawn(async move {
+        restart_and_report(&app, &change_type).await;
+    });
 }
 
-/// Restarts the engine and returns once it has started again.
-pub async fn restart_for_config_change_and_wait(app: &AppHandle, change_type: &str) {
+/// Restarts the engine and returns once it has started again: `true` when it runs again,
+/// `false` when it failed or waits for the Local backend to be selected.
+pub async fn restart_for_config_change_and_wait(app: &AppHandle, change_type: &str) -> bool {
     info!("Restarting engine due to {change_type} change");
-    restart_and_report(app, change_type).await;
+    restart_and_report(app, change_type).await
 }
 
-async fn restart_and_report(app: &AppHandle, change_type: &str) {
+async fn restart_and_report(app: &AppHandle, change_type: &str) -> bool {
     // The engine changes are the Local engine's. While a remote is selected, the Local engine
     // keeps its mounts and jobs and restarts once it is selected again.
     #[cfg(not(feature = "librclone"))]
@@ -524,7 +541,7 @@ async fn restart_and_report(app: &AppHandle, change_type: &str) {
             .lock()
             .await
             .local_restart_pending = true;
-        return;
+        return false;
     }
     match restart_engine(app, change_type).await {
         Ok(()) => {
@@ -536,6 +553,7 @@ async fn restart_and_report(app: &AppHandle, change_type: &str) {
                 },
             );
             notify(app, NotificationEvent::Engine(EngineStage::Restarted));
+            true
         }
         Err(e) => {
             error!("Failed to restart engine for {change_type} change: {e}");
@@ -551,6 +569,7 @@ async fn restart_and_report(app: &AppHandle, change_type: &str) {
                     error: e.to_string(),
                 }),
             );
+            false
         }
     }
 }
@@ -656,7 +675,7 @@ mod tests {
             ..Default::default()
         }));
 
-        restart_and_report(&app, "test").await;
+        assert!(!restart_and_report(&app, "test").await);
 
         let state = app.state::<EngineState>();
         let mut engine = state.lock().await;

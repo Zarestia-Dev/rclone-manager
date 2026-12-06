@@ -508,7 +508,7 @@
       },
       "start_on_startup_early": {
         "label": "Spustiť skôr pri prihlásení",
-        "description": "Keď je zapnuté automatické spustenie, Plánovač úloh Windows spustí túto kópiu v oblasti oznámení hneď po prihlásení."
+        "description": "Plánovač úloh Windows spustí túto kópiu v systémovej lište hneď po prihlásení."
       },
       "notifications": {
         "label": "Zapnúť upozornenia",
@@ -4538,7 +4538,8 @@
       "automationFailed": "Chyba automatizácie {{type}}",
       "automationStopped": "Automatizácia {{type}} zastavená",
       "allJobsStopped": "Všetky úlohy boli zastavené",
-      "startupMountsUnavailable": "Pripojenia pri štarte sa preskočili",
+      "startupWaiting": "Čaká sa na jadro rclone",
+      "startupFailed": "Spustenie zlyhalo",
       "automationUnavailable": "Automatizácia nie je dostupná",
       "testAlert": "Testovacia výstraha",
       "allServesStopped": "Všetky servery boli zastavené",
@@ -4584,7 +4585,8 @@
       "serveFailed": "Spustenie servera pre {{remote}} na {{backend}} zlyhalo: {{error}}",
       "serveStopped": "Server pre {{remote}} na {{backend}} bol zastavený.",
       "allJobsStopped": "Všetky aktívne úlohy boli úspešne ukončené.",
-      "startupMountsUnavailable": "Disky nastavené na pripojenie pri štarte sa preskočili, pretože rozhranie rclone nebolo dostupné: {{error}}",
+      "startupWaiting": "Pripojenia a ďalšie úlohy nastavené na spustenie s aplikáciou sa spustia hneď, ako bude jadro rclone bežať.",
+      "startupFailed": "RClone Manager nedokončil spustenie. Ak to chcete skúsiť znova, reštartujte aplikáciu: {{error}}",
       "automationUnavailable": "Plány a sledovanie súborov sa nepodarilo spustiť: {{error}}",
       "testAlert": "Toto je testovacia výstraha z RClone Manager.",
       "allServesStopped": "Všetky aktívne servery boli úspešne zatvorené.",

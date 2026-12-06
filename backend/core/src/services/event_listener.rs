@@ -13,12 +13,9 @@ use crate::{
     },
     utils::{
         logging::log::update_log_level,
-        types::{
-            events::{
-                JOB_CACHE_CHANGED, JobChangeEvent, RCLONE_PASSWORD_STORED, REMOTE_CACHE_CHANGED,
-                SYSTEM_SETTINGS_CHANGED, SettingsChangeEvent,
-            },
-            state::EngineState,
+        types::events::{
+            JOB_CACHE_CHANGED, JobChangeEvent, RCLONE_PASSWORD_STORED, REMOTE_CACHE_CHANGED,
+            SYSTEM_SETTINGS_CHANGED, SettingsChangeEvent,
         },
     },
 };
@@ -81,13 +78,13 @@ fn handle_termination_signals(app: &AppHandle) {
     });
 }
 
+/// A stored password can unblock an engine that failed on the encrypted configuration. A
+/// running engine already has it, and starting it again would only repeat its setup.
 fn handle_rclone_password_stored(app: &AppHandle) {
     let app = app.clone();
     spawn(async move {
-        let state = app.state::<EngineState>();
-        let mut engine = state.lock().await;
-        engine.clear_errors();
-        engine.init(&app).await;
+        crate::rclone::engine::lifecycle::clear_engine_errors(&app).await;
+        crate::rclone::engine::lifecycle::start_engine_if_not_running(&app).await;
     });
 }
 
@@ -239,11 +236,8 @@ fn apply_setting_change(
                 update_log_level(level);
             }
         }
-        ("developer", "destroy_window_on_close") => {
-            if let Some(destroy) = value.as_bool() {
-                debug!("Destroy window on close changed to: {destroy}");
-            }
-        }
+        // Read each time a window closes.
+        ("developer", "destroy_window_on_close") => {}
         _ => debug!("Unhandled setting change: {category}.{key}"),
     }
     None

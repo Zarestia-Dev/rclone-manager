@@ -61,6 +61,7 @@ pub struct GeneralSettings {
     #[setting(
         label = "settings.general.tray_icon_theme.label",
         description = "settings.general.tray_icon_theme.description",
+        depends_on = "general.tray_enabled",
         options(
             ("system", "settings.general.tray_icon_theme.options.system"),
             ("color", "settings.general.tray_icon_theme.options.color"),
@@ -80,7 +81,8 @@ pub struct GeneralSettings {
 
     #[setting(
         label = "settings.general.start_on_startup_early.label",
-        description = "settings.general.start_on_startup_early.description"
+        description = "settings.general.start_on_startup_early.description",
+        depends_on = "general.start_on_startup"
     )]
     #[cfg(all(windows, feature = "tray"))]
     #[serde(default)]
@@ -218,6 +220,7 @@ pub struct CoreSettings {
     #[setting(
         label = "settings.core.max_tray_items.label",
         description = "settings.core.max_tray_items.description",
+        depends_on = "general.tray_enabled",
         min = 1,
         max = 40,
         step = 1
@@ -691,6 +694,22 @@ mod feature_tests {
         offered.sort();
         supported.sort();
         assert_eq!(offered, supported);
+    }
+
+    // The preferences window disables a setting while the one it depends on is off.
+    #[test]
+    fn a_setting_depends_on_a_switch_that_exists() {
+        let metadata = super::AppSettings::get_metadata();
+        for (key, setting) in &metadata {
+            let Some(parent) = setting.metadata.get("depends_on") else {
+                continue;
+            };
+            let parent = parent.as_str().expect("depends_on names a setting");
+            assert!(
+                matches!(metadata[parent].default, serde_json::Value::Bool(_)),
+                "{key} depends on {parent}"
+            );
+        }
     }
 
     #[cfg(all(

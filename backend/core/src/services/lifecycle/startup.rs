@@ -4,12 +4,9 @@
 //! to automatically start any profiles that are configured with autoStart: true
 
 use crate::context::AppHandle;
-use crate::rclone::backend::connectivity::{HealthStatus, check_api_health};
-use crate::rclone::backend::{BackendManager, routing_transport::RoutingTransport};
+use crate::rclone::backend::BackendManager;
 use crate::services::settings::AppSettingsManager;
-use crate::services::settings::access;
 use crate::utils::app::notification::{NotificationEvent, SystemStage, notify};
-use crate::utils::types::state::RcloneState;
 use crate::{
     rclone::{
         backend::types::Backend,
@@ -25,135 +22,42 @@ use crate::{
 };
 use log::{info, warn};
 use std::collections::HashMap;
-use std::future::Future;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
-use tokio_util::sync::CancellationToken;
 
-const MOUNT_READINESS_TIMEOUT: Duration = Duration::from_secs(10);
-const MOUNT_READINESS_POLL_INTERVAL: Duration = Duration::from_millis(250);
+/// How long what starts with the app waits for the engine before the user is told that it
+/// waits.
+const ENGINE_NOTICE_AFTER: Duration = Duration::from_secs(10);
 
-#[derive(Debug, PartialEq, Eq)]
-enum MountReadiness {
-    Ready,
-    AuthenticationRejected,
-    TimedOut,
-    Cancelled,
-}
-
-/// Wait once for the startup mounts as a group. The deadline covers slow probes too.
-async fn wait_for_mount_readiness<Fut>(
-    shutdown: &CancellationToken,
-    timeout: Duration,
-    mut check: impl FnMut() -> Fut,
-) -> MountReadiness
-where
-    Fut: Future<Output = HealthStatus>,
-{
-    let probe = async {
-        loop {
-            match check().await {
-                HealthStatus::Healthy => return MountReadiness::Ready,
-                HealthStatus::AuthRequired => return MountReadiness::AuthenticationRejected,
-                HealthStatus::Unreachable => {
-                    tokio::time::sleep(MOUNT_READINESS_POLL_INTERVAL).await
-                }
-            }
-        }
-    };
-    tokio::select! {
-        biased;
-        () = shutdown.cancelled() => MountReadiness::Cancelled,
-        outcome = tokio::time::timeout(timeout, probe) => outcome.unwrap_or(MountReadiness::TimedOut),
-    }
-}
-
-fn has_auto_start_mounts(settings: &HashMap<String, RemoteSettings>) -> bool {
-    settings.values().any(|remote| {
-        remote
-            .get_configs(OperationType::Mount)
-            .is_some_and(|profiles| profiles.values().any(|config| config.app.auto_start))
-    })
-}
-
-/// Auto-start all profiles that have autoStart: true
-/// This is called during app initialization.
-/// Profiles are started in parallel for faster startup. Profiles with an
-/// `autoStartDelay` run detached, so they never hold up initialization.
+/// Auto-start all profiles that have autoStart: true, each on its own task: they wait for
+/// the engine and their `autoStartDelay`, which must not hold up initialization.
 ///
-/// `snapshot` is the backend and remote profiles startup already read; without one they
-/// are read here.
+/// `snapshot` is the backend and remote profiles startup already read. Without one the
+/// automations could not be set up: the profiles are read here and start unrecorded.
 pub async fn autostart_profiles(
     app: AppHandle,
     snapshot: Option<(Backend, HashMap<String, RemoteSettings>)>,
 ) {
     info!("Starting auto-start profiles check...");
-    let session_revision = access::revision(&app);
+    let recorded = snapshot.is_some();
     let (backend, settings_map) = match snapshot {
         Some(snapshot) => snapshot,
         None => {
             let manager = app.state::<AppSettingsManager>();
-            app.state::<crate::rclone::backend::BackendManager>()
+            app.state::<BackendManager>()
                 .active_remote_configs(manager.inner())
                 .await
         }
     };
 
-    let readiness = if has_auto_start_mounts(&settings_map) {
-        let manager = app.state::<BackendManager>();
-        wait_for_mount_readiness(
-            &app.state::<RcloneState>().shutdown,
-            MOUNT_READINESS_TIMEOUT,
-            async || {
-                // A restart can replace Local's generated credentials. Resolve the
-                // same backend by name on each probe rather than freezing its auth.
-                let Some(current) = manager.get(&backend.name).await else {
-                    return HealthStatus::Unreachable;
-                };
-                let generating_auth = current.is_local && !current.has_valid_auth();
-                let transport = RoutingTransport::for_backend(app.clone(), current);
-                match check_api_health(transport.as_ref()).await {
-                    HealthStatus::AuthRequired if generating_auth => HealthStatus::Unreachable,
-                    health => health,
-                }
-            },
-        )
-        .await
-    } else {
-        MountReadiness::Ready
-    };
-
-    if access::require_session(&app, session_revision).is_err() {
-        return;
-    }
-    let skip_mounts = match readiness {
-        MountReadiness::Ready => false,
-        MountReadiness::AuthenticationRejected | MountReadiness::TimedOut => {
-            let error = if readiness == MountReadiness::AuthenticationRejected {
-                crate::localized_error!("backendErrors.rclone.rcAuthFailed", "error" => "HTTP 401/403")
-            } else {
-                crate::localized_error!("backendErrors.rclone.startupTimeout", "seconds" => MOUNT_READINESS_TIMEOUT.as_secs())
-            };
-            notify(
-                &app,
-                NotificationEvent::System(SystemStage::StartupMountsUnavailable { error }),
-            );
-            true
-        }
-        MountReadiness::Cancelled => return,
-    };
-
-    let mut tasks: Vec<tokio::task::JoinHandle<()>> = Vec::new();
-
+    let mut started = 0;
     for (remote_name, settings) in &settings_map {
         for &op_type in OperationType::ALL {
-            if skip_mounts && op_type == OperationType::Mount {
-                continue;
-            }
             if let Some(configs) = settings.get_configs(op_type) {
-                push_auto_start_tasks(
-                    &mut tasks,
+                started += spawn_auto_start_profiles(
                     &app,
                     &backend.name,
+                    recorded,
                     remote_name,
                     configs,
                     op_type,
@@ -162,19 +66,34 @@ pub async fn autostart_profiles(
         }
     }
 
-    let task_count = tasks.len();
-    if task_count > 0 {
-        info!("Starting {task_count} auto-start profile(s) in parallel...");
-
-        let _ = futures::future::join_all(tasks).await;
-    }
-
-    info!("Auto-start profiles check complete");
+    info!("Auto-starting {started} profile(s)");
 }
 
-/// Runs an auto-start on its own task once its delay has passed, and shows on the automation
-/// `automation_id` when that is while it waits. The run is skipped when the app began shutting
-/// down in the meantime.
+/// Waits for the engine, which a start at sign-in can find not yet running (no network for
+/// a remote backend yet, a slow disk), for as long as the app runs. The user is told once
+/// when that takes longer than a moment. Returns `false` when the app shuts down first.
+async fn wait_for_engine(app: &AppHandle) -> bool {
+    use crate::rclone::engine::lifecycle::wait_until_running;
+    static TOLD: AtomicBool = AtomicBool::new(false);
+    if wait_until_running(app, Some(ENGINE_NOTICE_AFTER)).await {
+        return true;
+    }
+    if app
+        .state::<crate::utils::types::state::RcloneState>()
+        .is_shutting_down()
+    {
+        return false;
+    }
+    if !TOLD.swap(true, Ordering::AcqRel) {
+        info!("Auto-starts wait for the engine to run");
+        notify(app, NotificationEvent::System(SystemStage::StartupWaiting));
+    }
+    wait_until_running(app, None).await
+}
+
+/// Runs an auto-start on its own task once its delay has passed and the engine runs, and shows
+/// on the automation `automation_id` when the delay ends while it waits. The run is skipped
+/// when the app began shutting down or the session it was read in was locked meanwhile.
 pub(crate) fn spawn_auto_start<F>(
     app: &AppHandle,
     delay_secs: u64,
@@ -185,6 +104,7 @@ where
     F: std::future::Future<Output = ()> + Send + 'static,
 {
     let app = app.clone();
+    let session = crate::services::settings::access::revision(&app);
     crate::utils::spawn(async move {
         let cache = app.state::<AutomationsCache>();
         let set_due = |due| {
@@ -202,7 +122,10 @@ where
         if delay_secs > 0 {
             let _ = set_due(None).await;
         }
-        if still_running {
+        if still_running
+            && wait_for_engine(&app).await
+            && crate::services::settings::access::require_session(&app, session).is_ok()
+        {
             run.await;
         }
     })
@@ -210,8 +133,8 @@ where
 
 /// Runs what starts with the app and records on its automation how that went. `run` gets the
 /// execution id and says whether a job reports the end of the work (`true`) or the work is done
-/// once it has started (`false`). One that is already running or turned off is not started.
-/// Without automations (their setup failed at startup) the work still starts, unrecorded.
+/// once it has started (`false`). One that is already running, turned off or gone (deleted, or
+/// another backend selected while it waited) is not started.
 pub(crate) async fn run_recorded<Fut>(
     app: &AppHandle,
     backend_name: &str,
@@ -221,15 +144,18 @@ pub(crate) async fn run_recorded<Fut>(
 where
     Fut: std::future::Future<Output = Result<bool, String>>,
 {
+    if app.state::<BackendManager>().get_active_name().await != backend_name {
+        info!(
+            "Not auto-starting '{automation_id}': backend '{backend_name}' is no longer selected"
+        );
+        return Ok(());
+    }
     let cache = app.state::<AutomationsCache>();
     let started = match cache
         .try_start_automation(automation_id, backend_name, None, false)
         .await
     {
         Ok(started) => started,
-        Err(_) if cache.get_automation(automation_id).await.is_none() => {
-            return run(None).await.map(drop);
-        }
         Err(error) => {
             info!("Not auto-starting '{automation_id}': {error}");
             return Ok(());
@@ -257,20 +183,21 @@ where
     outcome.map(drop)
 }
 
-/// Spawn each enabled profile with the backend from the startup snapshot.
-/// Delayed profiles are not added to `tasks`, so the caller does not wait for them.
-fn push_auto_start_tasks(
-    tasks: &mut Vec<tokio::task::JoinHandle<()>>,
+/// Spawns each enabled profile with the backend from the startup snapshot; returns how many.
+fn spawn_auto_start_profiles(
     app: &AppHandle,
     backend_name: &str,
+    recorded: bool,
     remote_name: &str,
     configs: &HashMap<String, ProfileConfig>,
     operation: OperationType,
-) {
+) -> usize {
+    let mut started = 0;
     for (profile_name, config) in configs {
         if !config.app.auto_start {
             continue;
         }
+        started += 1;
         let params = ProfileParams {
             remote_name: remote_name.to_string(),
             profile_name: profile_name.clone(),
@@ -295,34 +222,33 @@ fn push_auto_start_tasks(
             &operation,
             &params.profile_name,
         );
-        let handle = spawn_auto_start(app, delay, automation_id.clone(), async move {
+        spawn_auto_start(app, delay, automation_id.clone(), async move {
             let app = task_app;
             let remote = params.remote_name.clone();
             let profile = params.profile_name.clone();
             let launch_app = app.clone();
             // Only a transfer's job takes the execution id and reports its end; a mount or a
             // serve is done once it runs.
-            let result = run_recorded(
-                &app,
-                &backend_name,
-                &automation_id,
-                |execution_id| async move {
-                    let mut params = params;
-                    params.execute_id = execution_id;
-                    match operation {
-                        OperationType::Mount => mount_remote_profile(launch_app, params)
-                            .await
-                            .map(|()| false),
-                        OperationType::Serve => {
-                            start_serve_profile(launch_app, params).await.map(|_| false)
-                        }
-                        transfer => start_profile_batch(launch_app, transfer, params)
-                            .await
-                            .map(|_| true),
+            let launch = |execution_id| async move {
+                let mut params = params;
+                params.execute_id = execution_id;
+                match operation {
+                    OperationType::Mount => mount_remote_profile(launch_app, params)
+                        .await
+                        .map(|()| false),
+                    OperationType::Serve => {
+                        start_serve_profile(launch_app, params).await.map(|_| false)
                     }
-                },
-            )
-            .await;
+                    transfer => start_profile_batch(launch_app, transfer, params)
+                        .await
+                        .map(|_| true),
+                }
+            };
+            let result = if recorded {
+                run_recorded(&app, &backend_name, &automation_id, launch).await
+            } else {
+                launch(None).await.map(drop)
+            };
             match result {
                 Ok(()) => info!("Auto-started {operation}: {remote} profile '{profile}'"),
                 Err(error) => {
@@ -330,82 +256,39 @@ fn push_auto_start_tasks(
                 }
             }
         });
-        if delay == 0 {
-            tasks.push(handle);
-        }
     }
+    started
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::rclone::backend::routing_transport::RoutingTransport;
-    use crate::utils::types::state::RcloneState;
+    use crate::utils::types::state::{RcApiEngine, RcloneState};
     use std::sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
     };
 
-    #[tokio::test]
-    async fn mounting_can_start_when_a_temporarily_unreachable_backend_recovers() {
-        let shutdown = CancellationToken::new();
-        let mut probes = 0;
-        let outcome = wait_for_mount_readiness(&shutdown, Duration::from_secs(2), || {
-            probes += 1;
-            std::future::ready(if probes == 1 {
-                HealthStatus::Unreachable
-            } else {
-                HealthStatus::Healthy
-            })
-        })
-        .await;
-        assert_eq!(outcome, MountReadiness::Ready);
-        assert_eq!(probes, 2);
-    }
-
-    #[tokio::test]
-    async fn the_mount_deadline_covers_a_hung_probe() {
-        let shutdown = CancellationToken::new();
-        let outcome = wait_for_mount_readiness(&shutdown, Duration::from_millis(20), || {
-            std::future::pending::<HealthStatus>()
-        })
-        .await;
-        assert_eq!(outcome, MountReadiness::TimedOut);
-    }
-
-    #[tokio::test]
-    async fn shutdown_cancels_the_mount_wait_even_during_a_probe() {
-        let shutdown = CancellationToken::new();
-        let (entered, entered_probe) = tokio::sync::oneshot::channel();
-        let mut entered = Some(entered);
-        let wait = wait_for_mount_readiness(&shutdown, Duration::from_secs(3), || {
-            entered.take().unwrap().send(()).unwrap();
-            std::future::pending::<HealthStatus>()
-        });
-        let (outcome, ()) = tokio::join!(wait, async {
-            entered_probe.await.unwrap();
-            shutdown.cancel();
-        });
-        assert_eq!(outcome, MountReadiness::Cancelled);
-    }
-
-    #[tokio::test]
-    async fn authentication_rejection_stops_the_mount_wait() {
-        let shutdown = CancellationToken::new();
-        let outcome = wait_for_mount_readiness(&shutdown, Duration::from_secs(2), || {
-            std::future::ready(HealthStatus::AuthRequired)
-        })
-        .await;
-        assert_eq!(outcome, MountReadiness::AuthenticationRejected);
-    }
-
-    fn app_with_state() -> AppHandle {
+    /// An app whose engine runs, with the engine kept so that a test can change its phase.
+    fn app_with_engine() -> (AppHandle, RcApiEngine) {
         let app = AppHandle::default();
         app.manage(RcloneState::new(
             reqwest::Client::new(),
             Arc::new(RoutingTransport::new(app.clone())),
         ));
         app.manage(AutomationsCache::new());
+        app.manage(BackendManager::new());
+        let mut engine = RcApiEngine::default();
+        engine.mark_running();
+        app.manage(engine.phase_watch());
+        (app, engine)
+    }
+
+    fn app_with_state() -> AppHandle {
+        let (app, engine) = app_with_engine();
+        // The watch keeps the last phase once the engine is gone.
+        drop(engine);
         app
     }
 
@@ -612,19 +495,89 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_start_runs_unrecorded_when_its_automation_is_missing() {
+    async fn a_start_whose_automation_is_gone_does_not_run() {
         let app = app_with_state();
-        let seen = Arc::new(std::sync::Mutex::new(Some(String::new())));
-        let seen_id = seen.clone();
+        let ran = Arc::new(AtomicBool::new(false));
+        let again = ran.clone();
 
-        run_recorded(&app, "Local", "missing", |execution_id| async move {
-            *seen_id.lock().unwrap() = execution_id;
+        run_recorded(&app, "Local", "deleted", |_| async move {
+            again.store(true, Ordering::SeqCst);
             Ok(true)
         })
         .await
         .unwrap();
 
-        assert_eq!(*seen.lock().unwrap(), None);
+        assert!(!ran.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test]
+    async fn a_start_for_a_backend_no_longer_selected_does_not_run() {
+        let (app, id) = recorded_automation().await;
+        let ran = Arc::new(AtomicBool::new(false));
+        let again = ran.clone();
+
+        run_recorded(&app, "NAS", &id, |_| async move {
+            again.store(true, Ordering::SeqCst);
+            Ok(false)
+        })
+        .await
+        .unwrap();
+
+        assert!(!ran.load(Ordering::SeqCst));
+        assert_eq!(recorded(&app, &id).await.run_count, 0);
+    }
+
+    #[tokio::test]
+    async fn a_start_waits_for_the_engine_to_run() {
+        let (app, mut engine) = app_with_engine();
+        engine.mark_starting();
+        let ran = Arc::new(AtomicBool::new(false));
+        let handle = spawn_auto_start(&app, 0, "none".into(), mark(&ran));
+
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(!ran.load(Ordering::SeqCst));
+        engine.mark_running();
+        tokio::time::timeout(Duration::from_secs(5), handle)
+            .await
+            .expect("a start must follow the engine once it runs")
+            .unwrap();
+        assert!(ran.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test]
+    async fn shutdown_ends_the_wait_for_an_engine_that_never_runs() {
+        let (app, mut engine) = app_with_engine();
+        engine.mark_other_failed("unreachable".into());
+        let ran = Arc::new(AtomicBool::new(false));
+        let handle = spawn_auto_start(&app, 0, "none".into(), mark(&ran));
+
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        app.state::<RcloneState>().set_shutting_down();
+        tokio::time::timeout(Duration::from_secs(5), handle)
+            .await
+            .expect("shutdown must end the wait")
+            .unwrap();
+        assert!(!ran.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test]
+    async fn a_start_read_before_a_lock_does_not_run_after_it() {
+        let directory = tempfile::tempdir().unwrap();
+        let (app, access) = crate::services::settings::access::tests::app(directory.path());
+        let mut engine = RcApiEngine::default();
+        engine.mark_starting();
+        app.manage(engine.phase_watch());
+        let ran = Arc::new(AtomicBool::new(false));
+        let handle = spawn_auto_start(&app, 0, "none".into(), mark(&ran));
+
+        access.lock();
+        access.unlock();
+        engine.mark_running();
+        tokio::time::timeout(Duration::from_secs(5), handle)
+            .await
+            .expect("a start must end once the engine runs")
+            .unwrap();
+        assert!(!ran.load(Ordering::SeqCst));
     }
 
     #[tokio::test]

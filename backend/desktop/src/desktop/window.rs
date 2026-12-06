@@ -47,11 +47,18 @@ pub(crate) fn request_main_window(app: &tauri::AppHandle) {
     if OPENING.swap(true, Ordering::AcqRel) {
         return;
     }
+    /// Allows the next request once this one is over, even if it panicked.
+    struct Reopen;
+    impl Drop for Reopen {
+        fn drop(&mut self) {
+            OPENING.store(false, Ordering::Release);
+        }
+    }
     let app = app.clone();
     // WebView2 creation can deadlock inside the native tray event callback.
     crate::utils::spawn_blocking(move || {
+        let _reopen = Reopen;
         present_main_window(&app);
-        OPENING.store(false, Ordering::Release);
     });
 }
 

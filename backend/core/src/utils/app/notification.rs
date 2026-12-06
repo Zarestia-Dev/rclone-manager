@@ -118,8 +118,10 @@ pub enum EngineStage {
 #[derive(Debug, Clone)]
 pub enum SystemStage {
     AllJobsStopped,
-    /// The backend never became ready for the automatic mounts.
-    StartupMountsUnavailable {
+    /// What starts with the app waits for an engine that is not running yet.
+    StartupWaiting,
+    /// Startup ended early; nothing starts it again until the app restarts.
+    StartupFailed {
         error: String,
     },
     /// Cron schedules and file watchers could not be prepared at startup.
@@ -434,12 +436,12 @@ impl NotificationEvent {
             Self::System(SystemStage::AllJobsStopped) => {
                 alert(Kind::System, Stopped, "allJobsStopped", &[])
             }
-            Self::System(SystemStage::StartupMountsUnavailable { error }) => alert(
-                Kind::System,
-                Failed,
-                "startupMountsUnavailable",
-                &[("error", error)],
-            ),
+            Self::System(SystemStage::StartupWaiting) => {
+                alert(Kind::System, Notice, "startupWaiting", &[])
+            }
+            Self::System(SystemStage::StartupFailed { error }) => {
+                alert(Kind::System, Failed, "startupFailed", &[("error", error)])
+            }
             Self::System(SystemStage::AutomationUnavailable { error }) => alert(
                 Kind::System,
                 Failed,
@@ -559,7 +561,8 @@ mod tests {
             NotificationEvent::Engine(EngineStage::Restarted),
             NotificationEvent::Engine(EngineStage::RestartFailed { error: error() }),
             NotificationEvent::System(SystemStage::AllJobsStopped),
-            NotificationEvent::System(SystemStage::StartupMountsUnavailable { error: error() }),
+            NotificationEvent::System(SystemStage::StartupWaiting),
+            NotificationEvent::System(SystemStage::StartupFailed { error: error() }),
             NotificationEvent::System(SystemStage::AutomationUnavailable { error: error() }),
         ]);
         for update in [

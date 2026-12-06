@@ -50,6 +50,10 @@ pub async fn execute(
     crate::rclone::commands::upload::execute_upload_batch(app.clone(), params).await
 }
 
+/// Room for a whole engine start, which validates the configuration, spawns rclone and gives
+/// it up to ten seconds to answer, on a machine still busy signing in.
+const ENGINE_WAIT: std::time::Duration = std::time::Duration::from_secs(45);
+
 /// [`execute`] once the engine runs, for a transfer that may arrive during startup.
 pub async fn execute_when_ready(
     app: &crate::context::AppHandle,
@@ -59,7 +63,9 @@ pub async fn execute_when_ready(
     cwd: Option<&std::path::Path>,
 ) -> Result<u64, String> {
     // A locked vault never starts the engine; `execute` refuses at once.
-    if !crate::services::settings::access::is_locked(app) && !wait_for_engine(app).await {
+    if !crate::services::settings::access::is_locked(app)
+        && !crate::rclone::engine::lifecycle::wait_until_running(app, Some(ENGINE_WAIT)).await
+    {
         return Err("the engine did not start in time".into());
     }
     execute(app, remote, path, sources, cwd).await
@@ -96,20 +102,6 @@ pub fn start(app: &crate::context::AppHandle, cli_args: crate::services::cli::Ge
         handle_shutdown(app.clone()).await;
         app.exit(code);
     });
-}
-
-/// Polls for up to ten seconds.
-async fn wait_for_engine(app: &crate::context::AppHandle) -> bool {
-    for _ in 0..100 {
-        if crate::rclone::engine::lifecycle::get_engine_status(app)
-            .await
-            .running
-        {
-            return true;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-    }
-    false
 }
 
 #[cfg(test)]

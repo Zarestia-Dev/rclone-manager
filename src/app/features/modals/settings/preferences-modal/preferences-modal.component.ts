@@ -18,6 +18,7 @@ import {
   ReactiveFormsModule,
   ValidatorFn,
   Validators,
+  ValueChangeEvent,
 } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -194,8 +195,9 @@ export class PreferencesModalComponent {
 
   readonly selectedTabKeys = computed(() => {
     this.enrichedOptions(); // track form rebuilds
-    const group = this.settingsForm.get(this.selectedTabKey());
-    return group ? Object.keys(group.value ?? {}) : [];
+    const group = this.settingsForm.get(this.selectedTabKey()) as FormGroup | null;
+    // A disabled control is left out of the group's value, but it stays on the tab.
+    return group ? Object.keys(group.controls) : [];
   });
 
   readonly selectedTabViewModels = computed<SettingViewModel[]>(() => {
@@ -247,11 +249,16 @@ export class PreferencesModalComponent {
       .subscribe(enriched => {
         this.enrichedOptions.set(enriched);
         const hasData = Object.keys(enriched).length > 0;
-        if (hasData) this.buildForm(enriched);
+        if (hasData) {
+          this.buildForm(enriched);
+          this.syncDependencies();
+        }
         this.isLoading.set(!hasData);
       });
 
-    this.settingsForm.events.pipe(takeUntilDestroyed()).subscribe((): void => {
+    this.settingsForm.events.pipe(takeUntilDestroyed()).subscribe((event): void => {
+      // Enabling a control reports a touch change too, so only a value change may sync.
+      if (event instanceof ValueChangeEvent) this.syncDependencies();
       this.formStateVersion.update(v => v + 1);
     });
 
@@ -350,6 +357,20 @@ export class PreferencesModalComponent {
             : this.fb.control(meta.value, validators);
         categoryGroup.addControl(key, control);
       }
+    }
+  }
+
+  /** A setting that depends on another is enabled only while that one is on. */
+  private syncDependencies(): void {
+    for (const [fullKey, meta] of Object.entries(this.enrichedOptions())) {
+      const parent = meta.metadata?.depends_on;
+      if (!parent) continue;
+      const { category, key } = this.splitKey(fullKey);
+      const parentKey = this.splitKey(parent);
+      const control = this.getFormControl(category, key);
+      const parentControl = this.getFormControl(parentKey.category, parentKey.key);
+      if (parentControl && !parentControl.value) control?.disable({ emitEvent: false });
+      else control?.enable({ emitEvent: false });
     }
   }
 

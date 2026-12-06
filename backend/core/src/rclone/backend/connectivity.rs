@@ -1,12 +1,11 @@
 use crate::rclone::backend::runtime::RuntimeStatus;
-use crate::rclone::backend::{BackendError, BackendManager, RcloneTransport};
-use crate::rclone::endpoints::core;
-use log::{debug, warn};
+use crate::rclone::backend::{BackendManager, RcloneTransport};
 use std::time::Duration;
 
 /// Time a user-visible probe waits for a backend before calling it unreachable.
 pub const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 
+#[cfg(not(feature = "librclone"))]
 const API_HEALTH_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,7 +16,11 @@ pub enum HealthStatus {
 }
 
 /// Check if the selected backend answers the rclone version endpoint.
+#[cfg(not(feature = "librclone"))]
 pub(crate) async fn check_api_health(transport: &dyn RcloneTransport) -> HealthStatus {
+    use crate::rclone::{backend::BackendError, endpoints::core};
+    use log::{debug, warn};
+
     match transport
         .rpc_with_timeout(core::VERSION, None, API_HEALTH_TIMEOUT)
         .await
@@ -80,10 +83,11 @@ pub async fn probe_backend(
     result
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "librclone")))]
 mod tests {
     use super::*;
-    use crate::rclone::backend::TransportKind;
+    use crate::rclone::backend::{BackendError, TransportKind};
+    use crate::rclone::endpoints::core;
     use parking_lot::Mutex;
     use serde_json::{Value, json};
 

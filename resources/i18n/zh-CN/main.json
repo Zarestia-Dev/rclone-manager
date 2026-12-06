@@ -492,7 +492,7 @@
       },
       "start_on_startup_early": {
         "label": "登录时提前启动",
-        "description": "启用自动启动后，Windows 任务计划程序会在你登录时立即将此副本启动到系统托盘。"
+        "description": "Windows 任务计划程序会在你登录时立即将此副本启动到系统托盘。"
       },
       "notifications": {
         "label": "启用通知",
@@ -4346,7 +4346,8 @@
       "automationFailed": "{{type}} 自动化错误",
       "automationStopped": "{{type}} 自动化已停止",
       "allJobsStopped": "所有任务已停止",
-      "startupMountsUnavailable": "已跳过启动时挂载",
+      "startupWaiting": "正在等待 rclone 引擎",
+      "startupFailed": "启动失败",
       "automationUnavailable": "自动化不可用",
       "testAlert": "测试警报",
       "allServesStopped": "所有服务器已停止",
@@ -4388,7 +4389,8 @@
       "serveFailed": "无法在 {{backend}} 上为远程存储 {{remote}} 启动服务：{{error}}",
       "serveStopped": "已停止 {{backend}} 上 {{remote}} 的服务。",
       "allJobsStopped": "已成功终止所有活动任务。",
-      "startupMountsUnavailable": "由于 rclone API 不可用，已跳过配置为启动时挂载的驱动器：{{error}}",
+      "startupWaiting": "设置为随应用启动的挂载和其他任务将在 rclone 引擎运行后立即开始。",
+      "startupFailed": "RClone Manager 未能完成启动。请重新启动应用以重试：{{error}}",
       "automationUnavailable": "无法启动计划任务和文件监视：{{error}}",
       "testAlert": "这是来自 RClone Manager 的测试警报。",
       "allServesStopped": "已成功关闭所有活动服务器。",

@@ -73,23 +73,22 @@ impl AutostartTasks {
     /// Launches the Quick Runs and Workflows and hands back what was read for the profiles.
     pub(super) fn start(self, app: &AppHandle) -> RemoteSnapshot {
         for task in self.tasks {
-            let backend = self.backend.clone();
-            let delay = match &task {
-                AutostartTask::QuickRun(quick_run) => quick_run.autostart_delay_secs(),
-                AutostartTask::Workflow(_) => 0,
+            let (id, delay) = match &task {
+                AutostartTask::QuickRun(quick_run) => {
+                    (quick_run.id.clone(), quick_run.autostart_delay_secs())
+                }
+                // A workflow waits for the delay of its own start node.
+                AutostartTask::Workflow(workflow) => (workflow.definition.id.clone(), 0),
             };
             let task_app = app.clone();
-            let id = match &task {
-                AutostartTask::QuickRun(quick_run) => quick_run.id.clone(),
-                AutostartTask::Workflow(workflow) => workflow.definition.id.clone(),
-            };
-            spawn_auto_start(app, delay, id.clone(), async move {
-                let app = task_app;
-                let launch_app = app.clone();
-                let launch_backend = backend.clone();
+            let backend = self.backend.clone();
+            let run_id = id.clone();
+            spawn_auto_start(app, delay, id, async move {
+                let (app, id) = (task_app, run_id);
                 let (kind, result) = match task {
                     AutostartTask::QuickRun(quick_run) => {
                         info!("Auto-starting Quick Run: {id}");
+                        let (launch_app, launch_backend) = (app.clone(), backend.clone());
                         let result = run_recorded(&app, &backend.name, &id, |execution| async {
                             let started = start_quick_run_snapshot(
                                 launch_app,
@@ -107,6 +106,7 @@ impl AutostartTasks {
                     }
                     AutostartTask::Workflow(workflow) => {
                         info!("Auto-starting Workflow: {id}");
+                        let (launch_app, launch_backend) = (app.clone(), backend.clone());
                         let result = run_recorded(&app, &backend.name, &id, |_| async {
                             let result = execute_workflow_snapshot(
                                 launch_app,

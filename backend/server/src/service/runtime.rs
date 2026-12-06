@@ -3,6 +3,9 @@ use crate::{services, utils};
 pub fn run() {
     // Read before a package update can replace the file.
     let _ = super::lifecycle::executable();
+    // The installers' cleanup of the early start task ends the process here.
+    #[cfg(windows)]
+    let _startup = rclone_manager_core::utils::app::autostart::handle_startup_args(&crate::PRODUCT);
     let cli_args =
         <crate::cli::CliArgs as clap::Parser>::try_parse().unwrap_or_else(|error| error.exit());
     if let Err(error) = cli_args.validate() {

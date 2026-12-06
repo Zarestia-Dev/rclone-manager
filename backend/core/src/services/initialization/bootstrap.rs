@@ -33,7 +33,11 @@ async fn bootstrap(app_handle: &AppHandle) -> Result<(), String> {
 
     // Apply any pending rclone updates before starting the engine
     #[cfg(not(feature = "librclone"))]
-    let _ = crate::rclone::binaries::updater::apply_rclone_update_if_staged(app_handle).await;
+    if let Err(e) =
+        crate::rclone::binaries::updater::apply_rclone_update_if_staged(app_handle).await
+    {
+        error!("Failed to apply the staged rclone update: {e}");
+    }
 
     // Initialize Alert Engine Worker
     crate::services::alerts::engine::init(app_handle.clone());
@@ -61,7 +65,7 @@ async fn bootstrap(app_handle: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Initializes Rclone API and OAuth state (does not start engine)
+/// Loads the saved backends (does not start the engine)
 async fn init_rclone_state(app_handle: &AppHandle) -> Result<(), String> {
     let backend_manager = app_handle.state::<BackendManager>();
     let settings_state = app_handle.state::<AppSettingsManager>();
@@ -78,19 +82,9 @@ async fn init_rclone_state(app_handle: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Initialize the engine monitoring loop
+/// Starts the engine, then the poller that watches it
 async fn init_engine(app_handle: &AppHandle) {
-    use crate::utils::types::state::EngineState;
-
-    let engine_state = app_handle.state::<EngineState>();
-    let mut engine = engine_state.lock().await;
-
-    let is_blocked = engine.start_block_reason().is_some();
-    if !engine.is_running() && !is_blocked {
-        engine.init(app_handle).await;
-    }
-
-    drop(engine);
+    crate::rclone::engine::lifecycle::start_engine_if_not_running(app_handle).await;
     crate::rclone::engine::poller::start_system_poller(app_handle.clone());
 }
 

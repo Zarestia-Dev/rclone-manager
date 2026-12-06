@@ -174,9 +174,10 @@ impl std::fmt::Display for EnginePhase {
     }
 }
 
-#[cfg_attr(feature = "librclone", derive(Default))]
 pub struct RcApiEngine {
+    /// Changed only through the `mark_*` methods, which also publish it to [`EnginePhaseWatch`].
     pub phase: EnginePhase,
+    pub(crate) published: tokio::sync::watch::Sender<EnginePhase>,
     pub process: Option<Child>,
     /// Backend that `process` was spawned for. The active backend can change while the
     /// child keeps running, so shutdown must not address its quit request to the active one.
@@ -192,6 +193,11 @@ pub struct RcApiEngine {
 
 /// Thread-safe, async-friendly managed state for the engine
 pub type EngineState = tokio::sync::Mutex<RcApiEngine>;
+
+/// The engine's phase, readable without the engine's lock, which a start holds until the
+/// engine answers and its caches are loaded.
+#[derive(Clone)]
+pub struct EnginePhaseWatch(pub tokio::sync::watch::Receiver<EnginePhase>);
 
 #[cfg(test)]
 mod shutdown_tests {

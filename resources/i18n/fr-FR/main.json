@@ -499,7 +499,7 @@
       },
       "start_on_startup_early": {
         "label": "Démarrer plus tôt à la connexion",
-        "description": "Si le démarrage automatique est activé, le Planificateur de tâches Windows ouvre cette copie dans la zone de notification dès la connexion."
+        "description": "Le Planificateur de tâches Windows ouvre cette copie dans la barre d'état système dès la connexion."
       },
       "notifications": {
         "label": "Activer les notifications",
@@ -4422,7 +4422,8 @@
       "automationFailed": "Erreur d'automatisation {{type}}",
       "automationStopped": "{{type}} Automatisation arrêtée",
       "allJobsStopped": "Touts les jobs sont arrêtées",
-      "startupMountsUnavailable": "Montages au démarrage ignorés",
+      "startupWaiting": "En attente du moteur rclone",
+      "startupFailed": "Échec du démarrage",
       "automationUnavailable": "Automatisation indisponible",
       "testAlert": "Alerte de test",
       "allServesStopped": "Tous les serveurs sont arrêtés",
@@ -4464,7 +4465,8 @@
       "serveFailed": "Impossible de démarrer le service de partage pour {{remote}} sur {{backend}} : {{error}}",
       "serveStopped": "Arrêt du serveur pour {{remote}} sur {{backend}}.",
       "allJobsStopped": "Tous les jobs actifs ont été supprimés avec succès.",
-      "startupMountsUnavailable": "Les lecteurs configurés pour être montés au démarrage ont été ignorés, car l’API de rclone était indisponible : {{error}}",
+      "startupWaiting": "Les montages et les autres tâches configurés pour démarrer avec l’application démarreront dès que le moteur rclone sera lancé.",
+      "startupFailed": "RClone Manager n’a pas pu terminer son démarrage. Redémarrez l’application pour réessayer : {{error}}",
       "automationUnavailable": "Les planifications et les observateurs de fichiers n'ont pas pu démarrer : {{error}}",
       "testAlert": "Ceci est une alerte de test envoyée par RClone Manager.",
       "allServesStopped": "Tous les serveurs actifs ont été fermés avec succès.",

@@ -81,6 +81,9 @@ fn display_socket_candidates(
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Holds this launch's place at sign-in, or ends it; see the Windows startup entry.
+    #[cfg(all(windows, feature = "tray"))]
+    let _startup = crate::utils::app::autostart::handle_startup_args(&crate::app::PRODUCT);
     let cli_args = match <crate::cli::CliArgs as clap::Parser>::try_parse() {
         Ok(args) => {
             if let Err(e) = args.validate() {

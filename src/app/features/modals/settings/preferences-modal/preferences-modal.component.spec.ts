@@ -64,6 +64,21 @@ describe('PreferencesModalComponent', () => {
                   description: 'settings.backgroundHelp',
                 },
               },
+              'general.background_hint': {
+                value_type: 'bool',
+                default: false,
+                value: true,
+                metadata: {
+                  label: 'settings.hintLabel',
+                  depends_on: 'general.background_enabled',
+                },
+              },
+              'general.orphan_hint': {
+                value_type: 'bool',
+                default: false,
+                value: true,
+                metadata: { label: 'settings.hintLabel', depends_on: 'general.missing' },
+              },
               'general.default_view': {
                 value_type: 'select',
                 default: 'main',
@@ -123,6 +138,7 @@ describe('PreferencesModalComponent', () => {
         profileLabel: 'Profil adı',
         pathLabel: 'Rclone yolu',
         flagsLabel: 'Ek bayraklar',
+        hintLabel: 'İpucu',
       },
       modals: {
         preferences: {
@@ -168,6 +184,24 @@ describe('PreferencesModalComponent', () => {
     );
     expect(saveSetting).toHaveBeenCalledWith('general', 'background_enabled', true);
     expect(control?.value).toBe(false);
+  });
+
+  it('disables a setting while the one it depends on is off, and keeps it on its tab', () => {
+    const hint = component.getFormControl('general', 'background_hint');
+    const parent = component.getFormControl('general', 'background_enabled');
+    expect(hint.disabled).toBe(true);
+    expect(component.selectedTabKeys()).toContain('background_hint');
+
+    parent.setValue(true);
+    expect(hint.enabled).toBe(true);
+    parent.setValue(false);
+    expect(hint.disabled).toBe(true);
+    // The value is kept for when the parent comes back on.
+    expect(hint.value).toBe(true);
+  });
+
+  it('leaves a setting enabled when the one it depends on is not in the form', () => {
+    expect(component.getFormControl('general', 'orphan_hint').enabled).toBe(true);
   });
 
   it.each([
