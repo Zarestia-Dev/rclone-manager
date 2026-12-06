@@ -41,8 +41,6 @@
     "duplicate": "Duplicar",
     "acknowledge": "Reconhecer",
     "actions": "Ações",
-    "savedSuccessfully": "Salvo com sucesso",
-    "deletedSuccessfully": "Excluído com sucesso",
     "notConfigured": "Não configurado",
     "unknown": "Desconhecido",
     "notAvailable": "N/D",
@@ -300,11 +298,8 @@
     }
   },
   "rcloneUpdate": {
-    "cancelled": "Download da atualização do Rclone cancelado.",
     "cancelFailed": "Falha ao cancelar o download de atualização do Rclone.",
-    "failed": "Atualização falhou: {{error}}}",
-    "skipped": "Versão do Rclone {{version}} ignorada",
-    "restored": "Versão do Rclone {{version}} restaurada"
+    "failed": "Atualização falhou: {{error}}}"
   },
   "alerts": {
     "title": "Alertas e Notificações",
@@ -465,7 +460,6 @@
     "resetFailed": "Falha ao redefinir {{key}} para o padrão.",
     "loadFailed": "Não foi possível carregar as configurações da aplicação.",
     "remoteResetSuccess": "As configurações para {{remote}} foram redefinidas com sucesso",
-    "remoteSaved": "Remoto salvo com sucesso",
     "remoteSaveFailed": "Falha ao salvar remoto: {{error}}",
     "general": {
       "tray_enabled": {
@@ -1000,7 +994,6 @@
         "resolveToSrc": "Copia para Origem",
         "copyUrl": "Copiar URL",
         "download": "Baixar Arquivo",
-        "successSync": "Operação de sincronização do arquivo iniciada com sucesso",
         "failSync": "Falha ao sincronizar arquivo: {{error}}",
         "successCopyUrl": "URL de download copiada para a área de transferência",
         "failCopyUrl": "Falha ao gerar URL de download",
@@ -1009,7 +1002,6 @@
         "resolveChoose": "Escolher qual versão manter"
       },
       "messages": {
-        "resolveStarted": "Resolução de descorrespondência de arquivos iniciada",
         "resolveFailed": "Falha ao resolver o desalinhamento de arquivo: {{error}}"
       },
       "empty": {
@@ -1089,10 +1081,6 @@
           "one": "Revisar {{count}} conflito…",
           "other": "Revisar {{count}} conflitos…"
         },
-        "started": {
-          "one": "Cópia de {{count}} arquivo iniciada",
-          "other": "Cópia de {{count}} arquivos iniciada"
-        },
         "partial": "{{started}} cópias iniciadas, {{failed}} falharam"
       },
       "compare": {
@@ -1139,7 +1127,6 @@
       "conflicts": {
         "empty": "Nenhum conflito nesta execução.",
         "loadFailed": "Não foi possível carregar os conflitos.",
-        "resolved": "{{name}} resolvido",
         "keptPath1": "Versão do Path1 mantida",
         "keptPath2": "Versão do Path2 mantida"
       }
@@ -1290,8 +1277,6 @@
         "clearCache": "Limpar cache de metadados",
         "refreshAll": "Atualizar Todos os Dados",
         "messages": {
-          "prioritized": "Priorizado '{{name}}'",
-          "delayedSeconds": "Atrasos de {{seconds}}s",
           "actionFailed": "Ação falhou: {{error}}}",
           "removed": "Removido '{{path}}'",
           "removeFailed": "O arquivo não pode ser removido",
@@ -1823,14 +1808,12 @@
     "restartFailed": "Falha ao reiniciar o aplicativo: {{error}}",
     "availableNotification": "Atualização disponível: {{version}}. Abra \"Sobre\" para instalar.",
     "noUpdateAvailable": "Nenhuma atualização disponível",
-    "skipVersion": "A atualização {{version}} será ignorada",
     "confirmApply": {
       "title": "Aplicar Atualização",
       "message": "Apply the update? The application may restart. Active transfers, mounts, serves, and workflows may be interrupted.",
       "confirm": "Aplicar",
       "cancel": "Cancelar"
-    },
-    "restored": "Atualização {{version}} restaurada"
+    }
   },
   "fileBrowser": {
     "resolveRemoteFailed": "Não foi possível resolver o endereço remoto para esse item",
@@ -1934,6 +1917,7 @@
     "operations": {
       "title": "Operações",
       "completed": "Concluído",
+      "finishedToast": "{{type}} · {{what}} · {{status}}",
       "failed": "Falhou",
       "cancelled": "Cancelado",
       "cancelJob": "Cancelar",
@@ -2005,12 +1989,10 @@
       "save": "Salvar",
       "edit": "Editar",
       "cancel": "Cancelar",
-      "saveSuccess": "Arquivo salvo com sucesso",
       "saveError": "Falha ao salvar arquivo",
       "archiveContents": "Conteúdo do Arquivo",
       "shortcutTargets": "Alvos de Atalho",
       "extract": "Extrair",
-      "extracting": "Extração de {{name}}...",
       "errorExtract": "Falha ao extrair arquivo",
       "errorListArchive": "Falha ao listar conteúdo do arquivo arquivado",
       "openNative": "Abrir em aplicativo externo",
@@ -2593,10 +2575,7 @@
         "switchFailed": "Falha ao alternar: {{message}}",
         "connectionSuccess": "Conexão bem-sucedida",
         "fileSelectFailed": "Falha ao selecionar o arquivo",
-        "updated": "Atualização de backend concluída com sucesso",
-        "added": "Backend adicionado com sucesso",
         "saveFailed": "Falha ao salvar backend: {{message}}",
-        "deleted": "Exclusão do backend foi realizada com sucesso",
         "deleteFailed": "Falha ao deletar backend: {{message}}",
         "onlyActiveBackend": "Por favor, mude para este backend para alterar o arquivo de configuração dele."
       },
@@ -2783,7 +2762,6 @@
         "saveSuccess": "Salvo: {{field}}",
         "saveError": "Falha ao salvar {{field}}: {{error}}",
         "loadError": "Falha ao carregar flags do Rclone",
-        "resetAllSuccess": "Todas os flags do Rclone foram redefinidas para as configurações padrão",
         "resetAllError": "Falha ao redefinir as flags do Rclone"
       },
       "reset": {
@@ -3679,28 +3657,14 @@
         "other": "Não foi possível ler {{count}} itens selecionados; eles não serão enviados."
       },
       "trashEmptied": "Operação de limpeza concluída",
-      "rmdirsStarted": "Removendo diretórios vazios em \"{{name}}\"...",
       "deleteStarted": {
         "one": "Removendo {{count}} item...",
         "other": "Removendo {{count}} itens..."
       },
-      "copyStarted": {
-        "one": "Copiando {{count}} item...",
-        "other": "Copiando {{count}} itens..."
-      },
-      "moveStarted": {
-        "one": "Movendo {{count}} item...",
-        "other": "Movendo {{count}} itens..."
-      },
-      "renameStarted": "Operação de renomeação iniciada",
       "undoComplete": "Desfazer bem-sucedido",
       "redoComplete": "A operação de refazer foi bem-sucedida",
-      "copyUrlStarted": "Baixando do URL...",
-      "getPublicLinkStarted": "Gerando link público...",
-      "archiveCreateStarted": "A criação do arquivo começou...",
       "sendToAdded": "Adicionado '{{remote}}{{path}}' ao menu do Gerenciador de Arquivos",
-      "sendToRemoved": "Removido '{{remote}}{{path}}' do menu do Gerenciador de Arquivos",
-      "indexStarted": "Gravando listagens de diretório..."
+      "sendToRemoved": "Removido '{{remote}}{{path}}' do menu do Gerenciador de Arquivos"
     },
     "androidShare": {
       "uploadHere": {
@@ -4312,36 +4276,18 @@
     },
     "remote": {
       "created": "Remoto {{name}} criado com sucesso",
-      "updated": "Remoto {{name}} atualizado com sucesso",
-      "deleted": "Remoto {{name}} excluído com sucesso"
-    },
-    "backend": {
-      "switched": "Backend alterado para {{name}}"
+      "updated": "Remoto {{name}} atualizado com sucesso"
     },
     "rclone": {
       "updated": "Rclone foi atualizado com sucesso (canal {{channel}})",
       "mountPluginInstalled": "O plugin de montagem foi instalado com sucesso",
       "remoteRestartRequired": "O Rclone foi atualizado no servidor remoto. Por favor, reinicie manualmente o serviço de Rclone remoto para aplicar a nova versão."
     },
-    "job": {
-      "stopped": "A tarefa foi parada com sucesso",
-      "deleted": "A tarefa foi excluída com sucesso",
-      "retried": "A tarefa {{id}} está sendo executada novamente"
-    },
     "security": {
-      "passwordRemoved": "Senha removida com sucesso",
-      "passwordStored": "Senha armazenada com sucesso",
-      "unencrypted": "Configuração descriptografada com sucesso",
-      "encrypted": "Configuração criptografada com sucesso",
       "passwordChanged": "A senha de configuração foi alterada com sucesso"
     },
     "vault": {
-      "unlocked": "Cofre desbloqueado com sucesso",
-      "locked": "Cofre bloqueado com sucesso",
-      "enabled": "Criptografia do cofre ativada com sucesso",
-      "disabled": "Criptografia do cofre desativada com sucesso",
-      "passwordChanged": "Senha mestra do cofre alterada com sucesso",
-      "timeoutUpdated": "Tempo de bloqueio automático atualizado com sucesso"
+      "passwordChanged": "Senha mestra do cofre alterada com sucesso"
     }
   },
   "overviews": {
@@ -4708,8 +4654,7 @@
     "refreshUi": "Atualizar Interface do Usuário (UI)",
     "clearCache": "Limpar cache",
     "openDevTools": "Abrir Ferramentas do Desenvolvedor",
-    "openDevToolsError": "Falha ao abrir o DevTools",
-    "cleared": "Dados Limpos"
+    "openDevToolsError": "Falha ao abrir o DevTools"
   },
   "flow": {
     "title": "Fluxo",
@@ -5291,8 +5236,7 @@
         }
       },
       "editor": {
-        "configureNode": "Configurar Nó: {{type}}",
-        "nodeSaved": "Configurações do nó de fluxo de trabalho atualizadas"
+        "configureNode": "Configurar Nó: {{type}}"
       },
       "emptyState": {
         "title": "Bem-vindo ao Construtor de Fluxos",
@@ -5317,9 +5261,6 @@
     "descPlaceholder": "Breve descrição destas configurações...",
     "configuredSections": "Seções configuradas",
     "nothingConfigured": "Nada foi definido ainda. Abra uma seção na barra lateral e altere uma opção.",
-    "applySuccess": "Modelo \"{{name}}\" aplicado com sucesso.",
-    "savedSuccess": "Modelo \"{{name}}\" salvo com sucesso.",
-    "deletedSuccess": "Modelo excluído com sucesso.",
     "applyModalTitle": "Aplicar Modelo",
     "applyStrategy": "Estratégia de Aplicação",
     "strategyOverwrite": "Substituir todos os valores",
@@ -5361,7 +5302,6 @@
       "nextcloud": "As configurações de WebDAV com um tamanho de bloco de envio maior para Nextcloud e ownCloud."
     }
   },
-  "navigation": {},
   "provision": {
     "stages": {
       "downloading": "Baixando...",
