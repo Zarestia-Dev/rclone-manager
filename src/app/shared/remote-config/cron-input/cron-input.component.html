@@ -9,6 +9,7 @@
           type="button"
           class="preset-card"
           [class.selected]="selectedPreset() === preset.key"
+          [attr.aria-pressed]="selectedPreset() === preset.key"
           (click)="applyPreset(preset.key, preset.cron)"
           [attr.title]="preset.cron"
         >

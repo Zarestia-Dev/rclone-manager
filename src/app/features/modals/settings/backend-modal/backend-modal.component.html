@@ -16,15 +16,26 @@
   <main [class.dull]="formMode() !== null">
     @if (formMode() === null) {
       @for (backend of backendsWithMetadata(); track backend.name) {
+        <!-- The click is for the pointer; keyboard and screen reader users get the main action
+             button inside (see _card-primary-action.scss). -->
+        <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
         <div
           class="backend-card"
           [class.active]="backend.isActive"
           [class.switching]="switchingTo() === backend.name"
           (click)="!backend.isActive && switchToBackend(backend.name)"
-          (keydown.enter)="!backend.isActive && switchToBackend(backend.name)"
-          tabindex="0"
-          [attr.aria-label]="'modals.backend.switchTitle' | translate: { name: backend.name }"
         >
+          <!-- The card's main action; its buttons sit beside it (see _card-primary-action.scss). -->
+          <button
+            type="button"
+            class="card-primary-action"
+            [attr.aria-label]="
+              backend.isActive
+                ? backend.name
+                : ('modals.backend.switchTitle' | translate: { name: backend.name })
+            "
+            [attr.aria-current]="backend.isActive || null"
+          ></button>
           <div
             class="backend-icon"
             [class.local]="backend.isLocal"

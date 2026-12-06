@@ -14,9 +14,11 @@ describe('WorkflowToolbarComponent', () => {
   let fixture: ComponentFixture<WorkflowToolbarComponent>;
   let stateService: WorkflowStateService;
   let presets: ReturnType<typeof signal<WorkflowTemplate[]>>;
+  let saved: ReturnType<typeof signal<WorkflowDefinition[]>>;
 
   beforeEach(async () => {
     presets = signal<WorkflowTemplate[]>([]);
+    saved = signal<WorkflowDefinition[]>([]);
     await TestBed.configureTestingModule({
       imports: [WorkflowToolbarComponent],
       providers: [
@@ -33,7 +35,7 @@ describe('WorkflowToolbarComponent', () => {
         {
           provide: WorkflowStorageService,
           useValue: {
-            workflows: (): WorkflowDefinition[] => [],
+            workflows: saved.asReadonly(),
             presetTemplates: presets.asReadonly(),
             saveWorkflow: vi.fn(),
             deleteWorkflow: vi.fn(),
@@ -117,5 +119,22 @@ describe('WorkflowToolbarComponent', () => {
     const initialSnap = stateService.snapToGrid();
     component.toggleSnapToGrid();
     expect(stateService.snapToGrid()).toBe(!initialSnap);
+  });
+
+  it('marks the open workflow as current in the workflow list', async () => {
+    const open = stateService.currentWorkflow();
+    expect(open).not.toBeNull();
+    if (!open) return;
+    saved.set([{ ...open, name: 'Other', id: 'other' }, open]);
+    fixture.detectChanges();
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('button[title="flow.workflow.toolbar.selectWorkflow"]')
+      ?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const items = [...document.querySelectorAll<HTMLElement>('.workflow-menu-row [cdkMenuItem]')];
+    expect(items.map(item => item.getAttribute('aria-current'))).toEqual([null, 'true']);
   });
 });

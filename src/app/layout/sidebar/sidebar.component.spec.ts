@@ -12,7 +12,8 @@ import { WorkflowStorageService } from 'src/app/services/flow/workflow-storage.s
 import { WorkflowStateService } from 'src/app/services/flow/workflow-state.service';
 import { WorkflowEngineService } from 'src/app/services/flow/workflow-engine.service';
 import { WorkflowDefinition } from 'src/app/flow/workflow/types/workflow.types';
-import { QuickRun } from '@app/types';
+import { QuickRun, Remote } from '@app/types';
+import { axeViolations } from 'src/testing/axe';
 
 describe('SidebarComponent', () => {
   let fixture: ComponentFixture<SidebarComponent>;
@@ -95,12 +96,18 @@ describe('SidebarComponent', () => {
   const mockCurrentWorkflow = signal<WorkflowDefinition | null>(null);
   const mockRunningIds = signal<ReadonlySet<string>>(new Set());
   const mockOpenWorkflow = vi.fn();
+  const mockSelectedRemoteName = signal<string | null>(null);
+  const mockSetSelectedRemote = vi.fn();
+  const mockSelectQuickRun = vi.fn();
 
   beforeEach(async () => {
     mockSelectedQuickRunId.set(null);
     mockCurrentWorkflow.set(null);
     mockRunningIds.set(new Set());
     mockOpenWorkflow.mockClear().mockResolvedValue(true);
+    mockSelectedRemoteName.set(null);
+    mockSetSelectedRemote.mockClear();
+    mockSelectQuickRun.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [SidebarComponent],
@@ -120,16 +127,16 @@ describe('SidebarComponent', () => {
             getActiveSyncOperationType: (): string => 'sync',
             getActiveSyncOperationIcon: (): string => 'sync',
             getServeProfileCount: (): number => 0,
-            getMountTooltip: (): string => '',
-            getSyncOperationsTooltip: (): string => '',
-            getServeTooltip: (): string => '',
+            getMountTooltip: (): string => 'Not mounted',
+            getSyncOperationsTooltip: (): string => 'Available',
+            getServeTooltip: (): string => 'Serving',
           },
         },
         {
           provide: UiStateService,
           useValue: {
-            selectedRemote: signal(null),
-            setSelectedRemote: vi.fn(),
+            selectedRemoteName: mockSelectedRemoteName,
+            setSelectedRemote: mockSetSelectedRemote,
           },
         },
         {
@@ -146,7 +153,7 @@ describe('SidebarComponent', () => {
             selectedId: mockSelectedQuickRunId,
             runningIds: signal(new Set<string>()),
             isLoading: signal(false),
-            select: vi.fn(),
+            select: mockSelectQuickRun,
           },
         },
         {
@@ -387,5 +394,129 @@ describe('SidebarComponent', () => {
 
     expect(cards[0].classList.contains('selected')).toBe(false);
     expect(cards[1].classList.contains('selected')).toBe(true);
+  });
+
+  describe('keyboard and assistive tech', () => {
+    const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const mainActions = (): HTMLButtonElement[] => [
+      ...el().querySelectorAll<HTMLButtonElement>('.sidebar-card > button.card-primary-action'),
+    ];
+    const names = (): (string | null)[] => mainActions().map(b => b.getAttribute('aria-label'));
+    const current = (): (string | null)[] =>
+      mainActions()
+        .filter(b => b.getAttribute('aria-current') === 'true')
+        .map(b => b.getAttribute('aria-label'));
+
+    const remote = (name: string, mounted = false): Remote =>
+      ({
+        name,
+        type: 'drive',
+        status: {
+          mount: mounted ? { active: true, activeProfiles: { default: true } } : undefined,
+          serve: { active: false },
+        },
+      }) as unknown as Remote;
+
+    describe('remotes', () => {
+      beforeEach(() => {
+        fixture.componentRef.setInput('mode', 'remotes');
+        fixture.componentRef.setInput('remotes', [remote('gdrive', true), remote('photos')]);
+        fixture.detectChanges();
+      });
+
+      it('gives every remote card a keyboard-reachable main action named after it', () => {
+        expect(names()).toEqual(['gdrive', 'photos']);
+        expect(mainActions().every(b => b.type === 'button' && b.tabIndex === 0)).toBe(true);
+      });
+
+      it('puts the sidebar title and the remote names under the page heading', () => {
+        const levels = [...el().querySelectorAll('h1, h2, h3, h4, h5, h6')].map(h => h.tagName);
+        expect(levels).toEqual(['H2', 'H3', 'H3']);
+      });
+
+      it('selects the remote when its main action is activated', () => {
+        mainActions()[1].click();
+
+        expect(mockSetSelectedRemote).toHaveBeenCalledWith(
+          expect.objectContaining({ name: 'photos' })
+        );
+      });
+
+      it('marks only the selected remote as current', () => {
+        expect(current()).toEqual([]);
+
+        mockSelectedRemoteName.set('photos');
+        fixture.detectChanges();
+        expect(current()).toEqual(['photos']);
+      });
+
+      it('names each status dot after the state it shows', () => {
+        const dots = [...el().querySelectorAll<HTMLElement>('.sidebar-card .status-dot')];
+        const first = dots.filter(
+          d => d.closest('.sidebar-card') === el().querySelector('.sidebar-card')
+        );
+
+        expect(first.map(d => [d.getAttribute('role'), d.getAttribute('aria-label')])).toEqual([
+          ['img', 'sidebar.aria.mountStatus: Not mounted'],
+          ['img', 'sidebar.aria.syncStatus: Available'],
+        ]);
+      });
+
+      it('has no axe violations', async () => {
+        mockSelectedRemoteName.set('gdrive');
+        fixture.detectChanges();
+        expect(await axeViolations(el())).toEqual([]);
+      });
+    });
+
+    describe('flow', () => {
+      it('gives every Quick Run and workflow card a main action named after it', () => {
+        expect(names()).toEqual(['Quick Sync', 'Backup Workflow', 'Watch Workflow']);
+      });
+
+      it('selects the Quick Run or workflow when its main action is activated', async () => {
+        mainActions()[0].click();
+        expect(mockSelectQuickRun).toHaveBeenCalledWith('qr-1');
+
+        mainActions()[2].click();
+        await fixture.whenStable();
+        expect(mockOpenWorkflow).toHaveBeenCalledWith(mockWorkflows()[1]);
+      });
+
+      it('marks the selected Quick Run or workflow as current, following the sub-mode', () => {
+        mockSelectedQuickRunId.set('qr-1');
+        mockCurrentWorkflow.set(mockWorkflows()[0]);
+        fixture.componentRef.setInput('flowSubMode', 'quick_run');
+        fixture.detectChanges();
+        expect(current()).toEqual(['Quick Sync']);
+
+        fixture.componentRef.setInput('flowSubMode', 'builder');
+        fixture.detectChanges();
+        expect(current()).toEqual(['Backup Workflow']);
+      });
+
+      it('exposes the schedule, watcher and running badges to screen readers', () => {
+        mockRunningIds.set(new Set(['wf-1']));
+        fixture.detectChanges();
+
+        const cards = [...el().querySelectorAll<HTMLElement>('.sidebar-card')];
+        const badges = (card: HTMLElement): (string | null)[] =>
+          [...card.querySelectorAll<HTMLElement>('.status-indicators > *')]
+            .filter(b => b.getAttribute('aria-hidden') !== 'true')
+            .map(b => b.getAttribute('aria-label'));
+
+        expect(badges(cards[1])).toEqual([
+          component.getWorkflowTriggerTooltip(mockWorkflows()[0]),
+          'flow.workflow.status.running',
+        ]);
+        expect(badges(cards[2])).toEqual(['flow.quickRun.badges.watcher']);
+      });
+
+      it('has no axe violations', async () => {
+        mockSelectedQuickRunId.set('qr-1');
+        fixture.detectChanges();
+        expect(await axeViolations(el())).toEqual([]);
+      });
+    });
   });
 });

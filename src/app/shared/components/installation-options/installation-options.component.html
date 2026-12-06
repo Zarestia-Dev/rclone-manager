@@ -8,6 +8,7 @@
         type="button"
         class="option-tab"
         [class.active]="installLocation() === tab.key"
+        [attr.aria-pressed]="installLocation() === tab.key"
         (click)="setLocation(tab.key)"
         [disabled]="disabled()"
       >

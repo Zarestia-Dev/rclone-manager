@@ -127,4 +127,19 @@ describe('CronInputComponent', () => {
       delete win.__TAURI_INTERNALS__;
     }
   });
+
+  it('tells assistive tech which preset is chosen', () => {
+    const cards = (): HTMLButtonElement[] => [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.preset-card'),
+    ];
+    const pressed = (): number[] =>
+      cards().flatMap((card, i) => (card.getAttribute('aria-pressed') === 'true' ? [i] : []));
+
+    expect(cards().length).toBeGreaterThan(1);
+    expect(pressed()).toEqual([]);
+
+    cards()[1].click();
+    fixture.detectChanges();
+    expect(pressed()).toEqual([1]);
+  });
 });
