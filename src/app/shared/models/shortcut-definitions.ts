@@ -39,6 +39,12 @@ export const MAIN_SHORTCUTS: ShortcutDefinition[] = [
     categoryKey: 'shortcuts.categories.application',
   },
   {
+    actionId: 'app.openTemplateManager',
+    keys: 'Ctrl + Alt + M',
+    descriptionKey: 'titlebar.menu.templateManager',
+    categoryKey: 'shortcuts.categories.application',
+  },
+  {
     actionId: 'app.openVault',
     keys: 'Ctrl + Alt + V',
     descriptionKey: 'shortcuts.actions.openVault',

@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, debounceTime, distinctUntilChanged, firstValueFrom, merge } from 'rxjs';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateService } from '@ngx-translate/core';
-import { getOperationDef } from '@app/types';
+import { getOperationDef, tabOfOperation } from '@app/types';
 import type {
   CronValidationResponse,
   PillTone,
@@ -683,11 +683,10 @@ export class WizardState {
 
   /** The remote's page in the main menu, on the tab of the operation and with the profile open. */
   private openProfile(remoteName: string, op: PrimaryActionType, profile: string): void {
-    this.navigation.navigateToRemote(
-      remoteName,
-      op === 'mount' ? 'mount' : op === 'serve' ? 'serve' : 'operations',
-      { operationType: op, name: profile }
-    );
+    this.navigation.navigateToRemote(remoteName, tabOfOperation(op), {
+      operationType: op,
+      name: profile,
+    });
   }
 
   /** Asks in the app's confirmation dialog before something that was set up is taken back. */

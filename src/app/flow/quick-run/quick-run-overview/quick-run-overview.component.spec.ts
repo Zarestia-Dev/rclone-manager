@@ -14,7 +14,7 @@ import { PathService } from 'src/app/services/infrastructure/platform/path.servi
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 import { IconService } from 'src/app/services/ui/icon.service';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
-import { Automation, QuickRun, Remote } from '@app/types';
+import { QuickRun, Remote } from '@app/types';
 
 describe('QuickRunOverviewComponent', () => {
   let fixture: ComponentFixture<QuickRunOverviewComponent>;
@@ -238,22 +238,5 @@ describe('QuickRunOverviewComponent', () => {
 
     component.onCreateQuickRunForRemote('my-remote');
     expect(mockQuickRunService.openEditor).toHaveBeenCalledWith(undefined, undefined, 'my-remote');
-  });
-
-  it('opens a Quick Run or a workflow for its automation, and the remote for a profile one', async () => {
-    await createComponent();
-    const open = vi.spyOn(component.openRemoteDetail, 'emit');
-
-    const profile = { remoteName: 'drive', args: { source: 'dashboard' } } as unknown as Automation;
-    component.handleAutomationClick(profile);
-    expect(open).toHaveBeenCalledWith('drive');
-    expect(mockNavigationDispatcher.navigateToAutomation).not.toHaveBeenCalled();
-
-    for (const source of ['quickrun', 'workflow'] as const) {
-      const automation = { remoteName: 'drive', args: { source } } as unknown as Automation;
-      component.handleAutomationClick(automation);
-      expect(mockNavigationDispatcher.navigateToAutomation).toHaveBeenCalledWith(automation);
-    }
-    expect(open).toHaveBeenCalledTimes(1);
   });
 });

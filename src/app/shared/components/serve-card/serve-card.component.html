@@ -1,4 +1,4 @@
-<mat-card class="serve-card" (click)="onCardClick()">
+<mat-card class="serve-card" (click)="cardClick.emit(serve())">
   <!-- The card's main action; its buttons sit beside it (see _card-primary-action.scss). -->
   <button
     type="button"
@@ -27,6 +27,8 @@
         @if (serveUrl(); as url) {
           <span
             class="serve-url truncate"
+            role="button"
+            tabindex="0"
             [attr.title]="'shared.serveCard.tooltips.copyUrl' | translate"
             [appCopyToClipboard]="url"
             >{{ url }}</span
@@ -54,9 +56,10 @@
         </a>
       }
       <button
+        type="button"
         class="action-button"
         data-tone="warn"
-        (click)="onStopServe(); $event.stopPropagation()"
+        (click)="stopServe.emit(serve()); $event.stopPropagation()"
         [attr.title]="'shared.serveCard.tooltips.stop' | translate"
       >
         <mat-icon svgIcon="stop"></mat-icon>
@@ -71,6 +74,8 @@
       <span class="meta-label">{{ 'shared.serveCard.labels.id' | translate }}</span>
       <span
         class="meta-value truncate"
+        role="button"
+        tabindex="0"
         [attr.title]="'shared.serveCard.tooltips.copyId' | translate"
         [appCopyToClipboard]="serve().id"
         >{{ serve().id }}</span

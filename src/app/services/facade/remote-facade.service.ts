@@ -141,10 +141,9 @@ export class RemoteFacadeService {
     return clean && this.activeNames().has(clean) ? this.remoteStates.get(clean) : undefined;
   }
 
-  readonly selectedRemote = computed(() => {
-    const name = this.uiStateService.selectedRemote()?.name;
-    return this.getRemote(name);
-  });
+  readonly selectedRemote = computed(() =>
+    this.getRemote(this.uiStateService.selectedRemoteName())
+  );
 
   // --- Layout ---
   private readonly _remoteLayout = linkedSignal<RemotesLayout>(() => {

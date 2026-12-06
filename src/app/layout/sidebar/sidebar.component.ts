@@ -113,7 +113,7 @@ export class SidebarComponent {
   );
 
   // ── Remotes state ─────────────────────────────────────────────────────────
-  readonly selectedRemote = this.uiStateService.selectedRemote;
+  readonly selectedRemoteName = this.uiStateService.selectedRemoteName;
   readonly hiddenRemotesSet = computed(() => new Set(this.remoteFacade.hiddenRemoteNames()));
 
   // ── Quick-run state ───────────────────────────────────────────────────────

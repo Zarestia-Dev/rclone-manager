@@ -27,6 +27,7 @@ export class AppNavigationService {
   private readonly started = signal(false);
   private readonly restoringWorkspace = signal(false);
   private workspaceRequest = 0;
+  private restoreRequest = 0;
   private standaloneView: MainView | null = null;
   private readonly pendingRemote = signal<string | null>(null);
 
@@ -47,7 +48,7 @@ export class AppNavigationService {
     effect(() => {
       const name = this.pendingRemote();
       if (!name) return;
-      if (this.ui.selectedRemote()) {
+      if (this.ui.selectedRemoteName()) {
         this.pendingRemote.set(null);
         return;
       }
@@ -85,20 +86,20 @@ export class AppNavigationService {
   }
 
   private async restoreWorkspace(view: MainView): Promise<void> {
-    const request = ++this.workspaceRequest;
+    const request = ++this.restoreRequest;
     this.restoringWorkspace.set(true);
     try {
+      const opening = this.openWorkspace(view);
       // The base view needs no loading, so restoring it finishes in the same turn.
-      if (view === this.baseView()) this.showBaseView(view);
-      else await this.openWorkspace(view, () => request === this.workspaceRequest);
+      if (view !== this.baseView()) await opening;
     } catch (error) {
-      if (request === this.workspaceRequest) {
+      if (request === this.restoreRequest) {
         this.closeOverlays();
         this.ui.setMainView(view);
         console.error('Failed to restore workspace overlay:', error);
       }
     } finally {
-      if (request === this.workspaceRequest) this.restoringWorkspace.set(false);
+      if (request === this.restoreRequest) this.restoringWorkspace.set(false);
     }
   }
 
@@ -125,10 +126,11 @@ export class AppNavigationService {
    * The one way to show a workspace, for the menu, for history and for every link that leads to
    * one. The base view is shown by closing the overlays; any other workspace opens as an overlay
    * on the base view and the other overlays close. Replacing the base view instead would make the
-   * window open on the wrong workspace until it is reloaded. `isCurrent` lets a caller drop the
-   * rest of the work when a newer request has started while the overlay was loading.
+   * window open on the wrong workspace until it is reloaded. The last request wins: one that
+   * was still loading its overlay when a newer one started drops the rest of its work.
    */
-  async openWorkspace(target: MainView, isCurrent: () => boolean = () => true): Promise<void> {
+  async openWorkspace(target: MainView): Promise<void> {
+    const request = ++this.workspaceRequest;
     if (target === this.baseView()) {
       this.showBaseView(target);
       return;
@@ -137,7 +139,7 @@ export class AppNavigationService {
     if (target === 'nautilus') await this.nautilus.openBrowserOverlay(null, null);
     else if (target === 'flow') await this.flowOverlay.openOverlay();
     else await this.mainOverlay.openOverlay();
-    if (!isCurrent()) return;
+    if (request !== this.workspaceRequest) return;
     if (target !== 'nautilus') this.nautilus.closeBrowserOverlay();
     if (target !== 'flow') this.flowOverlay.closeOverlay();
     if (target !== 'main_menu') this.mainOverlay.closeOverlay();
@@ -154,7 +156,7 @@ export class AppNavigationService {
     return {
       view: this.ui.activeWorkspace(),
       tab: this.ui.currentTab(),
-      remote: this.ui.selectedRemote()?.name ?? this.pendingRemote(),
+      remote: this.ui.selectedRemoteName() ?? this.pendingRemote(),
       quickRun: this.quickRuns.selectedId(),
       flowMode: this.ui.flowSubMode(),
       workflow: this.pendingWorkflow() ?? this.workflowState.currentWorkflow()?.id ?? null,

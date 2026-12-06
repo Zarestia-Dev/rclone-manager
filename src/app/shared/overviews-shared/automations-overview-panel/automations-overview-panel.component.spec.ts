@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
 import { signal, WritableSignal } from '@angular/core';
@@ -6,10 +6,12 @@ import { AutomationsOverviewPanelComponent } from './automations-overview-panel.
 import { Automation } from '@app/types';
 import { AutomationService } from 'src/app/services/operations/automation.service';
 import { OriginFilterService } from 'src/app/services/ui/state/origin-filter.service';
+import { NavigationDispatcherService } from 'src/app/services/ui/navigation-dispatcher.service';
 
 describe('AutomationsOverviewPanelComponent', () => {
   let component: AutomationsOverviewPanelComponent;
   let fixture: ComponentFixture<AutomationsOverviewPanelComponent>;
+  const navigateToAutomation = vi.fn();
 
   // The chips choose the filter, and only while they are shown.
   const chooseFilter = (filter: string): void => {
@@ -55,12 +57,21 @@ describe('AutomationsOverviewPanelComponent', () => {
       providers: [
         provideTranslateService(),
         { provide: AutomationService, useValue: mockAutomationService },
+        { provide: NavigationDispatcherService, useValue: { navigateToAutomation } },
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(AutomationsOverviewPanelComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it('opens the owner of the automation whose card is clicked', () => {
+    fixture.componentRef.setInput('expanded', true);
+    fixture.detectChanges();
+    const cards = fixture.nativeElement.querySelectorAll('app-automation-card');
+    cards[1].click();
+    expect(navigateToAutomation).toHaveBeenCalledWith(mockAutomations[1]);
   });
 
   it('counts everything in the header when a chip hides all of it, and says so', () => {

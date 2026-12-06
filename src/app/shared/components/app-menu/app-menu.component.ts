@@ -118,6 +118,10 @@ export class AppMenuComponent {
     this.modalService.openRcConsole();
   }
 
+  openTemplateManagerModal(): void {
+    this.modalService.openTemplateManager({ mode: 'manage' });
+  }
+
   openVaultModal(): void {
     this.modalService.openVault();
   }

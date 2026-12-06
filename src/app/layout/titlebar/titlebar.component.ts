@@ -17,6 +17,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 // Services
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 import { AppNavigationService } from 'src/app/services/ui/app-navigation.service';
+import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
 import { ConnectionService } from 'src/app/services/infrastructure/system/connection.service';
 import { MainUiOverlayService } from 'src/app/services/ui/main-ui-overlay.service';
@@ -49,6 +50,7 @@ export class TitlebarComponent implements OnInit {
   readonly flowOverlayService = inject(FlowOverlayService);
   readonly uiStateService = inject(UiStateService);
   private readonly navigation = inject(AppNavigationService);
+  private readonly remoteFacade = inject(RemoteFacadeService);
   readonly connectionService = inject(ConnectionService);
   readonly isMobile = isMobile;
 
@@ -71,7 +73,7 @@ export class TitlebarComponent implements OnInit {
   readonly isHomeVisible = computed(() => {
     const custom = this.showHome();
     if (custom !== null) return custom;
-    return !!this.uiStateService.selectedRemote();
+    return !!this.remoteFacade.selectedRemote();
   });
 
   readonly addRemoteMenuItems: readonly { label: string; shortcut?: string; action: () => void }[] =
@@ -85,10 +87,6 @@ export class TitlebarComponent implements OnInit {
         label: 'titlebar.menu.detailedRemote',
         shortcut: 'Ctrl + N',
         action: (): void => this.openRemoteConfigModal(),
-      },
-      {
-        label: 'titlebar.menu.templateManager',
-        action: (): void => this.openTemplateModal(),
       },
       {
         label: 'titlebar.menu.wizard',
@@ -136,10 +134,6 @@ export class TitlebarComponent implements OnInit {
 
   openRemoteConfigModal(): void {
     this.modalService.openRemoteConfig();
-  }
-
-  openTemplateModal(): void {
-    this.modalService.openTemplateManager({ mode: 'manage' });
   }
 
   openWizardModal(): void {

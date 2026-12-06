@@ -72,12 +72,4 @@ export class ServeCardComponent {
   });
 
   remoteName = computed<string>(() => this.pathService.getRemoteNameFromFs(this.serve().params.fs));
-
-  onStopServe(): void {
-    this.stopServe.emit(this.serve());
-  }
-
-  onCardClick(): void {
-    this.cardClick.emit(this.serve());
-  }
 }

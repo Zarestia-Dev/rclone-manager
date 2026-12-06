@@ -40,7 +40,7 @@
       </button>
     }
 
-    <div class="main-content workspace-scroll-region">
+    <div #mainContent class="main-content workspace-scroll-region">
       <!-- Empty State -->
       @if (remotes().length === 0 && !isLoading()) {
         <div class="no-remotes">

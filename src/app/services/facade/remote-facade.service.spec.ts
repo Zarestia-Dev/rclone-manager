@@ -176,7 +176,7 @@ describe('RemoteFacadeService', () => {
         {
           provide: UiStateService,
           useValue: {
-            selectedRemote: signal(null),
+            selectedRemoteName: signal(null),
           },
         },
         {

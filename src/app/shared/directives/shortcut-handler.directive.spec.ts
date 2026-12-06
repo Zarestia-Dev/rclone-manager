@@ -1,7 +1,8 @@
 import { VaultService } from '../../services/security/vault.service';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
+import type { MainView } from '@app/types';
 import { provideTranslateService } from '@ngx-translate/core';
 import { MatDialog } from '@angular/material/dialog';
 import { ShortcutHandlerDirective } from './shortcut-handler.directive';
@@ -14,6 +15,8 @@ import { OnboardingStateService } from 'src/app/services/ui/state/onboarding-sta
 import { NotificationService } from 'src/app/services/ui/notification.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
 import { FlowOverlayService } from 'src/app/services/ui/flow-overlay.service';
+import { AppNavigationService } from 'src/app/services/ui/app-navigation.service';
+import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 
 @Component({
   imports: [ShortcutHandlerDirective],
@@ -26,6 +29,7 @@ describe('ShortcutHandlerDirective', () => {
   let modalServiceSpy: {
     openKeyboardShortcuts: ReturnType<typeof vi.fn>;
     openVault: ReturnType<typeof vi.fn>;
+    openTemplateManager: ReturnType<typeof vi.fn>;
   };
   let windowServiceSpy: { quitApplication: ReturnType<typeof vi.fn> };
   let nautilusServiceSpy: {
@@ -34,8 +38,10 @@ describe('ShortcutHandlerDirective', () => {
   };
   let flowOverlayServiceSpy: {
     isOpen: ReturnType<typeof vi.fn>;
-    toggleOverlay: ReturnType<typeof vi.fn>;
+    closeOverlay: ReturnType<typeof vi.fn>;
   };
+  let navigationSpy: { openWorkspace: ReturnType<typeof vi.fn> };
+  const activeWorkspace = signal<MainView>('main_menu');
   let matDialogSpy: { openDialogs: unknown[] };
   let onboardingStateServiceSpy: { isCompleted: ReturnType<typeof vi.fn> };
 
@@ -43,6 +49,7 @@ describe('ShortcutHandlerDirective', () => {
     modalServiceSpy = {
       openKeyboardShortcuts: vi.fn(),
       openVault: vi.fn(),
+      openTemplateManager: vi.fn(),
     };
     windowServiceSpy = { quitApplication: vi.fn().mockResolvedValue(undefined) };
     nautilusServiceSpy = {
@@ -51,8 +58,10 @@ describe('ShortcutHandlerDirective', () => {
     };
     flowOverlayServiceSpy = {
       isOpen: vi.fn().mockReturnValue(false),
-      toggleOverlay: vi.fn(),
+      closeOverlay: vi.fn(),
     };
+    navigationSpy = { openWorkspace: vi.fn().mockResolvedValue(undefined) };
+    activeWorkspace.set('main_menu');
     matDialogSpy = { openDialogs: [] };
     onboardingStateServiceSpy = { isCompleted: vi.fn().mockReturnValue(true) };
 
@@ -68,6 +77,8 @@ describe('ShortcutHandlerDirective', () => {
         { provide: WindowService, useValue: windowServiceSpy },
         { provide: NautilusService, useValue: nautilusServiceSpy },
         { provide: FlowOverlayService, useValue: flowOverlayServiceSpy },
+        { provide: AppNavigationService, useValue: navigationSpy },
+        { provide: UiStateService, useValue: { activeWorkspace } },
         { provide: MatDialog, useValue: matDialogSpy },
         { provide: OnboardingStateService, useValue: onboardingStateServiceSpy },
         {
@@ -143,6 +154,53 @@ describe('ShortcutHandlerDirective', () => {
 
     window.dispatchEvent(event);
     expect(modalServiceSpy.openVault).toHaveBeenCalled();
+  });
+
+  it('triggers openTemplateManager on Ctrl+Alt+M', () => {
+    const event = new KeyboardEvent('keydown', {
+      key: 'm',
+      ctrlKey: true,
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+
+    window.dispatchEvent(event);
+    expect(modalServiceSpy.openTemplateManager).toHaveBeenCalledWith({ mode: 'manage' });
+  });
+
+  describe('Flow shortcut (Ctrl+Alt+F)', () => {
+    const press = (): void => {
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'f',
+          ctrlKey: true,
+          altKey: true,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+    };
+
+    it('opens Flow the way the menu does', () => {
+      press();
+      expect(navigationSpy.openWorkspace).toHaveBeenCalledWith('flow');
+    });
+
+    it('closes the Flow overlay when it is open', () => {
+      flowOverlayServiceSpy.isOpen.mockReturnValue(true);
+      activeWorkspace.set('flow');
+      press();
+      expect(flowOverlayServiceSpy.closeOverlay).toHaveBeenCalled();
+      expect(navigationSpy.openWorkspace).not.toHaveBeenCalled();
+    });
+
+    it('does not open a second Flow over a window that is Flow itself', () => {
+      activeWorkspace.set('flow');
+      press();
+      expect(navigationSpy.openWorkspace).not.toHaveBeenCalled();
+      expect(flowOverlayServiceSpy.closeOverlay).not.toHaveBeenCalled();
+    });
   });
 
   it('opens main shortcuts modal on Ctrl+? when neither flow nor nautilus is open', () => {

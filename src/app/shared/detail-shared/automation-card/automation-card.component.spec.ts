@@ -222,11 +222,22 @@ describe('AutomationCardComponent', () => {
         'common.retry',
         'automation.toggle.disable',
       ]);
-      // Starting with the app is nothing to pause, and a mount runs on by itself.
-      expect(actions({ automationType: 'mount', autoStart: true })).toEqual([]);
-      expect(actions({ automationType: 'mount', autoStart: true, status: 'failed' })).toEqual([
-        'common.retry',
+      // Starting with the app is nothing to pause. A mount that is up has nothing to start or
+      // stop here; one that was ended can be started again.
+      const mount = { automationType: 'mount', autoStart: true } as const;
+      expect(actions(mount)).toEqual(['automation.actions.run']);
+      expect(actions({ ...mount, status: 'failed' })).toEqual(['common.retry']);
+      expect(actions({ ...mount, status: 'running' })).toEqual([]);
+      mounts.set([
+        {
+          fs: 'drive:',
+          mount_point: '/mnt/drive',
+          starter: { kind: 'profile', name: 'Nightly' },
+        },
       ]);
+      expect(actions(mount)).toEqual([]);
+      serves.set([]);
+      expect(actions({ automationType: 'serve', autoStart: true, status: 'running' })).toEqual([]);
     });
 
     it('runs, stops and toggles through the service without opening the card', async () => {
@@ -310,6 +321,10 @@ describe('AutomationCardComponent', () => {
       render({ automationType: 'mount', autoStart: true });
       expect(card()['live']()).toEqual({ kind: 'mount', mountPoint: null });
       expect(text('.head-end')).toContain('mount.notMounted');
+
+      render({ automationType: 'mount', autoStart: true }, 'compact');
+      expect(text('.trigger-pills')).toContain('mount.notMounted');
+      render({ automationType: 'mount', autoStart: true });
 
       mounts.set([{ fs: 'drive:folder', mount_point: '/mnt/drive', starter: profile }]);
       fixture.detectChanges();

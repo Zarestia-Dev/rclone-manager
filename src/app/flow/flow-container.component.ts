@@ -17,6 +17,7 @@ import { TabItem, FlowSubMode } from '@app/types';
 import { ModalService } from 'src/app/services/ui/modal.service';
 import { QuickRunService } from 'src/app/services/flow/quick-run.service';
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
+import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { LocalStorageService } from 'src/app/services/ui/state/local-storage.service';
 import { syncResponsiveSidebar } from 'src/app/shared/utils';
 
@@ -55,6 +56,7 @@ export class FlowContainerComponent {
   private readonly workflowState = inject(WorkflowStateService);
   private readonly workflowStorage = inject(WorkflowStorageService);
   private readonly uiStateService = inject(UiStateService);
+  private readonly remoteFacade = inject(RemoteFacadeService);
   private readonly localStorage = inject(LocalStorageService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly modalService = inject(ModalService);
@@ -73,7 +75,7 @@ export class FlowContainerComponent {
   readonly sidebarMode = signal<MatDrawerMode>('side');
   readonly isSidebarOver = computed(() => this.sidebarMode() === 'over');
   readonly hasDetailOpen = computed(
-    () => !!this.quickRunService.selected() || !!this.uiStateService.selectedRemote()
+    () => !!this.quickRunService.selected() || !!this.remoteFacade.selectedRemote()
   );
 
   readonly isMobileTabsHidden = computed(() => {

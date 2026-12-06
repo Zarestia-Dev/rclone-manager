@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { AppTab, FlowSubMode, MainView, Remote, WorkflowDefinition } from '@app/types';
@@ -99,7 +99,7 @@ describe('AppNavigationService', () => {
             defaultView,
             activeWorkspace: view,
             currentTab: tab,
-            selectedRemote: remote,
+            selectedRemoteName: computed(() => remote()?.name ?? null),
             flowSubMode: mode,
             setMainView: view.set,
             setTab: tab.set,
@@ -284,11 +284,24 @@ describe('AppNavigationService', () => {
       expect(flow.closeOverlay).not.toHaveBeenCalled();
     });
 
-    it('drops the rest of the work when a newer request has started', async () => {
+    it('lets the last request win when an earlier overlay finishes loading later', async () => {
+      defaultView.set('main_menu');
       service.initialize(null);
-      const { nautilus } = overlays();
-      await service.openWorkspace('flow', () => false);
-      expect(nautilus.closeBrowserOverlay).not.toHaveBeenCalled();
+      let finish!: () => void;
+      const loading = new Promise<void>(resolve => {
+        finish = resolve;
+      });
+      const { nautilus, flow } = overlays();
+      vi.spyOn(nautilus, 'openBrowserOverlay').mockReturnValue(loading);
+
+      const slow = service.openWorkspace('nautilus');
+      await service.openWorkspace('flow');
+      const closedForFlow = vi.mocked(flow.closeOverlay).mock.calls.length;
+      finish();
+      await slow;
+
+      // The slow request must not close the Flow overlay the newer one opened.
+      expect(flow.closeOverlay).toHaveBeenCalledTimes(closedForFlow);
     });
 
     it('treats the workspace a standalone window was opened for as its base view', async () => {

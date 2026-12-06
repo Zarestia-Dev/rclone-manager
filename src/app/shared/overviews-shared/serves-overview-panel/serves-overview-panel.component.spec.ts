@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
 import { signal } from '@angular/core';
@@ -12,6 +12,7 @@ import { ServeManagementService } from 'src/app/services/operations/serve-manage
 import { QuickRunService } from 'src/app/services/flow/quick-run.service';
 import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
 import { OriginFilterService } from 'src/app/services/ui/state/origin-filter.service';
+import { NavigationDispatcherService } from 'src/app/services/ui/navigation-dispatcher.service';
 
 describe('ServesOverviewPanelComponent', () => {
   let component: ServesOverviewPanelComponent;
@@ -23,6 +24,7 @@ describe('ServesOverviewPanelComponent', () => {
     TestBed.inject(OriginFilterService).set('serves', filter);
   };
   const runningServes = signal<ServeListItem[]>([]);
+  const navigateToServe = vi.fn();
 
   const mockServes: ServeListItem[] = [
     {
@@ -72,12 +74,25 @@ describe('ServesOverviewPanelComponent', () => {
         { provide: ServeManagementService, useValue: { runningServes } },
         { provide: QuickRunService, useValue: mockQuickRunService },
         { provide: BackendService, useValue: mockBackendService },
+        { provide: NavigationDispatcherService, useValue: { navigateToServe } },
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ServesOverviewPanelComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it('opens the owner of the serve whose card is clicked, and reports the one that is stopped', () => {
+    const stopped: ServeListItem[] = [];
+    component.stopServe.subscribe(serve => stopped.push(serve));
+    const cards = fixture.nativeElement.querySelectorAll('app-serve-card');
+    cards[1].querySelector('.serve-card').click();
+    expect(navigateToServe).toHaveBeenCalledWith(mockServes[1]);
+
+    cards[1].querySelector('.serve-actions button').click();
+    expect(stopped).toEqual([mockServes[1]]);
+    expect(navigateToServe).toHaveBeenCalledTimes(1);
   });
 
   it('counts everything in the header when a chip hides all of it, and says so', () => {

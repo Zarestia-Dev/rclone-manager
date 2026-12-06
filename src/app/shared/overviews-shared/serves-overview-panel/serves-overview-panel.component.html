@@ -50,8 +50,8 @@
         <app-serve-card
           [serve]="serve"
           [showRemoteName]="true"
-          (stopServe)="onStopServe($event)"
-          (cardClick)="onServeClick($event)"
+          (stopServe)="stopServe.emit($event)"
+          (cardClick)="navigationDispatcher.navigateToServe($event)"
         ></app-serve-card>
       }
     </div>

@@ -72,7 +72,6 @@
           [expanded]="open"
           (expandedChange)="setOpen($event)"
           [showFilterChips]="true"
-          (automationClick)="onAutomationClick($event)"
         ></app-automations-overview-panel>
       </ng-template>
       <ng-template appOverviewPanel="mounts" let-open let-setOpen="setOpen">
@@ -87,7 +86,6 @@
           [expanded]="open"
           (expandedChange)="setOpen($event)"
           [showFilterChips]="true"
-          (serveClick)="handleServeCardClick($event)"
           (stopServe)="stopServe($event)"
         ></app-serves-overview-panel>
       </ng-template>

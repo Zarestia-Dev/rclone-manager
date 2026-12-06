@@ -14,7 +14,6 @@ import { TranslatePipe } from '@ngx-translate/core';
 import {
   QuickRun,
   ServeListItem,
-  Automation,
   OpenInFilesEvent,
   profileOf,
   QUICK_RUN_OVERVIEW_LAYOUT,
@@ -23,7 +22,6 @@ import {
 
 import { QuickRunService } from 'src/app/services/flow/quick-run.service';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
-import { NavigationDispatcherService } from 'src/app/services/ui/navigation-dispatcher.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
 import { IconService } from 'src/app/services/ui/icon.service';
 
@@ -72,7 +70,6 @@ export class QuickRunOverviewComponent {
   /** The colour role of the panel's icon and count pill. */
   protected readonly tone = PANEL_TONE.quickRuns;
   private readonly quickRunService = inject(QuickRunService);
-  private readonly navigationDispatcher = inject(NavigationDispatcherService);
   private readonly pathService = inject(PathService);
   readonly iconService = inject(IconService);
 
@@ -164,24 +161,10 @@ export class QuickRunOverviewComponent {
   }
 
   // --- Smart Item Navigation Handlers ---
-  handleServeClick(serve: ServeListItem): void {
-    this.navigationDispatcher.navigateToServe(serve);
-  }
-
   handleStopServe(serve: ServeListItem): void {
     const remoteName = this.pathService.getRemoteNameFromFs(serve.params?.fs);
     if (remoteName) {
       void this.remoteFacade.stopJob(remoteName, 'serve', serve.id, profileOf(serve));
-    }
-  }
-
-  handleAutomationClick(automation: Automation): void {
-    // A workflow or a Quick Run owns its automation and opens it; a profile's belongs to its remote.
-    const source = automation.args?.source;
-    if (source === 'workflow' || source === 'quickrun') {
-      this.navigationDispatcher.navigateToAutomation(automation);
-    } else if (automation.remoteName) {
-      this.openRemoteDetail.emit(automation.remoteName);
     }
   }
 

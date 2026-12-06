@@ -19,6 +19,7 @@ import {
 } from '@app/types';
 import { ServeCardComponent } from '../../components/serve-card/serve-card.component';
 import { ServeManagementService } from '../../../services/operations/serve-management.service';
+import { NavigationDispatcherService } from '../../../services/ui/navigation-dispatcher.service';
 import { OriginFilterService } from '../../../services/ui/state/origin-filter.service';
 import { OriginFilterBarComponent } from '../origin-filter-bar/origin-filter-bar.component';
 
@@ -45,10 +46,10 @@ export class ServesOverviewPanelComponent {
 
   readonly showFilterChips = input<boolean>(false);
 
-  readonly serveClick = output<ServeListItem>();
   readonly stopServe = output<ServeListItem>();
 
   private readonly serveService = inject(ServeManagementService);
+  protected readonly navigationDispatcher = inject(NavigationDispatcherService);
 
   protected readonly originFilters = inject(OriginFilterService);
 
@@ -71,12 +72,4 @@ export class ServesOverviewPanelComponent {
 
   /** Items the origin chip hides. */
   readonly hiddenCount = computed(() => this.totalCount() - this.allServes().length);
-
-  onServeClick(serve: ServeListItem): void {
-    this.serveClick.emit(serve);
-  }
-
-  onStopServe(serve: ServeListItem): void {
-    this.stopServe.emit(serve);
-  }
 }
