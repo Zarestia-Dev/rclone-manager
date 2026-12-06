@@ -9,10 +9,10 @@
   (keydown.enter)="toggleSearch()"
   (keydown.space)="$event.preventDefault(); toggleSearch()"
 >
-  <h3>
+  <h2>
     <mat-icon [svgIcon]="icon()"></mat-icon>
     <span>{{ title() | translate }}</span>
-  </h3>
+  </h2>
 </div>
 
 <!-- Search Container -->
@@ -53,16 +53,25 @@
           [class.selected]="selectedRemoteName() === remote.name"
           [class.is-hidden-on-dashboard]="isHidden"
         >
+          <!-- The card's main action; its status sits beside it (see _card-primary-action.scss). -->
+          <button
+            type="button"
+            class="card-primary-action"
+            [attr.aria-label]="remote.name"
+            [attr.aria-current]="selectedRemoteName() === remote.name || null"
+          ></button>
           <mat-card-content class="card-content">
             <div class="card-header">
               <div class="name-wrapper">
-                <h4 class="truncate" [attr.title]="remote.name">
+                <h3 class="truncate" [attr.title]="remote.name">
                   {{ remote.name }}
-                </h4>
+                </h3>
                 @if (isHidden) {
                   <mat-icon
                     svgIcon="eye-slash"
                     class="hidden-indicator"
+                    aria-hidden="false"
+                    [attr.aria-label]="'sidebar.hiddenOnDashboard' | translate"
                     [attr.title]="'sidebar.hiddenOnDashboard' | translate"
                   ></mat-icon>
                 }
@@ -74,7 +83,12 @@
                     data-tone="accent"
                     [class.active]="mountCount > 0"
                     [attr.title]="statusService.getMountTooltip(remote)"
-                    [attr.aria-label]="'sidebar.aria.mountStatus' | translate"
+                    role="img"
+                    [attr.aria-label]="
+                      ('sidebar.aria.mountStatus' | translate) +
+                      ': ' +
+                      statusService.getMountTooltip(remote)
+                    "
                   >
                     <mat-icon svgIcon="mount"></mat-icon>
                     @if (mountCount > 1) {
@@ -88,7 +102,12 @@
                   [attr.data-tone]="activeSync ? operationTone[activeSync] : null"
                   [class.active]="syncCount > 0"
                   [attr.title]="statusService.getSyncOperationsTooltip(remote)"
-                  [attr.aria-label]="'sidebar.aria.syncStatus' | translate"
+                  role="img"
+                  [attr.aria-label]="
+                    ('sidebar.aria.syncStatus' | translate) +
+                    ': ' +
+                    statusService.getSyncOperationsTooltip(remote)
+                  "
                 >
                   <mat-icon [svgIcon]="statusService.getActiveSyncOperationIcon(remote)"></mat-icon>
                   @if (syncCount > 1) {
@@ -106,7 +125,12 @@
                     class="status-dot active"
                     data-tone="accent"
                     [attr.title]="statusService.getServeTooltip(remote)"
-                    [attr.aria-label]="'sidebar.aria.serveStatus' | translate"
+                    role="img"
+                    [attr.aria-label]="
+                      ('sidebar.aria.serveStatus' | translate) +
+                      ': ' +
+                      statusService.getServeTooltip(remote)
+                    "
                   >
                     <mat-icon svgIcon="satellite-dish"></mat-icon>
                     @if (serveCount > 1) {
@@ -152,6 +176,13 @@
             [class.selected]="isQuickRunSelected(qr.id)"
             [class.is-running]="running"
           >
+            <!-- The card's main action; its status sits beside it (see _card-primary-action.scss). -->
+            <button
+              type="button"
+              class="card-primary-action"
+              [attr.aria-label]="qr.name"
+              [attr.aria-current]="isQuickRunSelected(qr.id) || null"
+            ></button>
             <mat-card-content class="card-content">
               <div class="card-header">
                 <div class="name-wrapper">
@@ -160,13 +191,15 @@
                     class="item-kind-icon"
                     [attr.title]="'flow.tabs.quickRun' | translate"
                   ></mat-icon>
-                  <h4 class="truncate" [attr.title]="qr.name">{{ qr.name }}</h4>
+                  <h3 class="truncate" [attr.title]="qr.name">{{ qr.name }}</h3>
                 </div>
                 <div class="status-indicators">
                   @if (hasCron(qr)) {
                     <mat-icon
                       svgIcon="clock"
                       class="feature-icon cron"
+                      aria-hidden="false"
+                      [attr.aria-label]="'flow.quickRun.badges.scheduled' | translate"
                       [attr.title]="'flow.quickRun.badges.scheduled' | translate"
                     ></mat-icon>
                   }
@@ -174,6 +207,8 @@
                     <mat-icon
                       svgIcon="eye"
                       class="feature-icon watcher"
+                      aria-hidden="false"
+                      [attr.aria-label]="'flow.quickRun.badges.watcher' | translate"
                       [attr.title]="'flow.quickRun.badges.watcher' | translate"
                     ></mat-icon>
                   }
@@ -181,12 +216,16 @@
                     <mat-icon
                       svgIcon="bolt"
                       class="feature-icon autostart"
+                      aria-hidden="false"
+                      [attr.aria-label]="'flow.quickRun.badges.autostart' | translate"
                       [attr.title]="'flow.quickRun.badges.autostart' | translate"
                     ></mat-icon>
                   }
                   @if (running) {
                     <span
                       class="status-dot-mini running"
+                      role="img"
+                      [attr.aria-label]="'flow.quickRun.status.running' | translate"
                       [attr.title]="'flow.quickRun.status.running' | translate"
                     ></span>
                   }
@@ -220,6 +259,13 @@
             [class.selected]="isWorkflowSelected(wf.id)"
             [class.is-running]="running"
           >
+            <!-- The card's main action; its status sits beside it (see _card-primary-action.scss). -->
+            <button
+              type="button"
+              class="card-primary-action"
+              [attr.aria-label]="wf.name"
+              [attr.aria-current]="isWorkflowSelected(wf.id) || null"
+            ></button>
             <mat-card-content class="card-content">
               <div class="card-header">
                 <div class="name-wrapper">
@@ -228,13 +274,15 @@
                     class="item-kind-icon"
                     [attr.title]="'flow.tabs.workflow' | translate"
                   ></mat-icon>
-                  <h4 class="truncate" [attr.title]="wf.name">{{ wf.name }}</h4>
+                  <h3 class="truncate" [attr.title]="wf.name">{{ wf.name }}</h3>
                 </div>
                 <div class="status-indicators">
                   @if (getWorkflowCron(wf); as cronExpr) {
                     <mat-icon
                       svgIcon="clock"
                       class="feature-icon cron"
+                      aria-hidden="false"
+                      [attr.aria-label]="getWorkflowTriggerTooltip(wf)"
                       [attr.title]="getWorkflowTriggerTooltip(wf)"
                     ></mat-icon>
                   }
@@ -242,6 +290,8 @@
                     <mat-icon
                       svgIcon="eye"
                       class="feature-icon watcher"
+                      aria-hidden="false"
+                      [attr.aria-label]="'flow.quickRun.badges.watcher' | translate"
                       [attr.title]="'flow.quickRun.badges.watcher' | translate"
                     ></mat-icon>
                   }
@@ -249,12 +299,16 @@
                     <mat-icon
                       svgIcon="bolt"
                       class="feature-icon autostart"
+                      aria-hidden="false"
+                      [attr.aria-label]="'flow.quickRun.badges.autostart' | translate"
                       [attr.title]="'flow.quickRun.badges.autostart' | translate"
                     ></mat-icon>
                   }
                   @if (running) {
                     <span
                       class="status-dot-mini running"
+                      role="img"
+                      [attr.aria-label]="'flow.workflow.status.running' | translate"
                       [attr.title]="'flow.workflow.status.running' | translate"
                     ></span>
                   }

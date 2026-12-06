@@ -54,6 +54,7 @@
         type="button"
         class="strategy-card"
         [class.selected]="strategy() === 'overwrite'"
+        [attr.aria-pressed]="strategy() === 'overwrite'"
         (click)="strategy.set('overwrite')"
       >
         <div class="strategy-radio">
@@ -69,6 +70,7 @@
         type="button"
         class="strategy-card"
         [class.selected]="strategy() === 'fill-empty'"
+        [attr.aria-pressed]="strategy() === 'fill-empty'"
         (click)="strategy.set('fill-empty')"
       >
         <div class="strategy-radio">

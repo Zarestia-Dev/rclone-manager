@@ -38,6 +38,7 @@
             type="button"
             class="kind-chip"
             [class.is-active]="form.controls.kind.value === k"
+            [attr.aria-pressed]="form.controls.kind.value === k"
             (click)="form.controls.kind.setValue(k)"
           >
             <mat-icon [svgIcon]="alertService.getActionIcon(k)"></mat-icon>
