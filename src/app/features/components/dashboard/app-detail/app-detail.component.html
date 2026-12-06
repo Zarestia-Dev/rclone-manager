@@ -137,6 +137,7 @@
                   class="menu-item"
                   [attr.data-tone]="operationTone[opType]"
                   [class.is-running]="operation.isActive"
+                  [attr.aria-current]="selectedSyncOperation() === opType || null"
                   (click)="onSyncOpSelect(opType)"
                   cdkMenuItem
                 >

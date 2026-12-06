@@ -33,6 +33,7 @@
               <button
                 cdkMenuItem
                 class="menu-item"
+                [attr.aria-current]="wf.id === activeWorkflow()?.id || null"
                 (cdkMenuItemTriggered)="loadWorkflowById(wf.id)"
               >
                 <mat-icon svgIcon="workflow"></mat-icon>

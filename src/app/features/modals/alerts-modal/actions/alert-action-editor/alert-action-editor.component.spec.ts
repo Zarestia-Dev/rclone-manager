@@ -148,4 +148,24 @@ describe('AlertActionEditorComponent', () => {
 
     expect(editor.form.controls.body_template.value).not.toContain('@everyone');
   });
+
+  it('tells assistive tech which kind is chosen', async () => {
+    const fixture = await open();
+    const chips = (): HTMLButtonElement[] => [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.kind-chip'),
+    ];
+    const pressed = (): number[] =>
+      chips().flatMap((chip, i) => (chip.getAttribute('aria-pressed') === 'true' ? [i] : []));
+
+    const telegram = chips().findIndex(chip =>
+      chip.textContent?.includes('alerts.action.telegram')
+    );
+    expect(pressed()).toEqual([telegram]);
+    expect(chips().every(chip => chip.hasAttribute('aria-pressed'))).toBe(true);
+
+    const other = telegram === 0 ? 1 : 0;
+    chips()[other].click();
+    fixture.detectChanges();
+    expect(pressed()).toEqual([other]);
+  });
 });

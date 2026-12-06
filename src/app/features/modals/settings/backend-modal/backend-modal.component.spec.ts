@@ -8,6 +8,7 @@ import { BackendService } from 'src/app/services/infrastructure/system/backend.s
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
 import { BackendInfo } from '@app/types';
+import { axeViolations } from 'src/testing/axe';
 
 const backend = (overrides: Partial<BackendInfo>): BackendInfo => ({
   name: 'NAS',
@@ -288,6 +289,40 @@ describe('BackendModalComponent', () => {
       await component.testBackend('NAS');
       expect(notifications.showError).toHaveBeenCalledExactlyOnceWith('refused');
       expect(component.testingBackend()).toBeNull();
+    });
+  });
+
+  describe('the backend list', () => {
+    const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const mainActions = (): HTMLButtonElement[] => [
+      ...el().querySelectorAll<HTMLButtonElement>('.backend-card > button.card-primary-action'),
+    ];
+
+    it('gives each card a keyboard-reachable main action instead of a focusable card', () => {
+      const cards = [...el().querySelectorAll<HTMLElement>('.backend-card')];
+      expect(cards.some(card => card.hasAttribute('tabindex'))).toBe(false);
+      expect(mainActions().map(b => b.getAttribute('aria-label'))).toEqual([
+        'Local',
+        'modals.backend.switchTitle',
+      ]);
+    });
+
+    it('marks the active backend, and only it, as current', () => {
+      expect(mainActions().map(b => b.getAttribute('aria-current'))).toEqual(['true', null]);
+    });
+
+    it('switches to an inactive backend when its main action is activated', () => {
+      mainActions()[1].click();
+      expect(service['switchBackend']).toHaveBeenCalledWith('NAS');
+    });
+
+    it('does nothing when the active backend is activated', () => {
+      mainActions()[0].click();
+      expect(service['switchBackend']).not.toHaveBeenCalled();
+    });
+
+    it('has no axe violations', async () => {
+      expect(await axeViolations(el())).toEqual([]);
     });
   });
 });

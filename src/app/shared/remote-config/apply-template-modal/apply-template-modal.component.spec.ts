@@ -173,4 +173,19 @@ describe('ApplyTemplateModalComponent', () => {
     component.onClose();
     expect(dialogRefSpy.close).toHaveBeenCalledWith();
   });
+
+  it('tells assistive tech which strategy is chosen', () => {
+    const cards = (): HTMLButtonElement[] => [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.strategy-card'
+      ),
+    ];
+    const pressed = (): string[] => cards().map(card => card.getAttribute('aria-pressed') ?? '');
+
+    expect(pressed()).toEqual(['true', 'false']);
+
+    cards()[1].click();
+    fixture.detectChanges();
+    expect(pressed()).toEqual(['false', 'true']);
+  });
 });
