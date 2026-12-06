@@ -102,6 +102,20 @@ describe('OauthHelperComponent', () => {
     expect(panel()).not.toBeNull();
   });
 
+  it('starts with the paste panel open in the server app and closed in the desktop app', () => {
+    const tauri = window as Window & { __TAURI_INTERNALS__?: unknown };
+    expect(component.expanded()).toBe(true);
+    isLocalBackend.set(false);
+    tauri.__TAURI_INTERNALS__ = {};
+    try {
+      expect(TestBed.createComponent(OauthHelperComponent).componentInstance.expanded()).toBe(
+        false
+      );
+    } finally {
+      delete tauri.__TAURI_INTERNALS__;
+    }
+  });
+
   it('cancels the sign-in from the card', () => {
     const cancelled = vi.fn();
     component.cancelAuth.subscribe(cancelled);

@@ -121,7 +121,7 @@ describe('UserTemplateService', () => {
   });
 
   describe('saveTemplate', () => {
-    it('should optimistically add a template and notify on success', async () => {
+    it('should optimistically add a template without a success notification', async () => {
       invokeSpy.mockResolvedValue(undefined);
 
       const input = {
@@ -144,7 +144,7 @@ describe('UserTemplateService', () => {
         id: result.id,
         template: input,
       });
-      expect(notificationSpy.showSuccess).toHaveBeenCalled();
+      expect(notificationSpy.showSuccess).not.toHaveBeenCalled();
     });
 
     it('should roll back local state and notify error on backend failure', async () => {
@@ -169,7 +169,7 @@ describe('UserTemplateService', () => {
   });
 
   describe('updateTemplate', () => {
-    it('should update existing template and notify on success', async () => {
+    it('should update existing template without a success notification', async () => {
       invokeSpy.mockResolvedValue(mockTemplates);
       await service.syncFromBackend();
 
@@ -196,7 +196,7 @@ describe('UserTemplateService', () => {
           values: { backend: { transfers: 16 } },
         },
       });
-      expect(notificationSpy.showSuccess).toHaveBeenCalled();
+      expect(notificationSpy.showSuccess).not.toHaveBeenCalled();
     });
 
     it('should roll back to previous template state on backend failure', async () => {
@@ -236,7 +236,7 @@ describe('UserTemplateService', () => {
   });
 
   describe('deleteTemplate', () => {
-    it('should remove template and notify info on success', async () => {
+    it('should remove template without a success notification', async () => {
       invokeSpy.mockResolvedValue(mockTemplates);
       await service.syncFromBackend();
 
@@ -249,7 +249,7 @@ describe('UserTemplateService', () => {
       await Promise.resolve();
 
       expect(invokeSpy).toHaveBeenCalledWith('delete_user_template', { id: 'tpl-1' });
-      expect(notificationSpy.showSuccess).toHaveBeenCalled();
+      expect(notificationSpy.showSuccess).not.toHaveBeenCalled();
     });
 
     it('should roll back template state on backend failure', async () => {

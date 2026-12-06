@@ -41,8 +41,6 @@
     "duplicate": "建立複本",
     "acknowledge": "確認",
     "actions": "操作",
-    "savedSuccessfully": "儲存成功",
-    "deletedSuccessfully": "刪除成功",
     "notConfigured": "未設定",
     "unknown": "未知",
     "notAvailable": "不適用",
@@ -293,11 +291,8 @@
     }
   },
   "rcloneUpdate": {
-    "cancelled": "Rclone 更新下載已取消。",
     "cancelFailed": "取消 Rclone 更新下載失敗。",
-    "failed": "更新失敗：{{error}}",
-    "skipped": "已跳過 Rclone 版本 {{version}}",
-    "restored": "已恢復 Rclone 版本 {{version}}"
+    "failed": "更新失敗：{{error}}"
   },
   "alerts": {
     "title": "警報與通知",
@@ -458,7 +453,6 @@
     "resetFailed": "將 {{key}} 恢復預設失敗",
     "loadFailed": "載入應用程式設定失敗",
     "remoteResetSuccess": "{{remote}} 的設定已重設成功",
-    "remoteSaved": "遠端連線已成功儲存",
     "remoteSaveFailed": "儲存遠端連線失敗：{{error}}",
     "general": {
       "tray_enabled": {
@@ -993,7 +987,6 @@
         "resolveToSrc": "複製到源",
         "copyUrl": "複製 URL",
         "download": "下載檔案",
-        "successSync": "檔案同步操作成功啟動",
         "failSync": "同步檔案失敗: {{error}}",
         "successCopyUrl": "下載 URL 已複製到剪貼簿",
         "failCopyUrl": "生成下載 URL 失敗",
@@ -1002,7 +995,6 @@
         "resolveChoose": "選擇要保留的版本"
       },
       "messages": {
-        "resolveStarted": "檔案不匹配處理已開始",
         "resolveFailed": "解決檔案不匹配失敗：{{error}}"
       },
       "empty": {
@@ -1077,9 +1069,6 @@
         "review": {
           "other": "檢視 {{count}} 個衝突…"
         },
-        "started": {
-          "other": "已開始複製 {{count}} 個檔案"
-        },
         "partial": "已開始 {{started}} 個複製工作,{{failed}} 個失敗"
       },
       "compare": {
@@ -1125,7 +1114,6 @@
       "conflicts": {
         "empty": "本次執行沒有衝突。",
         "loadFailed": "無法載入衝突。",
-        "resolved": "已解決 {{name}}",
         "keptPath1": "已保留 Path1 的版本",
         "keptPath2": "已保留 Path2 的版本"
       }
@@ -1276,8 +1264,6 @@
         "clearCache": "清除中繼資料快取",
         "refreshAll": "重新整理所有資料",
         "messages": {
-          "prioritized": "'{{name}}' 已優先",
-          "delayedSeconds": "延遲 {{seconds}} 秒",
           "actionFailed": "操作失敗：{{error}}",
           "removed": "'{{path}}' 已移除",
           "removeFailed": "檔案無法移除",
@@ -1804,14 +1790,12 @@
     "restartFailed": "重新啟動應用失敗：{{error}}",
     "availableNotification": "有可用更新：{{version}}，開啟關於頁面安裝",
     "noUpdateAvailable": "暫無更新",
-    "skipVersion": "將跳過更新 {{version}}",
     "confirmApply": {
       "title": "應用程式更新",
       "message": "Apply the update? The application may restart. Active transfers, mounts, serves, and workflows may be interrupted.",
       "confirm": "應用",
       "cancel": "取消"
-    },
-    "restored": "已恢復版本 {{version}}"
+    }
   },
   "fileBrowser": {
     "resolveRemoteFailed": "無法解析此專案的遠端連線",
@@ -1915,6 +1899,7 @@
     "operations": {
       "title": "操作",
       "completed": "已完成",
+      "finishedToast": "{{type}} · {{what}} · {{status}}",
       "failed": "失敗",
       "cancelled": "已取消",
       "cancelJob": "取消",
@@ -1981,12 +1966,10 @@
       "save": "儲存",
       "edit": "編輯",
       "cancel": "取消",
-      "saveSuccess": "檔案儲存成功",
       "saveError": "檔案儲存失敗",
       "archiveContents": "封存內容",
       "shortcutTargets": "捷徑目標",
       "extract": "解壓",
-      "extracting": "正在解壓 \"{{name}}\"...",
       "errorExtract": "解壓歸檔失敗",
       "errorListArchive": "列出封存內容失敗",
       "openNative": "在外部應用中開啟",
@@ -2567,10 +2550,7 @@
         "switchFailed": "切換失敗：{{message}}",
         "connectionSuccess": "連線成功",
         "fileSelectFailed": "選擇檔案失敗",
-        "updated": "後端更新成功",
-        "added": "後端新增成功",
         "saveFailed": "儲存後端失敗：{{message}}",
-        "deleted": "後端刪除成功",
         "deleteFailed": "後端刪除失敗：{{message}}",
         "onlyActiveBackend": "請切換到此後端以修改其設定檔案。"
       },
@@ -2756,7 +2736,6 @@
         "saveSuccess": "已儲存：{{field}}",
         "saveError": "儲存 {{field}} 失敗：{{error}}",
         "loadError": "載入 Rclone 旗標失敗",
-        "resetAllSuccess": "所有 Rclone 旗標已恢復預設",
         "resetAllError": "恢復 Rclone 旗標失敗"
       },
       "reset": {
@@ -3621,25 +3600,13 @@
         "other": "無法讀取 {{count}} 個所選項目，這些項目不會被上傳。"
       },
       "trashEmptied": "清理操作完成",
-      "rmdirsStarted": "正在刪除 \"{{name}}\" 中的空資料夾...",
       "deleteStarted": {
         "other": "正在刪除 {{count}} 項..."
       },
-      "copyStarted": {
-        "other": "正在複製 {{count}} 項..."
-      },
-      "moveStarted": {
-        "other": "正在移動 {{count}} 項..."
-      },
-      "renameStarted": "重新命名操作已開始",
       "undoComplete": "復原成功",
       "redoComplete": "重做成功",
-      "copyUrlStarted": "正在從 URL 下載...",
-      "getPublicLinkStarted": "正在生成公共連結...",
-      "archiveCreateStarted": "已開始建立封存操作...",
       "sendToAdded": "已將“{{remote}}{{path}}”新增至檔案瀏覽器右鍵選單",
-      "sendToRemoved": "已將“{{remote}}{{path}}”從檔案瀏覽器右鍵選單移除",
-      "indexStarted": "正在寫入目錄清單..."
+      "sendToRemoved": "已將“{{remote}}{{path}}”從檔案瀏覽器右鍵選單移除"
     },
     "androidShare": {
       "uploadHere": {
@@ -4237,36 +4204,18 @@
     },
     "remote": {
       "created": "遠端連線 {{name}} 建立成功",
-      "updated": "遠端連線 {{name}} 更新成功",
-      "deleted": "遠端連線 {{name}} 刪除成功"
-    },
-    "backend": {
-      "switched": "已切換到後端 {{name}}"
+      "updated": "遠端連線 {{name}} 更新成功"
     },
     "rclone": {
       "updated": "Rclone 更新成功（{{channel}} 通道）",
       "mountPluginInstalled": "掛載外掛程式安裝成功",
       "remoteRestartRequired": "Rclone 已在遠端伺服器上更新。請手動重新啟動遠端 rclone 服務以應用新版本。"
     },
-    "job": {
-      "stopped": "任務已停止",
-      "deleted": "任務已刪除",
-      "retried": "任務 {{id}} 已重新執行"
-    },
     "security": {
-      "passwordRemoved": "密碼已移除",
-      "passwordStored": "密碼儲存成功",
-      "unencrypted": "設定已解密",
-      "encrypted": "設定已加密",
       "passwordChanged": "設定密碼已修改"
     },
     "vault": {
-      "unlocked": "保存庫解鎖成功",
-      "locked": "保存庫已成功鎖定",
-      "enabled": "保存庫加密已成功啟用",
-      "disabled": "保存庫加密已停用",
-      "passwordChanged": "保存庫主密碼已成功變更",
-      "timeoutUpdated": "自動鎖定逾時已更新"
+      "passwordChanged": "保存庫主密碼已成功變更"
     }
   },
   "overviews": {
@@ -4633,8 +4582,7 @@
     "refreshUi": "重新整理介面",
     "clearCache": "清除快取",
     "openDevTools": "開啟開發者工具",
-    "openDevToolsError": "開啟開發者工具失敗",
-    "cleared": "資料已清除"
+    "openDevToolsError": "開啟開發者工具失敗"
   },
   "flow": {
     "title": "流程",
@@ -5215,8 +5163,7 @@
         }
       },
       "editor": {
-        "configureNode": "設定節點：{{type}}",
-        "nodeSaved": "工作流節點設置已更新"
+        "configureNode": "設定節點：{{type}}"
       },
       "emptyState": {
         "title": "歡迎使用工作流構建器",
@@ -5242,9 +5189,6 @@
     "descPlaceholder": "這些設定的簡要描述...",
     "configuredSections": "已設定的部分",
     "nothingConfigured": "尚未設定任何內容。請在側邊欄中開啟一個部分並變更選項。",
-    "applySuccess": "已成功應用模板 \"{{name}}\"。",
-    "savedSuccess": "已成功儲存模板 \"{{name}}\"。",
-    "deletedSuccess": "已成功刪除模板。",
     "applyModalTitle": "套用模板",
     "applyStrategy": "套用策略",
     "strategyOverwrite": "覆蓋所有現有值",
@@ -5286,7 +5230,6 @@
       "nextcloud": "WebDAV 設定，並為 Nextcloud 與 ownCloud 使用更大的上傳區塊大小。"
     }
   },
-  "navigation": {},
   "provision": {
     "stages": {
       "downloading": "正在下載...",

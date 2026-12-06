@@ -4,12 +4,11 @@ import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDividerModule } from '@angular/material/divider';
 import { CdkMenuModule } from '@angular/cdk/menu';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { WorkflowStateService } from '../../../../services/flow/workflow-state.service';
 import { WorkflowEngineService } from '../../../../services/flow/workflow-engine.service';
 import { WorkflowStorageService } from '../../../../services/flow/workflow-storage.service';
 import { BackendTranslationService } from '../../../../services/i18n/backend-translation.service';
-import { NotificationService } from '../../../../services/ui/notification.service';
 import { WorkflowTemplate } from '../../types/workflow.types';
 
 @Component({
@@ -30,8 +29,6 @@ export class WorkflowToolbarComponent {
   readonly stateService = inject(WorkflowStateService);
   readonly engineService = inject(WorkflowEngineService);
   readonly storageService = inject(WorkflowStorageService);
-  private readonly notificationService = inject(NotificationService);
-  private readonly translate = inject(TranslateService);
   private readonly backendTranslation = inject(BackendTranslationService);
 
   /** The step that is running, translated when it is shown: the run keeps what the backend sent. */
@@ -79,9 +76,7 @@ export class WorkflowToolbarComponent {
   }
 
   async saveWorkflow(): Promise<void> {
-    if (await this.storageService.saveCurrentWorkflow()) {
-      this.notificationService.showSuccess(this.translate.instant('common.savedSuccessfully'));
-    }
+    await this.storageService.saveCurrentWorkflow();
   }
 
   createNew(): void {
@@ -95,7 +90,7 @@ export class WorkflowToolbarComponent {
 
   async duplicateWorkflow(event: Event, id: string): Promise<void> {
     event.stopPropagation();
-    await this.storageService.duplicateWorkflowWithFeedback(id);
+    await this.storageService.duplicateAndOpenWorkflow(id);
   }
 
   async deleteWorkflow(event: Event, id: string): Promise<void> {

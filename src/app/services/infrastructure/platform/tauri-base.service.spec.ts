@@ -87,12 +87,12 @@ describe('TauriBaseService', () => {
       apiClientMock.invoke.mockResolvedValueOnce({ addr: '127.0.0.1:8080' });
 
       await service.testInvokeWithNotification<{ addr: string }>('test_cmd', undefined, {
-        successKey: 'serve.successStart',
+        successKey: 'common.success',
         successParams: res => ({ host: res.addr }),
       });
 
       expect(notificationMock.showSuccess).toHaveBeenCalledWith(
-        'serve.successStart:{"host":"127.0.0.1:8080"}'
+        'common.success:{"host":"127.0.0.1:8080"}'
       );
     });
 

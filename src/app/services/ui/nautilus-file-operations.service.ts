@@ -299,15 +299,6 @@ export class NautilusFileOperationsService {
       : undefined;
     if (options === null) return;
 
-    this.notifications.showInfo(
-      this.translate.instant(
-        mode === 'copy'
-          ? 'nautilus.notifications.copyStarted'
-          : 'nautilus.notifications.moveStarted',
-        { count: transferItems.length }
-      )
-    );
-
     try {
       const jobid = await this.remoteOps.transferItems(
         transferItems,
@@ -438,10 +429,6 @@ export class NautilusFileOperationsService {
     );
     if (!confirmed) return false;
 
-    this.notifications.showInfo(
-      this.translate.instant('nautilus.notifications.deleteStarted', { count: items.length })
-    );
-
     const deleteItems = items.map(item => ({
       remote: this.pathService.normalizeExplorerRoot(remote),
       path: item.entry.Path,
@@ -494,9 +481,6 @@ export class NautilusFileOperationsService {
         'filemanager'
       );
 
-      this.notifications.showSuccess(
-        this.translate.instant('nautilus.notifications.renameStarted')
-      );
       return true;
     } catch (e) {
       this.notifications.showError(
@@ -523,9 +507,6 @@ export class NautilusFileOperationsService {
 
     const normalizedRemote = this.pathService.normalizeRemoteForRclone(remote.name);
     try {
-      this.notifications.showInfo(
-        this.translate.instant('nautilus.notifications.rmdirsStarted', { name: item.entry.Name })
-      );
       await this.remoteOps.removeEmptyDirs(normalizedRemote, item.entry.Path, 'filemanager');
       return true;
     } catch (e) {
@@ -917,8 +898,6 @@ export class NautilusFileOperationsService {
           ? pathUtils.joinPath(currentPath, targetFilename)
           : currentPath;
 
-      this.notifications.showInfo(this.translate.instant('nautilus.notifications.copyUrlStarted'));
-
       await this.remoteOps.copyUrl(
         normalizedRemote,
         targetPath,
@@ -973,10 +952,6 @@ export class NautilusFileOperationsService {
         : `${this.pathService.normalizeRemoteForRclone(baseName)}${destinationPath}`;
 
       const include = items.length > 1 ? items.map(i => i.entry.Name) : undefined;
-
-      this.notifications.showInfo(
-        this.translate.instant('nautilus.notifications.archiveCreateStarted')
-      );
 
       await this.remoteOps.archiveCreate(source, destination, format, prefix, fullPath, include);
       return true;

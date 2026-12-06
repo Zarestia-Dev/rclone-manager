@@ -340,8 +340,6 @@ export class RemoteConfigModalComponent {
 
   onApplyTemplate(event: ApplyTemplateEvent): void {
     this.state.applyTemplate(event.values, this.state.activeStepType());
-    const msg = this.translate.instant('templates.applySuccess', { name: event.sourceName });
-    this.notificationService.showSuccess(msg);
   }
 
   close(): void {

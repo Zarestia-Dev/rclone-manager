@@ -119,7 +119,7 @@ describe('DownloadService', () => {
 
       expect(fileViewerServiceMock.generateUrl).toHaveBeenCalled();
       expect(clickSpy).toHaveBeenCalled();
-      expect(notificationServiceMock.showInfo).toHaveBeenCalled();
+      expect(notificationServiceMock.showInfo).not.toHaveBeenCalled();
     });
   });
 

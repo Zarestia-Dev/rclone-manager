@@ -150,7 +150,7 @@ export class BackendSecurityComponent implements OnInit {
     const newPassword = this.encryptForm.value.newPassword || '';
     await this.run('encrypt config', async () => {
       await this.passwordService.encryptConfig(newPassword);
-      await this.passwordService.storePassword(newPassword, { showSuccess: false });
+      await this.passwordService.storePassword(newPassword);
       await this.loadEncryptionStatus();
       this.encryptForm.reset();
     });
@@ -165,7 +165,7 @@ export class BackendSecurityComponent implements OnInit {
     const password = this.decryptPassword.value || '';
     await this.run('unencrypt config', async () => {
       await this.passwordService.unencryptConfig(password);
-      await this.passwordService.removeStoredPassword({ showSuccess: false });
+      await this.passwordService.removeStoredPassword();
       await this.loadEncryptionStatus();
       this.decryptPassword.reset();
     });
@@ -182,7 +182,7 @@ export class BackendSecurityComponent implements OnInit {
 
     await this.run('change password', async () => {
       await this.passwordService.changeConfigPassword(currentPassword, newPassword);
-      await this.passwordService.storePassword(newPassword, { showSuccess: false });
+      await this.passwordService.storePassword(newPassword);
       await this.loadEncryptionStatus();
       this.changePasswordForm.reset();
     });

@@ -107,8 +107,6 @@ export class BackendService extends TauriBaseService {
       'switch_backend',
       { name },
       {
-        successKey: 'backendSuccess.backend.switched',
-        successParams: { name },
         errorKey: 'backendErrors.request.failed',
       }
     );

@@ -41,8 +41,6 @@
     "duplicate": "Çoğalt",
     "acknowledge": "Onayla",
     "actions": "İşlemler",
-    "savedSuccessfully": "Başarıyla kaydedildi",
-    "deletedSuccessfully": "Başarıyla silindi",
     "notConfigured": "Yapılandırılmadı",
     "unknown": "Bilinmiyor",
     "notAvailable": "Yok",
@@ -300,11 +298,8 @@
     }
   },
   "rcloneUpdate": {
-    "cancelled": "Rclone güncelleme indirmesi iptal edildi.",
     "cancelFailed": "Rclone güncelleme indirmesi iptal edilemedi.",
-    "failed": "Güncelleme başarısız: {{error}}",
-    "skipped": "Rclone sürümü {{version}} atlandı",
-    "restored": "Rclone sürümü {{version}} geri yüklendi"
+    "failed": "Güncelleme başarısız: {{error}}"
   },
   "alerts": {
     "title": "Uyarılar ve Bildirimler",
@@ -680,7 +675,6 @@
         "description": "Bir yüklemeden ya da başka bir uzak bağlantıya kopyalama veya taşımadan önce aktarım seçeneklerini gösterir. Varsayılan aktarım seçenekleri doldurulmuş gelir; bir şablon da içe aktarılabilir."
       }
     },
-    "remoteSaved": "Uzak bağlantı başarıyla kaydedildi",
     "remoteSaveFailed": "Uzak bağlantı kaydedilemedi: {{error}}",
     "wizard": {
       "show_mascot": {
@@ -1000,7 +994,6 @@
         "resolveToSrc": "Kaynağa Kopyala",
         "copyUrl": "URL Kopyala",
         "download": "Dosyayı İndir",
-        "successSync": "Dosya senkronizasyon işlemi başarıyla başlatıldı",
         "failSync": "Dosya senkronizasyonu başlatılamadı: {{error}}",
         "successCopyUrl": "İndirme bağlantısı panoya kopyalandı",
         "failCopyUrl": "İndirme URL'si oluşturulamadı",
@@ -1032,8 +1025,7 @@
         }
       },
       "messages": {
-        "resolveFailed": "Dosya uyuşmazlığı çözülemedi: {{error}}",
-        "resolveStarted": "Dosya uyuşmazlığını çözme işlemi başlatıldı"
+        "resolveFailed": "Dosya uyuşmazlığı çözülemedi: {{error}}"
       },
       "titleDelete": "Silme Etkinliği",
       "titleActivity": "Etkinlik",
@@ -1089,10 +1081,6 @@
           "one": "{{count}} çakışmayı incele…",
           "other": "{{count}} çakışmayı incele…"
         },
-        "started": {
-          "one": "{{count}} dosyanın kopyalanması başlatıldı",
-          "other": "{{count}} dosyanın kopyalanması başlatıldı"
-        },
         "partial": "{{started}} kopyalama başlatıldı, {{failed}} başarısız oldu"
       },
       "compare": {
@@ -1139,7 +1127,6 @@
       "conflicts": {
         "empty": "Bu çalıştırmada çakışma yok.",
         "loadFailed": "Çakışmalar yüklenemedi.",
-        "resolved": "{{name}} çözüldü",
         "keptPath1": "Path1 sürümü korundu",
         "keptPath2": "Path2 sürümü korundu"
       }
@@ -1290,8 +1277,6 @@
         "clearCache": "Meta Veri Önbelleğini Temizle",
         "refreshAll": "Tüm Verileri Yenile",
         "messages": {
-          "prioritized": "'{{name}}' öncelikli yapıldı",
-          "delayedSeconds": "{{seconds}}sn ertelendi",
           "actionFailed": "İşlem başarısız: {{error}}",
           "removed": "'{{path}}' kaldırıldı",
           "removeFailed": "Dosya kaldırılamadı",
@@ -1823,14 +1808,12 @@
     "restartFailed": "Uygulama yeniden başlatılamadı: {{error}}",
     "availableNotification": "Güncelleme mevcut: {{version}}. Kurmak için Hakkında bölümünü açın.",
     "noUpdateAvailable": "Güncelleme yok",
-    "skipVersion": "{{version}} sürümü atlanacak",
     "confirmApply": {
       "title": "Güncellemeyi Uygula",
       "message": "Güncelleme uygulansın mı? Uygulama yeniden başlayabilir. Aktif aktarımlar, bağlamalar, sunumlar ve iş akışları kesintiye uğrayabilir.",
       "confirm": "Uygula",
       "cancel": "İptal"
-    },
-    "restored": "Güncelleme {{version}} geri yüklendi"
+    }
   },
   "fileBrowser": {
     "resolveRemoteFailed": "Bu öğe için uzak bağlantı çözümlenemedi",
@@ -1934,6 +1917,7 @@
     "operations": {
       "title": "İşlemler",
       "completed": "Tamamlandı",
+      "finishedToast": "{{type}} · {{what}} · {{status}}",
       "failed": "Başarısız",
       "cancelled": "İptal Edildi",
       "cancelJob": "İptal Et",
@@ -2005,12 +1989,10 @@
       "save": "Kaydet",
       "edit": "Düzenle",
       "cancel": "İptal",
-      "saveSuccess": "Dosya başarıyla kaydedildi",
       "saveError": "Dosya kaydedilemedi",
       "archiveContents": "Arşiv İçeriği",
       "shortcutTargets": "Kısayol Hedefleri",
       "extract": "Çıkart",
-      "extracting": "{{name}} çıkartılıyor...",
       "errorExtract": "Arşiv çıkartılamadı",
       "errorListArchive": "Arşiv içeriği listelenemedi",
       "openNative": "Harici Uygulamada Aç",
@@ -2593,10 +2575,7 @@
         "switchFailed": "Değiştirme başarısız: {{message}}",
         "connectionSuccess": "Bağlantı başarılı",
         "fileSelectFailed": "Dosya seçimi başarısız oldu",
-        "updated": "Arka uç başarıyla güncellendi",
-        "added": "Arka uç başarıyla eklendi",
         "saveFailed": "Arka uç kaydedilemedi: {{message}}",
-        "deleted": "Arka uç başarıyla silindi",
         "deleteFailed": "Arka uç silinemedi: {{message}}",
         "onlyActiveBackend": "Yapılandırma dosyasını değiştirmek için lütfen bu arka uca geçiş yapın."
       },
@@ -2783,7 +2762,6 @@
         "saveSuccess": "Kaydedildi: {{field}}",
         "saveError": "{{field}} kaydedilemedi: {{error}}",
         "loadError": "Rclone bayrakları yüklenemedi",
-        "resetAllSuccess": "Tüm Rclone arka uç bayrakları varsayılanlara sıfırlandı",
         "resetAllError": "Rclone arka uç bayrakları sıfırlanamadı"
       },
       "reset": {
@@ -3679,28 +3657,14 @@
         "other": "Seçilen {{count}} öğe okunamadı ve yüklenmeyecek."
       },
       "trashEmptied": "Temizlik işlemi başlatıldı",
-      "rmdirsStarted": "Boş klasörler kaldırılıyor: \"{{name}}\"...",
       "deleteStarted": {
         "one": "{{count}} öge siliniyor...",
         "other": "{{count}} öge siliniyor..."
       },
-      "copyStarted": {
-        "one": "{{count}} öge kopyalanıyor...",
-        "other": "{{count}} öge kopyalanıyor..."
-      },
-      "moveStarted": {
-        "one": "{{count}} öge taşınıyor...",
-        "other": "{{count}} öge taşınıyor..."
-      },
-      "renameStarted": "Yeniden adlandırma işlemi başlatıldı",
       "undoComplete": "Geri alma başarılı",
       "redoComplete": "Yineleme başarılı",
-      "copyUrlStarted": "URL'den indiriliyor...",
-      "getPublicLinkStarted": "Ortak bağlantı oluşturuluyor...",
-      "archiveCreateStarted": "Arşiv oluşturma başlatıldı...",
       "sendToAdded": "'{{remote}}{{path}}' dosya yöneticisi sağ tık menüsüne eklendi",
-      "sendToRemoved": "'{{remote}}{{path}}' dosya yöneticisi sağ tık menüsünden kaldırıldı",
-      "indexStarted": "Dizin listeleri yazılıyor..."
+      "sendToRemoved": "'{{remote}}{{path}}' dosya yöneticisi sağ tık menüsünden kaldırıldı"
     },
     "androidShare": {
       "uploadHere": {
@@ -4312,36 +4276,18 @@
     },
     "remote": {
       "created": "{{name}} uzak bağlantısı başarıyla oluşturuldu",
-      "updated": "{{name}} uzak bağlantısı başarıyla güncellendi",
-      "deleted": "{{name}} uzak bağlantısı başarıyla silindi"
-    },
-    "backend": {
-      "switched": "{{name}} arka ucuna geçildi"
+      "updated": "{{name}} uzak bağlantısı başarıyla güncellendi"
     },
     "rclone": {
       "updated": "Rclone başarıyla güncellendi ({{channel}} kanalı)",
       "mountPluginInstalled": "Bağlama eklentisi başarıyla kuruldu",
       "remoteRestartRequired": "Rclone uzak sunucuda güncellendi. Yeni sürümü uygulamak için lütfen uzak rclone servisini manuel olarak yeniden başlatın."
     },
-    "job": {
-      "stopped": "İş başarıyla durduruldu",
-      "deleted": "İş başarıyla silindi",
-      "retried": "İş {{id}} yeniden çalışıyor"
-    },
     "security": {
-      "passwordRemoved": "Parola başarıyla kaldırıldı",
-      "passwordStored": "Parola başarıyla kaydedildi",
-      "unencrypted": "Yapılandırma başarıyla şifresiz hale getirildi",
-      "encrypted": "Yapılandırma başarıyla şifrelendi",
       "passwordChanged": "Yapılandırma parolası başarıyla değiştirildi"
     },
     "vault": {
-      "unlocked": "Kasa kilidi başarıyla açıldı",
-      "locked": "Kasa başarıyla kilitlendi",
-      "enabled": "Kasa şifreleme başarıyla etkinleştirildi",
-      "disabled": "Kasa şifreleme devre dışı bırakıldı",
-      "passwordChanged": "Kasa ana parolası başarıyla değiştirildi",
-      "timeoutUpdated": "Otomatik kilitleme süresi güncellendi"
+      "passwordChanged": "Kasa ana parolası başarıyla değiştirildi"
     }
   },
   "overviews": {
@@ -4708,8 +4654,7 @@
     "refreshUi": "Arayüzü Yenile",
     "clearCache": "Önbelleği Temizle",
     "openDevTools": "Geliştirici Araçlarını Aç",
-    "openDevToolsError": "Geliştirici Araçları açılamadı",
-    "cleared": "Veriler Temizlendi"
+    "openDevToolsError": "Geliştirici Araçları açılamadı"
   },
   "flow": {
     "title": "Akış",
@@ -5291,8 +5236,7 @@
         }
       },
       "editor": {
-        "configureNode": "Düğümü Yapılandır: {{type}}",
-        "nodeSaved": "İş akışı düğüm ayarları güncellendi"
+        "configureNode": "Düğümü Yapılandır: {{type}}"
       },
       "emptyState": {
         "title": "İş Akışı Oluşturucu'ya Hoş Geldiniz",
@@ -5317,9 +5261,6 @@
     "descPlaceholder": "Bu ayarların kısa bir açıklaması...",
     "configuredSections": "Yapılandırılan bölümler",
     "nothingConfigured": "Henüz bir şey ayarlanmadı. Kenar çubuğundan bir bölüm açıp bir seçeneği değiştirin.",
-    "applySuccess": "\"{{name}}\" şablonu başarıyla uygulandı.",
-    "savedSuccess": "\"{{name}}\" şablonu başarıyla kaydedildi.",
-    "deletedSuccess": "Şablon başarıyla silindi.",
     "applyModalTitle": "Şablonu Uygula",
     "applyStrategy": "Uygulama Stratejisi",
     "strategyOverwrite": "Tüm değerlerin üzerine yaz",
@@ -5361,7 +5302,6 @@
       "nextcloud": "Nextcloud ve ownCloud için daha büyük yükleme parça boyutu içeren WebDAV ayarları."
     }
   },
-  "navigation": {},
   "provision": {
     "stages": {
       "downloading": "İndiriliyor...",

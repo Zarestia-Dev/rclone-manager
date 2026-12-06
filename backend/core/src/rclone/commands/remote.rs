@@ -69,12 +69,18 @@ fn redirect_target(message: &str, local_url: &str) -> Option<String> {
 /// Spawn a background poller that watches `config/oauthstatus` and emits
 /// `RCLONE_OAUTH_URL` to the frontend when the OAuth server produces an
 /// auth URL: the provider's page when rclone can name it, its own server's address otherwise.
+///
+/// When the browser opens on this machine but rclone runs on another (`listen_for_redirect`), the poller
+/// also listens for the provider's redirect here, because rclone's own server is out of the
+/// browser's reach.
 fn spawn_oauth_status_poller(
     app: AppHandle,
     transport: std::sync::Arc<dyn RcloneTransport>,
+    listen_for_redirect: bool,
 ) -> OAuthPollerGuard {
     let handle = crate::utils::spawn(async move {
         let mut url_emitted = false;
+        let mut _redirect_catcher = None;
         let start = std::time::Instant::now();
 
         log::debug!("Starting OAuth status poller (timeout: {OAUTH_POLL_TIMEOUT:?})");
@@ -116,6 +122,11 @@ fn spawn_oauth_status_poller(
             if let Some(url) = auth_url {
                 if !url_emitted {
                     info!("OAuth auth URL available, emitting to frontend");
+                    if listen_for_redirect {
+                        _redirect_catcher = Some(OAuthPollerGuard(crate::utils::spawn(
+                            super::oauth_redirect::catch_redirect(transport.clone(), url.clone()),
+                        )));
+                    }
                     let url = provider_auth_url(transport.as_ref(), &url)
                         .await
                         .unwrap_or(url);
@@ -126,6 +137,10 @@ fn spawn_oauth_status_poller(
                 log::debug!(
                     "OAuth server stopped (running={running}, authUrl is None) after URL was emitted — flow completed"
                 );
+                // The person is in the browser: bring the app back to them.
+                if !app.host().is_focused() {
+                    app.host().present_main_window();
+                }
                 return;
             }
 
@@ -250,7 +265,9 @@ async fn configure_remote(
         Some(json!({ "arguments": redact_value(&body, &app) })),
     );
 
-    let _poller = spawn_oauth_status_poller(app.clone(), transport.clone());
+    // Only an app with a browser of its own has a browser on this machine; a server's does not.
+    let listen_for_redirect = !is_local && cfg!(any(feature = "desktop", feature = "mobile"));
+    let _poller = spawn_oauth_status_poller(app.clone(), transport.clone(), listen_for_redirect);
 
     let value = call_config(transport.as_ref(), endpoint, body)
         .await

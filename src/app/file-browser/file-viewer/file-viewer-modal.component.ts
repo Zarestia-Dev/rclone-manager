@@ -442,10 +442,6 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
       this.lastRenderedText = null;
       this.isEditing.set(false);
       this.setEditorReadOnly(true, this.textContent());
-
-      this.notificationService.showInfo(
-        this.translate.instant('fileBrowser.fileViewer.saveSuccess')
-      );
     } catch (error) {
       console.error('Failed to save file:', error);
       this.notificationService.showError(
@@ -1194,10 +1190,6 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
       this.isExtracting.set(true);
       const selectedPath = result.paths[0];
       const source = this.getArchiveSource(item);
-
-      this.notificationService.showInfo(
-        this.translate.instant('fileBrowser.fileViewer.extracting', { name: this.fileName() })
-      );
 
       await this.remoteOps.archiveExtract(source, selectedPath);
     } catch (err) {

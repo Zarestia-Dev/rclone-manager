@@ -240,14 +240,13 @@ export class WorkflowStorageService extends TauriBaseService {
   }
 
   /**
-   * Duplicates a workflow, loads it into active canvas, and shows a success notification.
+   * Duplicates a workflow, and loads it into the active canvas.
    */
-  async duplicateWorkflowWithFeedback(id: string): Promise<WorkflowDefinition | null> {
+  async duplicateAndOpenWorkflow(id: string): Promise<WorkflowDefinition | null> {
     if (!(await this.confirmDiscardUnsaved())) return null;
     const duplicated = await this.duplicateWorkflow(id);
     if (duplicated) {
       this.stateService.loadWorkflow(duplicated);
-      this.notificationService.showSuccess(this.translate.instant('common.savedSuccessfully'));
     }
     return duplicated;
   }
@@ -287,7 +286,6 @@ export class WorkflowStorageService extends TauriBaseService {
         this.stateService.currentWorkflow.set(null);
       }
     }
-    this.notificationService.showSuccess(this.translate.instant('common.deletedSuccessfully'));
     return true;
   }
 

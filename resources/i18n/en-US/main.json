@@ -41,8 +41,6 @@
     "duplicate": "Duplicate",
     "acknowledge": "Acknowledge",
     "actions": "Actions",
-    "savedSuccessfully": "Saved successfully",
-    "deletedSuccessfully": "Deleted successfully",
     "notConfigured": "Not Configured",
     "unknown": "Unknown",
     "notAvailable": "N/A",
@@ -300,11 +298,8 @@
     }
   },
   "rcloneUpdate": {
-    "cancelled": "Rclone update download cancelled.",
     "cancelFailed": "Failed to cancel Rclone update download.",
-    "failed": "Update failed: {{error}}",
-    "skipped": "Rclone version {{version}} skipped",
-    "restored": "Rclone version {{version}} restored"
+    "failed": "Update failed: {{error}}"
   },
   "alerts": {
     "title": "Alerts & Notifications",
@@ -465,7 +460,6 @@
     "resetFailed": "Failed to reset {{key}} to default.",
     "loadFailed": "Could not load application settings.",
     "remoteResetSuccess": "Settings for {{remote}} reset successfully",
-    "remoteSaved": "Remote saved successfully",
     "remoteSaveFailed": "Failed to save remote: {{error}}",
     "general": {
       "tray_enabled": {
@@ -1000,7 +994,6 @@
         "resolveToSrc": "Copy to Source",
         "copyUrl": "Copy URL",
         "download": "Download File",
-        "successSync": "File sync operation started successfully",
         "failSync": "Failed to sync file: {{error}}",
         "successCopyUrl": "Download URL copied to clipboard",
         "failCopyUrl": "Failed to generate download URL",
@@ -1009,7 +1002,6 @@
         "resolveChoose": "Choose which version to keep"
       },
       "messages": {
-        "resolveStarted": "File mismatch resolution started",
         "resolveFailed": "Failed to resolve file mismatch: {{error}}"
       },
       "empty": {
@@ -1089,10 +1081,6 @@
           "one": "Review {{count}} conflict…",
           "other": "Review {{count}} conflicts…"
         },
-        "started": {
-          "one": "Started copying {{count}} file",
-          "other": "Started copying {{count}} files"
-        },
         "partial": "Started {{started}} copies, {{failed}} failed"
       },
       "compare": {
@@ -1139,7 +1127,6 @@
       "conflicts": {
         "empty": "No conflicts in this run.",
         "loadFailed": "Could not load the conflicts.",
-        "resolved": "Resolved {{name}}",
         "keptPath1": "Path1 version kept",
         "keptPath2": "Path2 version kept"
       }
@@ -1290,8 +1277,6 @@
         "clearCache": "Clear Metadata Cache",
         "refreshAll": "Refresh All Data",
         "messages": {
-          "prioritized": "'{{name}}' prioritized",
-          "delayedSeconds": "Delayed {{seconds}}s",
           "actionFailed": "Action failed: {{error}}",
           "removed": "Removed '{{path}}'",
           "removeFailed": "File cannot be removed",
@@ -1823,14 +1808,12 @@
     "restartFailed": "Failed to restart application: {{error}}",
     "availableNotification": "Update available: {{version}}. Open About to install.",
     "noUpdateAvailable": "No update available",
-    "skipVersion": "Update {{version}} will be skipped",
     "confirmApply": {
       "title": "Apply Update",
       "message": "Apply the update? The application may restart. Active transfers, mounts, serves, and workflows may be interrupted.",
       "confirm": "Apply",
       "cancel": "Cancel"
-    },
-    "restored": "Update {{version}} restored"
+    }
   },
   "fileBrowser": {
     "resolveRemoteFailed": "Could not resolve remote for this item",
@@ -1934,6 +1917,7 @@
     "operations": {
       "title": "Operations",
       "completed": "Completed",
+      "finishedToast": "{{type}} · {{what}} · {{status}}",
       "failed": "Failed",
       "cancelled": "Cancelled",
       "cancelJob": "Cancel",
@@ -2005,12 +1989,10 @@
       "save": "Save",
       "edit": "Edit",
       "cancel": "Cancel",
-      "saveSuccess": "File saved successfully",
       "saveError": "Failed to save file",
       "archiveContents": "Archive Contents",
       "shortcutTargets": "Shortcut Targets",
       "extract": "Extract",
-      "extracting": "Extracting {{name}}...",
       "errorExtract": "Failed to extract archive",
       "errorListArchive": "Failed to list archive contents",
       "openNative": "Open in External App",
@@ -2593,10 +2575,7 @@
         "switchFailed": "Failed to switch: {{message}}",
         "connectionSuccess": "Connection successful",
         "fileSelectFailed": "Failed to select file",
-        "updated": "Backend updated successfully",
-        "added": "Backend added successfully",
         "saveFailed": "Failed to save backend: {{message}}",
-        "deleted": "Backend deleted successfully",
         "deleteFailed": "Failed to delete backend: {{message}}",
         "onlyActiveBackend": "Please switch to this backend to change its configuration file."
       },
@@ -2783,7 +2762,6 @@
         "saveSuccess": "Saved: {{field}}",
         "saveError": "Failed to save {{field}}: {{error}}",
         "loadError": "Failed to load Rclone flags",
-        "resetAllSuccess": "All Rclone flags reset to defaults",
         "resetAllError": "Failed to reset Rclone flags"
       },
       "reset": {
@@ -3679,28 +3657,14 @@
         "other": "{{count}} selected items could not be read and will not be uploaded."
       },
       "trashEmptied": "Cleanup operation completed",
-      "rmdirsStarted": "Removing empty folders in \"{{name}}\"...",
       "deleteStarted": {
         "one": "Deleting {{count}} item...",
         "other": "Deleting {{count}} items..."
       },
-      "copyStarted": {
-        "one": "Copying {{count}} item...",
-        "other": "Copying {{count}} items..."
-      },
-      "moveStarted": {
-        "one": "Moving {{count}} item...",
-        "other": "Moving {{count}} items..."
-      },
-      "renameStarted": "Rename operation started",
       "undoComplete": "Undo successful",
       "redoComplete": "Redo successful",
-      "copyUrlStarted": "Downloading from URL...",
-      "getPublicLinkStarted": "Generating public link...",
-      "archiveCreateStarted": "Archive creation started...",
       "sendToAdded": "Added '{{remote}}{{path}}' to File Manager menu",
-      "sendToRemoved": "Removed '{{remote}}{{path}}' from File Manager menu",
-      "indexStarted": "Writing directory listings..."
+      "sendToRemoved": "Removed '{{remote}}{{path}}' from File Manager menu"
     },
     "androidShare": {
       "uploadHere": {
@@ -4312,36 +4276,18 @@
     },
     "remote": {
       "created": "Remote {{name}} created successfully",
-      "updated": "Remote {{name}} updated successfully",
-      "deleted": "Remote {{name}} deleted successfully"
-    },
-    "backend": {
-      "switched": "Switched to backend {{name}}"
+      "updated": "Remote {{name}} updated successfully"
     },
     "rclone": {
       "updated": "Rclone updated successfully ({{channel}} channel)",
       "mountPluginInstalled": "Mount plugin installed successfully",
       "remoteRestartRequired": "Rclone was updated on the remote server. Please restart the remote rclone service manually to apply the new version."
     },
-    "job": {
-      "stopped": "Job stopped successfully",
-      "deleted": "Job deleted successfully",
-      "retried": "Job {{id}} is running again"
-    },
     "security": {
-      "passwordRemoved": "Password removed successfully",
-      "passwordStored": "Password stored successfully",
-      "unencrypted": "Configuration unencrypted successfully",
-      "encrypted": "Configuration encrypted successfully",
       "passwordChanged": "Config password changed successfully"
     },
     "vault": {
-      "unlocked": "Vault unlocked successfully",
-      "locked": "Vault locked successfully",
-      "enabled": "Vault encryption enabled successfully",
-      "disabled": "Vault encryption disabled successfully",
-      "passwordChanged": "Vault master password changed successfully",
-      "timeoutUpdated": "Auto-lock timeout updated successfully"
+      "passwordChanged": "Vault master password changed successfully"
     }
   },
   "overviews": {
@@ -4708,8 +4654,7 @@
     "refreshUi": "Refresh UI",
     "clearCache": "Clear Cache",
     "openDevTools": "Open Developer Tools",
-    "openDevToolsError": "Failed to open DevTools",
-    "cleared": "Data Cleared"
+    "openDevToolsError": "Failed to open DevTools"
   },
   "flow": {
     "title": "Flow",
@@ -5291,8 +5236,7 @@
         }
       },
       "editor": {
-        "configureNode": "Configure Node: {{type}}",
-        "nodeSaved": "Workflow node settings updated"
+        "configureNode": "Configure Node: {{type}}"
       },
       "emptyState": {
         "title": "Welcome to Workflow Builder",
@@ -5317,9 +5261,6 @@
     "descPlaceholder": "Brief description of these settings...",
     "configuredSections": "Configured sections",
     "nothingConfigured": "Nothing is set yet. Open a section in the sidebar and change an option.",
-    "applySuccess": "Template \"{{name}}\" applied successfully.",
-    "savedSuccess": "Template \"{{name}}\" saved successfully.",
-    "deletedSuccess": "Template deleted successfully.",
     "applyModalTitle": "Apply Template",
     "applyStrategy": "Application Strategy",
     "strategyOverwrite": "Overwrite all values",
@@ -5361,7 +5302,6 @@
       "nextcloud": "The WebDAV settings with a larger upload chunk size for Nextcloud and ownCloud."
     }
   },
-  "navigation": {},
   "provision": {
     "stages": {
       "downloading": "Downloading...",

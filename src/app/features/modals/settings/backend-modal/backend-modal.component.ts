@@ -326,11 +326,6 @@ export class BackendModalComponent implements OnInit {
           ...this.chosenCopySources(),
         });
       }
-      this.notificationService.showSuccess(
-        this.translate.instant(
-          `modals.backend.notifications.${this.formMode() === 'edit' ? 'updated' : 'added'}`
-        )
-      );
       this.cancelEdit();
     } catch (error) {
       this.notificationService.showError(
@@ -356,9 +351,6 @@ export class BackendModalComponent implements OnInit {
 
     try {
       await this.backendService.removeBackend(name);
-      this.notificationService.showSuccess(
-        this.translate.instant('modals.backend.notifications.deleted')
-      );
     } catch (error) {
       this.notificationService.showError(
         this.translate.instant('modals.backend.notifications.deleteFailed', {
@@ -399,9 +391,6 @@ export class BackendModalComponent implements OnInit {
         configPath: backend.configPath,
         configPassword: '', // explicitly empty → Rust clears it
       });
-      this.notificationService.showSuccess(
-        this.translate.instant('modals.backend.notifications.updated')
-      );
     } catch (error) {
       this.notificationService.showError(
         this.translate.instant('modals.backend.notifications.saveFailed', {

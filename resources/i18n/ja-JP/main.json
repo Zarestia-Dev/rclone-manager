@@ -41,8 +41,6 @@
     "duplicate": "複製",
     "acknowledge": "確認",
     "actions": "アクション",
-    "savedSuccessfully": "正常に保存されました",
-    "deletedSuccessfully": "正常に削除されました",
     "notConfigured": "未設定",
     "unknown": "不明",
     "notAvailable": "該当なし",
@@ -293,11 +291,8 @@
     }
   },
   "rcloneUpdate": {
-    "cancelled": "Rcloneアップデートのダウンロードがキャンセルされました。",
     "cancelFailed": "Rcloneアップデートのダウンロードのキャンセルに失敗しました。",
-    "failed": "アップデートに失敗しました: {{error}}",
-    "skipped": "Rclone バージョン {{version}} をスキップしました",
-    "restored": "Rclone バージョン {{version}} を元に戻しました"
+    "failed": "アップデートに失敗しました: {{error}}"
   },
   "alerts": {
     "title": "アラートと通知",
@@ -458,7 +453,6 @@
     "resetFailed": "{{key}} のデフォルトへのリセットに失敗しました。",
     "loadFailed": "アプリケーション設定を読み込めませんでした。",
     "remoteResetSuccess": "{{remote}} の設定を正常にリセットしました",
-    "remoteSaved": "リモートを正常に保存しました",
     "remoteSaveFailed": "リモートの保存に失敗しました: {{error}}",
     "general": {
       "tray_enabled": {
@@ -993,7 +987,6 @@
         "resolveToSrc": "転送元へコピー",
         "copyUrl": "URLをコピー",
         "download": "ファイルをダウンロード",
-        "successSync": "ファイル同期操作を正常に開始しました",
         "failSync": "ファイルの同期に失敗しました: {{error}}",
         "successCopyUrl": "ダウンロードURLをクリップボードにコピーしました",
         "failCopyUrl": "ダウンロードURLの生成に失敗しました",
@@ -1002,7 +995,6 @@
         "resolveChoose": "残すバージョンを選択"
       },
       "messages": {
-        "resolveStarted": "不一致の解決を開始しました",
         "resolveFailed": "不一致の解決に失敗しました: {{error}}"
       },
       "empty": {
@@ -1077,9 +1069,6 @@
         "review": {
           "other": "{{count}} 件の競合を確認…"
         },
-        "started": {
-          "other": "{{count}} 件のファイルのコピーを開始しました"
-        },
         "partial": "{{started}} 件のコピーを開始、{{failed}} 件は失敗しました"
       },
       "compare": {
@@ -1125,7 +1114,6 @@
       "conflicts": {
         "empty": "この実行に競合はありません。",
         "loadFailed": "競合を読み込めませんでした。",
-        "resolved": "{{name}} を解決しました",
         "keptPath1": "Path1 のバージョンを保持",
         "keptPath2": "Path2 のバージョンを保持"
       }
@@ -1276,8 +1264,6 @@
         "clearCache": "メタデータキャッシュのクリア",
         "refreshAll": "全てのデータを更新",
         "messages": {
-          "prioritized": "「{{name}}」 の優先度を上げました",
-          "delayedSeconds": "{{seconds}}秒遅延されました",
           "actionFailed": "アクションに失敗しました: {{error}}",
           "removed": "「{{path}}」 を削除しました",
           "removeFailed": "ファイルを削除できません",
@@ -1804,14 +1790,12 @@
     "restartFailed": "アプリケーションの再起動に失敗しました: {{error}}",
     "availableNotification": "アップデートが利用可能です: {{version}}。「アプリについて」を開いてインストールしてください。",
     "noUpdateAvailable": "利用可能なアップデートはありません",
-    "skipVersion": "アップデート {{version}} はスキップされます",
     "confirmApply": {
       "title": "アップデートの適用",
       "message": "Apply the update? The application may restart. Active transfers, mounts, serves, and workflows may be interrupted.",
       "confirm": "適用",
       "cancel": "キャンセル"
-    },
-    "restored": "アップデート {{version}} を元に戻しました"
+    }
   },
   "fileBrowser": {
     "resolveRemoteFailed": "この項目のリモートを解決できませんでした",
@@ -1915,6 +1899,7 @@
     "operations": {
       "title": "操作履歴",
       "completed": "完了",
+      "finishedToast": "{{type}} · {{what}} · {{status}}",
       "failed": "失敗",
       "cancelled": "キャンセル済み",
       "cancelJob": "キャンセル",
@@ -1981,12 +1966,10 @@
       "save": "保存",
       "edit": "編集",
       "cancel": "キャンセル",
-      "saveSuccess": "ファイルを正常に保存しました",
       "saveError": "ファイルの保存に失敗しました",
       "archiveContents": "圧縮ファイルの内容",
       "shortcutTargets": "ショートカットの参照先",
       "extract": "展開",
-      "extracting": "{{name}} を展開中...",
       "errorExtract": "ファイルの展開に失敗しました",
       "errorListArchive": "圧縮ファイル内容の一覧取得に失敗しました",
       "openNative": "外部アプリで開く",
@@ -2526,10 +2509,7 @@
         "switchFailed": "切り替えに失敗しました: {{message}}",
         "connectionSuccess": "接続に成功しました",
         "fileSelectFailed": "ファイルの選択に失敗しました",
-        "updated": "バックエンドを正常に更新しました",
-        "added": "バックエンドを正常に追加しました",
         "saveFailed": "バックエンドの保存に失敗しました: {{message}}",
-        "deleted": "バックエンドを正常に削除しました",
         "deleteFailed": "バックエンドの削除に失敗しました: {{message}}",
         "onlyActiveBackend": "設定ファイルを変更するには、このバックエンドに切り替えてください。"
       },
@@ -2715,7 +2695,6 @@
         "saveSuccess": "保存完了: {{field}}",
         "saveError": "{{field}} の保存に失敗しました: {{error}}",
         "loadError": "Rcloneフラグの読み込みに失敗しました",
-        "resetAllSuccess": "全てのRcloneフラグをデフォルトにリセットしました",
         "resetAllError": "Rcloneフラグのリセットに失敗しました"
       },
       "reset": {
@@ -3580,25 +3559,13 @@
         "other": "選択した {{count}} 個の項目を読み取れなかったため、アップロードされません。"
       },
       "trashEmptied": "クリーンアップ操作が完了しました",
-      "rmdirsStarted": "「{{name}}」内の空フォルダを削除中...",
       "deleteStarted": {
         "other": "{{count}} 個の項目を削除中..."
       },
-      "copyStarted": {
-        "other": "{{count}} 個の項目をコピー中..."
-      },
-      "moveStarted": {
-        "other": "{{count}} 個の項目を移動中..."
-      },
-      "renameStarted": "名前変更操作を開始しました",
       "undoComplete": "取り消しました",
       "redoComplete": "やり直しました",
-      "copyUrlStarted": "URLからダウンロード中...",
-      "getPublicLinkStarted": "公開リンクを生成中...",
-      "archiveCreateStarted": "圧縮を開始しました...",
       "sendToAdded": "'{{remote}}{{path}}' をファイルマネージャーメニューに追加しました",
-      "sendToRemoved": "'{{remote}}{{path}}' をファイルマネージャーメニューから削除しました",
-      "indexStarted": "ディレクトリ一覧を書き込んでいます..."
+      "sendToRemoved": "'{{remote}}{{path}}' をファイルマネージャーメニューから削除しました"
     },
     "androidShare": {
       "uploadHere": {
@@ -4196,36 +4163,18 @@
     },
     "remote": {
       "created": "リモート {{name}} を正常に作成しました",
-      "updated": "リモート {{name}} を正常に更新しました",
-      "deleted": "リモート {{name}} を正常に削除しました"
-    },
-    "backend": {
-      "switched": "バックエンド {{name}} に切り替えました"
+      "updated": "リモート {{name}} を正常に更新しました"
     },
     "rclone": {
       "updated": "Rcloneを正常に更新しました ({{channel}} チャンネル)",
       "mountPluginInstalled": "マウントプラグインを正常にインストールしました",
       "remoteRestartRequired": "リモートサーバー上でRcloneが更新されました。新しいバージョンを適用するには、リモートのrcloneサービスを手動で再起動してください。"
     },
-    "job": {
-      "stopped": "ジョブを正常に停止しました",
-      "deleted": "ジョブを正常に削除しました",
-      "retried": "ジョブ {{id}} を再実行しています"
-    },
     "security": {
-      "passwordRemoved": "パスワードを正常に削除しました",
-      "passwordStored": "パスワードを正常に保存しました",
-      "unencrypted": "設定の暗号化を正常に解除しました",
-      "encrypted": "設定を正常に暗号化しました",
       "passwordChanged": "設定パスワードを正常に変更しました"
     },
     "vault": {
-      "unlocked": "ボルトのロックが解除されました",
-      "locked": "ボルトがロックされました",
-      "enabled": "ボルトの暗号化が有効になりました",
-      "disabled": "ボルトの暗号化が無効になりました",
-      "passwordChanged": "マスターパスワードが正常に変更されました",
-      "timeoutUpdated": "自動ロックのタイムアウトが更新されました"
+      "passwordChanged": "マスターパスワードが正常に変更されました"
     }
   },
   "overviews": {
@@ -4592,8 +4541,7 @@
     "refreshUi": "UIを更新",
     "clearCache": "キャッシュを消去",
     "openDevTools": "開発者ツールを開く",
-    "openDevToolsError": "開発者モードを開けませんでした",
-    "cleared": "データを消去しました"
+    "openDevToolsError": "開発者モードを開けませんでした"
   },
   "flow": {
     "title": "フロー",
@@ -5174,8 +5122,7 @@
         }
       },
       "editor": {
-        "configureNode": "ノードを設定: {{type}}",
-        "nodeSaved": "ワークフローノードの設定を更新しました"
+        "configureNode": "ノードを設定: {{type}}"
       },
       "emptyState": {
         "title": "ワークフロービルダーへようこそ",
@@ -5201,9 +5148,6 @@
     "descPlaceholder": "これらの設定の簡単な説明...",
     "configuredSections": "設定済みのセクション",
     "nothingConfigured": "まだ何も設定されていません。サイドバーのセクションを開いて、オプションを変更してください。",
-    "applySuccess": "テンプレート \"{{name}}\" を正常に適用しました。",
-    "savedSuccess": "テンプレート \"{{name}}\" を正常に保存しました。",
-    "deletedSuccess": "テンプレートを正常に削除しました。",
     "applyModalTitle": "テンプレートを適用",
     "applyStrategy": "適用方法",
     "strategyOverwrite": "すべての値を上書き",
@@ -5245,7 +5189,6 @@
       "nextcloud": "WebDAV の設定に、Nextcloud と ownCloud 向けの大きめのアップロードチャンクサイズを加えたものです。"
     }
   },
-  "navigation": {},
   "provision": {
     "stages": {
       "downloading": "ダウンロード中...",

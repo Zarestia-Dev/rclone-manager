@@ -450,7 +450,7 @@ export class WorkflowInspectorComponent {
   async duplicateActiveWorkflow(): Promise<void> {
     const wf = this.stateService.currentWorkflow();
     if (!wf) return;
-    await this.storageService.duplicateWorkflowWithFeedback(wf.id);
+    await this.storageService.duplicateAndOpenWorkflow(wf.id);
   }
 
   async deleteActiveWorkflow(): Promise<void> {

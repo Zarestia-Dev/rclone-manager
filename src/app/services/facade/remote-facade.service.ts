@@ -301,9 +301,6 @@ export class RemoteFacadeService {
   async updateRemoteSettings(remoteName: string, updates: Partial<RemoteSettings>): Promise<void> {
     try {
       await this.appSettingsService.saveRemoteSettings(remoteName, updates);
-      this.notificationService.showSuccess(
-        this.translate.instant('settings.remoteSaved', { remote: remoteName })
-      );
     } catch (error) {
       this.notificationService.showError(
         this.translate.instant('settings.remoteSaveFailed', {
@@ -494,9 +491,6 @@ export class RemoteFacadeService {
     if (!options || scope.signal.aborted) return false;
 
     try {
-      this.notificationService.showInfo(
-        this.translate.instant('nautilus.notifications.indexStarted')
-      );
       await this.remoteOpsService.generateIndex(root, path, options, origin);
       return true;
     } catch (e) {
@@ -691,9 +685,6 @@ export class RemoteFacadeService {
     await this.executeAction(remoteName, 'delete', async () => {
       await this.remoteService.deleteRemote(remoteName, backendName);
       await this.refreshAll();
-      this.notificationService.showSuccess(
-        this.translate.instant('backendSuccess.remote.deleted', { name: remoteName })
-      );
     });
   }
 

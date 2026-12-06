@@ -320,7 +320,7 @@ describe('MultiRenameModalComponent', () => {
       ],
       'filemanager'
     );
-    expect(notificationServiceSpy.showSuccess).toHaveBeenCalled();
+    expect(notificationServiceSpy.showSuccess).not.toHaveBeenCalled();
     expect(dialogRefSpy.close).toHaveBeenCalledWith(true);
   });
 

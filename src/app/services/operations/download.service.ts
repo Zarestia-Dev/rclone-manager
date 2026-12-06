@@ -40,10 +40,6 @@ export class DownloadService extends TauriBaseService {
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-
-        this.notificationService.showInfo(
-          this.translate.instant('fileBrowser.fileViewer.downloading', { name: fileName })
-        );
       } catch (err) {
         console.error('Failed to trigger browser download:', err);
         this.notificationService.showError(

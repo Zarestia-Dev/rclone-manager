@@ -41,8 +41,6 @@
     "duplicate": "Дублировать",
     "acknowledge": "Подтвердить",
     "actions": "Действия",
-    "savedSuccessfully": "Успешно сохранено",
-    "deletedSuccessfully": "Успешно удалено",
     "notConfigured": "Не настроено",
     "unknown": "Неизвестно",
     "notAvailable": "Н/Д",
@@ -314,11 +312,8 @@
     }
   },
   "rcloneUpdate": {
-    "cancelled": "Загрузка обновления Rclone отменена.",
     "cancelFailed": "Не удалось отменить загрузку обновления Rclone.",
-    "failed": "Ошибка обновления: {{error}}",
-    "skipped": "Версия Rclone {{version}} пропущена",
-    "restored": "Версия Rclone {{version}} восстановлена"
+    "failed": "Ошибка обновления: {{error}}"
   },
   "alerts": {
     "title": "Оповещения и уведомления",
@@ -479,7 +474,6 @@
     "resetFailed": "Не удалось сбросить {{key}} до значения по умолчанию.",
     "loadFailed": "Не удалось загрузить настройки приложения.",
     "remoteResetSuccess": "Настройки подключения {{remote}} успешно сброшены",
-    "remoteSaved": "Подключение успешно сохранено",
     "remoteSaveFailed": "Не удалось сохранить подключение: {{error}}",
     "general": {
       "tray_enabled": {
@@ -1014,7 +1008,6 @@
         "resolveToSrc": "Копировать в источник",
         "copyUrl": "Копировать URL",
         "download": "Скачать файл",
-        "successSync": "Синхронизация файла успешно запущена",
         "failSync": "Не удалось синхронизировать файл: {{error}}",
         "successCopyUrl": "URL загрузки скопирован в буфер обмена",
         "failCopyUrl": "Не удалось создать URL загрузки",
@@ -1023,7 +1016,6 @@
         "resolveChoose": "Выбрать, какую версию оставить"
       },
       "messages": {
-        "resolveStarted": "Устранение расхождения файлов запущено",
         "resolveFailed": "Не удалось устранить расхождение файлов: {{error}}"
       },
       "empty": {
@@ -1113,12 +1105,6 @@
           "many": "Проверить {{count}} конфликтов…",
           "other": "Проверить {{count}} конфликта…"
         },
-        "started": {
-          "one": "Запущено копирование {{count}} файла",
-          "few": "Запущено копирование {{count}} файлов",
-          "many": "Запущено копирование {{count}} файлов",
-          "other": "Запущено копирование {{count}} файла"
-        },
         "partial": "Запущено копирований: {{started}}, с ошибкой: {{failed}}"
       },
       "compare": {
@@ -1167,7 +1153,6 @@
       "conflicts": {
         "empty": "В этом запуске нет конфликтов.",
         "loadFailed": "Не удалось загрузить конфликты.",
-        "resolved": "Разрешён: {{name}}",
         "keptPath1": "Оставлена версия из Path1",
         "keptPath2": "Оставлена версия из Path2"
       }
@@ -1318,8 +1303,6 @@
         "clearCache": "Очистить кэш метаданных",
         "refreshAll": "Обновить все данные",
         "messages": {
-          "prioritized": "«{{name}}» перемещён в начало очереди",
-          "delayedSeconds": "Отложено на {{seconds}} с",
           "actionFailed": "Не удалось выполнить действие: {{error}}",
           "removed": "Удалено: «{{path}}»",
           "removeFailed": "Не удалось удалить файл",
@@ -1861,14 +1844,12 @@
     "restartFailed": "Не удалось перезапустить приложение: {{error}}",
     "availableNotification": "Доступно обновление {{version}}. Откройте раздел «О программе» для установки.",
     "noUpdateAvailable": "Обновлений нет",
-    "skipVersion": "Обновление {{version}} будет пропущено",
     "confirmApply": {
       "title": "Установка обновления",
       "message": "Apply the update? The application may restart. Active transfers, mounts, serves, and workflows may be interrupted.",
       "confirm": "Установить",
       "cancel": "Отмена"
-    },
-    "restored": "Обновление {{version}} снова доступно"
+    }
   },
   "fileBrowser": {
     "resolveRemoteFailed": "Не удалось определить подключение для этого элемента",
@@ -1972,6 +1953,7 @@
     "operations": {
       "title": "Операции",
       "completed": "Завершено",
+      "finishedToast": "{{type}} · {{what}} · {{status}}",
       "failed": "Ошибка",
       "cancelled": "Отменено",
       "cancelJob": "Отменить",
@@ -2053,12 +2035,10 @@
       "save": "Сохранить",
       "edit": "Изменить",
       "cancel": "Отмена",
-      "saveSuccess": "Файл успешно сохранён",
       "saveError": "Не удалось сохранить файл",
       "archiveContents": "Содержимое архива",
       "shortcutTargets": "Цели ярлыка",
       "extract": "Извлечь",
-      "extracting": "Извлечение {{name}}...",
       "errorExtract": "Не удалось извлечь архив",
       "errorListArchive": "Не удалось получить список содержимого архива",
       "openNative": "Открыть во внешнем приложении",
@@ -2604,10 +2584,7 @@
         "switchFailed": "Не удалось переключиться: {{message}}",
         "connectionSuccess": "Подключение установлено",
         "fileSelectFailed": "Не удалось выбрать файл",
-        "updated": "Бэкенд успешно обновлён",
-        "added": "Бэкенд успешно добавлен",
         "saveFailed": "Не удалось сохранить бэкенд: {{message}}",
-        "deleted": "Бэкенд успешно удалён",
         "deleteFailed": "Не удалось удалить бэкенд: {{message}}",
         "onlyActiveBackend": "Переключитесь на этот бэкенд, чтобы изменить его файл конфигурации."
       },
@@ -2796,7 +2773,6 @@
         "saveSuccess": "Сохранено: {{field}}",
         "saveError": "Не удалось сохранить {{field}}: {{error}}",
         "loadError": "Не удалось загрузить флаги Rclone",
-        "resetAllSuccess": "Все флаги Rclone сброшены до значений по умолчанию",
         "resetAllError": "Не удалось сбросить флаги Rclone"
       },
       "reset": {
@@ -3754,34 +3730,16 @@
         "other": "Не удалось прочитать {{count}} выбранного элемента, они не будут загружены."
       },
       "trashEmptied": "Очистка завершена",
-      "rmdirsStarted": "Удаление пустых папок в «{{name}}»...",
       "deleteStarted": {
         "one": "Удаление {{count}} элемента...",
         "few": "Удаление {{count}} элементов...",
         "many": "Удаление {{count}} элементов...",
         "other": "Удаление {{count}} элемента..."
       },
-      "copyStarted": {
-        "one": "Копирование {{count}} элемента...",
-        "few": "Копирование {{count}} элементов...",
-        "many": "Копирование {{count}} элементов...",
-        "other": "Копирование {{count}} элемента..."
-      },
-      "moveStarted": {
-        "one": "Перемещение {{count}} элемента...",
-        "few": "Перемещение {{count}} элементов...",
-        "many": "Перемещение {{count}} элементов...",
-        "other": "Перемещение {{count}} элемента..."
-      },
-      "renameStarted": "Переименование запущено",
       "undoComplete": "Действие отменено",
       "redoComplete": "Действие повторено",
-      "copyUrlStarted": "Загрузка по URL...",
-      "getPublicLinkStarted": "Создание публичной ссылки...",
-      "archiveCreateStarted": "Создание архива...",
       "sendToAdded": "«{{remote}}{{path}}» добавлено в меню файлового менеджера",
-      "sendToRemoved": "«{{remote}}{{path}}» удалено из меню файлового менеджера",
-      "indexStarted": "Запись списков каталогов..."
+      "sendToRemoved": "«{{remote}}{{path}}» удалено из меню файлового менеджера"
     },
     "androidShare": {
       "uploadHere": {
@@ -4421,36 +4379,18 @@
     },
     "remote": {
       "created": "Подключение {{name}} успешно создано",
-      "updated": "Подключение {{name}} успешно обновлено",
-      "deleted": "Подключение {{name}} успешно удалено"
-    },
-    "backend": {
-      "switched": "Выполнено переключение на бэкенд {{name}}"
+      "updated": "Подключение {{name}} успешно обновлено"
     },
     "rclone": {
       "updated": "Rclone успешно обновлён (канал: {{channel}})",
       "mountPluginInstalled": "Компонент подключения дисков успешно установлен",
       "remoteRestartRequired": "Rclone обновлён на удалённом сервере. Перезапустите удалённую службу rclone вручную, чтобы применить новую версию."
     },
-    "job": {
-      "stopped": "Задание успешно остановлено",
-      "deleted": "Задание успешно удалено",
-      "retried": "Задание {{id}} запущено повторно"
-    },
     "security": {
-      "passwordRemoved": "Пароль успешно удалён",
-      "passwordStored": "Пароль успешно сохранён",
-      "unencrypted": "Шифрование конфигурации успешно отключено",
-      "encrypted": "Конфигурация успешно зашифрована",
       "passwordChanged": "Пароль конфигурации успешно изменён"
     },
     "vault": {
-      "unlocked": "Хранилище успешно разблокировано",
-      "locked": "Хранилище успешно заблокировано",
-      "enabled": "Шифрование хранилища успешно включено",
-      "disabled": "Шифрование хранилища отключено",
-      "passwordChanged": "Мастер-пароль хранилища успешно изменен",
-      "timeoutUpdated": "Таймаут автоблокировки обновлен"
+      "passwordChanged": "Мастер-пароль хранилища успешно изменен"
     }
   },
   "overviews": {
@@ -4817,8 +4757,7 @@
     "refreshUi": "Обновить интерфейс",
     "clearCache": "Очистить кэш",
     "openDevTools": "Открыть инструменты разработчика",
-    "openDevToolsError": "Не удалось открыть инструменты разработчика",
-    "cleared": "Данные очищены"
+    "openDevToolsError": "Не удалось открыть инструменты разработчика"
   },
   "flow": {
     "title": "Потоки",
@@ -5399,8 +5338,7 @@
         }
       },
       "editor": {
-        "configureNode": "Настройка узла: {{type}}",
-        "nodeSaved": "Настройки узла рабочего процесса обновлены"
+        "configureNode": "Настройка узла: {{type}}"
       },
       "emptyState": {
         "title": "Добро пожаловать в конструктор рабочих процессов",
@@ -5426,9 +5364,6 @@
     "descPlaceholder": "Краткое описание этих настроек...",
     "configuredSections": "Настроенные разделы",
     "nothingConfigured": "Пока ничего не задано. Откройте раздел на боковой панели и измените параметр.",
-    "applySuccess": "Шаблон \"{{name}}\" успешно применен.",
-    "savedSuccess": "Шаблон \"{{name}}\" успешно сохранен.",
-    "deletedSuccess": "Шаблон успешно удален.",
     "applyModalTitle": "Применить шаблон",
     "applyStrategy": "Стратегия применения",
     "strategyOverwrite": "Перезаписать все значения",
@@ -5470,7 +5405,6 @@
       "nextcloud": "Настройки WebDAV с увеличенным размером фрагмента загрузки для Nextcloud и ownCloud."
     }
   },
-  "navigation": {},
   "provision": {
     "stages": {
       "downloading": "Загрузка...",

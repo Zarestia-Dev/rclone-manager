@@ -39,7 +39,7 @@ describe('BackendSecurityComponent', () => {
     await component.submitEncrypt();
 
     expect(passwords['encryptConfig']).toHaveBeenCalledWith('secret');
-    expect(passwords['storePassword']).toHaveBeenCalledWith('secret', { showSuccess: false });
+    expect(passwords['storePassword']).toHaveBeenCalledWith('secret');
     expect(component.isConfigEncrypted()).toBe(true);
     expect(component.encryptForm.value.newPassword).toBeFalsy();
     expect(component.encryptionLoading()).toBe(false);

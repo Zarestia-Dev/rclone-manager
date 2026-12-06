@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
 import { MatDialog, MatDialogConfig, MatDialogRef } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
@@ -20,13 +20,22 @@ export class NotificationService {
   private dialog = inject(MatDialog);
   private backendTranslation = inject(BackendTranslationService);
 
-  /** Default action label per severity. */
-  private static readonly DEFAULT_ACTION_KEY = {
-    success: 'common.ok',
-    info: 'common.ok',
+  /** Default action label per severity. Success and info close by themselves and have none. */
+  private static readonly DEFAULT_ACTION_KEY: Partial<Record<NotificationSeverity, string>> = {
     warning: 'common.close',
     error: 'common.close',
-  } as const;
+  };
+
+  /** How long a warning or an error is kept from being replaced by a success or info message. */
+  private static readonly READ_TIME_MS = 5000;
+
+  /** The open snackbar: the same message is not shown again, and a problem is read before it goes. */
+  private current?: {
+    message: string;
+    severity: NotificationSeverity;
+    openedAt: number;
+    ref: MatSnackBarRef<unknown>;
+  };
 
   /** Default duration per severity (undefined = no auto-dismiss). */
   private static readonly DEFAULT_DURATION_MS: Record<NotificationSeverity, number | undefined> = {
@@ -59,12 +68,29 @@ export class NotificationService {
     duration: number | undefined
   ): void {
     const resolvedMessage = this.backendTranslation.translateBackendMessage(message);
-    const resolvedAction =
-      action ?? this.translate.instant(NotificationService.DEFAULT_ACTION_KEY[severity]);
+    if (this.current && this.isRedundant(this.current, severity, resolvedMessage)) return;
+    const actionKey = NotificationService.DEFAULT_ACTION_KEY[severity];
+    const resolvedAction = action ?? (actionKey ? this.translate.instant(actionKey) : undefined);
     const resolvedDuration = duration ?? NotificationService.DEFAULT_DURATION_MS[severity];
-    this.snackBar.open(resolvedMessage, resolvedAction, {
+    const ref = this.snackBar.open(resolvedMessage, resolvedAction, {
       duration: resolvedDuration,
     });
+    this.current = { message: resolvedMessage, severity, openedAt: Date.now(), ref };
+    ref.afterDismissed().subscribe(() => {
+      if (this.current?.ref === ref) this.current = undefined;
+    });
+  }
+
+  /** A message that repeats the open one, or a good-news one that would wipe a fresh problem. */
+  private isRedundant(
+    open: NonNullable<NotificationService['current']>,
+    severity: NotificationSeverity,
+    message: string
+  ): boolean {
+    if (open.message === message) return true;
+    const isProblem = open.severity === 'error' || open.severity === 'warning';
+    const isGoodNews = severity === 'success' || severity === 'info';
+    return isProblem && isGoodNews && Date.now() - open.openedAt < NotificationService.READ_TIME_MS;
   }
 
   async confirmModal(

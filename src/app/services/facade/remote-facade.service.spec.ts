@@ -798,9 +798,7 @@ describe('RemoteFacadeService', () => {
         options,
         'filemanager'
       );
-      expect(TestBed.inject(NotificationService).showInfo).toHaveBeenCalledWith(
-        'nautilus.notifications.indexStarted'
-      );
+      expect(TestBed.inject(NotificationService).showInfo).not.toHaveBeenCalled();
     });
 
     it('does nothing when the dialog is dismissed', async () => {

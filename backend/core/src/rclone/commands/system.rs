@@ -2,7 +2,7 @@ use crate::context::AppHandle;
 use log::{debug, info};
 use serde_json::json;
 
-use crate::rclone::backend::BackendManager;
+use crate::rclone::backend::{BackendManager, RcloneTransport};
 use crate::rclone::endpoints::config;
 use crate::rclone::endpoints::core;
 use crate::rclone::endpoints::fscache;
@@ -135,13 +135,21 @@ fn oauth_callback_url(auth_url: &str, address: &str) -> Result<String, String> {
 /// keeps nothing but an empty bucket). That works for a local and a remote rclone alike.
 pub async fn submit_oauth_callback(app: AppHandle, address: String) -> Result<(), String> {
     let transport = app.state::<RcloneState>().transport.clone();
+    submit_oauth_callback_to(transport.as_ref(), &address).await
+}
+
+/// [`submit_oauth_callback`] for the rclone behind `transport`, which may not be the active one.
+pub(crate) async fn submit_oauth_callback_to(
+    transport: &dyn RcloneTransport,
+    address: &str,
+) -> Result<(), String> {
     let status = transport
         .rpc(config::OAUTHSTATUS, None)
         .await
         .map_err(|e| crate::localized_error!("backendErrors.request.failed", "error" => e))?;
     let not_waiting = || crate::localized_error!("backendErrors.remote.oauthNotWaiting");
     let auth_url = status["authUrl"].as_str().ok_or_else(not_waiting)?;
-    let url = oauth_callback_url(auth_url, &address)?;
+    let url = oauth_callback_url(auth_url, address)?;
     // The error of a failed fetch names the address, which holds the sign-in code: not passed on.
     let body = json!({ "fs": ":memory:", "remote": "oauth-callback", "url": url });
     transport

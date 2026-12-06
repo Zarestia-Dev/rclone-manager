@@ -1,4 +1,4 @@
-import * as pathUtils from 'src/app/shared/utils/path.utils';
+import { nameOf } from 'src/app/shared/utils/path.utils';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -77,14 +77,6 @@ function parentOf(fs: string): string {
   if (slash === 0) return '/';
   const colon = fs.indexOf(':');
   return colon >= 0 ? fs.slice(0, colon + 1) : '';
-}
-
-/** A path's last name: `Archive` for `drive:Archive`, and the root itself for `drive:` or `/`. */
-function nameOf(fs: string): string {
-  const name = pathUtils.getFilename(fs) || fs;
-  if (fs.includes('/')) return name;
-  const colon = name.indexOf(':');
-  return colon >= 0 && colon < name.length - 1 ? name.slice(colon + 1) : name;
 }
 
 /**

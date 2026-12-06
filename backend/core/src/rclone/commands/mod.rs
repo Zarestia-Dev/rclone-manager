@@ -8,6 +8,7 @@ pub mod job;
 pub mod job_chain;
 pub mod job_parser;
 pub mod mount;
+mod oauth_redirect;
 pub mod own_job;
 pub mod rc_console;
 pub mod remote;
