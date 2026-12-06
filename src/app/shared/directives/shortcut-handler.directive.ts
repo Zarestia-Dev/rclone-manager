@@ -13,6 +13,8 @@ import { OnboardingStateService } from 'src/app/services/ui/state/onboarding-sta
 import { NotificationService } from 'src/app/services/ui/notification.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
 import { FlowOverlayService } from 'src/app/services/ui/flow-overlay.service';
+import { AppNavigationService } from 'src/app/services/ui/app-navigation.service';
+import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 import {
   findKeyboardShortcutTarget,
   isInputFocused,
@@ -36,6 +38,8 @@ export class ShortcutHandlerDirective {
   private readonly nautilusService = inject(NautilusService);
   private readonly backupRestoreUiService = inject(BackupRestoreUiService);
   private readonly flowOverlayService = inject(FlowOverlayService);
+  private readonly navigation = inject(AppNavigationService);
+  private readonly uiStateService = inject(UiStateService);
 
   private readonly actionMap: Record<string, () => void | Promise<void>> = {
     'app.quit': () => this.quitApplication(),
@@ -50,6 +54,7 @@ export class ShortcutHandlerDirective {
     'app.openPreferences': () => this.openPreferences(),
     'app.openFlags': () => this.openRcloneFlags(),
     'app.openRcConsole': () => this.openRcConsole(),
+    'app.openTemplateManager': () => this.openTemplateManager(),
     'app.openVault': () => this.openVault(),
     'app.openAlerts': () => this.openAlerts(),
     'app.toggleFlowOverlay': () => this.toggleFlowOverlay(),
@@ -210,6 +215,10 @@ export class ShortcutHandlerDirective {
     this.modalService.openRcConsole();
   }
 
+  private openTemplateManager(): void {
+    this.modalService.openTemplateManager({ mode: 'manage' });
+  }
+
   private openVault(): void {
     this.modalService.openVault();
   }
@@ -219,6 +228,9 @@ export class ShortcutHandlerDirective {
   }
 
   private toggleFlowOverlay(): void {
-    this.flowOverlayService.toggleOverlay();
+    if (this.flowOverlayService.isOpen()) this.flowOverlayService.closeOverlay();
+    // A window that is Flow itself has no overlay to open or close.
+    else if (this.uiStateService.activeWorkspace() !== 'flow')
+      void this.navigation.openWorkspace('flow');
   }
 }

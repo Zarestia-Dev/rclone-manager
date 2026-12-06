@@ -99,9 +99,10 @@ export class UiStateService {
   // Tray feature availability centrally synchronized with platform and settings
   public readonly isTrayAvailable = this.appSettingsService.isTrayAvailable;
 
-  // Selected remote state
-  private readonly _selectedRemote = signal<Remote | null>(null);
-  public readonly selectedRemote = this._selectedRemote.asReadonly();
+  // Selected remote: its name only, so a remote that went away is not shown from a stale copy.
+  // `RemoteFacadeService.selectedRemote` is the remote itself, when it still exists.
+  private readonly _selectedRemoteName = signal<string | null>(null);
+  public readonly selectedRemoteName = this._selectedRemoteName.asReadonly();
 
   // Main view state ('main_menu' | 'nautilus' | 'flow')
   private readonly _defaultView = signal<MainView>('main_menu');
@@ -298,8 +299,8 @@ export class UiStateService {
   }
 
   // === Remote Selection ===
-  setSelectedRemote(remote: Remote | null): void {
-    this._selectedRemote.set(remote);
+  setSelectedRemote(remote: Pick<Remote, 'name'> | null): void {
+    this._selectedRemoteName.set(remote?.name ?? null);
   }
 
   requestProfile(request: ProfileRequest): void {
@@ -311,7 +312,7 @@ export class UiStateService {
   }
 
   resetSelectedRemote(): void {
-    this._selectedRemote.set(null);
+    this._selectedRemoteName.set(null);
   }
 
   // === Viewport Management ===

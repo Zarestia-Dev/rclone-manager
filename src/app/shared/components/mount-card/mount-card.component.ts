@@ -1,7 +1,6 @@
 import { Component, computed, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
-import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MountedRemote, OPERATION_TONE } from '@app/types';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
@@ -14,7 +13,6 @@ import { PillDirective } from '../../directives/pill.directive';
   imports: [
     MatCardModule,
     MatIconModule,
-    MatButtonModule,
     TranslatePipe,
     CopyToClipboardDirective,
     StarterPillComponent,

@@ -1,19 +1,12 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  model,
-  output,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatIconModule } from '@angular/material/icon';
 
-import { Automation, availableOverviewOrigins, matchesOriginFilter, PANEL_TONE } from '@app/types';
+import { availableOverviewOrigins, matchesOriginFilter, PANEL_TONE } from '@app/types';
 import { AutomationCardComponent } from '../../detail-shared/automation-card/automation-card.component';
 import { AutomationService } from '../../../services/operations/automation.service';
+import { NavigationDispatcherService } from '../../../services/ui/navigation-dispatcher.service';
 import { OriginFilterService } from '../../../services/ui/state/origin-filter.service';
 import { OriginFilterBarComponent } from '../origin-filter-bar/origin-filter-bar.component';
 
@@ -40,9 +33,8 @@ export class AutomationsOverviewPanelComponent {
 
   readonly showFilterChips = input<boolean>(false);
 
-  readonly automationClick = output<Automation>();
-
   private readonly automationService = inject(AutomationService);
+  protected readonly navigationDispatcher = inject(NavigationDispatcherService);
 
   protected readonly originFilters = inject(OriginFilterService);
 
@@ -85,8 +77,4 @@ export class AutomationsOverviewPanelComponent {
 
   /** Items the origin chip hides. */
   readonly hiddenCount = computed(() => this.totalCount() - this.allAutomations().length);
-
-  onAutomationCardClick(automation: Automation): void {
-    this.automationClick.emit(automation);
-  }
 }

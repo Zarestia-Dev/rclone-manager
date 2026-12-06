@@ -55,7 +55,7 @@ export class QuickRunWorkspaceComponent {
 
   readonly quickRuns = this.quickRunService.quickRuns;
   readonly selected = this.quickRunService.selected;
-  readonly selectedRemote = this.uiStateService.selectedRemote;
+  readonly selectedRemote = this.remoteFacade.selectedRemote;
   readonly isTrayAvailable = this.uiStateService.isTrayAvailable;
 
   isShowOnTray(qr: QuickRun): boolean {

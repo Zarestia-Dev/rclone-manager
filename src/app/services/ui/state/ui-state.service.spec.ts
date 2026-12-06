@@ -57,6 +57,13 @@ describe('UiStateService layout editing', () => {
     expect(onReset).toHaveBeenCalledOnce();
   });
 
+  it('keeps only the name of the selected remote, so nothing can show a copy that went stale', () => {
+    service.setSelectedRemote({ name: 'drive' });
+    expect(service.selectedRemoteName()).toBe('drive');
+    service.resetSelectedRemote();
+    expect(service.selectedRemoteName()).toBeNull();
+  });
+
   it('replaces the reset callback when editing a different overview', () => {
     const first = vi.fn();
     const second = vi.fn();

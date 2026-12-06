@@ -8,6 +8,10 @@ import {
   DestroyRef,
   linkedSignal,
   ChangeDetectionStrategy,
+  ElementRef,
+  effect,
+  untracked,
+  viewChild,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { MatDrawerMode, MatSidenavModule } from '@angular/material/sidenav';
@@ -100,6 +104,8 @@ export class HomeComponent {
   );
 
   readonly selectedRemote = this.remoteFacadeService.selectedRemote;
+  private readonly selectedRemoteName = computed(() => this.selectedRemote()?.name);
+  private readonly mainContent = viewChild<ElementRef<HTMLElement>>('mainContent');
 
   readonly selectedRemoteSettings = computed(() => {
     const remote = this.selectedRemote();
@@ -129,6 +135,16 @@ export class HomeComponent {
   readonly isLoading = this.remoteFacadeService.loading;
 
   constructor() {
+    // The overview and a remote share one scroll area: a remote opened from a panel far down the
+    // overview must not open scrolled by as much.
+    effect(() => {
+      this.selectedRemoteName();
+      untracked(() => {
+        const area = this.mainContent()?.nativeElement;
+        if (area) area.scrollTop = 0;
+      });
+    });
+
     afterNextRender(() => {
       syncResponsiveSidebar(768, this.sidebarMode, undefined, this.destroyRef);
     });

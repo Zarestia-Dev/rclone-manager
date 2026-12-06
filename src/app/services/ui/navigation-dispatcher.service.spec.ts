@@ -113,13 +113,19 @@ describe('NavigationDispatcherService', () => {
   });
 
   describe('navigateToWorkflow', () => {
-    it.each([
-      { id: 'wf-1', name: undefined },
-      { id: undefined, name: 'Nightly Sync' },
-    ])('loads a workflow by ID or name: $id / $name', ({ id, name }) => {
-      service.navigateToWorkflow(id, name);
+    it('loads a workflow by its ID', () => {
+      service.navigateToWorkflow('wf-1');
       expect(mockNavigation.openWorkspace).toHaveBeenCalledWith('flow');
       expect(mockUiStateService.setFlowSubMode).toHaveBeenCalledWith('builder');
+      expect(mockWorkflowStorageService.openWorkflow).toHaveBeenCalledWith(mockWorkflow);
+    });
+
+    it('does not take another workflow for one that has the same name', () => {
+      mockWorkflowStorageService.workflows.mockReturnValue([
+        { ...mockWorkflow, id: 'wf-2' },
+        mockWorkflow,
+      ]);
+      service.navigateToWorkflow('wf-1');
       expect(mockWorkflowStorageService.openWorkflow).toHaveBeenCalledWith(mockWorkflow);
     });
 
@@ -285,6 +291,16 @@ describe('NavigationDispatcherService', () => {
       expect(mockUiStateService.setTab).not.toHaveBeenCalled();
     });
 
+    it('opens the workflow, not the Quick Run, of work a workflow node started through one', () => {
+      const throughQuickRun: Starter = {
+        ...quickRun,
+        workflow: { workflowId: 'wf-1', workflowName: 'Nightly Sync', nodeId: 'n1', ancestors: [] },
+      };
+      service.navigateToServe(serve(throughQuickRun));
+      expect(mockWorkflowStorageService.openWorkflow).toHaveBeenCalledWith(mockWorkflow);
+      expect(mockQuickRunService.select).not.toHaveBeenCalled();
+    });
+
     it('stays on the remote for a serve started by one of its profiles', () => {
       service.navigateToServe(serve({ kind: 'profile', name: 'work' }));
       expect(mockUiStateService.setTab).toHaveBeenCalledWith('serve');
@@ -325,6 +341,28 @@ describe('NavigationDispatcherService', () => {
         profile: 'default',
       });
     });
+
+    it.each(['mount', 'serve'] as const)(
+      'should open the %s tab for its automation, not operations',
+      (type): void => {
+        const automation = {
+          id: 'auto-2',
+          automationType: type,
+          remoteName: 'test-remote',
+          profileName: 'default',
+          args: { source: 'dashboard', srcPaths: [], dstPaths: [] },
+        } as unknown as Automation;
+
+        service.navigateToAutomation(automation);
+
+        expect(mockUiStateService.setTab).toHaveBeenCalledWith(type);
+        expect(mockUiStateService.requestProfile).toHaveBeenCalledWith({
+          remoteName: 'test-remote',
+          operationType: type,
+          profile: 'default',
+        });
+      }
+    );
 
     it('should navigate to flow and load workflow when automation source is flow', (): void => {
       const automation = {

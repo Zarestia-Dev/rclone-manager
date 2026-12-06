@@ -50,7 +50,7 @@
         <mat-card
           class="sidebar-card"
           (click)="selectRemote(remote)"
-          [class.selected]="selectedRemote()?.name === remote.name"
+          [class.selected]="selectedRemoteName() === remote.name"
           [class.is-hidden-on-dashboard]="isHidden"
         >
           <mat-card-content class="card-content">

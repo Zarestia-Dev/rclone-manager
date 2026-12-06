@@ -133,11 +133,24 @@ export class AutomationCardComponent {
     return type ? `dashboard.appDetail.${type}` : null;
   });
 
-  /** A mount or a serve keeps running once started: it is no job to run again or to stop. */
-  protected readonly isResource = computed(() => {
+  /** A mount or a serve keeps running once started: it is no job to stop, nor to run again. */
+  private readonly isResource = computed(() => {
     const type = this.automation().automationType;
     return type === 'mount' || type === 'serve';
   });
+
+  /** Only a job has a run to stop; a mount or a serve is ended where it is shown. */
+  protected readonly canStop = computed(
+    () => this.automation().status === 'running' && !this.isResource()
+  );
+
+  /** A mount or a serve that is up has nothing to start; one that was ended can be started again. */
+  protected readonly canRun = computed(
+    () =>
+      this.automation().status === 'enabled' &&
+      !this.startsIn() &&
+      !(this.isResource() && this.isUp())
+  );
 
   /** A schedule or a watcher is what pausing the automation stops. */
   protected readonly canPause = computed(() => {
@@ -256,6 +269,11 @@ export class AutomationCardComponent {
       return { kind: 'serve', address: serve?.addr ?? null };
     }
     return null;
+  });
+
+  private readonly isUp = computed(() => {
+    const state = this.live();
+    return state?.kind === 'mount' ? !!state.mountPoint : !!state?.address;
   });
 
   protected readonly paths = computed(() => {

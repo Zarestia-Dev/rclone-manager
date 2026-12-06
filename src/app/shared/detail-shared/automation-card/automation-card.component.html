@@ -2,6 +2,30 @@
 @let status = statusPill();
 @let type = typeMeta();
 
+<!-- Whether the mount or serve the automation starts is up. -->
+<ng-template #livePill>
+  @if (live(); as state) {
+    @if (state.kind === 'mount') {
+      <span
+        appPill
+        size="xs"
+        [tone]="state.mountPoint ? 'primary' : 'dim'"
+        [attr.title]="state.mountPoint"
+      >
+        {{ (state.mountPoint ? 'mount.mounted' : 'mount.notMounted') | translate }}
+      </span>
+    } @else {
+      <span appPill size="xs" class="selectable" [tone]="state.address ? 'primary' : 'dim'">
+        {{
+          state.address
+            ? ('automation.card.servingAt' | translate: { address: state.address })
+            : ('automation.card.notServing' | translate)
+        }}
+      </span>
+    }
+  }
+</ng-template>
+
 @if (variant() === 'compact') {
   <mat-card class="automation-card compact" [class.disabled]="auto.status === 'disabled'">
     <!-- The card's main action; its buttons sit beside it (see _card-primary-action.scss). -->
@@ -44,6 +68,7 @@
           'automation.monitoring.changedOnlyShort' | translate
         }}</span>
       }
+      <ng-container [ngTemplateOutlet]="livePill" />
     </div>
 
     @if (auto.status === 'failed' && lastErrorText(); as error) {
@@ -56,7 +81,7 @@
     <footer class="card-foot">
       <span class="fact truncate">{{ fact() }}</span>
       <div class="actions">
-        @if (auto.status === 'running') {
+        @if (canStop()) {
           <button
             type="button"
             class="action-button"
@@ -74,7 +99,7 @@
           >
             <mat-icon svgIcon="refresh"></mat-icon>
           </button>
-        } @else if (!isResource() && !startsIn() && auto.status === 'enabled') {
+        } @else if (canRun()) {
           <button
             type="button"
             class="action-button"
@@ -105,7 +130,7 @@
 } @else {
   <ng-template #headerActions>
     <div class="actions">
-      @if (auto.status === 'running') {
+      @if (canStop()) {
         <button
           type="button"
           class="action-button"
@@ -114,7 +139,7 @@
         >
           <mat-icon svgIcon="stop"></mat-icon>
         </button>
-      } @else if (!isResource() && !startsIn() && auto.status === 'enabled') {
+      } @else if (canRun()) {
         <button
           type="button"
           class="action-button"
@@ -169,26 +194,7 @@
           }
         </div>
         <div class="head-end">
-          @if (live(); as state) {
-            @if (state.kind === 'mount') {
-              <span
-                appPill
-                size="xs"
-                [tone]="state.mountPoint ? 'primary' : 'dim'"
-                [attr.title]="state.mountPoint"
-              >
-                {{ (state.mountPoint ? 'mount.mounted' : 'mount.notMounted') | translate }}
-              </span>
-            } @else {
-              <span appPill size="xs" class="selectable" [tone]="state.address ? 'primary' : 'dim'">
-                {{
-                  state.address
-                    ? ('automation.card.servingAt' | translate: { address: state.address })
-                    : ('automation.card.notServing' | translate)
-                }}
-              </span>
-            }
-          }
+          <ng-container [ngTemplateOutlet]="livePill" />
           @if (status) {
             <!-- A workflow has no job of its own to name. -->
             <span

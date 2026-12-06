@@ -136,8 +136,6 @@ export interface PanelConfig {
   resettable?: boolean;
 }
 
-export const SCROLL_DELAY_MS = 60;
-
 export const ALL_PANELS: readonly PanelConfig[] = Object.freeze([
   {
     id: 'remotes',
@@ -422,6 +420,11 @@ export function operationsOfTab(tab: AppTab): readonly PrimaryActionType[] {
     default:
       return ALL_PRIMARY_ACTIONS;
   }
+}
+
+/** The tab of a remote's page an operation is on: a mount and a serve have one each. */
+export function tabOfOperation(operation: PrimaryActionType): AppTab {
+  return operation === 'mount' || operation === 'serve' ? operation : 'operations';
 }
 
 /** Whether a remote is running something this tab is about. */

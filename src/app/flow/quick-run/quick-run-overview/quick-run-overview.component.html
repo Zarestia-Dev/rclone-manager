@@ -169,7 +169,6 @@
           [expanded]="open"
           (expandedChange)="setOpen($event)"
           [showFilterChips]="true"
-          (serveClick)="handleServeClick($event)"
           (stopServe)="handleStopServe($event)"
         ></app-serves-overview-panel>
       </ng-template>
@@ -178,7 +177,6 @@
           [expanded]="open"
           (expandedChange)="setOpen($event)"
           [showFilterChips]="true"
-          (automationClick)="handleAutomationClick($event)"
         ></app-automations-overview-panel>
       </ng-template>
     </app-overview-panels>

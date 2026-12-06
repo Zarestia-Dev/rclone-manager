@@ -2,14 +2,14 @@ import { inject, Injectable } from '@angular/core';
 import {
   Automation,
   HasStarter,
-  Remote,
   ServeListItem,
   AppTab,
   MainView,
   PrimaryActionType,
-  QuickRun,
   profileOf,
   quickRunIdOf,
+  tabOfOperation,
+  workflowIdOf,
 } from '@app/types';
 import { UiStateService } from './state/ui-state.service';
 import { AppNavigationService } from './app-navigation.service';
@@ -34,13 +34,12 @@ export class NavigationDispatcherService {
   private readonly workflowStorage = inject(WorkflowStorageService);
 
   /**
-   * Navigates directly to a workflow on the Flow canvas.
+   * Navigates directly to a workflow on the Flow canvas. Names are not unique, so only the id
+   * finds it.
    */
-  navigateToWorkflow(workflowId?: string, workflowName?: string): void {
+  navigateToWorkflow(workflowId: string): void {
     this.uiStateService.setFlowSubMode('builder');
-    const wf = this.workflowStorage
-      .workflows()
-      .find(w => (workflowId && w.id === workflowId) || (workflowName && w.name === workflowName));
+    const wf = this.workflowStorage.workflows().find(w => w.id === workflowId);
     if (wf) void this.workflowStorage.openWorkflow(wf);
     this.show('flow');
   }
@@ -58,40 +57,45 @@ export class NavigationDispatcherService {
    */
   navigateToAutomation(automation: Automation): void {
     if (automation.args?.source === 'workflow') {
-      this.navigateToWorkflow(automation.id, automation.profileName);
+      this.navigateToWorkflow(automation.id);
       return;
     }
 
     if (automation.args?.source === 'quickrun') {
-      const qr = this.findQuickRun(automation.id);
-      if (qr) this.navigateToQuickRun(qr.id);
+      if (this.quickRunService.quickRuns().some(qr => qr.id === automation.id)) {
+        this.navigateToQuickRun(automation.id);
+      }
       return;
     }
 
     if (automation.remoteName) {
+      const type = automation.automationType;
       this.navigateToRemote(
         automation.remoteName,
-        'operations',
-        automation.automationType && automation.profileName
-          ? { operationType: automation.automationType, name: automation.profileName }
+        type ? tabOfOperation(type) : 'operations',
+        type && automation.profileName
+          ? { operationType: type, name: automation.profileName }
           : undefined
       );
     }
   }
 
   /**
-   * Where a running serve or mount is shown: the tab of its remote, or its owner. A Quick Run or a workflow owns what it starts, and
-   * the remote's tab lists only what its own profiles started, so that is where it is found.
+   * Where a running serve or mount is shown: the tab of its remote, or its owner. A Quick Run or
+   * a workflow owns what it starts, and the remote's tab lists only what its own profiles
+   * started, so that is where it is found. A workflow owns what its Quick Run nodes start, as
+   * the origin filter says.
    */
   navigateToOwner(item: HasStarter, remoteName: string | null, tab: AppTab): void {
-    const quickRunId = quickRunIdOf(item);
-    if (quickRunId) {
-      this.navigateToQuickRun(quickRunId);
+    const workflowId = workflowIdOf(item);
+    if (workflowId) {
+      this.navigateToWorkflow(workflowId);
       return;
     }
 
-    if (item.starter?.kind === 'workflow') {
-      this.navigateToWorkflow(item.starter.workflowId, item.starter.workflowName);
+    const quickRunId = quickRunIdOf(item);
+    if (quickRunId) {
+      this.navigateToQuickRun(quickRunId);
       return;
     }
 
@@ -112,12 +116,11 @@ export class NavigationDispatcherService {
    * remote's page also opens that profile instead of the one it showed last.
    */
   navigateToRemote(
-    remoteOrName: Remote | string,
+    remoteName: string,
     tab: AppTab = 'general',
     profile?: { operationType: PrimaryActionType; name: string }
   ): void {
-    const remote =
-      typeof remoteOrName === 'string' ? this.remoteFacade.getRemote(remoteOrName) : remoteOrName;
+    const remote = this.remoteFacade.getRemote(remoteName);
 
     if (remote) {
       this.uiStateService.setTab(tab);
@@ -147,10 +150,5 @@ export class NavigationDispatcherService {
     this.navigation
       .openWorkspace(view)
       .catch(error => console.error(`[Navigation] Could not open ${view}:`, error));
-  }
-
-  private findQuickRun(idOrName?: string): QuickRun | undefined {
-    if (!idOrName) return undefined;
-    return this.quickRunService.quickRuns().find(q => q.id === idOrName || q.name === idOrName);
   }
 }

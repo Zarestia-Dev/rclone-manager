@@ -14,6 +14,8 @@
 
       <span
         class="mount-point truncate"
+        role="button"
+        tabindex="0"
         [attr.title]="'shared.mountCard.copyPath' | translate"
         [appCopyToClipboard]="mount().mount_point"
         >{{ mount().mount_point }}</span
@@ -47,6 +49,7 @@
 
     <div class="mount-actions">
       <button
+        type="button"
         class="action-button"
         (click)="openMount.emit(mount()); $event.stopPropagation()"
         [attr.title]="'shared.mountCard.open' | translate"
@@ -54,6 +57,7 @@
         <mat-icon svgIcon="folder-open"></mat-icon>
       </button>
       <button
+        type="button"
         class="action-button"
         data-tone="warn"
         (click)="unmount.emit(mount()); $event.stopPropagation()"

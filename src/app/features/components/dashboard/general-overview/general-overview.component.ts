@@ -6,11 +6,9 @@ import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
 
 import {
   Remote,
-  Automation,
   ServeListItem,
   StartJobEvent,
   StopJobEvent,
-  SCROLL_DELAY_MS,
   OpenInFilesEvent,
   profileOf,
   GENERAL_OVERVIEW_LAYOUT,
@@ -32,7 +30,6 @@ import { AppSettingsService } from 'src/app/services/settings/app-settings.servi
 import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
-import { NavigationDispatcherService } from 'src/app/services/ui/navigation-dispatcher.service';
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 
 @Component({
@@ -62,7 +59,6 @@ export class GeneralOverviewComponent {
   private readonly snackBar = inject(MatSnackBar);
   private readonly appSettingsService = inject(AppSettingsService);
   private readonly translate = inject(TranslateService);
-  private readonly navigationDispatcher = inject(NavigationDispatcherService);
   private readonly uiStateService = inject(UiStateService);
 
   readonly backendService = inject(BackendService);
@@ -112,26 +108,6 @@ export class GeneralOverviewComponent {
         serveId: serve.id,
         profileName: profileOf(serve) || '',
       });
-  }
-
-  handleServeCardClick(serve: ServeListItem): void {
-    this.navigationDispatcher.navigateToServe(serve);
-    setTimeout(() => this.scrollToTop(), SCROLL_DELAY_MS);
-  }
-
-  onAutomationClick(automation: Automation): void {
-    this.navigationDispatcher.navigateToAutomation(automation);
-  }
-
-  // --- Private helpers ---
-  private scrollToTop(): void {
-    const el = document.querySelector('.main-content') as HTMLElement | null;
-    const target = el ?? document.scrollingElement ?? document.documentElement;
-    try {
-      target.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch {
-      (target as HTMLElement).scrollTop = 0;
-    }
   }
 
   private showSnackbar(message: string, duration = 2000): void {

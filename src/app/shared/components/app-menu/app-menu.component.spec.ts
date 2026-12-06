@@ -23,6 +23,7 @@ describe('AppMenuComponent', () => {
     openPreferences: ReturnType<typeof vi.fn>;
     openRcloneFlags: ReturnType<typeof vi.fn>;
     openVault: ReturnType<typeof vi.fn>;
+    openTemplateManager: ReturnType<typeof vi.fn>;
     openKeyboardShortcuts: ReturnType<typeof vi.fn>;
     openExport: ReturnType<typeof vi.fn>;
     openAlerts: ReturnType<typeof vi.fn>;
@@ -35,6 +36,7 @@ describe('AppMenuComponent', () => {
       openPreferences: vi.fn(),
       openRcloneFlags: vi.fn(),
       openVault: vi.fn(),
+      openTemplateManager: vi.fn(),
       openKeyboardShortcuts: vi.fn(),
       openExport: vi.fn(),
       openAlerts: vi.fn(),
@@ -123,6 +125,11 @@ describe('AppMenuComponent', () => {
   it('should open vault modal when openVaultModal is called', () => {
     component.openVaultModal();
     expect(modalServiceSpy.openVault).toHaveBeenCalled();
+  });
+
+  it('should open the template manager in manage mode', () => {
+    component.openTemplateManagerModal();
+    expect(modalServiceSpy.openTemplateManager).toHaveBeenCalledWith({ mode: 'manage' });
   });
 
   it('should open power menu on long press and suppress subsequent click', () => {

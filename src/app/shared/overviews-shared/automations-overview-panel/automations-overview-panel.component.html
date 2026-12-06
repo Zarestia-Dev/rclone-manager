@@ -56,7 +56,7 @@
         <app-automation-card
           [automation]="automation"
           variant="compact"
-          (click)="onAutomationCardClick(automation)"
+          (click)="navigationDispatcher.navigateToAutomation(automation)"
         ></app-automation-card>
       }
     </div>
