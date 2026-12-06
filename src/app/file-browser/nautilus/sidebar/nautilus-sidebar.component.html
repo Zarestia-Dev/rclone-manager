@@ -6,6 +6,7 @@
         mat-icon-button
         (click)="onToggleSearch()"
         [class.active]="isSearchMode()"
+        [attr.aria-pressed]="isSearchMode()"
         [attr.title]="'nautilus.sidebar.toggleSearch' | translate"
         [attr.aria-label]="'nautilus.sidebar.toggleSearch' | translate"
       >
@@ -39,6 +40,7 @@
         class="sidebar-item"
         data-sidebar-starred="true"
         [class.selected]="starredMode()"
+        [attr.aria-current]="starredMode() || null"
         [class.drag-over]="isDragging() && hoveredSidebarItem() === 'starred'"
         (click)="starredSelected.emit()"
         (dragover)="$event.preventDefault()"
@@ -81,6 +83,7 @@
           class="sidebar-item"
           [attr.data-sidebar-bookmark-key]="getItemKey(item.bm)"
           [class.selected]="item.key === activeBookmarkKey()"
+          [attr.aria-current]="item.key === activeBookmarkKey() || null"
           [class.drag-over]="
             isDragging() && hoveredSidebarItem() === 'bookmark:' + getItemKey(item.bm)
           "
@@ -139,12 +142,12 @@
 
 <!-- Remote item template -->
 <ng-template #remoteItem let-remote="remote" let-icon="icon" let-label="label">
+  @let current = nautilusRemote()?.name === remote.name && !starredMode() && !anyBookmarkSelected();
   <button
     class="sidebar-item"
     [attr.data-sidebar-remote-name]="remote.name"
-    [class.selected]="
-      nautilusRemote()?.name === remote.name && !starredMode() && !anyBookmarkSelected()
-    "
+    [class.selected]="current"
+    [attr.aria-current]="current || null"
     [class.drag-over]="isDragging() && hoveredSidebarItem() === 'remote:' + remote.name"
     [attr.title]="driveTooltips().get(remote.name) ?? ''"
     (click)="onSelectRemote(remote)"
