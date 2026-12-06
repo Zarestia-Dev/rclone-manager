@@ -41,8 +41,6 @@
     "duplicate": "Duplicar",
     "acknowledge": "Confirmar",
     "actions": "Acciones",
-    "savedSuccessfully": "Guardado con éxito",
-    "deletedSuccessfully": "Eliminado con éxito",
     "notConfigured": "No configurado",
     "unknown": "Desconocido",
     "notAvailable": "N/D",
@@ -300,11 +298,8 @@
     }
   },
   "rcloneUpdate": {
-    "cancelled": "Descarga de actualización de Rclone cancelada.",
     "cancelFailed": "Error al cancelar la descarga de actualización de Rclone.",
-    "failed": "Error al actualizar: {{error}}",
-    "skipped": "Versión de Rclone {{version}} omitida",
-    "restored": "Versión de Rclone {{version}} restaurada"
+    "failed": "Error al actualizar: {{error}}"
   },
   "alerts": {
     "title": "Alertas y Notificaciones",
@@ -465,7 +460,6 @@
     "resetFailed": "Error al restablecer {{key}} a los valores predeterminados.",
     "loadFailed": "No se pudo cargar la configuración de la aplicación.",
     "remoteResetSuccess": "Configuración para {{remote}} restablecida correctamente",
-    "remoteSaved": "Remoto guardado correctamente",
     "remoteSaveFailed": "Error al guardar el remoto: {{error}}",
     "general": {
       "tray_enabled": {
@@ -1000,7 +994,6 @@
         "resolveToSrc": "Copiar al origen",
         "copyUrl": "Copiar URL",
         "download": "Descargar archivo",
-        "successSync": "Operación de sincronización de archivo iniciada correctamente",
         "failSync": "Error al sincronizar el archivo: {{error}}",
         "successCopyUrl": "URL de descarga copiada al portapapeles",
         "failCopyUrl": "Error al generar la URL de descarga",
@@ -1009,7 +1002,6 @@
         "resolveChoose": "Elegir qué versión conservar"
       },
       "messages": {
-        "resolveStarted": "Se inició la resolución del conflicto de archivos",
         "resolveFailed": "No se pudo resolver el conflicto de archivos: {{error}}"
       },
       "empty": {
@@ -1089,10 +1081,6 @@
           "one": "Revisar {{count}} conflicto…",
           "other": "Revisar {{count}} conflictos…"
         },
-        "started": {
-          "one": "Se inició la copia de {{count}} archivo",
-          "other": "Se inició la copia de {{count}} archivos"
-        },
         "partial": "Se iniciaron {{started}} copias, {{failed}} fallaron"
       },
       "compare": {
@@ -1139,7 +1127,6 @@
       "conflicts": {
         "empty": "No hay conflictos en esta ejecución.",
         "loadFailed": "No se pudieron cargar los conflictos.",
-        "resolved": "{{name}} resuelto",
         "keptPath1": "Versión de Path1 conservada",
         "keptPath2": "Versión de Path2 conservada"
       }
@@ -1290,8 +1277,6 @@
         "clearCache": "Borrar caché de metadatos",
         "refreshAll": "Actualizar todos los datos",
         "messages": {
-          "prioritized": "'{{name}}' priorizado",
-          "delayedSeconds": "Retrasado {{seconds}}s",
           "actionFailed": "Error de acción: {{error}}",
           "removed": "Eliminado '{{path}}'",
           "removeFailed": "El archivo no se puede eliminar",
@@ -1823,14 +1808,12 @@
     "restartFailed": "Error al reiniciar la aplicación: {{error}}",
     "availableNotification": "Actualización disponible: {{version}}. Abre Acerca de para instalarla.",
     "noUpdateAvailable": "No hay actualizaciones disponibles",
-    "skipVersion": "Se omitirá la actualización {{version}}",
     "confirmApply": {
       "title": "Aplicar actualización",
       "message": "Apply the update? The application may restart. Active transfers, mounts, serves, and workflows may be interrupted.",
       "confirm": "Aplicar",
       "cancel": "Cancelar"
-    },
-    "restored": "Actualización {{version}} restaurada"
+    }
   },
   "fileBrowser": {
     "resolveRemoteFailed": "No se pudo resolver el remoto para este elemento",
@@ -1934,6 +1917,7 @@
     "operations": {
       "title": "Operaciones",
       "completed": "Completado",
+      "finishedToast": "{{type}} · {{what}} · {{status}}",
       "failed": "Fallido",
       "cancelled": "Cancelado",
       "cancelJob": "Cancelar",
@@ -2005,12 +1989,10 @@
       "save": "Guardar",
       "edit": "Editar",
       "cancel": "Cancelar",
-      "saveSuccess": "Archivo guardado correctamente",
       "saveError": "Error al guardar el archivo",
       "archiveContents": "Contenido del archivo",
       "shortcutTargets": "Objetivos del acceso directo",
       "extract": "Extraer",
-      "extracting": "Extrayendo \"{{name}}\"...",
       "errorExtract": "Error al extraer el archivo",
       "errorListArchive": "Error al listar el contenido del archivo",
       "openNative": "Abrir con aplicación externa",
@@ -2593,10 +2575,7 @@
         "switchFailed": "Error al cambiar: {{message}}",
         "connectionSuccess": "Conexión exitosa",
         "fileSelectFailed": "Error al seleccionar el archivo",
-        "updated": "Backend actualizado correctamente",
-        "added": "Backend agregado correctamente",
         "saveFailed": "Error al guardar el backend: {{message}}",
-        "deleted": "Backend eliminado correctamente",
         "deleteFailed": "Error al eliminar el backend: {{message}}",
         "onlyActiveBackend": "Por favor, cambie a este backend para cambiar su archivo de configuración."
       },
@@ -2783,7 +2762,6 @@
         "saveSuccess": "Guardado: {{field}}",
         "saveError": "Error al guardar {{field}}: {{error}}",
         "loadError": "Error al cargar las banderas de Rclone",
-        "resetAllSuccess": "Todas las banderas de backend de Rclone se han restablecido a los valores predeterminados",
         "resetAllError": "Error al restablecer las banderas de backend de Rclone"
       },
       "reset": {
@@ -3679,28 +3657,14 @@
         "other": "No se pudieron leer {{count}} elementos seleccionados; no se subirán."
       },
       "trashEmptied": "Papelera vaciada",
-      "rmdirsStarted": "Eliminando carpetas vacías en \"{{name}}\"...",
       "deleteStarted": {
         "one": "Eliminando {{count}} elemento...",
         "other": "Eliminando {{count}} elementos..."
       },
-      "copyStarted": {
-        "one": "Copiando {{count}} elemento...",
-        "other": "Copiando {{count}} elementos..."
-      },
-      "moveStarted": {
-        "one": "Moviendo {{count}} elemento...",
-        "other": "Moviendo {{count}} elementos..."
-      },
-      "renameStarted": "Operación de renombrado iniciada",
       "undoComplete": "Deshacer exitoso",
       "redoComplete": "Rehacer exitoso",
-      "copyUrlStarted": "Descargando desde URL...",
-      "getPublicLinkStarted": "Generando enlace público...",
-      "archiveCreateStarted": "Creación de archivo iniciada...",
       "sendToAdded": "Se agregó '{{remote}}{{path}}' al menú del administrador de archivos",
-      "sendToRemoved": "Se quitó '{{remote}}{{path}}' del menú del administrador de archivos",
-      "indexStarted": "Escribiendo listados de directorio..."
+      "sendToRemoved": "Se quitó '{{remote}}{{path}}' del menú del administrador de archivos"
     },
     "androidShare": {
       "uploadHere": {
@@ -4312,36 +4276,18 @@
     },
     "remote": {
       "created": "Remoto {{name}} creado exitosamente",
-      "updated": "Remoto {{name}} actualizado exitosamente",
-      "deleted": "Remoto {{name}} eliminado exitosamente"
-    },
-    "backend": {
-      "switched": "Cambió al backend {{name}}"
+      "updated": "Remoto {{name}} actualizado exitosamente"
     },
     "rclone": {
       "updated": "Rclone actualizado exitosamente (canal {{channel}})",
       "mountPluginInstalled": "Complemento de montaje instalado con éxito",
       "remoteRestartRequired": "Rclone se actualizó en el servidor remoto. Por favor, reinicie manualmente el servicio rclone remoto para aplicar la nueva versión."
     },
-    "job": {
-      "stopped": "Trabajo detenido exitosamente",
-      "deleted": "Trabajo eliminado exitosamente",
-      "retried": "El trabajo {{id}} se está ejecutando de nuevo"
-    },
     "security": {
-      "passwordRemoved": "Contraseña eliminada exitosamente",
-      "passwordStored": "Contraseña almacenada exitosamente",
-      "unencrypted": "Configuración desencriptada exitosamente",
-      "encrypted": "Configuración encriptada exitosamente",
       "passwordChanged": "Contraseña de configuración cambiada exitosamente"
     },
     "vault": {
-      "unlocked": "Bóveda desbloqueada con éxito",
-      "locked": "Bóveda bloqueada con éxito",
-      "enabled": "Cifrado de bóveda habilitado con éxito",
-      "disabled": "Cifrado de bóveda deshabilitado con éxito",
-      "passwordChanged": "Contraseña maestra cambiada con éxito",
-      "timeoutUpdated": "Tiempo de autobloqueo actualizado con éxito"
+      "passwordChanged": "Contraseña maestra cambiada con éxito"
     }
   },
   "overviews": {
@@ -4708,8 +4654,7 @@
     "refreshUi": "Refrescar UI",
     "clearCache": "Limpiar Caché",
     "openDevTools": "Abrir Herramientas de Desarrollador",
-    "openDevToolsError": "Error al abrir DevTools",
-    "cleared": "Datos Limpiados"
+    "openDevToolsError": "Error al abrir DevTools"
   },
   "flow": {
     "title": "Flujo",
@@ -5291,8 +5236,7 @@
         }
       },
       "editor": {
-        "configureNode": "Configurar nodo: {{type}}",
-        "nodeSaved": "Ajustes del nodo de flujo de trabajo actualizados"
+        "configureNode": "Configurar nodo: {{type}}"
       },
       "emptyState": {
         "title": "Bienvenido al Constructor de Flujos",
@@ -5317,9 +5261,6 @@
     "descPlaceholder": "Breve descripción de estos ajustes...",
     "configuredSections": "Secciones configuradas",
     "nothingConfigured": "Aún no hay nada configurado. Abre una sección de la barra lateral y cambia una opción.",
-    "applySuccess": "Plantilla \"{{name}}\" aplicada correctamente.",
-    "savedSuccess": "Plantilla \"{{name}}\" guardada correctamente.",
-    "deletedSuccess": "Plantilla eliminada correctamente.",
     "applyModalTitle": "Aplicar plantilla",
     "applyStrategy": "Estrategia de aplicación",
     "strategyOverwrite": "Sobrescribir todos los valores",
@@ -5361,7 +5302,6 @@
       "nextcloud": "Los ajustes de WebDAV con un tamaño de fragmento de subida mayor para Nextcloud y ownCloud."
     }
   },
-  "navigation": {},
   "provision": {
     "stages": {
       "downloading": "Descargando...",
