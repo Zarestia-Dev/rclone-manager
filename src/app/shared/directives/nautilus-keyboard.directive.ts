@@ -184,13 +184,13 @@ export class NautilusKeyboardDirective {
       }
     }
 
-    if (matchesShortcut('Ctrl + Shift + PageUp', event)) {
+    if (matchesShortcut('Ctrl + Shift + Left', event)) {
       event.preventDefault();
       this.tabSvc.moveTabBy(this.tabSvc.activeTabIndex(), -1);
       return true;
     }
 
-    if (matchesShortcut('Ctrl + Shift + PageDown', event)) {
+    if (matchesShortcut('Ctrl + Shift + Right', event)) {
       event.preventDefault();
       this.tabSvc.moveTabBy(this.tabSvc.activeTabIndex(), 1);
       return true;

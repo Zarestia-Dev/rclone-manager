@@ -128,7 +128,7 @@ describe('Nautilus tab gestures', () => {
       return event;
     }
 
-    it('moves the focused tab with Ctrl+Shift+PageUp and PageDown and keeps it focused', async () => {
+    it('moves the focused tab with Ctrl+Shift+Left and Right and keeps it focused', async () => {
       const outside = vi.fn();
       window.addEventListener('keydown', outside);
       component.moveTab.subscribe(({ previousIndex, currentIndex }) => {
@@ -139,7 +139,7 @@ describe('Nautilus tab gestures', () => {
         fixture.componentRef.setInput('tabs', next);
       });
       elements[1].focus();
-      expect(press(1, 'PageUp').defaultPrevented).toBe(true);
+      expect(press(1, 'ArrowLeft').defaultPrevented).toBe(true);
       fixture.detectChanges();
       await fixture.whenStable();
       const titles = (): string[] =>
@@ -154,10 +154,10 @@ describe('Nautilus tab gestures', () => {
       expect(outside).not.toHaveBeenCalled();
 
       elements = Array.from(fixture.nativeElement.querySelectorAll('[data-tab-index]'));
-      press(0, 'PageUp');
+      press(0, 'ArrowLeft');
       fixture.detectChanges();
       expect(titles()).toEqual(['Tab 1', 'Tab 0', 'Tab 2']);
-      press(0, 'PageDown');
+      press(0, 'ArrowRight');
       fixture.detectChanges();
       await fixture.whenStable();
       expect(titles()).toEqual(['Tab 0', 'Tab 1', 'Tab 2']);

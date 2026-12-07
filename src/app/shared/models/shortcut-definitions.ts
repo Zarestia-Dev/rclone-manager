@@ -223,13 +223,13 @@ const NAUTILUS_SHORTCUTS: ShortcutDefinition[] = [
   },
   {
     actionId: 'nautilus.moveTabLeft',
-    keys: 'Ctrl + Shift + PageUp',
+    keys: 'Ctrl + Shift + Left',
     descriptionKey: 'nautilus.contextMenu.moveTabLeft',
     categoryKey: 'shortcuts.categories.fileBrowserNautilus',
   },
   {
     actionId: 'nautilus.moveTabRight',
-    keys: 'Ctrl + Shift + PageDown',
+    keys: 'Ctrl + Shift + Right',
     descriptionKey: 'nautilus.contextMenu.moveTabRight',
     categoryKey: 'shortcuts.categories.fileBrowserNautilus',
   },

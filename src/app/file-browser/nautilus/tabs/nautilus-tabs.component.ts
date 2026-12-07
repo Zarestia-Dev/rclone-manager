@@ -114,18 +114,23 @@ export class NautilusTabsComponent implements OnDestroy {
   }
 
   /**
-   * Ctrl+Shift+PageUp / PageDown on a focused tab moves that tab one place, the keyboard
+   * Ctrl+Shift+Left / Right on a focused tab moves that tab one place, the keyboard
    * alternative to dragging it. The event stops here, so the file browser's own shortcut (which
    * moves the selected tab) does not move a second one.
    */
-  protected onTabMoveKey(event: KeyboardEvent, tab: NautilusTabItem, index: number): void {
+  protected onTabMoveKey(event: KeyboardEvent, index: number): void {
     if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.altKey) return;
-    const step = event.key === 'PageUp' ? -1 : event.key === 'PageDown' ? 1 : 0;
+    const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
     if (!step) return;
     event.preventDefault();
     event.stopPropagation();
+    this.moveTabByOffset(index, step);
+  }
+
+  protected moveTabByOffset(index: number, step: -1 | 1): void {
+    const tab = this.tabs()[index];
     const target = index + step;
-    if (target < 0 || target >= this.tabs().length) return;
+    if (!tab || target < 0 || target >= this.tabs().length) return;
     this._refocusTabId = tab.id;
     this.moveTab.emit({ previousIndex: index, currentIndex: target });
   }
