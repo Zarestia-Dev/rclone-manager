@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Docker: Choose the File Browser's Home**: The server README and `docker-compose.yml` show how to open your own files as **Home** with `HOME` set to a folder inside a mounted volume, instead of mounting them at `/home/rclone-manager`, where the container changes the owner of every file on start. The image now keeps Rclone's cache in `/data/cache` (`XDG_CACHE_HOME`), so nothing is written into that folder, and the bisync listings and mount caches survive a container update. On the first start, an existing cache in `/home/rclone-manager/.cache/rclone` is moved there.
+
 ### Removed
 
 - **Updates for 0.3.6 and Older Through Tauri**: Releases no longer carry `latest.json` and the `.app.tar.gz` bundles that the desktop app 0.3.6 and older used to update itself. Those versions now update by hand: download and install the latest release. From 0.3.7 on the app updates itself as before.

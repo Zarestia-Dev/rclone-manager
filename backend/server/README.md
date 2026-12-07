@@ -64,6 +64,27 @@ Keep both volumes when replacing the container:
 - `/data`: application settings, credentials storage, and the downloaded Rclone binary.
 - `/config`: Rclone's `rclone.conf`.
 
+### Choose the file browser's Home folder
+
+The file browser opens `$HOME` as **Home**, which is the empty `/home/rclone-manager`
+inside the container. To open your own files instead, mount them and set `HOME` to a
+folder inside the mount:
+
+```bash
+docker run -d \
+  ... \
+  -v /srv/files:/srv/files \
+  -e HOME=/srv/files \
+  ghcr.io/zarestia-dev/rclone-manager:latest
+```
+
+Do not mount your files at `/home/rclone-manager`. On every start where that folder's
+owner differs from `PUID:PGID`, the container changes the owner of everything in it,
+which on a large share takes a long time and can break other apps' access to it.
+
+Setting `HOME` does not put anything in that folder: the image keeps Rclone's cache in
+`/data/cache` (`XDG_CACHE_HOME`) and the other settings in `/config` and `/data`.
+
 For a remote server, an SSH tunnel lets you keep the web port bound to localhost:
 
 ```bash
