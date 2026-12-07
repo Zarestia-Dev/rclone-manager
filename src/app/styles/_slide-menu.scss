@@ -23,7 +23,11 @@
   gap: 2px;
   width: 50%;
   display: flex;
-  overflow: hidden;
+  // Scroll rather than run off a short window (a large interface scale or a small window), so
+  // every item stays reachable. The overlay pushes a menu that fits back onto the screen.
+  max-height: calc(100vh - 16px);
+  overflow-x: hidden;
+  overflow-y: auto;
   box-sizing: border-box;
   flex-direction: column;
   padding: var(--space-xxs);

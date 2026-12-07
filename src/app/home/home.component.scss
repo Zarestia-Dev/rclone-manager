@@ -58,8 +58,23 @@
     box-shadow: 0 0 8px rgba(var(--primary-color-rgb), 0.5);
   }
 
+  // Hollow, so the state doesn't rest on telling red from green.
   &.disconnected {
-    background-color: var(--warn-color);
+    background-color: var(--window-bg-color);
+    box-shadow: inset 0 0 0 4px var(--warn-color);
+  }
+
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+
+    &.connected {
+      background-color: CanvasText;
+    }
+
+    &.disconnected {
+      background-color: Canvas;
+      box-shadow: inset 0 0 0 4px CanvasText;
+    }
   }
 }
 
