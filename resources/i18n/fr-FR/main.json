@@ -4047,7 +4047,8 @@
       "destinationMissing": "Aucune destination spécifiée",
       "sourceOverlapsDestination": "La source {{source}} et la destination {{destination}} se chevauchent : l'une se trouve dans l'autre. Choisissez une destination qui ne chevauche aucune source.",
       "overlappingRemotes": "La source et la destination se chevauchent : l'une se trouve dans l'autre. Choisissez une destination en dehors de la source, ou excluez-la avec une règle de filtre.",
-      "backupDirOverlaps": "« Répertoire de sauvegarde » ne doit ni se trouver dans la source ou la destination, ni les contenir."
+      "backupDirOverlaps": "« Répertoire de sauvegarde » ne doit ni se trouver dans la source ou la destination, ni les contenir.",
+      "bisyncAborted": "Le Bisync s'est arrêté après une erreur, et les exécutions suivantes s'arrêtent en général de la même façon. Lancez-le une fois avec « Resynchronisation » activé pour continuer. Pour que les exécutions suivantes se rétablissent d'elles-mêmes, activez « Résilient » et « Récupérer »."
     },
     "serve": {
       "remoteEmpty": "Nom du dépôt distant ne peut pas être vide",
