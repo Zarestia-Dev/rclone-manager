@@ -105,4 +105,24 @@ describe('NautilusToolbarComponent', () => {
 
     expect(current()).toEqual(['nautilus.titles.starred']);
   });
+
+  it('keeps the path bar itself out of the Tab order, but not its segments', () => {
+    const bar = (fixture.nativeElement as HTMLElement).querySelector(
+      '.path-container'
+    ) as HTMLElement;
+    // Ctrl + L edits the path; Tab only needs to reach the segments and the options button.
+    expect(bar.tabIndex).toBe(-1);
+    for (const control of bar.querySelectorAll<HTMLElement>('button')) {
+      expect(control.tabIndex).toBe(0);
+    }
+  });
+
+  it('still starts path editing when the empty part of the path bar is clicked', () => {
+    const editing = vi.fn();
+    fixture.componentInstance.isEditingPathChange.subscribe(editing);
+    (
+      (fixture.nativeElement as HTMLElement).querySelector('.path-container') as HTMLElement
+    ).click();
+    expect(editing).toHaveBeenCalledWith(true);
+  });
 });

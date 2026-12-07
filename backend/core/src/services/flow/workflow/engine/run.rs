@@ -998,19 +998,27 @@ mod tests {
         );
         assert!(is_workflow_active("Local", "detached-test"));
 
+        // The run frees its slot before it records how it ended, so wait for the
+        // recorded end rather than for the slot.
+        let latest = || {
+            run_snapshots("Local")
+                .into_iter()
+                .find(|run| run.workflow_id == "detached-test")
+                .unwrap()
+        };
         let ended = async {
-            while is_workflow_active("Local", "detached-test") {
+            while matches!(
+                latest().state,
+                WorkflowExecutionState::Started | WorkflowExecutionState::Running
+            ) {
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }
         };
         tokio::time::timeout(Duration::from_secs(10), ended)
             .await
             .expect("the run finishes by itself");
-        let run = run_snapshots("Local")
-            .into_iter()
-            .find(|run| run.workflow_id == "detached-test")
-            .unwrap();
-        assert_eq!(run.state, WorkflowExecutionState::Completed);
+        assert!(!is_workflow_active("Local", "detached-test"));
+        assert_eq!(latest().state, WorkflowExecutionState::Completed);
     }
 
     #[tokio::test]

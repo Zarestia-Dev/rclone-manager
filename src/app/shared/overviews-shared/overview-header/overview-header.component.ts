@@ -40,6 +40,13 @@ export class OverviewHeaderComponent {
     this.rcloneStatusService.rcloneStatus() === 'active' ? 'connected' : 'disconnected'
   );
 
+  /** The dot's meaning in words, for screen readers. */
+  readonly backendStatusLabel = computed(() =>
+    this.backendStatusClass() === 'connected'
+      ? 'modals.backend.status.connected'
+      : 'modals.backend.status.engineOffline'
+  );
+
   onToggleEdit(): void {
     this.toggleEditLayout.emit();
   }
