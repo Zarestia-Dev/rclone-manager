@@ -19,6 +19,10 @@
 #   RCLONE_MANAGER_SECRET_PATH — If file exists and SECRET is unset, treat as password file (Docker secret). Otherwise, custom path for encrypted credential store.
 #   RCLONE_MANAGER_SECRET_FILE — Explicit password file path for rcman encrypted credentials
 #   RCLONE_MANAGER_TLS_CERT / RCLONE_MANAGER_TLS_KEY — TLS certificate paths
+#   HOME                  — Folder the file browser opens as Home (default: /home/rclone-manager). Point it at a
+#                           folder inside a mounted volume instead of mounting a share at /home/rclone-manager,
+#                           which the entrypoint re-owns to PUID/PGID.
+#   XDG_CACHE_HOME        — Rclone's cache (default in this image: /data/cache), so it stays out of HOME
 #
 # Volumes:
 #   /data                 — Persistent storage (app data, and the rclone you update from the app)
@@ -165,7 +169,8 @@ ENV HOME=/home/rclone-manager \
     RCLONE_MANAGER_HOST=0.0.0.0 \
     RCLONE_MANAGER_DATA_DIR=/data \
     RCLONE_MANAGER_LOG_DIR=/data/logs \
-    RCLONE_MANAGER_CACHE_DIR=/data/cache
+    RCLONE_MANAGER_CACHE_DIR=/data/cache \
+    XDG_CACHE_HOME=/data/cache
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD []
