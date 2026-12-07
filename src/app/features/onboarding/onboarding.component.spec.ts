@@ -385,6 +385,46 @@ describe('OnboardingComponent', () => {
       fixture.nativeElement.remove();
     });
 
+    it('keeps focus on Cancel while installing, then on the next step once rclone is in', async () => {
+      let finishInstall = (): void => undefined;
+      installationServiceMock.installRclone.mockReturnValue(
+        new Promise<void>(resolve => (finishInstall = resolve))
+      );
+      systemHealthMock.markRcloneInstalled.mockImplementation(() =>
+        systemHealthMock.rcloneInstalled.set(true)
+      );
+      systemHealthMock.rcloneInstalled.set(false);
+      systemHealthMock.mountPluginInstalled.set(false);
+      document.body.appendChild(fixture.nativeElement);
+      fixture.detectChanges();
+      component.currentCardIndex.set(component.cards().findIndex(c => c.key === 'installRclone'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const footer = (): HTMLElement => fixture.nativeElement.querySelector('.footer-navigation');
+      const primary = (): HTMLButtonElement =>
+        footer().querySelector('button[data-tone="primary"]') as HTMLButtonElement;
+      primary().focus();
+      primary().click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(primary().disabled).toBe(true);
+      expect(document.activeElement?.textContent).toContain('common.cancel');
+
+      finishInstall();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.currentCard()?.key).toBe('installPlugin');
+      expect(document.activeElement).toBe(primary());
+      expect(fixture.nativeElement.querySelector('[aria-live="polite"]').textContent).toContain(
+        component.currentCard()?.title ?? 'missing title'
+      );
+      fixture.nativeElement.remove();
+    });
+
     it('has no axe violations', async () => {
       fixture.detectChanges();
       expect(await axeViolations(fixture.nativeElement)).toEqual([]);

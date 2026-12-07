@@ -221,7 +221,7 @@
       }
 
       @if (isCancellable()) {
-        <button matButton="outlined" (click)="cancelActiveTask()">
+        <button #cancelButtonRef matButton="outlined" (click)="cancelActiveTask()">
           <mat-icon svgIcon="circle-xmark"></mat-icon>
           {{ 'common.cancel' | translate }}
         </button>

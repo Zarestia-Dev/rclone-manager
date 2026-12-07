@@ -10,6 +10,7 @@ import {
   viewChildren,
   ElementRef,
   afterRenderEffect,
+  effect,
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -123,9 +124,14 @@ export class OnboardingComponent {
   private readonly primaryButtonEl = viewChild('primaryButtonRef', {
     read: ElementRef<HTMLButtonElement>,
   });
+  private readonly cancelButtonEl = viewChild('cancelButtonRef', {
+    read: ElementRef<HTMLButtonElement>,
+  });
 
-  /** Set on the first step change, so the live region stays quiet when onboarding first opens. */
+  /** Set once the step changes, so the live region stays quiet when onboarding first opens. */
   readonly stepChanged = signal(false);
+  /** Whether keyboard focus was last inside the wizard (not moved out on purpose). */
+  private focusInside = false;
 
   readonly installing = signal(false);
   readonly downloadingPlugin = signal(false);
@@ -352,13 +358,23 @@ export class OnboardingComponent {
 
   // ─── Lifecycle & Viewport Sizing ──────────────────────────────────────────
   constructor() {
-    // A step change can remove the focused button (Back turns into Import on the first step).
-    // Keep keyboard focus in the wizard instead of letting it fall back to the document.
+    // The card under the current index can change without the index changing (the install
+    // step drops out once rclone is installed), so watch the card itself.
+    let shownCard: OnboardingCardKey | undefined;
+    effect(() => {
+      const key = this.currentCard()?.key;
+      if (shownCard !== undefined && key !== shownCard) this.stepChanged.set(true);
+      shownCard = key;
+    });
+
+    // Moving between steps can remove the focused button (Back turns into Import on the first
+    // step), and installing disables it. Keep keyboard focus in the wizard instead of letting it
+    // fall back to the document.
     afterRenderEffect(() => {
-      this.currentCardIndex();
-      if (!untracked(this.stepChanged)) return;
-      const active = document.activeElement;
-      if (!active || active === document.body) this.primaryButtonEl()?.nativeElement.focus();
+      this.currentCard();
+      this.primaryButton();
+      this.isCancellable();
+      untracked(() => this.recoverFocus());
     });
 
     this.eventListenersService
@@ -427,6 +443,38 @@ export class OnboardingComponent {
   }
 
   // ─── Keyboard navigation & Window resize ──────────────────────────────────
+  @HostListener('focusin')
+  onFocusIn(): void {
+    this.focusInside = true;
+  }
+
+  @HostListener('focusout', ['$event'])
+  onFocusOut(event: FocusEvent): void {
+    const next = event.relatedTarget;
+    if (next instanceof Node && !this.elementRef.nativeElement.contains(next)) {
+      this.focusInside = false;
+    }
+  }
+
+  private recoverFocus(): void {
+    if (!this.focusInside) return;
+    const active = document.activeElement;
+    const lost =
+      !active ||
+      active === document.body ||
+      (active instanceof HTMLButtonElement &&
+        active.disabled &&
+        this.elementRef.nativeElement.contains(active));
+    if (!lost) return;
+
+    const primary = this.primaryButtonEl()?.nativeElement;
+    const target =
+      (primary && !primary.disabled ? primary : null) ??
+      this.cancelButtonEl()?.nativeElement ??
+      this.elementRef.nativeElement.querySelector<HTMLElement>('[aria-current="step"]');
+    target?.focus();
+  }
+
   @HostListener('document:keydown', ['$event'])
   handleKeyboardEvent(event: KeyboardEvent): void {
     if (!isKeyboardEventInScope(event, this.elementRef.nativeElement)) return;
@@ -485,25 +533,18 @@ export class OnboardingComponent {
 
   nextCard(): void {
     if (!this.primaryButton().disabled) {
-      this.setCard(this.currentCardIndex() + 1);
+      this.currentCardIndex.update(i => Math.min(i + 1, this.cards().length - 1));
     }
   }
 
   previousCard(): void {
-    this.setCard(this.currentCardIndex() - 1);
+    this.currentCardIndex.update(i => Math.max(i - 1, 0));
   }
 
   goToCard(targetIndex: number): void {
     if (this.canNavigateToCard(targetIndex)) {
-      this.setCard(targetIndex);
+      this.currentCardIndex.set(Math.max(0, Math.min(targetIndex, this.cards().length - 1)));
     }
-  }
-
-  private setCard(index: number): void {
-    const next = Math.max(0, Math.min(index, this.cards().length - 1));
-    if (next === this.currentCardIndex()) return;
-    this.stepChanged.set(true);
-    this.currentCardIndex.set(next);
   }
 
   selectMainUiOption(view: MainView): void {
