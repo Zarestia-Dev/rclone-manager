@@ -4609,8 +4609,6 @@
     "useDifferentConfig": "Usar configuração diferente",
     "hideAdvanced": "Esconder Detalhes Avançados",
     "showAdvanced": "Mostrar Avançado",
-    "repairingAria": "Reparo em andamento",
-    "startRepairAria": "Começar o reparo",
     "validatingPassword": "Validando..."
   },
   "developerTools": {

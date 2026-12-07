@@ -4649,8 +4649,6 @@
     "useDifferentConfig": "Use Different Config",
     "hideAdvanced": "Hide Advanced",
     "showAdvanced": "Show Advanced",
-    "repairingAria": "Repair in progress",
-    "startRepairAria": "Start repair",
     "validatingPassword": "Validating..."
   },
   "developerTools": {

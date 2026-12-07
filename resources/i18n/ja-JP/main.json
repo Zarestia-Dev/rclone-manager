@@ -4536,8 +4536,6 @@
     "useDifferentConfig": "別の設定を使用",
     "hideAdvanced": "高度な設定を非表示",
     "showAdvanced": "高度な設定を表示",
-    "repairingAria": "修復が進行中",
-    "startRepairAria": "修復を開始",
     "validatingPassword": "検証中..."
   },
   "developerTools": {

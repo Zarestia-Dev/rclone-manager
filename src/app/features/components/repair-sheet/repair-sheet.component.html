@@ -6,8 +6,8 @@
       </div>
 
       <div class="repair-content">
-        <h3>{{ displayTitle() }}</h3>
-        <p>{{ displayMessage() }}</p>
+        <h3 id="repair-sheet-title">{{ displayTitle() }}</h3>
+        <p id="repair-sheet-message">{{ displayMessage() }}</p>
         @if (data.authError || data.portError) {
           <div class="error-detail">
             {{ data.authError || data.portError }}
@@ -167,14 +167,16 @@
           <mat-icon svgIcon="hard-drive"></mat-icon>
         </div>
         <div class="toggle-body">
-          <span class="toggle-title">
+          <span class="toggle-title" id="repair-sheet-mount-title">
             {{ 'repairSheet.mountPreference.title' | translate }}
           </span>
-          <span class="toggle-desc">
+          <span class="toggle-desc" id="repair-sheet-mount-desc">
             {{ 'repairSheet.mountPreference.desc' | translate }}
           </span>
         </div>
         <mat-slide-toggle
+          aria-labelledby="repair-sheet-mount-title"
+          aria-describedby="repair-sheet-mount-desc"
           [checked]="willNotMount()"
           (change)="willNotMount.set($event.checked)"
           [disabled]="installing()"
@@ -199,9 +201,6 @@
       type="submit"
       matButton="filled"
       [disabled]="!canRepair()"
-      [attr.aria-label]="
-        (installing() ? 'repairSheet.repairingAria' : 'repairSheet.startRepairAria') | translate
-      "
       [attr.title]="repairTooltip() ? (repairTooltip() | translate) : ''"
     >
       {{ repairActionTextKey() | translate }}
