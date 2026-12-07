@@ -460,6 +460,7 @@
     "resetFailed": "{{key}} varsayılana sıfırlanamadı.",
     "loadFailed": "Uygulama ayarları yüklenemedi.",
     "remoteResetSuccess": "{{remote}} ayarları başarıyla sıfırlandı",
+    "remoteSaveFailed": "Uzak bağlantı kaydedilemedi: {{error}}",
     "general": {
       "tray_enabled": {
         "label": "Tepsi Simgesini Etkinleştir",
@@ -675,7 +676,6 @@
         "description": "Bir yüklemeden ya da başka bir uzak bağlantıya kopyalama veya taşımadan önce aktarım seçeneklerini gösterir. Varsayılan aktarım seçenekleri doldurulmuş gelir; bir şablon da içe aktarılabilir."
       }
     },
-    "remoteSaveFailed": "Uzak bağlantı kaydedilemedi: {{error}}",
     "wizard": {
       "show_mascot": {
         "label": "Maskotu göster",
@@ -1001,6 +1001,9 @@
         "failDownload": "Dosya indirilemedi",
         "resolveChoose": "Hangi sürümün korunacağını seç"
       },
+      "messages": {
+        "resolveFailed": "Dosya uyuşmazlığı çözülemedi: {{error}}"
+      },
       "empty": {
         "noRecent": "Yakın zamanda dosya etkinliği yok",
         "recentHint": "Tamamlanan dosya etkinlikleri işlemler yürütülürken burada görünür.",
@@ -1023,9 +1026,6 @@
           "seconds": "{{seconds}}sn",
           "lessThanSecond": "<1sn"
         }
-      },
-      "messages": {
-        "resolveFailed": "Dosya uyuşmazlığı çözülemedi: {{error}}"
       },
       "titleDelete": "Silme Etkinliği",
       "titleActivity": "Etkinlik",
