@@ -18,6 +18,13 @@ fn relaunch_command() -> Result<std::process::Command, String> {
 
 #[cfg(unix)]
 pub(crate) fn restart(_app: &AppHandle) -> Result<(), String> {
+    // The tray's D-Bus name holds the PID, which `exec` keeps. GNOME's AppIndicator
+    // extension forgets a vanished name only after half a second, and a new tray
+    // registered under the same name before then is lost. Remove it and wait.
+    #[cfg(not(target_os = "macos"))]
+    if rclone_manager_core::services::tray::native::remove_before_exit(_app) {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+    }
     // Replace the process so containers keep their PID and listening sockets
     // close before the new server starts binding its ports.
     use std::os::unix::process::CommandExt;

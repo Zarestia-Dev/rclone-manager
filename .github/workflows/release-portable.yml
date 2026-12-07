@@ -86,7 +86,7 @@ jobs:
 
       - name: Build portable macOS app bundle
         if: matrix.os == 'macos'
-        run: npm run tauri build -- --features portable --target ${{ matrix.rust_target }} --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}'
+        run: npm run tauri build -- --features portable --target ${{ matrix.rust_target }} --bundles app
 
       - name: Get Version
         id: get_version

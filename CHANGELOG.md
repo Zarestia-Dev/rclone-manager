@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Removed
+
+- **Updates for 0.3.6 and Older Through Tauri**: Releases no longer carry `latest.json` and the `.app.tar.gz` bundles that the desktop app 0.3.6 and older used to update itself. Those versions now update by hand: download and install the latest release. From 0.3.7 on the app updates itself as before.
+
+### Fixed
+
+- **Server Tray Missing After Sign-In (Linux)**: A server started at sign-in before the panel that shows tray icons (Fedora, GNOME with the AppIndicator extension, Plasma) never showed its icon until restarted. It now tries again every 5 seconds for 2 minutes.
+- **Server Tray Gone After an Update (GNOME)**: After updating itself, the server's tray icon could disappear until the next start, because GNOME's AppIndicator extension mixed it up with the icon of the version before. The server now removes its icon and waits a second before it restarts. This applies to updates from this version on.
+- **Server Tray Still Listed When Turned Off (Plasma)**: Turning the tray off moved the server's icon to Plasma's hidden icons instead of removing it.
+- **Outdated Tray Menu After Turning the Tray Back On**: A tray that was turned off and on again showed the mounts and jobs of the moment it was turned off until something changed.
+- **Tray Job Count**: A remote's "active / total" count in the tray now counts its running profiles, so a Quick Run on the remote no longer shows more running jobs than profiles.
+- **Stop All in the Tray Without Remotes**: **Unmount All**, **Stop All Jobs** and **Stop All Serves** were missing when no remote was shown in the tray. They are now always there and dimmed when there is nothing to stop.
+- **Sliding Menus Shifted Sideways (Linux)**: In the desktop app on Linux, opening a page of the app menu or a file browser menu (**Advanced Settings**, **Open**) or going back could leave the page shifted sideways, with its labels cut off and the rest of the menu empty.
+
 ## [0.3.8] - 2026-12-07
 
 ### Added
