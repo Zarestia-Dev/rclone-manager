@@ -212,6 +212,10 @@
         background-color: var(--success-bg-color);
         box-shadow: 0 0 6px var(--success-bg-color);
         animation: breathing 2s ease-in-out infinite;
+
+        @media (prefers-reduced-motion: reduce) {
+          animation: none;
+        }
       }
     }
 

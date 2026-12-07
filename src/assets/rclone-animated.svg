@@ -56,6 +56,28 @@
       .shape-dark-blue { animation: chromeSnap .7s cubic-bezier(.34,1.56,.64,1) .15s forwards, shapeWaveDark 2.4s ease-in-out .85s infinite; }
       .shape-light-blue { animation: chromeSnap .7s cubic-bezier(.34,1.56,.64,1) .22s forwards, shapeWaveLight 2.4s ease-in-out 1.2s infinite; }
       .shape-lighter-blue { animation: chromeSnap .7s cubic-bezier(.34,1.56,.64,1) .29s forwards, shapeWaveLighter 2.4s ease-in-out 1.55s infinite; }
+
+      @media (prefers-reduced-motion: reduce) {
+        .bg-shadow,
+        .bg-base,
+        .shape-dark-blue,
+        .shape-light-blue,
+        .shape-lighter-blue,
+        .loading-orbit-group,
+        .loading-orbit-sweep {
+          animation: none;
+        }
+        .bg-shadow,
+        .bg-base,
+        .shape-dark-blue,
+        .shape-light-blue,
+        .shape-lighter-blue {
+          opacity: 1;
+        }
+        .loading-orbit-sweep {
+          stroke-dashoffset: 600;
+        }
+      }
     </style>
 
     <filter id="satelliteGlow" x="-50%" y="-50%" width="200%" height="200%">

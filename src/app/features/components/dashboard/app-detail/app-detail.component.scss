@@ -209,6 +209,10 @@
       &:not(.is-selected)::after {
         background: var(--tone);
         animation: pulse 2s infinite;
+
+        @media (prefers-reduced-motion: reduce) {
+          animation: none;
+        }
       }
     }
 

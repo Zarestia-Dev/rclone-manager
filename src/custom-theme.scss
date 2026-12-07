@@ -1076,11 +1076,25 @@ button {
     &.closing {
       animation: slideDownSheet 200ms cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards !important;
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+
+      &.closing {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+      }
+    }
   }
 
   .cdk-overlay-backdrop.closing {
     opacity: 0 !important;
     transition: opacity 200ms cubic-bezier(0.25, 0.46, 0.45, 0.94) !important;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
@@ -1349,6 +1363,10 @@ mat-accordion:not(.dull) {
 
     &.is-running .menu-item-dot {
       animation: pulse 2s infinite;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
     }
 
     &[data-tone] .menu-item-dot {
@@ -1449,6 +1467,10 @@ mat-accordion:not(.dull) {
         &:nth-child(#{$i}) {
           animation-delay: #{$i * 25}ms;
         }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
       }
     }
   }
