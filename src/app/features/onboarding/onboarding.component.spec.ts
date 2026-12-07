@@ -400,6 +400,8 @@ describe('OnboardingComponent', () => {
         expect(component.primaryButton().disabled).toBe(true);
         expect(component.primaryButton().titleKey).toBeNull();
       });
+    });
+
     it('announces the new step to screen readers only after a step change', () => {
       const live = (): HTMLElement => fixture.nativeElement.querySelector('[aria-live="polite"]');
       fixture.detectChanges();
