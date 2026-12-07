@@ -2099,6 +2099,8 @@
     "ariaSearch": "搜尋鍵盤快速鍵",
     "ariaClose": "關閉快速鍵對話方塊",
     "ariaList": "鍵盤快速鍵列表",
+    "columnShortcut": "快速鍵",
+    "columnAction": "操作",
     "actions": {
       "quit": "結束應用",
       "showShortcuts": "顯示鍵盤快速鍵",

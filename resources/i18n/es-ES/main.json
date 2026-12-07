@@ -2123,6 +2123,8 @@
     "ariaSearch": "Buscar atajos de teclado",
     "ariaClose": "Cerrar diálogo de atajos",
     "ariaList": "Lista de atajos de teclado",
+    "columnShortcut": "Atajo",
+    "columnAction": "Acción",
     "actions": {
       "quit": "Salir de la aplicación",
       "showShortcuts": "Mostrar atajos de teclado",

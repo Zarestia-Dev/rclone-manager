@@ -2123,6 +2123,8 @@
     "ariaSearch": "Klavye kısayollarını ara",
     "ariaClose": "Kısayol penceresini kapat",
     "ariaList": "Klavye kısayolları listesi",
+    "columnShortcut": "Kısayol",
+    "columnAction": "İşlem",
     "actions": {
       "quit": "Uygulamadan Çık",
       "showShortcuts": "Klavye Kısayollarını Göster",

@@ -2123,6 +2123,8 @@
     "ariaSearch": "Rechercher des raccourcis clavier",
     "ariaClose": "Fermer la fenêtre des raccourcis",
     "ariaList": "Liste des raccourcis clavier",
+    "columnShortcut": "Raccourci",
+    "columnAction": "Action",
     "actions": {
       "quit": "Quitter l'application",
       "showShortcuts": "Afficher les raccourcis clavier",

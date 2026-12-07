@@ -2123,6 +2123,8 @@
     "ariaSearch": "Search keyboard shortcuts",
     "ariaClose": "Close shortcuts dialog",
     "ariaList": "Keyboard shortcuts list",
+    "columnShortcut": "Shortcut",
+    "columnAction": "Action",
     "actions": {
       "quit": "Quit Application",
       "showShortcuts": "Show Keyboard Shortcuts",

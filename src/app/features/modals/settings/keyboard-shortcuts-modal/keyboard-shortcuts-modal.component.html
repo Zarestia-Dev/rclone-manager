@@ -36,6 +36,7 @@
     [attr.aria-label]="'shortcuts.ariaList' | translate"
   >
     <ng-container matColumnDef="keys">
+      <th mat-header-cell *matHeaderCellDef>{{ 'shortcuts.columnShortcut' | translate }}</th>
       <td mat-cell *matCellDef="let shortcut" class="shortcut-key">
         @for (combo of shortcut.combos; track $index; let isLastCombo = $last) {
           <span class="key-combo">
@@ -54,11 +55,14 @@
     </ng-container>
 
     <ng-container matColumnDef="description">
+      <th mat-header-cell *matHeaderCellDef>{{ 'shortcuts.columnAction' | translate }}</th>
       <td mat-cell *matCellDef="let shortcut" class="shortcut-desc">
         {{ shortcut.description | translate }}
       </td>
     </ng-container>
 
+    <!-- Column headers for screen readers' table navigation; the layout stays header-less. -->
+    <tr mat-header-row *matHeaderRowDef="['keys', 'description']" class="cdk-visually-hidden"></tr>
     <tr
       mat-row
       *matRowDef="let row; columns: ['keys', 'description']"
