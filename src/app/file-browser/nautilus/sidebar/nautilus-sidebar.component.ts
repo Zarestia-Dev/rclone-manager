@@ -28,6 +28,8 @@ import {
 } from 'src/app/features/modals/item-order-visibility-modal/item-order-visibility-modal.component';
 import { SlideMenuController } from 'src/app/shared/utils';
 import { MatButtonModule } from '@angular/material/button';
+import { PersistentMenuItemDirective } from 'src/app/shared/directives/persistent-menu-item.directive';
+import { SlidingMenuDirective } from 'src/app/shared/directives/sliding-menu.directive';
 
 interface BookmarkViewModel {
   bm: FileBrowserItem;
@@ -56,6 +58,8 @@ function sortAndFilterRoots(
     MatToolbarModule,
     MatDividerModule,
     CdkMenuModule,
+    PersistentMenuItemDirective,
+    SlidingMenuDirective,
   ],
   templateUrl: './nautilus-sidebar.component.html',
   styleUrl: './nautilus-sidebar.component.scss',
