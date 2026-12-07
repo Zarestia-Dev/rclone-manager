@@ -2,6 +2,32 @@
    1. Main Container & Sidenav
    ========================================================================== */
 
+// Same look as the main window's "Skip to navigation" link.
+.skip-to-files {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + var(--space-xs));
+  left: calc(env(safe-area-inset-left) + var(--space-xs));
+  z-index: 1000;
+  padding: var(--space-xs) var(--space-md);
+  border: none;
+  border-radius: var(--radius-xs);
+  background: var(--popover-bg-color);
+  color: var(--window-fg-color);
+  box-shadow: var(--shadow-popover);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:not(:focus) {
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+
 .nautilus-overlay-pane {
   width: 100vw;
   height: 100dvh;

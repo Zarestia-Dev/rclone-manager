@@ -104,6 +104,7 @@ export class NautilusComponent implements OnInit {
   private readonly pathService = inject(PathService);
   private readonly formatFileSizePipe = inject(FormatFileSizePipe);
   private readonly keyboard = inject(NautilusKeyboardDirective);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly nautilusService = inject(NautilusService);
   private readonly uiStateService = inject(UiStateService);
@@ -719,6 +720,22 @@ export class NautilusComponent implements OnInit {
   private _splitDragCleanup?: () => void;
 
   protected readonly leftPaneId = `nautilus-left-pane-${++nextLeftPaneId}`;
+
+  /**
+   * Moves focus to the active pane's files: the item in its tab order, or the
+   * pane itself when it has none (an empty folder, or still loading).
+   */
+  protected skipToFiles(): void {
+    const host = this.host.nativeElement;
+    const pane =
+      host.querySelector<HTMLElement>(
+        `.nautilus-content [data-pane-index="${this.tabSvc.activePaneIndex()}"]`
+      ) ?? host.querySelector<HTMLElement>('.nautilus-content [data-pane-index]');
+    const target =
+      pane?.querySelector<HTMLElement>('[data-item-key][tabindex="0"]') ??
+      pane?.querySelector<HTMLElement>('.nautilus-grid, .nautilus-list-container');
+    target?.focus();
+  }
 
   /** The left pane's share of the split, in whole percent, for the divider's `aria-valuenow`. */
   readonly splitDividerValue = computed(() => Math.round(this.tabSvc.splitDividerPos()));
