@@ -1966,6 +1966,7 @@
       }
     },
     "fileViewer": {
+      "position": "{{index}} из {{total}}",
       "closeViewer": "Закрыть просмотр",
       "download": "Скачать {{name}}",
       "previousFile": "Предыдущий файл",
