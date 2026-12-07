@@ -59,6 +59,24 @@ if [ "$RCLONE_MANAGER_DATA_DIR" = "/data" ]; then
     fi
 fi
 
+# Rclone's cache (bisync listings, mount caches with files not uploaded yet) used to be in
+# the home folder's .cache. The image now sets XDG_CACHE_HOME, so move it there once.
+LEGACY_RCLONE_CACHE="/home/rclone-manager/.cache/rclone"
+RCLONE_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/rclone"
+if [ "$LEGACY_RCLONE_CACHE" != "$RCLONE_CACHE" ] && [ -d "$LEGACY_RCLONE_CACHE" ] && [ ! -e "$RCLONE_CACHE" ]; then
+    echo "📂 Moving rclone's cache from $LEGACY_RCLONE_CACHE to $RCLONE_CACHE..."
+    parent="$(dirname "$RCLONE_CACHE")"
+    if [ ! -d "$parent" ]; then
+        mkdir -p "$parent"
+        if [ "$(id -u)" -eq 0 ]; then
+            chown "$PUID:$PGID" "$parent"
+        fi
+    fi
+    mv "$LEGACY_RCLONE_CACHE" "$RCLONE_CACHE" || echo "⚠️ Could not move rclone's cache; it stays in $LEGACY_RCLONE_CACHE."
+elif [ "$LEGACY_RCLONE_CACHE" != "$RCLONE_CACHE" ] && [ -n "$(ls -A "$LEGACY_RCLONE_CACHE" 2>/dev/null)" ] && [ -e "$RCLONE_CACHE" ]; then
+    echo "ℹ️ $RCLONE_CACHE already exists, so the old cache in $LEGACY_RCLONE_CACHE was not moved. Rclone doesn't use it any more; delete it once you've checked it holds nothing you need."
+fi
+
 # =============================================================================
 # 3. Environment Cleanup
 # =============================================================================
