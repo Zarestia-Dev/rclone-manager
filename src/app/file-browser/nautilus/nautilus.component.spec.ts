@@ -152,6 +152,7 @@ describe('Nautilus split divider gestures', () => {
   const context = {
     tabSvc: { splitDividerPos: signal(50) },
     settings: { saveSplitDividerPos: vi.fn() },
+    setSplitDividerPosition: NautilusComponent.prototype['setSplitDividerPosition'],
     _splitDragCleanup: undefined as (() => void) | undefined,
   };
   let container: HTMLElement;

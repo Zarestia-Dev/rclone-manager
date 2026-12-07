@@ -117,7 +117,8 @@
             role="separator"
             tabindex="0"
             aria-orientation="vertical"
-            [attr.aria-label]="'nautilus.view.resizePanes' | translate"
+            [attr.aria-label]="'nautilus.view.leftPaneWidth' | translate"
+            [attr.aria-controls]="leftPaneId"
             [attr.aria-valuenow]="splitDividerValue()"
             aria-valuemin="20"
             aria-valuemax="80"
@@ -126,6 +127,7 @@
           ></div>
         }
         <app-nautilus-view-pane
+          [attr.id]="$first ? leftPaneId : null"
           [directoryKey]="pane.directoryKey"
           [files]="pane.files"
           [selection]="pane.selection"
@@ -328,6 +330,25 @@
         <mat-icon svgIcon="check-circle" class="selection-icon"></mat-icon>
       }
     </button>
+
+    @if (tabSvc.isSplitEnabled()) {
+      <button
+        class="menu-item"
+        cdkMenuItem
+        [cdkMenuItemDisabled]="splitDividerValue() <= 20"
+        (cdkMenuItemTriggered)="setSplitDividerPosition(splitDividerValue() - 1)"
+      >
+        <span class="item-label">{{ 'nautilus.view.narrowLeftPane' | translate }}</span>
+      </button>
+      <button
+        class="menu-item"
+        cdkMenuItem
+        [cdkMenuItemDisabled]="splitDividerValue() >= 80"
+        (cdkMenuItemTriggered)="setSplitDividerPosition(splitDividerValue() + 1)"
+      >
+        <span class="item-label">{{ 'nautilus.view.widenLeftPane' | translate }}</span>
+      </button>
+    }
 
     <button
       class="menu-item"
