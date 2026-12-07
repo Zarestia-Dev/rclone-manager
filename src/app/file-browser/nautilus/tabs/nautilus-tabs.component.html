@@ -29,7 +29,7 @@
           (mousedown)="onTabMiddleClick($event, vm.index)"
           (pointerdown)="onTabPointerDown($event, vm.tab, vm.index)"
           [cdkContextMenuTriggerFor]="tabContextMenu"
-          [cdkContextMenuTriggerData]="{ $implicit: vm.index }"
+          [cdkContextMenuTriggerData]="{ $implicit: vm.tab.id }"
           [attr.title]="vm.tooltip"
         >
           <span class="tab-title">{{ vm.tab.title }}</span>
@@ -46,7 +46,8 @@
   </div>
 </div>
 
-<ng-template #tabContextMenu let-tabIdx>
+<ng-template #tabContextMenu let-tabId>
+  @let tabIdx = tabIndex(tabId);
   <div class="material-context-menu" cdkMenu>
     <button class="menu-item" cdkMenuItem (click)="detachTabAction(tabIdx)">
       <span class="item-label">{{ 'nautilus.contextMenu.detachTab' | translate }}</span>

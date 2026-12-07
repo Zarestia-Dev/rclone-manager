@@ -164,6 +164,24 @@ describe('Nautilus tab gestures', () => {
       window.removeEventListener('keydown', outside);
     });
 
+    it('offers the current moves when a reordered tab’s menu is reopened', () => {
+      const firstMenu = openMenu(2);
+      expect(firstMenu).not.toContain('nautilus.contextMenu.moveTabRight');
+      component.moveTab.subscribe(({ previousIndex, currentIndex }) => {
+        const next = [...tabs];
+        const [moved] = next.splice(previousIndex, 1);
+        next.splice(currentIndex, 0, moved);
+        fixture.componentRef.setInput('tabs', next);
+      });
+
+      clickItem('nautilus.contextMenu.moveTabLeft');
+      fixture.detectChanges();
+      // Use the same tab element, which moved from the last position to the middle.
+      const reopenedMenu = openMenu(2);
+      expect(reopenedMenu).toContain('nautilus.contextMenu.moveTabLeft');
+      expect(reopenedMenu).toContain('nautilus.contextMenu.moveTabRight');
+    });
+
     it('moves the tab one place from its menu', () => {
       const moved = vi.fn();
       component.moveTab.subscribe(moved);

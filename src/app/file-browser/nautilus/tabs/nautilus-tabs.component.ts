@@ -127,6 +127,10 @@ export class NautilusTabsComponent implements OnDestroy {
     this.moveTabByOffset(index, step);
   }
 
+  protected tabIndex(tabId: number): number {
+    return this.tabs().findIndex(tab => tab.id === tabId);
+  }
+
   protected moveTabByOffset(index: number, step: -1 | 1): void {
     const tab = this.tabs()[index];
     const target = index + step;
