@@ -4752,8 +4752,6 @@
     "useDifferentConfig": "Використати іншу конфігурацію",
     "hideAdvanced": "Приховати додаткові",
     "showAdvanced": "Показати додаткові",
-    "repairingAria": "Виправлення триває",
-    "startRepairAria": "Почати виправлення",
     "validatingPassword": "Перевірка..."
   },
   "developerTools": {

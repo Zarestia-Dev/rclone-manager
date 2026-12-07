@@ -4536,8 +4536,6 @@
     "useDifferentConfig": "使用其他配置",
     "hideAdvanced": "隐藏高级选项",
     "showAdvanced": "显示高级选项",
-    "repairingAria": "修复中",
-    "startRepairAria": "开始修复",
     "validatingPassword": "正在校验…"
   },
   "developerTools": {

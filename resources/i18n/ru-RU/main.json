@@ -4752,8 +4752,6 @@
     "useDifferentConfig": "Использовать другую конфигурацию",
     "hideAdvanced": "Скрыть расширенные параметры",
     "showAdvanced": "Показать расширенные параметры",
-    "repairingAria": "Выполняется исправление",
-    "startRepairAria": "Начать исправление",
     "validatingPassword": "Проверка..."
   },
   "developerTools": {

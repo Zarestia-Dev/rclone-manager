@@ -4649,8 +4649,6 @@
     "useDifferentConfig": "Farklı Yapılandırma Kullan",
     "hideAdvanced": "Gelişmiş Gizle",
     "showAdvanced": "Gelişmiş Göster",
-    "repairingAria": "Onarım devam ediyor",
-    "startRepairAria": "Onarımı başlat",
     "validatingPassword": "Doğrulanıyor..."
   },
   "developerTools": {
