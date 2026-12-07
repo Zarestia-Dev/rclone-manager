@@ -3624,6 +3624,7 @@
       "iconSize": "Tamaño del ícono",
       "showHidden": "Mostrar archivos ocultos",
       "toggleLayout": "Alternar diseño",
+      "fileList": "Archivos",
       "leftPaneWidth": "Anchura del panel izquierdo",
       "narrowLeftPane": "Estrechar el panel izquierdo",
       "widenLeftPane": "Ensanchar el panel izquierdo",
