@@ -1,6 +1,7 @@
 import { Component, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import { virtual } from '@guidepup/virtual-screen-reader';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceShellComponent } from './workspace-shell.component';
 
@@ -113,6 +114,24 @@ describe('WorkspaceShellComponent', () => {
 
     skip.click();
     expect(document.activeElement?.textContent).toBe('Mount');
+  });
+
+  it('lets a screen reader user reach the skip link first and land on the selected view tab', async () => {
+    const container: HTMLElement = fixture.nativeElement;
+    document.body.appendChild(container);
+    await virtual.start({ container: document.body });
+    try {
+      await virtual.press('Tab');
+      await virtual.press('Enter');
+      expect(await virtual.spokenPhraseLog()).toEqual([
+        'document',
+        'button, Skip to navigation',
+        'button, Mount',
+      ]);
+    } finally {
+      await virtual.stop();
+      container.remove();
+    }
   });
 
   it('skips to the first view tab when none is selected', () => {

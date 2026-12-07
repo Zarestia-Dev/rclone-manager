@@ -2147,6 +2147,8 @@
     "ariaSearch": "Hľadať klávesové skratky",
     "ariaClose": "Zavrieť dialóg skratiek",
     "ariaList": "Zoznam klávesových skratiek",
+    "columnShortcut": "Skratka",
+    "columnAction": "Akcia",
     "actions": {
       "quit": "Ukončiť aplikáciu",
       "showShortcuts": "Zobraziť klávesové skratky",
@@ -4119,7 +4121,8 @@
       "destinationMissing": "Nebol zadaný žiadny cieľ",
       "sourceOverlapsDestination": "Zdroj {{source}} a cieľ {{destination}} sa prekrývajú: jeden je vnútri druhého. Vyberte cieľ, ktorý sa neprekrýva so žiadnym zdrojom.",
       "overlappingRemotes": "Zdroj a cieľ sa prekrývajú: jeden je vnútri druhého. Vyberte cieľ mimo zdroja alebo ho vylúčte pravidlom filtra.",
-      "backupDirOverlaps": "„Priečinok záloh“ nesmie byť vnútri zdroja ani cieľa a nesmie ich ani obsahovať."
+      "backupDirOverlaps": "„Priečinok záloh“ nesmie byť vnútri zdroja ani cieľa a nesmie ich ani obsahovať.",
+      "bisyncAborted": "Bisync sa zastavil po chybe a ďalšie spustenia sa zvyčajne zastavia rovnako. Ak chcete pokračovať, spustite ho raz so zapnutou voľbou „Resync“. Ak sa majú ďalšie spustenia zotaviť samy, zapnite „Odolný režim“ a „Obnova“."
     },
     "serve": {
       "remoteEmpty": "Názov vzdialeného úložiska nemôže byť prázdny",

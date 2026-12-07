@@ -260,6 +260,17 @@ pub fn map_rclone_error(raw_error: &str) -> Option<String> {
         ));
     }
 
+    // rclone/cmd/bisync/operations.go ErrBisyncAborted: "bisync aborted" is the whole answer to
+    // every critical error. The error itself is only in rclone's log. Unless "resilient" applies,
+    // rclone then renames the listings to `.lst-err` and stops every later run the same way until
+    // one with "resync", so the message says how to get going again. The job names the path
+    // first: "remote:path: bisync aborted".
+    if raw_lower == "bisync aborted" || raw_lower.ends_with(": bisync aborted") {
+        return Some(crate::localized_error!(
+            "backendErrors.operations.bisyncAborted"
+        ));
+    }
+
     // -------------------------------------------------------------------------
     // 6. Checksum & Corruption (Source: rclone/fs/operations/check.go)
     // -------------------------------------------------------------------------
@@ -475,6 +486,117 @@ mod tests {
             mapped,
             Some("backendErrors.job.corruptedTransfer".to_string())
         );
+    }
+
+    #[test]
+    fn an_aborted_bisync_says_how_to_recover() {
+        let expected = Some("backendErrors.operations.bisyncAborted".to_string());
+        for err in [
+            "bisync aborted",
+            "TflCloud:test: bisync aborted",
+            "one: bisync aborted; two: bisync aborted",
+        ] {
+            assert_eq!(map_rclone_error(err), expected, "{err}");
+        }
+        // Errors that name their own cause keep it.
+        for err in [
+            "bisync aborted: lock file found",
+            "TflCloud:test: path1 bisync aborted early",
+        ] {
+            assert_eq!(map_rclone_error(err), None, "{err}");
+        }
+    }
+
+    /// After a critical error rclone renames the listings to `.lst-err`, and every later run
+    /// stops at once with the bare text the message replaces (#407).
+    #[test]
+    #[ignore = "requires the rclone executable with RC support"]
+    fn a_bisync_locked_out_by_a_failed_run_says_how_to_recover() {
+        use crate::rclone::commands::job_parser::resolve_job_outcome;
+        use crate::utils::types::jobs::JobType;
+        use serde_json::{Value, json};
+
+        struct Daemon(std::process::Child);
+        impl Drop for Daemon {
+            fn drop(&mut self) {
+                let _ = self.0.kill();
+                let _ = self.0.wait();
+            }
+        }
+        let directory = tempfile::tempdir().unwrap();
+        let [path1, path2, workdir] =
+            ["path1", "path2", "workdir"].map(|name| directory.path().join(name));
+        for path in [&path1, &path2, &workdir] {
+            std::fs::create_dir_all(path).unwrap();
+        }
+        std::fs::write(path1.join("a.txt"), b"bisync").unwrap();
+        let config = directory.path().join("rclone.conf");
+        std::fs::write(&config, "").unwrap();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        drop(listener);
+        let _daemon = Daemon(
+            std::process::Command::new("rclone")
+                .arg("--config")
+                .arg(&config)
+                .args(["rcd", "--rc-no-auth", "--rc-addr", &address])
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+                .unwrap(),
+        );
+        for _ in 0..100 {
+            if std::net::TcpStream::connect(&address).is_ok() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        let source = path1.to_str().unwrap().to_string();
+        // What the app runs: one bisync in a `job/batch`, as the report shows.
+        let bisync = |resync: bool| -> Option<String> {
+            let batch = json!({"inputs": [{
+                "_path": crate::rclone::endpoints::sync::BISYNC,
+                "path1": source,
+                "path2": path2,
+                "workdir": workdir,
+                "resync": resync,
+            }]});
+            let output = std::process::Command::new("rclone")
+                .arg("--config")
+                .arg(&config)
+                .args(["rc", "--url", &address, "job/batch", "--json"])
+                .arg(batch.to_string())
+                .output()
+                .unwrap();
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            let output: Value = serde_json::from_slice(&output.stdout).unwrap();
+            let status = json!({"finished": true, "success": true, "error": "", "output": output});
+            resolve_job_outcome(&status, &JobType::Bisync, std::slice::from_ref(&source)).error_msg
+        };
+
+        assert_eq!(bisync(true), None);
+        // What a critical error leaves behind.
+        for entry in std::fs::read_dir(&workdir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|extension| extension == "lst") {
+                let mut failed = path.clone().into_os_string();
+                failed.push("-err");
+                std::fs::rename(&path, failed).unwrap();
+            }
+        }
+        let error = bisync(false).expect("the bisync is locked out");
+        assert_eq!(error, format!("{source}: bisync aborted"));
+        assert_eq!(
+            map_rclone_error(&error).as_deref(),
+            Some("backendErrors.operations.bisyncAborted")
+        );
+        // The resync the message asks for gets the bisync going again.
+        assert_eq!(bisync(true), None);
+        assert_eq!(bisync(false), None);
     }
 
     #[test]

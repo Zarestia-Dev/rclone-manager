@@ -2123,6 +2123,8 @@
     "ariaSearch": "Busca de atalhos do teclado",
     "ariaClose": "Diálogo de atalhos fechados",
     "ariaList": "Lista de atalhos do teclado",
+    "columnShortcut": "Atalho",
+    "columnAction": "Ação",
     "actions": {
       "quit": "Encerrar Aplicação",
       "showShortcuts": "Mostrar atalhos do Teclado",
@@ -4007,7 +4009,8 @@
       "destinationMissing": "Nenhum destino especificado",
       "sourceOverlapsDestination": "A origem {{source}} e o destino {{destination}} se sobrepõem: um está dentro do outro. Escolha um destino que não se sobreponha a nenhuma origem.",
       "overlappingRemotes": "A origem e o destino se sobrepõem: um está dentro do outro. Escolha um destino fora da origem ou exclua-o com uma regra de filtro.",
-      "backupDirOverlaps": "“Diretório de Cópias de Segurança” não pode ficar dentro da origem nem do destino, nem contê-los."
+      "backupDirOverlaps": "“Diretório de Cópias de Segurança” não pode ficar dentro da origem nem do destino, nem contê-los.",
+      "bisyncAborted": "O Bisync parou após um erro, e as próximas execuções costumam parar da mesma forma. Execute-o uma vez com “Ressincronizar” ativado para continuar. Para que as próximas execuções se recuperem sozinhas, ative “Resistente” e “Recuperar”."
     },
     "serve": {
       "remoteEmpty": "O nome remoto não pode estar vazio",

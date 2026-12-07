@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DEFAULT_OPTIONS, MatDialog } from '@angular/material/dialog';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { virtual } from '@guidepup/virtual-screen-reader';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DIALOG_DEFAULT_OPTIONS } from './app.config';
 
@@ -62,5 +63,40 @@ describe('DIALOG_DEFAULT_OPTIONS', () => {
     await settle();
     expect(document.activeElement).toBe(trigger);
     fixture.nativeElement.remove();
+  });
+
+  it('tells a screen reader user that a dialog opened, and where focus went back to', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: MAT_DIALOG_DEFAULT_OPTIONS, useValue: DIALOG_DEFAULT_OPTIONS },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+      ],
+    });
+    const fixture = TestBed.createComponent(TriggerComponent);
+    fixture.detectChanges();
+    document.body.appendChild(fixture.nativeElement);
+    const dialog = TestBed.inject(MatDialog);
+    await virtual.start({ container: document.body });
+    try {
+      await virtual.press('Tab');
+      const ref = dialog.open(TestDialogComponent);
+      await fixture.whenStable();
+      await settle();
+      ref.close();
+      await fixture.whenStable();
+      await settle();
+
+      expect(await virtual.spokenPhraseLog()).toEqual([
+        'document',
+        'button, Open',
+        // The role comes from the Material defaults (#373). DialogLabelsService adds the name;
+        // its own spec covers that.
+        'dialog, not modal',
+        'button, Open',
+      ]);
+    } finally {
+      await virtual.stop();
+      fixture.nativeElement.remove();
+    }
   });
 });
