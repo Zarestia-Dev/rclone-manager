@@ -3589,6 +3589,8 @@
       "removeBookmark": "Supprimer le signet",
       "detachTab": "Détacher l’onglet",
       "duplicateTab": "Dupliquer l'onglet",
+      "moveTabLeft": "Déplacer l'onglet à gauche",
+      "moveTabRight": "Déplacer l'onglet à droite",
       "closeOtherTabs": "Fermer les autres onglets",
       "closeTabsToRight": "Fermer les onglets à droite",
       "about": "À propos",
