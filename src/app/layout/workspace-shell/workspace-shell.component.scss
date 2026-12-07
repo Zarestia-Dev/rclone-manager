@@ -239,6 +239,9 @@
         font-size: var(--font-size-sm);
         font-weight: 500;
         max-width: 100%;
+        // Long translations (Russian, Slovak) break at a hyphenation point where the webview has
+        // the language's dictionary; anywhere otherwise.
+        hyphens: auto;
         overflow-wrap: anywhere;
       }
 
