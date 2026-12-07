@@ -1966,6 +1966,7 @@
       }
     },
     "fileViewer": {
+      "position": "{{index}} de {{total}}",
       "closeViewer": "Fechar visualizador",
       "download": "Baixar {{name}}",
       "previousFile": "Arquivo anterior",

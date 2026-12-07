@@ -1966,6 +1966,7 @@
       }
     },
     "fileViewer": {
+      "position": "{{index}} / {{total}}",
       "closeViewer": "Görüntüleyiciyi kapat",
       "download": "{{name}} İndir",
       "previousFile": "Önceki dosya",

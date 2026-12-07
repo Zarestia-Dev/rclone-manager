@@ -1944,6 +1944,7 @@
       }
     },
     "fileViewer": {
+      "position": "第 {{index}} 個,共 {{total}} 個",
       "closeViewer": "關閉檢視器",
       "download": "下載 {{name}}",
       "previousFile": "上一個檔案",
