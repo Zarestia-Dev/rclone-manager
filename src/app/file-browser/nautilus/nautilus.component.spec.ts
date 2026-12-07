@@ -333,3 +333,34 @@ describe('Nautilus split divider gestures', () => {
     expect(document.body.style.cursor).toBe('crosshair');
   });
 });
+
+describe('Nautilus keyboard selection in a pane', () => {
+  it('selects through the selection service and never opens the item', () => {
+    const files = [{ entry: { Path: 'a' } }, { entry: { Path: 'b' } }] as FileBrowserItem[];
+    const context = {
+      getActivePaneFiles: vi.fn(() => files),
+      selectionSvc: { handleItemClick: vi.fn() },
+      isMobile: (): boolean => true,
+      navigateTo: vi.fn(),
+    };
+    const modifiers = { shiftKey: true, ctrlKey: false, metaKey: false };
+
+    NautilusComponent.prototype.onItemSelect.call(
+      context as unknown as NautilusComponent,
+      files[1],
+      modifiers,
+      1,
+      1
+    );
+
+    expect(context.getActivePaneFiles).toHaveBeenCalledWith(1);
+    expect(context.selectionSvc.handleItemClick).toHaveBeenCalledExactlyOnceWith(
+      files[1],
+      modifiers,
+      1,
+      1,
+      files
+    );
+    expect(context.navigateTo).not.toHaveBeenCalled();
+  });
+});

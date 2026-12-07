@@ -57,7 +57,10 @@ import { NautilusToolbarComponent } from './toolbar/nautilus-toolbar.component';
 import { OperationsPanelComponent } from '../operations-panel/operations-panel.component';
 import { NautilusTabsComponent } from './tabs/nautilus-tabs.component';
 import { NautilusTabOverviewComponent, TabPreview } from './tabs/nautilus-tab-overview.component';
-import { NautilusViewPaneComponent } from './view-pane/nautilus-view-pane.component';
+import {
+  NautilusViewPaneComponent,
+  SelectionModifiers,
+} from './view-pane/nautilus-view-pane.component';
 import { NautilusBottomBarComponent } from './bottom-bar/nautilus-bottom-bar.component';
 import { AndroidShareService } from 'src/app/services/ui/android-share.service';
 import { NautilusContextMenuComponent } from './context-menu/nautilus-context-menu.component';
@@ -818,6 +821,17 @@ export class NautilusComponent implements OnInit {
   onItemKeydown(item: FileBrowserItem, event: KeyboardEvent, paneIndex: 0 | 1): void {
     this.tabSvc.switchPane(paneIndex);
     this.keyboard.activateItem(event, item);
+  }
+
+  /** Selection made from the keyboard (arrow keys or Space); never opens the item. */
+  onItemSelect(
+    item: FileBrowserItem,
+    modifiers: SelectionModifiers,
+    index: number,
+    paneIndex: 0 | 1
+  ): void {
+    const files = this.getActivePaneFiles(paneIndex);
+    this.selectionSvc.handleItemClick(item, modifiers, index, paneIndex, files);
   }
 
   setContextItem(item: FileBrowserItem | null, paneIndex?: 0 | 1): void {

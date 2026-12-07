@@ -3624,6 +3624,7 @@
       "iconSize": "Icon Size",
       "showHidden": "Show Hidden Files",
       "toggleLayout": "Toggle Layout",
+      "fileList": "Files",
       "leftPaneWidth": "Left pane width",
       "narrowLeftPane": "Narrow left pane",
       "widenLeftPane": "Widen left pane",
