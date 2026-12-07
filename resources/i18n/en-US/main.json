@@ -4047,7 +4047,8 @@
       "destinationMissing": "No destination specified",
       "sourceOverlapsDestination": "The source {{source}} and the destination {{destination}} overlap: one is inside the other. Choose a destination that does not overlap any source.",
       "overlappingRemotes": "The source and the destination overlap: one is inside the other. Choose a destination outside the source, or exclude it with a filter rule.",
-      "backupDirOverlaps": "“Backup Dir” must not be inside the source or the destination, and must not contain either of them."
+      "backupDirOverlaps": "“Backup Dir” must not be inside the source or the destination, and must not contain either of them.",
+      "bisyncAborted": "Bisync stopped after an error, and later runs usually stop the same way. Run it once with “Resync” turned on to continue. To let later runs recover by themselves, turn on “Resilient” and “Recover”."
     },
     "serve": {
       "remoteEmpty": "Remote name cannot be empty",
