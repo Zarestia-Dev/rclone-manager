@@ -104,7 +104,7 @@
     </screenshot>
   </screenshots>
   <releases>
-    <release version="0.3.8" date="2026-12-06">
+    <release version="0.3.8" date="2026-12-07">
       <description>
         <p>Added</p>
         <ul>
@@ -131,6 +131,9 @@
           <li>Start at login now works with a space in the path and reports failures.</li>
           <li>The window no longer stays blank after the WebView2 process exits on Windows.</li>
           <li>Escape no longer closes a dialog over a control that used the key.</li>
+          <li>A bisync that stopped after an error now says how to recover.</li>
+          <li>Better keyboard and screen reader support: sidebar cards, sliding menus, onboarding steps, the repair sheet and the shortcuts table.</li>
+          <li>Selected controls show in forced colors, menus scroll at large scales, backend status no longer relies on color, and scrollbars stay on narrow windows.</li>
         </ul>
       </description>
     </release>
