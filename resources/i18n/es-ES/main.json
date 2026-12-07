@@ -3580,6 +3580,7 @@
       "iconSize": "Tamaño del ícono",
       "showHidden": "Mostrar archivos ocultos",
       "toggleLayout": "Alternar diseño",
+      "resizePanes": "Cambiar el tamaño de los paneles",
       "viewOptions": "Opciones de vista",
       "showingItems": "Mostrando {{count}} de {{total}}",
       "decreaseIconSize": "Reducir tamaño de icono",

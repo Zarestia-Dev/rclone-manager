@@ -3680,6 +3680,7 @@
       "iconSize": "Розмір значків",
       "showHidden": "Показувати приховані файли",
       "toggleLayout": "Перемкнути макет",
+      "resizePanes": "Змінити розмір панелей",
       "viewOptions": "Параметри перегляду",
       "showingItems": "Показано {{count}} з {{total}}",
       "decreaseIconSize": "Зменшити розмір значків",

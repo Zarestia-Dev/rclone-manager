@@ -192,6 +192,46 @@ describe('Nautilus split divider gestures', () => {
     vi.restoreAllMocks();
   });
 
+  describe('from the keyboard', () => {
+    function key(name: string, init: KeyboardEventInit = {}): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', { key: name, cancelable: true, ...init });
+      NautilusComponent.prototype.onSplitDividerKey.call(
+        context as unknown as NautilusComponent,
+        event
+      );
+      return event;
+    }
+
+    it.each([
+      ['ArrowLeft', 45],
+      ['ArrowRight', 55],
+      ['Home', 20],
+      ['End', 80],
+    ])('%s moves the divider to %s percent and saves it', (name, expected) => {
+      const event = key(name);
+      expect(event.defaultPrevented).toBe(true);
+      expect(context.tabSvc.splitDividerPos()).toBe(expected);
+      expect(context.settings.saveSplitDividerPos).toHaveBeenCalledExactlyOnceWith(expected);
+    });
+
+    it('stops at the limits without saving again', () => {
+      context.tabSvc.splitDividerPos.set(22);
+      key('ArrowLeft');
+      expect(context.tabSvc.splitDividerPos()).toBe(20);
+      key('ArrowLeft');
+      expect(context.tabSvc.splitDividerPos()).toBe(20);
+      expect(context.settings.saveSplitDividerPos).toHaveBeenCalledOnce();
+    });
+
+    it('leaves other keys and shortcuts with a modifier alone', () => {
+      expect(key('Tab').defaultPrevented).toBe(false);
+      expect(key('ArrowLeft', { ctrlKey: true }).defaultPrevented).toBe(false);
+      expect(key('ArrowRight', { altKey: true }).defaultPrevented).toBe(false);
+      expect(context.tabSvc.splitDividerPos()).toBe(50);
+      expect(context.settings.saveSplitDividerPos).not.toHaveBeenCalled();
+    });
+  });
+
   it('resizes relative to the container and saves the final release position once', () => {
     start();
     window.dispatchEvent(pointer('pointermove', 340));

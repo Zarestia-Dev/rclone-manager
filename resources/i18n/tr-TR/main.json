@@ -3621,6 +3621,7 @@
       "iconSize": "Simge Boyutu",
       "showHidden": "Gizli Dosyaları Göster",
       "toggleLayout": "Düzeni Değiştir",
+      "resizePanes": "Bölmeleri yeniden boyutlandır",
       "viewOptions": "Görünüm Seçenekleri",
       "showingItems": "{{total}} ögeden {{count}} tanesi gösteriliyor",
       "decreaseIconSize": "Simge boyutunu küçült",

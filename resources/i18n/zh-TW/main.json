@@ -3571,6 +3571,7 @@
       "iconSize": "圖示大小",
       "showHidden": "顯示隱藏檔案",
       "toggleLayout": "切換佈局",
+      "resizePanes": "調整窗格大小",
       "viewOptions": "檢視選項",
       "showingItems": "顯示第 {{count}} 個，共 {{total}} 個",
       "decreaseIconSize": "縮小圖示大小",

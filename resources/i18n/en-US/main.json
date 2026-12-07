@@ -3621,6 +3621,7 @@
       "iconSize": "Icon Size",
       "showHidden": "Show Hidden Files",
       "toggleLayout": "Toggle Layout",
+      "resizePanes": "Resize panes",
       "viewOptions": "View Options",
       "showingItems": "Showing {{count}} of {{total}}",
       "decreaseIconSize": "Decrease icon size",

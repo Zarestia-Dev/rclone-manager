@@ -3580,6 +3580,7 @@
       "iconSize": "Taille de l’icône",
       "showHidden": "Afficher les fichiers cachés",
       "toggleLayout": "Basculer la disposition",
+      "resizePanes": "Redimensionner les panneaux",
       "viewOptions": "Options d'affichage",
       "showingItems": "Affichage de {{count}} sur {{total}}",
       "decreaseIconSize": "Diminuer la taille des icônes",

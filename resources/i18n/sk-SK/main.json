@@ -3671,6 +3671,7 @@
       "iconSize": "Veľkosť ikon",
       "showHidden": "Zobraziť skryté súbory",
       "toggleLayout": "Prepnúť rozloženie",
+      "resizePanes": "Zmeniť veľkosť panelov",
       "viewOptions": "Možnosti zobrazenia",
       "showingItems": "Zobrazuje sa {{count}} z {{total}}",
       "decreaseIconSize": "Zmenšiť ikony",

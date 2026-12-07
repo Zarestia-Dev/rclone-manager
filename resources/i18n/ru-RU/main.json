@@ -3680,6 +3680,7 @@
       "iconSize": "Размер значков",
       "showHidden": "Показывать скрытые файлы",
       "toggleLayout": "Переключить макет",
+      "resizePanes": "Изменить размер панелей",
       "viewOptions": "Параметры просмотра",
       "showingItems": "Показано {{count}} из {{total}}",
       "decreaseIconSize": "Уменьшить размер значков",

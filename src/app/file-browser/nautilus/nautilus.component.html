@@ -112,7 +112,18 @@
     <div class="nautilus-content" [style.gridTemplateColumns]="tabSvc.splitGridColumns()">
       @for (pane of visiblePanes(); track pane.index) {
         @if (!$first) {
-          <div class="split-divider" (pointerdown)="onSplitDividerDrag($event)"></div>
+          <div
+            class="split-divider"
+            role="separator"
+            tabindex="0"
+            aria-orientation="vertical"
+            [attr.aria-label]="'nautilus.view.resizePanes' | translate"
+            [attr.aria-valuenow]="splitDividerValue()"
+            aria-valuemin="20"
+            aria-valuemax="80"
+            (pointerdown)="onSplitDividerDrag($event)"
+            (keydown)="onSplitDividerKey($event)"
+          ></div>
         }
         <app-nautilus-view-pane
           [directoryKey]="pane.directoryKey"
