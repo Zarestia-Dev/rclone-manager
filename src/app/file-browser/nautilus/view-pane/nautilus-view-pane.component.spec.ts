@@ -35,6 +35,7 @@ describe('NautilusViewPaneComponent (SRC-UX-003)', () => {
   const mockNautilusService = {
     starredItems: signal<FileBrowserItem[]>([]),
     toggleItem: vi.fn(),
+    isSaved: vi.fn(() => false),
   };
 
   const mockDragDrop = {
@@ -454,5 +455,280 @@ describe('NautilusViewPaneComponent (SRC-UX-003)', () => {
     component['onContainerClick'](clickEvent);
 
     expect(clearedPane).toBe(0);
+  });
+
+  describe('from the keyboard (one tab stop, arrows inside)', () => {
+    interface Selected {
+      key: string;
+      index: number;
+      shiftKey: boolean;
+      ctrlKey: boolean;
+    }
+    let selected: Selected[];
+
+    function container(): HTMLElement {
+      return (fixture.nativeElement as HTMLElement).querySelector(
+        '.nautilus-grid, .nautilus-list-container'
+      ) as HTMLElement;
+    }
+
+    function items(): HTMLElement[] {
+      return Array.from(container().querySelectorAll<HTMLElement>('[data-item-key]'));
+    }
+
+    function tabStops(): string[] {
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[tabindex="0"]')
+      ).map(el => el.getAttribute('data-item-key') ?? el.className);
+    }
+
+    function press(target: HTMLElement, key: string, init: KeyboardEventInit = {}): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+      target.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    }
+
+    /** Lays the grid out in rows of `columns`, as the browser would. */
+    function layOutGrid(columns: number): void {
+      items().forEach((el, i) => {
+        const top = Math.floor(i / columns) * 100;
+        const left = (i % columns) * 100;
+        vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({
+          top,
+          left,
+          bottom: top + 90,
+          right: left + 90,
+          width: 90,
+          height: 90,
+          x: left,
+          y: top,
+          toJSON: () => ({}),
+        } as DOMRect);
+      });
+    }
+
+    function useFiles(count: number, layout: 'grid' | 'list' = 'grid'): void {
+      fixture.componentRef.setInput('layout', layout);
+      fixture.componentRef.setInput('files', generateItems(count));
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      selected = [];
+      component.itemSelect.subscribe(({ item, index, modifiers }) =>
+        selected.push({
+          key: `${item.meta.remote}:${item.entry.Path}`,
+          index,
+          shiftKey: modifiers.shiftKey,
+          ctrlKey: modifiers.ctrlKey,
+        })
+      );
+      useFiles(10);
+    });
+
+    it.each(['grid', 'list'] as const)('puts only one %s item in the tab order', layout => {
+      useFiles(10, layout);
+      expect(container().getAttribute('tabindex')).toBe('-1');
+      const stops = tabStops().filter(stop => !stop.includes('sortable-header'));
+      expect(stops).toEqual([items()[0].getAttribute('data-item-key')]);
+      expect(items().filter(el => el.getAttribute('tabindex') === '-1')).toHaveLength(9);
+    });
+
+    it('starts the tab stop on the first selected item', () => {
+      const third = items()[3].getAttribute('data-item-key') as string;
+      fixture.componentRef.setInput('selection', new Set([third]));
+      fixture.detectChanges();
+      expect(items()[3].getAttribute('tabindex')).toBe('0');
+      expect(items()[0].getAttribute('tabindex')).toBe('-1');
+    });
+
+    it('keeps the empty pane itself in the tab order', () => {
+      useFiles(0);
+      expect(container().getAttribute('tabindex')).toBe('0');
+    });
+
+    it('exposes the grid view as a named listbox with selectable options', () => {
+      const first = items()[0].getAttribute('data-item-key') as string;
+      fixture.componentRef.setInput('selection', new Set([first]));
+      fixture.detectChanges();
+      const listbox = container().querySelector('[role="listbox"]') as HTMLElement;
+      expect(listbox.getAttribute('aria-label')).toBe('nautilus.view.fileList');
+      expect(listbox.getAttribute('aria-multiselectable')).toBe('true');
+      expect(items().map(el => el.getAttribute('role'))).toEqual(Array(10).fill('option'));
+      expect(items()[0].getAttribute('aria-selected')).toBe('true');
+      expect(items()[1].getAttribute('aria-selected')).toBe('false');
+    });
+
+    it('exposes the list view as a named grid with selectable rows', () => {
+      useFiles(3, 'list');
+      const first = items()[0].getAttribute('data-item-key') as string;
+      fixture.componentRef.setInput('selection', new Set([first]));
+      fixture.detectChanges();
+      const table = container().querySelector('table') as HTMLElement;
+      expect(table.getAttribute('role')).toBe('grid');
+      expect(table.getAttribute('aria-label')).toBe('nautilus.view.fileList');
+      expect(items().map(el => el.getAttribute('aria-selected'))).toEqual([
+        'true',
+        'false',
+        'false',
+      ]);
+    });
+
+    it('marks the sorted column header and keeps headers as column headers', () => {
+      useFiles(3, 'list');
+      fixture.componentRef.setInput('sortKey', 'size-desc');
+      fixture.componentRef.setInput('sortDirection', 'desc');
+      fixture.detectChanges();
+      const headers = Array.from(container().querySelectorAll<HTMLElement>('th.sortable-header'));
+      expect(headers.map(th => th.getAttribute('role'))).toEqual(Array(3).fill('columnheader'));
+      expect(headers.map(th => th.getAttribute('aria-sort'))).toEqual([null, 'descending', null]);
+    });
+
+    it('Right and Left move focus and select, moving the tab stop with it', () => {
+      const event = press(items()[0], 'ArrowRight');
+      expect(event.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(items()[1]);
+      expect(selected).toEqual([
+        { key: 'local:path/file-1.txt', index: 1, shiftKey: false, ctrlKey: false },
+      ]);
+      expect(items()[1].getAttribute('tabindex')).toBe('0');
+      expect(items()[0].getAttribute('tabindex')).toBe('-1');
+
+      press(items()[1], 'ArrowLeft');
+      expect(document.activeElement).toBe(items()[0]);
+      expect(selected.at(-1)?.index).toBe(0);
+    });
+
+    it('Down and Up move by a whole row of the grid', () => {
+      layOutGrid(4);
+      press(items()[1], 'ArrowDown');
+      expect(document.activeElement).toBe(items()[5]);
+      press(items()[5], 'ArrowUp');
+      expect(document.activeElement).toBe(items()[1]);
+    });
+
+    it('Down from above a shorter last row goes to the last item', () => {
+      layOutGrid(4);
+      press(items()[7], 'ArrowDown');
+      expect(document.activeElement).toBe(items()[9]);
+    });
+
+    it('does nothing, and lets the key through, at the edges', () => {
+      layOutGrid(4);
+      for (const [index, key] of [
+        [0, 'ArrowLeft'],
+        [0, 'ArrowUp'],
+        [9, 'ArrowRight'],
+        [9, 'ArrowDown'],
+        [8, 'ArrowDown'],
+      ] as const) {
+        expect(press(items()[index], key).defaultPrevented).toBe(false);
+      }
+      expect(selected).toEqual([]);
+    });
+
+    it('Home and End go to the first and last item', () => {
+      press(items()[4], 'End');
+      expect(document.activeElement).toBe(items()[9]);
+      press(items()[9], 'Home');
+      expect(document.activeElement).toBe(items()[0]);
+    });
+
+    it('End renders the rest of a long folder and focuses its last item', () => {
+      useFiles(450);
+      press(items()[0], 'End');
+      expect(items()).toHaveLength(450);
+      expect(document.activeElement).toBe(items()[449]);
+      expect(selected).toEqual([
+        { key: 'local:path/file-449.txt', index: 449, shiftKey: false, ctrlKey: false },
+      ]);
+    });
+
+    it('in the list view, Down and Up move and Left and Right are left alone', () => {
+      useFiles(5, 'list');
+      press(items()[0], 'ArrowDown');
+      expect(document.activeElement).toBe(items()[1]);
+      press(items()[1], 'ArrowUp');
+      expect(document.activeElement).toBe(items()[0]);
+      expect(press(items()[0], 'ArrowRight').defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(items()[0]);
+    });
+
+    it('Shift extends the selection; Ctrl moves focus only', () => {
+      press(items()[0], 'ArrowRight', { shiftKey: true });
+      expect(selected).toEqual([
+        { key: 'local:path/file-1.txt', index: 1, shiftKey: true, ctrlKey: false },
+      ]);
+
+      press(items()[1], 'ArrowRight', { ctrlKey: true });
+      expect(document.activeElement).toBe(items()[2]);
+      expect(selected).toHaveLength(1);
+    });
+
+    it.each([
+      [{}, false, false],
+      [{ ctrlKey: true }, false, true],
+      [{ shiftKey: true }, true, false],
+    ])('Space with %o selects the focused item', (init, shiftKey, ctrlKey) => {
+      const event = press(items()[2], ' ', init);
+      expect(event.defaultPrevented).toBe(true);
+      expect(selected).toEqual([{ key: 'local:path/file-2.txt', index: 2, shiftKey, ctrlKey }]);
+    });
+
+    it('leaves Alt and Ctrl + Shift arrows to the app shortcuts', () => {
+      expect(press(items()[0], 'ArrowRight', { altKey: true }).defaultPrevented).toBe(false);
+      expect(
+        press(items()[0], 'ArrowRight', { ctrlKey: true, shiftKey: true }).defaultPrevented
+      ).toBe(false);
+      expect(document.activeElement).not.toBe(items()[1]);
+      expect(selected).toEqual([]);
+    });
+
+    it('keeps the grid star out of the option: pointer only, hidden from screen readers', () => {
+      fixture.componentRef.setInput('starredMode', true);
+      fixture.detectChanges();
+      const toggled: string[] = [];
+      component.toggleStar.subscribe(item => toggled.push(item.entry.Name));
+      const star = items()[0].querySelector('.star-button') as HTMLElement;
+      expect(star.getAttribute('role')).not.toBe('button');
+      expect(star.hasAttribute('tabindex')).toBe(false);
+      expect(star.getAttribute('aria-hidden')).toBe('true');
+      expect(items()[0].querySelector('[role="button"], button, [tabindex]')).toBeNull();
+      star.click();
+      expect(toggled).toEqual(['file-0.txt']);
+    });
+
+    it('keeps the list star button in the focused row only', () => {
+      fixture.componentRef.setInput('starredMode', true);
+      useFiles(3, 'list');
+      const stars = Array.from(container().querySelectorAll<HTMLElement>('button.star-button'));
+      expect(stars.map(b => b.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
+      expect(press(stars[0], 'ArrowDown').defaultPrevented).toBe(false);
+      expect(container().querySelector('th:last-child')?.textContent?.trim()).toBe(
+        'nautilus.titles.starred'
+      );
+    });
+
+    it('remembers the item focused by a click as the tab stop', () => {
+      items()[6].focus();
+      fixture.detectChanges();
+      expect(items()[6].getAttribute('tabindex')).toBe('0');
+      expect(items()[0].getAttribute('tabindex')).toBe('-1');
+    });
+
+    it('arrow keys on the pane itself focus the current item', () => {
+      container().focus();
+      press(container(), 'ArrowDown');
+      expect(document.activeElement).toBe(items()[0]);
+      expect(selected.map(s => s.index)).toEqual([0]);
+    });
+
+    it('starts again from the first item in another folder', () => {
+      press(items()[0], 'ArrowRight');
+      fixture.componentRef.setInput('directoryKey', 'local:other');
+      fixture.detectChanges();
+      expect(items()[0].getAttribute('tabindex')).toBe('0');
+    });
   });
 });

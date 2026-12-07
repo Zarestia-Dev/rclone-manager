@@ -1,3 +1,8 @@
+<!-- The sidebar comes before the toolbar and the files, so keyboard users get a way past it.
+     Hidden until it has keyboard focus. -->
+<button type="button" class="skip-to-files" (click)="skipToFiles()">
+  {{ 'nautilus.view.skipToFiles' | translate }}
+</button>
 <mat-sidenav-container
   class="nautilus-overlay-pane"
   autosize
@@ -128,6 +133,13 @@
         }
         <app-nautilus-view-pane
           [attr.id]="$first ? leftPaneId : null"
+          [attr.role]="tabSvc.isSplitEnabled() ? 'region' : null"
+          [attr.aria-label]="
+            tabSvc.isSplitEnabled()
+              ? ((pane.index === 0 ? 'nautilus.view.leftPane' : 'nautilus.view.rightPane')
+                | translate)
+              : null
+          "
           [directoryKey]="pane.directoryKey"
           [files]="pane.files"
           [selection]="pane.selection"
@@ -158,6 +170,7 @@
           (dragEnded)="onDragEnded()"
           (itemClick)="onItemClick($event.item, $event.event, $event.index, pane.index)"
           (itemKeydown)="onItemKeydown($event.item, $event.event, pane.index)"
+          (itemSelect)="onItemSelect($event.item, $event.modifiers, $event.index, pane.index)"
           (navigateTo)="navigateTo($event)"
           (toggleStar)="nautilusService.toggleItem('starred', $event)"
           (toggleSort)="settings.toggleSort($event)"

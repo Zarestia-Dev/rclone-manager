@@ -148,6 +148,76 @@ describe('Nautilus paste destination', () => {
   });
 });
 
+describe('Nautilus skip to files', () => {
+  let host: HTMLElement;
+  const context = {
+    host: { nativeElement: null as unknown as HTMLElement },
+    tabSvc: { activePaneIndex: vi.fn((): 0 | 1 => 0) },
+  };
+
+  function skip(): void {
+    NautilusComponent.prototype['skipToFiles'].call(context as unknown as NautilusComponent);
+  }
+
+  function pane(index: number, items: string[], tabStop = items[0]): HTMLElement {
+    const wrapper = document.createElement('div');
+    wrapper.setAttribute('data-pane-index', String(index));
+    const list = document.createElement('div');
+    list.className = 'nautilus-grid';
+    list.tabIndex = items.length ? -1 : 0;
+    for (const key of items) {
+      const item = document.createElement('div');
+      item.setAttribute('data-item-key', key);
+      item.tabIndex = key === tabStop ? 0 : -1;
+      list.appendChild(item);
+    }
+    wrapper.appendChild(list);
+    return wrapper;
+  }
+
+  beforeEach(() => {
+    host = document.createElement('div');
+    const content = document.createElement('div');
+    content.className = 'nautilus-content';
+    host.appendChild(content);
+    document.body.appendChild(host);
+    context.host.nativeElement = host;
+    context.tabSvc.activePaneIndex.mockReturnValue(0);
+  });
+
+  afterEach(() => host.remove());
+
+  const content = (): HTMLElement => host.querySelector('.nautilus-content') as HTMLElement;
+  const focusedKey = (): string | null =>
+    (document.activeElement as HTMLElement | null)?.getAttribute('data-item-key') ?? null;
+
+  it("focuses the item in the active pane's tab order", () => {
+    content().append(pane(0, ['a', 'b']), pane(1, ['c', 'd'], 'd'));
+    context.tabSvc.activePaneIndex.mockReturnValue(1);
+    skip();
+    expect(focusedKey()).toBe('d');
+  });
+
+  it('focuses an empty pane itself', () => {
+    content().append(pane(0, []));
+    skip();
+    expect(document.activeElement).toBe(host.querySelector('.nautilus-grid'));
+  });
+
+  it('falls back to the first pane when the active one is not shown', () => {
+    content().append(pane(0, ['a', 'b'], 'b'));
+    context.tabSvc.activePaneIndex.mockReturnValue(1);
+    skip();
+    expect(focusedKey()).toBe('b');
+  });
+
+  it('does nothing while no pane is rendered', () => {
+    const before = document.activeElement;
+    skip();
+    expect(document.activeElement).toBe(before);
+  });
+});
+
 describe('Nautilus split divider gestures', () => {
   const context = {
     tabSvc: { splitDividerPos: signal(50) },
@@ -331,5 +401,36 @@ describe('Nautilus split divider gestures', () => {
     expect(context.settings.saveSplitDividerPos).not.toHaveBeenCalled();
     expect(context._splitDragCleanup).toBeUndefined();
     expect(document.body.style.cursor).toBe('crosshair');
+  });
+});
+
+describe('Nautilus keyboard selection in a pane', () => {
+  it('selects through the selection service and never opens the item', () => {
+    const files = [{ entry: { Path: 'a' } }, { entry: { Path: 'b' } }] as FileBrowserItem[];
+    const context = {
+      getActivePaneFiles: vi.fn(() => files),
+      selectionSvc: { handleItemClick: vi.fn() },
+      isMobile: (): boolean => true,
+      navigateTo: vi.fn(),
+    };
+    const modifiers = { shiftKey: true, ctrlKey: false, metaKey: false };
+
+    NautilusComponent.prototype.onItemSelect.call(
+      context as unknown as NautilusComponent,
+      files[1],
+      modifiers,
+      1,
+      1
+    );
+
+    expect(context.getActivePaneFiles).toHaveBeenCalledWith(1);
+    expect(context.selectionSvc.handleItemClick).toHaveBeenCalledExactlyOnceWith(
+      files[1],
+      modifiers,
+      1,
+      1,
+      files
+    );
+    expect(context.navigateTo).not.toHaveBeenCalled();
   });
 });

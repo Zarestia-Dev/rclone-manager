@@ -57,7 +57,10 @@ import { NautilusToolbarComponent } from './toolbar/nautilus-toolbar.component';
 import { OperationsPanelComponent } from '../operations-panel/operations-panel.component';
 import { NautilusTabsComponent } from './tabs/nautilus-tabs.component';
 import { NautilusTabOverviewComponent, TabPreview } from './tabs/nautilus-tab-overview.component';
-import { NautilusViewPaneComponent } from './view-pane/nautilus-view-pane.component';
+import {
+  NautilusViewPaneComponent,
+  SelectionModifiers,
+} from './view-pane/nautilus-view-pane.component';
 import { NautilusBottomBarComponent } from './bottom-bar/nautilus-bottom-bar.component';
 import { AndroidShareService } from 'src/app/services/ui/android-share.service';
 import { NautilusContextMenuComponent } from './context-menu/nautilus-context-menu.component';
@@ -104,6 +107,7 @@ export class NautilusComponent implements OnInit {
   private readonly pathService = inject(PathService);
   private readonly formatFileSizePipe = inject(FormatFileSizePipe);
   private readonly keyboard = inject(NautilusKeyboardDirective);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly nautilusService = inject(NautilusService);
   private readonly uiStateService = inject(UiStateService);
@@ -720,6 +724,22 @@ export class NautilusComponent implements OnInit {
 
   protected readonly leftPaneId = `nautilus-left-pane-${++nextLeftPaneId}`;
 
+  /**
+   * Moves focus to the active pane's files: the item in its tab order, or the
+   * pane itself when it has none (an empty folder, or still loading).
+   */
+  protected skipToFiles(): void {
+    const host = this.host.nativeElement;
+    const pane =
+      host.querySelector<HTMLElement>(
+        `.nautilus-content [data-pane-index="${this.tabSvc.activePaneIndex()}"]`
+      ) ?? host.querySelector<HTMLElement>('.nautilus-content [data-pane-index]');
+    const target =
+      pane?.querySelector<HTMLElement>('[data-item-key][tabindex="0"]') ??
+      pane?.querySelector<HTMLElement>('.nautilus-grid, .nautilus-list-container');
+    target?.focus();
+  }
+
   /** The left pane's share of the split, in whole percent, for the divider's `aria-valuenow`. */
   readonly splitDividerValue = computed(() => Math.round(this.tabSvc.splitDividerPos()));
 
@@ -818,6 +838,17 @@ export class NautilusComponent implements OnInit {
   onItemKeydown(item: FileBrowserItem, event: KeyboardEvent, paneIndex: 0 | 1): void {
     this.tabSvc.switchPane(paneIndex);
     this.keyboard.activateItem(event, item);
+  }
+
+  /** Selection made from the keyboard (arrow keys or Space); never opens the item. */
+  onItemSelect(
+    item: FileBrowserItem,
+    modifiers: SelectionModifiers,
+    index: number,
+    paneIndex: 0 | 1
+  ): void {
+    const files = this.getActivePaneFiles(paneIndex);
+    this.selectionSvc.handleItemClick(item, modifiers, index, paneIndex, files);
   }
 
   setContextItem(item: FileBrowserItem | null, paneIndex?: 0 | 1): void {
