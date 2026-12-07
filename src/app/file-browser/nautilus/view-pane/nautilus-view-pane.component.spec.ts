@@ -685,14 +685,29 @@ describe('NautilusViewPaneComponent (SRC-UX-003)', () => {
       expect(selected).toEqual([]);
     });
 
-    it('ignores keys pressed on the star button inside an item', () => {
+    it('keeps the grid star out of the option: pointer only, hidden from screen readers', () => {
       fixture.componentRef.setInput('starredMode', true);
       fixture.detectChanges();
+      const toggled: string[] = [];
+      component.toggleStar.subscribe(item => toggled.push(item.entry.Name));
       const star = items()[0].querySelector('.star-button') as HTMLElement;
-      expect(star.getAttribute('tabindex')).toBe('0');
-      expect(items()[1].querySelector('.star-button')?.getAttribute('tabindex')).toBe('-1');
-      expect(press(star, 'ArrowRight').defaultPrevented).toBe(false);
-      expect(press(star, ' ').defaultPrevented).toBe(false);
+      expect(star.getAttribute('role')).not.toBe('button');
+      expect(star.hasAttribute('tabindex')).toBe(false);
+      expect(star.getAttribute('aria-hidden')).toBe('true');
+      expect(items()[0].querySelector('[role="button"], button, [tabindex]')).toBeNull();
+      star.click();
+      expect(toggled).toEqual(['file-0.txt']);
+    });
+
+    it('keeps the list star button in the focused row only', () => {
+      fixture.componentRef.setInput('starredMode', true);
+      useFiles(3, 'list');
+      const stars = Array.from(container().querySelectorAll<HTMLElement>('button.star-button'));
+      expect(stars.map(b => b.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
+      expect(press(stars[0], 'ArrowDown').defaultPrevented).toBe(false);
+      expect(container().querySelector('th:last-child')?.textContent?.trim()).toBe(
+        'nautilus.titles.starred'
+      );
     });
 
     it('remembers the item focused by a click as the tab stop', () => {

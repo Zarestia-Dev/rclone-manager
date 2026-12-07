@@ -69,20 +69,16 @@
             "
           >
             @if (starredMode()) {
+              <!-- A pointer shortcut only: a button can't sit inside an option. Keyboard and
+                   screen reader users star and unstar from Properties (Alt+Return). -->
               <mat-icon
                 class="star-button"
-                role="button"
-                [attr.tabindex]="key === activeKey() ? 0 : -1"
+                aria-hidden="true"
                 [attr.title]="
                   (isStarred(item) ? 'nautilus.actions.unstar' : 'nautilus.actions.star')
                     | translate
                 "
-                [attr.aria-label]="
-                  (isStarred(item) ? 'nautilus.actions.unstar' : 'nautilus.actions.star')
-                    | translate
-                "
                 (click)="toggleStar.emit(item); $event.stopPropagation()"
-                (keydown.enter)="toggleStar.emit(item); $event.stopPropagation()"
                 [svgIcon]="isStarred(item) ? 'star' : 'star-outline'"
               ></mat-icon>
             }
@@ -241,12 +237,14 @@
         </ng-container>
 
         <ng-container matColumnDef="star">
-          <th mat-header-cell *matHeaderCellDef></th>
+          <th mat-header-cell *matHeaderCellDef>
+            <span class="cdk-visually-hidden">{{ 'nautilus.titles.starred' | translate }}</span>
+          </th>
           <td mat-cell *matCellDef="let item">
             <button
               matIconButton
               class="star-button"
-              [attr.tabindex]="getItemKey(item) === activeKey() ? 0 : -1"
+              [tabIndex]="getItemKey(item) === activeKey() ? 0 : -1"
               [attr.title]="
                 (isStarred(item) ? 'nautilus.actions.unstar' : 'nautilus.actions.star') | translate
               "
