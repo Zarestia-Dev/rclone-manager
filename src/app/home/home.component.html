@@ -55,8 +55,9 @@
               alt="RClone Manager Logo"
               class="no-remotes-icon"
             />
-            <span class="status-dot" [class]="backendStatusClass()"></span>
+            <span class="status-dot" [class]="backendStatusClass()" aria-hidden="true"></span>
             <p class="backend-name">{{ activeBackend() }}</p>
+            <span class="cdk-visually-hidden">{{ backendStatusLabel() | translate }}</span>
           </button>
 
           <h2>{{ 'home.emptyState.title' | translate }}</h2>
