@@ -3539,6 +3539,8 @@
       "removeBookmark": "移除書籤",
       "detachTab": "分離分頁",
       "duplicateTab": "複製分頁",
+      "moveTabLeft": "將分頁向左移",
+      "moveTabRight": "將分頁向右移",
       "closeOtherTabs": "關閉其他分頁",
       "closeTabsToRight": "關閉右側分頁",
       "about": "關於",

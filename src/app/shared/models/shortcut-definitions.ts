@@ -222,6 +222,18 @@ const NAUTILUS_SHORTCUTS: ShortcutDefinition[] = [
     categoryKey: 'shortcuts.categories.fileBrowserNautilus',
   },
   {
+    actionId: 'nautilus.moveTabLeft',
+    keys: 'Ctrl + Shift + PageUp',
+    descriptionKey: 'nautilus.contextMenu.moveTabLeft',
+    categoryKey: 'shortcuts.categories.fileBrowserNautilus',
+  },
+  {
+    actionId: 'nautilus.moveTabRight',
+    keys: 'Ctrl + Shift + PageDown',
+    descriptionKey: 'nautilus.contextMenu.moveTabRight',
+    categoryKey: 'shortcuts.categories.fileBrowserNautilus',
+  },
+  {
     actionId: 'nautilus.duplicateTab',
     keys: 'Ctrl + Shift + T',
     descriptionKey: 'nautilus.contextMenu.duplicateTab',

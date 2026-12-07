@@ -184,6 +184,18 @@ export class NautilusKeyboardDirective {
       }
     }
 
+    if (matchesShortcut('Ctrl + Shift + PageUp', event)) {
+      event.preventDefault();
+      this.tabSvc.moveTabBy(this.tabSvc.activeTabIndex(), -1);
+      return true;
+    }
+
+    if (matchesShortcut('Ctrl + Shift + PageDown', event)) {
+      event.preventDefault();
+      this.tabSvc.moveTabBy(this.tabSvc.activeTabIndex(), 1);
+      return true;
+    }
+
     if (matchesShortcut('Ctrl + Shift + Tab', event)) {
       event.preventDefault();
       const count = this.tabSvc.tabs().length;

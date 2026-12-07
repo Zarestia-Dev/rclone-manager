@@ -24,6 +24,7 @@
           (click)="onTabClick(vm.index)"
           (keydown.enter)="switchTab.emit(vm.index)"
           (keydown.space)="$event.preventDefault(); switchTab.emit(vm.index)"
+          (keydown)="onTabMoveKey($event, vm.tab, vm.index)"
           (mousedown)="onTabMiddleClick($event, vm.index)"
           (pointerdown)="onTabPointerDown($event, vm.tab, vm.index)"
           [cdkContextMenuTriggerFor]="tabContextMenu"
@@ -52,6 +53,24 @@
     <button class="menu-item" cdkMenuItem (click)="duplicateTab.emit(tabIdx)">
       <span class="item-label">{{ 'nautilus.contextMenu.duplicateTab' | translate }}</span>
     </button>
+    @if (tabIdx > 0) {
+      <button
+        class="menu-item"
+        cdkMenuItem
+        (click)="moveTab.emit({ previousIndex: tabIdx, currentIndex: tabIdx - 1 })"
+      >
+        <span class="item-label">{{ 'nautilus.contextMenu.moveTabLeft' | translate }}</span>
+      </button>
+    }
+    @if (tabIdx < tabs().length - 1) {
+      <button
+        class="menu-item"
+        cdkMenuItem
+        (click)="moveTab.emit({ previousIndex: tabIdx, currentIndex: tabIdx + 1 })"
+      >
+        <span class="item-label">{{ 'nautilus.contextMenu.moveTabRight' | translate }}</span>
+      </button>
+    }
     <mat-divider />
     <button class="menu-item" cdkMenuItem (click)="closeTab.emit(tabIdx)">
       <span class="item-label">{{ 'nautilus.contextMenu.closeTab' | translate }}</span>

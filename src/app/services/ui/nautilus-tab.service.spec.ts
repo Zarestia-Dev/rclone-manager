@@ -365,6 +365,25 @@ describe('NautilusTabService navigation', () => {
     expect(getStat).not.toHaveBeenCalled();
   });
 
+  it('moves a tab one place at a time, keeping the active tab selected', () => {
+    service.createTab(remote, 'b');
+    service.createTab(remote, 'c');
+    const ids = (): number[] => service.tabs().map(tab => tab.id);
+    const [first, second, third] = ids();
+    service.switchTab(1);
+    expect(service.moveTabBy(1, -1)).toBe(true);
+    expect(ids()).toEqual([second, first, third]);
+    expect(service.activeTabIndex()).toBe(0);
+    expect(service.moveTabBy(0, -1)).toBe(false);
+    expect(service.moveTabBy(0, 1)).toBe(true);
+    expect(service.moveTabBy(1, 1)).toBe(true);
+    expect(ids()).toEqual([first, third, second]);
+    expect(service.activeTabIndex()).toBe(2);
+    expect(service.moveTabBy(2, 1)).toBe(false);
+    expect(service.moveTabBy(5, -1)).toBe(false);
+    expect(ids()).toEqual([first, third, second]);
+  });
+
   it('restores the original tab and split pane, including a previously closed tab', async () => {
     service.toggleSplit();
     service.switchPane(1);
