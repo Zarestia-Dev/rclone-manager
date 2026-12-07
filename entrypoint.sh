@@ -73,6 +73,8 @@ if [ "$LEGACY_RCLONE_CACHE" != "$RCLONE_CACHE" ] && [ -d "$LEGACY_RCLONE_CACHE" 
         fi
     fi
     mv "$LEGACY_RCLONE_CACHE" "$RCLONE_CACHE" || echo "⚠️ Could not move rclone's cache; it stays in $LEGACY_RCLONE_CACHE."
+elif [ "$LEGACY_RCLONE_CACHE" != "$RCLONE_CACHE" ] && [ -n "$(ls -A "$LEGACY_RCLONE_CACHE" 2>/dev/null)" ] && [ -e "$RCLONE_CACHE" ]; then
+    echo "ℹ️ $RCLONE_CACHE already exists, so the old cache in $LEGACY_RCLONE_CACHE was not moved. Rclone doesn't use it any more; delete it once you've checked it holds nothing you need."
 fi
 
 # =============================================================================
