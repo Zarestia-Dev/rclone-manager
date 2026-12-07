@@ -159,7 +159,11 @@
   --yellow-text: #815f00;
   --purple-text: #8939a4;
   --warn-color-text: #c30000;
-  --dim-color-text: var(--dim-color);
+  // Dim text that labels or explains something (section headers, column headers, empty hints)
+  // rather than secondary detail. libadwaita's 55% dim reads about 3.2:1 on light backgrounds;
+  // 70% keeps it lighter than body text and reaches 4.5:1 on the window and sidebar colours.
+  // Dark mode's 55% already does, so there it stays --dim-color.
+  --dim-color-text: color-mix(in srgb, var(--window-fg-color) 70%, transparent);
 
   // Shadows
   --shadow-color: rgba(0, 0, 0, 0.08);
@@ -685,6 +689,7 @@ $dark-theme: (
   .light,
   .dark {
     --dim-color: color-mix(in srgb, var(--window-fg-color) 90%, transparent);
+    --dim-color-text: var(--dim-color);
   }
 }
 
