@@ -360,6 +360,7 @@
       "remoteFilter": "Filtro Remoto",
       "backendFilter": "Filtro de Backend",
       "profileFilter": "Filtro de Perfil",
+      "workflowFilter": "Filtro de fluxo de trabalho",
       "autoAcknowledge": "Reconhecer Automático",
       "autoAcknowledgeHint": "Marcar automaticamente os alertas como reconhecidas. Ótimo para alertas que já acionam notificações do sistema.",
       "actions": "Ações para Despertar",
@@ -367,8 +368,7 @@
       "noActionsHint": "É necessário criar uma ação de aviso primeiro antes que possa ser atribuída a uma regra.",
       "filtersEmptyHint": "Deixe em branco para que sejam registrados todos os eventos.",
       "scopeFilters": "Filtros de Escopo",
-      "allEvents": "Todos os eventos",
-      "workflowFilter": "Filtro de fluxo de trabalho"
+      "allEvents": "Todos os eventos"
     },
     "events": {
       "job": "Operações de Arquivos & Tarefas",
@@ -2169,6 +2169,47 @@
       "stopAndQuit": "Parar e Sair"
     }
   },
+  "powerMenu": {
+    "title": "Opções de energia",
+    "executing": "Executando ação...",
+    "activeOpsTitle": "Tarefas ativas em andamento",
+    "activeOpsCount": "{{jobs}} transferências, {{mounts}} montagens, {{serves}} compartilhamentos em execução",
+    "actions": {
+      "shutdownApp": {
+        "title": "Fechar aplicativo",
+        "desc": "Encerra o RClone Manager e as tarefas em segundo plano com segurança"
+      },
+      "restartApp": {
+        "title": "Reiniciar aplicativo",
+        "desc": "Reinicia o aplicativo e o servidor web"
+      },
+      "emergencyStop": {
+        "title": "Parada de emergência",
+        "desc": "Interrompe imediatamente todas as transferências ativas e desmonta as unidades"
+      },
+      "systemShutdown": {
+        "title": "Desligar sistema",
+        "desc": "Desliga completamente o computador / servidor hospedeiro"
+      },
+      "systemSleep": {
+        "title": "Suspender / Dormir",
+        "desc": "Coloca a máquina hospedeira em suspensão"
+      },
+      "systemLock": {
+        "title": "Bloquear sessão",
+        "desc": "Bloqueia a sessão de usuário atual"
+      }
+    },
+    "status": {
+      "shuttingDown": "O aplicativo está sendo encerrado...",
+      "restarting": "O aplicativo está reiniciando...",
+      "stoppingOperations": "Interrompendo todas as operações...",
+      "emergencyStopSuccess": "Todas as operações ativas e montagens foram interrompidas",
+      "hostShuttingDown": "O sistema operacional está desligando...",
+      "hostSleeping": "Colocando o sistema em suspensão...",
+      "hostLocking": "Bloqueando a sessão do usuário..."
+    }
+  },
   "modals": {
     "actionSelection": {
       "title": "Configurar Ações Rápidas",
@@ -3591,7 +3632,6 @@
       "showTabs": "Mostrar Abas Abertas",
       "openTabsCount": {
         "one": "{{count}} aba aberta",
-        "many": "{{count}} abas abertas",
         "other": "{{count}} abas abertas"
       }
     },
@@ -4048,6 +4088,8 @@
       "filesFailed": "Arquivos que não puderam ser enviados: {{count}}"
     },
     "rclone": {
+      "downloadCancelled": "Download cancelado pelo usuário",
+      "noUpdateAvailable": "Nenhuma atualização disponível",
       "mountPluginInstallFailed": "Falha ao instalar o plug-in de montagem: {{error}}",
       "mountPluginVerificationFailed": "A instalação foi bem-sucedida, mas a verificação falhou. Pode ser necessário reiniciar.",
       "configEncrypted": "A configuração está criptografada e não foi fornecido senha",
@@ -4076,9 +4118,7 @@
       "startupTimeout": "Tempo esgotado aguardando a API do rclone ficar pronta ({{seconds}} s)",
       "librcloneInitFailed": "Falha ao inicializar o librclone: {{error}}",
       "encryptionCheckFailed": "Falha ao verificar se a configuração está criptografada: {{error}}",
-      "configLoadFailed": "Falha ao carregar o arquivo de configuração do rclone: {{error}}",
-      "downloadCancelled": "Download cancelado pelo usuário",
-      "noUpdateAvailable": "Nenhuma atualização disponível"
+      "configLoadFailed": "Falha ao carregar o arquivo de configuração do rclone: {{error}}"
     },
     "security": {
       "passwordEmpty": "A senha não pode estar vazia",
@@ -4337,11 +4377,11 @@
     "archivecreateCount": "Arquivo [{{active}}]/[{{total}}]",
     "serveCount": "Servir [{{active}}/{{total}}]",
     "quickRunsCount": "Execuções Rápidas [{{active}}/{{total}}]",
+    "workflowsCount": "Fluxos de Trabalho [{{active}}/{{total}}]",
     "tooltipDefault": "RClone Manager",
     "tooltipTasks": "Tarefas: {{count}}",
     "tooltipMounts": "Montagens: {{count}}",
     "tooltipServes": "Serviços: {{count}}",
-    "workflowsCount": "Fluxos de Trabalho [{{active}}/{{total}}]",
     "indexCount": "Listagens de diretório [{{active}}/{{total}}]"
   },
   "powerInhibitor": {
@@ -4410,6 +4450,10 @@
       "jobCompleted": "A operação “{{type}}” para {{remote}} em {{backend}} foi concluída com sucesso.",
       "jobFailed": "A operação “{{type}}” para {{remote}} em {{backend}} falhou: {{error}}",
       "jobStopped": "A operação “{{type}}” para {{remote}} em {{backend}} foi interrompida.",
+      "workflowStarted": "O fluxo de trabalho '{{name}}' iniciou sua execução.",
+      "workflowCompleted": "O fluxo '{{name}}' foi concluído com sucesso em {{duration}}.",
+      "workflowFailed": "O fluxo '{{name}}' falhou: {{error}}",
+      "workflowStopped": "O fluxo '{{name}}' foi interrompido.",
       "serveStarted": "Iniciou o servidor para {{remote}} em {{backend}}.",
       "serveFailed": "Falha ao iniciar o servidor para {{remote}} no {{backend}}: {{error}}",
       "serveStopped": "Serviço parado para {{remote}} no {{backend}}.",
@@ -4443,10 +4487,6 @@
       "enginePasswordRequired": "É necessário inserir uma senha para acessar o arquivo de configuração.",
       "engineAuthFailed": "Falha na autenticação com o motor rclone: {{error}}",
       "powerInhibited": "Operações ativas estão impedindo a suspensão do sistema.",
-      "workflowStarted": "O fluxo de trabalho '{{name}}' iniciou sua execução.",
-      "workflowCompleted": "O fluxo '{{name}}' foi concluído com sucesso em {{duration}}.",
-      "workflowFailed": "O fluxo '{{name}}' falhou: {{error}}",
-      "workflowStopped": "O fluxo '{{name}}' foi interrompido.",
       "unmountFailed": "Falha ao desmontar {{remote}} no {{backend}}: {{error}}",
       "serveStopFailed": "Falha ao parar o servidor {{protocol}} para {{remote}} no {{backend}}: {{error}}"
     },
@@ -4714,9 +4754,9 @@
       "actions": {
         "duplicate": "Duplicar Nó",
         "delete": "Excluir Nó",
+        "inspectJob": "Inspecionar Tarefa",
         "duplicateWorkflow": "Duplicar Fluxo",
-        "deleteWorkflow": "Excluir Fluxo",
-        "inspectJob": "Inspecionar Tarefa"
+        "deleteWorkflow": "Excluir Fluxo"
       },
       "canvas": {
         "navigation": "Navegação da tela",
@@ -4798,23 +4838,27 @@
         "severity": "Nível de Gravidade",
         "severityInfo": "Informação",
         "severityError": "Erro / Alerta",
-        "openDetailed": "Configurações Detalhadas",
-        "openDetailedTooltip": "Abrir editor completo de parâmetros e opções",
-        "activeConfig": "Configuração Ativa e Opções",
-        "noActiveConfig": "Nenhuma opção ou filtro adicional configurado",
-        "removeFlag": "Remover parâmetro",
-        "addFlagsHint": "Clique em Configurações Detalhadas para configurar parâmetros avançados do Rclone, filtros e opções VFS.",
         "manualDesc": "O acionador manual inicia o fluxo sob demanda. Nenhuma configuração adicional necessária.",
         "parallelForkDesc": "Divide a execução em múltiplos ramos paralelos simultâneos.",
         "joinDesc": "Aguarda a conclusão de todos os ramos paralelos antes de prosseguir.",
         "jobEventProfile": "Perfil / Tarefa de destino",
         "jobEventPlaceholder": "Selecione um perfil para monitorar",
+        "targetMountNode": "Nó de montagem de destino",
+        "targetMountNodePlaceholder": "Selecione o nó de montagem",
+        "targetServeNode": "Nó de compartilhamento de destino",
+        "targetServeNodePlaceholder": "Selecione o nó de compartilhamento",
         "unmountPlaceholder": "/mnt/remoto ou C:\\Mount",
         "delayPreset5s": "5s",
         "delayPreset15s": "15s",
         "delayPreset30s": "30s",
         "delayPreset1m": "1m",
         "delayPreset5m": "5m",
+        "openDetailed": "Configurações Detalhadas",
+        "openDetailedTooltip": "Abrir editor completo de parâmetros e opções",
+        "activeConfig": "Configuração Ativa e Opções",
+        "noActiveConfig": "Nenhuma opção ou filtro adicional configurado",
+        "removeFlag": "Remover parâmetro",
+        "addFlagsHint": "Clique em Configurações Detalhadas para configurar parâmetros avançados do Rclone, filtros e opções VFS.",
         "appStartDesc": "Acionado automaticamente na inicialização do aplicativo com atraso opcional.",
         "startupDelay": "Atraso na inicialização (segundos)",
         "delay0s": "Imediato (0s)",
@@ -4856,10 +4900,6 @@
         "openInBrowser": "Abrir no navegador",
         "serveProtocol": "Protocolo de compartilhamento",
         "serveAddress": "Endereço / Porta de compartilhamento",
-        "targetMountNode": "Nó de montagem de destino",
-        "targetMountNodePlaceholder": "Selecione o nó de montagem",
-        "targetServeNode": "Nó de compartilhamento de destino",
-        "targetServeNodePlaceholder": "Selecione o nó de compartilhamento",
         "modeTargetNode": "Nó de destino",
         "serverId": "ID de servidor",
         "modeCustom": "Personalizado",
@@ -4934,6 +4974,10 @@
           "healthStatusMsg": "A etapa do fluxo de trabalho terminou com o status: {{prev.status}}.\nTransferido: {{prev.bytesFormatted}}"
         }
       },
+      "liveStatus": {
+        "mounted": "Montado",
+        "serving": "Servindo"
+      },
       "status": {
         "running": "Executando",
         "success": "Concluído",
@@ -4988,6 +5032,8 @@
         "notificationDesc": "Exibir banner de notificação no sistema",
         "unmount": "Desmontar Remoto",
         "unmountDesc": "Desmontar com segurança o sistema de arquivos local ativo",
+        "stopServe": "Parar compartilhamento",
+        "stopServeDesc": "Interrompe instâncias ativas de compartilhamento de rede",
         "appStart": "Ao iniciar o aplicativo",
         "appStartDesc": "Acionado automaticamente quando o RClone Manager inicia",
         "cleanup": "Esvaziar lixeira",
@@ -5002,8 +5048,6 @@
         "systemPowerDesc": "Suspende, bloqueia ou desliga o sistema hospedeiro",
         "logAudit": "Registro de auditoria",
         "logAuditDesc": "Grava uma entrada no registro de execução do fluxo",
-        "stopServe": "Parar compartilhamento",
-        "stopServeDesc": "Interrompe instâncias ativas de compartilhamento de rede",
         "sync": "Sincronizar",
         "copy": "Cópia",
         "check": "Verificar",
@@ -5072,6 +5116,7 @@
       "name": "Nome do Fluxo",
       "description": "Descrição do Fluxo",
       "descriptionPlaceholder": "Descreva o propósito deste fluxo de trabalho...",
+      "showInTray": "Mostrar na bandeja do sistema",
       "deleteConfirm": "Tem certeza de que deseja excluir este fluxo de trabalho?",
       "stats": {
         "title": "Visão Geral",
@@ -5079,10 +5124,6 @@
         "connections": "Conexões",
         "created": "Criado",
         "updated": "Atualizado"
-      },
-      "liveStatus": {
-        "mounted": "Montado",
-        "serving": "Servindo"
       },
       "recipes": {
         "driftCheckSync": {
@@ -5202,7 +5243,6 @@
         "title": "Bem-vindo ao Construtor de Fluxos",
         "subtitle": "Crie um novo fluxo de trabalho ou escolha um modelo para automatizar suas operações do rclone."
       },
-      "showInTray": "Mostrar na bandeja do sistema",
       "copyName": "{{name}} (cópia)"
     },
     "shortcuts": {
@@ -5338,47 +5378,6 @@
         "false": "Deshabilitado (false)",
         "unset": "Não definido"
       }
-    }
-  },
-  "powerMenu": {
-    "title": "Opções de energia",
-    "executing": "Executando ação...",
-    "activeOpsTitle": "Tarefas ativas em andamento",
-    "activeOpsCount": "{{jobs}} transferências, {{mounts}} montagens, {{serves}} compartilhamentos em execução",
-    "actions": {
-      "shutdownApp": {
-        "title": "Fechar aplicativo",
-        "desc": "Encerra o RClone Manager e as tarefas em segundo plano com segurança"
-      },
-      "restartApp": {
-        "title": "Reiniciar aplicativo",
-        "desc": "Reinicia o aplicativo e o servidor web"
-      },
-      "emergencyStop": {
-        "title": "Parada de emergência",
-        "desc": "Interrompe imediatamente todas as transferências ativas e desmonta as unidades"
-      },
-      "systemShutdown": {
-        "title": "Desligar sistema",
-        "desc": "Desliga completamente o computador / servidor hospedeiro"
-      },
-      "systemSleep": {
-        "title": "Suspender / Dormir",
-        "desc": "Coloca a máquina hospedeira em suspensão"
-      },
-      "systemLock": {
-        "title": "Bloquear sessão",
-        "desc": "Bloqueia a sessão de usuário atual"
-      }
-    },
-    "status": {
-      "shuttingDown": "O aplicativo está sendo encerrado...",
-      "restarting": "O aplicativo está reiniciando...",
-      "stoppingOperations": "Interrompendo todas as operações...",
-      "emergencyStopSuccess": "Todas as operações ativas e montagens foram interrompidas",
-      "hostShuttingDown": "O sistema operacional está desligando...",
-      "hostSleeping": "Colocando o sistema em suspensão...",
-      "hostLocking": "Bloqueando a sessão do usuário..."
     }
   },
   "vault": {
