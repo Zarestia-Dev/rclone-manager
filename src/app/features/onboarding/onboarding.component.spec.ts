@@ -351,6 +351,57 @@ describe('OnboardingComponent', () => {
       expect(headings.length).toBe(1);
     });
 
+    describe('install steps', () => {
+      beforeEach(() => {
+        systemHealthMock.rcloneInstalled.set(false);
+        systemHealthMock.mountPluginInstalled.set(false);
+        fixture.detectChanges();
+      });
+      const show = (key: string): void => {
+        component.currentCardIndex.set(component.cards().findIndex(c => c.key === key));
+        fixture.detectChanges();
+      };
+      const busy = { stage: 'downloading', downloadedBytes: 10, totalBytes: 100 };
+
+      it('names the "I won\'t use mount" switch after its title', () => {
+        show('installPlugin');
+        const toggle: HTMLElement = fixture.nativeElement.querySelector('[role="switch"]');
+        const labelIds = (toggle.getAttribute('aria-labelledby') ?? '').split(' ');
+        const label = labelIds
+          .map(id => document.getElementById(id) ?? fixture.nativeElement.querySelector(`#${id}`))
+          .map(el => el?.textContent?.trim())
+          .join(' ');
+        expect(label).toBe('onboarding.cards.installPlugin.skipMountTitle');
+        const desc = fixture.nativeElement.querySelector(
+          `#${toggle.getAttribute('aria-describedby')}`
+        );
+        expect(desc?.textContent?.trim()).toBe('onboarding.cards.installPlugin.skipMountDesc');
+      });
+
+      it('has no axe violations while rclone or the plugin is downloading', async () => {
+        show('installRclone');
+        component.installing.set(true);
+        installationServiceMock.rcloneProgress.set(busy);
+        fixture.detectChanges();
+        expect(await axeViolations(fixture.nativeElement)).toEqual([]);
+
+        component.installing.set(false);
+        show('installPlugin');
+        component.downloadingPlugin.set(true);
+        installationServiceMock.mountPluginProgress.set(busy);
+        fixture.detectChanges();
+        expect(await axeViolations(fixture.nativeElement)).toEqual([]);
+      });
+
+      it('does not call a running install incomplete', () => {
+        show('installRclone');
+        component.installing.set(true);
+        fixture.detectChanges();
+        expect(component.primaryButton().disabled).toBe(true);
+        expect(component.primaryButton().titleKey).toBeNull();
+      });
+    });
+
     it('announces the new step to screen readers only after a step change', () => {
       const live = (): HTMLElement => fixture.nativeElement.querySelector('[aria-live="polite"]');
       fixture.detectChanges();

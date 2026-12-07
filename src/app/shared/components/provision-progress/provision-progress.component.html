@@ -1,7 +1,7 @@
 @if (progress(); as prog) {
   <div class="provision-progress-card">
     <div class="progress-info">
-      <span class="stage-label">
+      <span class="stage-label" role="status">
         <mat-icon svgIcon="spinner" class="colorful-spinner"></mat-icon>
         {{ 'provision.stages.' + prog.stage | translate }}
       </span>
@@ -16,6 +16,7 @@
       </span>
     </div>
     <mat-progress-bar
+      [attr.aria-label]="'provision.stages.' + prog.stage | translate"
       [mode]="
         prog.stage === 'downloading' && percentage() !== null ? 'determinate' : 'indeterminate'
       "
