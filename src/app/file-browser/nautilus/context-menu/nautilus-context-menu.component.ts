@@ -24,6 +24,8 @@ import { isServerMode } from 'src/app/services/infrastructure/platform/api-clien
 import { CopyToClipboardDirective } from '../../../shared/directives/copy-to-clipboard.directive';
 import { FileBrowserItem, FilePickerConfig, DEFAULT_PICKER_OPTIONS } from '@app/types';
 import { SlideMenuController } from 'src/app/shared/utils';
+import { PersistentMenuItemDirective } from 'src/app/shared/directives/persistent-menu-item.directive';
+import { SlidingMenuDirective } from 'src/app/shared/directives/sliding-menu.directive';
 
 @Component({
   selector: 'app-nautilus-context-menu',
@@ -34,6 +36,8 @@ import { SlideMenuController } from 'src/app/shared/utils';
     MatDividerModule,
     CdkMenuModule,
     CopyToClipboardDirective,
+    PersistentMenuItemDirective,
+    SlidingMenuDirective,
   ],
   templateUrl: './nautilus-context-menu.component.html',
   styleUrls: ['../../../styles/_slide-menu.scss'],
