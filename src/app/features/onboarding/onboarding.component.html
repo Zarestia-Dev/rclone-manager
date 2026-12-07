@@ -197,6 +197,16 @@
       </div>
     </div>
 
+    <!-- Screen readers hear the new step; the slide itself changes without moving focus. -->
+    <p class="cdk-visually-hidden" aria-live="polite">
+      @if (stepChanged()) {
+        {{
+          'modals.wizard.stepOf'
+            | translate: { current: currentCardIndex() + 1, total: cards().length }
+        }}: {{ currentCard()?.title ?? '' | translate }}
+      }
+    </p>
+
     <div class="footer-navigation">
       @if (currentCardIndex() > 0) {
         <button matButton (click)="previousCard()" class="secondary">
@@ -211,7 +221,7 @@
       }
 
       @if (isCancellable()) {
-        <button matButton="outlined" (click)="cancelActiveTask()">
+        <button #cancelButtonRef matButton="outlined" (click)="cancelActiveTask()">
           <mat-icon svgIcon="circle-xmark"></mat-icon>
           {{ 'common.cancel' | translate }}
         </button>
@@ -219,6 +229,7 @@
 
       @let btn = primaryButton();
       <button
+        #primaryButtonRef
         matButton="filled"
         data-tone="primary"
         (click)="btn.action()"

@@ -5,7 +5,9 @@ import {
   computed,
   ChangeDetectionStrategy,
   DestroyRef,
+  ElementRef,
   HostListener,
+  afterNextRender,
 } from '@angular/core';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
@@ -93,6 +95,17 @@ export class RepairSheetComponent {
   private readonly modalService = inject(ModalService);
   private readonly systemInfoService = inject(SystemInfoService);
   private readonly backendTranslation = inject(BackendTranslationService);
+
+  constructor() {
+    // The bottom sheet container is the dialog; name it after the sheet's title and message so
+    // screen readers say what needs repairing when it opens, not just "dialog".
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    afterNextRender(() => {
+      const dialog = host.closest('[role="dialog"]');
+      dialog?.setAttribute('aria-labelledby', 'repair-sheet-title');
+      dialog?.setAttribute('aria-describedby', 'repair-sheet-message');
+    });
+  }
 
   readonly isTestingPort = signal<boolean>(false);
   readonly portTestResult = signal<'untested' | 'available' | 'occupied'>(
