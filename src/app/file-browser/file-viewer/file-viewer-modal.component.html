@@ -9,6 +9,15 @@
       }
     </div>
   </div>
+  <div class="cdk-visually-hidden" role="status" aria-live="polite" aria-atomic="true">
+    @if (currentItem()) {
+      {{ fileName() }},
+      {{
+        'fileBrowser.fileViewer.position'
+          | translate: { index: currentIndex() + 1, total: data.items.length }
+      }}
+    }
+  </div>
   <div class="header-actions">
     @if (!data.isDirectUrl && canPreviewText() && currentFileType() === 'text') {
       <button
@@ -131,7 +140,6 @@
 
 <main
   role="main"
-  aria-live="polite"
   class="content-container"
   [class.loading]="isLoading()"
   [class.slide-next]="slideDirection() === 'next'"
@@ -439,11 +447,7 @@
       </div>
     }
     @case ('binary') {
-      <div
-        class="unsupported-container"
-        [class.has-hex-dump]="hexDumpRows().length > 0"
-        role="status"
-      >
+      <div class="unsupported-container" [class.has-hex-dump]="hexDumpRows().length > 0">
         <div class="icon-wrapper">
           <mat-icon
             [svgIcon]="

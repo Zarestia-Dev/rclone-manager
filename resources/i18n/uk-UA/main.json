@@ -2010,6 +2010,7 @@
       }
     },
     "fileViewer": {
+      "position": "{{index}} з {{total}}",
       "closeViewer": "Закрити переглядач",
       "download": "Завантажити {{name}}",
       "previousFile": "Попередній файл",

@@ -1944,6 +1944,7 @@
       }
     },
     "fileViewer": {
+      "position": "{{index}} / {{total}}",
       "closeViewer": "ビューアーを閉じる",
       "download": "{{name}} をダウンロード",
       "previousFile": "前のファイル",

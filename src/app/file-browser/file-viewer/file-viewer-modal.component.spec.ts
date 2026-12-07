@@ -2,9 +2,11 @@ import { describe, it, expect, beforeEach, vi, afterEach, type Mock } from 'vite
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, HttpErrorResponse } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { signal } from '@angular/core';
 import { ArchiveListItem, Entry } from '@app/types';
+import { virtual } from '@guidepup/virtual-screen-reader';
+import { firstValueFrom } from 'rxjs';
 
 import { FileViewerModalComponent } from './file-viewer-modal.component';
 import { FileViewerService } from 'src/app/services/ui/file-viewer.service';
@@ -814,6 +816,49 @@ describe('FileViewerModalComponent', () => {
 
       expect(mockDestroy).toHaveBeenCalled();
       expect((component as unknown as { editorView: unknown }).editorView).toBeNull();
+    });
+  });
+
+  describe('as heard by a screen reader', () => {
+    beforeEach(() => virtual.start({ container: document.body }));
+    afterEach(() => virtual.stop());
+
+    const settle = async (): Promise<void> => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await new Promise(resolve => setTimeout(resolve, 50));
+    };
+
+    it('announces the selected file and leaves the preview outside the live region', async () => {
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('en-US', {
+        fileBrowser: { fileViewer: { position: '{{index}} of {{total}}' } },
+      });
+      await firstValueFrom(translate.use('en-US'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await virtual.clearSpokenPhraseLog();
+
+      await component.next();
+      await settle();
+
+      const root: HTMLElement = fixture.nativeElement;
+      const status = root.querySelector('.file-viewer-header [role="status"]');
+      expect(status?.textContent).toContain(mockItems[1].Name);
+      expect(status?.textContent).toContain('2 of 3');
+      const announcement = (await virtual.spokenPhraseLog()).join(' ');
+      expect(announcement).toMatch(/photo\.jpg,\s*2 of 3/);
+      expect(root.querySelector('main')?.closest('[aria-live], [role="status"]')).toBeNull();
+
+      component.currentFileType.set('binary');
+      component.hexDumpRows.set([
+        { offset: '00000000', hex: '53 51 4C 69 74 65 20 66', ascii: 'SQLite f' },
+      ]);
+      await settle();
+      const hexDump = root.querySelector('.hex-dump-content');
+      expect(hexDump?.textContent).toContain('SQLite f');
+      expect(hexDump?.closest('[aria-live], [role="status"], [role="alert"]')).toBeNull();
+      expect((await virtual.spokenPhraseLog()).join(' ')).not.toContain('SQLite f');
     });
   });
 });

@@ -1988,6 +1988,7 @@
       }
     },
     "fileViewer": {
+      "position": "{{index}} z {{total}}",
       "closeViewer": "Zavrieť prehliadač",
       "download": "Stiahnuť {{name}}",
       "previousFile": "Predchádzajúci súbor",
