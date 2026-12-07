@@ -72,6 +72,7 @@
     "@angular/cli": "^22.2.4",
     "@angular/compiler-cli": "^22.2.3",
     "@eslint/js": "^10.0.1",
+    "@guidepup/virtual-screen-reader": "0.33.0",
     "@tauri-apps/cli": "^2.12.6",
     "@types/jasmine": "~7.0.0",
     "@types/node": "^26.6.5",
