@@ -3,6 +3,7 @@
     class="material-context-menu sliding-container nautilus-sliding-container"
     cdkMenu
     [style.height.px]="menuCtrl.contextMenuHeight()"
+    [appSlidingMenu]="menuCtrl.currentMenuView()"
   >
     <div class="menu-pages-track" [class.show-submenu]="menuCtrl.currentMenuView() === 'submenu'">
       <!-- Main Page -->
@@ -47,7 +48,9 @@
               @if (actions.contextMenuItem()?.entry?.IsDir) {
                 <button
                   class="menu-item space-between"
-                  (click)="menuCtrl.openSubmenu(); $event.stopPropagation()"
+                  appPersistentMenuItem
+                  data-slide-menu="open"
+                  (cdkMenuItemTriggered)="menuCtrl.openSubmenu()"
                 >
                   <span class="item-label">{{ 'nautilus.contextMenu.open' | translate }}</span>
                   <mat-icon svgIcon="chevron-right"></mat-icon>
@@ -212,7 +215,9 @@
       <div class="menu-page" [class.active-page]="menuCtrl.currentMenuView() === 'submenu'">
         <button
           class="menu-item centered-item"
-          (click)="menuCtrl.goBack(); $event.stopPropagation()"
+          appPersistentMenuItem
+          data-slide-menu="back"
+          (cdkMenuItemTriggered)="menuCtrl.goBack()"
         >
           <span class="item-label">{{ 'common.back' | translate }}</span>
         </button>
