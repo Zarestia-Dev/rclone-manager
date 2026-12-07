@@ -72,6 +72,10 @@
     stroke-dasharray: 8 14;
     pointer-events: none;
     animation: wireDash 1s linear infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
   }
 
   .wire-action-handle {

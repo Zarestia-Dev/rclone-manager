@@ -221,3 +221,15 @@
     color: var(--window-fg-color);
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .power-modal-header,
+  .power-close-btn,
+  .action-card,
+  .action-card .action-badge,
+  .power-modal-footer,
+  .executing-overlay,
+  .executing-overlay .spinner-wrapper .executing-spinner {
+    animation: none;
+  }
+}

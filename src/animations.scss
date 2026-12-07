@@ -578,15 +578,78 @@
   animation: expandHeightOut 250ms ease-in-out forwards;
 }
 
-// ===== RESPONSIVE ANIMATIONS =====
-// Disable animations on devices that prefer reduced motion
+// ===== REDUCED MOTION =====
+// Suppress nonessential motion while keeping loading and progress indicators perceivable.
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  :root {
+    --transition-fast: 0s;
+    --transition-standard: 0s;
+    --transition-cubic: 0.01ms linear;
+  }
+
+  .animate-copy,
+  .animate-move,
+  .animate-spin,
+  .spin,
+  .animate-pulse-blue,
+  .animate-pulse-green,
+  .animate-pulse-yellow,
+  .animate-pulse-orange,
+  .animate-pulse-red,
+  .animate-breathing {
+    animation: none;
+  }
+
+  // Static placeholder state for skeleton loaders
+  .animate-shimmer {
+    animation: none;
+    background: var(--bg-elevated-3);
+  }
+
+  // Complete enter/leave animations immediately so Angular's animationend listeners still fire
+  .slide-overlay-enter,
+  .slide-overlay-leave,
+  .slide-overlay-left-enter,
+  .slide-overlay-left-leave,
+  .zoom-overlay-enter,
+  .zoom-overlay-leave,
+  .fade-in-out-enter,
+  .fade-in-out-leave,
+  .loading-spinner-enter,
+  .loading-spinner-leave,
+  .onboarding-entrance-enter,
+  .onboarding-entrance-leave,
+  .expand-height-enter,
+  .expand-height-leave {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+  }
+
+  // Static in-progress state for indeterminate Material progress bars (avoid off-screen freeze)
+  .mat-mdc-progress-bar.mdc-linear-progress--indeterminate {
+    .mdc-linear-progress__bar.mdc-linear-progress__primary-bar,
+    .mdc-linear-progress__bar.mdc-linear-progress__primary-bar > .mdc-linear-progress__bar-inner {
+      animation: none;
+    }
+
+    .mdc-linear-progress__bar.mdc-linear-progress__primary-bar {
+      left: 25%;
+      right: auto;
+      transform: scaleX(0.5);
+      transform-origin: left center;
+    }
+
+    [dir="rtl"] & .mdc-linear-progress__bar.mdc-linear-progress__primary-bar {
+      right: 25%;
+      left: auto;
+      transform-origin: right center;
+    }
+
+    .mdc-linear-progress__bar.mdc-linear-progress__secondary-bar,
+    .mdc-linear-progress__bar.mdc-linear-progress__secondary-bar > .mdc-linear-progress__bar-inner {
+      animation: none;
+      display: none;
+    }
   }
 }

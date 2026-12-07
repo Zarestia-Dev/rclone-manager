@@ -75,6 +75,10 @@
 
     &[data-state="running"] {
       animation: miniNodePulse 1.2s infinite ease-in-out;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
     }
 
     // A skipped node did not run, as on the canvas.

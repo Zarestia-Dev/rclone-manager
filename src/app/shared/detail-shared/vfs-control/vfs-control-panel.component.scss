@@ -190,6 +190,10 @@
 .uploading-icon {
   color: var(--primary-color);
   animation: pulseGreen 1.5s ease-in-out infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 }
 
 .delay-slider-container {
