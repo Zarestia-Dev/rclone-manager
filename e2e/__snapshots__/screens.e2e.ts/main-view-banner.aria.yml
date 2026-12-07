@@ -1,0 +1,4 @@
+- banner:
+    - button "Add remote menu"
+    - button "Home"
+    - button "Application menu"

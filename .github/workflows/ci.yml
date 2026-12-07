@@ -150,6 +150,51 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev libssl-dev pkg-config
       - run: cargo clippy --locked --release -p rclone-manager-server --all-targets -- -D warnings
       - run: cargo test --locked --release -p rclone-manager-server --lib
+      # The browser tests below run this binary, so they don't compile the server again.
+      - run: cargo build --locked --release -p rclone-manager-server
+      - uses: actions/upload-artifact@v7
+        with:
+          name: server-binary
+          path: backend/target/release/rclone-manager-server
+          retention-days: 1
+
+  e2e:
+    name: Accessibility (browser)
+    needs: embedded-server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@v8
+        with:
+          name: server-binary
+          path: backend/target/release
+      - run: chmod +x backend/target/release/rclone-manager-server
+      - name: Install rclone (latest release, checked against its SHA256SUMS)
+        run: |
+          release="$(curl -fsS https://downloads.rclone.org/version.txt | awk '{print $2}')"
+          zip="rclone-${release}-linux-amd64.zip"
+          cd "$RUNNER_TEMP"
+          curl -fsSO "https://downloads.rclone.org/${release}/${zip}"
+          curl -fsS "https://downloads.rclone.org/${release}/SHA256SUMS" | grep " ${zip}\$" | sha256sum -c -
+          unzip -q "$zip"
+          sudo install -m 755 "rclone-${release}-linux-amd64/rclone" /usr/local/bin/rclone
+          rclone version
+      - run: npx --no-install playwright install --with-deps --only-shell chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-results
+          path: test-results/e2e
+          retention-days: 7
 
   android:
     name: Android target

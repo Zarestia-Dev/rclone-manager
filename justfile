@@ -49,3 +49,9 @@ rust-test:
 # Release metadata and update manifest tests.
 scripts:
     node --test scripts/create-update-manifest.test.cjs scripts/publish-custom-updater.test.cjs scripts/release-version.test.cjs scripts/aur-depends.test.cjs
+
+# Browser accessibility tests: a release server build, then Playwright (needs rclone on PATH).
+# Not part of `ci` yet, matching the CI job, which is not required to merge.
+e2e:
+    npm run build:server
+    npm run test:e2e

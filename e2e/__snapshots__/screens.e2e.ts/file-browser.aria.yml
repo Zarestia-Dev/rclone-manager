@@ -1,0 +1,18 @@
+- main:
+    - heading "File Browser" [level=1]
+    - button "Go back"
+    - button "Go forward" [disabled]
+    - button "Home"
+    - button "Path options"
+    - button "Toggle Layout"
+    - button "View Options"
+    - button "Application menu"
+    - button "Open in New Window"
+    - button "Close"
+    - listbox "Files":
+        - option "Documents":
+            - paragraph: Documents
+        - option "Pictures":
+            - paragraph: Pictures
+        - option "notes.txt":
+            - paragraph: notes.txt

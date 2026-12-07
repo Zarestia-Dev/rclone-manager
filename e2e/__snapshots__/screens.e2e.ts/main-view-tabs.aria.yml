@@ -1,0 +1,5 @@
+- navigation:
+    - button "General" [pressed]
+    - button "Mount"
+    - button "Operations"
+    - button "Serve"

@@ -1,0 +1,22 @@
+- navigation "Files":
+    - button "Toggle search"
+    - text: ''
+    - button "Configure Sidebar Items"
+    - button "Starred"
+    - separator
+    - text: Bookmarks
+    - paragraph: No bookmarks
+    - separator
+    - text: Local
+    - button "Home"
+    - button "File System"
+    - button "Desktop"
+    - button "Downloads"
+    - button "Documents"
+    - button "Music"
+    - button "Pictures"
+    - button "Videos"
+    - separator
+    - text: Cloud
+    - button "demo-alias"
+    - button "demo-local"

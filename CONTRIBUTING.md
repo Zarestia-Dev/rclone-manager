@@ -419,7 +419,8 @@ npm run audit:i18n
 
 ### Testing
 
-Currently, the project uses manual testing. We welcome contributions to add automated tests!
+- **Unit tests**: `npm run test:ci` (frontend, next to each file as `*.spec.ts`) and `cargo test` (backend). See [AGENTS.md](AGENTS.md#build-test--lint-commands) for the exact commands CI runs.
+- **Browser accessibility tests**: `npm run build:server`, then `npm run test:e2e`. They start the real server and check each main screen's accessibility tree and a few keyboard flows in Chromium. See [`e2e/README.md`](e2e/README.md).
 
 **Manual Testing Checklist**:
 
