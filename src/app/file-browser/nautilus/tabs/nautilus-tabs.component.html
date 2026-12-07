@@ -14,6 +14,7 @@
           class="tab"
           role="tab"
           tabindex="0"
+          aria-keyshortcuts="Control+Shift+ArrowLeft Control+Shift+ArrowRight Meta+Shift+ArrowLeft Meta+Shift+ArrowRight"
           [attr.aria-selected]="activeTabIndex() === vm.index"
           [attr.data-tab-index]="vm.index"
           [class.active]="activeTabIndex() === vm.index"
@@ -24,10 +25,11 @@
           (click)="onTabClick(vm.index)"
           (keydown.enter)="switchTab.emit(vm.index)"
           (keydown.space)="$event.preventDefault(); switchTab.emit(vm.index)"
+          (keydown)="onTabMoveKey($event, vm.index)"
           (mousedown)="onTabMiddleClick($event, vm.index)"
           (pointerdown)="onTabPointerDown($event, vm.tab, vm.index)"
           [cdkContextMenuTriggerFor]="tabContextMenu"
-          [cdkContextMenuTriggerData]="{ $implicit: vm.index }"
+          [cdkContextMenuTriggerData]="{ $implicit: vm.tab.id }"
           [attr.title]="vm.tooltip"
         >
           <span class="tab-title">{{ vm.tab.title }}</span>
@@ -44,7 +46,8 @@
   </div>
 </div>
 
-<ng-template #tabContextMenu let-tabIdx>
+<ng-template #tabContextMenu let-tabId>
+  @let tabIdx = tabIndex(tabId);
   <div class="material-context-menu" cdkMenu>
     <button class="menu-item" cdkMenuItem (click)="detachTabAction(tabIdx)">
       <span class="item-label">{{ 'nautilus.contextMenu.detachTab' | translate }}</span>
@@ -52,6 +55,16 @@
     <button class="menu-item" cdkMenuItem (click)="duplicateTab.emit(tabIdx)">
       <span class="item-label">{{ 'nautilus.contextMenu.duplicateTab' | translate }}</span>
     </button>
+    @if (tabIdx > 0) {
+      <button class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="moveTabByOffset(tabIdx, -1)">
+        <span class="item-label">{{ 'nautilus.contextMenu.moveTabLeft' | translate }}</span>
+      </button>
+    }
+    @if (tabIdx < tabs().length - 1) {
+      <button class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="moveTabByOffset(tabIdx, 1)">
+        <span class="item-label">{{ 'nautilus.contextMenu.moveTabRight' | translate }}</span>
+      </button>
+    }
     <mat-divider />
     <button class="menu-item" cdkMenuItem (click)="closeTab.emit(tabIdx)">
       <span class="item-label">{{ 'nautilus.contextMenu.closeTab' | translate }}</span>

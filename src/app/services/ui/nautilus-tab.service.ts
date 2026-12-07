@@ -537,6 +537,17 @@ export class NautilusTabService {
     this.createTab(tab.left.remote, tab.left.path);
   }
 
+  /**
+   * Moves a tab one place left (-1) or right (+1): the keyboard and menu way to reorder tabs,
+   * which otherwise takes a drag. Returns false when the tab is already at that end.
+   */
+  moveTabBy(index: number, step: -1 | 1): boolean {
+    const target = index + step;
+    if (!this.tabs()[index] || target < 0 || target >= this.tabs().length) return false;
+    this.moveTab(index, target);
+    return true;
+  }
+
   moveTab(previousIndex: number, currentIndex: number): void {
     this.tabs.update(list => {
       const newList = [...list];

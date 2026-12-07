@@ -75,6 +75,8 @@ export class NautilusTabsComponent implements OnDestroy {
   private _destroyed = false;
   private _scrollFrame: number | null = null;
   private readonly _detachingTabs = new Set<number>();
+  /** A tab moved from the keyboard, to focus again once it is rendered in its new place. */
+  private _refocusTabId: number | null = null;
 
   // --- Scroll shadow state ---
   protected readonly showLeft = signal(false);
@@ -105,9 +107,55 @@ export class NautilusTabsComponent implements OnDestroy {
     });
     afterRenderEffect(() => {
       const activeIndex = this.activeTabIndex();
-      this.tabs();
+      const tabs = this.tabs();
       this.scrollToActiveTab(activeIndex);
+      this.refocusMovedTab(tabs);
     });
+  }
+
+  /**
+   * Ctrl+Shift+Left / Right on a focused tab moves that tab one place, the keyboard
+   * alternative to dragging it. The event stops here, so the file browser's own shortcut (which
+   * moves the selected tab) does not move a second one.
+   */
+  protected onTabMoveKey(event: KeyboardEvent, index: number): void {
+    if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.altKey) return;
+    const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.moveTabByOffset(index, step);
+  }
+
+  protected tabIndex(tabId: number): number {
+    return this.tabs().findIndex(tab => tab.id === tabId);
+  }
+
+  protected moveTabByOffset(index: number, step: -1 | 1): void {
+    const tab = this.tabs()[index];
+    const target = index + step;
+    if (!tab || target < 0 || target >= this.tabs().length) return;
+    this._refocusTabId = tab.id;
+    this.moveTab.emit({ previousIndex: index, currentIndex: target });
+  }
+
+  /** Moving a tab re-inserts its element, which drops keyboard focus; put it back. */
+  private refocusMovedTab(tabs: NautilusTabItem[]): void {
+    const id = this._refocusTabId;
+    if (id === null) return;
+    const index = tabs.findIndex(tab => tab.id === id);
+    if (index < 0) {
+      this._refocusTabId = null;
+      return;
+    }
+    const container = this.tabsScrollContainer()?.nativeElement;
+    const element = container?.querySelector<HTMLElement>(`[data-tab-index="${index}"]`);
+    if (!container || !element) return;
+    this._refocusTabId = null;
+    // Only when focus was dropped or is still in the tab strip, never taken from elsewhere.
+    const focused = document.activeElement;
+    if (focused && focused !== document.body && !container.contains(focused)) return;
+    if (focused !== element) element.focus();
   }
 
   ngOnDestroy(): void {

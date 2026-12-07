@@ -88,6 +88,112 @@ describe('Nautilus tab gestures', () => {
     vi.unstubAllGlobals();
   });
 
+  describe('moving a tab without dragging', () => {
+    function openMenu(index: number): string[] {
+      elements[index].dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })
+      );
+      fixture.detectChanges();
+      return Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).map(item =>
+        (item.textContent ?? '').trim()
+      );
+    }
+
+    function clickItem(label: string): void {
+      const item = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+        element => element.textContent?.trim() === label
+      );
+      expect(item).toBeDefined();
+      item?.click();
+    }
+
+    it.each([
+      [0, ['nautilus.contextMenu.moveTabRight']],
+      [1, ['nautilus.contextMenu.moveTabLeft', 'nautilus.contextMenu.moveTabRight']],
+      [2, ['nautilus.contextMenu.moveTabLeft']],
+    ])('offers only the possible moves in the menu of tab %s', (index, expected) => {
+      const labels = openMenu(index).filter(label => label.includes('moveTab'));
+      expect(labels).toEqual(expected);
+    });
+
+    function press(index: number, key: string): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', {
+        key,
+        ctrlKey: true,
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      elements[index].dispatchEvent(event);
+      return event;
+    }
+
+    it('moves the focused tab with Ctrl+Shift+Left and Right and keeps it focused', async () => {
+      const outside = vi.fn();
+      window.addEventListener('keydown', outside);
+      component.moveTab.subscribe(({ previousIndex, currentIndex }) => {
+        const next = [...tabs];
+        const [moved] = next.splice(previousIndex, 1);
+        next.splice(currentIndex, 0, moved);
+        tabs = next;
+        fixture.componentRef.setInput('tabs', next);
+      });
+      elements[1].focus();
+      expect(press(1, 'ArrowLeft').defaultPrevented).toBe(true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const titles = (): string[] =>
+        Array.from(fixture.nativeElement.querySelectorAll('[data-tab-index] .tab-title')).map(
+          element => (element as HTMLElement).textContent?.trim() ?? ''
+        );
+      expect(titles()).toEqual(['Tab 1', 'Tab 0', 'Tab 2']);
+      const focused = document.activeElement as HTMLElement;
+      expect(focused.getAttribute('data-tab-index')).toBe('0');
+      expect(focused.textContent).toContain('Tab 1');
+      // The file browser's window shortcut must not move a second tab.
+      expect(outside).not.toHaveBeenCalled();
+
+      elements = Array.from(fixture.nativeElement.querySelectorAll('[data-tab-index]'));
+      press(0, 'ArrowLeft');
+      fixture.detectChanges();
+      expect(titles()).toEqual(['Tab 1', 'Tab 0', 'Tab 2']);
+      press(0, 'ArrowRight');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(titles()).toEqual(['Tab 0', 'Tab 1', 'Tab 2']);
+      window.removeEventListener('keydown', outside);
+    });
+
+    it('offers the current moves when a reordered tab’s menu is reopened', () => {
+      const firstMenu = openMenu(2);
+      expect(firstMenu).not.toContain('nautilus.contextMenu.moveTabRight');
+      component.moveTab.subscribe(({ previousIndex, currentIndex }) => {
+        const next = [...tabs];
+        const [moved] = next.splice(previousIndex, 1);
+        next.splice(currentIndex, 0, moved);
+        fixture.componentRef.setInput('tabs', next);
+      });
+
+      clickItem('nautilus.contextMenu.moveTabLeft');
+      fixture.detectChanges();
+      // Use the same tab element, which moved from the last position to the middle.
+      const reopenedMenu = openMenu(2);
+      expect(reopenedMenu).toContain('nautilus.contextMenu.moveTabLeft');
+      expect(reopenedMenu).toContain('nautilus.contextMenu.moveTabRight');
+    });
+
+    it('moves the tab one place from its menu', () => {
+      const moved = vi.fn();
+      component.moveTab.subscribe(moved);
+      openMenu(1);
+      clickItem('nautilus.contextMenu.moveTabLeft');
+      expect(moved).toHaveBeenCalledExactlyOnceWith({ previousIndex: 1, currentIndex: 0 });
+      openMenu(1);
+      clickItem('nautilus.contextMenu.moveTabRight');
+      expect(moved).toHaveBeenLastCalledWith({ previousIndex: 1, currentIndex: 2 });
+    });
+  });
+
   it('preserves clicks below the movement threshold', () => {
     const switched = vi.fn();
     const moved = vi.fn();
