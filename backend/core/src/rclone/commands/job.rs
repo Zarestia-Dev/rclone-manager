@@ -1424,9 +1424,11 @@ mod tests {
         app.manage(manager);
         app.manage(settings);
         app.manage(AutomationsCache::new());
+        // The fake server switches backends, which writes settings files, before it answers the
+        // submission; on a loaded Windows runner that alone can take seconds.
         app.manage(RcloneState::new(
             reqwest::Client::builder()
-                .timeout(Duration::from_secs(2))
+                .timeout(Duration::from_secs(30))
                 .build()
                 .unwrap(),
             Arc::new(RoutingTransport::new(app.clone())),
@@ -1559,7 +1561,7 @@ mod tests {
             JobStatus::Failed
         };
         let a_cache = manager.job_cache_for("A");
-        tokio::time::timeout(Duration::from_secs(5), async {
+        tokio::time::timeout(Duration::from_secs(60), async {
             if batch {
                 assert_eq!(
                     super::super::sync::start_profile_batch(

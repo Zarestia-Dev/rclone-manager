@@ -10,11 +10,6 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 
 #[derive(Clone)]
-pub struct TrayJobSummary {
-    pub remote_name: String,
-}
-
-#[derive(Clone)]
 pub struct TrayProfileSummary {
     pub name: String,
     pub is_active: bool,
@@ -38,16 +33,9 @@ impl TrayRemoteSummary {
     }
 }
 
+/// A Quick Run or a workflow.
 #[derive(Clone, Debug, PartialEq)]
-pub struct TrayQuickRunSummary {
-    pub id: String,
-    pub name: String,
-    pub is_active: bool,
-    pub show_on_tray: bool,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct TrayWorkflowSummary {
+pub struct TrayRunSummary {
     pub id: String,
     pub name: String,
     pub is_active: bool,
@@ -107,13 +95,15 @@ impl<'a> ActiveProfiles<'a> {
     }
 }
 
+#[derive(Default)]
 pub struct TraySnapshot {
-    pub active_jobs: Vec<TrayJobSummary>,
-    pub mounted_remotes: Vec<MountedRemote>,
-    pub active_serves: Vec<ServeInstance>,
+    /// The remote of each running top-level job.
+    pub active_job_remotes: Vec<String>,
+    pub mount_count: usize,
+    pub serve_count: usize,
     pub remotes: Vec<TrayRemoteSummary>,
-    pub quick_runs: Vec<TrayQuickRunSummary>,
-    pub workflows: Vec<TrayWorkflowSummary>,
+    pub quick_runs: Vec<TrayRunSummary>,
+    pub workflows: Vec<TrayRunSummary>,
 }
 
 impl TraySnapshot {
@@ -131,12 +121,10 @@ impl TraySnapshot {
             remotes.get_remotes(),
         );
 
-        let active_jobs: Vec<TrayJobSummary> = active_jobs_raw
+        let active_job_remotes = active_jobs_raw
             .iter()
             .filter(|j| j.parent_job_id.is_none())
-            .map(|j| TrayJobSummary {
-                remote_name: j.remote_name.clone(),
-            })
+            .map(|j| j.remote_name.clone())
             .collect();
 
         let active_profiles =
@@ -217,7 +205,7 @@ impl TraySnapshot {
                     _ => active_qr_jobs.contains(qr.id.as_str()),
                 };
 
-                TrayQuickRunSummary {
+                TrayRunSummary {
                     id: qr.id,
                     name: qr.name,
                     is_active,
@@ -237,7 +225,7 @@ impl TraySnapshot {
             .into_iter()
             .map(|wf| {
                 let is_active = active_wf_ids.contains(&wf.id);
-                TrayWorkflowSummary {
+                TrayRunSummary {
                     id: wf.id,
                     name: wf.name,
                     is_active,
@@ -247,9 +235,9 @@ impl TraySnapshot {
             .collect();
 
         Self {
-            active_jobs,
-            mounted_remotes,
-            active_serves,
+            active_job_remotes,
+            mount_count: mounted_remotes.len(),
+            serve_count: active_serves.len(),
             remotes,
             quick_runs,
             workflows,

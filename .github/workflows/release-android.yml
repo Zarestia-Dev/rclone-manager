@@ -7,14 +7,27 @@ permissions:
 
 jobs:
   build-android:
-    name: Build Android APK
+    name: Build Android APK (${{ matrix.file_arch }})
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     permissions:
       contents: read
-    outputs:
-      version: ${{ steps.get_version.outputs.VERSION }}
-      prerelease: ${{ steps.get_version.outputs.PRERELEASE }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64
+            rust_target: aarch64-linux-android
+            file_arch: arm64
+          - target: armv7
+            rust_target: armv7-linux-androideabi
+            file_arch: armv7
+          - target: x86_64
+            rust_target: x86_64-linux-android
+            file_arch: x64
+          - target: i686
+            rust_target: i686-linux-android
+            file_arch: x86
 
     steps:
       - name: Checkout repository
@@ -40,14 +53,10 @@ jobs:
         with:
           go-version: stable
 
-      - name: Install Rust stable and Android targets
+      - name: Install Rust stable and Android target
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: |
-            aarch64-linux-android
-            armv7-linux-androideabi
-            x86_64-linux-android
-            i686-linux-android
+          targets: ${{ matrix.rust_target }}
 
       - name: Setup Java (JDK 17)
         uses: actions/setup-java@v6
@@ -68,40 +77,72 @@ jobs:
       - name: Install Frontend Dependencies
         run: npm ci
 
+      # No signing secrets here: the APK is signed in the next job.
+      - name: Build Android APK
+        env:
+          RCLONE_SRC_DIR: ${{ github.workspace }}/rclone
+          RUSTFLAGS: -C link-arg=-Wl,-z,max-page-size=16384
+        shell: bash
+        run: |
+          npm run tauri android build -- --target "${{ matrix.target }}" --features mobile -- --no-default-features
+
+          apk_path=$(find backend/desktop/gen/android/app/build/outputs/apk/ -name "*.apk" | head -n 1)
+          if [ ! -f "$apk_path" ]; then
+            echo "::error::No APK found for target ${{ matrix.target }}"
+            exit 1
+          fi
+          mkdir -p unsigned_apks
+          cp "$apk_path" "unsigned_apks/${{ matrix.file_arch }}.apk"
+
+      - name: Android updater unit tests
+        if: matrix.target == 'aarch64'
+        working-directory: backend/desktop/gen/android
+        run: ./gradlew :app:testArm64DebugUnitTest -x :app:rustBuildArm64Debug
+
+      - name: Upload unsigned APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-apk-${{ matrix.file_arch }}
+          path: unsigned_apks/${{ matrix.file_arch }}.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  sign-android:
+    name: Sign Android APKs
+    needs: build-android
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.get_version.outputs.VERSION }}
+      prerelease: ${{ steps.get_version.outputs.PRERELEASE }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
       - name: Get Version
         id: get_version
         run: node scripts/release-version.cjs backend/desktop/tauri.conf.json
 
-      - name: Build Android APKs (Per Architecture)
-        env:
-          RCLONE_SRC_DIR: ${{ github.workspace }}/rclone
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        shell: bash
-        run: |
-          mkdir -p unsigned_apks
+      - name: Download unsigned APKs
+        uses: actions/download-artifact@v8
+        with:
+          pattern: unsigned-apk-*
+          path: unsigned_apks
+          merge-multiple: true
 
-          TARGET_LIST=("aarch64:arm64-v8a" "armv7:armeabi-v7a" "x86_64:x86_64" "i686:x86")
-
-          for item in "${TARGET_LIST[@]}"; do
-            IFS=":" read -r target abi <<< "$item"
-            echo "=========================================="
-            echo "Building Android APK for $target ($abi)..."
-            echo "=========================================="
-
-            rm -rf backend/desktop/gen/android/app/build/outputs/apk/
-            RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384" npm run tauri android build -- --target "$target" --features mobile -- --no-default-features
-
-            apk_path=$(find backend/desktop/gen/android/app/build/outputs/apk/ -name "*.apk" | head -n 1)
-            if [ -f "$apk_path" ]; then
-              cp "$apk_path" "unsigned_apks/$abi.apk"
-            else
-              echo "::error::No APK found for target $target ($abi)"
-              exit 1
-            fi
-          done
-
-      # Keystore secrets are only exposed to this step, not to the build tooling above.
       - name: Sign APKs and create update manifests
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -124,19 +165,15 @@ jobs:
           mkdir -p dist_apks
 
           # Release files are named rclone-manager-<version>-android-<arm64|armv7|x64|x86>.apk.
-          TARGET_LIST=("aarch64:arm64-v8a:arm64" "armv7:armeabi-v7a:armv7" "x86_64:x86_64:x64" "i686:x86:x86")
+          TARGET_LIST=("aarch64:arm64" "armv7:armv7" "x86_64:x64" "i686:x86")
 
           for item in "${TARGET_LIST[@]}"; do
-            IFS=":" read -r target abi file_arch <<< "$item"
+            IFS=":" read -r target file_arch <<< "$item"
             out_name="rclone-manager-${VERSION}-android-${file_arch}.apk"
-            "$APKSIGNER" sign --ks release.keystore --ks-pass env:KEYSTORE_PASS --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASS --out "dist_apks/$out_name" "unsigned_apks/$abi.apk"
+            "$APKSIGNER" sign --ks release.keystore --ks-pass env:KEYSTORE_PASS --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASS --out "dist_apks/$out_name" "unsigned_apks/$file_arch.apk"
             echo "Successfully signed & packaged: dist_apks/$out_name"
             node scripts/create-update-manifest.cjs android android "$target" "$VERSION" "dist_apks/$out_name" updater-assets
           done
-
-      - name: Android updater unit tests
-        working-directory: backend/desktop/gen/android
-        run: ./gradlew :app:testArm64DebugUnitTest -x :app:rustBuildArm64Debug
 
       - name: Upload APK Artifacts
         uses: actions/upload-artifact@v7
@@ -147,7 +184,7 @@ jobs:
 
   upload-android:
     name: Publish Android APKs
-    needs: build-android
+    needs: sign-android
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -158,7 +195,7 @@ jobs:
       cancel-in-progress: false
       queue: max
     env:
-      VERSION: ${{ needs.build-android.outputs.version }}
+      VERSION: ${{ needs.sign-android.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -179,11 +216,11 @@ jobs:
       - name: Upload to Release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: v${{ needs.build-android.outputs.version }}
+          tag_name: v${{ needs.sign-android.outputs.version }}
           target_commitish: ${{ github.sha }}
-          name: 'RClone Manager v${{ needs.build-android.outputs.version }}'
+          name: 'RClone Manager v${{ needs.sign-android.outputs.version }}'
           draft: true
-          prerelease: ${{ needs.build-android.outputs.prerelease }}
+          prerelease: ${{ needs.sign-android.outputs.prerelease }}
           files: updater-assets/*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

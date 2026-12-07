@@ -100,36 +100,57 @@ async fn refresh(app: &AppHandle) -> Result<(), String> {
     }
 }
 
-/// Shows or hides the tray. Showing one that was never created creates it.
+/// Shows or hides the tray. Showing creates it when there is none and brings what
+/// it shows up to date, since a hidden tray is not refreshed.
 pub fn set_visible(app: &AppHandle, enabled: bool) {
     let Some(state) = app.try_state::<TrayMenuState>() else {
         return;
     };
     state.requested_visible.store(enabled, Ordering::SeqCst);
     debug!("Tray visibility changed to: {enabled}");
-    if state.built.load(Ordering::SeqCst) {
-        let task_app = app.clone();
-        let result = app.host().run_on_main_thread(Box::new(move || {
-            let state = task_app.state::<TrayMenuState>();
-            TRAY.with_borrow(|tray| {
-                let Some(tray) = tray else { return };
-                match tray.set_visible(enabled) {
-                    Ok(()) => state.visible.store(enabled, Ordering::SeqCst),
-                    Err(error) => error!("Failed to change tray visibility: {error}"),
-                }
-            });
-        }));
-        if let Err(error) = result {
-            error!("Failed to change tray visibility: {error}");
-        }
-    } else if enabled {
+    if enabled {
         let app = app.clone();
         crate::utils::spawn(async move {
             if let Err(error) = show(&app).await {
                 error!("Failed to set up tray: {error}");
             }
         });
+        return;
     }
+    if !state.built.load(Ordering::SeqCst) {
+        return;
+    }
+    let task_app = app.clone();
+    let result = app
+        .host()
+        .run_on_main_thread(Box::new(move || hide(&task_app)));
+    if let Err(error) = result {
+        error!("Failed to change tray visibility: {error}");
+    }
+}
+
+/// A hidden D-Bus tray is only "passive", which Plasma still lists among its hidden
+/// icons, so it is removed instead and created again when shown.
+#[cfg(all(feature = "tray-dbus", target_os = "linux"))]
+fn hide(app: &AppHandle) {
+    remove();
+    let state = app.state::<TrayMenuState>();
+    state.built.store(false, Ordering::SeqCst);
+    state.visible.store(false, Ordering::SeqCst);
+}
+
+#[cfg(not(all(feature = "tray-dbus", target_os = "linux")))]
+fn hide(app: &AppHandle) {
+    TRAY.with_borrow(|tray| {
+        let Some(tray) = tray else { return };
+        match tray.set_visible(false) {
+            Ok(()) => app
+                .state::<TrayMenuState>()
+                .visible
+                .store(false, Ordering::SeqCst),
+            Err(error) => error!("Failed to hide the tray: {error}"),
+        }
+    });
 }
 
 /// Removes the tray icon from the system tray. Call on the UI thread when the
@@ -141,12 +162,13 @@ pub fn remove() {
 
 /// Removes the tray from any thread before the process ends without
 /// `RunEvent::Exit`, such as a restart, waiting briefly for the UI thread.
-pub fn remove_before_exit(app: &AppHandle) {
+/// Returns whether there was a tray to remove.
+pub fn remove_before_exit(app: &AppHandle) -> bool {
     let built = app
         .try_state::<TrayMenuState>()
         .is_some_and(|state| state.built.load(Ordering::SeqCst));
     if !built {
-        return;
+        return false;
     }
     let (done, finished) = std::sync::mpsc::channel();
     let queued = app.host().run_on_main_thread(Box::new(move || {
@@ -156,6 +178,7 @@ pub fn remove_before_exit(app: &AppHandle) {
     if queued.is_ok() {
         let _ = finished.recv_timeout(std::time::Duration::from_secs(2));
     }
+    true
 }
 
 /// Runs clicked tray entries, for a host that owns `muda`'s single event handler.
@@ -174,15 +197,18 @@ fn create_or_show(app: &AppHandle, visuals: TrayVisuals) {
     if !state.requested_visible.load(Ordering::SeqCst) {
         return;
     }
-    let shown = TRAY.with_borrow(|tray| {
-        let tray = tray.as_ref()?;
+    let exists = TRAY.with_borrow(|tray| {
+        let Some(tray) = tray else { return false };
         match tray.set_visible(true) {
             Ok(()) => state.visible.store(true, Ordering::SeqCst),
             Err(error) => error!("Failed to show existing tray: {error}"),
         }
-        Some(())
+        true
     });
-    if shown.is_some() {
+    if exists {
+        if let Err(error) = apply(app, visuals) {
+            error!("Failed to apply tray visuals: {error}");
+        }
         return;
     }
     let (plan, tooltip, icon_kind) = deliverable_visuals(app, &state, visuals);
@@ -211,11 +237,39 @@ fn create_or_show(app: &AppHandle, visuals: TrayVisuals) {
             drop(cache);
             state.built.store(true, Ordering::SeqCst);
             state.visible.store(true, Ordering::SeqCst);
+            #[cfg(all(feature = "tray-dbus", target_os = "linux"))]
+            RETRIES.store(0, Ordering::SeqCst);
         }
         // No tray to draw on, such as a server without a desktop session, which is
         // expected and needs no warning: the rest of the application works without one.
-        Err(e) => debug!("System tray unavailable, continuing without it: {e}"),
+        Err(e) => {
+            debug!("System tray unavailable, continuing without it: {e}");
+            #[cfg(all(feature = "tray-dbus", target_os = "linux"))]
+            retry_while_the_desktop_starts(app);
+        }
     }
+}
+
+/// Failed attempts in a row to create the tray.
+#[cfg(all(feature = "tray-dbus", target_os = "linux"))]
+static RETRIES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Started at login, the server can be faster than the panel that shows trays (a
+/// GNOME extension, Plasma's panel), and `tray-icon` gives up when there is none.
+/// Once created, the tray follows that panel when it restarts. So try again every
+/// 5 seconds for 2 minutes; a system without a desktop stops there.
+#[cfg(all(feature = "tray-dbus", target_os = "linux"))]
+fn retry_while_the_desktop_starts(app: &AppHandle) {
+    if RETRIES.fetch_add(1, Ordering::SeqCst) >= 24 {
+        return;
+    }
+    let app = app.clone();
+    crate::utils::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+        if let Err(error) = show(&app).await {
+            error!("Failed to set up tray: {error}");
+        }
+    });
 }
 
 /// A web UI host reaches its browser through the menu.
