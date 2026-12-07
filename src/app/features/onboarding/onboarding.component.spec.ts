@@ -351,6 +351,40 @@ describe('OnboardingComponent', () => {
       expect(headings.length).toBe(1);
     });
 
+    it('announces the new step to screen readers only after a step change', () => {
+      const live = (): HTMLElement => fixture.nativeElement.querySelector('[aria-live="polite"]');
+      fixture.detectChanges();
+      expect(live().textContent?.trim()).toBe('');
+
+      component.nextCard();
+      fixture.detectChanges();
+      const text = live().textContent ?? '';
+      expect(text).toContain('modals.wizard.stepOf');
+      expect(text).toContain(component.currentCard()?.title ?? 'missing title');
+    });
+
+    it('keeps keyboard focus in the wizard when Back turns into Import', async () => {
+      document.body.appendChild(fixture.nativeElement);
+      component.nextCard();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const back: HTMLButtonElement = fixture.nativeElement.querySelector(
+        '.footer-navigation button.secondary'
+      );
+      back.focus();
+      back.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.currentCardIndex()).toBe(0);
+      expect(back.isConnected).toBe(false);
+      expect(document.activeElement).toBe(
+        fixture.nativeElement.querySelector('.footer-navigation button[data-tone="primary"]')
+      );
+      fixture.nativeElement.remove();
+    });
+
     it('has no axe violations', async () => {
       fixture.detectChanges();
       expect(await axeViolations(fixture.nativeElement)).toEqual([]);
