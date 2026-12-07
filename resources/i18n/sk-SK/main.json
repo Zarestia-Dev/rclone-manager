@@ -2147,6 +2147,8 @@
     "ariaSearch": "Hľadať klávesové skratky",
     "ariaClose": "Zavrieť dialóg skratiek",
     "ariaList": "Zoznam klávesových skratiek",
+    "columnShortcut": "Skratka",
+    "columnAction": "Akcia",
     "actions": {
       "quit": "Ukončiť aplikáciu",
       "showShortcuts": "Zobraziť klávesové skratky",

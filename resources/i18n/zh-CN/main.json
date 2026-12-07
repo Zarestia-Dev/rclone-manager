@@ -2099,6 +2099,8 @@
     "ariaSearch": "搜索键盘快捷键",
     "ariaClose": "关闭快捷键对话框",
     "ariaList": "键盘快捷键列表",
+    "columnShortcut": "快捷键",
+    "columnAction": "操作",
     "actions": {
       "quit": "退出应用",
       "showShortcuts": "显示键盘快捷键",

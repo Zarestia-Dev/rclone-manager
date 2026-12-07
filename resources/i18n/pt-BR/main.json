@@ -2123,6 +2123,8 @@
     "ariaSearch": "Busca de atalhos do teclado",
     "ariaClose": "Diálogo de atalhos fechados",
     "ariaList": "Lista de atalhos do teclado",
+    "columnShortcut": "Atalho",
+    "columnAction": "Ação",
     "actions": {
       "quit": "Encerrar Aplicação",
       "showShortcuts": "Mostrar atalhos do Teclado",
