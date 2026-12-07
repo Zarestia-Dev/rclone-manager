@@ -275,7 +275,9 @@ export class OnboardingComponent {
           labelKey: this.installButtonText(),
           icon: this.installing() ? 'spinner' : 'download',
           disabled: !canInstall,
-          titleKey: !canInstall ? 'onboarding.validation.completeInstallation' : null,
+          // While installing the button is busy, not incomplete.
+          titleKey:
+            !canInstall && !this.installing() ? 'onboarding.validation.completeInstallation' : null,
           action: (): void => {
             void this.installRclone();
           },
