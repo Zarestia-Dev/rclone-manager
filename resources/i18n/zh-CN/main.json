@@ -3935,7 +3935,8 @@
       "destinationMissing": "未指定目标",
       "sourceOverlapsDestination": "源 {{source}} 与目标 {{destination}} 重叠：其中一个位于另一个之内。请选择不与任何源重叠的目标。",
       "overlappingRemotes": "源与目标重叠：其中一个位于另一个之内。请选择源之外的目标，或使用过滤规则将其排除。",
-      "backupDirOverlaps": "“备份目录”不能位于源或目标之内，也不能包含它们。"
+      "backupDirOverlaps": "“备份目录”不能位于源或目标之内，也不能包含它们。",
+      "bisyncAborted": "双向同步因错误而停止，之后的运行通常也会这样停止。要继续，请在开启“重新同步”的情况下运行一次。若要让之后的运行自行恢复，请开启“弹性模式”和“恢复”。"
     },
     "serve": {
       "remoteEmpty": "远程存储名称不能为空",
