@@ -3549,6 +3549,8 @@
       "removeBookmark": "Remover a marca de página",
       "detachTab": "Destacar Aba",
       "duplicateTab": "Duplicar Aba",
+      "moveTabLeft": "Mover aba para a esquerda",
+      "moveTabRight": "Mover aba para a direita",
       "closeOtherTabs": "Fechar Outras Abas",
       "closeTabsToRight": "Fechar Abas à Direita",
       "about": "Sobre",

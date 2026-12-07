@@ -3590,6 +3590,8 @@
       "removeBookmark": "Yer İmini Kaldır",
       "detachTab": "Sekmeyi Ayır",
       "duplicateTab": "Sekmeyi Çoğalt",
+      "moveTabLeft": "Sekmeyi Sola Taşı",
+      "moveTabRight": "Sekmeyi Sağa Taşı",
       "closeOtherTabs": "Diğer Sekmeleri Kapat",
       "closeTabsToRight": "Sağdaki Sekmeleri Kapat",
       "about": "Hakkında",

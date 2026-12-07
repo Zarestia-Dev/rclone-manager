@@ -3499,6 +3499,8 @@
       "removeBookmark": "移除书签",
       "detachTab": "分离标签页",
       "duplicateTab": "复制标签页",
+      "moveTabLeft": "向左移动标签页",
+      "moveTabRight": "向右移动标签页",
       "closeOtherTabs": "关闭其他标签页",
       "closeTabsToRight": "关闭右侧标签页",
       "about": "关于",

@@ -1,14 +1,9 @@
 # Release update manifests
 
 Every installation is updated by the core updater from **`updater.json`**. Tauri's own
-updater is gone. `latest.json` and the `.sig` files that `tauri-action@v1` writes
-(`createUpdaterArtifacts: true`, `uploadUpdaterSignatures: false`) are still published
-only for the desktop versions that shipped Tauri's plugin (0.3.7 and older): they
-update once through Tauri to the first release that has the core updater. Delete
-`createUpdaterArtifacts`, `plugins.updater` in `tauri.conf.json` (the CLI needs it,
-with its `pubkey`, for those artifacts, and only warns when the signing key does not
-match it) and the
-`latest.json` handling after the release that follows it.
+updater is gone. Releases up to 0.3.8 also carried Tauri's `latest.json` and
+`.app.tar.gz` for the desktop versions that shipped Tauri's plugin (0.3.6 and older);
+later releases do not, so those versions are updated by hand.
 
 Tauri never writes `updater.json`. Each release has its own catalog:
 
@@ -133,8 +128,7 @@ inside the replaced bundle. Apple signing/notarization remains separate from
 the updater's Tauri signatures; macOS builds need validation on a Mac.
 
 tauri-action uploads the desktop bundles under these names (`releaseAssetNamePattern`),
-so the AppImage is `rclone-manager-<version>-linux-<x64|arm64>.AppImage`, and
-`latest.json`, which 0.3.6 and older read, points to them. The desktop release signs
+so the AppImage is `rclone-manager-<version>-linux-<x64|arm64>.AppImage`. The desktop release signs
 that same file as an `appimage-linux-<arch>` entry: there is no second copy and no
 archive. The `publish-catalog` job merges these entries under the
 `publish-custom-updater-main` group, after every bundle has been uploaded. The core
