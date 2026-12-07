@@ -4,7 +4,6 @@
 # package, which holds the same files. It replaces rclone-manager-headless, the
 # RClone Manager Headless app (0.3.6 and older), whose settings it keeps using.
 pkgname=rclone-manager-server
-appname='RClone.Manager.Server'
 releasetag=0.3.3
 pkgver=0.3.3
 pkgrel=1
@@ -23,8 +22,8 @@ install=rclone-manager-server.install
 # The release's Arch package (backend/server/package/nfpm.yaml): the server, the
 # systemd unit, its user and state folder, and the path the RClone Manager Headless
 # app ran from. makepkg unpacks it; its metadata files are left behind.
-source_x86_64=("${url}/releases/download/server-v${releasetag}/${appname}-${pkgver}-1-x86_64.pkg.tar.zst")
-source_aarch64=("${url}/releases/download/server-v${releasetag}/${appname}-${pkgver}-1-aarch64.pkg.tar.zst")
+source_x86_64=("${url}/releases/download/server-v${releasetag}/${pkgname}-${pkgver}-linux-x64.pkg.tar.zst")
+source_aarch64=("${url}/releases/download/server-v${releasetag}/${pkgname}-${pkgver}-linux-arm64.pkg.tar.zst")
 sha256sums_x86_64=('SKIP')
 sha256sums_aarch64=('SKIP')
 

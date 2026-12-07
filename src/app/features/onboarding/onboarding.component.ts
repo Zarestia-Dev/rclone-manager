@@ -6,9 +6,12 @@ import {
   computed,
   ChangeDetectionStrategy,
   output,
+  viewChild,
   viewChildren,
   ElementRef,
   afterRenderEffect,
+  effect,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -118,6 +121,17 @@ export class OnboardingComponent {
   );
 
   private readonly slideEls = viewChildren<ElementRef<HTMLElement>>('slide');
+  private readonly primaryButtonEl = viewChild('primaryButtonRef', {
+    read: ElementRef<HTMLButtonElement>,
+  });
+  private readonly cancelButtonEl = viewChild('cancelButtonRef', {
+    read: ElementRef<HTMLButtonElement>,
+  });
+
+  /** Set once the step changes, so the live region stays quiet when onboarding first opens. */
+  readonly stepChanged = signal(false);
+  /** Whether keyboard focus was last inside the wizard (not moved out on purpose). */
+  private focusInside = false;
 
   readonly installing = signal(false);
   readonly downloadingPlugin = signal(false);
@@ -346,6 +360,25 @@ export class OnboardingComponent {
 
   // ─── Lifecycle & Viewport Sizing ──────────────────────────────────────────
   constructor() {
+    // The card under the current index can change without the index changing (the install
+    // step drops out once rclone is installed), so watch the card itself.
+    let shownCard: OnboardingCardKey | undefined;
+    effect(() => {
+      const key = this.currentCard()?.key;
+      if (shownCard !== undefined && key !== shownCard) this.stepChanged.set(true);
+      shownCard = key;
+    });
+
+    // Moving between steps can remove the focused button (Back turns into Import on the first
+    // step), and installing disables it. Keep keyboard focus in the wizard instead of letting it
+    // fall back to the document.
+    afterRenderEffect(() => {
+      this.currentCard();
+      this.primaryButton();
+      this.isCancellable();
+      untracked(() => this.recoverFocus());
+    });
+
     this.eventListenersService
       .listenToRcloneEngineReady()
       .pipe(takeUntilDestroyed())
@@ -412,6 +445,38 @@ export class OnboardingComponent {
   }
 
   // ─── Keyboard navigation & Window resize ──────────────────────────────────
+  @HostListener('focusin')
+  onFocusIn(): void {
+    this.focusInside = true;
+  }
+
+  @HostListener('focusout', ['$event'])
+  onFocusOut(event: FocusEvent): void {
+    const next = event.relatedTarget;
+    if (next instanceof Node && !this.elementRef.nativeElement.contains(next)) {
+      this.focusInside = false;
+    }
+  }
+
+  private recoverFocus(): void {
+    if (!this.focusInside) return;
+    const active = document.activeElement;
+    const lost =
+      !active ||
+      active === document.body ||
+      (active instanceof HTMLButtonElement &&
+        active.disabled &&
+        this.elementRef.nativeElement.contains(active));
+    if (!lost) return;
+
+    const primary = this.primaryButtonEl()?.nativeElement;
+    const target =
+      (primary && !primary.disabled ? primary : null) ??
+      this.cancelButtonEl()?.nativeElement ??
+      this.elementRef.nativeElement.querySelector<HTMLElement>('[aria-current="step"]');
+    target?.focus();
+  }
+
   @HostListener('document:keydown', ['$event'])
   handleKeyboardEvent(event: KeyboardEvent): void {
     if (!isKeyboardEventInScope(event, this.elementRef.nativeElement)) return;

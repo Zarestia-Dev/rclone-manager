@@ -1,9 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { axeViolations } from 'src/testing/axe';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
-import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
+import {
+  MAT_BOTTOM_SHEET_DATA,
+  MatBottomSheet,
+  MatBottomSheetRef,
+} from '@angular/material/bottom-sheet';
 import { signal } from '@angular/core';
 
 import { RepairSheetComponent } from './repair-sheet.component';
@@ -392,6 +397,49 @@ describe('RepairSheetComponent', () => {
         true
       );
       expect(sheetRefMock.dismiss).toHaveBeenCalled();
+    });
+  });
+
+  describe('accessibility', () => {
+    beforeEach(async () => {
+      await createComponent({ type: 'mount_plugin' });
+    });
+
+    it('names its bottom sheet dialog after the title and message', async () => {
+      const ref = TestBed.inject(MatBottomSheet).open(RepairSheetComponent, {
+        data: { type: 'mount_plugin' },
+      });
+      TestBed.tick();
+      await fixture.whenStable();
+      const dialog = document.querySelector('mat-bottom-sheet-container[role="dialog"]');
+      const text = (attr: string): string | undefined =>
+        document.getElementById(dialog?.getAttribute(attr) ?? '')?.textContent?.trim();
+      expect(text('aria-labelledby')).toBe(component.displayTitle());
+      expect(text('aria-describedby')).toBe(component.displayMessage());
+      ref.dismiss();
+    });
+
+    it('names the "I won\'t use mount" switch after its title', () => {
+      const toggle: HTMLElement = fixture.nativeElement.querySelector('[role="switch"]');
+      const byId = (id: string | null): string | undefined =>
+        fixture.nativeElement.querySelector(`#${id}`)?.textContent?.trim();
+      expect(byId(toggle.getAttribute('aria-labelledby'))).toBe(
+        'repairSheet.mountPreference.title'
+      );
+      expect(byId(toggle.getAttribute('aria-describedby'))).toBe(
+        'repairSheet.mountPreference.desc'
+      );
+    });
+
+    it('lets the repair button be named by its visible label', () => {
+      const submit: HTMLButtonElement =
+        fixture.nativeElement.querySelector('button[type="submit"]');
+      expect(submit.hasAttribute('aria-label')).toBe(false);
+      expect(submit.textContent).toContain('repairSheet.actions.installPlugin');
+    });
+
+    it('has no axe violations', async () => {
+      expect(await axeViolations(fixture.nativeElement)).toEqual([]);
     });
   });
 });

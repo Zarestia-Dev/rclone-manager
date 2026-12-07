@@ -48,6 +48,10 @@
   border-radius: var(--radius-circle);
   background: currentColor;
   animation: pulse 2s infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 }
 
 .monitor-meta {

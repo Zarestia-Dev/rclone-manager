@@ -1966,6 +1966,7 @@
       }
     },
     "fileViewer": {
+      "position": "{{index}} / {{total}}",
       "closeViewer": "Görüntüleyiciyi kapat",
       "download": "{{name}} İndir",
       "previousFile": "Önceki dosya",
@@ -2123,6 +2124,8 @@
     "ariaSearch": "Klavye kısayollarını ara",
     "ariaClose": "Kısayol penceresini kapat",
     "ariaList": "Klavye kısayolları listesi",
+    "columnShortcut": "Kısayol",
+    "columnAction": "İşlem",
     "actions": {
       "quit": "Uygulamadan Çık",
       "showShortcuts": "Klavye Kısayollarını Göster",
@@ -3587,6 +3590,8 @@
       "removeBookmark": "Yer İmini Kaldır",
       "detachTab": "Sekmeyi Ayır",
       "duplicateTab": "Sekmeyi Çoğalt",
+      "moveTabLeft": "Sekmeyi Sola Taşı",
+      "moveTabRight": "Sekmeyi Sağa Taşı",
       "closeOtherTabs": "Diğer Sekmeleri Kapat",
       "closeTabsToRight": "Sağdaki Sekmeleri Kapat",
       "about": "Hakkında",
@@ -3619,6 +3624,9 @@
       "iconSize": "Simge Boyutu",
       "showHidden": "Gizli Dosyaları Göster",
       "toggleLayout": "Düzeni Değiştir",
+      "leftPaneWidth": "Sol bölme genişliği",
+      "narrowLeftPane": "Sol bölmeyi daralt",
+      "widenLeftPane": "Sol bölmeyi genişlet",
       "viewOptions": "Görünüm Seçenekleri",
       "showingItems": "{{total}} ögeden {{count}} tanesi gösteriliyor",
       "decreaseIconSize": "Simge boyutunu küçült",
@@ -4047,7 +4055,8 @@
       "destinationMissing": "Hedef belirtilmedi",
       "sourceOverlapsDestination": "{{source}} kaynağı ile {{destination}} hedefi çakışıyor: biri diğerinin içinde. Hiçbir kaynakla çakışmayan bir hedef seçin.",
       "overlappingRemotes": "Kaynak ile hedef çakışıyor: biri diğerinin içinde. Kaynağın dışında bir hedef seçin ya da hedefi bir filtre kuralıyla hariç tutun.",
-      "backupDirOverlaps": "“Yedek Dizini” kaynağın veya hedefin içinde olamaz, onları da içeremez."
+      "backupDirOverlaps": "“Yedek Dizini” kaynağın veya hedefin içinde olamaz, onları da içeremez.",
+      "bisyncAborted": "Bisync bir hatadan sonra durdu ve sonraki çalıştırmalar genellikle aynı şekilde durur. Devam etmek için “Yeniden Senkronizasyon” açıkken bir kez çalıştırın. Sonraki çalıştırmaların kendiliğinden toparlanması için “Esnek (Resilient)” ve “Kurtar” seçeneklerini açın."
     },
     "serve": {
       "remoteEmpty": "Uzak bağlantı adı boş olamaz",
@@ -4646,8 +4655,6 @@
     "useDifferentConfig": "Farklı Yapılandırma Kullan",
     "hideAdvanced": "Gelişmiş Gizle",
     "showAdvanced": "Gelişmiş Göster",
-    "repairingAria": "Onarım devam ediyor",
-    "startRepairAria": "Onarımı başlat",
     "validatingPassword": "Doğrulanıyor..."
   },
   "developerTools": {

@@ -19,17 +19,15 @@ tray. The server replaces the RClone Manager Headless app (0.3.6 and older); see
 
 `release-server.yml` builds everything in the `server-v<version>` release (`headless-v<version>` up to 0.3.7):
 
-- **Server:** `server-<os>-<arch>-<version>.zip`. It contains the
+- **Server:** `rclone-manager-server-<version>-<os>-<x64|arm64>.zip`. It contains the
   `rclone-manager-server` executable (`.exe` on Windows), `LICENSE`, a short
   `README.txt` and, on Linux, the systemd service template. The executable embeds
   the UI, translations, and HTML templates. The same ZIP is used for downloads and
   updates; the updater extracts only the executable.
-- **Server packages:** `RClone.Manager.Server_<version>_<amd64|arm64>.deb`,
-  `RClone.Manager.Server-<version>-1.<x86_64|aarch64>.rpm`,
-  `RClone.Manager.Server-<version>-1-<x86_64|aarch64>.pkg.tar.zst` (Arch Linux, with
-  the systemd service and its user, as the AUR package) and
-  `RClone.Manager.Server_<version>_<x64|arm64>-setup.exe` (per user, no
-  administrator rights) or `RClone.Manager.Server_<version>_<x64|arm64>_en-US.msi`
+- **Server packages:** `rclone-manager-server-<version>-linux-<x64|arm64>.deb`,
+  `….rpm`, `….pkg.tar.zst` (Arch Linux, with the systemd service and its user, as
+  the AUR package) and `rclone-manager-server-<version>-windows-<x64|arm64>-setup.exe`
+  (per user, no administrator rights) or `rclone-manager-server-<version>-windows-<x64|arm64>.msi`
   (for all users; installing and every update ask for administrator approval).
   The tray shows over D-Bus on Linux and needs no other library; without a desktop
   session the server runs without it. The DEB, RPM and Arch package update through
@@ -196,7 +194,7 @@ to its own name.
   **RClone Manager Server** once from the Start menu; until then, the old
   start-at-login entry points to the removed program.
 - **Arch Linux:** `rclone-manager-headless` is replaced by `rclone-manager-server`.
-  Install the Arch package from the release (`sudo pacman -U RClone.Manager.Server-*.pkg.tar.zst`)
+  Install the Arch package from the release (`sudo pacman -U rclone-manager-server-*.pkg.tar.zst`)
   or `yay -S rclone-manager-server` once, and let pacman remove the old package.
 
 ## Server packages

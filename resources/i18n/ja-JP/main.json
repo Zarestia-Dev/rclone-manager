@@ -1944,6 +1944,7 @@
       }
     },
     "fileViewer": {
+      "position": "{{index}} / {{total}}",
       "closeViewer": "ビューアーを閉じる",
       "download": "{{name}} をダウンロード",
       "previousFile": "前のファイル",
@@ -2099,6 +2100,8 @@
     "ariaSearch": "キーボードショートカットを検索",
     "ariaClose": "ショートカットダイアログを閉じる",
     "ariaList": "キーボードショートカット一覧",
+    "columnShortcut": "ショートカット",
+    "columnAction": "操作",
     "actions": {
       "quit": "アプリを終了",
       "showShortcuts": "キーボードショートカットを表示",
@@ -3496,6 +3499,8 @@
       "removeBookmark": "ブックマークを削除",
       "detachTab": "タブを切り離す",
       "duplicateTab": "タブを複製",
+      "moveTabLeft": "タブを左へ移動",
+      "moveTabRight": "タブを右へ移動",
       "closeOtherTabs": "他のタブを閉じる",
       "closeTabsToRight": "右側のタブを閉じる",
       "about": "情報",
@@ -3528,6 +3533,9 @@
       "iconSize": "アイコンサイズ",
       "showHidden": "隠しファイルを表示",
       "toggleLayout": "レイアウトの切り替え",
+      "leftPaneWidth": "左ペインの幅",
+      "narrowLeftPane": "左ペインを狭くする",
+      "widenLeftPane": "左ペインを広くする",
       "viewOptions": "表示オプション",
       "showingItems": "{{total}} 件中 {{count}} 件を表示中",
       "decreaseIconSize": "アイコンサイズを縮小",
@@ -3935,7 +3943,8 @@
       "destinationMissing": "宛先が指定されていません",
       "sourceOverlapsDestination": "ソース {{source}} と宛先 {{destination}} が重なっています。一方がもう一方の中にあります。どのソースとも重ならない宛先を選択してください。",
       "overlappingRemotes": "ソースと宛先が重なっています。一方がもう一方の中にあります。ソースの外にある宛先を選択するか、フィルタ規則で宛先を除外してください。",
-      "backupDirOverlaps": "「バックアップ用ディレクトリ」は、ソースや宛先の中に置くことも、それらを含むこともできません。"
+      "backupDirOverlaps": "「バックアップ用ディレクトリ」は、ソースや宛先の中に置くことも、それらを含むこともできません。",
+      "bisyncAborted": "双方向同期がエラーで停止しました。以降の実行も通常は同じように停止します。続行するには、「再同期 (Resync)」を有効にして一度実行してください。以降の実行が自動で回復するようにするには、「自動復旧試行モード」と「中断からの自動復旧」を有効にしてください。"
     },
     "serve": {
       "remoteEmpty": "リモート名を空欄にすることはできません",
@@ -4533,8 +4542,6 @@
     "useDifferentConfig": "別の設定を使用",
     "hideAdvanced": "高度な設定を非表示",
     "showAdvanced": "高度な設定を表示",
-    "repairingAria": "修復が進行中",
-    "startRepairAria": "修復を開始",
     "validatingPassword": "検証中..."
   },
   "developerTools": {

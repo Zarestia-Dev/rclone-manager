@@ -1966,6 +1966,7 @@
       }
     },
     "fileViewer": {
+      "position": "{{index}} de {{total}}",
       "closeViewer": "Fechar visualizador",
       "download": "Baixar {{name}}",
       "previousFile": "Arquivo anterior",
@@ -2123,6 +2124,8 @@
     "ariaSearch": "Busca de atalhos do teclado",
     "ariaClose": "Diálogo de atalhos fechados",
     "ariaList": "Lista de atalhos do teclado",
+    "columnShortcut": "Atalho",
+    "columnAction": "Ação",
     "actions": {
       "quit": "Encerrar Aplicação",
       "showShortcuts": "Mostrar atalhos do Teclado",
@@ -3546,6 +3549,8 @@
       "removeBookmark": "Remover a marca de página",
       "detachTab": "Destacar Aba",
       "duplicateTab": "Duplicar Aba",
+      "moveTabLeft": "Mover aba para a esquerda",
+      "moveTabRight": "Mover aba para a direita",
       "closeOtherTabs": "Fechar Outras Abas",
       "closeTabsToRight": "Fechar Abas à Direita",
       "about": "Sobre",
@@ -3578,6 +3583,9 @@
       "iconSize": "Tamanho do Ícone",
       "showHidden": "Mostrar Arquivos Ocultos",
       "toggleLayout": "Alternar layout",
+      "leftPaneWidth": "Largura do painel esquerdo",
+      "narrowLeftPane": "Estreitar o painel esquerdo",
+      "widenLeftPane": "Alargar o painel esquerdo",
       "viewOptions": "Opções de visualização",
       "showingItems": "Mostrando {{count}} de {{total}}",
       "decreaseIconSize": "Diminuir tamanho do ícone",
@@ -4007,7 +4015,8 @@
       "destinationMissing": "Nenhum destino especificado",
       "sourceOverlapsDestination": "A origem {{source}} e o destino {{destination}} se sobrepõem: um está dentro do outro. Escolha um destino que não se sobreponha a nenhuma origem.",
       "overlappingRemotes": "A origem e o destino se sobrepõem: um está dentro do outro. Escolha um destino fora da origem ou exclua-o com uma regra de filtro.",
-      "backupDirOverlaps": "“Diretório de Cópias de Segurança” não pode ficar dentro da origem nem do destino, nem contê-los."
+      "backupDirOverlaps": "“Diretório de Cópias de Segurança” não pode ficar dentro da origem nem do destino, nem contê-los.",
+      "bisyncAborted": "O Bisync parou após um erro, e as próximas execuções costumam parar da mesma forma. Execute-o uma vez com “Ressincronizar” ativado para continuar. Para que as próximas execuções se recuperem sozinhas, ative “Resistente” e “Recuperar”."
     },
     "serve": {
       "remoteEmpty": "O nome remoto não pode estar vazio",
@@ -4606,8 +4615,6 @@
     "useDifferentConfig": "Usar configuração diferente",
     "hideAdvanced": "Esconder Detalhes Avançados",
     "showAdvanced": "Mostrar Avançado",
-    "repairingAria": "Reparo em andamento",
-    "startRepairAria": "Começar o reparo",
     "validatingPassword": "Validando..."
   },
   "developerTools": {

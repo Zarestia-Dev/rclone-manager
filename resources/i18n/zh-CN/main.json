@@ -1944,6 +1944,7 @@
       }
     },
     "fileViewer": {
+      "position": "第 {{index}} 个,共 {{total}} 个",
       "closeViewer": "关闭查看器",
       "download": "下载 {{name}}",
       "previousFile": "上一个文件",
@@ -2099,6 +2100,8 @@
     "ariaSearch": "搜索键盘快捷键",
     "ariaClose": "关闭快捷键对话框",
     "ariaList": "键盘快捷键列表",
+    "columnShortcut": "快捷键",
+    "columnAction": "操作",
     "actions": {
       "quit": "退出应用",
       "showShortcuts": "显示键盘快捷键",
@@ -3496,6 +3499,8 @@
       "removeBookmark": "移除书签",
       "detachTab": "分离标签页",
       "duplicateTab": "复制标签页",
+      "moveTabLeft": "向左移动标签页",
+      "moveTabRight": "向右移动标签页",
       "closeOtherTabs": "关闭其他标签页",
       "closeTabsToRight": "关闭右侧标签页",
       "about": "关于",
@@ -3528,6 +3533,9 @@
       "iconSize": "图标大小",
       "showHidden": "显示隐藏文件",
       "toggleLayout": "切换布局",
+      "leftPaneWidth": "左侧窗格宽度",
+      "narrowLeftPane": "缩窄左侧窗格",
+      "widenLeftPane": "加宽左侧窗格",
       "viewOptions": "视图选项",
       "showingItems": "显示第 {{count}} 个，共 {{total}} 个",
       "decreaseIconSize": "缩小图标大小",
@@ -3935,7 +3943,8 @@
       "destinationMissing": "未指定目标",
       "sourceOverlapsDestination": "源 {{source}} 与目标 {{destination}} 重叠：其中一个位于另一个之内。请选择不与任何源重叠的目标。",
       "overlappingRemotes": "源与目标重叠：其中一个位于另一个之内。请选择源之外的目标，或使用过滤规则将其排除。",
-      "backupDirOverlaps": "“备份目录”不能位于源或目标之内，也不能包含它们。"
+      "backupDirOverlaps": "“备份目录”不能位于源或目标之内，也不能包含它们。",
+      "bisyncAborted": "双向同步因错误而停止，之后的运行通常也会这样停止。要继续，请在开启“重新同步”的情况下运行一次。若要让之后的运行自行恢复，请开启“弹性模式”和“恢复”。"
     },
     "serve": {
       "remoteEmpty": "远程存储名称不能为空",
@@ -4533,8 +4542,6 @@
     "useDifferentConfig": "使用其他配置",
     "hideAdvanced": "隐藏高级选项",
     "showAdvanced": "显示高级选项",
-    "repairingAria": "修复中",
-    "startRepairAria": "开始修复",
     "validatingPassword": "正在校验…"
   },
   "developerTools": {

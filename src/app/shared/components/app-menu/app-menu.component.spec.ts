@@ -171,18 +171,4 @@ describe('AppMenuComponent', () => {
     await component.openWorkspace('flow');
     expect(open).toHaveBeenCalledExactlyOnceWith('flow');
   });
-
-  it('handles keyboard navigation into and back from submenu', () => {
-    const enterEvent = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
-    vi.spyOn(enterEvent, 'preventDefault');
-    component.onAdvancedKeydown(enterEvent);
-    expect(enterEvent.preventDefault).toHaveBeenCalled();
-    expect(component.menuCtrl.currentMenuView()).toBe('submenu');
-
-    const backEvent = new KeyboardEvent('keydown', { key: 'ArrowLeft', cancelable: true });
-    vi.spyOn(backEvent, 'preventDefault');
-    component.onBackKeydown(backEvent);
-    expect(backEvent.preventDefault).toHaveBeenCalled();
-    expect(component.menuCtrl.currentMenuView()).toBe('main');
-  });
 });

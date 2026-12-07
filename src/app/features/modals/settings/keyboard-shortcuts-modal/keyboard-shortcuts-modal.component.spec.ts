@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { provideTranslateService } from '@ngx-translate/core';
 import { KeyboardShortcutsModalComponent } from './keyboard-shortcuts-modal.component';
+import { axeViolations } from 'src/testing/axe';
 
 describe('KeyboardShortcutsModalComponent', () => {
   let fixture: ComponentFixture<KeyboardShortcutsModalComponent>;
@@ -24,6 +25,17 @@ describe('KeyboardShortcutsModalComponent', () => {
     fixture = TestBed.createComponent(KeyboardShortcutsModalComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it('names both table columns for screen readers without showing a header row', async () => {
+    const table = (fixture.nativeElement as HTMLElement).querySelector('table') as HTMLTableElement;
+    const headers = [...table.querySelectorAll('th')].map(th => th.textContent?.trim());
+    expect(headers).toEqual(['shortcuts.columnShortcut', 'shortcuts.columnAction']);
+    expect(table.querySelector('tr.mat-mdc-header-row')?.classList).toContain(
+      'cdk-visually-hidden'
+    );
+    expect(table.querySelector('tbody tr')?.querySelectorAll('td').length).toBe(headers.length);
+    expect(await axeViolations(fixture.nativeElement)).toEqual([]);
   });
 
   it('should initialize with default shortcuts', () => {

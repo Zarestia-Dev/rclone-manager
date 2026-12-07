@@ -64,7 +64,8 @@
   z-index: 20;
 
   &:hover,
-  &:active {
+  &:active,
+  &:focus-visible {
     background: var(--accent-color);
   }
 

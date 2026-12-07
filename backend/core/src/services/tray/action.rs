@@ -1,5 +1,4 @@
 use crate::utils::types::remotes::OperationType;
-use log::warn;
 
 /// Represents a specific action for a specific remote/profile in the tray menu.
 #[derive(Debug, PartialEq, Clone)]
@@ -44,106 +43,59 @@ impl TrayAction {
         matches!(self, Self::ShowApp | Self::Quit)
     }
 
-    /// Converts a tray action into its unique string ID.
-    /// Example: `TrayAction::StartProfile(OperationType::Mount, "myRemote", "profile1") -> "mount_profile__myRemote__profile1"`
+    /// The menu entry's ID: a verb, then its encoded arguments, joined by `__`.
+    /// Example: `StartProfile(Mount, "myRemote", "profile1")` is `start__mount__myRemote__profile1`.
     pub fn to_id(&self) -> String {
-        match self {
+        let (verb, args): (&str, Vec<&str>) = match self {
             Self::StartProfile(op, remote, profile) => {
-                format!(
-                    "{}_profile__{}__{}",
-                    op.as_str(),
-                    encode_part(remote),
-                    encode_part(profile)
-                )
+                ("start", vec![op.as_str(), remote, profile])
             }
-            Self::StopProfile(op, remote, profile) => {
-                let (remote, profile) = (encode_part(remote), encode_part(profile));
-                if *op == OperationType::Mount {
-                    format!("unmount_profile__{remote}__{profile}")
-                } else {
-                    format!("stop_{}_profile__{remote}__{profile}", op.as_str())
-                }
-            }
-            Self::StartQuickRun(id) => format!("start_quick_run__{}", encode_part(id)),
-            Self::StopQuickRun(id) => format!("stop_quick_run__{}", encode_part(id)),
-            Self::StartWorkflow(id) => format!("start_workflow__{}", encode_part(id)),
-            Self::StopWorkflow(id) => format!("stop_workflow__{}", encode_part(id)),
-            Self::Browse(remote, profile) => {
-                format!(
-                    "browse_profile__{}__{}",
-                    encode_part(remote),
-                    encode_part(profile)
-                )
-            }
-            Self::BrowseInApp(remote) => format!("browse_in_app__{}", encode_part(remote)),
-            Self::UnmountAll => "unmount_all".to_string(),
-            Self::StopAllJobs => "stop_all_jobs".to_string(),
-            Self::StopAllServes => "stop_all_serves".to_string(),
-            Self::OpenFileBrowser => "open_file_browser".to_string(),
-            Self::ShowApp => "show_app".to_string(),
-            Self::Quit => "quit".to_string(),
-        }
+            Self::StopProfile(op, remote, profile) => ("stop", vec![op.as_str(), remote, profile]),
+            Self::StartQuickRun(id) => ("start_quick_run", vec![id]),
+            Self::StopQuickRun(id) => ("stop_quick_run", vec![id]),
+            Self::StartWorkflow(id) => ("start_workflow", vec![id]),
+            Self::StopWorkflow(id) => ("stop_workflow", vec![id]),
+            Self::Browse(remote, profile) => ("browse", vec![remote, profile]),
+            Self::BrowseInApp(remote) => ("browse_in_app", vec![remote]),
+            Self::UnmountAll => ("unmount_all", vec![]),
+            Self::StopAllJobs => ("stop_all_jobs", vec![]),
+            Self::StopAllServes => ("stop_all_serves", vec![]),
+            Self::OpenFileBrowser => ("open_file_browser", vec![]),
+            Self::ShowApp => ("show_app", vec![]),
+            Self::Quit => ("quit", vec![]),
+        };
+        std::iter::once(verb.to_string())
+            .chain(args.into_iter().map(encode_part))
+            .collect::<Vec<_>>()
+            .join("__")
     }
 
-    /// Parses a unique string ID back into a `TrayAction`.
-    /// Example: "`mount_profile__myRemote__profile1`" -> `Some(TrayAction::StartProfile(OperationType::Mount, "myRemote", "profile1"))`
+    /// Parses an ID made by [`Self::to_id`]; any other ID is `None`.
     pub fn from_id(id: &str) -> Option<Self> {
-        // Check for global actions first (single word, no separators)
-        match id {
-            "unmount_all" => return Some(Self::UnmountAll),
-            "stop_all_jobs" => return Some(Self::StopAllJobs),
-            "stop_all_serves" => return Some(Self::StopAllServes),
-            "open_file_browser" => return Some(Self::OpenFileBrowser),
-            "show_app" => return Some(Self::ShowApp),
-            "quit" => return Some(Self::Quit),
-            _ => {}
-        }
-
-        let parts: Vec<&str> = id.split("__").collect();
-
-        if parts.len() == 2 {
-            // Action without 3-part profile (browse-in-app, quick run, or workflow)
-            let (prefix, payload) = (parts[0], parts[1]);
-            match prefix {
-                "browse_in_app" => return Some(Self::BrowseInApp(decode_part(payload))),
-                "start_quick_run" => return Some(Self::StartQuickRun(decode_part(payload))),
-                "stop_quick_run" => return Some(Self::StopQuickRun(decode_part(payload))),
-                "start_workflow" => return Some(Self::StartWorkflow(decode_part(payload))),
-                "stop_workflow" => return Some(Self::StopWorkflow(decode_part(payload))),
-                _ => return None,
+        let mut parts = id.split("__");
+        let verb = parts.next()?;
+        let args: Vec<String> = parts.map(decode_part).collect();
+        Some(match (verb, args.as_slice()) {
+            ("start", [op, remote, profile]) => {
+                Self::StartProfile(op.parse().ok()?, remote.clone(), profile.clone())
             }
-        }
-
-        if parts.len() != 3 {
-            warn!("Invalid tray menu ID format: {id}");
-            return None;
-        }
-
-        let (prefix, remote, profile) = (parts[0], decode_part(parts[1]), decode_part(parts[2]));
-
-        if prefix == "browse_profile" {
-            return Some(Self::Browse(remote, profile));
-        }
-
-        if prefix == "unmount_profile" {
-            return Some(Self::StopProfile(OperationType::Mount, remote, profile));
-        }
-
-        if let Some(op_str) = prefix.strip_prefix("stop_")
-            && let Some(op_str_clean) = op_str.strip_suffix("_profile")
-            && let Ok(op) = op_str_clean.parse::<OperationType>()
-        {
-            return Some(Self::StopProfile(op, remote, profile));
-        }
-
-        if let Some(op_str_clean) = prefix.strip_suffix("_profile")
-            && let Ok(op) = op_str_clean.parse::<OperationType>()
-        {
-            return Some(Self::StartProfile(op, remote, profile));
-        }
-
-        warn!("Unhandled tray menu ID prefix: {prefix}");
-        None
+            ("stop", [op, remote, profile]) => {
+                Self::StopProfile(op.parse().ok()?, remote.clone(), profile.clone())
+            }
+            ("start_quick_run", [id]) => Self::StartQuickRun(id.clone()),
+            ("stop_quick_run", [id]) => Self::StopQuickRun(id.clone()),
+            ("start_workflow", [id]) => Self::StartWorkflow(id.clone()),
+            ("stop_workflow", [id]) => Self::StopWorkflow(id.clone()),
+            ("browse", [remote, profile]) => Self::Browse(remote.clone(), profile.clone()),
+            ("browse_in_app", [remote]) => Self::BrowseInApp(remote.clone()),
+            ("unmount_all", []) => Self::UnmountAll,
+            ("stop_all_jobs", []) => Self::StopAllJobs,
+            ("stop_all_serves", []) => Self::StopAllServes,
+            ("open_file_browser", []) => Self::OpenFileBrowser,
+            ("show_app", []) => Self::ShowApp,
+            ("quit", []) => Self::Quit,
+            _ => return None,
+        })
     }
 }
 
@@ -221,7 +173,9 @@ mod tests {
             "",
             "status__remote",
             "bogus__a__b",
-            "sync_profile__only",
+            "start__sync__only",
+            "start__not-an-operation__a__b",
+            "quit__extra",
             "a__b__c__d",
         ] {
             assert_eq!(TrayAction::from_id(id), None, "{id}");

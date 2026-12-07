@@ -1966,6 +1966,7 @@
       }
     },
     "fileViewer": {
+      "position": "{{index}} of {{total}}",
       "closeViewer": "Close viewer",
       "download": "Download {{name}}",
       "previousFile": "Previous file",
@@ -2123,6 +2124,8 @@
     "ariaSearch": "Search keyboard shortcuts",
     "ariaClose": "Close shortcuts dialog",
     "ariaList": "Keyboard shortcuts list",
+    "columnShortcut": "Shortcut",
+    "columnAction": "Action",
     "actions": {
       "quit": "Quit Application",
       "showShortcuts": "Show Keyboard Shortcuts",
@@ -3587,6 +3590,8 @@
       "removeBookmark": "Remove Bookmark",
       "detachTab": "Detach Tab",
       "duplicateTab": "Duplicate Tab",
+      "moveTabLeft": "Move Tab Left",
+      "moveTabRight": "Move Tab Right",
       "closeOtherTabs": "Close Other Tabs",
       "closeTabsToRight": "Close Tabs to the Right",
       "about": "About",
@@ -3619,6 +3624,9 @@
       "iconSize": "Icon Size",
       "showHidden": "Show Hidden Files",
       "toggleLayout": "Toggle Layout",
+      "leftPaneWidth": "Left pane width",
+      "narrowLeftPane": "Narrow left pane",
+      "widenLeftPane": "Widen left pane",
       "viewOptions": "View Options",
       "showingItems": "Showing {{count}} of {{total}}",
       "decreaseIconSize": "Decrease icon size",
@@ -4047,7 +4055,8 @@
       "destinationMissing": "No destination specified",
       "sourceOverlapsDestination": "The source {{source}} and the destination {{destination}} overlap: one is inside the other. Choose a destination that does not overlap any source.",
       "overlappingRemotes": "The source and the destination overlap: one is inside the other. Choose a destination outside the source, or exclude it with a filter rule.",
-      "backupDirOverlaps": "“Backup Dir” must not be inside the source or the destination, and must not contain either of them."
+      "backupDirOverlaps": "“Backup Dir” must not be inside the source or the destination, and must not contain either of them.",
+      "bisyncAborted": "Bisync stopped after an error, and later runs usually stop the same way. Run it once with “Resync” turned on to continue. To let later runs recover by themselves, turn on “Resilient” and “Recover”."
     },
     "serve": {
       "remoteEmpty": "Remote name cannot be empty",
@@ -4646,8 +4655,6 @@
     "useDifferentConfig": "Use Different Config",
     "hideAdvanced": "Hide Advanced",
     "showAdvanced": "Show Advanced",
-    "repairingAria": "Repair in progress",
-    "startRepairAria": "Start repair",
     "validatingPassword": "Validating..."
   },
   "developerTools": {

@@ -25,6 +25,7 @@
     cdkMenu
     class="material-context-menu sliding-container app-sliding-container"
     [style.height.px]="menuCtrl.contextMenuHeight()"
+    [appSlidingMenu]="menuCtrl.currentMenuView()"
   >
     <div class="menu-pages-track" [class.show-submenu]="menuCtrl.currentMenuView() === 'submenu'">
       <!-- Main Page -->
@@ -40,10 +41,11 @@
             <button
               class="theme-button"
               role="menuitemradio"
+              appPersistentMenuItem
               [class]="theme.class"
               [class.selected]="currentTheme() === theme.id"
               [attr.aria-checked]="currentTheme() === theme.id"
-              (click)="setTheme(theme.id, $event)"
+              (cdkMenuItemTriggered)="setTheme(theme.id)"
               [attr.aria-label]="theme.label | translate"
             >
               @if (currentTheme() === theme.id) {
@@ -80,10 +82,9 @@
         <button
           type="button"
           class="menu-item space-between advanced-menu-trigger"
-          role="menuitem"
-          tabindex="0"
-          (click)="menuCtrl.openSubmenu('submenu'); $event.stopPropagation()"
-          (keydown)="onAdvancedKeydown($event)"
+          appPersistentMenuItem
+          data-slide-menu="open"
+          (cdkMenuItemTriggered)="menuCtrl.openSubmenu('submenu')"
         >
           <span>{{ 'titlebar.menu.advanced' | translate }}</span>
           <mat-icon svgIcon="chevron-right" aria-hidden="true"></mat-icon>
@@ -162,9 +163,9 @@
           <button
             matIconButton
             type="button"
-            role="menuitem"
-            (click)="menuCtrl.goBack(); $event.stopPropagation()"
-            (keydown)="onBackKeydown($event)"
+            appPersistentMenuItem
+            data-slide-menu="back"
+            (cdkMenuItemTriggered)="menuCtrl.goBack()"
             [attr.aria-label]="'common.back' | translate"
             [attr.title]="'common.back' | translate"
           >

@@ -29,7 +29,7 @@
   class="path-container"
   (click)="onPathContainerClick()"
   (keydown.escape)="onPathContainerEscape($event)"
-  tabindex="0"
+  tabindex="-1"
   data-tauri-drag-region
 >
   @if (isSearchMode()) {

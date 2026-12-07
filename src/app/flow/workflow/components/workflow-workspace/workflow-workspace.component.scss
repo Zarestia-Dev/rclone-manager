@@ -126,6 +126,10 @@
         0 10px 30px rgba(0, 0, 0, 0.25),
         0 4px 12px rgba(0, 0, 0, 0.15);
       animation: unsavedBannerSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
       pointer-events: auto;
       max-width: calc(100% - 32px);
       box-sizing: border-box;
@@ -142,6 +146,10 @@
           background-color: var(--warn-color);
           animation: pulseRed 2s infinite ease-in-out;
           flex-shrink: 0;
+
+          @media (prefers-reduced-motion: reduce) {
+            animation: none;
+          }
         }
 
         .unsaved-label {
@@ -259,6 +267,18 @@ mat-sidenav {
     radial-gradient(circle at 70% 80%, rgba(var(--primary-color-rgb), 0.03) 0%, transparent 60%),
     var(--view-bg-color);
   animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+
+    .hero-section,
+    .quick-action-row,
+    .examples-section,
+    .example-card,
+    .recent-section {
+      animation: none;
+    }
+  }
 
   .workflow-empty-state-content {
     display: flex;

@@ -10,8 +10,12 @@ use reqwest::header::{ACCEPT, HeaderMap, HeaderValue, USER_AGENT};
 use serde::Deserialize;
 use std::sync::LazyLock;
 
-pub const OWNER: &str = "Zarestia-Dev";
-pub const REPO: &str = "rclone-manager";
+const OWNER: &str = "Zarestia-Dev";
+const REPO: &str = "rclone-manager";
+/// The app's repository in API paths, by the ID GitHub gives it. The API answers
+/// a request by owner and name with 404 once the organization is renamed; by ID
+/// it still finds the repository after a rename or a transfer.
+pub const APP_REPOSITORY: &str = "repositories/973502326";
 
 /// Fail a connection that stops sending, never one that is merely slow: there is
 /// no total deadline, so large downloads finish on slow links.
@@ -101,10 +105,10 @@ async fn parse_response(response: reqwest::Response) -> Result<reqwest::Response
     }
 }
 
-/// Fetches the 100 most recent releases of a repository (a single page).
-pub async fn get_releases(owner: &str, repo: &str) -> Result<Vec<Release>, Error> {
+/// Fetches the app's 100 most recent releases (a single page).
+pub async fn get_releases() -> Result<Vec<Release>, Error> {
     fetch_releases(&format!(
-        "https://api.github.com/repos/{owner}/{repo}/releases?per_page=100"
+        "https://api.github.com/{APP_REPOSITORY}/releases?per_page=100"
     ))
     .await
 }
@@ -164,9 +168,10 @@ pub async fn get_latest_release(owner: &str, repo: &str) -> Result<Release, Erro
     Ok(release)
 }
 
-/// Fetches a specific release by its tag name.
-pub async fn get_release_by_tag(owner: &str, repo: &str, tag: &str) -> Result<Release, Error> {
-    let url = format!("https://api.github.com/repos/{owner}/{repo}/releases/tags/{tag}");
+/// Fetches a release by its tag name. `repository` is the API path of the
+/// repository: `repos/<owner>/<name>` or [`APP_REPOSITORY`].
+pub async fn get_release_by_tag(repository: &str, tag: &str) -> Result<Release, Error> {
+    let url = format!("https://api.github.com/{repository}/releases/tags/{tag}");
 
     let response = GITHUB_CLIENT.get(&url).send().await?;
     let release: Release = parse_response(response).await?.json().await?;

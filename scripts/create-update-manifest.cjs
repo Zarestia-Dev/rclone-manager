@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { tmpdir } = require('node:os');
 const MANIFEST_NAME = 'updater.json';
+// Versions up to 0.3.7 refuse a larger catalog; later ones read any size.
 const MAX_MANIFEST_SIZE = 64 * 1024;
 
 const MAX_ARTIFACT_SIZE = 512 * 1024 * 1024;
@@ -161,27 +162,14 @@ function sign(file) {
 function publish(kind, os, arch, version, input, output, archiveFile, binaryPath) {
   if (!process.env.TAURI_SIGNING_PRIVATE_KEY)
     throw new Error('Production updates require TAURI_SIGNING_PRIVATE_KEY');
-  if (['server', 'app'].includes(kind) && !archiveFile)
-    throw new Error('Server and app updates must be ZIP archives');
+  if (['portable', 'server', 'app'].includes(kind) && !archiveFile)
+    throw new Error('Portable, server and app updates must be ZIP archives');
   if (RELEASE_FILES[kind] && archiveFile)
     throw new Error('Release file updates must not be archives');
   const target = `${os}-${arch}`;
-  const extension = archiveFile
-    ? '.zip'
-    : os === 'android'
-      ? '.apk'
-      : os === 'windows'
-        ? '.exe'
-        : '';
-  const prefix = kind === os ? target : `${kind}-${target}`;
-  // An AppImage or package is the release's own file, uploaded under its name with
-  // spaces replaced by dots, as GitHub stores it. The app's ZIP is named by the
-  // workflow, like the Tauri files beside it.
-  const asset = RELEASE_FILES[kind]
-    ? path.basename(input).replaceAll(' ', '.')
-    : kind === 'app'
-      ? path.basename(archiveFile)
-      : `${prefix}-${version}${extension}`;
+  // The release file keeps the name the workflow gave it:
+  // rclone-manager[-portable|-server]-<version>-<os>-<x64|arm64>, then the type's ending.
+  const asset = path.basename(archiveFile || input);
   const bytes = fs.readFileSync(input);
   // Validate all untrusted arguments before using them in output paths.
   validateIdentity({ kind, target, version, asset });

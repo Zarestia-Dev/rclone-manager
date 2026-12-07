@@ -62,6 +62,8 @@ import { NautilusBottomBarComponent } from './bottom-bar/nautilus-bottom-bar.com
 import { AndroidShareService } from 'src/app/services/ui/android-share.service';
 import { NautilusContextMenuComponent } from './context-menu/nautilus-context-menu.component';
 
+let nextLeftPaneId = 0;
+
 @Component({
   selector: 'app-nautilus',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -715,6 +717,40 @@ export class NautilusComponent implements OnInit {
   // ---------------------------------------------------------------------------
 
   private _splitDragCleanup?: () => void;
+
+  protected readonly leftPaneId = `nautilus-left-pane-${++nextLeftPaneId}`;
+
+  /** The left pane's share of the split, in whole percent, for the divider's `aria-valuenow`. */
+  readonly splitDividerValue = computed(() => Math.round(this.tabSvc.splitDividerPos()));
+
+  /**
+   * The keyboard side of the divider (the APG window splitter): Left and Right move it by 5%,
+   * Home and End to its limits. Each step is saved, as a finished drag is.
+   */
+  onSplitDividerKey(event: KeyboardEvent): void {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const current = this.tabSvc.splitDividerPos();
+    const next =
+      event.key === 'ArrowLeft'
+        ? current - 5
+        : event.key === 'ArrowRight'
+          ? current + 5
+          : event.key === 'Home'
+            ? 20
+            : event.key === 'End'
+              ? 80
+              : null;
+    if (next === null) return;
+    event.preventDefault();
+    this.setSplitDividerPosition(next);
+  }
+
+  protected setSplitDividerPosition(next: number): void {
+    const pos = Math.max(20, Math.min(80, next));
+    if (pos === this.tabSvc.splitDividerPos()) return;
+    this.tabSvc.splitDividerPos.set(pos);
+    this.settings.saveSplitDividerPos(pos);
+  }
 
   onSplitDividerDrag(event: PointerEvent): void {
     if (event.button !== 0) return;

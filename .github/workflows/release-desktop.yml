@@ -17,25 +17,37 @@ jobs:
           - platform: "macos-latest"
             args: "--target aarch64-apple-darwin"
             rust_target: "aarch64-apple-darwin"
+            os: "macos"
             arch: "aarch64"
+            file_arch: "arm64"
           - platform: "macos-latest"
             args: "--target x86_64-apple-darwin"
             rust_target: "x86_64-apple-darwin"
+            os: "macos"
             arch: "x86_64"
+            file_arch: "x64"
           - platform: "ubuntu-22.04"
             args: ""
+            os: "linux"
             arch: "x86_64"
+            file_arch: "x64"
           - platform: "ubuntu-22.04-arm"
             args: ""
+            os: "linux"
             arch: "aarch64"
+            file_arch: "arm64"
           - platform: "windows-latest"
             args: "--target x86_64-pc-windows-msvc"
             rust_target: "x86_64-pc-windows-msvc"
+            os: "windows"
             arch: "x86_64"
+            file_arch: "x64"
           - platform: "windows-11-arm"
             args: "--target aarch64-pc-windows-msvc"
             rust_target: "aarch64-pc-windows-msvc"
+            os: "windows"
             arch: "aarch64"
+            file_arch: "arm64"
 
     runs-on: ${{ matrix.platform }}
     timeout-minutes: 120
@@ -110,20 +122,21 @@ jobs:
             "/usr/lib/libayatana-appindicator3.so.1": process.argv[1]
           } } } } })' "$libdir/libayatana-appindicator3.so.1" > backend/desktop/tauri.linux.conf.json
 
+      # Release files are named rclone-manager-<version>-<os>-<x64|arm64>, with the
+      # bundle's own ending (`-setup.exe`, `.msi`, `.dmg`, `.AppImage`, `.deb`, `.rpm`).
       - uses: tauri-apps/tauri-action@v1
         env:
           TAURI_FRONTEND_PATH: ${{ github.workspace }}
           TAURI_APP_PATH: ${{ github.workspace }}/backend/desktop
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: backend/desktop
-          uploadUpdaterSignatures: false
+          uploadUpdaterJson: false
           tagName: v__VERSION__
           releaseName: "RClone Manager v__VERSION__"
           releaseBody: "See the assets to download this version and install."
           releaseDraft: true
+          releaseAssetNamePattern: rclone-manager-${{ steps.release_version.outputs.VERSION }}-${{ matrix.os }}-${{ matrix.file_arch }}[setup][ext]
           prerelease: ${{ steps.release_version.outputs.PRERELEASE }}
           args: ${{ matrix.args }} -- --locked
 
@@ -186,6 +199,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           UPDATE_ARCH: ${{ matrix.arch }}
           UPDATE_VERSION: ${{ steps.release_version.outputs.VERSION }}
+          FILE_NAME: rclone-manager-${{ steps.release_version.outputs.VERSION }}-linux-${{ matrix.file_arch }}
         run: |
           shopt -s globstar nullglob
           images=(backend/target/**/bundle/appimage/*_"$UPDATE_VERSION"_*.AppImage)
@@ -194,18 +208,22 @@ jobs:
           [ ${#images[@]} -eq 1 ] || { echo "::error::Expected one AppImage, found ${#images[@]}"; exit 1; }
           [ ${#debs[@]} -eq 1 ] || { echo "::error::Expected one DEB, found ${#debs[@]}"; exit 1; }
           [ ${#rpms[@]} -eq 1 ] || { echo "::error::Expected one RPM, found ${#rpms[@]}"; exit 1; }
-          node scripts/create-update-manifest.cjs appimage linux "$UPDATE_ARCH" "$UPDATE_VERSION" "${images[0]}" updater-catalog
-          node scripts/create-update-manifest.cjs deb linux "$UPDATE_ARCH" "$UPDATE_VERSION" "${debs[0]}" updater-catalog
-          node scripts/create-update-manifest.cjs rpm linux "$UPDATE_ARCH" "$UPDATE_VERSION" "${rpms[0]}" updater-catalog
+          # The names tauri-action gave the uploaded files (releaseAssetNamePattern).
+          mkdir -p packages
+          mv "${images[0]}" "packages/$FILE_NAME.AppImage"
+          mv "${debs[0]}" "packages/$FILE_NAME.deb"
+          mv "${rpms[0]}" "packages/$FILE_NAME.rpm"
+          node scripts/create-update-manifest.cjs appimage linux "$UPDATE_ARCH" "$UPDATE_VERSION" "packages/$FILE_NAME.AppImage" updater-catalog
+          node scripts/create-update-manifest.cjs deb linux "$UPDATE_ARCH" "$UPDATE_VERSION" "packages/$FILE_NAME.deb" updater-catalog
+          node scripts/create-update-manifest.cjs rpm linux "$UPDATE_ARCH" "$UPDATE_VERSION" "packages/$FILE_NAME.rpm" updater-catalog
           # The Arch package: the DEB's files (the metainfo copy the AUR package also
           # leaves out), with pacman's own version (no "-").
           stage=backend/target/package-desktop
           rm -rf "$stage"
-          dpkg-deb -x "${debs[0]}" "$stage"
+          dpkg-deb -x "packages/$FILE_NAME.deb" "$stage"
           rm -f "$stage/usr/share/flatpak.metainfo.xml"
           case "$UPDATE_ARCH" in x86_64) package_arch=amd64 ;; aarch64) package_arch=arm64 ;; esac
-          mkdir -p packages
-          archpkg="packages/RClone.Manager-$UPDATE_VERSION-1-$UPDATE_ARCH.pkg.tar.zst"
+          archpkg="packages/$FILE_NAME.pkg.tar.zst"
           VERSION="${UPDATE_VERSION//-/}" ARCH="$package_arch" nfpm package -f backend/desktop/linux/nfpm.yaml -p archlinux --target "$archpkg"
           node scripts/create-update-manifest.cjs pacman linux "$UPDATE_ARCH" "$UPDATE_VERSION" "$archpkg" updater-catalog
           # tauri-action uploaded the other files; the catalog is published once all
@@ -222,14 +240,19 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           UPDATE_ARCH: ${{ matrix.arch }}
           UPDATE_VERSION: ${{ steps.release_version.outputs.VERSION }}
+          FILE_NAME: rclone-manager-${{ steps.release_version.outputs.VERSION }}-windows-${{ matrix.file_arch }}
         run: |
           shopt -s globstar nullglob
           setups=(backend/target/**/bundle/nsis/*-setup.exe)
           msis=(backend/target/**/bundle/msi/*.msi)
           [ ${#setups[@]} -eq 1 ] || { echo "::error::Expected one setup, found ${#setups[@]}"; exit 1; }
           [ ${#msis[@]} -eq 1 ] || { echo "::error::Expected one MSI, found ${#msis[@]}"; exit 1; }
-          node scripts/create-update-manifest.cjs nsis windows "$UPDATE_ARCH" "$UPDATE_VERSION" "${setups[0]}" updater-catalog
-          node scripts/create-update-manifest.cjs msi windows "$UPDATE_ARCH" "$UPDATE_VERSION" "${msis[0]}" updater-catalog
+          # The names tauri-action gave the uploaded files (releaseAssetNamePattern).
+          mkdir -p packages
+          mv "${setups[0]}" "packages/$FILE_NAME-setup.exe"
+          mv "${msis[0]}" "packages/$FILE_NAME.msi"
+          node scripts/create-update-manifest.cjs nsis windows "$UPDATE_ARCH" "$UPDATE_VERSION" "packages/$FILE_NAME-setup.exe" updater-catalog
+          node scripts/create-update-manifest.cjs msi windows "$UPDATE_ARCH" "$UPDATE_VERSION" "packages/$FILE_NAME.msi" updater-catalog
 
       # The core updater replaces the whole app bundle, whose signature covers every
       # file in it, from a ZIP the way it does for a portable build. The ZIP is
@@ -246,14 +269,14 @@ jobs:
           UPDATE_ARCH: ${{ matrix.arch }}
           UPDATE_TARGET: ${{ matrix.rust_target }}
           UPDATE_VERSION: ${{ steps.release_version.outputs.VERSION }}
+          FILE_ARCH: ${{ matrix.file_arch }}
         run: |
           member='RClone Manager.app/Contents/MacOS/rclone-manager'
           app="backend/target/$UPDATE_TARGET/release/bundle/macos/RClone Manager.app"
           [ -d "$app" ] || { echo "::error::No app bundle was built"; exit 1; }
           mkdir -p updater-catalog
-          # Named like the Tauri files beside it (`_x64.dmg`, `_aarch64.app.tar.gz`).
-          case "$UPDATE_ARCH" in x86_64) file_arch=x64 ;; *) file_arch="$UPDATE_ARCH" ;; esac
-          archive="updater-catalog/RClone.Manager_${UPDATE_VERSION}_${file_arch}.app.zip"
+          # Named like the Tauri files beside it (`.dmg`).
+          archive="updater-catalog/rclone-manager-$UPDATE_VERSION-macos-$FILE_ARCH.app.zip"
           ditto -c -k --norsrc --keepParent "$app" "$archive"
           node scripts/create-update-manifest.cjs app macos "$UPDATE_ARCH" "$UPDATE_VERSION" "$app/Contents/MacOS/rclone-manager" updater-catalog "$archive" "$member"
           gh release upload "v$UPDATE_VERSION" "$archive"

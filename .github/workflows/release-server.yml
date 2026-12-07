@@ -20,34 +20,36 @@ jobs:
             os: "linux"
             arch: "x86_64"
             rust_target: "x86_64-unknown-linux-gnu"
-            package_arch: "amd64"
+            file_arch: "x64"
             nfpm_arch: "amd64"
           - platform: "ubuntu-22.04-arm"
             os: "linux"
             arch: "aarch64"
             rust_target: "aarch64-unknown-linux-gnu"
-            package_arch: "arm64"
+            file_arch: "arm64"
             nfpm_arch: "arm64"
           - platform: "windows-latest"
             os: "windows"
             arch: "x86_64"
             rust_target: "x86_64-pc-windows-msvc"
-            package_arch: "x64"
+            file_arch: "x64"
             nfpm_arch: "amd64"
           - platform: "windows-11-arm"
             os: "windows"
             arch: "aarch64"
             rust_target: "aarch64-pc-windows-msvc"
-            package_arch: "arm64"
+            file_arch: "arm64"
             nfpm_arch: "arm64"
           - platform: "macos-15-intel"
             os: "macos"
             arch: "x86_64"
             rust_target: "x86_64-apple-darwin"
+            file_arch: "x64"
           - platform: "macos-15"
             os: "macos"
             arch: "aarch64"
             rust_target: "aarch64-apple-darwin"
+            file_arch: "arm64"
 
     runs-on: ${{ matrix.platform }}
     timeout-minutes: 90
@@ -55,7 +57,8 @@ jobs:
       TARGET: ${{ matrix.rust_target }}
       UPDATE_OS: ${{ matrix.os }}
       UPDATE_ARCH: ${{ matrix.arch }}
-      PACKAGE_ARCH: ${{ matrix.package_arch }}
+      # Release files are named rclone-manager-server-<version>-<os>-<x64|arm64>.
+      FILE_ARCH: ${{ matrix.file_arch }}
       # nfpm.yaml reads its architecture from ARCH.
       ARCH: ${{ matrix.nfpm_arch }}
     steps:
@@ -109,7 +112,7 @@ jobs:
         run: |
           binary=rclone-manager-server
           if [ "$UPDATE_OS" = windows ]; then binary="$binary.exe"; fi
-          archive="updater-assets/server-$UPDATE_OS-$UPDATE_ARCH-$VERSION.zip"
+          archive="updater-assets/rclone-manager-server-$VERSION-$UPDATE_OS-$FILE_ARCH.zip"
           mkdir -p rclone-manager-server updater-assets
           cp "backend/target/$TARGET/release/$binary" LICENSE rclone-manager-server/
           sed "s/\${VERSION}/$VERSION/g" backend/server/package/README.txt > rclone-manager-server/README.txt
@@ -158,9 +161,10 @@ jobs:
           sed -e '1,/^$/d' -e 's|/opt/rclone-manager/rclone-manager-server|/usr/bin/rclone-manager-server|' \
             backend/server/linux/rclone-manager-server.service > backend/target/package/rclone-manager-server.service
           grep -q '^ExecStart=/usr/bin/rclone-manager-server' backend/target/package/rclone-manager-server.service
-          deb="packages/RClone.Manager.Server_${VERSION}_$PACKAGE_ARCH.deb"
-          rpm="packages/RClone.Manager.Server-$VERSION-1.$UPDATE_ARCH.rpm"
-          pacman="packages/RClone.Manager.Server-$VERSION-1-$UPDATE_ARCH.pkg.tar.zst"
+          name="packages/rclone-manager-server-$VERSION-linux-$FILE_ARCH"
+          deb="$name.deb"
+          rpm="$name.rpm"
+          pacman="$name.pkg.tar.zst"
           nfpm package -f backend/server/package/nfpm.yaml -p deb --target "$deb"
           nfpm package -f backend/server/package/nfpm.yaml -p rpm --target "$rpm"
           VERSION="${VERSION//-/}" nfpm package -f backend/server/package/nfpm.yaml -p archlinux --target "$pacman"
@@ -182,9 +186,10 @@ jobs:
           New-Item -ItemType Directory -Force -Path packages, backend\target\package | Out-Null
           $binary = "$PWD\backend\target\$env:TARGET\release\rclone-manager-server.exe"
           Copy-Item $binary backend\target\package\
-          $setup = "$PWD\packages\RClone.Manager.Server_${env:VERSION}_${env:PACKAGE_ARCH}-setup.exe"
+          $name = "$PWD\packages\rclone-manager-server-${env:VERSION}-windows-${env:FILE_ARCH}"
+          $setup = "${name}-setup.exe"
           & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" /V2 "/DVERSION=$env:VERSION" "/DBINARY=$binary" "/DOUTFILE=$setup" backend\server\package\installer.nsi
-          $msi = "$PWD\packages\RClone.Manager.Server_${env:VERSION}_${env:PACKAGE_ARCH}_en-US.msi"
+          $msi = "${name}.msi"
           nfpm package -f backend/server/package/nfpm.yaml -p msi --target $msi
           node scripts/create-update-manifest.cjs nsis windows $env:UPDATE_ARCH $env:VERSION $setup updater-assets
           node scripts/create-update-manifest.cjs msi windows $env:UPDATE_ARCH $env:VERSION $msi updater-assets

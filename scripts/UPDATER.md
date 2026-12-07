@@ -1,14 +1,9 @@
 # Release update manifests
 
 Every installation is updated by the core updater from **`updater.json`**. Tauri's own
-updater is gone. `latest.json` and the `.sig` files that `tauri-action@v1` writes
-(`createUpdaterArtifacts: true`, `uploadUpdaterSignatures: false`) are still published
-only for the desktop versions that shipped Tauri's plugin (0.3.7 and older): they
-update once through Tauri to the first release that has the core updater. Delete
-`createUpdaterArtifacts`, `plugins.updater` in `tauri.conf.json` (the CLI needs it,
-with its `pubkey`, for those artifacts, and only warns when the signing key does not
-match it) and the
-`latest.json` handling after the release that follows it.
+updater is gone. Releases up to 0.3.8 also carried Tauri's `latest.json` and
+`.app.tar.gz` for the desktop versions that shipped Tauri's plugin (0.3.6 and older);
+later releases do not, so those versions are updated by hand.
 
 Tauri never writes `updater.json`. Each release has its own catalog:
 
@@ -67,13 +62,20 @@ direct installers. No published release ever carried per-target manifests (relea
 before 0.3.4 have no signed metadata at all), so there is no legacy format to keep.
 Do not alter previously published releases.
 
+Every release file is named `rclone-manager[-portable|-server]-<version>-<os>-<arch>`
+followed by its type's ending, with `<os>` one of `linux`, `windows`, `macos`,
+`android` and `<arch>` `x64` or `arm64` (Android also `armv7` and `x86`). The workflows
+give the files these names and `create-update-manifest.cjs` signs each under the name
+it has. Releases up to 0.3.7 used other names; installed versions find their file
+through the manifest's `asset`, so the names can change between releases.
+
 Standalone server releases publish one ZIP per OS and architecture, plus the custom
 catalog:
 
 ```text
-server-linux-x86_64-1.2.3.zip
-server-windows-aarch64-1.2.3.zip
-server-macos-aarch64-1.2.3.zip
+rclone-manager-server-1.2.3-linux-x64.zip
+rclone-manager-server-1.2.3-windows-arm64.zip
+rclone-manager-server-1.2.3-macos-arm64.zip
 ```
 
 Each ZIP contains `rclone-manager-server/` with the executable (`.exe` on Windows),
@@ -85,19 +87,19 @@ never contain an application bundle, including on macOS. A server manifest witho
 `archive` is invalid.
 There are no separate checksum files.
 
-Android publishes one `android-<arch>-<version>.apk` per architecture from
+Android publishes one `rclone-manager-<version>-android-<arch>.apk` per architecture from
 `updater-assets/`. Both manual downloads and automatic updates use that APK.
 `dist_apks/` is only an intermediate signing directory and is not uploaded to the release.
 
 Portable releases publish one ZIP per OS and architecture:
 
 ```text
-portable-windows-x86_64-1.2.3.zip
-portable-windows-aarch64-1.2.3.zip
-portable-linux-x86_64-1.2.3.zip
-portable-linux-aarch64-1.2.3.zip
-portable-macos-x86_64-1.2.3.zip
-portable-macos-aarch64-1.2.3.zip
+rclone-manager-portable-1.2.3-windows-x64.zip
+rclone-manager-portable-1.2.3-windows-arm64.zip
+rclone-manager-portable-1.2.3-linux-x64.zip
+rclone-manager-portable-1.2.3-linux-arm64.zip
+rclone-manager-portable-1.2.3-macos-x64.zip
+rclone-manager-portable-1.2.3-macos-arm64.zip
 ```
 
 The same ZIP is used for initial installation and updates. The signed manifest's
@@ -125,10 +127,10 @@ complete bundle, including `Info.plist` and code-signing resources. User data is
 inside the replaced bundle. Apple signing/notarization remains separate from
 the updater's Tauri signatures; macOS builds need validation on a Mac.
 
-AppImages are published by Tauri as `RClone.Manager_<version>_<amd64|aarch64>.AppImage`
-(GitHub stores the bundle's spaces as dots). The desktop release signs that same file
-as an `appimage-linux-<arch>` entry, whose `asset` is the GitHub name: there is no
-second copy and no archive. The `publish-catalog` job merges these entries under the
+tauri-action uploads the desktop bundles under these names (`releaseAssetNamePattern`),
+so the AppImage is `rclone-manager-<version>-linux-<x64|arm64>.AppImage`. The desktop release signs
+that same file as an `appimage-linux-<arch>` entry: there is no second copy and no
+archive. The `publish-catalog` job merges these entries under the
 `publish-custom-updater-main` group, after every bundle has been uploaded. The core
 updater only treats a build as an AppImage when Tauri bundled it as one and the
 AppImage runtime set `$APPIMAGE`; it replaces that file, never the executable in the
@@ -146,9 +148,9 @@ to the draft release before the catalog is published:
 | `appimage-linux-<arch>`                     | the Tauri AppImage                                                                                                                                                      | the core, in place                                                                                                                                      |
 | `deb-linux-<arch>`                          | the Tauri DEB                                                                                                                                                           | `dpkg -i` as root                                                                                                                                       |
 | `rpm-linux-<arch>`                          | the Tauri RPM                                                                                                                                                           | `rpm -U --oldpackage` as root                                                                                                                           |
-| `pacman-linux-<arch>`                       | `RClone.Manager-<version>-1-<arch>.pkg.tar.zst`, built by nfpm from the DEB's files (`backend/desktop/linux/nfpm.yaml`); the AUR package `rclone-manager` repackages it | `pacman -U` as root                                                                                                                                     |
+| `pacman-linux-<arch>`                       | `rclone-manager-<version>-linux-<arch>.pkg.tar.zst`, built by nfpm from the DEB's files (`backend/desktop/linux/nfpm.yaml`); the AUR package `rclone-manager` repackages it | `pacman -U` as root                                                                                                                                     |
 | `nsis-windows-<arch>`, `msi-windows-<arch>` | the Tauri setup and MSI                                                                                                                                                 | the installer, started once the app has exited (`/P /UPDATE` for the setup: without `/UPDATE` it recreates a Start menu shortcut that the user deleted) |
-| `app-macos-<arch>`                          | `RClone.Manager_<version>_<arch>.app.zip` (`<arch>` is `x64` or `aarch64`), the `.app` made by `ditto -c -k --keepParent`                                               | the core, replacing the whole bundle                                                                                                                    |
+| `app-macos-<arch>`                          | `rclone-manager-<version>-macos-<arch>.app.zip`, the `.app` made by `ditto -c -k --keepParent`                                               | the core, replacing the whole bundle                                                                                                                    |
 
 `app` is its own kind because the portable macOS build puts the same kind of ZIP under
 `portable-macos-<arch>` in the same catalog.

@@ -76,6 +76,18 @@
     &:nth-child(3) {
       animation-delay: 0.4s;
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+      opacity: 0.45;
+
+      &:nth-child(2) {
+        opacity: 0.7;
+      }
+      &:nth-child(3) {
+        opacity: 1;
+      }
+    }
   }
 }
 
