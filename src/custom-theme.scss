@@ -1834,7 +1834,10 @@ mat-accordion:not(.dull) {
   --rc-spinner-main: var(--accent-color);
 }
 
-@media (max-width: 768px), (pointer: coarse) {
+// Touch screens scroll by swiping and show their own overlay indicator, so the bars go there.
+// Not on narrow windows: Interface scale zooms the webview, so at 125% the default 800 px window
+// is 640 CSS px wide, and mouse users would lose every scrollbar.
+@media (pointer: coarse) {
   * {
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
