@@ -3978,7 +3978,8 @@
       "destinationMissing": "未指定目的地",
       "sourceOverlapsDestination": "來源 {{source}} 與目的地 {{destination}} 重疊：其中一個位於另一個之內。請選擇不與任何來源重疊的目的地。",
       "overlappingRemotes": "來源與目的地重疊：其中一個位於另一個之內。請選擇來源之外的目的地，或使用過濾規則將其排除。",
-      "backupDirOverlaps": "「備份目錄」不能位於來源或目的地之內，也不能包含它們。"
+      "backupDirOverlaps": "「備份目錄」不能位於來源或目的地之內，也不能包含它們。",
+      "bisyncAborted": "雙向同步因錯誤而停止，之後的執行通常也會這樣停止。若要繼續，請在開啟「重新同步」的情況下執行一次。若要讓之後的執行自行恢復，請開啟「彈性模式」和「恢復」。"
     },
     "serve": {
       "remoteEmpty": "遠端連線名稱不能為空",

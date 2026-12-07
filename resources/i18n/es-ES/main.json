@@ -4009,7 +4009,8 @@
       "destinationMissing": "No se especificó ningún destino",
       "sourceOverlapsDestination": "El origen {{source}} y el destino {{destination}} se solapan: uno está dentro del otro. Elige un destino que no se solape con ningún origen.",
       "overlappingRemotes": "El origen y el destino se solapan: uno está dentro del otro. Elige un destino fuera del origen o exclúyelo con una regla de filtro.",
-      "backupDirOverlaps": "«Directorio de respaldo» no puede estar dentro del origen ni del destino, ni contener ninguno de ellos."
+      "backupDirOverlaps": "«Directorio de respaldo» no puede estar dentro del origen ni del destino, ni contener ninguno de ellos.",
+      "bisyncAborted": "La sincronización bidireccional se detuvo tras un error, y las siguientes ejecuciones suelen detenerse igual. Ejecútela una vez con «Resincronizar» activado para continuar. Para que las siguientes ejecuciones se recuperen solas, active «Resiliente» y «Recuperar»."
     },
     "serve": {
       "remoteEmpty": "El nombre del remoto no puede estar vacío",

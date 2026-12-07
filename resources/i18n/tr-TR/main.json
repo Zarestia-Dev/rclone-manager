@@ -4049,7 +4049,8 @@
       "destinationMissing": "Hedef belirtilmedi",
       "sourceOverlapsDestination": "{{source}} kaynağı ile {{destination}} hedefi çakışıyor: biri diğerinin içinde. Hiçbir kaynakla çakışmayan bir hedef seçin.",
       "overlappingRemotes": "Kaynak ile hedef çakışıyor: biri diğerinin içinde. Kaynağın dışında bir hedef seçin ya da hedefi bir filtre kuralıyla hariç tutun.",
-      "backupDirOverlaps": "“Yedek Dizini” kaynağın veya hedefin içinde olamaz, onları da içeremez."
+      "backupDirOverlaps": "“Yedek Dizini” kaynağın veya hedefin içinde olamaz, onları da içeremez.",
+      "bisyncAborted": "Bisync bir hatadan sonra durdu ve sonraki çalıştırmalar genellikle aynı şekilde durur. Devam etmek için “Yeniden Senkronizasyon” açıkken bir kez çalıştırın. Sonraki çalıştırmaların kendiliğinden toparlanması için “Esnek (Resilient)” ve “Kurtar” seçeneklerini açın."
     },
     "serve": {
       "remoteEmpty": "Uzak bağlantı adı boş olamaz",
