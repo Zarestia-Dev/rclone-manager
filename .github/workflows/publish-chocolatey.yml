@@ -40,8 +40,8 @@ jobs:
           $ver = "${{ steps.version.outputs.VERSION }}"
           $baseUrl = "https://github.com/${{ github.repository }}/releases/download/v$ver"
 
-          $x64Url = "$baseUrl/RClone.Manager_${ver}_x64_en-US.msi"
-          $arm64Url = "$baseUrl/RClone.Manager_${ver}_arm64_en-US.msi"
+          $x64Url = "$baseUrl/rclone-manager-${ver}-windows-x64.msi"
+          $arm64Url = "$baseUrl/rclone-manager-${ver}-windows-arm64.msi"
 
           Write-Host "Downloading x64 MSI from $x64Url ..."
           Invoke-WebRequest -Uri $x64Url -OutFile x64.msi

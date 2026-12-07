@@ -16,28 +16,34 @@ jobs:
           - platform: "windows-latest"
             os: "windows"
             arch: "x86_64"
+            file_arch: "x64"
             rust_target: "x86_64-pc-windows-msvc"
           - platform: "windows-latest"
             os: "windows"
             arch: "aarch64"
+            file_arch: "arm64"
             rust_target: "aarch64-pc-windows-msvc"
           # --- Linux ---
           - platform: "ubuntu-22.04"
             os: "linux"
             arch: "x86_64"
+            file_arch: "x64"
             rust_target: "x86_64-unknown-linux-gnu"
           - platform: "ubuntu-22.04-arm"
             os: "linux"
             arch: "aarch64"
+            file_arch: "arm64"
             rust_target: "aarch64-unknown-linux-gnu"
           # --- macOS ---
           - platform: "macos-15-intel"
             os: "macos"
             arch: "x86_64"
+            file_arch: "x64"
             rust_target: "x86_64-apple-darwin"
           - platform: "macos-15"
             os: "macos"
             arch: "aarch64"
+            file_arch: "arm64"
             rust_target: "aarch64-apple-darwin"
 
     runs-on: ${{ matrix.platform }}
@@ -91,7 +97,7 @@ jobs:
         shell: pwsh
         run: |
           $version = "${{ steps.get_version.outputs.VERSION }}"
-          $arch = "${{ matrix.arch }}"
+          $arch = "${{ matrix.file_arch }}"
           $os = "${{ matrix.os }}"
           $dirName = "RCloneManager"
           New-Item -ItemType Directory -Force -Path updater-assets
@@ -122,7 +128,7 @@ jobs:
           }
 
           # Zip it
-          Compress-Archive -Path $dirName -DestinationPath "updater-assets/portable-${os}-${arch}-${version}.zip"
+          Compress-Archive -Path $dirName -DestinationPath "updater-assets/rclone-manager-portable-${version}-${os}-${arch}.zip"
 
       # --- Packaging for Linux ---
       - name: Prepare Package (Linux)
@@ -130,7 +136,7 @@ jobs:
         shell: bash
         run: |
           VERSION="${{ steps.get_version.outputs.VERSION }}"
-          ARCH="${{ matrix.arch }}"
+          ARCH="${{ matrix.file_arch }}"
           OS="${{ matrix.os }}"
           DIR_NAME="RCloneManager"
 
@@ -158,19 +164,19 @@ jobs:
           done
 
           # Compress
-          zip -qr "updater-assets/portable-${OS}-${ARCH}-${VERSION}.zip" "$DIR_NAME"
+          zip -qr "updater-assets/rclone-manager-portable-${VERSION}-${OS}-${ARCH}.zip" "$DIR_NAME"
 
       - name: Prepare Package (macOS)
         if: matrix.os == 'macos'
         shell: bash
         env:
           VERSION: ${{ steps.get_version.outputs.VERSION }}
-          ARCH: ${{ matrix.arch }}
+          ARCH: ${{ matrix.file_arch }}
           TARGET: ${{ matrix.rust_target }}
         run: |
           mkdir -p updater-assets
           "backend/target/$TARGET/release/bundle/macos/RClone Manager.app/Contents/MacOS/rclone-manager" --help
-          ditto -c -k --norsrc --keepParent "backend/target/$TARGET/release/bundle/macos/RClone Manager.app" "updater-assets/portable-macos-${ARCH}-${VERSION}.zip"
+          ditto -c -k --norsrc --keepParent "backend/target/$TARGET/release/bundle/macos/RClone Manager.app" "updater-assets/rclone-manager-portable-${VERSION}-macos-${ARCH}.zip"
 
       - name: Sign portable archive and executable
         shell: bash
@@ -181,6 +187,7 @@ jobs:
           UPDATE_ARCH: ${{ matrix.arch }}
           UPDATE_TARGET: ${{ matrix.rust_target }}
           UPDATE_VERSION: ${{ steps.get_version.outputs.VERSION }}
+          FILE_ARCH: ${{ matrix.file_arch }}
         run: |
           binary="backend/target/$UPDATE_TARGET/release/rclone-manager"
           member=RCloneManager/RCloneManager
@@ -191,7 +198,7 @@ jobs:
             member='RClone Manager.app/Contents/MacOS/rclone-manager'
             binary="backend/target/$UPDATE_TARGET/release/bundle/macos/$member"
           fi
-          archive="updater-assets/portable-$UPDATE_OS-$UPDATE_ARCH-$UPDATE_VERSION.zip"
+          archive="updater-assets/rclone-manager-portable-$UPDATE_VERSION-$UPDATE_OS-$FILE_ARCH.zip"
           node scripts/create-update-manifest.cjs portable "$UPDATE_OS" "$UPDATE_ARCH" "$UPDATE_VERSION" "$binary" updater-assets "$archive" "$member"
 
       # --- Upload ---

@@ -123,11 +123,12 @@ jobs:
           APKSIGNER=$(find "$ANDROID_HOME/build-tools/" -name "apksigner" | head -n 1)
           mkdir -p dist_apks
 
-          TARGET_LIST=("aarch64:arm64-v8a" "armv7:armeabi-v7a" "x86_64:x86_64" "i686:x86")
+          # Release files are named rclone-manager-<version>-android-<arm64|armv7|x64|x86>.apk.
+          TARGET_LIST=("aarch64:arm64-v8a:arm64" "armv7:armeabi-v7a:armv7" "x86_64:x86_64:x64" "i686:x86:x86")
 
           for item in "${TARGET_LIST[@]}"; do
-            IFS=":" read -r target abi <<< "$item"
-            out_name="RClone Manager_${VERSION}_${abi}.apk"
+            IFS=":" read -r target abi file_arch <<< "$item"
+            out_name="rclone-manager-${VERSION}-android-${file_arch}.apk"
             "$APKSIGNER" sign --ks release.keystore --ks-pass env:KEYSTORE_PASS --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASS --out "dist_apks/$out_name" "unsigned_apks/$abi.apk"
             echo "Successfully signed & packaged: dist_apks/$out_name"
             node scripts/create-update-manifest.cjs android android "$target" "$VERSION" "dist_apks/$out_name" updater-assets

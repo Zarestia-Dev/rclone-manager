@@ -15,7 +15,7 @@ const input = {
   kind: 'server',
   target: 'linux-x86_64',
   version: '1.2.3',
-  asset: 'server-linux-x86_64-1.2.3',
+  asset: 'rclone-manager-server-1.2.3-linux-x64.zip',
   bytes: Buffer.from('abc'),
   signature: 'signature\n',
 };
@@ -254,28 +254,22 @@ test('publishes multiple signed targets into one catalog without signature sidec
     const inputFile = path.join(directory, 'payload');
     const output = path.join(directory, 'output');
     fs.writeFileSync(inputFile, 'abc');
-    // Servers are only published as ZIP archives.
+    // Portable and server updates are only published as ZIP archives.
     assert.throws(() => publish('server', 'linux', 'x86_64', '1.2.3', inputFile, output));
-    publish('portable', 'linux', 'x86_64', '1.2.3', inputFile, output);
-    publish('portable', 'linux', 'aarch64', '1.2.3', inputFile, output);
-    publish('portable', 'macos', 'aarch64', '1.2.3', inputFile, output);
-    publish('portable', 'windows', 'x86_64', '1.2.3', inputFile, output);
-    publish('android', 'android', 'aarch64', '1.2.3', inputFile, output);
+    assert.throws(() => publish('portable', 'linux', 'x86_64', '1.2.3', inputFile, output));
+    // A release file is published under the name the workflow gave it.
+    const apk = path.join(directory, 'rclone-manager-1.2.3-android-arm64.apk');
+    fs.writeFileSync(apk, 'abc');
+    const android = publish('android', 'android', 'aarch64', '1.2.3', apk, output);
+    assert.equal(android.asset, 'rclone-manager-1.2.3-android-arm64.apk');
     assert.deepEqual(
       fs.readdirSync(output).sort(),
-      [
-        'android-aarch64-1.2.3.apk',
-        MANIFEST_NAME,
-        'portable-linux-aarch64-1.2.3',
-        'portable-linux-x86_64-1.2.3',
-        'portable-macos-aarch64-1.2.3',
-        'portable-windows-x86_64-1.2.3.exe',
-      ].sort()
+      [MANIFEST_NAME, 'rclone-manager-1.2.3-android-arm64.apk'].sort()
     );
     const merged = mergeCatalogs('1.2.3', [
       JSON.parse(fs.readFileSync(path.join(output, MANIFEST_NAME), 'utf8')),
     ]);
-    assert.equal(Object.keys(merged.entries).length, 5);
+    assert.deepEqual(Object.keys(merged.entries), ['android-android-aarch64']);
     for (const entry of Object.values(merged.entries)) {
       assert.ok(entry.signature.length > 100);
       const manifest = JSON.parse(Buffer.from(entry.manifest, 'base64'));
@@ -287,12 +281,13 @@ test('publishes multiple signed targets into one catalog without signature sidec
     const zipOutput = path.join(directory, 'zip-output');
     const payload = fs.readFileSync(path.join(fixtures, 'payload.txt'));
     fs.writeFileSync(inputFile, payload);
-    for (const [os, arch, member] of [
-      ['windows', 'x86_64', 'RCloneManager/RCloneManager.exe'],
-      ['linux', 'x86_64', 'RCloneManager/RCloneManager'],
-      ['macos', 'aarch64', 'RClone Manager.app/Contents/MacOS/rclone-manager'],
+    for (const [os, arch, fileArch, member] of [
+      ['windows', 'x86_64', 'x64', 'RCloneManager/RCloneManager.exe'],
+      ['linux', 'x86_64', 'x64', 'RCloneManager/RCloneManager'],
+      ['macos', 'aarch64', 'arm64', 'RClone Manager.app/Contents/MacOS/rclone-manager'],
     ]) {
-      const archive = path.join(fixtures, `portable-${os}-${arch}-99.0.0.zip`);
+      const archive = path.join(directory, `rclone-manager-portable-1.2.3-${os}-${fileArch}.zip`);
+      fs.copyFileSync(path.join(fixtures, `portable-${os}-${arch}-99.0.0.zip`), archive);
       const manifest = publish(
         'portable',
         os,
@@ -303,7 +298,7 @@ test('publishes multiple signed targets into one catalog without signature sidec
         archive,
         member
       );
-      assert.equal(manifest.asset, `portable-${os}-${arch}-1.2.3.zip`);
+      assert.equal(manifest.asset, path.basename(archive));
       assert.equal(manifest.size, payload.length);
       assert.equal(manifest.archive.binaryPath, member);
       assert.equal(manifest.archive.size, fs.statSync(archive).size);
@@ -314,19 +309,20 @@ test('publishes multiple signed targets into one catalog without signature sidec
       fs.readdirSync(zipOutput).sort(),
       [
         MANIFEST_NAME,
-        'portable-linux-x86_64-1.2.3.zip',
-        'portable-macos-aarch64-1.2.3.zip',
-        'portable-windows-x86_64-1.2.3.zip',
+        'rclone-manager-portable-1.2.3-linux-x64.zip',
+        'rclone-manager-portable-1.2.3-macos-arm64.zip',
+        'rclone-manager-portable-1.2.3-windows-x64.zip',
       ].sort()
     );
     // Server releases use the same ZIP packaging around their single executable.
     const serverOutput = path.join(directory, 'server-output');
-    for (const [os, arch, member] of [
-      ['windows', 'x86_64', 'rclone-manager-server/rclone-manager-server.exe'],
-      ['linux', 'x86_64', 'rclone-manager-server/rclone-manager-server'],
-      ['macos', 'aarch64', 'rclone-manager-server/rclone-manager-server'],
+    for (const [os, arch, fileArch, member] of [
+      ['windows', 'x86_64', 'x64', 'rclone-manager-server/rclone-manager-server.exe'],
+      ['linux', 'x86_64', 'x64', 'rclone-manager-server/rclone-manager-server'],
+      ['macos', 'aarch64', 'arm64', 'rclone-manager-server/rclone-manager-server'],
     ]) {
-      const archive = path.join(fixtures, `server-${os}-${arch}-99.0.0.zip`);
+      const archive = path.join(directory, `rclone-manager-server-1.2.3-${os}-${fileArch}.zip`);
+      fs.copyFileSync(path.join(fixtures, `server-${os}-${arch}-99.0.0.zip`), archive);
       const manifest = publish(
         'server',
         os,
@@ -337,7 +333,7 @@ test('publishes multiple signed targets into one catalog without signature sidec
         archive,
         member
       );
-      assert.equal(manifest.asset, `server-${os}-${arch}-1.2.3.zip`);
+      assert.equal(manifest.asset, path.basename(archive));
       assert.equal(manifest.size, payload.length);
       assert.equal(manifest.archive.binaryPath, member);
       assert.equal(manifest.archive.size, fs.statSync(archive).size);
@@ -347,16 +343,16 @@ test('publishes multiple signed targets into one catalog without signature sidec
       fs.readdirSync(serverOutput).sort(),
       [
         MANIFEST_NAME,
-        'server-linux-x86_64-1.2.3.zip',
-        'server-macos-aarch64-1.2.3.zip',
-        'server-windows-x86_64-1.2.3.zip',
+        'rclone-manager-server-1.2.3-linux-x64.zip',
+        'rclone-manager-server-1.2.3-macos-arm64.zip',
+        'rclone-manager-server-1.2.3-windows-x64.zip',
       ].sort()
     );
     // The desktop app's macOS bundle is a ZIP like a portable one, under its own kind
     // so that both can share one release's catalog.
     const appOutput = path.join(directory, 'app-output');
     const appMember = 'RClone Manager.app/Contents/MacOS/rclone-manager';
-    const appArchive = path.join(directory, 'RClone.Manager_1.2.3_aarch64.app.zip');
+    const appArchive = path.join(directory, 'rclone-manager-1.2.3-macos-arm64.app.zip');
     fs.copyFileSync(path.join(fixtures, 'portable-macos-aarch64-99.0.0.zip'), appArchive);
     const app = publish(
       'app',
@@ -368,7 +364,7 @@ test('publishes multiple signed targets into one catalog without signature sidec
       appArchive,
       appMember
     );
-    assert.equal(app.asset, 'RClone.Manager_1.2.3_aarch64.app.zip');
+    assert.equal(app.asset, 'rclone-manager-1.2.3-macos-arm64.app.zip');
     assert.equal(app.archive.binaryPath, appMember);
     assert.throws(() =>
       publish(
@@ -383,12 +379,12 @@ test('publishes multiple signed targets into one catalog without signature sidec
       )
     );
     assert.throws(() => publish('app', 'macos', 'aarch64', '1.2.3', inputFile, appOutput));
-    // An AppImage keeps the name GitHub gives the Tauri bundle and is never archived.
+    // An AppImage is published as one file, never archived.
     const appimageOutput = path.join(directory, 'appimage-output');
-    const bundle = path.join(directory, 'RClone Manager_1.2.3_amd64.AppImage');
+    const bundle = path.join(directory, 'rclone-manager-1.2.3-linux-x64.AppImage');
     fs.writeFileSync(bundle, payload);
     const appimage = publish('appimage', 'linux', 'x86_64', '1.2.3', bundle, appimageOutput);
-    assert.equal(appimage.asset, 'RClone.Manager_1.2.3_amd64.AppImage');
+    assert.equal(appimage.asset, 'rclone-manager-1.2.3-linux-x64.AppImage');
     assert.equal(appimage.kind, 'appimage');
     assert.equal(appimage.archive, undefined);
     const catalog = JSON.parse(fs.readFileSync(path.join(appimageOutput, MANIFEST_NAME), 'utf8'));
@@ -400,19 +396,19 @@ test('publishes multiple signed targets into one catalog without signature sidec
     );
     assert.throws(() => publish('appimage', 'macos', 'aarch64', '1.2.3', bundle, appimageOutput));
     assert.throws(() => publish('appimage', 'linux', 'x86_64', '1.2.3', inputFile, appimageOutput));
-    // The headless packages are signed under their own file names too.
+    // The server packages are signed under their own file names too.
     const packageOutput = path.join(directory, 'package-output');
     for (const [kind, os, name] of [
-      ['deb', 'linux', 'RClone Manager Server_1.2.3_amd64.deb'],
-      ['rpm', 'linux', 'RClone Manager Server-1.2.3-1.x86_64.rpm'],
-      ['pacman', 'linux', 'RClone Manager Server-1.2.3-1-x86_64.pkg.tar.zst'],
-      ['nsis', 'windows', 'RClone Manager Server_1.2.3_x64-setup.exe'],
-      ['msi', 'windows', 'RClone Manager Server_1.2.3_x64_en-US.msi'],
+      ['deb', 'linux', 'rclone-manager-server-1.2.3-linux-x64.deb'],
+      ['rpm', 'linux', 'rclone-manager-server-1.2.3-linux-x64.rpm'],
+      ['pacman', 'linux', 'rclone-manager-server-1.2.3-linux-x64.pkg.tar.zst'],
+      ['nsis', 'windows', 'rclone-manager-server-1.2.3-windows-x64-setup.exe'],
+      ['msi', 'windows', 'rclone-manager-server-1.2.3-windows-x64.msi'],
     ]) {
       const file = path.join(directory, name);
       fs.writeFileSync(file, payload);
       const manifest = publish(kind, os, 'x86_64', '1.2.3', file, packageOutput);
-      assert.equal(manifest.asset, name.replaceAll(' ', '.'));
+      assert.equal(manifest.asset, name);
       assert.equal(manifest.archive, undefined);
       assert.throws(() => publish(kind, os, 'x86_64', '1.2.3', file, packageOutput, file, 'a'));
     }
@@ -432,7 +428,7 @@ test('publishes multiple signed targets into one catalog without signature sidec
     );
     // A package for another platform, or of another format, is refused.
     assert.throws(() => publish('deb', 'windows', 'x86_64', '1.2.3', bundle, packageOutput));
-    const msi = path.join(packageOutput, 'RClone.Manager.Server_1.2.3_x64_en-US.msi');
+    const msi = path.join(packageOutput, 'rclone-manager-server-1.2.3-windows-x64.msi');
     assert.throws(() => publish('nsis', 'windows', 'x86_64', '1.2.3', msi, packageOutput));
     assert.throws(() => publish('msi', 'linux', 'x86_64', '1.2.3', msi, packageOutput));
   } finally {

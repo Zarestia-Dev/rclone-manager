@@ -1,8 +1,6 @@
 //! Discover custom updates and adapt verified artifacts to platform installers.
 use super::download::{cached_payload, fetch, store_payload};
-use super::manifest::{
-    ArtifactKind, CATALOG_NAME, MAX_MANIFEST_SIZE, Manifest, PUBLIC_KEY, select_manifest, target,
-};
+use super::manifest::{ArtifactKind, CATALOG_NAME, Manifest, PUBLIC_KEY, select_manifest, target};
 use super::policy::UpdatePolicy;
 use crate::context::AppHandle;
 use crate::utils::github_client::Release;
@@ -27,7 +25,9 @@ pub(crate) async fn check(
         log::debug!("Release {} has no {CATALOG_NAME}", release.tag_name);
         return Ok(ReleaseArtifact::Unpublished);
     };
-    let catalog = fetch(catalog, MAX_MANIFEST_SIZE, Box::new(|_, _| {})).await?;
+    // No size cap: the catalog is signed, and a cap would stop this version from
+    // reading a catalog that later releases grow (0.3.7 and older refuse 64 KiB).
+    let catalog = fetch(catalog, u64::MAX, Box::new(|_, _| {})).await?;
     log::debug!("Read {} bytes from {}", catalog.len(), CATALOG_NAME);
     let selected = select_manifest(
         &catalog,

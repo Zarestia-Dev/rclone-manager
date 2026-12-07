@@ -11,7 +11,6 @@ mod signed;
 
 use crate::context::AppHandle;
 use crate::services::settings::AppSettingsManager;
-use crate::utils::github_client::{OWNER, REPO};
 use crate::utils::types::{
     events::{APP_EVENT, UPDATER_STATE_CHANGED, UpdaterStateChanged, app_event_status},
     updater::{
@@ -130,7 +129,7 @@ async fn check_releases(
         installation.reason,
     );
 
-    let releases = github_client::get_releases(OWNER, REPO).await?;
+    let releases = github_client::get_releases().await?;
     log::debug!("Received {} releases", releases.len());
     let Some(release) = latest_release(&releases, channel, app.product().release_prefix) else {
         info!("No suitable release found for channel: {channel}");
@@ -301,7 +300,7 @@ pub async fn get_app_update_info(app: AppHandle) -> Result<UpdaterSnapshot> {
 pub async fn get_app_release_notes(app: AppHandle) -> Result<UpdateMetadata> {
     let version = env!("CARGO_PKG_VERSION");
     let tag = format!("{}{version}", app.product().release_prefix);
-    let release = github_client::get_release_by_tag(OWNER, REPO, &tag).await?;
+    let release = github_client::get_release_by_tag(github_client::APP_REPOSITORY, &tag).await?;
     Ok(UpdateMetadata {
         version: version.to_string(),
         current_version: version.to_string(),

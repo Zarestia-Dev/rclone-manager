@@ -820,7 +820,7 @@ async fn fetch_rclone_release_info(version: &str, channel: &UpdateChannel) -> Re
 /// none: they are never published as GitHub releases.
 pub async fn get_rclone_release_notes(version: String) -> Result<UpdateMetadata> {
     let tag = format!("v{}", clean_version(&version));
-    let release = github_client::get_release_by_tag("rclone", "rclone", &tag).await?;
+    let release = github_client::get_release_by_tag("repos/rclone/rclone", &tag).await?;
     let notes = fetch_stable_changelog(&version, &release.html_url)
         .await
         .ok()
@@ -843,7 +843,7 @@ async fn lookup_rclone_release_info(version: &str, channel: &UpdateChannel) -> R
     }
     let tag = format!("v{}", clean_version(version));
 
-    let release = match github_client::get_release_by_tag("rclone", "rclone", &tag).await {
+    let release = match github_client::get_release_by_tag("repos/rclone/rclone", &tag).await {
         Ok(r) => r,
         Err(e) => {
             log::warn!("Failed to fetch GitHub release for tag {tag}: {e}");

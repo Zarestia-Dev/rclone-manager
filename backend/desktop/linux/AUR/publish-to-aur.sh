@@ -317,12 +317,12 @@ main() {
         case "$name" in
             rclone-manager)
                 stage_release_pkgbuild "$name" "$SCRIPT_DIR/PKGBUILD" "v" \
-                    'RClone.Manager-%s-1-x86_64.pkg.tar.zst' 'RClone.Manager-%s-1-aarch64.pkg.tar.zst' || rc=$? ;;
+                    'rclone-manager-%s-linux-x64.pkg.tar.zst' 'rclone-manager-%s-linux-arm64.pkg.tar.zst' || rc=$? ;;
             rclone-manager-git)
                 stage_git_pkgbuild "$name" "$SCRIPT_DIR/PKGBUILD-git" || rc=$? ;;
             rclone-manager-server)
                 stage_release_pkgbuild "$name" "$SCRIPT_DIR/PKGBUILD-server" "server-v" \
-                    'RClone.Manager.Server-%s-1-x86_64.pkg.tar.zst' 'RClone.Manager.Server-%s-1-aarch64.pkg.tar.zst' || rc=$? ;;
+                    'rclone-manager-server-%s-linux-x64.pkg.tar.zst' 'rclone-manager-server-%s-linux-arm64.pkg.tar.zst' || rc=$? ;;
         esac
         [ "$rc" = 2 ] && continue   # release not ready, retry on the next run
         if [ "$rc" != 0 ] || ! publish_package "$name"; then failed+=("$name"); fi

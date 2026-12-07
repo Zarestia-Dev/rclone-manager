@@ -34,10 +34,6 @@ fn inspect_portable_zip<'a>(
     bundle_root: Option<&str>,
 ) -> Result<ZipArchive<std::io::Cursor<&'a [u8]>>, String> {
     let mut archive = ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| e.to_string())?;
-    let mut expanded = 0_u64;
-    if archive.len() > 4096 {
-        return Err("ZIP contains too many entries".into());
-    }
     for index in 0..archive.len() {
         let entry = archive.by_index(index).map_err(|e| e.to_string())?;
         let path = entry.name().map_err(|e| e.to_string())?;
@@ -50,12 +46,6 @@ fn inspect_portable_zip<'a>(
             })
         {
             return Err("ZIP contains an unsafe path, link or special file".into());
-        }
-        expanded = expanded
-            .checked_add(entry.size())
-            .ok_or("ZIP size overflow")?;
-        if expanded > 1024 * 1024 * 1024 {
-            return Err("ZIP exceeds extraction limits".into());
         }
     }
     Ok(archive)

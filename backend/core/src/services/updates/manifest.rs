@@ -10,7 +10,6 @@ use base64::Engine;
 use sha2::{Digest, Sha256};
 
 pub(super) const PUBLIC_KEY: &str = include_str!("../../../../../resources/updater.pub");
-pub(super) const MAX_MANIFEST_SIZE: u64 = 64 * 1024;
 pub(super) const CATALOG_NAME: &str = "updater.json";
 
 /// The product a signed artifact installs, spelled as in the catalog and plans.
