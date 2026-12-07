@@ -12,6 +12,8 @@ import {
   ChangeDetectionStrategy,
   effect,
   afterRenderEffect,
+  afterNextRender,
+  Injector,
   untracked,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
@@ -26,6 +28,8 @@ import { NautilusService } from 'src/app/services/ui/nautilus.service';
 import { NautilusDragDropService } from 'src/app/services/ui/nautilus-drag-drop.service';
 import { Entry, FileBrowserItem, fileBrowserItemKey } from '@app/types';
 import { getShareInfo } from 'src/app/shared/utils';
+
+export type SelectionModifiers = Pick<MouseEvent, 'shiftKey' | 'ctrlKey' | 'metaKey'>;
 
 import { PillDirective } from '../../../shared/directives/pill.directive';
 @Component({
@@ -50,6 +54,7 @@ export class NautilusViewPaneComponent implements OnDestroy {
   readonly listContainer = viewChild<ElementRef<HTMLElement>>('listContainer');
 
   private readonly nautilusService = inject(NautilusService);
+  private readonly injector = inject(Injector);
   protected readonly dragDrop = inject(NautilusDragDropService);
   protected readonly iconService = inject(IconService);
   protected readonly getShareInfo = getShareInfo;
@@ -88,6 +93,12 @@ export class NautilusViewPaneComponent implements OnDestroy {
   public readonly dragEnded = output<void>();
   public readonly itemClick = output<{ item: FileBrowserItem; event: Event; index: number }>();
   public readonly itemKeydown = output<{ item: FileBrowserItem; event: KeyboardEvent }>();
+  /** Selection from the keyboard: Space, or an arrow key that moves the selection with focus. */
+  public readonly itemSelect = output<{
+    item: FileBrowserItem;
+    index: number;
+    modifiers: SelectionModifiers;
+  }>();
   public readonly navigateTo = output<FileBrowserItem>();
   public readonly toggleStar = output<FileBrowserItem>();
   public readonly toggleSort = output<string>();
@@ -122,6 +133,23 @@ export class NautilusViewPaneComponent implements OnDestroy {
   /** True when there are more items to render than currently shown. */
   protected readonly hasMore = computed(() => this._renderLimit() < this.files().length);
 
+  /** Item that last had keyboard focus in this pane. */
+  private readonly _focusedKey = signal<string | null>(null);
+
+  /**
+   * The one item in the pane's tab order (roving tabindex): the last focused
+   * item, else the first selected one, else the first item.
+   */
+  protected readonly activeKey = computed((): string | null => {
+    const items = this.renderedFiles();
+    if (items.length === 0) return null;
+    const keys = items.map(fileBrowserItemKey);
+    const focused = this._focusedKey();
+    if (focused && keys.includes(focused)) return focused;
+    const selection = this.selection();
+    return keys.find(key => selection.has(key)) ?? keys[0];
+  });
+
   constructor() {
     afterRenderEffect(() => {
       this.renderedFiles();
@@ -144,6 +172,7 @@ export class NautilusViewPaneComponent implements OnDestroy {
       if (resetKey !== this._lastResetKey) {
         this._lastResetKey = resetKey;
         untracked(() => this._onMouseUp(true));
+        this._focusedKey.set(null);
         this._renderLimit.set(NautilusViewPaneComponent.GRID_RENDER_BATCH);
         this._resetScroll();
       }
@@ -322,6 +351,132 @@ export class NautilusViewPaneComponent implements OnDestroy {
   }
 
   // ---------------------------------------------------------------------------
+  // Keyboard: one tab stop, arrow keys move inside (roving tabindex)
+  // ---------------------------------------------------------------------------
+
+  protected onItemFocus(event: FocusEvent): void {
+    const target = event.target as HTMLElement;
+    const key = target.getAttribute('data-item-key');
+    if (key !== null) this._focusedKey.set(key);
+  }
+
+  /**
+   * Arrow keys move focus between items, as in a file manager: alone they also
+   * select the item, with Shift they extend the selection from the anchor, and
+   * with Ctrl or Cmd they only move focus. Space selects the focused item
+   * (Ctrl or Cmd + Space toggles it, Shift + Space selects the range).
+   */
+  protected onListKeydown(event: KeyboardEvent): void {
+    if (event.altKey) return;
+    const target = event.target as HTMLElement;
+    const itemEl = target.hasAttribute('data-item-key') ? target : null;
+    if (!itemEl && target !== event.currentTarget) return;
+
+    const files = this.files();
+    if (files.length === 0) return;
+    const currentKey = itemEl?.getAttribute('data-item-key') ?? this.activeKey();
+    const current = files.findIndex(f => fileBrowserItemKey(f) === currentKey);
+    const modifiers: SelectionModifiers = {
+      shiftKey: event.shiftKey,
+      ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey,
+    };
+
+    if (event.key === ' ') {
+      if (current < 0) return;
+      event.preventDefault();
+      this.itemSelect.emit({ item: files[current], index: current, modifiers });
+      return;
+    }
+
+    // Ctrl + Shift + Left/Right move tabs; leave all Ctrl + Shift arrows alone.
+    const toggleOnly = event.ctrlKey || event.metaKey;
+    if (toggleOnly && event.shiftKey) return;
+
+    const next =
+      !itemEl && current >= 0 && event.key.startsWith('Arrow')
+        ? current
+        : this._targetIndex(event.key, current, files.length);
+    if (next === null) return;
+    event.preventDefault();
+
+    if (next >= this._renderLimit()) {
+      const batch = NautilusViewPaneComponent.GRID_RENDER_BATCH;
+      this._renderLimit.set(Math.min(files.length, Math.ceil((next + 1) / batch) * batch));
+    }
+    const item = files[next];
+    const key = fileBrowserItemKey(item);
+    this._focusedKey.set(key);
+    if (!toggleOnly && (next !== current || !itemEl)) {
+      this.itemSelect.emit({ item, index: next, modifiers });
+    }
+    this._focusItem(key);
+  }
+
+  private _targetIndex(key: string, current: number, count: number): number | null {
+    const last = count - 1;
+    let next: number | null;
+    switch (key) {
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = last;
+        break;
+      case 'ArrowDown':
+      case 'ArrowUp': {
+        const step = this.layout() === 'grid' ? this._gridColumnCount() : 1;
+        if (key === 'ArrowUp') {
+          next = current - step >= 0 ? current - step : null;
+        } else if (current + step <= last) {
+          next = current + step;
+        } else {
+          // The row below is shorter: go to its last item, as file managers do.
+          const isLastRow = Math.floor(current / step) === Math.floor(last / step);
+          next = isLastRow ? null : last;
+        }
+        break;
+      }
+      case 'ArrowLeft':
+      case 'ArrowRight':
+        if (this.layout() !== 'grid') return null;
+        next = current + (key === 'ArrowRight' ? 1 : -1);
+        break;
+      default:
+        return null;
+    }
+    if (next === null || next < 0 || next > last || next === current) return null;
+    return next;
+  }
+
+  /** Items in the first visual row of the grid, read from the rendered layout. */
+  private _gridColumnCount(): number {
+    const items = this.gridContainer()?.nativeElement.querySelectorAll<HTMLElement>('.grid-item');
+    if (!items?.length) return 1;
+    const top = items[0].getBoundingClientRect().top;
+    let columns = 0;
+    for (const item of Array.from(items)) {
+      if (Math.abs(item.getBoundingClientRect().top - top) > 1) break;
+      columns++;
+    }
+    return Math.max(1, columns);
+  }
+
+  private _focusItem(key: string): void {
+    const focus = (): boolean => {
+      const container = this._activeContainer;
+      const el = Array.from(container?.querySelectorAll<HTMLElement>('[data-item-key]') ?? []).find(
+        candidate => candidate.getAttribute('data-item-key') === key
+      );
+      if (!el) return false;
+      el.focus();
+      el.scrollIntoView?.({ block: 'nearest' });
+      return true;
+    };
+    if (!focus()) afterNextRender(() => void focus(), { injector: this.injector });
+  }
+
+  // ---------------------------------------------------------------------------
   // Utilities
   // ---------------------------------------------------------------------------
 
@@ -330,6 +485,12 @@ export class NautilusViewPaneComponent implements OnDestroy {
   }
 
   protected readonly getItemKey = fileBrowserItemKey;
+
+  /** Sort state of a column header, for screen readers. */
+  protected ariaSort(column: string): 'ascending' | 'descending' | null {
+    if (!this.sortKey().startsWith(column)) return null;
+    return this.sortDirection() === 'asc' ? 'ascending' : 'descending';
+  }
 
   // ---------------------------------------------------------------------------
   // Lasso Selection
