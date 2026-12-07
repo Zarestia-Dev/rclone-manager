@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CdkMenuModule } from '@angular/cdk/menu';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PersistentMenuItemDirective } from './persistent-menu-item.directive';
 import { SlidingMenuDirective } from './sliding-menu.directive';
 
@@ -135,5 +135,13 @@ describe('SlidingMenuDirective', () => {
     await press('ArrowLeft');
     await press('ArrowRight');
     expect(focused()).toBe('Back');
+  });
+
+  it('focuses the new page without scrolling the menu sideways', async () => {
+    const back = button('Back');
+    const focusSpy = vi.spyOn(back, 'focus');
+    button('Advanced').focus();
+    await press('ArrowRight');
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
   });
 });

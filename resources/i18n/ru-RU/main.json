@@ -2010,6 +2010,7 @@
       }
     },
     "fileViewer": {
+      "position": "{{index}} из {{total}}",
       "closeViewer": "Закрыть просмотр",
       "download": "Скачать {{name}}",
       "previousFile": "Предыдущий файл",
@@ -3648,6 +3649,8 @@
       "removeBookmark": "Удалить закладку",
       "detachTab": "Открыть вкладку в отдельном окне",
       "duplicateTab": "Дублировать вкладку",
+      "moveTabLeft": "Переместить вкладку влево",
+      "moveTabRight": "Переместить вкладку вправо",
       "closeOtherTabs": "Закрыть другие вкладки",
       "closeTabsToRight": "Закрыть вкладки справа",
       "about": "Сведения",

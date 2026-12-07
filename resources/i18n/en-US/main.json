@@ -1966,6 +1966,7 @@
       }
     },
     "fileViewer": {
+      "position": "{{index}} of {{total}}",
       "closeViewer": "Close viewer",
       "download": "Download {{name}}",
       "previousFile": "Previous file",
@@ -3589,6 +3590,8 @@
       "removeBookmark": "Remove Bookmark",
       "detachTab": "Detach Tab",
       "duplicateTab": "Duplicate Tab",
+      "moveTabLeft": "Move Tab Left",
+      "moveTabRight": "Move Tab Right",
       "closeOtherTabs": "Close Other Tabs",
       "closeTabsToRight": "Close Tabs to the Right",
       "about": "About",

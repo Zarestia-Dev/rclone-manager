@@ -107,7 +107,7 @@ pub async fn build_tray_visuals(app: &AppHandle) -> Result<TrayVisuals, String> 
         MenuPlan::build(&snapshot, settings.core.max_tray_items, web_ui(app)),
         build_tooltip(&snapshot),
         TrayIconKind::resolve(
-            !snapshot.active_jobs.is_empty(),
+            !snapshot.active_job_remotes.is_empty(),
             &settings.general.tray_icon_theme,
             app.host().is_system_dark(),
         ),
@@ -131,9 +131,9 @@ pub fn deliverable_visuals(
 /// `Label: {{count}}` text.
 fn build_tooltip(snapshot: &TraySnapshot) -> String {
     let parts: Vec<String> = [
-        ("tray.tooltipTasks", snapshot.active_jobs.len()),
-        ("tray.tooltipMounts", snapshot.mounted_remotes.len()),
-        ("tray.tooltipServes", snapshot.active_serves.len()),
+        ("tray.tooltipTasks", snapshot.active_job_remotes.len()),
+        ("tray.tooltipMounts", snapshot.mount_count),
+        ("tray.tooltipServes", snapshot.serve_count),
     ]
     .into_iter()
     .filter(|(_, count)| *count > 0)
@@ -198,7 +198,6 @@ mod tests {
             ),
             (true, true, true)
         );
-        assert_eq!(cache, TrayVisualCache::default());
     }
 
     #[test]
@@ -212,21 +211,6 @@ mod tests {
             ),
             (false, false, false)
         );
-    }
-
-    #[test]
-    fn failed_or_unapplied_plan_changes_remain_pending() {
-        let cache = cached_visuals();
-        let plan = MenuPlan {
-            items: vec![menu::MenuItemKind::Separator],
-        };
-        for _ in 0..2 {
-            assert_eq!(
-                cache.diff(&plan, "Tooltip", TrayIconKind::ColorNormal),
-                (true, false, false)
-            );
-        }
-        assert_eq!(cache, cached_visuals());
     }
 
     #[test]

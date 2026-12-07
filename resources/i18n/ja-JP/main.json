@@ -1944,6 +1944,7 @@
       }
     },
     "fileViewer": {
+      "position": "{{index}} / {{total}}",
       "closeViewer": "ビューアーを閉じる",
       "download": "{{name}} をダウンロード",
       "previousFile": "前のファイル",
@@ -3498,6 +3499,8 @@
       "removeBookmark": "ブックマークを削除",
       "detachTab": "タブを切り離す",
       "duplicateTab": "タブを複製",
+      "moveTabLeft": "タブを左へ移動",
+      "moveTabRight": "タブを右へ移動",
       "closeOtherTabs": "他のタブを閉じる",
       "closeTabsToRight": "右側のタブを閉じる",
       "about": "情報",

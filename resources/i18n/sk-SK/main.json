@@ -1988,6 +1988,7 @@
       }
     },
     "fileViewer": {
+      "position": "{{index}} z {{total}}",
       "closeViewer": "Zavrieť prehliadač",
       "download": "Stiahnuť {{name}}",
       "previousFile": "Predchádzajúci súbor",
@@ -3639,6 +3640,8 @@
       "removeBookmark": "Odstrániť záložku",
       "detachTab": "Oddeliť kartu",
       "duplicateTab": "Duplikovať kartu",
+      "moveTabLeft": "Presunúť kartu doľava",
+      "moveTabRight": "Presunúť kartu doprava",
       "closeOtherTabs": "Zavrieť ostatné karty",
       "closeTabsToRight": "Zavrieť karty vpravo",
       "about": "O aplikácii",

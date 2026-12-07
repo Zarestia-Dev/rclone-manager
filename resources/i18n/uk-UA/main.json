@@ -2010,6 +2010,7 @@
       }
     },
     "fileViewer": {
+      "position": "{{index}} з {{total}}",
       "closeViewer": "Закрити переглядач",
       "download": "Завантажити {{name}}",
       "previousFile": "Попередній файл",
@@ -3648,6 +3649,8 @@
       "removeBookmark": "Вилучити закладку",
       "detachTab": "Відʼєднати вкладку",
       "duplicateTab": "Дублювати вкладку",
+      "moveTabLeft": "Перемістити вкладку ліворуч",
+      "moveTabRight": "Перемістити вкладку праворуч",
       "closeOtherTabs": "Закрити інші вкладки",
       "closeTabsToRight": "Закрити вкладки праворуч",
       "about": "Про програму",

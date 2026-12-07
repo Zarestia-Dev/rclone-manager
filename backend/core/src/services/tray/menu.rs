@@ -1,8 +1,6 @@
 //! The tray menu as plain data: what it shows and which action each entry runs.
 use super::action::TrayAction;
-use super::snapshot::{
-    TrayProfileSummary, TrayQuickRunSummary, TrayRemoteSummary, TraySnapshot, TrayWorkflowSummary,
-};
+use super::snapshot::{TrayProfileSummary, TrayRemoteSummary, TrayRunSummary, TraySnapshot};
 use crate::t;
 use crate::utils::types::remotes::OperationType;
 
@@ -44,40 +42,16 @@ pub struct MenuPlan {
 impl MenuPlan {
     /// A locked tray exposes no remote names, profiles, or operational controls.
     pub fn locked(web_ui: bool) -> Self {
-        let mut plan = Self::build(
-            &TraySnapshot {
-                active_jobs: vec![],
-                mounted_remotes: vec![],
-                active_serves: vec![],
-                remotes: vec![],
-                quick_runs: vec![],
-                workflows: vec![],
-            },
-            0,
-            web_ui,
-        );
-        plan.items.retain(|item| match item {
-            MenuItemKind::Regular(item) => {
-                TrayAction::from_id(&item.id).is_some_and(|action| action.allowed_when_locked())
-            }
-            _ => false,
-        });
-        plan
+        Self {
+            items: vec![open_item(web_ui), quit_item()],
+        }
     }
 
     /// `web_ui` is set when the interface is the web UI in a browser, not a window.
     pub fn build(snapshot: &TraySnapshot, max_tray_items: usize, web_ui: bool) -> Self {
         let mut items: Vec<MenuItemKind> = Vec::new();
 
-        items.push(MenuItemKind::Regular(RegularItem {
-            id: TrayAction::ShowApp.to_id(),
-            label: if web_ui {
-                t!("tray.openWebUI")
-            } else {
-                t!("tray.showApp")
-            },
-            enabled: true,
-        }));
+        items.push(open_item(web_ui));
 
         items.push(MenuItemKind::Regular(RegularItem {
             id: TrayAction::OpenFileBrowser.to_id(),
@@ -87,30 +61,27 @@ impl MenuPlan {
 
         items.push(MenuItemKind::Separator);
 
-        let visible_quick_runs: Vec<&TrayQuickRunSummary> = snapshot
-            .quick_runs
-            .iter()
-            .filter(|qr| qr.show_on_tray)
-            .collect();
-
-        if !visible_quick_runs.is_empty() {
-            items.push(MenuItemKind::Submenu(build_quick_runs_submenu(
-                &visible_quick_runs,
-            )));
-            items.push(MenuItemKind::Separator);
-        }
-
-        let visible_workflows: Vec<&TrayWorkflowSummary> = snapshot
-            .workflows
-            .iter()
-            .filter(|w| w.show_on_tray)
-            .collect();
-
-        if !visible_workflows.is_empty() {
-            items.push(MenuItemKind::Submenu(build_workflows_submenu(
-                &visible_workflows,
-            )));
-            items.push(MenuItemKind::Separator);
+        for (runs, count_key, start, stop) in [
+            (
+                &snapshot.quick_runs,
+                "tray.quickRunsCount",
+                TrayAction::StartQuickRun as fn(String) -> TrayAction,
+                TrayAction::StopQuickRun as fn(String) -> TrayAction,
+            ),
+            (
+                &snapshot.workflows,
+                "tray.workflowsCount",
+                TrayAction::StartWorkflow,
+                TrayAction::StopWorkflow,
+            ),
+        ] {
+            let visible: Vec<&TrayRunSummary> = runs.iter().filter(|r| r.show_on_tray).collect();
+            if !visible.is_empty() {
+                items.push(MenuItemKind::Submenu(build_runs_submenu(
+                    &visible, count_key, start, stop,
+                )));
+                items.push(MenuItemKind::Separator);
+            }
         }
 
         let visible_remotes: Vec<&TrayRemoteSummary> = snapshot
@@ -127,34 +98,58 @@ impl MenuPlan {
                     snapshot,
                 )));
             }
-
-            items.push(MenuItemKind::Separator);
-            items.push(MenuItemKind::Regular(RegularItem {
-                id: TrayAction::UnmountAll.to_id(),
-                label: t!("tray.unmountAll"),
-                enabled: true,
-            }));
-            items.push(MenuItemKind::Regular(RegularItem {
-                id: TrayAction::StopAllJobs.to_id(),
-                label: t!("tray.stopAllJobs"),
-                enabled: true,
-            }));
-            items.push(MenuItemKind::Regular(RegularItem {
-                id: TrayAction::StopAllServes.to_id(),
-                label: t!("tray.stopAllServes"),
-                enabled: true,
-            }));
             items.push(MenuItemKind::Separator);
         }
 
-        items.push(MenuItemKind::Regular(RegularItem {
-            id: TrayAction::Quit.to_id(),
-            label: t!("tray.quit"),
-            enabled: true,
-        }));
+        // Shown whatever the remotes above: work runs on hidden remotes too.
+        for (action, label, enabled) in [
+            (
+                TrayAction::UnmountAll,
+                "tray.unmountAll",
+                snapshot.mount_count > 0,
+            ),
+            (
+                TrayAction::StopAllJobs,
+                "tray.stopAllJobs",
+                !snapshot.active_job_remotes.is_empty(),
+            ),
+            (
+                TrayAction::StopAllServes,
+                "tray.stopAllServes",
+                snapshot.serve_count > 0,
+            ),
+        ] {
+            items.push(MenuItemKind::Regular(RegularItem {
+                id: action.to_id(),
+                label: t!(label),
+                enabled,
+            }));
+        }
+        items.push(MenuItemKind::Separator);
+        items.push(quit_item());
 
         Self { items }
     }
+}
+
+fn open_item(web_ui: bool) -> MenuItemKind {
+    MenuItemKind::Regular(RegularItem {
+        id: TrayAction::ShowApp.to_id(),
+        label: if web_ui {
+            t!("tray.openWebUI")
+        } else {
+            t!("tray.showApp")
+        },
+        enabled: true,
+    })
+}
+
+fn quit_item() -> MenuItemKind {
+    MenuItemKind::Regular(RegularItem {
+        id: TrayAction::Quit.to_id(),
+        label: t!("tray.quit"),
+        enabled: true,
+    })
 }
 
 // Plan builders (pure data, off main thread)
@@ -166,24 +161,23 @@ fn build_remote_submenu(
     let remote = &remote_summary.name;
     let mut submenu_items: Vec<MenuItemKind> = Vec::new();
 
-    let active_jobs_count = snapshot
-        .active_jobs
-        .iter()
-        .filter(|j| j.remote_name == *remote)
-        .count();
+    // Any job on the remote, a Quick Run's too, marks it busy.
+    let has_jobs = snapshot.active_job_remotes.iter().any(|r| r == remote);
 
-    let total_job_profiles: usize = remote_summary
+    let job_profiles = remote_summary
         .profiles
         .iter()
         .filter(|(op, _)| op.is_transfer())
-        .map(|(_, profiles)| profiles.len())
-        .sum();
+        .flat_map(|(_, profiles)| profiles);
+    let (active_profiles, total_profiles) = job_profiles.fold((0, 0), |(active, total), p| {
+        (active + usize::from(p.is_active), total + 1)
+    });
 
-    let job_status_text = if total_job_profiles > 0 {
+    let job_status_text = if total_profiles > 0 {
         t!(
             "tray.jobsCount",
-            "active" => &active_jobs_count.to_string(),
-            "total" => &total_job_profiles.to_string()
+            "active" => &active_profiles.to_string(),
+            "total" => &total_profiles.to_string()
         )
     } else {
         t!("tray.jobsNone")
@@ -193,7 +187,7 @@ fn build_remote_submenu(
         id: format!("status__{remote}"),
         label: job_status_text,
         enabled: false,
-        checked: active_jobs_count > 0,
+        checked: active_profiles > 0,
     }));
     submenu_items.push(MenuItemKind::Separator);
 
@@ -222,13 +216,9 @@ fn build_remote_submenu(
         .any(|p| p.is_active);
 
     if is_mounted {
-        if mounted_profiles.len() <= 1 {
-            let p = mounted_profiles
-                .first()
-                .map(|p| p.name.clone())
-                .unwrap_or_default();
+        if let [only] = mounted_profiles.as_slice() {
             submenu_items.push(MenuItemKind::Regular(RegularItem {
-                id: TrayAction::Browse(remote.clone(), p).to_id(),
+                id: TrayAction::Browse(remote.clone(), only.name.clone()).to_id(),
                 label: t!("tray.browse"),
                 enabled: true,
             }));
@@ -266,7 +256,7 @@ fn build_remote_submenu(
 
     let indicators = [
         is_mounted.then_some("🗃️"),
-        (active_jobs_count > 0).then_some("🔄"),
+        has_jobs.then_some("🔄"),
         is_serving.then_some("📡"),
     ]
     .into_iter()
@@ -363,36 +353,22 @@ fn count_label_key(op: OperationType) -> &'static str {
     }
 }
 
-fn build_quick_runs_submenu(quick_runs: &[&TrayQuickRunSummary]) -> SubmenuPlan {
-    let items = quick_runs
+fn build_runs_submenu(
+    runs: &[&TrayRunSummary],
+    count_key: &str,
+    start: fn(String) -> TrayAction,
+    stop: fn(String) -> TrayAction,
+) -> SubmenuPlan {
+    let items = runs
         .iter()
-        .map(|qr| {
-            let action = if qr.is_active {
-                TrayAction::StopQuickRun(qr.id.clone())
-            } else {
-                TrayAction::StartQuickRun(qr.id.clone())
-            };
-            toggle_item(&qr.name, qr.is_active, &action, "tray.start", "tray.stop")
+        .map(|run| {
+            let make = if run.is_active { stop } else { start };
+            let action = make(run.id.clone());
+            toggle_item(&run.name, run.is_active, &action, "tray.start", "tray.stop")
         })
         .collect();
-    let active = quick_runs.iter().filter(|qr| qr.is_active).count();
-    counted_submenu("tray.quickRunsCount", active, items)
-}
-
-fn build_workflows_submenu(workflows: &[&TrayWorkflowSummary]) -> SubmenuPlan {
-    let items = workflows
-        .iter()
-        .map(|wf| {
-            let action = if wf.is_active {
-                TrayAction::StopWorkflow(wf.id.clone())
-            } else {
-                TrayAction::StartWorkflow(wf.id.clone())
-            };
-            toggle_item(&wf.name, wf.is_active, &action, "tray.start", "tray.stop")
-        })
-        .collect();
-    let active = workflows.iter().filter(|w| w.is_active).count();
-    counted_submenu("tray.workflowsCount", active, items)
+    let active = runs.iter().filter(|run| run.is_active).count();
+    counted_submenu(count_key, active, items)
 }
 
 #[cfg(test)]
@@ -445,12 +421,8 @@ mod tests {
 
     fn snapshot(remotes: Vec<TrayRemoteSummary>) -> TraySnapshot {
         TraySnapshot {
-            active_jobs: vec![],
-            mounted_remotes: vec![],
-            active_serves: vec![],
             remotes,
-            quick_runs: vec![],
-            workflows: vec![],
+            ..TraySnapshot::default()
         }
     }
 
@@ -509,5 +481,63 @@ mod tests {
         let limited = plan_ids(&snapshot(remotes), 1);
         assert!(limited.contains(&TrayAction::Browse("one".into(), "M".into()).to_id()));
         assert!(!limited.contains(&TrayAction::Browse("two".into(), "M".into()).to_id()));
+    }
+
+    fn regular<'a>(items: &'a [MenuItemKind], action: &TrayAction) -> Option<&'a RegularItem> {
+        let id = action.to_id();
+        items.iter().find_map(|item| match item {
+            MenuItemKind::Regular(item) if item.id == id => Some(item),
+            _ => None,
+        })
+    }
+
+    #[test]
+    fn stop_all_entries_stay_without_remotes_and_are_enabled_by_running_work() {
+        let idle = MenuPlan::build(&snapshot(vec![]), 0, false);
+        for action in [
+            TrayAction::UnmountAll,
+            TrayAction::StopAllJobs,
+            TrayAction::StopAllServes,
+        ] {
+            assert!(
+                !regular(&idle.items, &action).unwrap().enabled,
+                "{action:?}"
+            );
+        }
+
+        let busy = TraySnapshot {
+            active_job_remotes: vec!["hidden".into()],
+            mount_count: 1,
+            serve_count: 1,
+            ..TraySnapshot::default()
+        };
+        let plan = MenuPlan::build(&busy, 0, false);
+        for action in [
+            TrayAction::UnmountAll,
+            TrayAction::StopAllJobs,
+            TrayAction::StopAllServes,
+        ] {
+            assert!(regular(&plan.items, &action).unwrap().enabled, "{action:?}");
+        }
+    }
+
+    #[test]
+    fn the_job_count_counts_running_profiles_not_every_job_on_the_remote() {
+        // One of two sync profiles runs, and a Quick Run adds two more jobs on the remote.
+        let busy = TraySnapshot {
+            active_job_remotes: vec!["r".into(), "r".into(), "r".into()],
+            ..snapshot(vec![remote("r", true)])
+        };
+        let plan = MenuPlan::build(&busy, 10, false);
+        let MenuItemKind::Submenu(submenu) = &plan.items[3] else {
+            panic!("expected the remote's submenu")
+        };
+        let MenuItemKind::Check(status) = &submenu.items[0] else {
+            panic!("expected the status entry")
+        };
+        let expected = t!("tray.jobsCount", "active" => "1", "total" => "2");
+        assert_eq!(status.label, expected);
+        assert!(status.checked);
+        assert!(submenu.label.contains('🔄'));
     }
 }

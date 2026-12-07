@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "RClone Manager",
   "mainBinaryName": "rclone-manager",
-  "version": "0.3.8",
+  "version": "0.3.9-beta.1",
   "identifier": "com.rclone.manager",
   "build": {
     "beforeDevCommand": "npm run start",
@@ -63,7 +63,6 @@
   },
   "bundle": {
     "active": true,
-    "createUpdaterArtifacts": true,
     "category": "Utility",
     "shortDescription": "User-friendly GUI for RClone",
     "homepage": "https://github.com/Zarestia-Dev/rclone-manager",
@@ -141,9 +140,6 @@
           "appLink": false
         }
       ]
-    },
-    "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEEzQkE2OTczRUM3RDkzNkYKUldSdmszM3NjMm02bzBTOXhXU0JBZS9TMGdtN1RoanUrZUpiVndsMHJhM0pHRXpiWWpQNkRiYlQK"
     }
   }
 }

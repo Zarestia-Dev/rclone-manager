@@ -104,18 +104,18 @@ export class SlidingMenuDirective {
     const focus = document.activeElement;
     if (focus && focus !== document.body && !this.host.contains(focus)) return;
 
-    keyManager.setFocusOrigin('keyboard');
     // Going back returns to the item that opened the page; going forward starts at the top.
     const pages = this.pages();
     const back = pages.indexOf(page as HTMLElement) < pages.indexOf(left as HTMLElement);
     const previous = back ? this.returnTo.get(page) : undefined;
-    if (previous && page.contains(previous._elementRef.nativeElement)) {
-      keyManager.setActiveItem(previous);
-    } else {
-      keyManager.setFirstItemActive();
-    }
-    // Focusing an item that is still sliding in scrolls the clipped container sideways, which
-    // would leave the page shifted once the slide ends.
-    this.host.scrollLeft = 0;
+    const target =
+      previous && page.contains(previous._elementRef.nativeElement)
+        ? previous
+        : this.items().find(i => !i.disabled && page.contains(i._elementRef.nativeElement));
+    if (!target) return;
+    keyManager.updateActiveItem(target);
+    // The page is still sliding in: a plain focus scrolls the clipped container sideways to reveal
+    // the item, which leaves the page shifted once the slide ends (WebKitGTK).
+    target._elementRef.nativeElement.focus({ preventScroll: true });
   }
 }

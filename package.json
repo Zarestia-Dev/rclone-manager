@@ -1,6 +1,6 @@
 {
   "name": "rclone-manager",
-  "version": "0.3.8",
+  "version": "0.3.9-beta.1",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
@@ -11,7 +11,7 @@
     "dev:flatpak": "npm run tauri dev -- --features flatpak",
     "dev:android": "npm run tauri android dev -- --features mobile -- --no-default-features",
     "build:portable": "npm run tauri build -- --features portable --no-bundle",
-    "build:flatpak": "npm run tauri build -- --bundles deb --config '{\"bundle\":{\"createUpdaterArtifacts\":false}}' --features flatpak",
+    "build:flatpak": "npm run tauri build -- --bundles deb --features flatpak",
     "test": "ng test",
     "test:ci": "ng test --no-watch",
     "test:coverage": "ng test --no-watch --code-coverage",

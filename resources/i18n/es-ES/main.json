@@ -1966,6 +1966,7 @@
       }
     },
     "fileViewer": {
+      "position": "{{index}} de {{total}}",
       "closeViewer": "Cerrar visor",
       "download": "Descargar {{name}}",
       "previousFile": "Archivo anterior",
@@ -3548,6 +3549,8 @@
       "removeBookmark": "Eliminar marcador",
       "detachTab": "Separar pestaña",
       "duplicateTab": "Duplicar pestaña",
+      "moveTabLeft": "Mover pestaña a la izquierda",
+      "moveTabRight": "Mover pestaña a la derecha",
       "closeOtherTabs": "Cerrar otras pestañas",
       "closeTabsToRight": "Cerrar pestañas a la derecha",
       "about": "Acerca de",

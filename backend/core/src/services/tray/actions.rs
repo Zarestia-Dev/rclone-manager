@@ -55,10 +55,7 @@ fn dispatch(app: &AppHandle, action: TrayAction) {
                 OperationType::Serve => {
                     run_action(description, start_serve_profile(app.clone(), params));
                 }
-                op if op.is_transfer() => {
-                    run_action(description, start_profile_batch(app.clone(), op, params));
-                }
-                _ => {}
+                op => run_action(description, start_profile_batch(app.clone(), op, params)),
             }
         }
         TrayAction::StopProfile(op, remote, profile) => {

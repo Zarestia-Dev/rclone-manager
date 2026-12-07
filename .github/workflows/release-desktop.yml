@@ -123,18 +123,15 @@ jobs:
           } } } } })' "$libdir/libayatana-appindicator3.so.1" > backend/desktop/tauri.linux.conf.json
 
       # Release files are named rclone-manager-<version>-<os>-<x64|arm64>, with the
-      # bundle's own ending (`-setup.exe`, `.msi`, `.dmg`, `.app.tar.gz`, `.AppImage`,
-      # `.deb`, `.rpm`). latest.json, read by 0.3.6 and older, points to these names.
+      # bundle's own ending (`-setup.exe`, `.msi`, `.dmg`, `.AppImage`, `.deb`, `.rpm`).
       - uses: tauri-apps/tauri-action@v1
         env:
           TAURI_FRONTEND_PATH: ${{ github.workspace }}
           TAURI_APP_PATH: ${{ github.workspace }}/backend/desktop
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: backend/desktop
-          uploadUpdaterSignatures: false
+          uploadUpdaterJson: false
           tagName: v__VERSION__
           releaseName: "RClone Manager v__VERSION__"
           releaseBody: "See the assets to download this version and install."
@@ -278,7 +275,7 @@ jobs:
           app="backend/target/$UPDATE_TARGET/release/bundle/macos/RClone Manager.app"
           [ -d "$app" ] || { echo "::error::No app bundle was built"; exit 1; }
           mkdir -p updater-catalog
-          # Named like the Tauri files beside it (`.dmg`, `.app.tar.gz`).
+          # Named like the Tauri files beside it (`.dmg`).
           archive="updater-catalog/rclone-manager-$UPDATE_VERSION-macos-$FILE_ARCH.app.zip"
           ditto -c -k --norsrc --keepParent "$app" "$archive"
           node scripts/create-update-manifest.cjs app macos "$UPDATE_ARCH" "$UPDATE_VERSION" "$app/Contents/MacOS/rclone-manager" updater-catalog "$archive" "$member"
