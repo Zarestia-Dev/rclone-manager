@@ -3533,6 +3533,7 @@
       "iconSize": "图标大小",
       "showHidden": "显示隐藏文件",
       "toggleLayout": "切换布局",
+      "fileList": "文件",
       "leftPaneWidth": "左侧窗格宽度",
       "narrowLeftPane": "缩窄左侧窗格",
       "widenLeftPane": "加宽左侧窗格",

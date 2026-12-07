@@ -44,7 +44,7 @@ export class NautilusSelectionService {
 
   handleItemClick(
     item: FileBrowserItem,
-    event: MouseEvent,
+    event: Pick<MouseEvent, 'shiftKey' | 'ctrlKey' | 'metaKey'>,
     index: number,
     paneIndex: 0 | 1,
     currentFiles: FileBrowserItem[]

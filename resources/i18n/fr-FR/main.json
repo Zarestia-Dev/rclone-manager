@@ -3583,6 +3583,7 @@
       "iconSize": "Taille de l’icône",
       "showHidden": "Afficher les fichiers cachés",
       "toggleLayout": "Basculer la disposition",
+      "fileList": "Fichiers",
       "leftPaneWidth": "Largeur du volet gauche",
       "narrowLeftPane": "Rétrécir le volet gauche",
       "widenLeftPane": "Élargir le volet gauche",

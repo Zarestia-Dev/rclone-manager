@@ -13,7 +13,9 @@
       (mousedown)="onMouseDown($event)"
       (click)="onContainerClick($event)"
       (keydown.enter)="switchPane.emit(paneIndex())"
-      tabindex="0"
+      (keydown)="onListKeydown($event)"
+      (focusin)="onItemFocus($event)"
+      [attr.tabindex]="activeKey() === null ? 0 : -1"
       [cdkContextMenuTriggerFor]="fileMenu()"
       [cdkContextMenuTriggerData]="{ $implicit: null }"
       (cdkContextMenuOpened)="setContextItem.emit(null)"
@@ -30,7 +32,14 @@
           [style.height.px]="lassoRect().height"
         ></div>
       }
-      <div class="grid" [style.gridTemplateColumns]="gridColumns()">
+      <div
+        class="grid"
+        role="listbox"
+        [attr.aria-label]="'nautilus.view.fileList' | translate"
+        [attr.aria-multiselectable]="isMultiSelectEnabled()"
+        aria-orientation="horizontal"
+        [style.gridTemplateColumns]="gridColumns()"
+      >
         @for (item of renderedFiles(); track item.entry.ID || item.entry.Path) {
           @let key = getItemKey(item);
           @let isCut = cutItemPaths().has(key);
@@ -45,7 +54,9 @@
             [cdkContextMenuTriggerFor]="fileMenu()"
             [cdkContextMenuTriggerData]="{ $implicit: item }"
             (cdkContextMenuOpened)="setContextItem.emit(item)"
-            tabindex="0"
+            role="option"
+            [attr.aria-selected]="selection().has(key)"
+            [attr.tabindex]="key === activeKey() ? 0 : -1"
             [class.selected]="selection().has(key)"
             [class.unselectable]="!isItemSelectable()(item.entry)"
             [class.cut-item]="isCut"
@@ -58,20 +69,16 @@
             "
           >
             @if (starredMode()) {
+              <!-- A pointer shortcut only: a button can't sit inside an option. Keyboard and
+                   screen reader users star and unstar from Properties (Alt+Return). -->
               <mat-icon
                 class="star-button"
-                role="button"
-                tabindex="0"
+                aria-hidden="true"
                 [attr.title]="
                   (isStarred(item) ? 'nautilus.actions.unstar' : 'nautilus.actions.star')
                     | translate
                 "
-                [attr.aria-label]="
-                  (isStarred(item) ? 'nautilus.actions.unstar' : 'nautilus.actions.star')
-                    | translate
-                "
                 (click)="toggleStar.emit(item); $event.stopPropagation()"
-                (keydown.enter)="toggleStar.emit(item); $event.stopPropagation()"
                 [svgIcon]="isStarred(item) ? 'star' : 'star-outline'"
               ></mat-icon>
             }
@@ -101,7 +108,9 @@
       (mousedown)="onMouseDown($event)"
       (click)="onContainerClick($event)"
       (keydown.enter)="switchPane.emit(paneIndex())"
-      tabindex="0"
+      (keydown)="onListKeydown($event)"
+      (focusin)="onItemFocus($event)"
+      [attr.tabindex]="activeKey() === null ? 0 : -1"
       [cdkContextMenuTriggerFor]="fileMenu()"
       [cdkContextMenuTriggerData]="{ $implicit: null }"
       (cdkContextMenuOpened)="setContextItem.emit(null)"
@@ -118,7 +127,14 @@
           [style.height.px]="lassoRect().height"
         ></div>
       }
-      <table mat-table [dataSource]="renderedFiles()" class="nautilus-table">
+      <table
+        mat-table
+        [dataSource]="renderedFiles()"
+        class="nautilus-table"
+        role="grid"
+        [attr.aria-label]="'nautilus.view.fileList' | translate"
+        [attr.aria-multiselectable]="isMultiSelectEnabled()"
+      >
         <ng-container matColumnDef="name">
           <th
             mat-header-cell
@@ -126,7 +142,7 @@
             (click)="toggleSort.emit('name')"
             (keydown.enter)="toggleSort.emit('name')"
             tabindex="0"
-            role="button"
+            [attr.aria-sort]="ariaSort('name')"
             class="sortable-header"
           >
             <div class="header-content">
@@ -180,7 +196,7 @@
             (click)="toggleSort.emit('size')"
             (keydown.enter)="toggleSort.emit('size')"
             tabindex="0"
-            role="button"
+            [attr.aria-sort]="ariaSort('size')"
           >
             <div class="header-content right-aligned">
               @if (sortKey().startsWith('size')) {
@@ -204,7 +220,7 @@
             (click)="toggleSort.emit('modified')"
             (keydown.enter)="toggleSort.emit('modified')"
             tabindex="0"
-            role="button"
+            [attr.aria-sort]="ariaSort('modified')"
           >
             <div class="header-content right-aligned">
               @if (sortKey().startsWith('modified')) {
@@ -221,11 +237,14 @@
         </ng-container>
 
         <ng-container matColumnDef="star">
-          <th mat-header-cell *matHeaderCellDef></th>
+          <th mat-header-cell *matHeaderCellDef>
+            <span class="cdk-visually-hidden">{{ 'nautilus.titles.starred' | translate }}</span>
+          </th>
           <td mat-cell *matCellDef="let item">
             <button
               matIconButton
               class="star-button"
+              [tabIndex]="getItemKey(item) === activeKey() ? 0 : -1"
               [attr.title]="
                 (isStarred(item) ? 'nautilus.actions.unstar' : 'nautilus.actions.star') | translate
               "
@@ -249,7 +268,8 @@
           (pointerup)="onItemPointerUp($event)"
           (click)="onItemClick($event, item, i)"
           (keydown.enter)="onItemKeydown($event, item)"
-          tabindex="0"
+          [attr.tabindex]="getItemKey(item) === activeKey() ? 0 : -1"
+          [attr.aria-selected]="selection().has(getItemKey(item))"
           (dblclick)="navigateTo.emit(item)"
           [cdkContextMenuTriggerFor]="fileMenu()"
           [cdkContextMenuTriggerData]="{ $implicit: item }"
