@@ -80,7 +80,7 @@ mat-toolbar {
   font-size: var(--font-size-sm);
   font-weight: 700;
   letter-spacing: 0.5px;
-  color: var(--dim-color);
+  color: var(--dim-color-text);
 
   &.drag-over {
     background: rgba(var(--accent-color-rgb), 0.1);
@@ -207,7 +207,7 @@ mat-toolbar {
   padding: var(--space-xs);
   border: 1.5px dashed var(--border-color);
   border-radius: var(--radius-xs);
-  color: var(--dim-color);
+  color: var(--dim-color-text);
   text-align: center;
   font-size: var(--font-size-sm);
 }

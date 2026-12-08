@@ -91,14 +91,16 @@
                         <mat-icon svgIcon="hard-drive"></mat-icon>
                       </div>
                       <div class="toggle-body">
-                        <h2 class="toggle-title">
+                        <h2 class="toggle-title" id="onboarding-skip-mount-title">
                           {{ 'onboarding.cards.installPlugin.skipMountTitle' | translate }}
                         </h2>
-                        <p class="toggle-desc">
+                        <p class="toggle-desc" id="onboarding-skip-mount-desc">
                           {{ 'onboarding.cards.installPlugin.skipMountDesc' | translate }}
                         </p>
                       </div>
                       <mat-slide-toggle
+                        aria-labelledby="onboarding-skip-mount-title"
+                        aria-describedby="onboarding-skip-mount-desc"
                         [checked]="willNotMount()"
                         (change)="willNotMount.set($event.checked)"
                         [disabled]="downloadingPlugin()"
