@@ -1,0 +1,5 @@
+- heading "Select Rclone Config" [level=1]
+- paragraph: 'Choose the Rclone configuration file to use: the default location or a custom configuration file.'
+- button "Default" [pressed]
+- button "Custom"
+- paragraph: Use the default rclone config file location. Select this if you don't have a custom config.

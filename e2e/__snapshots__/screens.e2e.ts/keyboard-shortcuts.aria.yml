@@ -1,0 +1,63 @@
+- dialog "Keyboard Shortcuts":
+    - banner:
+        - button "Show search"
+        - paragraph: Keyboard Shortcuts
+        - button "Close shortcuts dialog"
+    - main:
+        - table "Keyboard shortcuts list":
+            - rowgroup:
+                - row "Shortcut Action":
+                    - columnheader "Shortcut"
+                    - columnheader "Action"
+            - rowgroup:
+                - row "Ctrl Q Quit Application":
+                    - cell "Ctrl Q"
+                    - cell "Quit Application"
+                - row "Ctrl ? Show Keyboard Shortcuts":
+                    - cell "Ctrl ?"
+                    - cell "Show Keyboard Shortcuts"
+                - row "Ctrl , Open Preferences":
+                    - cell "Ctrl ,"
+                    - cell "Open Preferences"
+                - row "Ctrl . Open Rclone Flags":
+                    - cell "Ctrl ."
+                    - cell "Open Rclone Flags"
+                - row "Ctrl Alt R Open RC Console":
+                    - cell "Ctrl Alt R"
+                    - cell "Open RC Console"
+                - row "Ctrl Alt M Template Manager":
+                    - cell "Ctrl Alt M"
+                    - cell "Template Manager"
+                - row "Ctrl Alt V Open Vault":
+                    - cell "Ctrl Alt V"
+                    - cell "Open Vault"
+                - row "Ctrl Alt A Alerts & Notifications":
+                    - cell "Ctrl Alt A"
+                    - cell "Alerts & Notifications"
+                - row "Ctrl Shift M Force Check Mounts":
+                    - cell "Ctrl Shift M"
+                    - cell "Force Check Mounts"
+                - row "Ctrl Shift S Force Check Served Remotes":
+                    - cell "Ctrl Shift S"
+                    - cell "Force Check Served Remotes"
+                - row "Ctrl N Create New Remote (Detailed)":
+                    - cell "Ctrl N"
+                    - cell "Create New Remote (Detailed)"
+                - row "Ctrl R Create New Remote (Quick)":
+                    - cell "Ctrl R"
+                    - cell "Create New Remote (Quick)"
+                - row "Ctrl I Load Configuration":
+                    - cell "Ctrl I"
+                    - cell "Load Configuration"
+                - row "Ctrl E Export Configuration":
+                    - cell "Ctrl E"
+                    - cell "Export Configuration"
+                - row "Ctrl B Toggle File Browser":
+                    - cell "Ctrl B"
+                    - cell "Toggle File Browser"
+                - row "Ctrl Alt F Toggle Flow Workspace":
+                    - cell "Ctrl Alt F"
+                    - cell "Toggle Flow Workspace"
+                - row "Escape Close Dialog/Cancel Action":
+                    - cell "Escape"
+                    - cell "Close Dialog/Cancel Action"

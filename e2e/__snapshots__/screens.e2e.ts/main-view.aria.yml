@@ -1,0 +1,28 @@
+- main:
+    - heading "RClone Manager" [level=1]
+    - button "Toggle Sidebar"
+    - button "RClone Manager Local Connected":
+        - heading "RClone Manager" [level=2]
+        - text: ''
+    - button "Edit Layout"
+    - region "Quick Remote Access":
+        - button "Quick Remote Access 2 remotes" [expanded]
+        - region "Quick Remote Access 2 remotes":
+            - button "demo-alias"
+            - heading "demo-alias" [level=3]
+            - text: Alias
+            - button "Mount" [disabled]
+            - button "Start Sync" [disabled]
+            - button "Start Bi-Sync" [disabled]
+            - button "demo-local"
+            - heading "demo-local" [level=3]
+            - text: Local
+            - button "Mount" [disabled]
+            - button "Start Sync" [disabled]
+            - button "Start Bi-Sync" [disabled]
+    - button "Bandwidth Limit Unlimited"
+    - button "System Information Active"
+    - button "Job Information No active jobs"
+    - button "Automations No automations"
+    - button "Mounted Remotes No active mounts"
+    - button "Running Serves No active serves"

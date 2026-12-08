@@ -1,0 +1,12 @@
+- dialog "Quick Add Remote":
+    - banner:
+        - paragraph: Quick Add Remote
+        - button "Close"
+    - main:
+        - text: Remote Type
+        - combobox "Remote Type"
+        - heading "What's your next cloud adventure?" [level=3]
+        - paragraph: Pick a provider to start configuring your new remote connection.
+        - button "Shuffle suggestions"
+    - contentinfo:
+        - button "Next" [disabled]

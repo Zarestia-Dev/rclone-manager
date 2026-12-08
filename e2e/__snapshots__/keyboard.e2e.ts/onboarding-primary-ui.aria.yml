@@ -1,0 +1,12 @@
+- heading "Choose Primary UI" [level=1]
+- paragraph: Select your preferred workspace layout. You can switch between interfaces at any time from the app menu or settings.
+- radiogroup "Choose Primary UI":
+    - radio "Classic Dashboard Tabbed overview featuring remote connections, active transfers, quick actions, and system status." [checked]:
+        - heading "Classic Dashboard" [level=2]
+        - paragraph: Tabbed overview featuring remote connections, active transfers, quick actions, and system status.
+    - radio "File Browser (Nautilus) Dedicated dual-pane file management interface designed for navigating and transferring remote files.":
+        - heading "File Browser (Nautilus)" [level=2]
+        - paragraph: Dedicated dual-pane file management interface designed for navigating and transferring remote files.
+    - radio "Flow Workspace Interactive visual hub for orchestrating automated jobs, remote quick runs, and pipeline execution.":
+        - heading "Flow Workspace" [level=2]
+        - paragraph: Interactive visual hub for orchestrating automated jobs, remote quick runs, and pipeline execution.

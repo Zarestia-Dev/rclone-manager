@@ -1,0 +1,28 @@
+- dialog "Preferences":
+    - banner:
+        - button "Show search"
+        - tablist:
+            - tab "General" [selected]
+            - tab "Core"
+            - tab "Developer"
+        - button "Close"
+    - main:
+        - text: Default Startup View
+        - paragraph: Select the main interface view to launch when starting the app.
+        - combobox "Default Startup View": Main Menu
+        - text: Language
+        - paragraph: Language to use for the user interface. System language is used by default.
+        - combobox "Language": English (US)
+        - text: Restrict Values
+        - paragraph: Restrict some specific values for security purposes (e.g., Token, Client ID, etc.)
+        - switch "Restrict Values" [checked]
+        - text: Start on Startup
+        - paragraph: Automatically start the app when the system starts. A locked vault stays locked until you open the app.
+        - switch "Start on Startup"
+        - text: Enable Tray Icon
+        - paragraph: Show an icon in the system tray. Also enables the background service.
+        - switch "Enable Tray Icon" [checked]
+        - text: Tray Icon Theme
+        - paragraph: Choose the icon style for the system tray.
+        - combobox "Tray Icon Theme": Color
+        - button "Reset all settings to default values": Reset All Settings

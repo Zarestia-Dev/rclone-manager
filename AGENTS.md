@@ -228,6 +228,18 @@ node --test scripts/create-update-manifest.test.cjs scripts/publish-custom-updat
 > After any frontend change, run `ng build` and verify the output contains **no warnings**.
 > Warnings (e.g., unused imports, deprecated APIs, template binding issues) must be treated as build failures and fixed before declaring the task complete.
 
+### Browser accessibility tests (Playwright)
+
+`e2e/` holds Playwright tests that run in Chromium against the real `rclone-manager-server` (UI embedded) with throwaway folders. They need rclone 1.76.0 or newer on `PATH`. CI runs them in the **Accessibility (browser)** job, which reuses the server binary from the **Embedded server UI** job. That job is not required to merge yet.
+
+```bash
+npm run build:server   # once per backend or frontend change: embeds the current UI
+npm run test:e2e       # starts the server on port 18080 and runs the tests
+npm run test:e2e -- --update-snapshots   # accept an intended change to a screen's snapshot
+```
+
+When a change renames, removes or re-roles a control on a tested screen, review the `.aria.yml` diff and commit it with the change. Details: [e2e/README.md](e2e/README.md).
+
 ### 2. Backend (Rust / Tauri)
 
 Rust lives in the `backend` Cargo workspace: `core` (shared), `server` (HTTP), and `desktop` (Tauri/mobile). The following commands run from the repository root.

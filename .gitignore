@@ -23,6 +23,10 @@
 /*.key
 /*.key.pub
 
+# Playwright output (e2e/)
+/test-results/
+/playwright-report/
+
 # Node
 /node_modules
 npm-debug.log
