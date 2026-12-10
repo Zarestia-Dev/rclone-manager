@@ -1,3 +1,4 @@
+use std::os::windows::io::AsRawHandle;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -5,7 +6,8 @@ use base64::Engine;
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeClient};
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, oneshot};
+use tokio::task::JoinHandle;
 
 use super::{HelperStatus, invalid_source};
 
@@ -41,11 +43,50 @@ struct Receipt {
 }
 
 #[derive(Debug)]
+struct Connection {
+    finish: oneshot::Sender<()>,
+    task: JoinHandle<Result<(), String>>,
+}
+
+#[derive(Debug)]
 pub(super) struct Lease {
-    client: Mutex<Option<BufReader<NamedPipeClient>>>,
+    connection: Mutex<Option<Connection>>,
     receipt: PathBuf,
     id: String,
     sid: String,
+}
+
+/// Verify the owner of the connected pipe handle before writing any private paths.
+fn is_system_pipe(client: &NamedPipeClient) -> bool {
+    use std::ptr::null_mut;
+    use windows_sys::Win32::Foundation::{ERROR_SUCCESS, LocalFree};
+    use windows_sys::Win32::Security::{
+        Authorization::{GetSecurityInfo, SE_FILE_OBJECT},
+        IsWellKnownSid, OWNER_SECURITY_INFORMATION, WinLocalSystemSid,
+    };
+
+    let mut owner = null_mut();
+    let mut descriptor = null_mut();
+    // The returned owner points into the descriptor and is used only while it is allocated.
+    unsafe {
+        let status = GetSecurityInfo(
+            client.as_raw_handle(),
+            SE_FILE_OBJECT,
+            OWNER_SECURITY_INFORMATION,
+            &mut owner,
+            null_mut(),
+            null_mut(),
+            null_mut(),
+            &mut descriptor,
+        );
+        let trusted = status == ERROR_SUCCESS
+            && !owner.is_null()
+            && IsWellKnownSid(owner, WinLocalSystemSid) != 0;
+        if !descriptor.is_null() {
+            LocalFree(descriptor);
+        }
+        trusted
+    }
 }
 
 fn failed() -> String {
@@ -379,10 +420,11 @@ pub(super) async fn prepare(sources: &[String]) -> Result<(Lease, Vec<String>), 
             Err(_) => return Err(failed()),
         }
     };
+    if !is_system_pipe(&client) {
+        return Err(failed());
+    }
     let mut client = BufReader::new(client);
-    client
-        .get_mut()
-        .write_all(&request)
+    write_message(client.get_mut(), &request)
         .await
         .map_err(|_| failed())?;
     let reply = tokio::time::timeout(Duration::from_secs(120), line(&mut client))
@@ -421,9 +463,11 @@ pub(super) async fn prepare(sources: &[String]) -> Result<(Lease, Vec<String>), 
             )
         })
         .collect();
+    let (finish, signal) = oneshot::channel();
+    let task = crate::utils::spawn(maintain_connection(client, signal));
     Ok((
         Lease {
-            client: Mutex::new(Some(client)),
+            connection: Mutex::new(Some(Connection { finish, task })),
             receipt: path,
             id,
             sid: identity.sid,
@@ -432,22 +476,49 @@ pub(super) async fn prepare(sources: &[String]) -> Result<(Lease, Vec<String>), 
     ))
 }
 
+async fn write_message(client: &mut NamedPipeClient, payload: &[u8]) -> Result<(), String> {
+    tokio::time::timeout(Duration::from_secs(10), client.write_all(payload))
+        .await
+        .map_err(|_| cleanup_failed())?
+        .map_err(|_| cleanup_failed())
+}
+
+async fn maintain_connection(
+    mut client: BufReader<NamedPipeClient>,
+    mut finish: oneshot::Receiver<()>,
+) -> Result<(), String> {
+    let interval = Duration::from_secs(15);
+    let mut heartbeat = tokio::time::interval_at(tokio::time::Instant::now() + interval, interval);
+    loop {
+        tokio::select! {
+            result = &mut finish => {
+                if result.is_err() {
+                    // Lease dropped with no finish request. Closing the pipe releases the helper.
+                    return Ok(());
+                }
+                break;
+            }
+            _ = heartbeat.tick() => write_message(client.get_mut(), b"keepalive\n").await?,
+        }
+    }
+
+    write_message(client.get_mut(), b"finish\n").await?;
+    let reply = tokio::time::timeout(Duration::from_secs(60), line(&mut client))
+        .await
+        .map_err(|_| cleanup_failed())?
+        .map_err(|_| cleanup_failed())?;
+    if reply.get("removed").and_then(serde_json::Value::as_bool) != Some(true) {
+        return Err(cleanup_failed());
+    }
+    Ok(())
+}
+
 impl Lease {
     pub(super) async fn finish(&self) -> Result<(), String> {
-        let mut lock = self.client.lock().await;
-        if let Some(mut client) = lock.take() {
-            client
-                .get_mut()
-                .write_all(b"finish\n")
-                .await
-                .map_err(|_| cleanup_failed())?;
-            let reply = tokio::time::timeout(Duration::from_secs(60), line(&mut client))
-                .await
-                .map_err(|_| cleanup_failed())?
-                .map_err(|_| cleanup_failed())?;
-            if reply.get("removed").and_then(serde_json::Value::as_bool) != Some(true) {
-                return Err(cleanup_failed());
-            }
+        let mut connection = self.connection.lock().await;
+        if let Some(Connection { finish, task }) = connection.take() {
+            let _ = finish.send(());
+            task.await.map_err(|_| cleanup_failed())??;
         }
         let proof = receipt(&self.receipt, &self.id, &self.sid).map_err(|_| cleanup_failed())?;
         if !proof.removed {
@@ -460,6 +531,21 @@ impl Lease {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn private_user_owned_pipe_is_not_a_system_helper() {
+        let name = format!(
+            r"\\.\pipe\rclone-manager-owner-test-{}",
+            uuid::Uuid::new_v4().simple()
+        );
+        let server = tokio::net::windows::named_pipe::ServerOptions::new()
+            .first_pipe_instance(true)
+            .create(&name)
+            .unwrap();
+        let client = ClientOptions::new().open(&name).unwrap();
+        server.connect().await.unwrap();
+        assert!(!is_system_pipe(&client));
+    }
+
     #[test]
     fn protected_receipt_must_belong_to_the_requested_job_and_account() {
         let directory = tempfile::tempdir().unwrap();

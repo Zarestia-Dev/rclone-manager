@@ -4116,6 +4116,7 @@
       "wrongPassword": "Contraseña incorrecta. Inténtalo de nuevo.",
       "passwordRequired": "Esta copia de seguridad requiere una contraseña para descifrarla.",
       "vssUnsupported": "VSS requiere que RClone Manager se ejecute en Windows con un motor de rclone local.",
+      "vssDestinationUnverified": "VSS no pudo verificar el destino. Usa una ruta local absoluta o un almacenamiento compatible configurado directamente.",
       "vssSourceInvalid": "VSS requires local paths on one fixed NTFS volume, without parent traversal or alternate data streams.",
       "vssHelperFailed": "The VSS helper could not be verified or contacted. Enable it again in the profile settings.",
       "vssRecoveryRequired": "El asistente de VSS no pudo identificar al propietario de una instantánea interrumpida. La instantánea se conservó. Pide a un administrador de Windows que revise los registros de recuperación de VSS.",

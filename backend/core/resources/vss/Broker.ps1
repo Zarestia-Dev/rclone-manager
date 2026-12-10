@@ -21,10 +21,10 @@ try {
     $connection = $pipe.BeginWaitForConnection($null, $null)
     if (-not $connection.AsyncWaitHandle.WaitOne(60000)) { return }
     $pipe.EndWaitForConnection($connection)
-    $reader = New-Object IO.StreamReader($pipe, (New-Object Text.UTF8Encoding($false)))
-    $writer = New-Object IO.StreamWriter($pipe, (New-Object Text.UTF8Encoding($false)))
+    $reader = New-Object IO.StreamReader($pipe, (New-Object Text.UTF8Encoding($false)), $false, 1024, $true)
+    $writer = New-Object IO.StreamWriter($pipe, (New-Object Text.UTF8Encoding($false)), 1024, $true)
     $writer.AutoFlush = $true
-    $line = [RCloneManagerVss.PipeFactory]::ReadLine($reader, 16384)
+    $line = [RCloneManagerVss.PipeFactory]::ReadLine($reader, 16384, 15000)
     # The identity belongs to the last message read from the pipe, not merely to a connection.
     if ([RCloneManagerVss.PipeFactory]::ClientSid($pipe) -cne $Sid) { throw 'CLIENT_IDENTITY_MISMATCH' }
     $request = $line | ConvertFrom-Json
@@ -77,9 +77,10 @@ try {
     $receipt.Ready = $true
     Write-VssJson $receiptPath $receipt
     $writer.WriteLine('{"ready":true}')
-    # Keeping this single connection open is the lease. EOF/crash also reaches exact cleanup.
-    $finish = [RCloneManagerVss.PipeFactory]::ReadLine($reader, 256)
-    if ($finish -and $finish -cne 'finish') { throw 'INVALID_FINISH' }
+    # A heartbeat keeps long transfers alive. An idle client or EOF reaches exact cleanup.
+    do { $finish = [RCloneManagerVss.PipeFactory]::ReadLine($reader, 256, 60000) }
+    while ($finish -ceq 'keepalive')
+    if ($null -ne $finish -and $finish -cne 'finish') { throw 'INVALID_FINISH' }
 }
 catch {
     # No arbitrary paths/exception text cross the privilege boundary.
@@ -94,9 +95,7 @@ finally {
         try { $writer.WriteLine((@{ removed = ($null -eq $failure); error = $failure } | ConvertTo-Json -Compress)) }
         catch { }
     }
-    if ($writer) { $writer.Dispose() }
-    if ($reader) { $reader.Dispose() }
-    if ($pipe) { $pipe.Dispose() }
-    if ($lock) { $lock.Dispose() }
+    try { if ($pipe) { $pipe.Dispose() } }
+    finally { if ($lock) { $lock.Dispose() } }
 }
 if ($failure) { exit 1 }

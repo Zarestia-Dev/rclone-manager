@@ -4085,6 +4085,7 @@
       "wrongPassword": "密碼錯誤，請重試",
       "passwordRequired": "此備份需要密碼才能解密",
       "vssUnsupported": "VSS 要求 RClone Manager 在 Windows 上執行並使用本機 rclone 引擎。",
+      "vssDestinationUnverified": "VSS 無法驗證目的地。請使用本機絕對路徑或直接設定的受支援儲存空間。",
       "vssSourceInvalid": "VSS requires local paths on one fixed NTFS volume, without parent traversal or alternate data streams.",
       "vssHelperFailed": "The VSS helper could not be verified or contacted. Enable it again in the profile settings.",
       "vssRecoveryRequired": "VSS 輔助程式無法確認中斷的快照屬於哪個工作。快照已保留。請 Windows 管理員檢查 VSS 復原記錄。",

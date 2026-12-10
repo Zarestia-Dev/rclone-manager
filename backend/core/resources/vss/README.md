@@ -76,21 +76,30 @@ running as the user and transfers files through its existing rclone jobs. The sn
 retains NTFS file permissions, and the helper does not read or relay file contents.
 
 The task action and files are verified before use. Code files are owned by Administrators,
-protected from user writes, and byte-matched to the current executable. Only the intended
+protected from user writes, and byte-matched to the current executable. Re-enable the helper
+with administrator approval when upgrading from a build with older helper files. Only the intended
 user can run/read the task. A local-only, first-instance named pipe limits messages and checks
-that user's identity after reading the first message. The ordinary process uses identification
-security quality of service and also verifies the nonce in a SYSTEM-owned receipt before
-accepting a snapshot. It never trusts a pipe response alone.
+that user's identity after reading the first message. The client verifies that the connected
+pipe is owned by SYSTEM before sending source paths. It uses identification-level security
+and verifies the job ID in a protected receipt before accepting a snapshot.
 
 Sources must be ordinary local paths on one fixed NTFS volume. Multiple files/folders on that
 volume are supported. Link following is explicitly disabled on the snapshot filesystem;
 there is no fallback to a live source. VSS uses ClientAccessible without application-writer
-coordination; it does not save unsaved application memory or guarantee database consistency.
+coordination. It captures the on-disk state and does not guarantee database consistency.
 
-The open connection leases the snapshot. A successful transfer must confirm that its snapshot
-was removed. Failed and cancelled transfers release the lease too. If the process exits, the
-connection closes and the helper cleans up. Protected receipts allow recovery of the specific
-snapshot after an interruption. Ambiguous ownership stops recovery for review.
+Local destinations must be absolute drive paths. The app resolves junctions and the deepest
+existing directory before comparing every destination to every live source. It uses the
+resolved path for the transfer. Directly configured network backends such as SFTP, SMB and
+S3 are supported. Alias and composite remotes, inline remote definitions, and unrecognized
+backend types are rejected because their final destination cannot be verified.
+
+The helper expects the first request within 15 seconds of connecting. During a transfer,
+the app sends a heartbeat every 15 seconds. If the connection closes or a full message
+fails to arrive within 60 seconds, the helper releases the lease and cleans up its snapshot.
+A successful transfer must confirm that its snapshot was removed. Protected receipts allow
+recovery of the specific snapshot after an interruption. Ambiguous ownership stops recovery
+for review.
 
 Run `Test-VssPolicy.ps1` with PowerShell 5.1 or later. It uses synthetic state and fake CIM
 inventory; on Windows it also tests a private native named pipe without creating snapshots

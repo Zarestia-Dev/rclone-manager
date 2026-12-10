@@ -4,7 +4,13 @@ Set-StrictMode -Version 2.0
 function Write-VssJson {
     param([string]$Path, $Data)
     $stage = $Path + '.new'
-    [IO.File]::WriteAllText($stage, ($Data | ConvertTo-Json -Depth 5 -Compress), (New-Object Text.UTF8Encoding($false)))
+    $bytes = [Text.Encoding]::UTF8.GetBytes(($Data | ConvertTo-Json -Depth 5 -Compress))
+    $file = [IO.File]::Open($stage, [IO.FileMode]::Create, [IO.FileAccess]::Write, [IO.FileShare]::None)
+    try {
+        $file.Write($bytes, 0, $bytes.Length)
+        $file.Flush($true)
+    }
+    finally { $file.Dispose() }
     if ([IO.File]::Exists($Path)) { [IO.File]::Replace($stage, $Path, [NullString]::Value) }
     else { [IO.File]::Move($stage, $Path) }
 }

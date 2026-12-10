@@ -4156,6 +4156,7 @@
       "wrongPassword": "Yanlış şifre. Lütfen tekrar deneyin.",
       "passwordRequired": "Bu yedeğin şifresini çözmek için parola gerekiyor.",
       "vssUnsupported": "VSS, RClone Manager’ın Windows üzerinde yerel bir rclone motoruyla çalışmasını gerektirir.",
+      "vssDestinationUnverified": "VSS hedefi doğrulayamadı. Mutlak bir yerel yol veya doğrudan yapılandırılmış desteklenen bir depolama kullanın.",
       "vssSourceInvalid": "VSS requires local paths on one fixed NTFS volume, without parent traversal or alternate data streams.",
       "vssHelperFailed": "The VSS helper could not be verified or contacted. Enable it again in the profile settings.",
       "vssRecoveryRequired": "VSS yardımcısı, yarıda kesilen anlık görüntünün sahibini doğrulayamadı. Anlık görüntü korundu. Bir Windows yöneticisinden VSS kurtarma kayıtlarını incelemesini isteyin.",

@@ -4156,6 +4156,7 @@
       "wrongPassword": "Incorrect password. Please try again.",
       "passwordRequired": "This backup requires a password to decrypt.",
       "vssUnsupported": "VSS requires RClone Manager to run on Windows with a local rclone engine.",
+      "vssDestinationUnverified": "VSS could not verify the destination. Use an absolute local path or a directly configured supported storage backend.",
       "vssSourceInvalid": "VSS requires local paths on one fixed NTFS volume, without parent traversal or alternate data streams.",
       "vssHelperFailed": "The VSS helper could not be verified or contacted. Enable it again in the profile settings.",
       "vssRecoveryRequired": "The VSS helper could not establish ownership of an interrupted snapshot. The snapshot was left in place. Ask a Windows administrator to review the VSS recovery records.",

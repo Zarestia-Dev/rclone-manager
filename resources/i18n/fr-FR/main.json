@@ -4116,6 +4116,7 @@
       "wrongPassword": "Mot de passe incorrect, veuillez réessayer.",
       "passwordRequired": "Cette sauvegarde nécessite un mot de passe pour déchiffrer.",
       "vssUnsupported": "VSS exige que RClone Manager s’exécute sous Windows avec un moteur rclone local.",
+      "vssDestinationUnverified": "VSS n’a pas pu vérifier la destination. Utilisez un chemin local absolu ou un stockage compatible configuré directement.",
       "vssSourceInvalid": "VSS requires local paths on one fixed NTFS volume, without parent traversal or alternate data streams.",
       "vssHelperFailed": "The VSS helper could not be verified or contacted. Enable it again in the profile settings.",
       "vssRecoveryRequired": "L’assistant VSS n’a pas pu établir à qui appartient un instantané interrompu. L’instantané a été conservé. Demandez à un administrateur Windows de vérifier les journaux de récupération VSS.",

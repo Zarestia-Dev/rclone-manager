@@ -4044,6 +4044,7 @@
       "wrongPassword": "パスワードが正しくありません。再試行してください。",
       "passwordRequired": "このバックアップの復号化にはパスワードが必要です。",
       "vssUnsupported": "VSS を使用するには、RClone Manager を Windows で実行し、ローカルの rclone エンジンを使用する必要があります。",
+      "vssDestinationUnverified": "VSS は転送先を確認できませんでした。絶対ローカルパス、または直接設定した対応ストレージを使用してください。",
       "vssSourceInvalid": "VSS requires local paths on one fixed NTFS volume, without parent traversal or alternate data streams.",
       "vssHelperFailed": "The VSS helper could not be verified or contacted. Enable it again in the profile settings.",
       "vssRecoveryRequired": "VSS ヘルパーは中断されたスナップショットの所有元を確認できませんでした。スナップショットは保持されています。Windows 管理者に VSS の復旧記録の確認を依頼してください。",

@@ -107,13 +107,26 @@ try {
             $clientWriter.AutoFlush = $true
             $serverReader = New-Object IO.StreamReader($server, (New-Object Text.UTF8Encoding($false)))
             $clientWriter.WriteLine('bounded message')
-            Check ([RCloneManagerVss.PipeFactory]::ReadLine($serverReader, 100) -ceq 'bounded message') 'native pipe reads its authenticated message'
+            Check ([RCloneManagerVss.PipeFactory]::ReadLine($serverReader, 100, 3000) -ceq 'bounded message') 'native pipe reads its authenticated message'
             Check ([RCloneManagerVss.PipeFactory]::ClientSid($server) -ceq $userSid) 'native pipe identifies caller after the read'
             $serverWriter = New-Object IO.StreamWriter($server, (New-Object Text.UTF8Encoding($false)))
             $serverWriter.AutoFlush = $true
             $clientReader = New-Object IO.StreamReader($client, (New-Object Text.UTF8Encoding($false)))
             $serverWriter.WriteLine('acknowledged')
             Check ($clientReader.ReadLine() -ceq 'acknowledged') 'native pipe replies over the same lease'
+            $clientWriter.WriteLine('keepalive')
+            Check ([RCloneManagerVss.PipeFactory]::ReadLine($serverReader, 100, 3000) -ceq 'keepalive') 'heartbeat frame is read'
+            try {
+                [RCloneManagerVss.PipeFactory]::ReadLine($serverReader, 100, 100)
+                throw 'Expected a deadline for an idle pipe'
+            }
+            catch {
+                Check ($_.Exception.GetBaseException() -is [TimeoutException]) 'idle read observes its deadline'
+            }
+            # Closing the asynchronous pipe releases the pending read.
+            $server.Dispose()
+            $serverReader = $null
+            $serverWriter = $null
         }
         finally {
             foreach ($resource in @($serverWriter,$serverReader,$clientWriter,$clientReader,$client,$server)) {
@@ -125,11 +138,11 @@ try {
     # ReadLine requires StreamReader; use an in-memory byte stream for bounded protocol tests.
     $memory=New-Object IO.MemoryStream(,[Text.Encoding]::UTF8.GetBytes("hello`n"))
     $streamReader=New-Object IO.StreamReader($memory)
-    Check ([RCloneManagerVss.PipeFactory]::ReadLine($streamReader,10) -ceq 'hello') 'bounded protocol line'
+    Check ([RCloneManagerVss.PipeFactory]::ReadLine($streamReader,10,1000) -ceq 'hello') 'bounded protocol line'
     $streamReader.Dispose(); $reader.Dispose()
-    $memory=New-Object IO.MemoryStream(,[Text.Encoding]::UTF8.GetBytes('oversized'))
+    $memory=New-Object IO.MemoryStream(,[Text.Encoding]::UTF8.GetBytes("oversized`n"))
     $streamReader=New-Object IO.StreamReader($memory)
-    Reject {[RCloneManagerVss.PipeFactory]::ReadLine($streamReader,3)} 'oversized protocol rejected'
+    Reject {[RCloneManagerVss.PipeFactory]::ReadLine($streamReader,3,1000)} 'oversized protocol rejected'
     $streamReader.Dispose()
     foreach ($file in Get-ChildItem -LiteralPath $PSScriptRoot -File | Where-Object {$_.Extension -in @('.ps1','.psm1')}) {
         $tokens=$null; $errors=$null
@@ -138,4 +151,4 @@ try {
     }
 }
 finally {Remove-Item -LiteralPath $root -Recurse -Force}
-Write-Host ('PASS: '+$script:passed+' VSS helper checks. Native Windows privileges/pipe/VSS pending.')
+Write-Host ('PASS: '+$script:passed+' VSS helper policy checks.')

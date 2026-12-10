@@ -4228,6 +4228,7 @@
       "wrongPassword": "Nesprávne heslo. Skúste to znova.",
       "passwordRequired": "Táto záloha vyžaduje na dešifrovanie heslo.",
       "vssUnsupported": "VSS vyžaduje, aby RClone Manager bežal vo Windows a používal lokálny rclone.",
+      "vssDestinationUnverified": "VSS nedokázalo overiť cieľ. Použi absolútnu lokálnu cestu alebo priamo nastavené podporované úložisko.",
       "vssSourceInvalid": "VSS vyžaduje lokálne cesty na jednom pevnom NTFS zväzku, bez odkazov na nadradený priečinok alebo alternatívne dátové prúdy.",
       "vssHelperFailed": "VSS pomocníka sa nepodarilo overiť alebo kontaktovať. Povoľ ho znova v nastavení profilu.",
       "vssRecoveryRequired": "VSS pomocník nevedel overiť, ktorej úlohe patrí snímka po prerušení. Snímka ostala zachovaná. Požiadaj správcu Windows o kontrolu záznamov obnovy VSS.",

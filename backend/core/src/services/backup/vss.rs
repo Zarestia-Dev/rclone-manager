@@ -117,6 +117,73 @@ fn validate_sources(sources: &[String], local: bool, windows: bool) -> Result<Ve
         .collect()
 }
 
+#[cfg(windows)]
+pub(crate) fn unverified_destination() -> String {
+    crate::localized_error!("backendErrors.backup.vssDestinationUnverified")
+}
+
+/// Resolve junctions and short names, including the existing parent of a new target.
+#[cfg(windows)]
+pub(crate) fn canonical_windows_path(input: &str) -> Result<String, String> {
+    use std::path::Path;
+    let input = validate_sources(&[input.into()], true, true)
+        .map_err(|_| unverified_destination())?
+        .remove(0);
+    let mut path = Path::new(&input);
+    let mut missing = Vec::new();
+    let mut resolved = loop {
+        match std::fs::canonicalize(path) {
+            Ok(resolved) => break resolved,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                // A dangling junction cannot be treated as a new directory.
+                if std::fs::symlink_metadata(path).is_ok() {
+                    return Err(unverified_destination());
+                }
+                let name = path.file_name().ok_or_else(unverified_destination)?;
+                if name.to_str().is_none_or(|name| name.ends_with(['.', ' '])) {
+                    return Err(unverified_destination());
+                }
+                missing.push(name);
+                path = path.parent().ok_or_else(unverified_destination)?;
+            }
+            Err(_) => return Err(unverified_destination()),
+        }
+    };
+    for name in missing.into_iter().rev() {
+        resolved.push(name);
+    }
+    let path = resolved
+        .to_str()
+        .and_then(|path| path.strip_prefix(r"\\?\"))
+        .filter(|path| path.as_bytes().get(1..3) == Some(b":\\"))
+        .ok_or_else(unverified_destination)?;
+    Ok(path.to_string())
+}
+
+#[cfg(windows)]
+pub(crate) fn canonical_paths_overlap(a: &str, b: &str) -> bool {
+    use windows_sys::Win32::Globalization::{CSTR_EQUAL, CompareStringOrdinal};
+
+    fn contains(parent: &[u16], path: &[u16]) -> bool {
+        let Some(prefix) = path.get(..parent.len()) else {
+            return false;
+        };
+        let Ok(len) = i32::try_from(parent.len()) else {
+            return false;
+        };
+        let separator = u16::from(b'\\');
+        let at_boundary = parent.last() == Some(&separator)
+            || path.get(parent.len()).is_none_or(|ch| *ch == separator);
+        at_boundary
+            && unsafe { CompareStringOrdinal(parent.as_ptr(), len, prefix.as_ptr(), len, 1) }
+                == CSTR_EQUAL
+    }
+
+    let a: Vec<_> = a.encode_utf16().collect();
+    let b: Vec<_> = b.encode_utf16().collect();
+    contains(&a, &b) || contains(&b, &a)
+}
+
 pub async fn prepare(
     sources: &[String],
     local: bool,
@@ -169,6 +236,27 @@ pub async fn run_helper_command_if_requested() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn canonical_destination_sees_the_live_source_through_a_junction() {
+        let fixture = tempfile::tempdir().unwrap();
+        let source = fixture.path().join("Source");
+        let alias = fixture.path().join("Alias");
+        std::fs::create_dir(&source).unwrap();
+        let junction = std::process::Command::new("cmd.exe")
+            .current_dir(fixture.path())
+            .args(["/d", "/c", "mklink", "/J", "Alias", "Source"])
+            .output()
+            .unwrap();
+        assert!(junction.status.success(), "{:?}", junction);
+        let physical = canonical_windows_path(source.to_str().unwrap()).unwrap();
+        let alias_child = canonical_windows_path(alias.join("new").to_str().unwrap()).unwrap();
+        assert!(canonical_paths_overlap(&physical, &alias_child));
+        let separate =
+            canonical_windows_path(fixture.path().join("Sources").to_str().unwrap()).unwrap();
+        assert!(!canonical_paths_overlap(&physical, &separate));
+    }
 
     #[test]
     fn availability_requires_both_windows_and_local_rclone() {

@@ -4257,6 +4257,7 @@
       "wrongPassword": "Неверный пароль. Повторите попытку.",
       "passwordRequired": "Для расшифровки этой резервной копии требуется пароль.",
       "vssUnsupported": "Для VSS необходимо, чтобы RClone Manager работал в Windows с локальным движком rclone.",
+      "vssDestinationUnverified": "VSS не удалось проверить назначение. Укажите абсолютный локальный путь или напрямую настроенное поддерживаемое хранилище.",
       "vssSourceInvalid": "VSS requires local paths on one fixed NTFS volume, without parent traversal or alternate data streams.",
       "vssHelperFailed": "The VSS helper could not be verified or contacted. Enable it again in the profile settings.",
       "vssRecoveryRequired": "Помощник VSS не смог установить принадлежность прерванного снимка. Снимок сохранён. Попросите администратора Windows проверить записи восстановления VSS.",

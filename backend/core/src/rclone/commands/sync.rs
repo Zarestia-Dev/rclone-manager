@@ -513,17 +513,8 @@ pub async fn submit_transfer_batch(
             "backendErrors.backup.vssUnsupported"
         ));
     }
-    for (source, _) in &target_pairs {
-        for (_, dest) in &target_pairs {
-            if overlaps(source, dest, windows) {
-                return Err(crate::localized_error!(
-                    "backendErrors.operations.sourceOverlapsDestination",
-                    "source" => source,
-                    "destination" => dest
-                ));
-            }
-        }
-    }
+    #[cfg(windows)]
+    verify_vss_destinations(&app, &backend, &mut target_pairs, common).await?;
     let sources: Vec<String> = target_pairs
         .iter()
         .map(|(source, _)| source.clone())
@@ -548,6 +539,117 @@ pub async fn submit_transfer_batch(
         snapshot.finish().await?;
     }
     result
+}
+
+#[cfg(windows)]
+async fn verify_vss_destinations(
+    app: &AppHandle,
+    backend: &Backend,
+    pairs: &mut [(String, String)],
+    common: &super::common::CommonConfigParams,
+) -> Result<(), String> {
+    use crate::services::backup::vss::{
+        canonical_paths_overlap, canonical_windows_path, unverified_destination,
+    };
+
+    let mut remotes = None;
+    for (_, destination) in pairs.iter() {
+        let (prefix, _) = parse_fs(destination, true).ok_or_else(unverified_destination)?;
+        if let Some(name) = prefix.strip_suffix(':') {
+            if name.is_empty()
+                || name.contains(',')
+                || common
+                    .runtime_remote_options
+                    .as_ref()
+                    .is_some_and(|options| {
+                        options
+                            .get(name)
+                            .and_then(Value::as_object)
+                            .is_some_and(|options| {
+                                options.keys().any(|key| key.eq_ignore_ascii_case("type"))
+                            })
+                    })
+            {
+                return Err(unverified_destination());
+            }
+            if remotes.is_none() {
+                remotes = Some(
+                    crate::rclone::queries::get_all_remote_configs_for_backend(
+                        app.clone(),
+                        backend,
+                    )
+                    .await
+                    .map_err(|_| unverified_destination())?,
+                );
+            }
+            let remote_type = remotes
+                .as_ref()
+                .and_then(|configs| configs.get(name))
+                .and_then(|config| config.get("type"))
+                .and_then(Value::as_str);
+            if !verified_vss_remote_type(remote_type) {
+                return Err(unverified_destination());
+            }
+        }
+    }
+
+    let paths = pairs.to_vec();
+    let destinations = crate::utils::spawn_blocking(move || {
+        let sources = paths
+            .iter()
+            .map(|(source, _)| canonical_windows_path(source))
+            .collect::<Result<Vec<_>, _>>()?;
+        paths
+            .iter()
+            .map(|(_, dest)| {
+                let (prefix, _) = parse_fs(dest, true).ok_or_else(unverified_destination)?;
+                if prefix.ends_with(':') {
+                    return Ok(dest.clone());
+                }
+                let resolved = canonical_windows_path(dest)?;
+                if let Some(source) = sources
+                    .iter()
+                    .find(|source| canonical_paths_overlap(source, &resolved))
+                {
+                    return Err(crate::localized_error!(
+                        "backendErrors.operations.sourceOverlapsDestination",
+                        "source" => source,
+                        "destination" => dest
+                    ));
+                }
+                Ok(format!(":local,copy_links=false,links=false:{resolved}"))
+            })
+            .collect::<Result<Vec<_>, String>>()
+    })
+    .await
+    .map_err(|_| unverified_destination())??;
+    // Keep using the validated local path rather than traversing a junction a second time.
+    for ((_, destination), checked) in pairs.iter_mut().zip(destinations) {
+        *destination = checked;
+    }
+    Ok(())
+}
+
+#[cfg(any(windows, test))]
+fn verified_vss_remote_type(remote_type: Option<&str>) -> bool {
+    // Composites and unknown backends can resolve to the live local source.
+    matches!(
+        remote_type,
+        Some(
+            "sftp"
+                | "ftp"
+                | "s3"
+                | "drive"
+                | "onedrive"
+                | "dropbox"
+                | "webdav"
+                | "azureblob"
+                | "b2"
+                | "gcs"
+                | "smb"
+                | "swift"
+        )
+    )
 }
 
 async fn submit_transfer_batch_inner(
@@ -1578,6 +1680,15 @@ mod tests {
             build_archive_final_dest("/home/user/data", "gdrive:", "zip"),
             "gdrive:data.zip"
         );
+    }
+
+    #[test]
+    fn vss_rejects_remotes_that_can_redirect_to_local_storage() {
+        for kind in ["alias", "local", "crypt", "union", "combine", "unknown"] {
+            assert!(!verified_vss_remote_type(Some(kind)));
+        }
+        assert!(!verified_vss_remote_type(None));
+        assert!(verified_vss_remote_type(Some("sftp")));
     }
 
     #[test]

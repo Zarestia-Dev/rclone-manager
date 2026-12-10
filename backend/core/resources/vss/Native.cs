@@ -88,7 +88,11 @@ namespace RCloneManagerVss {
             if (!System.Text.RegularExpressions.Regex.IsMatch(sid, @"^S-1-5-21-(\d+-){2}\d+-\d+$")) throw new System.IO.InvalidDataException("INVALID_SID");
             System.IntPtr descriptor;
             uint size;
-            if (!ConvertDescriptor("D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;" + sid + ")", 1, out descriptor, out size)) {
+            string owner;
+            using (var identity = System.Security.Principal.WindowsIdentity.GetCurrent()) {
+                owner = identity.IsSystem ? "O:SY" : "";
+            }
+            if (!ConvertDescriptor(owner + "D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;" + sid + ")", 1, out descriptor, out size)) {
                 throw new System.ComponentModel.Win32Exception(System.Runtime.InteropServices.Marshal.GetLastWin32Error());
             }
             try {
@@ -107,11 +111,20 @@ namespace RCloneManagerVss {
             }
             finally { LocalFree(descriptor); }
         }
-        public static string ReadLine(System.IO.StreamReader reader, int limit) {
+        public static string ReadLine(System.IO.StreamReader reader, int limit, int timeoutMs) {
+            var elapsed = System.Diagnostics.Stopwatch.StartNew();
+            var buffer = new char[1];
             var text = new System.Text.StringBuilder();
             while (text.Length <= limit) {
-                int value = reader.Read();
-                if (value < 0) return text.Length == 0 ? null : text.ToString();
+                int remaining = timeoutMs - (int)elapsed.ElapsedMilliseconds;
+                if (remaining <= 0) throw new System.TimeoutException("PIPE_READ_TIMEOUT");
+                var read = reader.ReadAsync(buffer, 0, 1);
+                if (!read.Wait(remaining)) throw new System.TimeoutException("PIPE_READ_TIMEOUT");
+                if (read.Result == 0) {
+                    if (text.Length != 0) throw new System.IO.EndOfStreamException("PARTIAL_PIPE_MESSAGE");
+                    return null;
+                }
+                int value = buffer[0];
                 if (value == 10) return text.ToString().TrimEnd('\r');
                 text.Append((char)value);
             }
