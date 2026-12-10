@@ -4156,7 +4156,7 @@
       "wrongPassword": "Incorrect password. Please try again.",
       "passwordRequired": "This backup requires a password to decrypt.",
       "vssUnsupported": "VSS requires RClone Manager to run on Windows with a local rclone engine.",
-      "vssDestinationUnverified": "VSS could not verify the destination. Use an absolute local path or a directly configured supported storage backend.",
+      "vssDestinationUnverified": "VSS could not verify the write destination. Use an absolute path on a fixed local drive, without a separate backup directory or suffix.",
       "vssSourceInvalid": "VSS requires local paths on one fixed NTFS volume, without parent traversal or alternate data streams.",
       "vssHelperFailed": "The VSS helper could not be verified or contacted. Enable it again in the profile settings.",
       "vssRecoveryRequired": "The VSS helper could not establish ownership of an interrupted snapshot. The snapshot was left in place. Ask a Windows administrator to review the VSS recovery records.",
@@ -4166,7 +4166,10 @@
       "vssSetupCancelled": "Windows administrator confirmation was cancelled. VSS was not enabled.",
       "vssHelperRequired": "Set up the VSS helper for the Windows account running RClone Manager before starting a snapshot backup.",
       "vssOperationUnsupported": "VSS is available for sync and copy profiles; it cannot be used to move or delete the live source.",
-      "vssSetupFailed": "VSS helper setup did not finish (code {{code}}). Keep the existing task and report this code for diagnosis."
+      "vssSetupFailed": "VSS helper setup did not finish (code {{code}}). Keep the existing task and report this code for diagnosis.",
+      "vssProtectedSetupRequired": "Run VSS setup from a trusted copy under Program Files with administrator-controlled permissions.",
+      "vssLeaseExpired": "The VSS helper stopped receiving keepalives and removed the snapshot. Start the profile again to create a fresh snapshot.",
+      "vssLeaseLost": "The connection to the VSS helper ended and the snapshot was removed. Start the profile again to create a fresh snapshot."
     },
     "backend": {
       "nameEmpty": "Backend name cannot be empty",

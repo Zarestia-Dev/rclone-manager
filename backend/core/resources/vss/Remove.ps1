@@ -13,7 +13,7 @@ try {
     Assert-VssSid $Sid
 
     $exitCode = 21
-    $top = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'RCloneManagerVss'
+    $top = Join-Path (Get-VssProgramData) 'RCloneManagerVss'
     $root = Join-Path $top $Sid
     $taskName = 'RClone Manager VSS ' + $Sid
     $task = Get-ScheduledTask -TaskPath '\' | Where-Object TaskName -EQ $taskName
@@ -49,9 +49,10 @@ try {
         try {
             $exitCode = 23
             $native = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$request.native))
+            Initialize-VssPrivateTemp $root $Sid
             Add-Type -TypeDefinition $native
-            Repair-VssOwnedSessions $root $Sid
-            $scripts = @('Broker.ps1', 'VssPolicy.psm1', 'Native.cs') | ForEach-Object { Join-Path $root $_ } |
+            $reviewCount = Repair-VssOwnedSessions $root $Sid -Removing
+            $scripts = @('Broker.ps1', 'VssPolicy.psm1', 'Native.cs', 'manifest.json') | ForEach-Object { Join-Path $root $_ } |
                 Where-Object { Test-Path -LiteralPath $_ }
             foreach ($path in $scripts) { Assert-VssProtectedFile $path }
 
@@ -61,12 +62,15 @@ try {
                 $disabled = $false
             }
             foreach ($path in $scripts) { Remove-Item -LiteralPath $path -Force }
+            [Console]::WriteLine((@{ reviewCount = $reviewCount; reviewPath = (Join-Path $root 'review') } | ConvertTo-Json -Compress))
         }
         finally {
             if ($disabled) { $null = Enable-ScheduledTask -TaskPath '\' -TaskName $taskName }
         }
     }
     finally { $lock.Dispose() }
+    # Keep the protected lock inode to serialize reinstall and removal (including a waiting installer).
+    # Closing the handle releases it. Removing its pathname would split the lock across processes.
     exit 0
 }
 catch { exit $exitCode }

@@ -8,6 +8,7 @@ use crate::rclone::backend::{routing_transport::RoutingTransport, types::Backend
 use crate::rclone::endpoints::operations;
 use crate::utils::json_helpers::build_full_path;
 use crate::utils::types::jobs::JobType;
+use crate::utils::types::origin::Origin;
 use crate::utils::types::remotes::OperationType;
 use crate::utils::types::remotes::ProfileParams;
 use crate::utils::types::starter::Starter;
@@ -521,10 +522,18 @@ pub async fn submit_transfer_batch(
     {
         let checked_sources =
             crate::services::backup::vss::validate_sources(&sources, backend.is_local, windows)?;
-        verify_vss_destinations(&app, &backend, checked_sources, &mut target_pairs, common).await?;
+        verify_vss_destinations(checked_sources, &mut target_pairs).await?;
     }
-    let snapshot =
-        crate::services::backup::vss::prepare(&sources, backend.is_local, windows).await?;
+    let snapshot = crate::services::backup::vss::prepare(
+        &sources,
+        backend.is_local,
+        windows,
+        matches!(
+            metadata.origin,
+            Some(Origin::Startup | Origin::Automation | Origin::Workflow)
+        ),
+    )
+    .await?;
     for ((source, _), prepared) in target_pairs.iter_mut().zip(snapshot.sources()) {
         source.clone_from(prepared);
     }
@@ -547,71 +556,28 @@ pub async fn submit_transfer_batch(
 
 #[cfg(windows)]
 async fn verify_vss_destinations(
-    app: &AppHandle,
-    backend: &Backend,
     sources: Vec<String>,
     pairs: &mut [(String, String)],
-    common: &super::common::CommonConfigParams,
 ) -> Result<(), String> {
     use crate::services::backup::vss::{
         canonical_paths_overlap, canonical_windows_path, unverified_destination,
     };
 
-    let mut remotes = None;
-    for (_, destination) in pairs.iter() {
-        let (prefix, _) = parse_fs(destination, true).ok_or_else(unverified_destination)?;
-        if let Some(name) = prefix.strip_suffix(':') {
-            if name.is_empty()
-                || name.contains(',')
-                || common
-                    .runtime_remote_options
-                    .as_ref()
-                    .is_some_and(|options| {
-                        options
-                            .get(name)
-                            .and_then(Value::as_object)
-                            .is_some_and(|options| {
-                                options.keys().any(|key| key.eq_ignore_ascii_case("type"))
-                            })
-                    })
-            {
-                return Err(unverified_destination());
-            }
-            if remotes.is_none() {
-                remotes = Some(
-                    crate::rclone::queries::get_all_remote_configs_for_backend(
-                        app.clone(),
-                        backend,
-                    )
-                    .await
-                    .map_err(|_| unverified_destination())?,
-                );
-            }
-            let remote_type = remotes
-                .as_ref()
-                .and_then(|configs| configs.get(name))
-                .and_then(|config| config.get("type"))
-                .and_then(Value::as_str);
-            if !verified_vss_remote_type(remote_type) {
-                return Err(unverified_destination());
-            }
-        }
-    }
-
-    let paths = pairs.to_vec();
+    let destinations = pairs
+        .iter()
+        .map(|(_, dest)| dest.clone())
+        .collect::<Vec<_>>();
     let destinations = crate::utils::spawn_blocking(move || {
         let sources = sources
             .iter()
             .map(|source| canonical_windows_path(source))
             .collect::<Result<Vec<_>, _>>()?;
-        paths
-            .iter()
-            .map(|(_, dest)| {
-                let (prefix, _) = parse_fs(dest, true).ok_or_else(unverified_destination)?;
-                if prefix.ends_with(':') {
-                    return Ok(dest.clone());
-                }
-                let resolved = canonical_windows_path(dest)?;
+        destinations
+            .into_iter()
+            .map(|dest| {
+                // A network remote may resolve back to this volume. Only fixed local paths
+                // can be proved disjoint by this check.
+                let resolved = canonical_windows_path(&dest)?;
                 if let Some(source) = sources
                     .iter()
                     .find(|source| canonical_paths_overlap(source, &resolved))
@@ -628,33 +594,38 @@ async fn verify_vss_destinations(
     })
     .await
     .map_err(|_| unverified_destination())??;
-    // Keep using the validated local path rather than traversing a junction a second time.
     for ((_, destination), checked) in pairs.iter_mut().zip(destinations) {
         *destination = checked;
     }
     Ok(())
 }
 
-#[cfg(any(windows, test))]
-fn verified_vss_remote_type(remote_type: Option<&str>) -> bool {
-    // Composites and unknown backends can resolve to the live local source.
-    matches!(
-        remote_type,
-        Some(
-            "sftp"
-                | "ftp"
-                | "s3"
-                | "drive"
-                | "onedrive"
-                | "dropbox"
-                | "webdav"
-                | "azureblob"
-                | "b2"
-                | "gcs"
-                | "smb"
-                | "swift"
-        )
-    )
+fn constrain_vss_payload(payload: &mut Value) -> Result<(), String> {
+    let object = payload
+        .as_object_mut()
+        .ok_or_else(|| invalid_option("_config"))?;
+    let config = object
+        .entry("_config")
+        .or_insert_with(|| json!({}))
+        .as_object_mut()
+        .ok_or_else(|| invalid_option("_config"))?;
+    // A backup directory is an additional write destination. Reject it until it
+    // can go through the same admission checks as the main target.
+    for key in ["BackupDir", "Suffix"] {
+        if config
+            .get(key)
+            .is_some_and(|value| value.as_str() != Some(""))
+        {
+            return Err(crate::localized_error!(
+                "backendErrors.backup.vssDestinationUnverified"
+            ));
+        }
+        config.insert(key.to_owned(), json!(""));
+    }
+    // A lost snapshot is a read error and must never authorize continuing deletions.
+    config.insert("IgnoreErrors".to_owned(), json!(false));
+    config.insert("Inplace".to_owned(), json!(false));
+    Ok(())
 }
 
 async fn submit_transfer_batch_inner(
@@ -826,6 +797,9 @@ async fn submit_transfer_batch_inner(
             (endpoint.to_string(), payload)
         } else if one_by_one {
             let mut payload = params.to_rclone_body(windows)?;
+            if metadata.vss_session.is_some() {
+                constrain_vss_payload(&mut payload)?;
+            }
             let endpoint = payload
                 .as_object_mut()
                 .and_then(|body| body.remove("_path"))
@@ -833,7 +807,11 @@ async fn submit_transfer_batch_inner(
                 .ok_or_else(|| invalid_option("_path"))?;
             (endpoint, payload)
         } else {
-            inputs.push(params.to_rclone_body(windows)?);
+            let mut payload = params.to_rclone_body(windows)?;
+            if metadata.vss_session.is_some() {
+                constrain_vss_payload(&mut payload)?;
+            }
+            inputs.push(payload);
             continue;
         };
         let mut job_metadata = metadata.clone();
@@ -851,6 +829,12 @@ async fn submit_transfer_batch_inner(
     }
     if one_by_one {
         chain_jobs.reverse();
+    }
+
+    if let Some(snapshot) = metadata.vss_session.as_ref()
+        && snapshot.interrupted().await
+    {
+        return Err(crate::localized_error!("backendErrors.backup.vssLeaseLost"));
     }
 
     // Every input is validated and encoded above, before the first mutating request is sent.
@@ -1174,6 +1158,43 @@ mod batch_tests {
             );
         }
         assert!(runner.requests().await.is_empty());
+    }
+
+    #[test]
+    fn vss_preserves_the_io_error_guard_and_rejects_secondary_write_paths() {
+        let mut safe = json!({"_config": {"IgnoreErrors": true, "Inplace": true, "Transfers": 4}});
+        constrain_vss_payload(&mut safe).unwrap();
+        assert_eq!(safe["_config"]["IgnoreErrors"], false);
+        assert_eq!(safe["_config"]["Inplace"], false);
+        assert_eq!(safe["_config"]["BackupDir"], "");
+        assert_eq!(safe["_config"]["Transfers"], 4);
+
+        for options in [
+            json!({"BackupDir": "other:history"}),
+            json!({"Suffix": ".old"}),
+        ] {
+            let result = constrain_vss_payload(&mut json!({"_config": options}));
+            assert!(result.unwrap_err().contains("vssDestinationUnverified"));
+        }
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn vss_does_not_accept_unverified_destinations() {
+        for destination in [
+            "samehost:share",
+            "sftp:target",
+            r"\\host\share",
+            r"?:target",
+        ] {
+            let directory = tempfile::tempdir().unwrap();
+            let source = directory.path().to_str().unwrap().to_owned();
+            let error =
+                verify_vss_destinations(vec![source.clone()], &mut [(source, destination.into())])
+                    .await
+                    .unwrap_err();
+            assert!(error.contains("vssDestinationUnverified"), "{error}");
+        }
     }
 
     #[cfg(windows)]
@@ -1685,15 +1706,6 @@ mod tests {
             build_archive_final_dest("/home/user/data", "gdrive:", "zip"),
             "gdrive:data.zip"
         );
-    }
-
-    #[test]
-    fn vss_rejects_remotes_that_can_redirect_to_local_storage() {
-        for kind in ["alias", "local", "crypt", "union", "combine", "unknown"] {
-            assert!(!verified_vss_remote_type(Some(kind)));
-        }
-        assert!(!verified_vss_remote_type(None));
-        assert!(verified_vss_remote_type(Some("sftp")));
     }
 
     #[test]

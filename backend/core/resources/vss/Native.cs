@@ -111,15 +111,32 @@ namespace RCloneManagerVss {
             }
             finally { LocalFree(descriptor); }
         }
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        private static extern bool QueryUnbiasedInterruptTime(out ulong time);
+
+        private static ulong AwakeMilliseconds() {
+            ulong ticks;
+            if (!QueryUnbiasedInterruptTime(out ticks)) throw new System.ComponentModel.Win32Exception();
+            return ticks / 10000;
+        }
+
         public static string ReadLine(System.IO.StreamReader reader, int limit, int timeoutMs) {
+            return ReadLine(reader, limit, timeoutMs, false);
+        }
+
+        public static string ReadLine(System.IO.StreamReader reader, int limit, int timeoutMs, bool awakeOnly) {
             var elapsed = System.Diagnostics.Stopwatch.StartNew();
+            var started = awakeOnly ? AwakeMilliseconds() : 0UL;
             var buffer = new char[1];
             var text = new System.Text.StringBuilder();
             while (text.Length <= limit) {
-                int remaining = timeoutMs - (int)elapsed.ElapsedMilliseconds;
-                if (remaining <= 0) throw new System.TimeoutException("PIPE_READ_TIMEOUT");
                 var read = reader.ReadAsync(buffer, 0, 1);
-                if (!read.Wait(remaining)) throw new System.TimeoutException("PIPE_READ_TIMEOUT");
+                for (;;) {
+                    long spent = awakeOnly ? (long)(AwakeMilliseconds() - started) : elapsed.ElapsedMilliseconds;
+                    int remaining = (int)Math.Max(0, timeoutMs - spent);
+                    if (remaining == 0) throw new System.TimeoutException("PIPE_READ_TIMEOUT");
+                    if (read.Wait(awakeOnly ? Math.Min(remaining, 1000) : remaining)) break;
+                }
                 if (read.Result == 0) {
                     if (text.Length != 0) throw new System.IO.EndOfStreamException("PARTIAL_PIPE_MESSAGE");
                     return null;

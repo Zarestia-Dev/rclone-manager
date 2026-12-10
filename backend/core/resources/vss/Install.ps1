@@ -11,7 +11,7 @@ $policyText = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([strin
 $policyModule = New-Module -ScriptBlock ([scriptblock]::Create($policyText))
 Import-Module $policyModule
 Assert-VssSid $Sid
-$top = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'RCloneManagerVss'
+$top = Join-Path (Get-VssProgramData) 'RCloneManagerVss'
 $root = Join-Path $top $Sid
 $taskName = 'RClone Manager VSS ' + $Sid
 $task = Get-ScheduledTask -TaskPath '\' -TaskName $taskName -ErrorAction SilentlyContinue
@@ -49,6 +49,7 @@ if ($task) {
 }
 try {
     $stageCode = 13
+    $hashes = @{}
     foreach ($entry in @(@{ Name = 'VssPolicy.psm1'; Value = $request.policy }, @{ Name = 'Broker.ps1'; Value = $request.broker }, @{ Name = 'Native.cs'; Value = $request.native })) {
         $path = Join-Path $root $entry.Name
         $bytes = [Convert]::FromBase64String([string]$entry.Value)
@@ -74,7 +75,10 @@ try {
         try { $expected = ([BitConverter]::ToString($hash.ComputeHash($bytes))).Replace('-', '') }
         finally { $hash.Dispose() }
         if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ine $expected) { throw 'FILE_READBACK_FAILED' }
+        $hashes[$entry.Name] = $expected
     }
+    Write-VssJson (Join-Path $root 'manifest.json') @{ Protocol = 2; Files = $hashes }
+    Assert-VssProtectedFile (Join-Path $root 'manifest.json')
     $null = [IO.Directory]::CreateDirectory((Join-Path $root 'sessions'))
     $powershell = Join-Path $PSHOME 'powershell.exe'
     $arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "' + (Join-Path $root 'Broker.ps1') + '" -Sid ' + $Sid
@@ -90,7 +94,7 @@ try {
     $registered = $service.GetFolder('\').GetTask($taskName)
     # Normal user may read/run, never replace the SYSTEM action or its files.
     $stageCode = 15
-    $registered.SetSecurityDescriptor(('D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGX;;;' + $Sid + ')'), 0)
+    $registered.SetSecurityDescriptor(('O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGX;;;' + $Sid + ')'), 0)
     $stageCode = 16
     $readback = Get-ScheduledTask -TaskPath '\' -TaskName $taskName
     if (@($readback.Actions).Count -ne 1 -or $readback.Actions[0].Execute -ine $powershell -or

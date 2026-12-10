@@ -60,6 +60,17 @@ impl Session {
         &self.sources
     }
 
+    pub async fn interrupted(&self) -> bool {
+        #[cfg(windows)]
+        {
+            self.inner.interrupted().await
+        }
+        #[cfg(not(windows))]
+        {
+            false
+        }
+    }
+
     /// Confirm removal of this run’s snapshot before reporting success.
     pub async fn finish(&self) -> Result<(), String> {
         #[cfg(windows)]
@@ -161,6 +172,13 @@ pub(crate) fn canonical_windows_path(input: &str) -> Result<String, String> {
         .and_then(|path| path.strip_prefix(r"\\?\"))
         .filter(|path| path.as_bytes().get(1..3) == Some(b":\\"))
         .ok_or_else(unverified_destination)?;
+    use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
+    let root: Vec<_> = path[..3].encode_utf16().chain(Some(0)).collect();
+    // Reject mapped network drives, even if an existing parent canonicalizes.
+    const DRIVE_FIXED: u32 = 3;
+    if unsafe { GetDriveTypeW(root.as_ptr()) } != DRIVE_FIXED {
+        return Err(unverified_destination());
+    }
     Ok(path.to_string())
 }
 
@@ -192,16 +210,17 @@ pub async fn prepare(
     sources: &[String],
     local: bool,
     windows: bool,
+    wait: bool,
 ) -> Result<Arc<Session>, String> {
     let sources = validate_sources(sources, local, windows)?;
     #[cfg(windows)]
     {
-        let (inner, sources) = windows::prepare(&sources).await?;
+        let (inner, sources) = windows::prepare(&sources, wait).await?;
         Ok(Arc::new(Session { inner, sources }))
     }
     #[cfg(not(windows))]
     {
-        let _ = sources;
+        let _ = (sources, wait);
         Err(unsupported())
     }
 }
@@ -323,6 +342,17 @@ mod tests {
     #[cfg(not(windows))]
     #[tokio::test]
     async fn unsupported_host_never_falls_back_to_live_files() {
-        assert!(prepare(&["D:\\source".into()], true, true).await.is_err());
+        assert!(
+            prepare(&["D:\\source".into()], true, true, false)
+                .await
+                .is_err()
+        );
+    }
+}
+
+#[cfg(windows)]
+pub(crate) async fn maintain_on_startup() {
+    if let Err(error) = windows::maintain().await {
+        log::warn!("VSS startup maintenance failed: {error}");
     }
 }

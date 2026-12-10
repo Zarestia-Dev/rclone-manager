@@ -11,6 +11,9 @@ use tokio::task::JoinHandle;
 
 use super::{HelperStatus, invalid_source};
 
+static SLOT: std::sync::LazyLock<std::sync::Arc<Mutex<()>>> =
+    std::sync::LazyLock::new(Default::default);
+
 const POLICY: &[u8] = include_bytes!("../../../../resources/vss/VssPolicy.psm1");
 const BROKER: &[u8] = include_bytes!("../../../../resources/vss/Broker.ps1");
 const NATIVE: &[u8] = include_bytes!("../../../../resources/vss/Native.cs");
@@ -40,6 +43,7 @@ struct Receipt {
     device: String,
     ready: bool,
     removed: bool,
+    end_reason: Option<String>,
 }
 
 #[derive(Debug)]
@@ -54,6 +58,7 @@ pub(super) struct Lease {
     receipt: PathBuf,
     id: String,
     sid: String,
+    _slot: tokio::sync::OwnedMutexGuard<()>,
 }
 
 /// Verify the owner of the connected pipe handle before writing any private paths.
@@ -134,7 +139,18 @@ fn command() -> Result<tokio::process::Command, String> {
         "RemoteSigned",
     ]);
     // Never load user-controlled modules while running the elevated installer.
-    command.env("PSModulePath", home.join("Modules"));
+    let system = home
+        .parent()
+        .and_then(std::path::Path::parent)
+        .ok_or_else(failed)?;
+    let windows = system.parent().ok_or_else(failed)?;
+    command
+        .env_clear()
+        .env("PSModulePath", home.join("Modules"))
+        .env("SystemRoot", windows)
+        .env("windir", windows)
+        .env("PATH", system)
+        .current_dir(system);
     Ok(command)
 }
 
@@ -142,11 +158,16 @@ async fn ps(script: &str) -> Result<Vec<u8>, String> {
     let script = format!(
         "[Console]::OutputEncoding = New-Object Text.UTF8Encoding($false); $OutputEncoding = [Console]::OutputEncoding; {script}"
     );
-    let output = command()?
-        .args(["-Command", &script])
-        .output()
-        .await
-        .map_err(|_| failed())?;
+    let output = tokio::time::timeout(
+        Duration::from_secs(30),
+        command()?
+            .kill_on_drop(true)
+            .args(["-Command", &script])
+            .output(),
+    )
+    .await
+    .map_err(|_| failed())?
+    .map_err(|_| failed())?;
     if !output.status.success() {
         return Err(failed());
     }
@@ -154,7 +175,7 @@ async fn ps(script: &str) -> Result<Vec<u8>, String> {
 }
 
 async fn identity() -> Result<Identity, String> {
-    let bytes = ps("$ErrorActionPreference='Stop'; @{sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value; root=(Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'RCloneManagerVss')} | ConvertTo-Json -Compress").await?;
+    let bytes = ps("$ErrorActionPreference='Stop'; @{sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value; root=(Join-Path  (Get-ItemPropertyValue -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders' -Name 'Common AppData') 'RCloneManagerVss')} | ConvertTo-Json -Compress").await?;
     let mut identity: Identity = serde_json::from_slice(&bytes).map_err(|_| failed())?;
     if !valid_sid(&identity.sid) {
         return Err(failed());
@@ -176,33 +197,72 @@ $m=New-Module -ScriptBlock ([scriptblock]::Create(@'
 '@)); Import-Module $m;
 $p=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{encoded}'))|ConvertFrom-Json;
 if(-not (Test-Path -LiteralPath $p.root)){{@{{ready=$false;busy=$false}}|ConvertTo-Json -Compress;return}};
+Assert-VssProtectedRoot ([IO.Path]::GetDirectoryName($p.root)) $p.sid;
 Assert-VssProtectedRoot $p.root $p.sid;
 $service=New-Object -ComObject 'Schedule.Service'; $service.Connect();
 try{{$t=$service.GetFolder('\').GetTask('RClone Manager VSS '+$p.sid)}}catch{{@{{ready=$false;busy=$false}}|ConvertTo-Json -Compress;return}};
-foreach($name in @('VssPolicy.psm1','Broker.ps1','Native.cs')){{Assert-VssProtectedFile (Join-Path $p.root $name)}};
+$manifestPath=Join-Path $p.root 'manifest.json';
+if(-not (Test-Path -LiteralPath $manifestPath)){{@{{ready=$false;busy=($t.State -in @(2,4))}}|ConvertTo-Json -Compress;return}};
+Assert-VssProtectedFile $manifestPath;
+$manifest=Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8|ConvertFrom-Json;
+$filesValid=$manifest.Protocol -eq 2;
+foreach($name in @('VssPolicy.psm1','Broker.ps1','Native.cs')){{
+  $file=Join-Path $p.root $name; Assert-VssProtectedFile $file;
+  $filesValid=$filesValid -and (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ieq $manifest.Files.$name
+}};
+$security=[Security.AccessControl.RawSecurityDescriptor]::new($t.GetSecurityDescriptor(7));
+$trusted=@('S-1-5-18','S-1-5-32-544');
+$taskAcl=$security.Owner.Value -in $trusted -and $null -ne $security.DiscretionaryAcl;
+foreach($ace in $security.DiscretionaryAcl){{
+  if($ace.AceType -eq 'AccessAllowed' -and $ace.SecurityIdentifier.Value -notin $trusted){{
+    $taskAcl=$taskAcl -and $ace.SecurityIdentifier.Value -eq $p.sid -and
+      $ace.AccessMask -in @(2684354560,-1610612736,1179817);
+  }}
+}};
 $d=$t.Definition; $a=$null; if($d.Actions.Count -eq 1){{$a=$d.Actions.Item(1)}};
 $expected='-NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "'+(Join-Path $p.root 'Broker.ps1')+'" -Sid '+$p.sid;
-$valid=$d.Actions.Count -eq 1 -and $a.Type -eq 0 -and $a.Path -ieq (Join-Path $PSHOME 'powershell.exe') -and $a.Arguments -ceq $expected -and $a.WorkingDirectory -ieq $p.root -and $d.Triggers.Count -eq 0 -and $d.Principal.UserId -in @('SYSTEM','NT AUTHORITY\SYSTEM','S-1-5-18') -and $d.Principal.LogonType -eq 5 -and $d.Principal.RunLevel -eq 1 -and $d.Settings.MultipleInstances -eq 2 -and $d.Settings.Enabled -and ([Xml.XmlConvert]::ToTimeSpan($d.Settings.ExecutionTimeLimit).TotalSeconds -eq 0);
+$valid=$filesValid -and $taskAcl -and $d.Actions.Count -eq 1 -and $a.Type -eq 0 -and $a.Path -ieq (Join-Path $PSHOME 'powershell.exe') -and $a.Arguments -ceq $expected -and $a.WorkingDirectory -ieq $p.root -and $d.Triggers.Count -eq 0 -and $d.Principal.UserId -in @('SYSTEM','NT AUTHORITY\SYSTEM','S-1-5-18') -and $d.Principal.LogonType -eq 5 -and $d.Principal.RunLevel -eq 1 -and $d.Settings.MultipleInstances -eq 2 -and $d.Settings.Enabled -and ([Xml.XmlConvert]::ToTimeSpan($d.Settings.ExecutionTimeLimit).TotalSeconds -eq 0);
 @{{ready=[bool]$valid;busy=($t.State -in @(2,4))}}|ConvertTo-Json -Compress"#
     );
     let bytes = ps(&script).await?;
     let task: TaskStatus = serde_json::from_slice(&bytes).map_err(|_| failed())?;
-    let mut ready = task.ready;
-    for (name, expected) in [
-        ("VssPolicy.psm1", POLICY),
-        ("Broker.ps1", BROKER),
-        ("Native.cs", NATIVE),
-    ] {
-        ready &= std::fs::read(identity.root.join(name)).is_ok_and(|bytes| bytes == expected);
-    }
     Ok(HelperStatus {
-        ready,
+        ready: task.ready,
         busy: task.busy,
     })
 }
 
 pub(super) async fn status() -> Result<HelperStatus, String> {
     check(&identity().await?).await
+}
+
+async fn require_protected_executable() -> Result<(), String> {
+    let path = std::env::current_exe().map_err(|_| failed())?;
+    let encoded = base64::engine::general_purpose::STANDARD
+        .encode(path.to_str().ok_or_else(failed)?.as_bytes());
+    let script = format!(
+        r#"$ErrorActionPreference='Stop';
+$exe=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{encoded}'));
+$folders=@([Environment]::GetFolderPath('ProgramFiles'),[Environment]::GetFolderPath('ProgramFilesX86'));
+$base=$folders|Where-Object {{ $_ -and $exe.StartsWith(($_+'\'),[StringComparison]::OrdinalIgnoreCase) }}|Select-Object -First 1;
+if(-not $base){{throw 'INSTALL_IN_PROGRAM_FILES'}};
+$trusted=@('S-1-5-18','S-1-5-32-544','S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464');
+for($p=$exe;;$p=[IO.Path]::GetDirectoryName($p)){{
+  $item=Get-Item -LiteralPath $p -Force;
+  $acl=Get-Acl -LiteralPath $p;
+  if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -notin $trusted){{throw 'UNSAFE_EXECUTABLE'}};
+  foreach($ace in $acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])){{
+    if($ace.AccessControlType -eq 'Allow' -and ($ace.FileSystemRights -band 0xD0156) -and
+       $ace.IdentityReference.Value -notin $trusted){{throw 'UNSAFE_EXECUTABLE_ACCESS'}}
+  }};
+  if($p -ieq $base){{break}}
+}}
+'PROTECTED'"#
+    );
+    ps(&script)
+        .await
+        .map_err(|_| crate::localized_error!("backendErrors.backup.vssProtectedSetupRequired"))?;
+    Ok(())
 }
 
 #[cfg(feature = "desktop")]
@@ -218,6 +278,7 @@ pub(super) async fn enable() -> Result<HelperStatus, String> {
             ));
         }
     }
+    require_protected_executable().await?;
     let sid = identity.sid.clone();
     crate::utils::spawn_blocking(move || elevate_install(&sid))
         .await
@@ -286,6 +347,12 @@ pub(super) async fn run_helper_command_if_requested() {
         Some("--remove-vss-helper") => REMOVE,
         _ => return,
     };
+    if require_protected_executable().await.is_err() {
+        eprintln!(
+            "Run VSS setup or removal using an administrator-protected copy under Program Files."
+        );
+        std::process::exit(101);
+    }
     let sid = args
         .get(2)
         .and_then(|arg| arg.to_str())
@@ -323,6 +390,10 @@ async fn run_helper_script(template: &str, sid: &str) -> Result<i32, String> {
     input.shutdown().await.map_err(|_| failed())?;
     drop(input);
     let output = child.wait_with_output().await.map_err(|_| failed())?;
+    if !output.stdout.is_empty() {
+        use std::io::Write;
+        let _ = std::io::stdout().write_all(&output.stdout);
+    }
     Ok(output.status.code().unwrap_or(100))
 }
 
@@ -368,20 +439,30 @@ fn receipt(path: &std::path::Path, id: &str, sid: &str) -> Result<Receipt, Strin
     Ok(value)
 }
 
-pub(super) async fn prepare(sources: &[String]) -> Result<(Lease, Vec<String>), String> {
-    let identity = identity().await?;
-    let state = check(&identity).await?;
-    if !state.ready {
-        return Err(crate::localized_error!(
-            "backendErrors.backup.vssHelperRequired"
-        ));
+fn busy() -> String {
+    crate::localized_error!("backendErrors.backup.vssHelperBusy")
+}
+
+async fn wait_for_task(identity: &Identity, wait: bool) -> Result<bool, String> {
+    let stop = tokio::time::Instant::now() + Duration::from_secs(120);
+    loop {
+        let state = check(identity).await?;
+        if !state.busy {
+            return Ok(state.ready);
+        }
+        if !wait || tokio::time::Instant::now() >= stop {
+            return Err(busy());
+        }
+        tokio::time::sleep(Duration::from_secs(2)).await;
     }
-    if state.busy {
-        return Err(crate::localized_error!(
-            "backendErrors.backup.vssHelperBusy"
-        ));
-    }
-    let id = uuid::Uuid::new_v4().simple().to_string();
+}
+
+async fn request(
+    identity: &Identity,
+    id: &str,
+    operation: &str,
+    sources: &[String],
+) -> Result<BufReader<NamedPipeClient>, String> {
     #[derive(Serialize)]
     #[serde(rename_all = "PascalCase")]
     struct Request<'a> {
@@ -389,12 +470,14 @@ pub(super) async fn prepare(sources: &[String]) -> Result<(Lease, Vec<String>), 
         id: &'a str,
         sid: &'a str,
         sources: &'a [String],
+        operation: &'a str,
     }
     let mut request = serde_json::to_vec(&Request {
-        version: 1,
-        id: &id,
+        version: 2,
+        id,
         sid: &identity.sid,
         sources,
+        operation,
     })
     .map_err(|_| invalid_source())?;
     if request.len() > 16384 {
@@ -436,7 +519,7 @@ pub(super) async fn prepare(sources: &[String]) -> Result<(Lease, Vec<String>), 
                 "backendErrors.backup.vssRecoveryRequired"
             ));
         }
-        Some("CREATE_FAILED") => {
+        Some("CREATE_FAILED" | "SHADOW_STORAGE_FULL") => {
             return Err(crate::localized_error!(
                 "backendErrors.backup.vssCreateFailed"
             ));
@@ -444,6 +527,50 @@ pub(super) async fn prepare(sources: &[String]) -> Result<(Lease, Vec<String>), 
         _ if reply.get("ready").and_then(serde_json::Value::as_bool) == Some(true) => {}
         _ => return Err(failed()),
     }
+    if let Some(count) = reply.get("reviewCount").and_then(serde_json::Value::as_u64)
+        && count > 0
+    {
+        log::warn!(
+            "VSS has {count} journal(s) for administrator review in {:?}",
+            identity.root.join("review")
+        );
+    }
+    Ok(client)
+}
+
+pub(super) async fn maintain() -> Result<(), String> {
+    let _slot = tokio::time::timeout(Duration::from_secs(120), SLOT.clone().lock_owned())
+        .await
+        .map_err(|_| busy())?;
+    let identity = identity().await?;
+    if wait_for_task(&identity, true).await? {
+        request(&identity, "", "maintenance", &[]).await?;
+    }
+    Ok(())
+}
+
+pub(super) async fn prepare(
+    sources: &[String],
+    wait: bool,
+) -> Result<(Lease, Vec<String>), String> {
+    let slot = if wait {
+        tokio::time::timeout(Duration::from_secs(120), SLOT.clone().lock_owned())
+            .await
+            .map_err(|_| busy())?
+    } else {
+        SLOT.clone().try_lock_owned().map_err(|_| busy())?
+    };
+    let identity = identity().await?;
+    if !wait_for_task(&identity, wait).await? {
+        return Err(crate::localized_error!(
+            "backendErrors.backup.vssHelperRequired"
+        ));
+    }
+    for source in sources {
+        verify_source_path(std::path::Path::new(&source[..3]), &source[3..], false)?;
+    }
+    let id = uuid::Uuid::new_v4().simple().to_string();
+    let client = request(&identity, &id, "backup", sources).await?;
     let directory = identity.root.join("sessions").join(&id);
     let path = directory.join("receipt.json");
     // The nonce must also exist in the SYSTEM-owned directory: a forged pipe is insufficient.
@@ -455,14 +582,15 @@ pub(super) async fn prepare(sources: &[String]) -> Result<(Lease, Vec<String>), 
     let paths = sources
         .iter()
         .map(|source| {
+            verify_source_path(&snapshot, &source[3..], true)?;
             // A local connection string overrides daemon/env link options, so nothing can escape the snapshot.
             let path = snapshot.join(&source[3..]);
-            format!(
+            Ok(format!(
                 ":local,copy_links=false,links=false,no_check_updated=false:{}",
                 path.display()
-            )
+            ))
         })
-        .collect();
+        .collect::<Result<Vec<_>, String>>()?;
     let (finish, signal) = oneshot::channel();
     let task = crate::utils::spawn(maintain_connection(client, signal));
     Ok((
@@ -471,9 +599,36 @@ pub(super) async fn prepare(sources: &[String]) -> Result<(Lease, Vec<String>), 
             receipt: path,
             id,
             sid: identity.sid,
+            _slot: slot,
         },
         paths,
     ))
+}
+
+fn verify_source_path(
+    base: &std::path::Path,
+    relative: &str,
+    check_readable: bool,
+) -> Result<(), String> {
+    use std::os::windows::fs::MetadataExt;
+    let mut path = base.to_path_buf();
+    for component in std::path::Path::new(relative).components() {
+        let std::path::Component::Normal(name) = component else {
+            return Err(invalid_source());
+        };
+        path.push(name);
+        let info = std::fs::symlink_metadata(&path).map_err(|_| invalid_source())?;
+        if info.file_attributes() & 0x400 != 0 {
+            return Err(invalid_source());
+        }
+    }
+    let info = std::fs::metadata(&path).map_err(|_| invalid_source())?;
+    if info.is_dir() {
+        std::fs::read_dir(path).map_err(|_| invalid_source())?;
+    } else if check_readable {
+        std::fs::File::open(path).map_err(|_| invalid_source())?;
+    }
+    Ok(())
 }
 
 async fn write_message(client: &mut NamedPipeClient, payload: &[u8]) -> Result<(), String> {
@@ -498,7 +653,14 @@ async fn maintain_connection(
                 }
                 break;
             }
-            _ = heartbeat.tick() => write_message(client.get_mut(), b"keepalive\n").await?,
+            _ = heartbeat.tick() => {
+                write_message(client.get_mut(), b"keepalive\n").await?;
+                let reply = tokio::time::timeout(Duration::from_secs(15), line(&mut client))
+                    .await.map_err(|_| cleanup_failed())??;
+                if reply["alive"] != true {
+                    return Err(cleanup_failed());
+                }
+            }
         }
     }
 
@@ -514,17 +676,38 @@ async fn maintain_connection(
 }
 
 impl Lease {
+    pub(super) async fn interrupted(&self) -> bool {
+        self.connection
+            .lock()
+            .await
+            .as_ref()
+            .is_some_and(|connection| connection.task.is_finished())
+    }
+
     pub(super) async fn finish(&self) -> Result<(), String> {
         let mut connection = self.connection.lock().await;
         if let Some(Connection { finish, task }) = connection.take() {
             let _ = finish.send(());
-            task.await.map_err(|_| cleanup_failed())??;
+            let _ = task.await;
         }
-        let proof = receipt(&self.receipt, &self.id, &self.sid).map_err(|_| cleanup_failed())?;
-        if !proof.removed {
-            return Err(cleanup_failed());
+        let until = tokio::time::Instant::now() + Duration::from_secs(20);
+        loop {
+            let proof =
+                receipt(&self.receipt, &self.id, &self.sid).map_err(|_| cleanup_failed())?;
+            if proof.removed {
+                return match proof.end_reason.as_deref() {
+                    Some("finished") => Ok(()),
+                    Some("expired") => Err(crate::localized_error!(
+                        "backendErrors.backup.vssLeaseExpired"
+                    )),
+                    _ => Err(crate::localized_error!("backendErrors.backup.vssLeaseLost")),
+                };
+            }
+            if tokio::time::Instant::now() >= until {
+                return Err(cleanup_failed());
+            }
+            tokio::time::sleep(Duration::from_millis(250)).await;
         }
-        Ok(())
     }
 }
 
@@ -567,6 +750,40 @@ mod tests {
         assert!(receipt(&path, job, sid).is_ok());
         assert!(receipt(&path, "3a0c81842a86435185dbea6e5acc85f5", sid).is_err());
         assert!(receipt(&path, job, "S-1-5-21-123-456-789-1002").is_err());
+    }
+
+    #[tokio::test]
+    async fn broken_pipe_uses_the_protected_expiry_receipt() {
+        let directory = tempfile::tempdir().unwrap();
+        let lease = Lease {
+            connection: Mutex::new(Some(Connection {
+                finish: oneshot::channel().0,
+                task: tokio::spawn(async { Err(cleanup_failed()) }),
+            })),
+            receipt: directory.path().join("receipt.json"),
+            id: "e9ad5368d54f41aea9fbc97b7674c4a0".into(),
+            sid: "S-1-5-21-123-456-789-1001".into(),
+            _slot: std::sync::Arc::new(Mutex::new(())).lock_owned().await,
+        };
+        let record = serde_json::json!({
+            "Version": 1,
+            "Id": lease.id,
+            "Sid": lease.sid,
+            "ShadowId": "4c95dd5f-42ab-4e00-b2a8-19b8ca802684",
+            "Volume": r"\\?\Volume{022acb7b-8173-4f4e-bdd2-5d04edfa704c}\",
+            "Device": r"\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy42",
+            "Ready": false,
+            "Removed": true,
+            "EndReason": "expired",
+        });
+        std::fs::write(&lease.receipt, serde_json::to_vec(&record).unwrap()).unwrap();
+        assert!(
+            lease
+                .finish()
+                .await
+                .unwrap_err()
+                .contains("vssLeaseExpired")
+        );
     }
 
     #[test]

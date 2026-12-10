@@ -11,7 +11,7 @@ Check ($module.ExportedFunctions.ContainsKey('Assert-VssProtectedFile')) 'instal
 $sid = 'S-1-5-21-123-456-789-1001'
 Assert-VssSid $sid
 foreach ($bad in @('', 'S-1-5-18', 'S-1-5-32-544', 'user', 'S-1-5-21-1-2-3-4;command')) { Reject { Assert-VssSid $bad } 'invalid user identity' }
-$request = [pscustomobject]@{ Version=1; Id=('a'*32); Sid=$sid; Sources=@('D:\Source', 'D:\Other folder') }
+$request = [pscustomobject]@{ Version=2; Id=('a'*32); Sid=$sid; Sources=@('D:\Source', 'D:\Other folder') }
 Check ((@(Assert-VssRequest $request $sid)).Count -eq 2) 'valid local request'
 foreach ($bad in @('D:relative','D:\\source', '\\server\share', 'D:\a\..\b', 'D:\a\..', 'D:\a:stream', "D:\a`nb", 'remote:path')) {
     $request.Sources=@($bad); Reject { Assert-VssRequest $request $sid } 'invalid source'
@@ -19,6 +19,8 @@ foreach ($bad in @('D:relative','D:\\source', '\\server\share', 'D:\a\..\b', 'D:
 $request.Sources=@(); Reject { Assert-VssRequest $request $sid } 'empty sources'
 $request.Sources=@('D:\Source'); $request.Id='../escape'; Reject { Assert-VssRequest $request $sid } 'invalid run ID'
 & $module {
+    function script:Assert-VssProtectedFile { param($Path) }
+    function script:Get-VssVolumeInventory { param($Volume) return '{44444444-4444-4444-8444-444444444444}' }
     function script:Get-VssComputerBinding { return 'test-machine' }
     $script:shadow=$null; $script:deletions=0
     function script:Get-VssShadow { param($Id) return $script:shadow }
@@ -82,23 +84,47 @@ try {
     Check ((& $module { $script:deletions }) -eq 1) 'recovery does not delete a snapshot on a different volume'
 
     $receipt.ShadowId = $null
+    $receipt.Device = ''
+    $receipt.Ready = $false
+    $receipt | Add-Member -NotePropertyName BeforeShadowIds -NotePropertyValue @()
     Write-VssJson $receiptPath $receipt
-    Reject { Repair-VssOwnedSessions $root $sid } 'recovery preserves an ambiguous receipt'
+    Check ((Repair-VssOwnedSessions $root $sid) -eq 1) 'move valid ambiguous receipt out of the active queue'
+    $reviewRun=Join-Path (Join-Path $root 'review') $receipt.Id
+    Check (-not (Test-Path -LiteralPath $run)) 'ambiguous receipt no longer blocks new runs'
+    $review=Get-Content -LiteralPath (Join-Path $reviewRun 'review.json') -Raw | ConvertFrom-Json
+    Check ($review.InventoryCompared -and $review.Candidates.Count -eq 1) 'inventory is advisory'
     Check ((& $module { $script:deletions }) -eq 1) 'no extra deletion on ambiguous ownership'
 
+    $null=[IO.Directory]::CreateDirectory($run)
     $receipt.Removed = 'false'
     Write-VssJson $receiptPath $receipt
     Reject { Repair-VssOwnedSessions $root $sid } 'recovery rejects a non-Boolean removed marker'
+    Remove-Item -LiteralPath $run -Recurse -Force
+
+    $receipt = New-Receipt
+    $null=[IO.Directory]::CreateDirectory($run)
+    & $module { $script:shadow=$null }
+    Remove-VssOwnedSnapshot $root $receipt $sid -EndReason 'expired'
+    $ended=Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json
+    Check ($ended.Removed -and $ended.EndReason -ceq 'expired') 'receipt proves lease ended and cleanup succeeded'
+    (Get-Item -LiteralPath $receiptPath).LastWriteTimeUtc = [DateTime]::UtcNow.AddDays(-31)
+    Check ((Repair-VssOwnedSessions $root $sid) -eq 1) 'confirmed journals are retained for 30 days'
+    Check (-not (Test-Path -LiteralPath $run)) 'old confirmed journal was pruned'
+    Check ((Repair-VssOwnedSessions $root $sid -Removing) -eq 1) 'uninstall retains ambiguous records'
+    Check (Test-Path -LiteralPath $reviewRun) 'administrator still has the review record'
 
     Add-Type -Path (Join-Path $PSScriptRoot 'Native.cs')
     Check $true 'native helper compilation'
     if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
         $name = 'rcm-vss-unit-' + [guid]::NewGuid().ToString('N')
         $userSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        # A guest-agent run uses SYSTEM. It can connect to this test pipe, but the
+        # helper factory still requires an individual account for its ordinary client.
+        $allowedSid = if ($userSid -eq 'S-1-5-18') { $sid } else { $userSid }
         $server = $null; $client = $null; $clientWriter = $null; $clientReader = $null; $serverReader = $null; $serverWriter = $null
         try {
-            $server = [RCloneManagerVss.PipeFactory]::Create($name, $userSid)
-            Reject { [RCloneManagerVss.PipeFactory]::Create($name, $userSid) } 'native pipe cannot replace an existing instance'
+            $server = [RCloneManagerVss.PipeFactory]::Create($name, $allowedSid)
+            Reject { [RCloneManagerVss.PipeFactory]::Create($name, $allowedSid) } 'native pipe cannot replace an existing instance'
             $waiting = $server.BeginWaitForConnection($null, $null)
             $client = New-Object IO.Pipes.NamedPipeClientStream('.', $name, [IO.Pipes.PipeDirection]::InOut, [IO.Pipes.PipeOptions]::Asynchronous, [Security.Principal.TokenImpersonationLevel]::Identification)
             $client.Connect(3000)

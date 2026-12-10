@@ -743,6 +743,32 @@ async fn monitor_job(
                     }
                 }
                 let finished = status["finished"] == true;
+                if !finished
+                    && status["executeId"].is_string()
+                    && let Some(snapshot) = metadata.vss_session.as_ref()
+                    && snapshot.interrupted().await
+                {
+                    if let Err(error) = transport
+                        .rpc_with_timeout(
+                            job::STOP,
+                            Some(&json!({"jobid": jobid})),
+                            Duration::from_secs(3),
+                        )
+                        .await
+                    {
+                        warn!("Could not stop VSS job {jobid} after losing its lease: {error}");
+                    }
+                    let message = crate::localized_error!("backendErrors.backup.vssLeaseLost");
+                    return handle_job_completion(
+                        &context,
+                        jobid,
+                        &metadata,
+                        json!({"finished": true, "success": false, "error": message}),
+                        &app,
+                        None,
+                    )
+                    .await;
+                }
                 let mut last_stats = None;
                 if let Some(stats) = stats {
                     if finished {

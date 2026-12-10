@@ -22,6 +22,13 @@ function Get-VssComputerBinding {
     finally { $hash.Dispose() }
 }
 
+function Get-VssProgramData {
+    # Use the machine's configured path without importing the caller's environment.
+    $path = Get-ItemPropertyValue -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders' -Name 'Common AppData'
+    Assert-VssPlainPath $path
+    return $path
+}
+
 function Assert-VssSid {
     param([string]$Sid)
     if ($Sid -notmatch '^S-1-5-21-(\d+-){2}\d+-\d+$') { throw 'INVALID_SID' }
@@ -67,7 +74,7 @@ function Assert-VssProtectedFile {
 function Assert-VssRequest {
     param($Request, [string]$Sid)
     Assert-VssSid $Sid
-    if ($Request.Version -ne 1 -or $Request.Id -notmatch '^[0-9a-f]{32}$' -or $Request.Sid -cne $Sid) { throw 'INVALID_REQUEST' }
+    if ($Request.Version -ne 2 -or $Request.Id -notmatch '^[0-9a-f]{32}$' -or $Request.Sid -cne $Sid) { throw 'INVALID_REQUEST' }
     $sources = @($Request.Sources)
     if ($sources.Count -lt 1 -or $sources.Count -gt 128) { throw 'INVALID_SOURCE' }
     foreach ($value in $sources) {
@@ -104,7 +111,7 @@ function Get-VssShadow {
 }
 
 function Remove-VssOwnedSnapshot {
-    param([string]$Root, $Receipt, [string]$Sid, [switch]$Recovering)
+    param([string]$Root, $Receipt, [string]$Sid, [switch]$Recovering, [string]$EndReason = 'recovered')
     # Validate the receipt before interpolating its exact ID in a CIM filter.
     Assert-VssOwnership $null $Receipt $Sid
     $shadow = Get-VssShadow $Receipt.ShadowId
@@ -125,28 +132,118 @@ function Remove-VssOwnedSnapshot {
     # Keep a tiny, protected acknowledgement for the normal user process.
     Write-VssJson (Join-Path $run 'receipt.json') ([pscustomobject]@{
         Version = 1; Id = $Receipt.Id; Sid = $Sid; ShadowId = $Receipt.ShadowId;
-        Volume = $Receipt.Volume; Computer = $Receipt.Computer; Device = $Receipt.Device; Ready = $false; Removed = $true
+        Volume = $Receipt.Volume; Computer = $Receipt.Computer; Device = $Receipt.Device; Ready = $false; Removed = $true; EndReason = $EndReason
     })
 }
 
-function Repair-VssOwnedSessions {
+function Initialize-VssPrivateTemp {
     param([string]$Root, [string]$Sid)
-    $sessions = Join-Path $Root 'sessions'
-    if (-not (Test-Path -LiteralPath $sessions)) { return }
-    Assert-VssPlainPath $sessions
-    foreach ($directory in Get-ChildItem -LiteralPath $sessions -Directory -Force) {
-        Assert-VssPlainPath $directory.FullName
-        if ($directory.Name -notmatch '^[0-9a-f]{32}$') { throw 'RECEIPT_REQUIRES_REVIEW' }
-        $path = Join-Path $directory.FullName 'receipt.json'
-        if (-not [IO.File]::Exists($path)) { throw 'RECEIPT_REQUIRES_REVIEW' }
-        Assert-VssPlainPath $path
-        $receipt = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
-        if ($receipt.Id -cne $directory.Name -or $receipt.Sid -cne $Sid -or $receipt.Removed -isnot [bool]) {
-            throw 'RECEIPT_REQUIRES_REVIEW'
+    $temp = Join-Path $Root 'compiler-temp'
+    if (-not (Test-Path -LiteralPath $temp)) {
+        $acl = [Security.AccessControl.DirectorySecurity]::new()
+        $acl.SetAccessRuleProtection($true, $false)
+        $acl.SetOwner([Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))
+        foreach ($identity in @('S-1-5-18', 'S-1-5-32-544')) {
+            $principal = [Security.Principal.SecurityIdentifier]::new($identity)
+            $rule = [Security.AccessControl.FileSystemAccessRule]::new($principal, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow')
+            $acl.AddAccessRule($rule)
         }
-        if (-not $receipt.Removed) { Remove-VssOwnedSnapshot $Root $receipt $Sid -Recovering }
+        $null = [IO.Directory]::CreateDirectory($temp, $acl)
     }
+    Assert-VssProtectedRoot $temp $Sid
+    $env:TEMP = $temp
+    $env:TMP = $temp
 }
 
-Export-ModuleMember -Function Write-VssJson, Get-VssComputerBinding, Assert-VssSid, Assert-VssPlainPath,
-    Assert-VssProtectedRoot, Assert-VssProtectedFile, Assert-VssRequest, Assert-VssOwnership, Get-VssShadow, Remove-VssOwnedSnapshot, Repair-VssOwnedSessions
+function Get-VssVolumeInventory {
+    param([string]$Volume)
+    @(Get-CimInstance -ClassName Win32_ShadowCopy -ErrorAction Stop |
+        Where-Object VolumeName -IEQ $Volume | ForEach-Object { ([guid]$_.ID).ToString('B') })
+}
+
+function Move-VssPendingToReview {
+    param([string]$Root, $Receipt, [string]$Sid, [string]$Run)
+    if ($Receipt.Version -ne 1 -or $Receipt.Computer -cne (Get-VssComputerBinding) -or
+        $Receipt.Sid -cne $Sid -or $Receipt.Id -notmatch '^[0-9a-f]{32}$' -or
+        $null -ne $Receipt.ShadowId -or $Receipt.Ready -isnot [bool] -or $Receipt.Ready -or
+        $Receipt.Device -cne '' -or $Receipt.Volume -notmatch '^\\\\\?\\Volume\{[0-9A-Fa-f-]{36}\}\\$') {
+        throw 'INVALID_PENDING_RECEIPT'
+    }
+    $entries = @(Get-ChildItem -LiteralPath $Run -Force)
+    foreach ($entry in $entries) {
+        if ($entry.PSIsContainer -or $entry.Name -cnotin @('receipt.json', 'receipt.json.new', 'review.json', 'review.json.new')) {
+            throw 'UNEXPECTED_PENDING_FILES'
+        }
+        Assert-VssProtectedFile $entry.FullName
+    }
+    $before = $Receipt.PSObject.Properties['BeforeShadowIds']
+    $known = $false
+    $candidates = @()
+    if ($before) {
+        $prior = @($before.Value | ForEach-Object { ([guid]$_).ToString('B') })
+        try {
+            $candidates = @(Get-VssVolumeInventory $Receipt.Volume | Where-Object { $_ -notin $prior })
+            $known = $true
+        }
+        catch { }
+    }
+    $review = Join-Path $Root 'review'
+    if (-not (Test-Path -LiteralPath $review)) { $null = [IO.Directory]::CreateDirectory($review) }
+    Assert-VssProtectedFile $review
+    Write-VssJson (Join-Path $Run 'review.json') @{
+        Id = $Receipt.Id; Volume = $Receipt.Volume; InventoryCompared = $known; Candidates = $candidates
+    }
+    # Move the whole record, including any interrupted write. A candidate is never ownership proof.
+    [IO.Directory]::Move($Run, (Join-Path $review $Receipt.Id))
+}
+
+function Repair-VssOwnedSessions {
+    param([string]$Root, [string]$Sid, [switch]$Removing)
+    $sessions = Join-Path $Root 'sessions'
+    if (Test-Path -LiteralPath $sessions) {
+        Assert-VssProtectedFile $sessions
+        foreach ($directory in Get-ChildItem -LiteralPath $sessions -Force) {
+            if (-not $directory.PSIsContainer -or $directory.Name -notmatch '^[0-9a-f]{32}$') { throw 'INVALID_SESSION' }
+            Assert-VssProtectedFile $directory.FullName
+            $path = Join-Path $directory.FullName 'receipt.json'
+            if (-not [IO.File]::Exists($path)) {
+                if (@(Get-ChildItem -LiteralPath $directory.FullName -Force).Count) { throw 'RECEIPT_REQUIRES_REVIEW' }
+                [IO.Directory]::Delete($directory.FullName)
+                continue
+            }
+            Assert-VssProtectedFile $path
+            $receipt = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($receipt.Id -cne $directory.Name -or $receipt.Sid -cne $Sid -or $receipt.Removed -isnot [bool]) {
+                throw 'RECEIPT_REQUIRES_REVIEW'
+            }
+            if (-not $receipt.Removed) {
+                if ($null -eq $receipt.ShadowId) {
+                    Move-VssPendingToReview $Root $receipt $Sid $directory.FullName
+                    continue
+                }
+                Remove-VssOwnedSnapshot $Root $receipt $Sid -Recovering
+            }
+            if ($Removing -or (Get-Item -LiteralPath $path).LastWriteTimeUtc -lt [DateTime]::UtcNow.AddDays(-30)) {
+                $files = @(Get-ChildItem -LiteralPath $directory.FullName -Force)
+                foreach ($file in $files) {
+                    if ($file.PSIsContainer -or $file.Name -cnotin @('receipt.json', 'receipt.json.new')) { throw 'UNEXPECTED_SESSION_FILES' }
+                    Assert-VssProtectedFile $file.FullName
+                }
+                # Keep the protected acknowledgement if the process is interrupted during pruning.
+                $files | Where-Object Name -EQ 'receipt.json.new' | Remove-Item -Force
+                Remove-Item -LiteralPath $path -Force
+                [IO.Directory]::Delete($directory.FullName)
+            }
+        }
+        if ($Removing) { [IO.Directory]::Delete($sessions) }
+    }
+    $review = Join-Path $Root 'review'
+    if (Test-Path -LiteralPath $review) {
+        Assert-VssProtectedFile $review
+        return @(Get-ChildItem -LiteralPath $review -Force).Count
+    }
+    return 0
+}
+
+Export-ModuleMember -Function Write-VssJson, Get-VssComputerBinding, Get-VssProgramData, Assert-VssSid, Assert-VssPlainPath,
+    Assert-VssProtectedRoot, Assert-VssProtectedFile, Assert-VssRequest, Assert-VssOwnership, Get-VssShadow, Get-VssVolumeInventory, Initialize-VssPrivateTemp, Remove-VssOwnedSnapshot, Move-VssPendingToReview, Repair-VssOwnedSessions
