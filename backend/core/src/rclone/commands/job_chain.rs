@@ -99,17 +99,21 @@ async fn run_in_background(
         return Ok(0);
     };
     first.metadata.execute_id = None;
+    let snapshot = first.metadata.vss_session.clone();
     let first_id = submit(&app, &backend, first, false).await?;
 
     let rest: Vec<ChainJob> = jobs.collect();
     crate::utils::spawn(async move {
-        if let Err(outcome) = follow(&app, &backend, first_id, rest).await
-            && let Some(execute_id) = execute_id
-        {
+        if let Err(mut outcome) = follow(&app, &backend, first_id, rest).await {
+            if let Some(snapshot) = snapshot
+                && let Err(error) = snapshot.finish().await
+            {
+                outcome = failure(Some(error));
+            }
             crate::services::automation::engine::finish_job_execution(
                 &app,
                 &backend.name,
-                Some(&execute_id),
+                execute_id.as_deref(),
                 &outcome,
             )
             .await;

@@ -4,5 +4,8 @@ fn main() {
     rclone_manager_core::services::updates::binary::on_startup();
     let runtime = rclone_manager_core::utils::init_runtime();
     let _guard = runtime.enter();
+    #[cfg(windows)]
+    runtime.block_on(rclone_manager_core::services::backup::vss::run_helper_command_if_requested());
+
     rclone_manager_server::run();
 }

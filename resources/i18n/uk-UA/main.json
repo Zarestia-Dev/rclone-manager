@@ -1740,7 +1740,13 @@
         "clear": "Очистити",
         "cronFor": "Cron-вираз для {{name}}"
       },
-      "cronPlaceholder": "Введіть cron-вираз (наприклад, 0 0 * * *)"
+      "cronPlaceholder": "Введіть cron-вираз (наприклад, 0 0 * * *)",
+      "vssTitle": "Read from a Windows snapshot (VSS)",
+      "vssHelp": "Read local sources from a fixed point in time, including locked files. No fallback to live files if snapshot creation fails. Unsaved data in applications is not included.",
+      "vssHelperReady": "VSS helper enabled",
+      "vssHelperEnable": "Enable VSS helper",
+      "vssHelperSetupHelp": "Windows will ask for administrator confirmation during setup. The app keeps its normal permissions. The helper only creates and removes its own snapshots; it does not schedule or transfer files.",
+      "vssServerHelperSetupHelp": "Попросіть адміністратора налаштувати помічник VSS на комп’ютері з Windows для облікового запису, від якого працює RClone Manager Server."
     },
     "cronPresets": {
       "daily-9am": {
@@ -4249,7 +4255,18 @@
       "refreshFailed": "Не вдалося оновити систему після відновлення резервної копії: {{error}}",
       "restoreIncomplete": "Відновлення з резервної копії не завершено: {{error}}",
       "wrongPassword": "Невірний пароль. Спробуйте ще раз.",
-      "passwordRequired": "Для розшифрування цієї резервної копії потрібен пароль."
+      "passwordRequired": "Для розшифрування цієї резервної копії потрібен пароль.",
+      "vssUnsupported": "Для роботи VSS RClone Manager має працювати у Windows з локальним рушієм rclone.",
+      "vssSourceInvalid": "VSS requires local paths on one fixed NTFS volume, without parent traversal or alternate data streams.",
+      "vssHelperFailed": "The VSS helper could not be verified or contacted. Enable it again in the profile settings.",
+      "vssRecoveryRequired": "Помічник VSS не зміг встановити належність перерваного знімка. Знімок збережено. Попросіть адміністратора Windows перевірити записи відновлення VSS.",
+      "vssCreateFailed": "Windows не вдалося створити знімок VSS. Передавання не розпочалося.",
+      "vssCleanupFailed": "Removal of the owned VSS snapshot could not be confirmed. The run is not marked successful.",
+      "vssHelperBusy": "Another VSS run or helper setup is still active. Wait for it to finish.",
+      "vssSetupCancelled": "Windows administrator confirmation was cancelled. VSS was not enabled.",
+      "vssHelperRequired": "Перш ніж почати резервне копіювання зі знімка, налаштуйте помічник VSS для облікового запису Windows, від якого працює RClone Manager.",
+      "vssOperationUnsupported": "VSS is available for sync and copy profiles; it cannot be used to move or delete the live source.",
+      "vssSetupFailed": "VSS helper setup did not finish (code {{code}}). Keep the existing task and report this code for diagnosis."
     },
     "backend": {
       "nameEmpty": "Назва бекенду не може бути порожньою",

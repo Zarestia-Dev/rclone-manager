@@ -13,6 +13,10 @@ import { BackendService } from 'src/app/services/infrastructure/system/backend.s
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 import { WindowsMountTargetService } from 'src/app/services/operations/windows-mount-target.service';
+import {
+  WindowsVssService,
+  type VssHelperStatus,
+} from 'src/app/services/operations/windows-vss.service';
 import { MountManagementService } from 'src/app/services/operations/mount-management.service';
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { PathSelectionService } from 'src/app/services/remote/path-selection.service';
@@ -48,6 +52,7 @@ describe('OperationConfigComponent', () => {
   };
 
   const getDriveOptions = vi.fn();
+  const vssSupported = signal(false);
 
   const createOpFormGroup = (path = ''): FormGroup => {
     return new FormGroup({
@@ -61,6 +66,7 @@ describe('OperationConfigComponent', () => {
         type: new FormControl('local'),
         path: new FormControl(path),
       }),
+      useVss: new FormControl(false),
       autoStart: new FormControl(false),
       autoStartDelay: new FormControl(0),
       cronEnabled: new FormControl(false),
@@ -76,6 +82,7 @@ describe('OperationConfigComponent', () => {
   };
 
   beforeEach(async () => {
+    vssSupported.set(false);
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -130,6 +137,14 @@ describe('OperationConfigComponent', () => {
           useValue: { getDriveOptions },
         },
         { provide: BackendService, useValue: backendServiceMock },
+        {
+          provide: WindowsVssService,
+          useValue: {
+            supported: vssSupported,
+            status: (): VssHelperStatus => ({ ready: true, busy: false }),
+            refresh: vi.fn().mockResolvedValue(undefined),
+          },
+        },
         { provide: PathService, useValue: pathServiceMock },
         {
           provide: AutomationService,
@@ -236,6 +251,19 @@ describe('OperationConfigComponent', () => {
     (field.querySelector('.mat-mdc-icon-button') as HTMLButtonElement).click();
     await fixture.whenStable();
   };
+
+  it('hides an enabled VSS switch on an unsupported backend and preserves the profile value', async () => {
+    vssSupported.set(true);
+    const { form } = setupComponent('sync', 'example', false);
+    form.get('useVss')?.setValue(true);
+    await settle();
+    expect(control('mat-slide-toggle[formControlName="useVss"]')).not.toBeNull();
+
+    vssSupported.set(false);
+    await settle();
+    expect(control('mat-slide-toggle[formControlName="useVss"]')).toBeNull();
+    expect(form.value.useVss).toBe(true);
+  });
 
   it('keeps occupied and reserved letters selectable with a hint, keeps the current drive and offers folder mode', async () => {
     backendServiceMock.isWindows.mockReturnValue(true);

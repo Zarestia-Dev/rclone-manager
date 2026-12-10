@@ -1689,7 +1689,13 @@
         "clear": "クリア",
         "cronFor": "{{name}} のCron式"
       },
-      "cronPlaceholder": "Cron式を入力してください (例: 0 0 * * *)"
+      "cronPlaceholder": "Cron式を入力してください (例: 0 0 * * *)",
+      "vssTitle": "Read from a Windows snapshot (VSS)",
+      "vssHelp": "Read local sources from a fixed point in time, including locked files. No fallback to live files if snapshot creation fails. Unsaved data in applications is not included.",
+      "vssHelperReady": "VSS helper enabled",
+      "vssHelperEnable": "Enable VSS helper",
+      "vssHelperSetupHelp": "Windows will ask for administrator confirmation during setup. The app keeps its normal permissions. The helper only creates and removes its own snapshots; it does not schedule or transfer files.",
+      "vssServerHelperSetupHelp": "サーバー管理者に、RClone Manager Server を実行するアカウント用に Windows ホストで VSS ヘルパーを設定するよう依頼してください。"
     },
     "cronPresets": {
       "daily-9am": {
@@ -4036,7 +4042,18 @@
       "refreshFailed": "バックアップ復元後のシステム更新に失敗しました: {{error}}",
       "restoreIncomplete": "バックアップの復元が不完全でした: {{error}}",
       "wrongPassword": "パスワードが正しくありません。再試行してください。",
-      "passwordRequired": "このバックアップの復号化にはパスワードが必要です。"
+      "passwordRequired": "このバックアップの復号化にはパスワードが必要です。",
+      "vssUnsupported": "VSS を使用するには、RClone Manager を Windows で実行し、ローカルの rclone エンジンを使用する必要があります。",
+      "vssSourceInvalid": "VSS requires local paths on one fixed NTFS volume, without parent traversal or alternate data streams.",
+      "vssHelperFailed": "The VSS helper could not be verified or contacted. Enable it again in the profile settings.",
+      "vssRecoveryRequired": "VSS ヘルパーは中断されたスナップショットの所有元を確認できませんでした。スナップショットは保持されています。Windows 管理者に VSS の復旧記録の確認を依頼してください。",
+      "vssCreateFailed": "Windows が VSS スナップショットを作成できませんでした。転送は開始されていません。",
+      "vssCleanupFailed": "Removal of the owned VSS snapshot could not be confirmed. The run is not marked successful.",
+      "vssHelperBusy": "Another VSS run or helper setup is still active. Wait for it to finish.",
+      "vssSetupCancelled": "Windows administrator confirmation was cancelled. VSS was not enabled.",
+      "vssHelperRequired": "スナップショットからバックアップする前に、RClone Manager を実行する Windows アカウント用に VSS ヘルパーを設定してください。",
+      "vssOperationUnsupported": "VSS is available for sync and copy profiles; it cannot be used to move or delete the live source.",
+      "vssSetupFailed": "VSS helper setup did not finish (code {{code}}). Keep the existing task and report this code for diagnosis."
     },
     "backend": {
       "nameEmpty": "バックエンド名を空欄にすることはできません",

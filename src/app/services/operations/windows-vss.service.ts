@@ -1,0 +1,64 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
+import { BackendService } from '../infrastructure/system/backend.service';
+
+export interface VssHelperStatus {
+  ready: boolean;
+  busy: boolean;
+}
+
+interface VssAvailability {
+  supported: boolean;
+  helper: VssHelperStatus | null;
+}
+
+@Injectable({ providedIn: 'root' })
+export class WindowsVssService extends TauriBaseService {
+  private readonly backend = inject(BackendService);
+  private readonly response = signal<(VssAvailability & { backendName: string }) | null>(null);
+  private generation = 0;
+
+  private readonly current = computed(() => {
+    const response = this.response();
+    return response?.backendName === this.backend.activeBackend() ? response : null;
+  });
+
+  readonly supported = computed(() => this.current()?.supported ?? false);
+  readonly status = computed(() => this.current()?.helper ?? null);
+  readonly pending = signal(false);
+  readonly canEnableFromUi = this.isTauri;
+
+  async refresh(): Promise<void> {
+    const generation = ++this.generation;
+    const backendName = this.backend.activeBackend();
+    try {
+      const result = await this.invokeCommand<VssAvailability>('get_vss_availability', {
+        backendName,
+      });
+      if (generation === this.generation && backendName === this.backend.activeBackend()) {
+        this.response.set({ ...result, backendName });
+      }
+    } catch {
+      if (generation === this.generation) this.response.set(null);
+    }
+  }
+
+  async enable(): Promise<void> {
+    if (!this.canEnableFromUi || !this.supported() || this.pending()) return;
+    this.pending.set(true);
+    const backendName = this.backend.activeBackend();
+    try {
+      const helper = await this.invokeWithNotification<VssHelperStatus>(
+        'enable_vss_helper',
+        { backendName },
+        { successKey: 'wizards.appOperation.vssHelperReady' }
+      );
+      if (backendName === this.backend.activeBackend()) {
+        ++this.generation;
+        this.response.set({ supported: true, helper, backendName });
+      }
+    } finally {
+      this.pending.set(false);
+    }
+  }
+}

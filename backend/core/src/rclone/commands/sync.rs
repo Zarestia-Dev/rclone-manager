@@ -485,6 +485,75 @@ pub async fn submit_transfer_batch(
     app: AppHandle,
     backend: Backend,
     transfer_type: OperationType,
+    mut target_pairs: Vec<(String, String)>,
+    common: &crate::rclone::commands::common::CommonConfigParams,
+    chain: ChainMode,
+    mut metadata: JobMetadata,
+) -> Result<u64, String> {
+    if !common.use_vss {
+        return submit_transfer_batch_inner(
+            app,
+            backend,
+            transfer_type,
+            target_pairs,
+            common,
+            chain,
+            metadata,
+        )
+        .await;
+    }
+    if !matches!(transfer_type, OperationType::Sync | OperationType::Copy) {
+        return Err(crate::localized_error!(
+            "backendErrors.backup.vssOperationUnsupported"
+        ));
+    }
+    let windows = cfg!(windows);
+    if !crate::services::backup::vss::is_supported(windows, backend.is_local) {
+        return Err(crate::localized_error!(
+            "backendErrors.backup.vssUnsupported"
+        ));
+    }
+    for (source, _) in &target_pairs {
+        for (_, dest) in &target_pairs {
+            if overlaps(source, dest, windows) {
+                return Err(crate::localized_error!(
+                    "backendErrors.operations.sourceOverlapsDestination",
+                    "source" => source,
+                    "destination" => dest
+                ));
+            }
+        }
+    }
+    let sources: Vec<String> = target_pairs
+        .iter()
+        .map(|(source, _)| source.clone())
+        .collect();
+    let snapshot =
+        crate::services::backup::vss::prepare(&sources, backend.is_local, windows).await?;
+    for ((source, _), prepared) in target_pairs.iter_mut().zip(snapshot.sources()) {
+        source.clone_from(prepared);
+    }
+    metadata.vss_session = Some(snapshot.clone());
+    let result = submit_transfer_batch_inner(
+        app,
+        backend,
+        transfer_type,
+        target_pairs,
+        common,
+        chain,
+        metadata,
+    )
+    .await;
+    if result.is_err() {
+        snapshot.finish().await?;
+    }
+    result
+}
+
+async fn submit_transfer_batch_inner(
+    app: AppHandle,
+    backend: Backend,
+    transfer_type: OperationType,
     target_pairs: Vec<(String, String)>,
     common: &crate::rclone::commands::common::CommonConfigParams,
     chain: ChainMode,
@@ -661,7 +730,11 @@ pub async fn submit_transfer_batch(
             continue;
         };
         let mut job_metadata = metadata.clone();
-        job_metadata.source = vec![source];
+        job_metadata.source = if metadata.vss_session.is_some() {
+            metadata.source.get(i).cloned().into_iter().collect()
+        } else {
+            vec![source]
+        };
         job_metadata.destination = dest;
         chain_jobs.push(ChainJob {
             endpoint,
@@ -675,6 +748,12 @@ pub async fn submit_transfer_batch(
 
     // Every input is validated and encoded above, before the first mutating request is sent.
     if !chain_jobs.is_empty() {
+        if metadata.vss_session.is_some() {
+            let preceding_jobs = chain_jobs.len() - 1;
+            for job in chain_jobs.iter_mut().take(preceding_jobs) {
+                job.metadata.vss_chain_continues = true;
+            }
+        }
         return run_chain(app, backend, chain_jobs, chain).await;
     }
     crate::rclone::commands::job::submit_batch_job_with_options(
@@ -976,6 +1055,48 @@ mod batch_tests {
         }
     }
 
+    #[tokio::test]
+    async fn vss_rejects_remote_rclone_before_any_transfer_request() {
+        let mut runner = BatchBackend::new(vec![], false).await;
+        let common = vss_config(r"D:\Source");
+        for operation in [OperationType::Sync, OperationType::Copy] {
+            let error = runner.submit(operation, &common).await.unwrap_err();
+            assert!(
+                error.contains("backendErrors.backup.vssUnsupported"),
+                "{error}"
+            );
+        }
+        assert!(runner.requests().await.is_empty());
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn invalid_snapshot_source_stops_local_transfer_during_preparation() {
+        let mut runner = BatchBackend::new(vec![], false).await;
+        runner.backend.is_local = true;
+        let common = vss_config("D:relative");
+        let error = runner
+            .submit(OperationType::Copy, &common)
+            .await
+            .unwrap_err();
+        assert!(
+            error.contains("backendErrors.backup.vssSourceInvalid"),
+            "{error}"
+        );
+        assert!(runner.requests().await.is_empty());
+    }
+
+    fn vss_config(source: &str) -> CommonConfigParams {
+        parse_common_config(
+            &json!({
+                "app": { "useVss": true },
+                "rclone": { "srcFs": [source], "dstFs": "target:backup" }
+            }),
+            &json!({}),
+        )
+        .unwrap()
+    }
+
     fn common_config() -> CommonConfigParams {
         parse_common_config(
             &json!({
@@ -986,6 +1107,40 @@ mod batch_tests {
             &json!({}),
         )
         .unwrap()
+    }
+
+    #[tokio::test]
+    async fn inline_local_snapshot_sources_keep_their_root_in_stat_and_transfer_payloads() {
+        let prefix = ":local,copy_links=false,links=false,no_check_updated=false:";
+        for is_dir in [true, false] {
+            let mut backend = BatchBackend::new(vec![("BackupData", Ok(is_dir))], true).await;
+            let mut common = common_config();
+            common.source = vec![format!("{prefix}/protected/snapshot/BackupData")];
+            let operation = if is_dir {
+                OperationType::Sync
+            } else {
+                OperationType::Copy
+            };
+            assert!(
+                backend
+                    .submit(operation, &common)
+                    .await
+                    .unwrap_err()
+                    .contains("batch captured")
+            );
+            let requests = backend.requests().await;
+            assert_eq!(requests[0].1["fs"], format!("{prefix}/protected/snapshot"));
+            assert_eq!(requests[0].1["remote"], "BackupData");
+            let input = &requests[1].1["inputs"][0];
+            if is_dir {
+                assert_eq!(input["srcFs"], common.source[0]);
+                assert_eq!(input["_path"], "sync/sync");
+            } else {
+                assert_eq!(input["srcFs"], format!("{prefix}/protected/snapshot"));
+                assert_eq!(input["srcRemote"], "BackupData");
+                assert_eq!(input["_path"], operations::COPYFILE);
+            }
+        }
     }
 
     #[tokio::test]
@@ -1576,6 +1731,30 @@ mod tests {
         );
         assert_eq!(obj.get("dstFs").unwrap(), "dstRemote:bucket/b");
         assert!(obj.get("srcRemote").is_none());
+    }
+
+    #[test]
+    fn inline_local_windows_file_copy_preserves_snapshot_parent_and_dry_run() {
+        let params = GenericTransferParams {
+            source: r":local,copy_links=false,links=false,no_check_updated=false:C:\ProgramData\VSS\snapshot\Žlté\file.txt".into(),
+            dest: "NAS:backup".into(),
+            rclone_config: json!({}),
+            filter_options: None,
+            backend_options: None,
+            runtime_remote_options: None,
+            transfer_type: OperationType::Copy,
+            is_dir: false,
+            dry_run: Some(true),
+        };
+        let body = params.to_rclone_body(true).unwrap();
+        assert_eq!(
+            body["srcFs"],
+            ":local,copy_links=false,links=false,no_check_updated=false:C:/ProgramData/VSS/snapshot/Žlté"
+        );
+        assert_eq!(body["srcRemote"], "file.txt");
+        assert_eq!(body["dstFs"], "NAS:backup");
+        assert_eq!(body["dstRemote"], "file.txt");
+        assert_eq!(body["dry_run"], true);
     }
 
     #[test]

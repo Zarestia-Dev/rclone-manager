@@ -1723,7 +1723,13 @@
         "clear": "Vymazať",
         "cronFor": "Výraz cron pre {{name}}"
       },
-      "cronPlaceholder": "Zadajte výraz cron (napr. 0 0 * * *)"
+      "cronPlaceholder": "Zadajte výraz cron (napr. 0 0 * * *)",
+      "vssTitle": "Čítať zo snímky Windows (VSS)",
+      "vssHelp": "Lokálne zdroje sa čítajú zo stavu v jednom okamihu vrátane zamknutých súborov. Pri chybe snímky sa živé súbory nepoužijú. Neuložené údaje v aplikáciách sa nezálohujú.",
+      "vssHelperReady": "VSS pomocník je povolený",
+      "vssHelperEnable": "Povoliť VSS pomocníka",
+      "vssHelperSetupHelp": "Pri nastavení si Windows vyžiada potvrdenie správcu. Aplikácia si ponechá bežné oprávnenia. Pomocník iba vytvára a odstraňuje vlastné snímky; neplánuje ani neprenáša súbory.",
+      "vssServerHelperSetupHelp": "Požiadaj správcu, aby na počítači s Windows nastavil pomocníka VSS pre účet, pod ktorým beží RClone Manager Server."
     },
     "cronPresets": {
       "daily-9am": {
@@ -4220,7 +4226,18 @@
       "refreshFailed": "Obnovenie systému po obnove zálohy zlyhalo: {{error}}",
       "restoreIncomplete": "Obnovenie zálohy bolo neúplné: {{error}}",
       "wrongPassword": "Nesprávne heslo. Skúste to znova.",
-      "passwordRequired": "Táto záloha vyžaduje na dešifrovanie heslo."
+      "passwordRequired": "Táto záloha vyžaduje na dešifrovanie heslo.",
+      "vssUnsupported": "VSS vyžaduje, aby RClone Manager bežal vo Windows a používal lokálny rclone.",
+      "vssSourceInvalid": "VSS vyžaduje lokálne cesty na jednom pevnom NTFS zväzku, bez odkazov na nadradený priečinok alebo alternatívne dátové prúdy.",
+      "vssHelperFailed": "VSS pomocníka sa nepodarilo overiť alebo kontaktovať. Povoľ ho znova v nastavení profilu.",
+      "vssRecoveryRequired": "VSS pomocník nevedel overiť, ktorej úlohe patrí snímka po prerušení. Snímka ostala zachovaná. Požiadaj správcu Windows o kontrolu záznamov obnovy VSS.",
+      "vssCreateFailed": "Windows nedokázal vytvoriť snímku VSS. Prenos sa nespustil.",
+      "vssCleanupFailed": "Odstránenie vlastnej VSS snímky sa nepodarilo potvrdiť. Beh sa neoznačil ako úspešný.",
+      "vssHelperBusy": "Iný VSS beh alebo nastavenie pomocníka ešte prebieha. Počkaj na jeho dokončenie.",
+      "vssSetupCancelled": "Potvrdenie správcu vo Windows bolo zrušené. VSS sa nepovolilo.",
+      "vssHelperRequired": "Pred zálohou zo snímky nastav pomocníka VSS pre účet Windows, pod ktorým beží RClone Manager.",
+      "vssOperationUnsupported": "VSS je dostupné pre synchronizáciu a kopírovanie; nemožno ním presúvať ani mazať živý zdroj.",
+      "vssSetupFailed": "Nastavenie VSS pomocníka sa nedokončilo (kód {{code}}). Pošli tento kód na kontrolu; existujúcu úlohu nemaž."
     },
     "backend": {
       "nameEmpty": "Názov backendu nemôže byť prázdny",

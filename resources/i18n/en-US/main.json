@@ -1706,7 +1706,13 @@
         "clear": "Clear",
         "cronFor": "Cron expression for {{name}}"
       },
-      "cronPlaceholder": "Enter a cron expression (e.g. 0 0 * * *)"
+      "cronPlaceholder": "Enter a cron expression (e.g. 0 0 * * *)",
+      "vssTitle": "Read from a Windows snapshot (VSS)",
+      "vssHelp": "Read local sources from a fixed point in time, including locked files. No fallback to live files if snapshot creation fails. Unsaved data in applications is not included.",
+      "vssHelperReady": "VSS helper enabled",
+      "vssHelperEnable": "Enable VSS helper",
+      "vssHelperSetupHelp": "Windows will ask for administrator confirmation during setup. The app keeps its normal permissions. The helper only creates and removes its own snapshots; it does not schedule or transfer files.",
+      "vssServerHelperSetupHelp": "Ask the server administrator to set up the VSS helper on the Windows host for the account that runs RClone Manager Server."
     },
     "cronPresets": {
       "daily-9am": {
@@ -4148,7 +4154,18 @@
       "refreshFailed": "Failed to refresh system after backup restore: {{error}}",
       "restoreIncomplete": "Backup restore was incomplete: {{error}}",
       "wrongPassword": "Incorrect password. Please try again.",
-      "passwordRequired": "This backup requires a password to decrypt."
+      "passwordRequired": "This backup requires a password to decrypt.",
+      "vssUnsupported": "VSS requires RClone Manager to run on Windows with a local rclone engine.",
+      "vssSourceInvalid": "VSS requires local paths on one fixed NTFS volume, without parent traversal or alternate data streams.",
+      "vssHelperFailed": "The VSS helper could not be verified or contacted. Enable it again in the profile settings.",
+      "vssRecoveryRequired": "The VSS helper could not establish ownership of an interrupted snapshot. The snapshot was left in place. Ask a Windows administrator to review the VSS recovery records.",
+      "vssCreateFailed": "Windows could not create the VSS snapshot. The transfer did not start.",
+      "vssCleanupFailed": "Removal of the owned VSS snapshot could not be confirmed. The run is not marked successful.",
+      "vssHelperBusy": "Another VSS run or helper setup is still active. Wait for it to finish.",
+      "vssSetupCancelled": "Windows administrator confirmation was cancelled. VSS was not enabled.",
+      "vssHelperRequired": "Set up the VSS helper for the Windows account running RClone Manager before starting a snapshot backup.",
+      "vssOperationUnsupported": "VSS is available for sync and copy profiles; it cannot be used to move or delete the live source.",
+      "vssSetupFailed": "VSS helper setup did not finish (code {{code}}). Keep the existing task and report this code for diagnosis."
     },
     "backend": {
       "nameEmpty": "Backend name cannot be empty",

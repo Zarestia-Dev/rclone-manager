@@ -170,6 +170,9 @@ pub struct ProfileParams {
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct AppConfig {
+    /// Whether to read the local Windows source from a shadow copy.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub use_vss: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto_start: bool,
     /// Seconds to wait after startup before an auto-start profile launches.
@@ -428,6 +431,7 @@ pub mod helper_config_keys {
 
 /// Keys that belong in the `app` partition (vs `rclone`).
 pub const APP_PARTITION_KEYS: &[&str] = &[
+    "useVss",
     "autoStart",
     "autoStartDelay",
     "cronEnabled",

@@ -1689,7 +1689,13 @@
         "clear": "清除",
         "cronFor": "{{name}} 的 cron 運算式"
       },
-      "cronPlaceholder": "輸入 cron 運算式（例如 0 0 * * *）"
+      "cronPlaceholder": "輸入 cron 運算式（例如 0 0 * * *）",
+      "vssTitle": "Read from a Windows snapshot (VSS)",
+      "vssHelp": "Read local sources from a fixed point in time, including locked files. No fallback to live files if snapshot creation fails. Unsaved data in applications is not included.",
+      "vssHelperReady": "VSS helper enabled",
+      "vssHelperEnable": "Enable VSS helper",
+      "vssHelperSetupHelp": "Windows will ask for administrator confirmation during setup. The app keeps its normal permissions. The helper only creates and removes its own snapshots; it does not schedule or transfer files.",
+      "vssServerHelperSetupHelp": "請伺服器管理員在 Windows 主機上為執行 RClone Manager Server 的帳戶設定 VSS 輔助程式。"
     },
     "cronPresets": {
       "daily-9am": {
@@ -4077,7 +4083,18 @@
       "refreshFailed": "備份恢復後重新整理系統失敗: {{error}}",
       "restoreIncomplete": "備份恢復未完成: {{error}}",
       "wrongPassword": "密碼錯誤，請重試",
-      "passwordRequired": "此備份需要密碼才能解密"
+      "passwordRequired": "此備份需要密碼才能解密",
+      "vssUnsupported": "VSS 要求 RClone Manager 在 Windows 上執行並使用本機 rclone 引擎。",
+      "vssSourceInvalid": "VSS requires local paths on one fixed NTFS volume, without parent traversal or alternate data streams.",
+      "vssHelperFailed": "The VSS helper could not be verified or contacted. Enable it again in the profile settings.",
+      "vssRecoveryRequired": "VSS 輔助程式無法確認中斷的快照屬於哪個工作。快照已保留。請 Windows 管理員檢查 VSS 復原記錄。",
+      "vssCreateFailed": "Windows 無法建立 VSS 快照。傳輸尚未開始。",
+      "vssCleanupFailed": "Removal of the owned VSS snapshot could not be confirmed. The run is not marked successful.",
+      "vssHelperBusy": "Another VSS run or helper setup is still active. Wait for it to finish.",
+      "vssSetupCancelled": "Windows administrator confirmation was cancelled. VSS was not enabled.",
+      "vssHelperRequired": "從快照開始備份前，請為執行 RClone Manager 的 Windows 帳戶設定 VSS 輔助程式。",
+      "vssOperationUnsupported": "VSS is available for sync and copy profiles; it cannot be used to move or delete the live source.",
+      "vssSetupFailed": "VSS helper setup did not finish (code {{code}}). Keep the existing task and report this code for diagnosis."
     },
     "backend": {
       "nameEmpty": "後端名稱不能為空",

@@ -1706,7 +1706,13 @@
         "clear": "Temizle",
         "cronFor": "{{name}} için cron ifadesi"
       },
-      "cronPlaceholder": "Bir cron ifadesi girin (ör. 0 0 * * *)"
+      "cronPlaceholder": "Bir cron ifadesi girin (ör. 0 0 * * *)",
+      "vssTitle": "Read from a Windows snapshot (VSS)",
+      "vssHelp": "Read local sources from a fixed point in time, including locked files. No fallback to live files if snapshot creation fails. Unsaved data in applications is not included.",
+      "vssHelperReady": "VSS helper enabled",
+      "vssHelperEnable": "Enable VSS helper",
+      "vssHelperSetupHelp": "Windows will ask for administrator confirmation during setup. The app keeps its normal permissions. The helper only creates and removes its own snapshots; it does not schedule or transfer files.",
+      "vssServerHelperSetupHelp": "Sunucu yöneticisinden Windows ana makinesinde RClone Manager Server’ı çalıştıran hesap için VSS yardımcısını kurmasını isteyin."
     },
     "cronPresets": {
       "daily-9am": {
@@ -4148,7 +4154,18 @@
       "refreshFailed": "Yedek geri yükleme sonrasında sistem yenilenemedi: {{error}}",
       "restoreIncomplete": "Yedekleme geri yükleme tamamlanamadı: {{error}}",
       "wrongPassword": "Yanlış şifre. Lütfen tekrar deneyin.",
-      "passwordRequired": "Bu yedeğin şifresini çözmek için parola gerekiyor."
+      "passwordRequired": "Bu yedeğin şifresini çözmek için parola gerekiyor.",
+      "vssUnsupported": "VSS, RClone Manager’ın Windows üzerinde yerel bir rclone motoruyla çalışmasını gerektirir.",
+      "vssSourceInvalid": "VSS requires local paths on one fixed NTFS volume, without parent traversal or alternate data streams.",
+      "vssHelperFailed": "The VSS helper could not be verified or contacted. Enable it again in the profile settings.",
+      "vssRecoveryRequired": "VSS yardımcısı, yarıda kesilen anlık görüntünün sahibini doğrulayamadı. Anlık görüntü korundu. Bir Windows yöneticisinden VSS kurtarma kayıtlarını incelemesini isteyin.",
+      "vssCreateFailed": "Windows, VSS anlık görüntüsünü oluşturamadı. Aktarım başlamadı.",
+      "vssCleanupFailed": "Removal of the owned VSS snapshot could not be confirmed. The run is not marked successful.",
+      "vssHelperBusy": "Another VSS run or helper setup is still active. Wait for it to finish.",
+      "vssSetupCancelled": "Windows administrator confirmation was cancelled. VSS was not enabled.",
+      "vssHelperRequired": "Anlık görüntüden yedek almadan önce RClone Manager’ı çalıştıran Windows hesabı için VSS yardımcısını kurun.",
+      "vssOperationUnsupported": "VSS is available for sync and copy profiles; it cannot be used to move or delete the live source.",
+      "vssSetupFailed": "VSS helper setup did not finish (code {{code}}). Keep the existing task and report this code for diagnosis."
     },
     "backend": {
       "nameEmpty": "Arka uç adı boş olamaz",
