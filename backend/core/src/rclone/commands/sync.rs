@@ -513,12 +513,16 @@ pub async fn submit_transfer_batch(
             "backendErrors.backup.vssUnsupported"
         ));
     }
-    #[cfg(windows)]
-    verify_vss_destinations(&app, &backend, &mut target_pairs, common).await?;
     let sources: Vec<String> = target_pairs
         .iter()
         .map(|(source, _)| source.clone())
         .collect();
+    #[cfg(windows)]
+    {
+        let checked_sources =
+            crate::services::backup::vss::validate_sources(&sources, backend.is_local, windows)?;
+        verify_vss_destinations(&app, &backend, checked_sources, &mut target_pairs, common).await?;
+    }
     let snapshot =
         crate::services::backup::vss::prepare(&sources, backend.is_local, windows).await?;
     for ((source, _), prepared) in target_pairs.iter_mut().zip(snapshot.sources()) {
@@ -545,6 +549,7 @@ pub async fn submit_transfer_batch(
 async fn verify_vss_destinations(
     app: &AppHandle,
     backend: &Backend,
+    sources: Vec<String>,
     pairs: &mut [(String, String)],
     common: &super::common::CommonConfigParams,
 ) -> Result<(), String> {
@@ -595,9 +600,9 @@ async fn verify_vss_destinations(
 
     let paths = pairs.to_vec();
     let destinations = crate::utils::spawn_blocking(move || {
-        let sources = paths
+        let sources = sources
             .iter()
-            .map(|(source, _)| canonical_windows_path(source))
+            .map(|source| canonical_windows_path(source))
             .collect::<Result<Vec<_>, _>>()?;
         paths
             .iter()

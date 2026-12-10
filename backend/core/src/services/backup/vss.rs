@@ -81,7 +81,11 @@ fn invalid_source() -> String {
     crate::localized_error!("backendErrors.backup.vssSourceInvalid")
 }
 
-fn validate_sources(sources: &[String], local: bool, windows: bool) -> Result<Vec<String>, String> {
+pub(crate) fn validate_sources(
+    sources: &[String],
+    local: bool,
+    windows: bool,
+) -> Result<Vec<String>, String> {
     if !is_supported(windows, local) {
         return Err(unsupported());
     }
