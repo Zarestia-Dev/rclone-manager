@@ -256,6 +256,13 @@ pub async fn run_helper_command_if_requested() {
     windows::run_helper_command_if_requested().await;
 }
 
+#[cfg(windows)]
+pub(crate) async fn maintain_on_startup() {
+    if let Err(error) = windows::maintain().await {
+        log::warn!("VSS startup maintenance failed: {error}");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -347,12 +354,5 @@ mod tests {
                 .await
                 .is_err()
         );
-    }
-}
-
-#[cfg(windows)]
-pub(crate) async fn maintain_on_startup() {
-    if let Err(error) = windows::maintain().await {
-        log::warn!("VSS startup maintenance failed: {error}");
     }
 }
