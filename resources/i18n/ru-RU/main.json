@@ -43,7 +43,7 @@
     "actions": "Действия",
     "notConfigured": "Не настроено",
     "unknown": "Неизвестно",
-    "notAvailable": "Н/Д",
+    "notAvailable": "Н\/Д",
     "unlimited": "Без ограничений",
     "limitedTo": "Ограничено: {{rate}}"
   },
@@ -69,7 +69,7 @@
     "time": "Некорректный формат даты и времени. Используйте ISO 8601: YYYY-MM-DDTHH:mm:ssZ",
     "bwTimetable": "Некорректный формат ограничения скорости",
     "fileMode": "Требуется восьмеричный формат (3–4 цифры от 0 до 7). Пример: 755",
-    "urlArray": "Все URL должны быть корректными и начинаться с http:// или https://",
+    "urlArray": "Все URL должны быть корректными и начинаться с http:\/\/ или https:\/\/",
     "bandwidth": "Некорректный формат скорости. Используйте: 10M, 1G, 100K или их сочетания",
     "passwordMismatch": "Пароли не совпадают",
     "remoteName": {
@@ -374,6 +374,7 @@
       "remoteFilter": "Фильтр подключений",
       "backendFilter": "Фильтр бэкендов",
       "profileFilter": "Фильтр профилей",
+      "workflowFilter": "Фильтр рабочих процессов",
       "autoAcknowledge": "Автоматически отмечать просмотренными",
       "autoAcknowledgeHint": "Автоматически помечать оповещения как просмотренные. Подходит для оповещений, которые уже вызывают системные уведомления.",
       "actions": "Выполняемые действия",
@@ -381,8 +382,7 @@
       "noActionsHint": "Сначала создайте действие оповещения, чтобы назначить его правилу.",
       "filtersEmptyHint": "Оставьте пустым, чтобы учитывать все события.",
       "scopeFilters": "Фильтры области",
-      "allEvents": "Все события",
-      "workflowFilter": "Фильтр рабочих процессов"
+      "allEvents": "Все события"
     },
     "events": {
       "job": "Задания и файловые операции",
@@ -407,7 +407,7 @@
       "noActionsCreated": "Действия оповещений ещё не созданы.",
       "kind": "Тип действия",
       "os_toast": "Системное уведомление",
-      "webhook": "Вебхук (HTTP/S)",
+      "webhook": "Вебхук (HTTP\/S)",
       "script": "Пользовательский скрипт",
       "telegram": "Telegram",
       "whatsapp": "WhatsApp",
@@ -415,7 +415,7 @@
       "email": "Электронная почта",
       "placeholderName": "Введите название действия",
       "url": "URL вебхука",
-      "method": "Метод HTTP/S",
+      "method": "Метод HTTP\/S",
       "timeout": "Тайм-аут (секунды)",
       "bodyTemplate": "Шаблон тела запроса (JSON)",
       "bodyTemplateHint": "Поддерживаются переменные Handlebars",
@@ -441,8 +441,8 @@
       "messageTemplate": "Шаблон сообщения",
       "messageTemplateHint": "Поддерживаются переменные Handlebars",
       "telegram_info": "Токен бота можно получить у @BotFather, а ID чата - у @userinfobot.",
-      "telegram_botless_info": "Режим без бота использует CallMeBot (https://api.callmebot.com) для отправки оповещений Telegram напрямую на ваше имя пользователя без создания токена бота.",
-      "whatsapp_callmebot_info": "Отправляет оповещения WhatsApp через CallMeBot (https://api.callmebot.com). Введите номер телефона с кодом страны и ключ API CallMeBot.",
+      "telegram_botless_info": "Режим без бота использует CallMeBot (https:\/\/api.callmebot.com) для отправки оповещений Telegram напрямую на ваше имя пользователя без создания токена бота.",
+      "whatsapp_callmebot_info": "Отправляет оповещения WhatsApp через CallMeBot (https:\/\/api.callmebot.com). Введите номер телефона с кодом страны и ключ API CallMeBot.",
       "whatsapp_gateway_info": "Отправляет оповещения WhatsApp через ваш HTTP-шлюз.",
       "host": "Хост",
       "port": "Порт",
@@ -456,7 +456,7 @@
       "to": "Адрес получателя",
       "encryption": "Шифрование",
       "subjectTemplate": "Шаблон темы письма",
-      "headers": "Заголовки HTTP/S",
+      "headers": "Заголовки HTTP\/S",
       "presets": "Готовые настройки",
       "discord": "Discord",
       "slack": "Slack",
@@ -559,7 +559,7 @@
       },
       "rclone_flags": {
         "label": "Дополнительные флаги Rclone",
-        "description": "Дополнительные флаги для процесса rclone, например --cache-dir=/path/to/cache. Некоторые флаги зарезервированы."
+        "description": "Дополнительные флаги для процесса rclone, например --cache-dir=\/path\/to\/cache. Некоторые флаги зарезервированы."
       },
       "rclone_env_vars": {
         "label": "Переменные среды Rclone",
@@ -932,7 +932,7 @@
       "browse": "Обзор",
       "testingAction": "Проверка...",
       "test": "Проверить",
-      "existingBinaryPlaceholder": "/path/to/rclone",
+      "existingBinaryPlaceholder": "\/path\/to\/rclone",
       "status": {
         "untested": "Не проверено",
         "testing": "Проверка...",
@@ -951,7 +951,7 @@
           "custom": {
             "description": "Выбрать пользовательский путь установки.",
             "label": "Путь установки",
-            "placeholder": "/path/to/install"
+            "placeholder": "\/path\/to\/install"
           },
           "existing": {
             "description": "Использовать существующий исполняемый файл rclone.",
@@ -966,7 +966,7 @@
           "custom": {
             "description": "Выбрать пользовательский файл конфигурации rclone.",
             "label": "Файл конфигурации",
-            "placeholder": "/path/to/rclone.conf"
+            "placeholder": "\/path\/to\/rclone.conf"
           },
           "existing": {
             "description": "Использовать существующий исполняемый файл rclone (необязательно).",
@@ -1161,7 +1161,7 @@
       "name": "Название",
       "required": "Поле «{{field}}» обязательно",
       "alreadyExists": "{{name}} уже существует",
-      "forbiddenChars": "{{name}} содержит запрещённые символы ('/' или ':' )",
+      "forbiddenChars": "{{name}} содержит запрещённые символы ('\/' или ':' )",
       "create": "Создать"
     },
     "actions": {
@@ -1346,7 +1346,7 @@
       "invalidRegexp": "Некорректное регулярное выражение",
       "noResults": "Нет результатов",
       "matches": "Совпадений: {{total}}",
-      "matchPosition": "{{current}} / {{total}}"
+      "matchPosition": "{{current}} \/ {{total}}"
     },
     "jsonEditor": {
       "noFields": "Нет полей для отображения в режиме JSON",
@@ -1480,7 +1480,7 @@
       "switchToJson": "Перейти в режим JSON",
       "unknownTopLevelProperty": "Предупреждение: «{{key}}» не является стандартным свойством верхнего уровня для этого профиля и может быть проигнорировано.",
       "jsonEditorInfo": {
-        "sync": "Профиль Sync/Copy/Move: задайте пути 'srcFs' и 'dstFs', поля уровня профиля и флаги rclone (удалите начальные '--' и замените '-' на '_').",
+        "sync": "Профиль Sync\/Copy\/Move: задайте пути 'srcFs' и 'dstFs', поля уровня профиля и флаги rclone (удалите начальные '--' и замените '-' на '_').",
         "bisync": "Профиль Bisync: задайте пути 'path1' и 'path2', поля уровня профиля и флаги rclone (удалите начальные '--' и замените '-' на '_').",
         "check": "Профиль Check: задайте пути 'srcFs' и 'dstFs', поля уровня профиля и флаги проверки (удалите начальные '--' и замените '-' на '_').",
         "mount": "Профиль Mount: задайте пути 'fs' и 'mountPoint', значение 'mountType', поля уровня профиля и параметры подключения (удалите начальные '--' и замените '-' на '_').",
@@ -1527,7 +1527,7 @@
       "operationDescription": "Настройте источник, назначение и параметры автоматического запуска этой операции.",
       "allowOtherWarning": {
         "title": "Требуется настройка FUSE",
-        "description": "Включение '--allow-other' требует настройки /etc/fuse.conf на хосте, иначе подключение может завершиться ошибкой. Убедитесь, что 'user_allow_other' раскомментирован и включён в /etc/fuse.conf.",
+        "description": "Включение '--allow-other' требует настройки \/etc\/fuse.conf на хосте, иначе подключение может завершиться ошибкой. Убедитесь, что 'user_allow_other' раскомментирован и включён в \/etc\/fuse.conf.",
         "learnMore": "Поискать решение на форуме Rclone"
       },
       "hideCommandOptions": "Скрыть параметры команды",
@@ -1635,7 +1635,7 @@
       "watchMixedSourcesNote": "В реальном времени отслеживаются только локальные папки-источники. Изменения в удалённых источниках не запустят синхронизацию автоматически.",
       "watchFilterNote": "Наблюдатель файлов учитывает профиль фильтров. Изменения файлов и папок, соответствующих исключениям, например по шаблону, размеру или возрасту, не запускают синхронизацию.",
       "mobileSafMountNote": "В Android монтирование делает это подключение доступным в системном выборе файлов и других приложениях через SAF (Storage Access Framework).",
-      "scheduleDescription": "Если включено, операция будет выполняться <strong>регулярно</strong> по указанному ниже cron-расписанию.",
+      "scheduleDescription": "Если включено, операция будет выполняться <strong>регулярно<\/strong> по указанному ниже cron-расписанию.",
       "scheduleSubtitle": "Автоматически запускать эту операцию по регулярному расписанию.",
       "sourcePaths": "Пути источников",
       "destinationPath": "Путь назначения",
@@ -1646,7 +1646,7 @@
       "enterSourcePath": "Введите путь источника...",
       "otherRemotes": "Другие подключения",
       "enterDestPath": "Введите путь назначения...",
-      "enterDownloadUrl": "Введите URL загрузки, например https://example.com/file.zip",
+      "enterDownloadUrl": "Введите URL загрузки, например https:\/\/example.com\/file.zip",
       "copyUrlCustomFilenamePlaceholder": "Имя файла автоматически (необязательно)",
       "copyUrlFileSettingsWarning": "Пользовательские имена задаются отдельно для каждой строки URL выше. Если имя не указано, оно будет определено автоматически.",
       "urlLabel": "URL",
@@ -1715,19 +1715,19 @@
       "cronOptions": {
         "everyMinute": "* (каждую минуту)",
         "onTheHour": "0 (в начале часа)",
-        "every5Minutes": "*/5 (каждые 5 минут)",
-        "every10Minutes": "*/10 (каждые 10 минут)",
-        "every15Minutes": "*/15 (каждые 15 минут)",
-        "every30Minutes": "*/30 (каждые 30 минут)",
+        "every5Minutes": "*\/5 (каждые 5 минут)",
+        "every10Minutes": "*\/10 (каждые 10 минут)",
+        "every15Minutes": "*\/15 (каждые 15 минут)",
+        "every30Minutes": "*\/30 (каждые 30 минут)",
         "everyHour": "* (каждый час)",
         "midnight": "0 (полночь)",
-        "every2Hours": "*/2 (каждые 2 часа)",
-        "every4Hours": "*/4 (каждые 4 часа)",
-        "every6Hours": "*/6 (каждые 6 часов)",
+        "every2Hours": "*\/2 (каждые 2 часа)",
+        "every4Hours": "*\/4 (каждые 4 часа)",
+        "every6Hours": "*\/6 (каждые 6 часов)",
         "everyDay": "* (каждый день)",
         "firstDay": "1 (первый день)",
         "middle": "15 (середина месяца)",
-        "every2Days": "*/2 (каждые 2 дня)",
+        "every2Days": "*\/2 (каждые 2 дня)",
         "everyMonth": "* (каждый месяц)",
         "intervalN": {
           "one": "{{count}} час",
@@ -2191,7 +2191,7 @@
       "openFlowOverlay": "Переключить рабочую область Flow",
       "closeDialog": "Закрыть окно или отменить действие",
       "saveWorkflow": "Сохранить рабочий процесс",
-      "deleteSelected": "Удалить выбранные узлы/ребра"
+      "deleteSelected": "Удалить выбранные узлы\/ребра"
     },
     "categories": {
       "global": "Глобальные",
@@ -2216,6 +2216,47 @@
       "confirmTitle": "Выполняются активные задачи",
       "confirmMessage": "В RClone Manager выполняются активные задачи (передачи: {{jobs}}, монтирования: {{mounts}}, сервера: {{serves}}). Вы уверены, что хотите остановить всё и выйти?",
       "stopAndQuit": "Остановить и выйти"
+    }
+  },
+  "powerMenu": {
+    "title": "Параметры питания",
+    "executing": "Выполнение действия...",
+    "activeOpsTitle": "Текущие активные задачи",
+    "activeOpsCount": "Выполняется: передач - {{jobs}}, точек монтирования - {{mounts}}, серверов - {{serves}}",
+    "actions": {
+      "shutdownApp": {
+        "title": "Закрыть приложение",
+        "desc": "Безопасно останавливает RClone Manager и фоновые задачи"
+      },
+      "restartApp": {
+        "title": "Перезапустить приложение",
+        "desc": "Перезапускает приложение и веб-сервер"
+      },
+      "emergencyStop": {
+        "title": "Экстренная остановка",
+        "desc": "Немедленно останавливает все передачи и размонтирует диски"
+      },
+      "systemShutdown": {
+        "title": "Выключить систему",
+        "desc": "Полностью выключает хост-компьютер \/ сервер"
+      },
+      "systemSleep": {
+        "title": "Спящий режим",
+        "desc": "Переводит хост-систему в спящий режим"
+      },
+      "systemLock": {
+        "title": "Заблокировать сеанс",
+        "desc": "Блокирует текущий сеанс пользователя"
+      }
+    },
+    "status": {
+      "shuttingDown": "Приложение завершает работу...",
+      "restarting": "Приложение перезапускается...",
+      "stoppingOperations": "Остановка всех операций...",
+      "emergencyStopSuccess": "Все активные операции и монтирования остановлены",
+      "hostShuttingDown": "Операционная система выключается...",
+      "hostSleeping": "Перевод системы в спящий режим...",
+      "hostLocking": "Блокировка сеанса пользователя..."
     }
   },
   "modals": {
@@ -2418,7 +2459,7 @@
         "max": "Значение должно быть не больше {{val}}.",
         "invalidPath": "Введите корректный абсолютный путь к файлу.",
         "bandwidth": "Некорректный формат, например 10M или 5M:2M.",
-        "urlArray": "Все элементы должны быть корректными URL, например https://...",
+        "urlArray": "Все элементы должны быть корректными URL, например https:\/\/...",
         "reserved": "Зарезервированное значение: {{value}}",
         "invalid": "Некорректное значение."
       },
@@ -2833,7 +2874,7 @@
       "clear": "Очистить консоль",
       "emptyTitle": "RC-консоль rclone",
       "emptyHint": "Выполняйте любые вызовы удалённого управления rclone. Начните вводить, чтобы увидеть подсказки, или введите help для справки по синтаксису.",
-      "placeholder": "rc-команда, например core/version",
+      "placeholder": "rc-команда, например core\/version",
       "run": "Выполнить",
       "statusOk": "OK",
       "statusError": "Ошибка",
@@ -2842,7 +2883,7 @@
       "dangerous": "Опасно",
       "confirmDanger": "{{command}} может удалить данные или изменить состояние rclone. Нажмите Enter ещё раз для выполнения, Esc для отмены.",
       "suggestionsUnavailable": "Подсказки недоступны: не удалось получить список команд от rclone.",
-      "helpText": "Выполните любой вызов удалённого управления (rc) rclone.\n\n  core/version\n  operations/list fs=drive: remote=Photos\n  operations/list --json '{\"fs\":\"drive:\"}'\n  core/command -a ls -a drive: -o max-depth=1\n\nПары ключ=значение отправляются как строки, как в \"rclone rc\".\n-o имя=значение заполняет \"opt\", -a значение заполняет \"arg\", --json принимает объект JSON.\nДобавьте _async=true, чтобы выполнить вызов как задание, и _group=имя, чтобы задать группу статистики.\n\nTab дополняет команду, ↑/↓ листают историю, Ctrl+L или \"clear\" очищает консоль.\nhelp <команда> открывает документацию вызова, а список API слева позволяет просмотреть все вызовы.",
+      "helpText": "Выполните любой вызов удалённого управления (rc) rclone.\n\n  core\/version\n  operations\/list fs=drive: remote=Photos\n  operations\/list --json '{\"fs\":\"drive:\"}'\n  core\/command -a ls -a drive: -o max-depth=1\n\nПары ключ=значение отправляются как строки, как в \"rclone rc\".\n-o имя=значение заполняет \"opt\", -a значение заполняет \"arg\", --json принимает объект JSON.\nДобавьте _async=true, чтобы выполнить вызов как задание, и _group=имя, чтобы задать группу статистики.\n\nTab дополняет команду, ↑\/↓ листают историю, Ctrl+L или \"clear\" очищает консоль.\nhelp <команда> открывает документацию вызова, а список API слева позволяет просмотреть все вызовы.",
       "errors": {
         "empty": "Сначала введите команду.",
         "unclosedQuote": "Кавычка не закрыта. Обратная косая черта перед кавычкой экранирует её, поэтому путь в кавычках нужно заканчивать двумя обратными косыми чертами (C:\\dir\\\\).",
@@ -2932,10 +2973,10 @@
         "lost": "Задание не найдено",
         "stop": "Остановить",
         "transfers": {
-          "one": "{{done}} / {{count}} передача",
-          "few": "{{done}} / {{count}} передачи",
-          "many": "{{done}} / {{count}} передач",
-          "other": "{{done}} / {{count}} передачи"
+          "one": "{{done}} \/ {{count}} передача",
+          "few": "{{done}} \/ {{count}} передачи",
+          "many": "{{done}} \/ {{count}} передач",
+          "other": "{{done}} \/ {{count}} передачи"
         },
         "checks": {
           "one": "{{count}} проверка",
@@ -3399,7 +3440,7 @@
       "shortcutTooltip": "Ярлык (общий элемент)",
       "sharedItemTooltip": "Общий элемент",
       "onedriveRemoteTooltip": "Внешний общий элемент",
-      "linkTooltip": "Ссылка / Ярлык",
+      "linkTooltip": "Ссылка \/ Ярлык",
       "shortcutBadge": "Ярлык",
       "sharedBadge": "Общий"
     },
@@ -4086,7 +4127,7 @@
       "cleanupFailed": "Не удалось выполнить очистку на «{{fs}}»: {{error}}",
       "systemPowerFailed": "Не удалось выполнить действие питания системы «{{action}}»: {{error}}",
       "missingMountPoint": "В конфигурации узла unmount отсутствует «mountPoint», а целевой узел не предоставил точку монтирования",
-      "missingStopServeTarget": "В конфигурации узла stop_serve отсутствуют и «targetNodeId»/«serverId», и «remoteName»",
+      "missingStopServeTarget": "В конфигурации узла stop_serve отсутствуют и «targetNodeId»\/«serverId», и «remoteName»",
       "rcCommandFailed": "Команда RC «{{command}}» завершилась ошибкой: {{error}}",
       "unsupportedNodeType": "Тип узла рабочего процесса «{{type}}» не поддерживается на этой платформе или в этой версии",
       "nodeCrashed": "Узел «{{node}}» аварийно завершился: {{reason}}",
@@ -4143,7 +4184,7 @@
       "directoryNotEmpty": "Выбранная папка не пуста. Выберите пустую папку или включите '--allow-non-empty'.",
       "winfspMissing": "Драйвер WinFsp не установлен. Установите WinFsp для монтирования виртуальных дисков в Windows.",
       "fuseMissing": "Пакет FUSE (fuse3) не установлен в системе. Установите fuse3 для монтирования.",
-      "macfuseMissing": "macFUSE / FUSE-T не установлен. Установите macFUSE для монтирования в macOS.",
+      "macfuseMissing": "macFUSE \/ FUSE-T не установлен. Установите macFUSE для монтирования в macOS.",
       "noFreeDriveLetter": "Нет свободной буквы диска для автоматического монтирования. Освободите букву или выберите папку.",
       "driveLetterInUse": "Выбранная буква диска уже используется системой.",
       "permissionDenied": "Отказано в доступе при попытке монтирования.",
@@ -4155,7 +4196,7 @@
       "directoriesOnly": "{{operation}} поддерживает только каталоги, а не файлы: {{source}}",
       "sourcePathInvalid": "Не удалось разобрать исходный путь: {{path}}",
       "destinationPathInvalid": "Не удалось разобрать путь назначения: {{path}}",
-      "filePathsInvalid": "Не удалось разобрать источник '{{source}}' или назначение '{{destination}}' как путь к файлу. Используйте формат 'remote:путь/к/файлу' или локальный путь.",
+      "filePathsInvalid": "Не удалось разобрать источник '{{source}}' или назначение '{{destination}}' как путь к файлу. Используйте формат 'remote:путь\/к\/файлу' или локальный путь.",
       "unsupportedOperation": "Операция {{operation}} не может выполняться как передача",
       "destinationMissing": "Назначение не указано",
       "sourceOverlapsDestination": "Источник {{source}} и назначение {{destination}} пересекаются: одно находится внутри другого. Выберите назначение, которое не пересекается ни с одним источником.",
@@ -4167,7 +4208,7 @@
       "remoteEmpty": "Название подключения не может быть пустым",
       "addressAlreadyInUse": "Выбранный порт или адрес уже используется другим приложением. Выберите другой порт.",
       "privilegedPort": "Порты ниже 1024 требуют прав администратора. Выберите порт 1024 или выше.",
-      "tlsError": "Не удалось загрузить или разобрать SSL/TLS сертификат.",
+      "tlsError": "Не удалось загрузить или разобрать SSL\/TLS сертификат.",
       "startFailed": "Не удалось запустить сервер: {{error}}",
       "stopFailed": "Не удалось остановить сервер: {{error}}",
       "profileNotRunning": "Не найден запущенный сервер для профиля «{{profile}}» на {{remote}}"
@@ -4199,6 +4240,8 @@
       "filesFailed": "Файлы, которые не удалось загрузить: {{count}}"
     },
     "rclone": {
+      "downloadCancelled": "Загрузка отменена пользователем",
+      "noUpdateAvailable": "Нет доступных обновлений",
       "mountPluginInstallFailed": "Не удалось установить компонент подключения дисков: {{error}}",
       "mountPluginVerificationFailed": "Установка завершена, но проверка не пройдена. Может потребоваться перезапуск.",
       "configEncrypted": "Конфигурация зашифрована, но пароль не указан",
@@ -4227,9 +4270,7 @@
       "startupTimeout": "Истекло время ожидания готовности API rclone ({{seconds}} с)",
       "librcloneInitFailed": "Не удалось инициализировать librclone: {{error}}",
       "encryptionCheckFailed": "Не удалось проверить, зашифрована ли конфигурация: {{error}}",
-      "configLoadFailed": "Не удалось загрузить файл конфигурации rclone: {{error}}",
-      "downloadCancelled": "Загрузка отменена пользователем",
-      "noUpdateAvailable": "Нет доступных обновлений"
+      "configLoadFailed": "Не удалось загрузить файл конфигурации rclone: {{error}}"
     },
     "security": {
       "passwordEmpty": "Пароль не может быть пустым",
@@ -4253,7 +4294,7 @@
     },
     "backend": {
       "nameEmpty": "Название бэкенда не может быть пустым",
-      "invalidName": "Название бэкенда не может начинаться с точки, заканчиваться точкой или пробелом, содержать / \\ : < > \" | ? * или быть зарезервированным именем, например CON",
+      "invalidName": "Название бэкенда не может начинаться с точки, заканчиваться точкой или пробелом, содержать \/ \\ : < > \" | ? * или быть зарезервированным именем, например CON",
       "cannotAddLocal": "Нельзя добавить бэкенд с названием 'Local'",
       "cannotRemoveLocal": "Нельзя удалить локальный бэкенд",
       "cannotRemoveActive": "Нельзя удалить активный бэкенд",
@@ -4476,26 +4517,26 @@
     "stop": "Остановить",
     "browse": "Открыть файлы",
     "browseInApp": "Открыть в приложении",
-    "jobsCount": "Задания [{{active}}/{{total}}]",
+    "jobsCount": "Задания [{{active}}\/{{total}}]",
     "jobsNone": "Задания [-]",
-    "mountCount": "Диски [{{active}}/{{total}}]",
-    "syncCount": "Синхронизация [{{active}}/{{total}}]",
-    "copyCount": "Копирование [{{active}}/{{total}}]",
-    "moveCount": "Перемещение [{{active}}/{{total}}]",
-    "bisyncCount": "Двусторонняя синхронизация [{{active}}/{{total}}]",
-    "checkCount": "Проверка [{{active}}/{{total}}]",
-    "cryptcheckCount": "Проверка шифрования [{{active}}/{{total}}]",
-    "deleteCount": "Удаление [{{active}}/{{total}}]",
-    "copyurlCount": "Копирование по URL [{{active}}/{{total}}]",
-    "archivecreateCount": "Архивация [{{active}}/{{total}}]",
-    "serveCount": "Серверы [{{active}}/{{total}}]",
-    "quickRunsCount": "Быстрые запуски [{{active}}/{{total}}]",
+    "mountCount": "Диски [{{active}}\/{{total}}]",
+    "syncCount": "Синхронизация [{{active}}\/{{total}}]",
+    "copyCount": "Копирование [{{active}}\/{{total}}]",
+    "moveCount": "Перемещение [{{active}}\/{{total}}]",
+    "bisyncCount": "Двусторонняя синхронизация [{{active}}\/{{total}}]",
+    "checkCount": "Проверка [{{active}}\/{{total}}]",
+    "cryptcheckCount": "Проверка шифрования [{{active}}\/{{total}}]",
+    "deleteCount": "Удаление [{{active}}\/{{total}}]",
+    "copyurlCount": "Копирование по URL [{{active}}\/{{total}}]",
+    "archivecreateCount": "Архивация [{{active}}\/{{total}}]",
+    "serveCount": "Серверы [{{active}}\/{{total}}]",
+    "quickRunsCount": "Быстрые запуски [{{active}}\/{{total}}]",
+    "workflowsCount": "Рабочие процессы [{{active}}\/{{total}}]",
     "tooltipDefault": "RClone Manager",
     "tooltipTasks": "Заданий: {{count}}",
     "tooltipMounts": "Подключённых дисков: {{count}}",
     "tooltipServes": "Серверов: {{count}}",
-    "workflowsCount": "Рабочие процессы [{{active}}/{{total}}]",
-    "indexCount": "Списки каталогов [{{active}}/{{total}}]"
+    "indexCount": "Списки каталогов [{{active}}\/{{total}}]"
   },
   "powerInhibitor": {
     "reason": "Выполняются активные операции: {{details}}",
@@ -4503,7 +4544,7 @@
     "jobs": "Задачи: {{count}}",
     "serves": "Серверы: {{count}}",
     "progress": "{{done}} из {{total}}",
-    "speed": "{{speed}}/с",
+    "speed": "{{speed}}\/с",
     "timeLeft": "осталось {{time}}",
     "checked": "Проверено: {{count}}"
   },
@@ -4563,6 +4604,10 @@
       "jobCompleted": "Операция «{{type}}» для {{remote}} (бэкенд {{backend}}) успешно завершена.",
       "jobFailed": "Операция «{{type}}» для {{remote}} (бэкенд {{backend}}) не выполнена: {{error}}",
       "jobStopped": "Операция «{{type}}» для {{remote}} (бэкенд {{backend}}) остановлена.",
+      "workflowStarted": "Запущен рабочий процесс '{{name}}'.",
+      "workflowCompleted": "Процесс '{{name}}' успешно завершен за {{duration}}.",
+      "workflowFailed": "Процесс '{{name}}' завершился с ошибкой: {{error}}",
+      "workflowStopped": "Процесс '{{name}}' был остановлен.",
       "serveStarted": "Сервер для {{remote}}, бэкенд {{backend}}, запущен.",
       "serveFailed": "Не удалось запустить сервер для {{remote}}, бэкенд {{backend}}: {{error}}",
       "serveStopped": "Сервер для {{remote}} остановлен на {{backend}}.",
@@ -4596,10 +4641,6 @@
       "enginePasswordRequired": "Для доступа к файлу конфигурации требуется пароль.",
       "engineAuthFailed": "Не удалось пройти аутентификацию в движке rclone: {{error}}",
       "powerInhibited": "Активные операции предотвращают переход системы в спящий режим.",
-      "workflowStarted": "Запущен рабочий процесс '{{name}}'.",
-      "workflowCompleted": "Процесс '{{name}}' успешно завершен за {{duration}}.",
-      "workflowFailed": "Процесс '{{name}}' завершился с ошибкой: {{error}}",
-      "workflowStopped": "Процесс '{{name}}' был остановлен.",
       "unmountFailed": "Не удалось размонтировать {{remote}} на {{backend}}: {{error}}",
       "serveStopFailed": "Не удалось остановить сервер {{protocol}} для {{remote}} на {{backend}}: {{error}}"
     },
@@ -4867,9 +4908,9 @@
       "actions": {
         "duplicate": "Дублировать узел",
         "delete": "Удалить узел",
+        "inspectJob": "Инспектировать задачу",
         "duplicateWorkflow": "Дублировать процесс",
-        "deleteWorkflow": "Удалить процесс",
-        "inspectJob": "Инспектировать задачу"
+        "deleteWorkflow": "Удалить процесс"
       },
       "canvas": {
         "navigation": "Навигация по холсту",
@@ -4909,7 +4950,7 @@
         "warningsCount": "Предупреждения ({{count}})",
         "parameters": "Параметры и опции",
         "nodeTitle": "Название узла",
-        "nodeSubtitle": "Подзаголовок / Описание",
+        "nodeSubtitle": "Подзаголовок \/ Описание",
         "subtitlePlaceholder": "Напр. Ежедневное резервное копирование",
         "cronExpression": "Выражение Cron",
         "invalidCron": "Недопустимое выражение cron",
@@ -4917,7 +4958,7 @@
         "watchFolder": "Путь к отслеживаемой папке",
         "debounceSeconds": "Задержка стабилизации (сек)",
         "remote": "Удаленный диск",
-        "localOrSelect": "Локальный / Выбрать диск",
+        "localOrSelect": "Локальный \/ Выбрать диск",
         "sourcePath": "Исходный путь (srcFs)",
         "destinationPath": "Путь назначения (dstFs)",
         "mountPoint": "Точка монтирования",
@@ -4936,11 +4977,11 @@
         "opEquals": "Равно (==)",
         "opNotEquals": "Не равно (!=)",
         "opContains": "Содержит",
-        "opTruthy": "Не пусто / Истинно (Truthy)",
-        "leftValue": "Левое выражение / Значение",
+        "opTruthy": "Не пусто \/ Истинно (Truthy)",
+        "leftValue": "Левое выражение \/ Значение",
         "rightValue": "Правое сравниваемое значение",
         "conditionValuePlaceholder": "значение или {{nodes.id.field}}",
-        "conditionFilePathPlaceholder": "/путь/к/файлу или {{nodes.id.path}}",
+        "conditionFilePathPlaceholder": "\/путь\/к\/файлу или {{nodes.id.path}}",
         "targetNode": "Целевой узел",
         "targetNodeField": "Поле вывода",
         "targetNodePlaceholder": "Выберите целевой узел",
@@ -4950,24 +4991,28 @@
         "alertMessage": "Текст оповещения",
         "severity": "Уровень важности",
         "severityInfo": "Информация",
-        "severityError": "Ошибка / Предупреждение",
+        "severityError": "Ошибка \/ Предупреждение",
+        "manualDesc": "Ручной запуск запускает процесс по запросу. Дополнительная настройка не требуется.",
+        "parallelForkDesc": "Разделяет выполнение на несколько параллельных ветвей.",
+        "joinDesc": "Ожидает завершения всех входящих параллельных ветвей перед продолжением.",
+        "jobEventProfile": "Целевой профиль \/ задача",
+        "jobEventPlaceholder": "Выберите профиль для отслеживания",
+        "targetMountNode": "Целевой узел монтирования",
+        "targetMountNodePlaceholder": "Выберите узел монтирования",
+        "targetServeNode": "Целевой узел сервера",
+        "targetServeNodePlaceholder": "Выберите узел сервера",
+        "unmountPlaceholder": "\/mnt\/remote или C:\\Mount",
+        "delayPreset5s": "5 с",
+        "delayPreset15s": "15 с",
+        "delayPreset30s": "30 с",
+        "delayPreset1m": "1 мин",
+        "delayPreset5m": "5 мин",
         "openDetailed": "Подробные настройки",
         "openDetailedTooltip": "Открыть панель расширенных параметров и флагов",
         "activeConfig": "Активная конфигурация и флаги",
         "noActiveConfig": "Дополнительные флаги или фильтры не настроены",
         "removeFlag": "Удалить параметр",
         "addFlagsHint": "Нажмите Подробные настройки для настройки расширенных флагов Rclone, фильтров и опций VFS.",
-        "manualDesc": "Ручной запуск запускает процесс по запросу. Дополнительная настройка не требуется.",
-        "parallelForkDesc": "Разделяет выполнение на несколько параллельных ветвей.",
-        "joinDesc": "Ожидает завершения всех входящих параллельных ветвей перед продолжением.",
-        "jobEventProfile": "Целевой профиль / задача",
-        "jobEventPlaceholder": "Выберите профиль для отслеживания",
-        "unmountPlaceholder": "/mnt/remote или C:\\Mount",
-        "delayPreset5s": "5 с",
-        "delayPreset15s": "15 с",
-        "delayPreset30s": "30 с",
-        "delayPreset1m": "1 мин",
-        "delayPreset5m": "5 мин",
         "appStartDesc": "Автоматический запуск при старте приложения с возможностью задержки.",
         "startupDelay": "Задержка запуска (секунды)",
         "delay0s": "Немедленно (0 с)",
@@ -4977,7 +5022,7 @@
         "eventStateSuccess": "Только при успехе",
         "eventStateFailed": "Только при ошибке",
         "optionalPath": "Необязательный путь к подпапке",
-        "scriptCommand": "Команда / путь к скрипту",
+        "scriptCommand": "Команда \/ путь к скрипту",
         "scriptArguments": "Аргументы (необязательно)",
         "workingDir": "Рабочая директория (необязательно)",
         "failOnError": "Останавливать при ошибке",
@@ -4986,20 +5031,20 @@
         "stopStatus": "Статус завершения",
         "stopStatusSuccess": "Завершить успешно",
         "stopStatusFailed": "Прервать с ошибкой",
-        "stopMessage": "Сообщение об остановке / причина",
+        "stopMessage": "Сообщение об остановке \/ причина",
         "stopMessagePlaceholder": "Причина остановки рабочего процесса",
         "powerAction": "Действие питания",
         "powerSleep": "Спящий режим",
         "powerShutdown": "Выключение компьютера",
         "powerHibernate": "Гибернация",
-        "powerLock": "Блокировка экрана / сеанса",
+        "powerLock": "Блокировка экрана \/ сеанса",
         "auditMessage": "Сообщение журнала аудита",
         "severityWarn": "Предупреждение",
         "opNotContains": "Не содержит",
         "opGreaterThan": "Больше (>)",
         "opLessThan": "Меньше (<)",
         "opIsEmpty": "Пусто",
-        "opFileExists": "Файл/путь существует",
+        "opFileExists": "Файл\/путь существует",
         "executionStatus": "Статус выполнения",
         "liveActiveService": "Активная фоновая служба",
         "currentlyMounted": "Смонтировано в",
@@ -5008,15 +5053,11 @@
         "stopServeNow": "Остановить сервер",
         "openInBrowser": "Открыть в браузере",
         "serveProtocol": "Протокол раздачи",
-        "serveAddress": "Адрес / порт раздачи",
-        "targetMountNode": "Целевой узел монтирования",
-        "targetMountNodePlaceholder": "Выберите узел монтирования",
-        "targetServeNode": "Целевой узел сервера",
-        "targetServeNodePlaceholder": "Выберите узел сервера",
+        "serveAddress": "Адрес \/ порт раздачи",
         "modeTargetNode": "Целевой узел",
         "serverId": "ID сервера",
         "modeCustom": "Свой",
-        "alertAction": "Действие оповещения / Канал",
+        "alertAction": "Действие оповещения \/ Канал",
         "selectAlertAction": "Выберите действие оповещения...",
         "noAlertActionsFound": "Сохраненные действия оповещений не найдены",
         "openAlertsModal": "Настроить действия",
@@ -5087,6 +5128,10 @@
           "healthStatusMsg": "Шаг рабочего процесса завершён со статусом: {{prev.status}}.\nПередано: {{prev.bytesFormatted}}"
         }
       },
+      "liveStatus": {
+        "mounted": "Смонтировано",
+        "serving": "Сервер запущен"
+      },
       "status": {
         "running": "Выполняется",
         "success": "Завершено",
@@ -5141,6 +5186,8 @@
         "notificationDesc": "Показать системное всплывающее уведомление",
         "unmount": "Размонтировать диск",
         "unmountDesc": "Безопасное размонтирование активной файловой системы",
+        "stopServe": "Остановить сервер",
+        "stopServeDesc": "Остановить активные сетевые службы для хранилища",
         "appStart": "При запуске приложения",
         "appStartDesc": "Автоматический запуск при старте RClone Manager",
         "cleanup": "Очистка корзины",
@@ -5155,8 +5202,6 @@
         "systemPowerDesc": "Спящий режим, блокировка или выключение системы",
         "logAudit": "Журнал аудита",
         "logAuditDesc": "Записать запись в журнал выполнения процесса",
-        "stopServe": "Остановить сервер",
-        "stopServeDesc": "Остановить активные сетевые службы для хранилища",
         "sync": "Синхронизировать",
         "copy": "Копировать",
         "check": "Проверить",
@@ -5225,6 +5270,7 @@
       "name": "Название процесса",
       "description": "Описание процесса",
       "descriptionPlaceholder": "Опишите назначение этого рабочего процесса...",
+      "showInTray": "Показывать в системном трее",
       "deleteConfirm": "Вы действительно хотите удалить этот процесс?",
       "stats": {
         "title": "Обзор",
@@ -5232,10 +5278,6 @@
         "connections": "Связи",
         "created": "Создано",
         "updated": "Обновлено"
-      },
-      "liveStatus": {
-        "mounted": "Смонтировано",
-        "serving": "Сервер запущен"
       },
       "recipes": {
         "driftCheckSync": {
@@ -5303,7 +5345,7 @@
         },
         "watchUpload": {
           "name": "Отслеживание папки и автозагрузка",
-          "description": "Отслеживает локальную папку и копирует новые/измененные файлы в облако.",
+          "description": "Отслеживает локальную папку и копирует новые\/измененные файлы в облако.",
           "nodes": {
             "node-action-notify": {
               "title": "Автозагрузка завершена",
@@ -5335,7 +5377,7 @@
         "manualTriggerDesc": "Запускается вручную по требованию",
         "vfsRefresh": {
           "name": "Автоматизация обновления кэша VFS",
-          "description": "Отправляет RC-команду vfs/refresh для перезагрузки кэша каталогов на смонтированных дисках и уведомляет рабочий стол.",
+          "description": "Отправляет RC-команду vfs\/refresh для перезагрузки кэша каталогов на смонтированных дисках и уведомляет рабочий стол.",
           "nodes": {
             "node-notify-success": {
               "title": "Кэш VFS обновлён",
@@ -5355,7 +5397,6 @@
         "title": "Добро пожаловать в конструктор рабочих процессов",
         "subtitle": "Создайте новый рабочий процесс или выберите готовый шаблон для автоматизации операций rclone."
       },
-      "showInTray": "Показывать в системном трее",
       "copyName": "{{name}} (копия)"
     },
     "shortcuts": {
@@ -5407,11 +5448,11 @@
       "recommended": "Рекомендуемые настройки",
       "objectStorage": "Объектное хранилище (S3, B2, GCS)",
       "webdav": "WebDAV",
-      "nextcloud": "Nextcloud / ownCloud"
+      "nextcloud": "Nextcloud \/ ownCloud"
     },
     "builtInDescription": {
       "recommended": "Полный кэш VFS и сбалансированные настройки передачи, с которых начинается каждое новое подключение.",
-      "objectStorage": "Рекомендуемые настройки плюс оптимизация для S3, Backblaze B2 и Google Cloud Storage: параллельная загрузка, более крупные фрагменты, без HTTP/2.",
+      "objectStorage": "Рекомендуемые настройки плюс оптимизация для S3, Backblaze B2 и Google Cloud Storage: параллельная загрузка, более крупные фрагменты, без HTTP\/2.",
       "webdav": "Рекомендуемые настройки с немного увеличенной задержкой отложенной записи для серверов WebDAV.",
       "nextcloud": "Настройки WebDAV с увеличенным размером фрагмента загрузки для Nextcloud и ownCloud."
     }
@@ -5430,7 +5471,7 @@
   "rcloneExamples": {
     "types": {
       "duration": {
-        "0s": "Откл. / Бесконечно (0s)",
+        "0s": "Откл. \/ Бесконечно (0s)",
         "10s": "10 секунд",
         "30s": "30 секунд",
         "1m": "1 минута",
@@ -5444,7 +5485,7 @@
         "off": "Отключено (off)"
       },
       "sizeSuffix": {
-        "0": "Без ограничений / Откл. (0)",
+        "0": "Без ограничений \/ Откл. (0)",
         "512k": "512 КиБ",
         "1M": "1 МиБ",
         "8M": "8 МиБ",
@@ -5458,7 +5499,7 @@
         "10G": "10 ГиБ",
         "100G": "100 ГиБ",
         "1T": "1 ТиБ",
-        "off": "Без ограничений / Откл. (off)"
+        "off": "Без ограничений \/ Откл. (off)"
       },
       "countSuffix": {
         "0": "Нет (0)",
@@ -5468,22 +5509,22 @@
         "100k": "100 000 (100k)",
         "1M": "1 миллион (1M)",
         "10M": "10 миллионов (10M)",
-        "off": "Без ограничений / Откл. (off)"
+        "off": "Без ограничений \/ Откл. (off)"
       },
       "bwTimetable": {
         "off": "Без ограничений (off)",
-        "512k": "512 КиБ/с",
-        "1M": "1 МиБ/с",
-        "5M": "5 МиБ/с",
-        "10M": "10 МиБ/с",
-        "50M": "50 МиБ/с",
+        "512k": "512 КиБ\/с",
+        "1M": "1 МиБ\/с",
+        "5M": "5 МиБ\/с",
+        "10M": "10 МиБ\/с",
+        "50M": "50 МиБ\/с",
         "split": "10M выгрузка, 50M загрузка",
         "schedule": "Расписание по времени"
       },
       "fileMode": {
-        "0644": "Владелец чтение/запись, Другие только чтение (0644)",
-        "0666": "Чтение/запись для всех (0666)",
-        "0755": "Владелец чтение/запись/исп, Другие чтение/исп (0755)",
+        "0644": "Владелец чтение\/запись, Другие только чтение (0644)",
+        "0666": "Чтение\/запись для всех (0666)",
+        "0755": "Владелец чтение\/запись\/исп, Другие чтение\/исп (0755)",
         "0777": "Полный доступ для всех (0777)"
       },
       "tristate": {
@@ -5491,47 +5532,6 @@
         "false": "Отключено (false)",
         "unset": "Не задано"
       }
-    }
-  },
-  "powerMenu": {
-    "title": "Параметры питания",
-    "executing": "Выполнение действия...",
-    "activeOpsTitle": "Текущие активные задачи",
-    "activeOpsCount": "Выполняется: передач - {{jobs}}, точек монтирования - {{mounts}}, серверов - {{serves}}",
-    "actions": {
-      "shutdownApp": {
-        "title": "Закрыть приложение",
-        "desc": "Безопасно останавливает RClone Manager и фоновые задачи"
-      },
-      "restartApp": {
-        "title": "Перезапустить приложение",
-        "desc": "Перезапускает приложение и веб-сервер"
-      },
-      "emergencyStop": {
-        "title": "Экстренная остановка",
-        "desc": "Немедленно останавливает все передачи и размонтирует диски"
-      },
-      "systemShutdown": {
-        "title": "Выключить систему",
-        "desc": "Полностью выключает хост-компьютер / сервер"
-      },
-      "systemSleep": {
-        "title": "Спящий режим",
-        "desc": "Переводит хост-систему в спящий режим"
-      },
-      "systemLock": {
-        "title": "Заблокировать сеанс",
-        "desc": "Блокирует текущий сеанс пользователя"
-      }
-    },
-    "status": {
-      "shuttingDown": "Приложение завершает работу...",
-      "restarting": "Приложение перезапускается...",
-      "stoppingOperations": "Остановка всех операций...",
-      "emergencyStopSuccess": "Все активные операции и монтирования остановлены",
-      "hostShuttingDown": "Операционная система выключается...",
-      "hostSleeping": "Перевод системы в спящий режим...",
-      "hostLocking": "Блокировка сеанса пользователя..."
     }
   },
   "vault": {

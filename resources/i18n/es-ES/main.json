@@ -43,7 +43,7 @@
     "actions": "Acciones",
     "notConfigured": "No configurado",
     "unknown": "Desconocido",
-    "notAvailable": "N/D",
+    "notAvailable": "N\/D",
     "unlimited": "Sin límite",
     "limitedTo": "Limitado a {{rate}}"
   },
@@ -69,7 +69,7 @@
     "time": "Formato de fecha y hora no válido. Use ISO 8601: AAAA-MM-DDTHH:mm:ssZ",
     "bwTimetable": "Formato de ancho de banda no válido",
     "fileMode": "Debe ser formato octal (3-4 dígitos, cada uno 0-7). Ejemplo: 755",
-    "urlArray": "Todas las URL deben ser válidas y comenzar con http:// o https://",
+    "urlArray": "Todas las URL deben ser válidas y comenzar con http:\/\/ o https:\/\/",
     "bandwidth": "Formato de ancho de banda no válido. Use: 10M, 1G, 100K o combinaciones",
     "passwordMismatch": "Las contraseñas no coinciden",
     "remoteName": {
@@ -360,6 +360,7 @@
       "remoteFilter": "Filtro de remoto",
       "backendFilter": "Filtro de Backend",
       "profileFilter": "Filtro de Perfil",
+      "workflowFilter": "Filtro de flujos de trabajo",
       "autoAcknowledge": "Reconocimiento automático",
       "autoAcknowledgeHint": "Marcar alertas como reconocidas automáticamente. Ideal para alertas que ya activan notificaciones del sistema.",
       "actions": "Acciones a activar",
@@ -367,8 +368,7 @@
       "noActionsHint": "Debe crear una acción de alerta antes de poder asignarla a una regla.",
       "filtersEmptyHint": "Dejar vacío para que coincida con todos los eventos.",
       "scopeFilters": "Filtros de Ámbito",
-      "allEvents": "Todos los eventos",
-      "workflowFilter": "Filtro de flujos de trabajo"
+      "allEvents": "Todos los eventos"
     },
     "events": {
       "job": "Tareas y Operaciones de Archivos",
@@ -393,7 +393,7 @@
       "noActionsCreated": "Aún no se han creado acciones de alerta.",
       "kind": "Tipo de Acción",
       "os_toast": "Notificación de SO",
-      "webhook": "Webhook (HTTP/S)",
+      "webhook": "Webhook (HTTP\/S)",
       "script": "Script Personalizado",
       "telegram": "Telegram",
       "whatsapp": "WhatsApp",
@@ -401,13 +401,13 @@
       "email": "Correo electrónico",
       "placeholderName": "Introduce el nombre de la acción",
       "url": "URL de Webhook",
-      "method": "Método HTTP/S",
+      "method": "Método HTTP\/S",
       "timeout": "Tiempo de espera (segundos)",
       "bodyTemplate": "Plantilla del cuerpo (JSON)",
       "bodyTemplateHint": "Admite variables de Handlebars",
       "tlsVerify": "Verificación TLS",
       "retryCount": "Número de reintentos",
-      "command": "Comando / Ruta del script",
+      "command": "Comando \/ Ruta del script",
       "args": "Argumentos del script",
       "argsHint": "(Separados por espacios)",
       "scriptContextHint": "Inyectado como variables de entorno",
@@ -419,7 +419,7 @@
       "botToken": "Token del Bot",
       "chatId": "ID de chat",
       "telegramTopicId": "ID del tema (opcional)",
-      "usernameOrChatId": "Nombre de usuario / ID de chat",
+      "usernameOrChatId": "Nombre de usuario \/ ID de chat",
       "phone": "Número de teléfono",
       "apiKey": "Clave API",
       "gatewayUrl": "URL de Gateway",
@@ -427,8 +427,8 @@
       "messageTemplate": "Plantilla de mensaje",
       "messageTemplateHint": "Admite variables de Handlebars",
       "telegram_info": "Puedes encontrar tu Bot Token en @BotFather y tu Chat ID en @userinfobot.",
-      "telegram_botless_info": "El modo sin bot utiliza CallMeBot (https://api.callmebot.com) para enviar alertas de Telegram a tu usuario sin crear un token de bot.",
-      "whatsapp_callmebot_info": "Envía alertas de WhatsApp a través de CallMeBot (https://api.callmebot.com). Introduce tu número de teléfono (con código de país) y tu clave API de CallMeBot.",
+      "telegram_botless_info": "El modo sin bot utiliza CallMeBot (https:\/\/api.callmebot.com) para enviar alertas de Telegram a tu usuario sin crear un token de bot.",
+      "whatsapp_callmebot_info": "Envía alertas de WhatsApp a través de CallMeBot (https:\/\/api.callmebot.com). Introduce tu número de teléfono (con código de país) y tu clave API de CallMeBot.",
       "whatsapp_gateway_info": "Envía alertas de WhatsApp a través de tu gateway HTTP personalizado.",
       "host": "Servidor",
       "port": "Puerto",
@@ -442,7 +442,7 @@
       "to": "Dirección del destinatario",
       "encryption": "Cifrado",
       "subjectTemplate": "Plantilla de asunto",
-      "headers": "Cabeceras HTTP/S",
+      "headers": "Cabeceras HTTP\/S",
       "presets": "Preajustes",
       "discord": "Discord",
       "slack": "Slack",
@@ -460,6 +460,7 @@
     "resetFailed": "Error al restablecer {{key}} a los valores predeterminados.",
     "loadFailed": "No se pudo cargar la configuración de la aplicación.",
     "remoteResetSuccess": "Configuración para {{remote}} restablecida correctamente",
+    "remoteSaveFailed": "Error al guardar el remoto: {{error}}",
     "general": {
       "tray_enabled": {
         "label": "Habilitar icono de bandeja",
@@ -544,7 +545,7 @@
       },
       "rclone_flags": {
         "label": "Indicadores adicionales de Rclone",
-        "description": "Agregar indicadores adicionales al proceso de rclone (por ejemplo, --cache-dir=/path/to/cache). Algunos indicadores están reservados."
+        "description": "Agregar indicadores adicionales al proceso de rclone (por ejemplo, --cache-dir=\/path\/to\/cache). Algunos indicadores están reservados."
       },
       "rclone_env_vars": {
         "label": "Variables de entorno de Rclone",
@@ -675,7 +676,6 @@
         "description": "Antes de una subida, o de una copia o un traslado a otro remoto, muestra las opciones de transferencia. Las opciones predeterminadas vienen rellenadas y se puede importar una plantilla."
       }
     },
-    "remoteSaveFailed": "Error al guardar el remoto: {{error}}",
     "wizard": {
       "show_mascot": {
         "label": "Mostrar la mascota",
@@ -918,7 +918,7 @@
       "browse": "Navegar",
       "testingAction": "Probando...",
       "test": "Probar",
-      "existingBinaryPlaceholder": "/path/to/rclone",
+      "existingBinaryPlaceholder": "\/path\/to\/rclone",
       "status": {
         "untested": "No probado",
         "testing": "Probando...",
@@ -937,7 +937,7 @@
           "custom": {
             "description": "Elija una ruta de instalación personalizada.",
             "label": "Ruta de instalación",
-            "placeholder": "/path/to/install"
+            "placeholder": "\/path\/to\/install"
           },
           "existing": {
             "description": "Utilice un binario rclone existente.",
@@ -952,7 +952,7 @@
           "custom": {
             "description": "Seleccione un archivo de configuración de rclone personalizado.",
             "label": "Archivo de configuración",
-            "placeholder": "/path/to/rclone.conf"
+            "placeholder": "\/path\/to\/rclone.conf"
           },
           "existing": {
             "description": "Utilice un binario rclone existente (opcional).",
@@ -1001,6 +1001,9 @@
         "failDownload": "Error al descargar el archivo",
         "resolveChoose": "Elegir qué versión conservar"
       },
+      "messages": {
+        "resolveFailed": "No se pudo resolver el conflicto de archivos: {{error}}"
+      },
       "empty": {
         "noRecent": "No hay actividad de archivos reciente",
         "recentHint": "La actividad de archivos completada aparece aquí durante las operaciones.",
@@ -1023,9 +1026,6 @@
           "seconds": "{{seconds}}s",
           "lessThanSecond": "<1s"
         }
-      },
-      "messages": {
-        "resolveFailed": "No se pudo resolver el conflicto de archivos: {{error}}"
       },
       "titleDelete": "Actividad de eliminación",
       "titleActivity": "Actividad",
@@ -1135,7 +1135,7 @@
       "name": "Nombre",
       "required": "{{field}} es obligatorio",
       "alreadyExists": "{{name}} ya existe",
-      "forbiddenChars": "{{name}} contiene caracteres prohibidos ('/' o ':')",
+      "forbiddenChars": "{{name}} contiene caracteres prohibidos ('\/' o ':')",
       "create": "Crear"
     },
     "actions": {
@@ -1318,7 +1318,7 @@
       "invalidRegexp": "Expresión regular no válida",
       "noResults": "Sin resultados",
       "matches": "{{total}} coincidencias",
-      "matchPosition": "{{current}} / {{total}}"
+      "matchPosition": "{{current}} \/ {{total}}"
     },
     "jsonEditor": {
       "noFields": "No hay campos para mostrar en modo JSON",
@@ -1403,7 +1403,7 @@
       "mountPoint": "Punto de montaje",
       "remote": "Remoto",
       "invalidCommand": "Comando rclone no válido. Proporcione un comando con una operación admitida (por ejemplo, sync, copy, mount) o indicadores.",
-      "patch": "Parchear / Aplicar al activo",
+      "patch": "Parchear \/ Aplicar al activo",
       "patchProfile": "Parchear perfiles activos",
       "patchInfo": "No se especificó ninguna operación (sync, serve o mount). Las opciones importadas se aplicarán como un parche directamente a sus perfiles de configuración activos.",
       "patchInfoRemoteStep": "No se especificó ninguna operación (sync, serve o mount). Para aplicar estas opciones como un parche, navegue a un paso de configuración específico (por ejemplo, Sincronización, Montaje o Servir) en lugar del paso de Conexión.",
@@ -1421,7 +1421,7 @@
     "obscure": {
       "title": "Ocultar contraseña",
       "description": "Oculta una cadena en claro utilizando el algoritmo de oscurecimiento estándar de rclone para que pueda guardarse de forma segura en los archivos o parámetros de configuración.",
-      "clearPlaceholder": "Contraseña / Cadena en claro",
+      "clearPlaceholder": "Contraseña \/ Cadena en claro",
       "clearPlaceholderText": "Ingrese la contraseña en texto plano",
       "action": "Ocultar",
       "resultTitle": "Valor ocultado",
@@ -1448,13 +1448,13 @@
       "switchToJson": "Cambiar a modo JSON",
       "unknownTopLevelProperty": "Advertencia: '{{key}}' no es una propiedad de nivel superior estándar para este perfil y podría ignorarse.",
       "jsonEditorInfo": {
-        "sync": "Perfil de Sincronización/Copia/Movimiento: Establezca las rutas 'srcFs' y 'dstFs', los campos del perfil y las banderas de rclone (elimine el '--' inicial y reemplace '-' por '_').",
+        "sync": "Perfil de Sincronización\/Copia\/Movimiento: Establezca las rutas 'srcFs' y 'dstFs', los campos del perfil y las banderas de rclone (elimine el '--' inicial y reemplace '-' por '_').",
         "bisync": "Perfil de Sincronización Bidireccional (Bisync): Establezca las rutas 'path1' y 'path2', los campos del perfil y las banderas de rclone (elimine el '--' inicial y reemplace '-' por '_').",
         "check": "Perfil de verificación: configure las rutas 'srcFs' y 'dstFs', los campos de nivel de perfil y las banderas de verificación (elimine el '--' inicial y reemplace '-' por '_').",
         "mount": "Perfil de Montaje (Mount): Establezca las rutas 'fs' y 'mountPoint', 'mountType', los campos del perfil y las opciones de montaje (elimine el '--' inicial y reemplace '-' por '_').",
         "serve": "Perfil de Servicio (Serve): Establezca la ruta 'fs', 'serveType', los campos del perfil y las opciones de servicio (elimine el '--' inicial y reemplace '-' por '_').",
         "vfs": "Perfil VFS: Establezca las opciones personalizadas de caché de VFS, almacenamiento en búfer y compatibilidad como pares clave-valor (elimine el '--' inicial y reemplace '-' por '_').",
-        "filter": "Perfil de Filtro: Configure patrones globales, reglas de inclusión/exclusión y opciones de filtrado de archivos como pares clave-valor (elimine el '--' inicial y reemplace '-' por '_').",
+        "filter": "Perfil de Filtro: Configure patrones globales, reglas de inclusión\/exclusión y opciones de filtrado de archivos como pares clave-valor (elimine el '--' inicial y reemplace '-' por '_').",
         "backend": "Perfil de Backend: Configure opciones de protocolo avanzadas y configuraciones de conexión específicas del remoto como pares clave-valor (elimine el '--' inicial y reemplace '-' por '_').",
         "runtimeRemote": "Remoto en tiempo de ejecución: Establezca anulaciones de conexión dinámicas y ajustes de rendimiento como pares clave-valor (elimine el '--' inicial y reemplace '-' por '_')."
       },
@@ -1495,7 +1495,7 @@
       "operationDescription": "Configure las opciones de origen, destino e inicio automático para esta operación.",
       "allowOtherWarning": {
         "title": "Configuración de FUSE requerida",
-        "description": "Habilitar '--allow-other' requiere configurar /etc/fuse.conf en el sistema host para evitar fallos de montaje. Asegúrese de que 'user_allow_other' esté descomentado/habilitado en /etc/fuse.conf.",
+        "description": "Habilitar '--allow-other' requiere configurar \/etc\/fuse.conf en el sistema host para evitar fallos de montaje. Asegúrese de que 'user_allow_other' esté descomentado\/habilitado en \/etc\/fuse.conf.",
         "learnMore": "Buscar soporte en el foro de Rclone"
       },
       "hideCommandOptions": "Ocultar opciones de comando",
@@ -1603,7 +1603,7 @@
       "watchMixedSourcesNote": "Solo los directorios de origen locales se monitorearán en tiempo real. Los cambios en los orígenes remotos no activarán la sincronización automáticamente.",
       "watchFilterNote": "El Perfil de filtro se aplica al monitor de archivos. Los cambios en archivos o directorios excluidos (por patrón, tamaño o antigüedad) no iniciarán la sincronización.",
       "mobileSafMountNote": "En Android, al montar este remoto estará disponible en el selector de archivos del sistema y en otras aplicaciones a través de SAF (Storage Access Framework).",
-      "scheduleDescription": "Cuando está habilitada, esta operación se ejecutará de forma <strong>recurrente</strong> según la programación de cron a continuación.",
+      "scheduleDescription": "Cuando está habilitada, esta operación se ejecutará de forma <strong>recurrente<\/strong> según la programación de cron a continuación.",
       "scheduleSubtitle": "Ejecute esta operación automáticamente con una programación periódica.",
       "sourcePaths": "Rutas de origen",
       "destinationPath": "Ruta de destino",
@@ -1614,7 +1614,7 @@
       "enterSourcePath": "Introducir ruta de origen...",
       "otherRemotes": "Otros controles remotos",
       "enterDestPath": "Introducir ruta de destino...",
-      "enterDownloadUrl": "Introducir URL de descarga (p. ej., https://example.com/archivo.zip)",
+      "enterDownloadUrl": "Introducir URL de descarga (p. ej., https:\/\/example.com\/archivo.zip)",
       "copyUrlCustomFilenamePlaceholder": "Nombre de archivo automático (opcional)",
       "copyUrlFileSettingsWarning": "Los nombres de archivo personalizados se establecen individualmente para cada fila de URL anterior. Cualquier fila con un nombre de archivo vacío usará los nombres determinados automáticamente.",
       "urlLabel": "URL",
@@ -1683,19 +1683,19 @@
       "cronOptions": {
         "everyMinute": "* (Cada minuto)",
         "onTheHour": "0 (En punto)",
-        "every5Minutes": "*/5 (Cada 5 minutos)",
-        "every10Minutes": "*/10 (Cada 10 minutos)",
-        "every15Minutes": "*/15 (Cada 15 minutos)",
-        "every30Minutes": "*/30 (Cada 30 minutos)",
+        "every5Minutes": "*\/5 (Cada 5 minutos)",
+        "every10Minutes": "*\/10 (Cada 10 minutos)",
+        "every15Minutes": "*\/15 (Cada 15 minutos)",
+        "every30Minutes": "*\/30 (Cada 30 minutos)",
         "everyHour": "* (Cada hora)",
         "midnight": "0 (Medianoche)",
-        "every2Hours": "*/2 (Cada 2 horas)",
-        "every4Hours": "*/4 (Cada 4 horas)",
-        "every6Hours": "*/6 (Cada 6 horas)",
+        "every2Hours": "*\/2 (Cada 2 horas)",
+        "every4Hours": "*\/4 (Cada 4 horas)",
+        "every6Hours": "*\/6 (Cada 6 horas)",
         "everyDay": "* (Cada día)",
         "firstDay": "1 (Primer día)",
         "middle": "15 (Medio)",
-        "every2Days": "*/2 (Cada 2 días)",
+        "every2Days": "*\/2 (Cada 2 días)",
         "everyMonth": "* (Cada mes)",
         "intervalN": {
           "one": "{{count}} hora",
@@ -2068,7 +2068,7 @@
       "archiveextract": "Extraer archivo",
       "copyUrlDesc": "Generar URLs públicas de descarga para archivos",
       "archivecreate": "Archivar",
-      "archivecreateDesc": "Comprimir carpetas/archivos en un archivo (Zip, Tar, etc.)",
+      "archivecreateDesc": "Comprimir carpetas\/archivos en un archivo (Zip, Tar, etc.)",
       "default": "Predeterminado",
       "serveBehave": "Configure los protocolos de servicio (HTTP, FTP, etc.). Se admite el perfil múltiple.",
       "mountBehave": "Configure el comportamiento del montaje y el ajuste del sistema de archivos virtual.",
@@ -2141,9 +2141,9 @@
       "exportConfig": "Exportar configuración",
       "toggleBrowser": "Alternar explorador de archivos",
       "openFlowOverlay": "Alternar espacio de trabajo Flow",
-      "closeDialog": "Cerrar diálogo/Cancelar acción",
+      "closeDialog": "Cerrar diálogo\/Cancelar acción",
       "saveWorkflow": "Guardar flujo de trabajo",
-      "deleteSelected": "Eliminar nodos/aristas seleccionados"
+      "deleteSelected": "Eliminar nodos\/aristas seleccionados"
     },
     "categories": {
       "global": "Global",
@@ -2168,6 +2168,47 @@
       "confirmTitle": "Tareas activas en progreso",
       "confirmMessage": "RClone Manager tiene tareas activas ({{jobs}} transferencias, {{mounts}} montajes, {{serves}} servidores). ¿Seguro que desea detener todo y salir?",
       "stopAndQuit": "Detener y Salir"
+    }
+  },
+  "powerMenu": {
+    "title": "Opciones de energía",
+    "executing": "Ejecutando acción...",
+    "activeOpsTitle": "Tareas activas en curso",
+    "activeOpsCount": "{{jobs}} transferencias, {{mounts}} montajes, {{serves}} servicios en ejecución",
+    "actions": {
+      "shutdownApp": {
+        "title": "Cerrar aplicación",
+        "desc": "Detiene de forma segura RClone Manager y las tareas en segundo plano"
+      },
+      "restartApp": {
+        "title": "Reiniciar aplicación",
+        "desc": "Reinicia la aplicación y el servidor web"
+      },
+      "emergencyStop": {
+        "title": "Parada de emergencia",
+        "desc": "Detiene de inmediato todas las transferencias activas y desmonta las unidades"
+      },
+      "systemShutdown": {
+        "title": "Apagar sistema",
+        "desc": "Apaga por completo el PC \/ servidor anfitrión"
+      },
+      "systemSleep": {
+        "title": "Suspender \/ Dormir",
+        "desc": "Pone en suspensión el equipo anfitrión"
+      },
+      "systemLock": {
+        "title": "Bloquear sesión",
+        "desc": "Bloquea la sesión de usuario actual"
+      }
+    },
+    "status": {
+      "shuttingDown": "La aplicación se está cerrando...",
+      "restarting": "La aplicación se está reiniciando...",
+      "stoppingOperations": "Deteniendo todas las operaciones...",
+      "emergencyStopSuccess": "Todas las operaciones activas y montajes han sido detenidos",
+      "hostShuttingDown": "El sistema operativo se está apagando...",
+      "hostSleeping": "Poniendo el sistema en suspensión...",
+      "hostLocking": "Bloqueando la sesión del usuario..."
     }
   },
   "modals": {
@@ -2370,7 +2411,7 @@
         "max": "El valor no debe ser mayor que {{val}}.",
         "invalidPath": "Por favor, introduzca una ruta de archivo absoluta válida.",
         "bandwidth": "Formato no válido (p. ej., 10M o 5M:2M).",
-        "urlArray": "Todos los elementos deben ser URL válidas (p. ej., https://...).",
+        "urlArray": "Todos los elementos deben ser URL válidas (p. ej., https:\/\/...).",
         "reserved": "Valor reservado: {{value}}",
         "invalid": "Valor no válido."
       },
@@ -2781,7 +2822,7 @@
       "clear": "Limpiar consola",
       "emptyTitle": "Consola RC de rclone",
       "emptyHint": "Ejecuta cualquier llamada de control remoto de rclone. Empieza a escribir para ver sugerencias o escribe help para ver la sintaxis.",
-      "placeholder": "comando rc, p. ej. core/version",
+      "placeholder": "comando rc, p. ej. core\/version",
       "run": "Ejecutar",
       "statusOk": "OK",
       "statusError": "Error",
@@ -2790,7 +2831,7 @@
       "dangerous": "Peligroso",
       "confirmDanger": "{{command}} puede borrar datos o cambiar el estado de rclone. Pulsa Intro de nuevo para ejecutarlo, Esc para cancelar.",
       "suggestionsUnavailable": "Las sugerencias no están disponibles: no se pudo leer la lista de comandos de rclone.",
-      "helpText": "Ejecuta cualquier llamada de control remoto (rc) de rclone.\n\n  core/version\n  operations/list fs=drive: remote=Photos\n  operations/list --json '{\"fs\":\"drive:\"}'\n  core/command -a ls -a drive: -o max-depth=1\n\nLos pares clave=valor se envían como cadenas, igual que \"rclone rc\".\n-o nombre=valor rellena \"opt\", -a valor rellena \"arg\" y --json acepta un objeto JSON.\nAñade _async=true para ejecutar la llamada como trabajo, _group=nombre para fijar un grupo de estadísticas.\n\nTab completa un comando, ↑/↓ recorren el historial, Ctrl+L o \"clear\" vacían la consola.\nhelp <comando> abre la documentación de una llamada, y la lista de API de la izquierda permite explorarlas todas.",
+      "helpText": "Ejecuta cualquier llamada de control remoto (rc) de rclone.\n\n  core\/version\n  operations\/list fs=drive: remote=Photos\n  operations\/list --json '{\"fs\":\"drive:\"}'\n  core\/command -a ls -a drive: -o max-depth=1\n\nLos pares clave=valor se envían como cadenas, igual que \"rclone rc\".\n-o nombre=valor rellena \"opt\", -a valor rellena \"arg\" y --json acepta un objeto JSON.\nAñade _async=true para ejecutar la llamada como trabajo, _group=nombre para fijar un grupo de estadísticas.\n\nTab completa un comando, ↑\/↓ recorren el historial, Ctrl+L o \"clear\" vacían la consola.\nhelp <comando> abre la documentación de una llamada, y la lista de API de la izquierda permite explorarlas todas.",
       "errors": {
         "empty": "Escribe primero un comando.",
         "unclosedQuote": "Hay unas comillas sin cerrar. Una barra invertida antes de unas comillas las escapa, así que termina una ruta entre comillas con dos barras invertidas (C:\\dir\\\\).",
@@ -2801,7 +2842,7 @@
       },
       "backendHint": "El backend que recibe estas llamadas",
       "readOnly": "Solo lectura",
-      "readWrite": "Lectura/escritura",
+      "readWrite": "Lectura\/escritura",
       "readOnlyHint": "El modo de solo lectura solo deja pasar las llamadas que leen. Haz clic para cambiar.",
       "masked": "Secretos ocultos",
       "unmasked": "Secretos visibles",
@@ -2872,8 +2913,8 @@
         "lost": "Trabajo no encontrado",
         "stop": "Detener",
         "transfers": {
-          "one": "{{done}} / {{count}} transferencia",
-          "other": "{{done}} / {{count}} transferencias"
+          "one": "{{done}} \/ {{count}} transferencia",
+          "other": "{{done}} \/ {{count}} transferencias"
         },
         "checks": {
           "one": "{{count}} comprobación",
@@ -3321,7 +3362,7 @@
       "shortcutTooltip": "Acceso directo (Elemento compartido)",
       "sharedItemTooltip": "Elemento compartido",
       "onedriveRemoteTooltip": "Elemento compartido externo",
-      "linkTooltip": "Enlace / Acceso directo",
+      "linkTooltip": "Enlace \/ Acceso directo",
       "shortcutBadge": "Acceso directo",
       "sharedBadge": "Compartido"
     },
@@ -3451,7 +3492,7 @@
         "targetScopeAll": "Archivos y carpetas",
         "targetScopeFiles": "Solo archivos",
         "targetScopeFolders": "Solo carpetas",
-        "caseTransform": "Mayúsculas/minúsculas",
+        "caseTransform": "Mayúsculas\/minúsculas",
         "caseNone": "Sin cambios",
         "caseLower": "minúsculas",
         "caseUpper": "MAYÚSCULAS",
@@ -3601,7 +3642,6 @@
       "showTabs": "Mostrar pestañas abiertas",
       "openTabsCount": {
         "one": "{{count}} pestaña abierta",
-        "many": "{{count}} pestañas abiertas",
         "other": "{{count}} pestañas abiertas"
       }
     },
@@ -3865,7 +3905,7 @@
       "noRunning": "No hay trabajos activos en ejecución."
     },
     "automations": {
-      "activeCount": "{{active}} activo / {{total}} total",
+      "activeCount": "{{active}} activo \/ {{total}} total",
       "noScheduled": "No hay automatizaciones",
       "noConfigured": "No hay automatizaciones configuradas. Configure operaciones con cron o monitoreo de archivos en tiempo real para crear automatizaciones.",
       "nextRun": "Próxima ejecución:"
@@ -3945,7 +3985,7 @@
       "cleanupFailed": "Falló la limpieza en '{{fs}}': {{error}}",
       "systemPowerFailed": "No se pudo ejecutar la acción de energía del sistema '{{action}}': {{error}}",
       "missingMountPoint": "Falta 'mountPoint' en la configuración del nodo unmount y el nodo de destino no produjo un punto de montaje",
-      "missingStopServeTarget": "Faltan 'targetNodeId'/'serverId' y 'remoteName' en la configuración del nodo stop_serve",
+      "missingStopServeTarget": "Faltan 'targetNodeId'\/'serverId' y 'remoteName' en la configuración del nodo stop_serve",
       "rcCommandFailed": "El comando RC '{{command}}' falló: {{error}}",
       "unsupportedNodeType": "Tipo de nodo de flujo de trabajo '{{type}}' no compatible con esta plataforma o versión",
       "nodeCrashed": "El nodo '{{node}}' falló inesperadamente: {{reason}}",
@@ -4002,7 +4042,7 @@
       "directoryNotEmpty": "La carpeta seleccionada no está vacía. Elija una carpeta vacía o active '--allow-non-empty'.",
       "winfspMissing": "WinFsp no está instalado. Instale WinFsp para montar unidades virtuales en Windows.",
       "fuseMissing": "FUSE (fuse3) no está instalado en el sistema. Instale fuse3 para habilitar el montaje.",
-      "macfuseMissing": "macFUSE / FUSE-T no está instalado. Instale macFUSE para habilitar el montaje en macOS.",
+      "macfuseMissing": "macFUSE \/ FUSE-T no está instalado. Instale macFUSE para habilitar el montaje en macOS.",
       "noFreeDriveLetter": "No hay letras de unidad libres para el montaje automático. Libera una letra o selecciona una carpeta.",
       "driveLetterInUse": "La letra de unidad seleccionada ya está en uso por el sistema.",
       "permissionDenied": "Permiso denegado al intentar montar.",
@@ -4014,7 +4054,7 @@
       "directoriesOnly": "{{operation}} solo admite directorios, no archivos: {{source}}",
       "sourcePathInvalid": "No se pudo leer la ruta de origen: {{path}}",
       "destinationPathInvalid": "No se pudo leer la ruta de destino: {{path}}",
-      "filePathsInvalid": "No se pudo leer el origen '{{source}}' o el destino '{{destination}}' como ruta de archivo. Usa el formato 'remote:ruta/al/archivo' o una ruta local.",
+      "filePathsInvalid": "No se pudo leer el origen '{{source}}' o el destino '{{destination}}' como ruta de archivo. Usa el formato 'remote:ruta\/al\/archivo' o una ruta local.",
       "unsupportedOperation": "La operación {{operation}} no se puede ejecutar como transferencia",
       "destinationMissing": "No se especificó ningún destino",
       "sourceOverlapsDestination": "El origen {{source}} y el destino {{destination}} se solapan: uno está dentro del otro. Elige un destino que no se solape con ningún origen.",
@@ -4026,7 +4066,7 @@
       "remoteEmpty": "El nombre del remoto no puede estar vacío",
       "addressAlreadyInUse": "El puerto o dirección seleccionada ya está en uso por otra aplicación. Elija un puerto diferente.",
       "privilegedPort": "Los puertos inferiores a 1024 requieren permisos de administrador. Elija un puerto igual o superior a 1024.",
-      "tlsError": "Error al cargar o analizar el certificado SSL/TLS.",
+      "tlsError": "Error al cargar o analizar el certificado SSL\/TLS.",
       "startFailed": "Error al iniciar el servidor: {{error}}",
       "stopFailed": "Error al detener el servidor: {{error}}",
       "profileNotRunning": "No se encontró ningún servidor en ejecución para el perfil '{{profile}}' en {{remote}}"
@@ -4043,7 +4083,7 @@
       "diskFull": "El disco o unidad de destino está lleno. No hay suficiente espacio libre.",
       "fileLocked": "El archivo está bloqueado o en uso por otro proceso.",
       "readOnly": "El sistema de archivos de destino es de solo lectura o está protegido contra escritura.",
-      "ioError": "Error de E/S: {{error}}",
+      "ioError": "Error de E\/S: {{error}}",
       "intoItself": "La carpeta «{{name}}» no se puede copiar ni mover dentro de sí misma.",
       "noItems": "No se seleccionó ningún elemento."
     },
@@ -4058,6 +4098,8 @@
       "filesFailed": "Archivos que no se pudieron subir: {{count}}"
     },
     "rclone": {
+      "downloadCancelled": "Descarga cancelada por el usuario",
+      "noUpdateAvailable": "No hay actualizaciones disponibles",
       "mountPluginInstallFailed": "Error al instalar el complemento de montaje: {{error}}",
       "mountPluginVerificationFailed": "La instalación se realizó correctamente pero falló la verificación. Es posible que sea necesario reiniciar.",
       "configEncrypted": "La configuración está encriptada y no se proporcionó contraseña",
@@ -4086,9 +4128,7 @@
       "startupTimeout": "Se agotó el tiempo de espera para que la API de rclone estuviera lista ({{seconds}} s)",
       "librcloneInitFailed": "No se pudo inicializar librclone: {{error}}",
       "encryptionCheckFailed": "No se pudo comprobar si la configuración está cifrada: {{error}}",
-      "configLoadFailed": "No se pudo cargar el archivo de configuración de rclone: {{error}}",
-      "downloadCancelled": "Descarga cancelada por el usuario",
-      "noUpdateAvailable": "No hay actualizaciones disponibles"
+      "configLoadFailed": "No se pudo cargar el archivo de configuración de rclone: {{error}}"
     },
     "security": {
       "passwordEmpty": "La contraseña no puede estar vacía",
@@ -4112,7 +4152,7 @@
     },
     "backend": {
       "nameEmpty": "El nombre del backend no puede estar vacío",
-      "invalidName": "El nombre del backend no puede empezar por un punto, terminar en punto o espacio, contener / \\ : < > \" | ? * ni ser un nombre reservado como CON",
+      "invalidName": "El nombre del backend no puede empezar por un punto, terminar en punto o espacio, contener \/ \\ : < > \" | ? * ni ser un nombre reservado como CON",
       "cannotAddLocal": "No se puede agregar un backend llamado 'Local'",
       "cannotRemoveLocal": "No se puede eliminar el backend Local",
       "cannotRemoveActive": "No se puede eliminar el backend activo",
@@ -4186,7 +4226,7 @@
       "updateUnavailable": "El archivo de actualización ya no está disponible: {{error}}",
       "relaunchFailed": "Error al reiniciar la aplicación: {{error}}",
       "notWritable": "La ruta de actualización no tiene permisos de escritura",
-      "ioError": "Error de E/S: {{error}}",
+      "ioError": "Error de E\/S: {{error}}",
       "externallyManaged": "Esta instalación se actualiza a través de su gestor de paquetes o sistema de despliegue.",
       "disabledByAdministrator": "Application updates have been disabled by the administrator.",
       "unsupportedInstallation": "La instalación automática no es compatible con esta instalación.",
@@ -4333,26 +4373,26 @@
     "stop": "Detener",
     "browse": "Explorar",
     "browseInApp": "Explorar (en la app)",
-    "jobsCount": "Trabajos [{{active}}/{{total}}]",
+    "jobsCount": "Trabajos [{{active}}\/{{total}}]",
     "jobsNone": "Trabajos [-]",
-    "mountCount": "Montaje [{{active}}/{{total}}]",
-    "syncCount": "Sincronización [{{active}}/{{total}}]",
-    "copyCount": "Copia [{{active}}/{{total}}]",
-    "moveCount": "Movimiento [{{active}}/{{total}}]",
-    "bisyncCount": "BiSync [{{active}}/{{total}}]",
-    "checkCount": "Verificar [{{active}}/{{total}}]",
-    "cryptcheckCount": "Verificación cifrada [{{active}}/{{total}}]",
-    "deleteCount": "Eliminar [{{active}}/{{total}}]",
-    "copyurlCount": "Copiar URL [{{active}}/{{total}}]",
-    "archivecreateCount": "Archivar [{{active}}/{{total}}]",
-    "serveCount": "Servicio [{{active}}/{{total}}]",
-    "quickRunsCount": "Ejecuciones rápidas [{{active}}/{{total}}]",
+    "mountCount": "Montaje [{{active}}\/{{total}}]",
+    "syncCount": "Sincronización [{{active}}\/{{total}}]",
+    "copyCount": "Copia [{{active}}\/{{total}}]",
+    "moveCount": "Movimiento [{{active}}\/{{total}}]",
+    "bisyncCount": "BiSync [{{active}}\/{{total}}]",
+    "checkCount": "Verificar [{{active}}\/{{total}}]",
+    "cryptcheckCount": "Verificación cifrada [{{active}}\/{{total}}]",
+    "deleteCount": "Eliminar [{{active}}\/{{total}}]",
+    "copyurlCount": "Copiar URL [{{active}}\/{{total}}]",
+    "archivecreateCount": "Archivar [{{active}}\/{{total}}]",
+    "serveCount": "Servicio [{{active}}\/{{total}}]",
+    "quickRunsCount": "Ejecuciones rápidas [{{active}}\/{{total}}]",
+    "workflowsCount": "Flujos de trabajo [{{active}}\/{{total}}]",
     "tooltipDefault": "RClone Manager",
     "tooltipTasks": "Trabajos: {{count}}",
     "tooltipMounts": "Montajes: {{count}}",
     "tooltipServes": "Servicios: {{count}}",
-    "workflowsCount": "Flujos de trabajo [{{active}}/{{total}}]",
-    "indexCount": "Listados de directorio [{{active}}/{{total}}]"
+    "indexCount": "Listados de directorio [{{active}}\/{{total}}]"
   },
   "powerInhibitor": {
     "reason": "Operaciones activas en curso: {{details}}",
@@ -4360,7 +4400,7 @@
     "jobs": "Tareas: {{count}}",
     "serves": "Servidores: {{count}}",
     "progress": "{{done}} de {{total}}",
-    "speed": "{{speed}}/s",
+    "speed": "{{speed}}\/s",
     "timeLeft": "quedan {{time}}",
     "checked": "Comprobados: {{count}}"
   },
@@ -4420,6 +4460,10 @@
       "jobCompleted": "«{{type}}» se completó con éxito para {{remote}} en {{backend}}.",
       "jobFailed": "Falló «{{type}}» para {{remote}} en {{backend}}: {{error}}",
       "jobStopped": "Se detuvo «{{type}}» para {{remote}} en {{backend}}.",
+      "workflowStarted": "El flujo de trabajo '{{name}}' ha comenzado a ejecutarse.",
+      "workflowCompleted": "El flujo '{{name}}' finalizó con éxito en {{duration}}.",
+      "workflowFailed": "El flujo '{{name}}' falló: {{error}}",
+      "workflowStopped": "El flujo '{{name}}' fue detenido.",
       "serveStarted": "Servicio iniciado para {{remote}} en {{backend}}.",
       "serveFailed": "Error al iniciar el servicio para {{remote}} en {{backend}}: {{error}}",
       "serveStopped": "Servidor detenido para {{remote}} en {{backend}}.",
@@ -4453,10 +4497,6 @@
       "enginePasswordRequired": "Se requiere contraseña para acceder al archivo de configuración.",
       "engineAuthFailed": "Error al autenticar con el motor de rclone: {{error}}",
       "powerInhibited": "Las operaciones activas impiden la suspensión del sistema.",
-      "workflowStarted": "El flujo de trabajo '{{name}}' ha comenzado a ejecutarse.",
-      "workflowCompleted": "El flujo '{{name}}' finalizó con éxito en {{duration}}.",
-      "workflowFailed": "El flujo '{{name}}' falló: {{error}}",
-      "workflowStopped": "El flujo '{{name}}' fue detenido.",
       "unmountFailed": "Error al desmontar {{remote}} desde {{backend}}: {{error}}",
       "serveStopFailed": "Error al detener el servidor {{protocol}} para {{remote}} en {{backend}}: {{error}}"
     },
@@ -4724,9 +4764,9 @@
       "actions": {
         "duplicate": "Duplicar nodo",
         "delete": "Eliminar nodo",
+        "inspectJob": "Inspeccionar Tarea",
         "duplicateWorkflow": "Duplicar flujo",
-        "deleteWorkflow": "Eliminar flujo",
-        "inspectJob": "Inspeccionar Tarea"
+        "deleteWorkflow": "Eliminar flujo"
       },
       "canvas": {
         "navigation": "Navegación del lienzo",
@@ -4766,7 +4806,7 @@
         "warningsCount": "Advertencias ({{count}})",
         "parameters": "Parámetros y opciones",
         "nodeTitle": "Título del nodo",
-        "nodeSubtitle": "Subtítulo / Descripción",
+        "nodeSubtitle": "Subtítulo \/ Descripción",
         "subtitlePlaceholder": "Ej. Copia diaria de documentos",
         "cronExpression": "Expresión Cron",
         "invalidCron": "Expresión cron no válida",
@@ -4774,7 +4814,7 @@
         "watchFolder": "Ruta de carpeta a vigilar",
         "debounceSeconds": "Retardo de estabilización (segundos)",
         "remote": "Remoto",
-        "localOrSelect": "Local / Seleccionar remoto",
+        "localOrSelect": "Local \/ Seleccionar remoto",
         "sourcePath": "Ruta de origen (srcFs)",
         "destinationPath": "Ruta de destino (dstFs)",
         "mountPoint": "Punto de montaje",
@@ -4793,11 +4833,11 @@
         "opEquals": "Igual a (==)",
         "opNotEquals": "Distinto de (!=)",
         "opContains": "Contiene",
-        "opTruthy": "No vacío / Verdadero (Truthy)",
-        "leftValue": "Expresión / Valor izquierdo",
+        "opTruthy": "No vacío \/ Verdadero (Truthy)",
+        "leftValue": "Expresión \/ Valor izquierdo",
         "rightValue": "Valor de comparación derecho",
         "conditionValuePlaceholder": "valor o {{nodes.id.field}}",
-        "conditionFilePathPlaceholder": "/ruta/al/archivo o {{nodes.id.path}}",
+        "conditionFilePathPlaceholder": "\/ruta\/al\/archivo o {{nodes.id.path}}",
         "targetNode": "Nodo de destino",
         "targetNodeField": "Campo de salida",
         "targetNodePlaceholder": "Seleccionar nodo de destino",
@@ -4807,24 +4847,28 @@
         "alertMessage": "Mensaje de la alerta",
         "severity": "Nivel de gravedad",
         "severityInfo": "Información",
-        "severityError": "Error / Alerta",
+        "severityError": "Error \/ Alerta",
+        "manualDesc": "El disparador manual inicia el flujo de trabajo a petición. No requiere configuración adicional.",
+        "parallelForkDesc": "Divide la ejecución en múltiples ramas simultáneas.",
+        "joinDesc": "Espera a que finalicen todas las ramas paralelas antes de continuar.",
+        "jobEventProfile": "Perfil \/ Tarea objetivo",
+        "jobEventPlaceholder": "Selecciona un perfil a monitorizar",
+        "targetMountNode": "Nodo de montaje objetivo",
+        "targetMountNodePlaceholder": "Selecciona un nodo de montaje",
+        "targetServeNode": "Nodo de servicio objetivo",
+        "targetServeNodePlaceholder": "Selecciona un nodo de servicio",
+        "unmountPlaceholder": "\/mnt\/remoto o C:\\Mount",
+        "delayPreset5s": "5s",
+        "delayPreset15s": "15s",
+        "delayPreset30s": "30s",
+        "delayPreset1m": "1m",
+        "delayPreset5m": "5m",
         "openDetailed": "Configuración detallada",
         "openDetailedTooltip": "Abrir editor avanzado de parámetros y opciones",
         "activeConfig": "Configuración activa y opciones",
         "noActiveConfig": "Sin parámetros adicionales configurados",
         "removeFlag": "Eliminar parámetro",
         "addFlagsHint": "Haz clic en Configuración detallada para configurar parámetros avanzados de Rclone, filtros y opciones VFS.",
-        "manualDesc": "El disparador manual inicia el flujo de trabajo a petición. No requiere configuración adicional.",
-        "parallelForkDesc": "Divide la ejecución en múltiples ramas simultáneas.",
-        "joinDesc": "Espera a que finalicen todas las ramas paralelas antes de continuar.",
-        "jobEventProfile": "Perfil / Tarea objetivo",
-        "jobEventPlaceholder": "Selecciona un perfil a monitorizar",
-        "unmountPlaceholder": "/mnt/remoto o C:\\Mount",
-        "delayPreset5s": "5s",
-        "delayPreset15s": "15s",
-        "delayPreset30s": "30s",
-        "delayPreset1m": "1m",
-        "delayPreset5m": "5m",
         "appStartDesc": "Se activa automáticamente al iniciar la aplicación con un retardo opcional.",
         "startupDelay": "Retardo de inicio (segundos)",
         "delay0s": "Inmediato (0s)",
@@ -4834,7 +4878,7 @@
         "eventStateSuccess": "Solo si tiene éxito",
         "eventStateFailed": "Solo si falla",
         "optionalPath": "Ruta de subcarpeta opcional",
-        "scriptCommand": "Comando / Ruta del script",
+        "scriptCommand": "Comando \/ Ruta del script",
         "scriptArguments": "Argumentos (opcional)",
         "workingDir": "Directorio de trabajo (opcional)",
         "failOnError": "Fallar en Caso de Error",
@@ -4842,21 +4886,21 @@
         "quickRunPlaceholder": "Selecciona una ejecución rápida...",
         "stopStatus": "Estado de terminación",
         "stopStatusSuccess": "Completar con éxito",
-        "stopStatusFailed": "Detener con error / fallo",
-        "stopMessage": "Mensaje de parada / Motivo",
+        "stopStatusFailed": "Detener con error \/ fallo",
+        "stopMessage": "Mensaje de parada \/ Motivo",
         "stopMessagePlaceholder": "Motivo para detener el flujo de trabajo",
         "powerAction": "Acción de energía",
-        "powerSleep": "Suspender / Dormir",
+        "powerSleep": "Suspender \/ Dormir",
         "powerShutdown": "Apagar equipo",
         "powerHibernate": "Hibernar",
-        "powerLock": "Bloquear pantalla / sesión",
+        "powerLock": "Bloquear pantalla \/ sesión",
         "auditMessage": "Mensaje de auditoría",
         "severityWarn": "Advertencia",
         "opNotContains": "No contiene",
         "opGreaterThan": "Mayor que (>)",
         "opLessThan": "Menor que (<)",
         "opIsEmpty": "Está vacío",
-        "opFileExists": "El archivo/ruta existe",
+        "opFileExists": "El archivo\/ruta existe",
         "executionStatus": "Estado de ejecución",
         "liveActiveService": "Servicio activo en segundo plano",
         "currentlyMounted": "Montado en",
@@ -4865,15 +4909,11 @@
         "stopServeNow": "Detener servidor",
         "openInBrowser": "Abrir en el navegador",
         "serveProtocol": "Protocolo de servicio",
-        "serveAddress": "Dirección / Puerto de servicio",
-        "targetMountNode": "Nodo de montaje objetivo",
-        "targetMountNodePlaceholder": "Selecciona un nodo de montaje",
-        "targetServeNode": "Nodo de servicio objetivo",
-        "targetServeNodePlaceholder": "Selecciona un nodo de servicio",
+        "serveAddress": "Dirección \/ Puerto de servicio",
         "modeTargetNode": "Nodo de destino",
         "serverId": "ID de servidor",
         "modeCustom": "Personalizado",
-        "alertAction": "Acción de alerta / Canal",
+        "alertAction": "Acción de alerta \/ Canal",
         "selectAlertAction": "Seleccione una acción de alerta...",
         "noAlertActionsFound": "No se encontraron acciones de alerta guardadas",
         "openAlertsModal": "Configurar acciones",
@@ -4944,6 +4984,10 @@
           "healthStatusMsg": "El paso del flujo de trabajo terminó con el estado: {{prev.status}}.\nTransferido: {{prev.bytesFormatted}}"
         }
       },
+      "liveStatus": {
+        "mounted": "Montado",
+        "serving": "Sirviendo"
+      },
       "status": {
         "running": "En ejecución",
         "success": "Completado",
@@ -4998,6 +5042,8 @@
         "notificationDesc": "Mostrar banner de notificación de escritorio",
         "unmount": "Desmontar remoto",
         "unmountDesc": "Desmontar con seguridad el sistema de archivos local activo",
+        "stopServe": "Detener servicio de red",
+        "stopServeDesc": "Detiene los servicios de red activos para un remoto",
         "appStart": "Al iniciar la aplicación",
         "appStartDesc": "Se activa automáticamente al iniciar RClone Manager",
         "cleanup": "Vaciar papelera",
@@ -5012,8 +5058,6 @@
         "systemPowerDesc": "Suspende, bloquea o apaga el sistema anfitrión",
         "logAudit": "Registro de auditoría",
         "logAuditDesc": "Escribe una entrada en el registro de ejecución del flujo",
-        "stopServe": "Detener servicio de red",
-        "stopServeDesc": "Detiene los servicios de red activos para un remoto",
         "sync": "Sincronizar",
         "copy": "Copiar",
         "check": "Verificar",
@@ -5082,6 +5126,7 @@
       "name": "Nombre del flujo",
       "description": "Descripción del flujo",
       "descriptionPlaceholder": "Describa el propósito de este flujo de trabajo...",
+      "showInTray": "Mostrar en la bandeja del sistema",
       "deleteConfirm": "¿Está seguro de que desea eliminar este flujo de trabajo?",
       "stats": {
         "title": "Resumen",
@@ -5089,10 +5134,6 @@
         "connections": "Conexiones",
         "created": "Creado",
         "updated": "Actualizado"
-      },
-      "liveStatus": {
-        "mounted": "Montado",
-        "serving": "Sirviendo"
       },
       "recipes": {
         "driftCheckSync": {
@@ -5160,7 +5201,7 @@
         },
         "watchUpload": {
           "name": "Vigilante de Carpeta y Carga Automática",
-          "description": "Supervisa una carpeta local en busca de cambios y copia archivos nuevos/modificados a la nube.",
+          "description": "Supervisa una carpeta local en busca de cambios y copia archivos nuevos\/modificados a la nube.",
           "nodes": {
             "node-action-notify": {
               "title": "Subida automática terminada",
@@ -5192,7 +5233,7 @@
         "manualTriggerDesc": "Activado manualmente a demanda",
         "vfsRefresh": {
           "name": "Automatización de Actualización de Caché VFS",
-          "description": "Envía un comando RC vfs/refresh para recargar la caché de directorios en unidades montadas y notifica al escritorio.",
+          "description": "Envía un comando RC vfs\/refresh para recargar la caché de directorios en unidades montadas y notifica al escritorio.",
           "nodes": {
             "node-notify-success": {
               "title": "Caché VFS actualizada",
@@ -5212,7 +5253,6 @@
         "title": "Bienvenido al Constructor de Flujos",
         "subtitle": "Crea un nuevo flujo de trabajo o elige una plantilla para automatizar tus operaciones de rclone."
       },
-      "showInTray": "Mostrar en la bandeja del sistema",
       "copyName": "{{name}} (copia)"
     },
     "shortcuts": {
@@ -5264,11 +5304,11 @@
       "recommended": "Ajustes recomendados",
       "objectStorage": "Almacenamiento de objetos (S3, B2, GCS)",
       "webdav": "WebDAV",
-      "nextcloud": "Nextcloud / ownCloud"
+      "nextcloud": "Nextcloud \/ ownCloud"
     },
     "builtInDescription": {
       "recommended": "Caché VFS completa y ajustes de transferencia equilibrados con los que empieza cada remoto nuevo.",
-      "objectStorage": "Los ajustes recomendados más el ajuste para S3, Backblaze B2 y Google Cloud Storage: subidas en paralelo, fragmentos más grandes y sin HTTP/2.",
+      "objectStorage": "Los ajustes recomendados más el ajuste para S3, Backblaze B2 y Google Cloud Storage: subidas en paralelo, fragmentos más grandes y sin HTTP\/2.",
       "webdav": "Los ajustes recomendados con un retraso de escritura diferida algo mayor para servidores WebDAV.",
       "nextcloud": "Los ajustes de WebDAV con un tamaño de fragmento de subida mayor para Nextcloud y ownCloud."
     }
@@ -5287,7 +5327,7 @@
   "rcloneExamples": {
     "types": {
       "duration": {
-        "0s": "Desactivado / Infinito (0s)",
+        "0s": "Desactivado \/ Infinito (0s)",
         "10s": "10 segundos",
         "30s": "30 segundos",
         "1m": "1 minuto",
@@ -5301,7 +5341,7 @@
         "off": "Desactivado (off)"
       },
       "sizeSuffix": {
-        "0": "Ilimitado / Desactivado (0)",
+        "0": "Ilimitado \/ Desactivado (0)",
         "512k": "512 KiB",
         "1M": "1 MiB",
         "8M": "8 MiB",
@@ -5315,7 +5355,7 @@
         "10G": "10 GiB",
         "100G": "100 GiB",
         "1T": "1 TiB",
-        "off": "Ilimitado / Desactivado (off)"
+        "off": "Ilimitado \/ Desactivado (off)"
       },
       "countSuffix": {
         "0": "Ninguno (0)",
@@ -5325,22 +5365,22 @@
         "100k": "100.000 (100k)",
         "1M": "1 Millón (1M)",
         "10M": "10 Millones (10M)",
-        "off": "Ilimitado / Desactivado (off)"
+        "off": "Ilimitado \/ Desactivado (off)"
       },
       "bwTimetable": {
         "off": "Ilimitado (off)",
-        "512k": "512 KiB/s",
-        "1M": "1 MiB/s",
-        "5M": "5 MiB/s",
-        "10M": "10 MiB/s",
-        "50M": "50 MiB/s",
+        "512k": "512 KiB\/s",
+        "1M": "1 MiB\/s",
+        "5M": "5 MiB\/s",
+        "10M": "10 MiB\/s",
+        "50M": "50 MiB\/s",
         "split": "10M subida, 50M bajada",
         "schedule": "Horario programado"
       },
       "fileMode": {
-        "0644": "Usuario lectura/escritura, Otros solo lectura (0644)",
-        "0666": "Lectura/escritura para todos (0666)",
-        "0755": "Usuario lectura/escritura/ejecución, Otros lectura/ejecución (0755)",
+        "0644": "Usuario lectura\/escritura, Otros solo lectura (0644)",
+        "0666": "Lectura\/escritura para todos (0666)",
+        "0755": "Usuario lectura\/escritura\/ejecución, Otros lectura\/ejecución (0755)",
         "0777": "Acceso total para todos (0777)"
       },
       "tristate": {
@@ -5348,47 +5388,6 @@
         "false": "Deshabilitado (false)",
         "unset": "No establecido"
       }
-    }
-  },
-  "powerMenu": {
-    "title": "Opciones de energía",
-    "executing": "Ejecutando acción...",
-    "activeOpsTitle": "Tareas activas en curso",
-    "activeOpsCount": "{{jobs}} transferencias, {{mounts}} montajes, {{serves}} servicios en ejecución",
-    "actions": {
-      "shutdownApp": {
-        "title": "Cerrar aplicación",
-        "desc": "Detiene de forma segura RClone Manager y las tareas en segundo plano"
-      },
-      "restartApp": {
-        "title": "Reiniciar aplicación",
-        "desc": "Reinicia la aplicación y el servidor web"
-      },
-      "emergencyStop": {
-        "title": "Parada de emergencia",
-        "desc": "Detiene de inmediato todas las transferencias activas y desmonta las unidades"
-      },
-      "systemShutdown": {
-        "title": "Apagar sistema",
-        "desc": "Apaga por completo el PC / servidor anfitrión"
-      },
-      "systemSleep": {
-        "title": "Suspender / Dormir",
-        "desc": "Pone en suspensión el equipo anfitrión"
-      },
-      "systemLock": {
-        "title": "Bloquear sesión",
-        "desc": "Bloquea la sesión de usuario actual"
-      }
-    },
-    "status": {
-      "shuttingDown": "La aplicación se está cerrando...",
-      "restarting": "La aplicación se está reiniciando...",
-      "stoppingOperations": "Deteniendo todas las operaciones...",
-      "emergencyStopSuccess": "Todas las operaciones activas y montajes han sido detenidos",
-      "hostShuttingDown": "El sistema operativo se está apagando...",
-      "hostSleeping": "Poniendo el sistema en suspensión...",
-      "hostLocking": "Bloqueando la sesión del usuario..."
     }
   },
   "vault": {

@@ -69,7 +69,7 @@
     "time": "日時形式が無効です。ISO 8601 形式を使用してください: YYYY-MM-DDTHH:mm:ssZ",
     "bwTimetable": "帯域幅の形式が無効です",
     "fileMode": "8進数形式（0〜7の3〜4桁）である必要があります。例: 755",
-    "urlArray": "全てのURLは有効で、http:// または https:// で始まる必要があります",
+    "urlArray": "全てのURLは有効で、http:\/\/ または https:\/\/ で始まる必要があります",
     "bandwidth": "帯域幅の形式が無効です。使用例: 10M, 1G, 100K またはその組み合わせ",
     "passwordMismatch": "パスワードが一致しません",
     "remoteName": {
@@ -353,6 +353,7 @@
       "remoteFilter": "リモートフィルタ",
       "backendFilter": "バックエンドフィルタ",
       "profileFilter": "プロファイルフィルタ",
+      "workflowFilter": "ワークフローフィルター",
       "autoAcknowledge": "自動確認",
       "autoAcknowledgeHint": "アラートを自動的に確認済みにします。すでにシステム通知を発行するアラートに最適です。",
       "actions": "実行するアクション",
@@ -360,8 +361,7 @@
       "noActionsHint": "ルールに割り当てる前に、まずアラートアクションを作成する必要があります。",
       "filtersEmptyHint": "全てのイベントに一致させるには空欄にします。",
       "scopeFilters": "スコープフィルタ",
-      "allEvents": "すべてのイベント",
-      "workflowFilter": "ワークフローフィルター"
+      "allEvents": "すべてのイベント"
     },
     "events": {
       "job": "ジョブ＆ファイル操作",
@@ -386,7 +386,7 @@
       "noActionsCreated": "アラートアクションはまだ作成されていません。",
       "kind": "アクションタイプ",
       "os_toast": "OS通知",
-      "webhook": "Webhook (HTTP/S)",
+      "webhook": "Webhook (HTTP\/S)",
       "script": "カスタムスクリプト",
       "telegram": "Telegram",
       "whatsapp": "WhatsApp",
@@ -394,13 +394,13 @@
       "email": "メール",
       "placeholderName": "アクション名を入力",
       "url": "WebhookのURL",
-      "method": "HTTP/S メソッド",
+      "method": "HTTP\/S メソッド",
       "timeout": "タイムアウト（秒）",
       "bodyTemplate": "ボディテンプレート (JSON)",
       "bodyTemplateHint": "Handlebars変数をサポートしています",
       "tlsVerify": "TLS検証",
       "retryCount": "再試行回数",
-      "command": "スクリプトコマンド / パス",
+      "command": "スクリプトコマンド \/ パス",
       "args": "スクリプト引数",
       "argsHint": "（スペース区切り）",
       "scriptContextHint": "環境変数として注入されます",
@@ -412,7 +412,7 @@
       "botToken": "ボットトークン",
       "chatId": "チャット ID",
       "telegramTopicId": "トピック ID（任意）",
-      "usernameOrChatId": "ユーザー名 / チャット ID",
+      "usernameOrChatId": "ユーザー名 \/ チャット ID",
       "phone": "電話番号",
       "apiKey": "APIキー",
       "gatewayUrl": "ゲートウェイ URL",
@@ -420,8 +420,8 @@
       "messageTemplate": "メッセージテンプレート",
       "messageTemplateHint": "Handlebars変数をサポートしています",
       "telegram_info": "Bot Tokenは @BotFather から、チャット ID は @userinfobot から取得できます。",
-      "telegram_botless_info": "Botレスモードは CallMeBot (https://api.callmebot.com) を使用し、Botトークンを作成せずにユーザー名宛に直接Telegramアラートを送信します。",
-      "whatsapp_callmebot_info": "CallMeBot (https://api.callmebot.com) 経由でWhatsAppアラートを送信します。国番号を含む電話番号とCallMeBot APIキーを入力してください。",
+      "telegram_botless_info": "Botレスモードは CallMeBot (https:\/\/api.callmebot.com) を使用し、Botトークンを作成せずにユーザー名宛に直接Telegramアラートを送信します。",
+      "whatsapp_callmebot_info": "CallMeBot (https:\/\/api.callmebot.com) 経由でWhatsAppアラートを送信します。国番号を含む電話番号とCallMeBot APIキーを入力してください。",
       "whatsapp_gateway_info": "カスタムHTTPゲートウェイエンドポイント経由でWhatsAppアラートを送信します。",
       "host": "ホスト",
       "port": "ポート",
@@ -435,7 +435,7 @@
       "to": "送信先アドレス",
       "encryption": "暗号化",
       "subjectTemplate": "件名テンプレート",
-      "headers": "HTTP/S ヘッダー",
+      "headers": "HTTP\/S ヘッダー",
       "presets": "プリセット",
       "discord": "Discord",
       "slack": "Slack",
@@ -538,7 +538,7 @@
       },
       "rclone_flags": {
         "label": "追加のRcloneフラグ",
-        "description": "rcloneプロセスに追加のフラグを設定します (例: --cache-dir=/path/to/cache)。一部のフラグは予約されています。"
+        "description": "rcloneプロセスに追加のフラグを設定します (例: --cache-dir=\/path\/to\/cache)。一部のフラグは予約されています。"
       },
       "rclone_env_vars": {
         "label": "Rclone環境変数",
@@ -911,7 +911,7 @@
       "browse": "参照",
       "testingAction": "テスト中...",
       "test": "テスト",
-      "existingBinaryPlaceholder": "/path/to/rclone",
+      "existingBinaryPlaceholder": "\/path\/to\/rclone",
       "status": {
         "untested": "未テスト",
         "testing": "テスト中...",
@@ -930,7 +930,7 @@
           "custom": {
             "description": "カスタムのインストールパスを選択します。",
             "label": "インストールパス",
-            "placeholder": "/path/to/install"
+            "placeholder": "\/path\/to\/install"
           },
           "existing": {
             "description": "既存のrclone実行ファイルを使用します。",
@@ -945,7 +945,7 @@
           "custom": {
             "description": "カスタムのrclone設定ファイルを選択します。",
             "label": "設定ファイル",
-            "placeholder": "/path/to/rclone.conf"
+            "placeholder": "\/path\/to\/rclone.conf"
           },
           "existing": {
             "description": "既存のrclone実行ファイルを使用します (任意)。",
@@ -1073,7 +1073,7 @@
       },
       "compare": {
         "title": "ファイルが両側で変更されています",
-        "position": "{{index}} / {{total}}",
+        "position": "{{index}} \/ {{total}}",
         "source": "ソース",
         "destination": "宛先",
         "modified": "更新日時",
@@ -1122,7 +1122,7 @@
       "name": "名前",
       "required": "{{field}} は必須です",
       "alreadyExists": "{{name}} は既に存在します",
-      "forbiddenChars": "{{name}} に禁止文字 ('/' や ':' ) が含まれています",
+      "forbiddenChars": "{{name}} に禁止文字 ('\/' や ':' ) が含まれています",
       "create": "作成"
     },
     "actions": {
@@ -1304,7 +1304,7 @@
       "invalidRegexp": "無効な正規表現",
       "noResults": "結果なし",
       "matches": "{{total}} 件の一致",
-      "matchPosition": "{{current}} / {{total}}"
+      "matchPosition": "{{current}} \/ {{total}}"
     },
     "jsonEditor": {
       "noFields": "JSONモードで表示するフィールドはありません",
@@ -1405,7 +1405,7 @@
     "obscure": {
       "title": "パスワードの難読化",
       "description": "rclone標準の難読化アルゴリズムを使用して平文を難読化し、設定ファイルやパラメータへ安全に保存できるようにします。",
-      "clearPlaceholder": "平文のパスワード / 文字列",
+      "clearPlaceholder": "平文のパスワード \/ 文字列",
       "clearPlaceholderText": "平文テキストを入力",
       "action": "難読化",
       "resultTitle": "難読化された値",
@@ -1432,13 +1432,13 @@
       "switchToJson": "JSONモードに切り替え",
       "unknownTopLevelProperty": "警告: 「{{key}}」 はこのプロファイルの標準トップレベルプロパティではないため、無視される可能性があります。",
       "jsonEditorInfo": {
-        "sync": "同期/コピー/移動プロファイル: 'srcFs' と 'dstFs' のパス、プロファイルレベルのフィールド、およびrcloneフラグを設定します (先頭の '--' を削除し、'-' を '_' に置換)。",
+        "sync": "同期\/コピー\/移動プロファイル: 'srcFs' と 'dstFs' のパス、プロファイルレベルのフィールド、およびrcloneフラグを設定します (先頭の '--' を削除し、'-' を '_' に置換)。",
         "bisync": "双方向同期プロファイル: 'path1' と 'path2' のパス、プロファイルレベルのフィールド、およびrcloneフラグを設定します (先頭の '--' を削除し、'-' を '_' に置換)。",
         "check": "チェックプロファイル: 'srcFs' と 'dstFs' のパス、プロファイルレベルのフィールド、およびチェックフラグを設定します (先頭の '--' を削除し、'-' を '_' に置換)。",
         "mount": "マウントプロファイル: 'fs' と 'mountPoint' のパス、'mountType'、プロファイルレベルのフィールド、およびマウントオプションを設定します (先頭の '--' を削除し、'-' を '_' に置換)。",
         "serve": "公開サーバープロファイル: 'fs' パス、'serveType'、プロファイルレベルのフィールド、および公開オプションを設定します (先頭の '--' を削除し、'-' を '_' に置換)。",
         "vfs": "VFSプロファイル: カスタム仮想ファイルシステムのキャッシュ、バッファリング、互換性オプションをキーと値のペアで設定します (先頭の '--' を削除し、'-' を '_' に置換)。",
-        "filter": "フィルタプロファイル: Globパターン、包含/除外ルール、ファイルフィルタオプションをキーと値のペアで設定します (先頭の '--' を削除し、'-' を '_' に置換)。",
+        "filter": "フィルタプロファイル: Globパターン、包含\/除外ルール、ファイルフィルタオプションをキーと値のペアで設定します (先頭の '--' を削除し、'-' を '_' に置換)。",
         "backend": "バックエンドプロファイル: 高度なプロトコルオプションとリモート固有の接続設定をキーと値のペアで設定します (先頭の '--' を削除し、'-' を '_' に置換)。",
         "runtimeRemote": "実行時リモート: 動的な接続オーバーライドやパフォーマンス調整をキーと値のペアで設定します (先頭の '--' を削除し、'-' を '_' に置換)。"
       },
@@ -1479,7 +1479,7 @@
       "operationDescription": "この操作の転送元、転送先、および自動開始オプションを設定します。",
       "allowOtherWarning": {
         "title": "FUSEの設定が必要です",
-        "description": "'--allow-other' を有効にするには、マウント失敗を防ぐためにホストシステムの /etc/fuse.conf の設定が必要です。/etc/fuse.conf で 'user_allow_other' のコメントアウトが解除（有効化）されていることを確認してください。",
+        "description": "'--allow-other' を有効にするには、マウント失敗を防ぐためにホストシステムの \/etc\/fuse.conf の設定が必要です。\/etc\/fuse.conf で 'user_allow_other' のコメントアウトが解除（有効化）されていることを確認してください。",
         "learnMore": "Rcloneフォーラムサポートを検索"
       },
       "hideCommandOptions": "コマンドオプションを非表示",
@@ -1587,7 +1587,7 @@
       "watchMixedSourcesNote": "リアルタイムで監視されるのはローカルの転送元ディレクトリのみです。リモートソースでの変更によって自動的に同期が開始されることはありません。",
       "watchFilterNote": "ファイル監視はフィルタプロファイルを尊重します。除外ルール（パターン、サイズ、期間など）に一致するファイルやディレクトリの変更は同期をトリガーしません。",
       "mobileSafMountNote": "Androidでは、マウントすることでSAF（Storage Access Framework）を介してこのリモートがシステムファイルピッカーや他のアプリから利用可能になります。",
-      "scheduleDescription": "有効にすると、以下のcronスケジュールに基づいてこの操作が<strong>定期的に実行</strong>されます。",
+      "scheduleDescription": "有効にすると、以下のcronスケジュールに基づいてこの操作が<strong>定期的に実行<\/strong>されます。",
       "scheduleSubtitle": "スケジュールに従ってこの操作を自動で定期的に実行します。",
       "sourcePaths": "転送元パス",
       "destinationPath": "転送先パス",
@@ -1598,7 +1598,7 @@
       "enterSourcePath": "転送元パスを入力...",
       "otherRemotes": "その他のリモート",
       "enterDestPath": "転送先パスを入力...",
-      "enterDownloadUrl": "ダウンロードURLを入力 (例: https://example.com/file.zip)",
+      "enterDownloadUrl": "ダウンロードURLを入力 (例: https:\/\/example.com\/file.zip)",
       "copyUrlCustomFilenamePlaceholder": "自動ファイル名（任意）",
       "copyUrlFileSettingsWarning": "カスタムファイル名は上記の各URL行ごとに個別に設定されます。ファイル名が空の場合は、自動決定された名前が使用されます。",
       "urlLabel": "URL",
@@ -1615,7 +1615,7 @@
       "everyWeek": "毎週",
       "everyMonth": "毎月",
       "everyFewHours": "数時間おき",
-      "on": "曜日/日時:",
+      "on": "曜日\/日時:",
       "onDay": "指定日:",
       "ofTheMonth": "月内",
       "every": "間隔:",
@@ -1667,19 +1667,19 @@
       "cronOptions": {
         "everyMinute": "* (毎分)",
         "onTheHour": "0 (毎時0分)",
-        "every5Minutes": "*/5 (5分おき)",
-        "every10Minutes": "*/10 (10分おき)",
-        "every15Minutes": "*/15 (15分おき)",
-        "every30Minutes": "*/30 (30分おき)",
+        "every5Minutes": "*\/5 (5分おき)",
+        "every10Minutes": "*\/10 (10分おき)",
+        "every15Minutes": "*\/15 (15分おき)",
+        "every30Minutes": "*\/30 (30分おき)",
         "everyHour": "* (毎時)",
         "midnight": "0 (午前0時)",
-        "every2Hours": "*/2 (2時間おき)",
-        "every4Hours": "*/4 (4時間おき)",
-        "every6Hours": "*/6 (6時間おき)",
+        "every2Hours": "*\/2 (2時間おき)",
+        "every4Hours": "*\/4 (4時間おき)",
+        "every6Hours": "*\/6 (6時間おき)",
         "everyDay": "* (毎日)",
         "firstDay": "1 (1日)",
         "middle": "15 (15日)",
-        "every2Days": "*/2 (2日おき)",
+        "every2Days": "*\/2 (2日おき)",
         "everyMonth": "* (毎月)",
         "intervalN": {
           "other": "{{count}} 時間おき"
@@ -1944,7 +1944,7 @@
       }
     },
     "fileViewer": {
-      "position": "{{index}} / {{total}}",
+      "position": "{{index}} \/ {{total}}",
       "closeViewer": "ビューアーを閉じる",
       "download": "{{name}} をダウンロード",
       "previousFile": "前のファイル",
@@ -2044,7 +2044,7 @@
       "archiveextract": "アーカイブの展開",
       "copyUrlDesc": "ファイルの公開ダウンロードURLを生成します",
       "archivecreate": "圧縮",
-      "archivecreateDesc": "フォルダ/ファイルをZip, Tarなどに圧縮します",
+      "archivecreateDesc": "フォルダ\/ファイルをZip, Tarなどに圧縮します",
       "default": "デフォルト",
       "serveBehave": "公開サーバープロトコル（HTTP, FTPなど）を設定します。複数プロファイルに対応。",
       "mountBehave": "マウント時の挙動および仮想ファイルシステム (VFS) の調整を設定します。",
@@ -2117,9 +2117,9 @@
       "exportConfig": "設定をエクスポート",
       "toggleBrowser": "ファイルブラウザの切り替え",
       "openFlowOverlay": "Flow ワークスペースの切り替え",
-      "closeDialog": "ダイアログを閉じる / 操作をキャンセル",
+      "closeDialog": "ダイアログを閉じる \/ 操作をキャンセル",
       "saveWorkflow": "ワークフローを保存",
-      "deleteSelected": "選択したノード/エッジを削除"
+      "deleteSelected": "選択したノード\/エッジを削除"
     },
     "categories": {
       "global": "グローバル",
@@ -2144,6 +2144,47 @@
       "confirmTitle": "アクティブなタスクが実行中",
       "confirmMessage": "RClone Managerでアクティブなタスクが実行中です（転送: {{jobs}}、マウント: {{mounts}}、配信: {{serves}}）。すべてのタスクを停止して終了しますか？",
       "stopAndQuit": "停止して終了"
+    }
+  },
+  "powerMenu": {
+    "title": "電源オプション",
+    "executing": "処理を実行中...",
+    "activeOpsTitle": "実行中のタスク",
+    "activeOpsCount": "{{jobs}} 件の転送、{{mounts}} 件のマウント、{{serves}} 件の配信が稼働中",
+    "actions": {
+      "shutdownApp": {
+        "title": "アプリを終了",
+        "desc": "RClone Managerとバックグラウンドタスクを安全に停止します"
+      },
+      "restartApp": {
+        "title": "アプリを再起動",
+        "desc": "アプリケーションとWebサーバーを再起動します"
+      },
+      "emergencyStop": {
+        "title": "緊急停止",
+        "desc": "すべてのアクティブな転送を直ちに停止し、マウントを解除します"
+      },
+      "systemShutdown": {
+        "title": "PCをシャットダウン",
+        "desc": "ホストPC \/ サーバーの電源を完全に切ります"
+      },
+      "systemSleep": {
+        "title": "スリープ \/ サスペンド",
+        "desc": "ホストマシンをスリープ状態にします"
+      },
+      "systemLock": {
+        "title": "セッションのロック",
+        "desc": "現在のユーザーセッションをロックします"
+      }
+    },
+    "status": {
+      "shuttingDown": "アプリケーションを終了しています...",
+      "restarting": "アプリケーションを再起動しています...",
+      "stoppingOperations": "すべての操作を停止しています...",
+      "emergencyStopSuccess": "アクティブな操作とマウントをすべて停止しました",
+      "hostShuttingDown": "オペレーティングシステムをシャットダウンしています...",
+      "hostSleeping": "システムをスリープに移行しています...",
+      "hostLocking": "ユーザーセッションをロックしています..."
     }
   },
   "modals": {
@@ -2346,7 +2387,7 @@
         "max": "値は {{val}} 以下である必要があります。",
         "invalidPath": "有効な絶対ファイルパスを入力してください。",
         "bandwidth": "無効な形式です (例: 10M または 5M:2M)。",
-        "urlArray": "全ての項目が有効なURLである必要があります (例: https://...)。",
+        "urlArray": "全ての項目が有効なURLである必要があります (例: https:\/\/...)。",
         "reserved": "予約された値です: {{value}}",
         "invalid": "無効な値です。"
       },
@@ -2755,7 +2796,7 @@
       "clear": "コンソールをクリア",
       "emptyTitle": "rclone RC コンソール",
       "emptyHint": "rclone のリモートコントロール呼び出しを実行できます。入力すると候補が表示されます。構文は help と入力してください。",
-      "placeholder": "rc コマンド（例: core/version）",
+      "placeholder": "rc コマンド（例: core\/version）",
       "run": "実行",
       "statusOk": "OK",
       "statusError": "エラー",
@@ -2764,7 +2805,7 @@
       "dangerous": "危険",
       "confirmDanger": "{{command}} はデータを削除したり rclone の状態を変更したりする可能性があります。実行するにはもう一度 Enter、キャンセルするには Esc を押してください。",
       "suggestionsUnavailable": "候補を表示できません: rclone からコマンド一覧を取得できませんでした。",
-      "helpText": "rclone のリモートコントロール (rc) 呼び出しを実行します。\n\n  core/version\n  operations/list fs=drive: remote=Photos\n  operations/list --json '{\"fs\":\"drive:\"}'\n  core/command -a ls -a drive: -o max-depth=1\n\nkey=value は \"rclone rc\" と同じく文字列として送信されます。\n-o name=value は \"opt\"、-a value は \"arg\" に入り、--json は JSON オブジェクトを受け取ります。\n_async=true を付けるとジョブとして実行し、_group=name で統計グループを指定できます。\n\nTab でコマンドを補完、↑/↓ で履歴を移動、Ctrl+L または \"clear\" でコンソールを消去します。\nhelp <コマンド> で呼び出しのドキュメントを開けます。左側の API 一覧からすべての呼び出しを閲覧できます。",
+      "helpText": "rclone のリモートコントロール (rc) 呼び出しを実行します。\n\n  core\/version\n  operations\/list fs=drive: remote=Photos\n  operations\/list --json '{\"fs\":\"drive:\"}'\n  core\/command -a ls -a drive: -o max-depth=1\n\nkey=value は \"rclone rc\" と同じく文字列として送信されます。\n-o name=value は \"opt\"、-a value は \"arg\" に入り、--json は JSON オブジェクトを受け取ります。\n_async=true を付けるとジョブとして実行し、_group=name で統計グループを指定できます。\n\nTab でコマンドを補完、↑\/↓ で履歴を移動、Ctrl+L または \"clear\" でコンソールを消去します。\nhelp <コマンド> で呼び出しのドキュメントを開けます。左側の API 一覧からすべての呼び出しを閲覧できます。",
       "errors": {
         "empty": "先にコマンドを入力してください。",
         "unclosedQuote": "引用符が閉じられていません。引用符の前のバックスラッシュはその引用符をエスケープするため、引用符で囲んだパスの末尾にはバックスラッシュを 2 つ付けてください (C:\\dir\\\\)。",
@@ -2842,7 +2883,7 @@
         "lost": "ジョブが見つかりません",
         "stop": "停止",
         "transfers": {
-          "other": "{{done}} / {{count}} 転送"
+          "other": "{{done}} \/ {{count}} 転送"
         },
         "checks": {
           "other": "{{count}} 件のチェック"
@@ -2861,7 +2902,7 @@
     },
     "wizard": {
       "title": "何をしたいですか？",
-      "stepOf": "ステップ {{current}} / {{total}}",
+      "stepOf": "ステップ {{current}} \/ {{total}}",
       "loadFailed": "クラウドストレージを読み込めませんでした。",
       "noRemotes": "先にクラウドストレージを追加してから、ここに戻ってください。",
       "remoteLabel": "どのクラウド？",
@@ -3282,13 +3323,13 @@
       "shortcutTooltip": "ショートカット（共有アイテム）",
       "sharedItemTooltip": "共有アイテム",
       "onedriveRemoteTooltip": "外部共有アイテム",
-      "linkTooltip": "リンク / ショートカット",
+      "linkTooltip": "リンク \/ ショートカット",
       "shortcutBadge": "ショートカット",
       "sharedBadge": "共有"
     },
     "sidebar": {
       "configureTitle": "サイドバー項目の設定",
-      "configureDescription": "ドラッグして並べ替えたり、目のアイコンでサイドバーのドライブやクラウドリモートの表示/非表示を切り替えたりできます。",
+      "configureDescription": "ドラッグして並べ替えたり、目のアイコンでサイドバーのドライブやクラウドリモートの表示\/非表示を切り替えたりできます。",
       "toggleSearch": "検索の切り替え"
     },
     "shortcuts": {
@@ -3391,7 +3432,7 @@
         "addPlaceholder": "追加",
         "findLabel": "検索文字列",
         "replaceLabel": "置換後の文字列",
-        "caseSensitive": "大文字/小文字を区別",
+        "caseSensitive": "大文字\/小文字を区別",
         "counterStart": "連番の開始値",
         "counterStep": "増分値 (ステップ)",
         "counterPadding": "桁数 (ゼロ埋め)",
@@ -3408,7 +3449,7 @@
         "targetScopeAll": "ファイルとフォルダー",
         "targetScopeFiles": "ファイルのみ",
         "targetScopeFolders": "フォルダーのみ",
-        "caseTransform": "大文字/小文字の変換",
+        "caseTransform": "大文字\/小文字の変換",
         "caseNone": "変更なし",
         "caseLower": "すべて小文字",
         "caseUpper": "すべて大文字",
@@ -3632,7 +3673,7 @@
       "merge": "統合",
       "skip": "スキップ",
       "keepBoth": "両方残す",
-      "replaceOrMerge": "置き換え/統合",
+      "replaceOrMerge": "置き換え\/統合",
       "forAll": "すべてに適用:",
       "keptAs": "「{{name}}」として追加",
       "skipped": "スキップ",
@@ -3778,7 +3819,7 @@
         "loading": "ジョブ情報を読み込み中"
       },
       "progress": "進捗:",
-      "of": "/",
+      "of": "\/",
       "eta": "完了見込み:",
       "speed": "転送速度:",
       "transfers": "転送ファイル数:",
@@ -3796,7 +3837,7 @@
       "noRunning": "現在実行中のアクティブなジョブはありません。"
     },
     "automations": {
-      "activeCount": "{{active}} 有効 / 全 {{total}} 件",
+      "activeCount": "{{active}} 有効 \/ 全 {{total}} 件",
       "noScheduled": "自動化はありません",
       "noConfigured": "自動化が設定されていません。Cronスケジュールやリアルタイムファイル監視を伴う操作を設定して自動化を作成してください。",
       "nextRun": "次回実行:"
@@ -3873,7 +3914,7 @@
       "cleanupFailed": "'{{fs}}' のクリーンアップに失敗しました: {{error}}",
       "systemPowerFailed": "システム電源操作 '{{action}}' を実行できませんでした: {{error}}",
       "missingMountPoint": "unmount ノードの設定に 'mountPoint' がなく、対象ノードもマウントポイントを生成しませんでした",
-      "missingStopServeTarget": "stop_serve ノードの設定に 'targetNodeId'/'serverId' も 'remoteName' もありません",
+      "missingStopServeTarget": "stop_serve ノードの設定に 'targetNodeId'\/'serverId' も 'remoteName' もありません",
       "rcCommandFailed": "RC コマンド '{{command}}' が失敗しました: {{error}}",
       "unsupportedNodeType": "ワークフローのノードタイプ '{{type}}' はこのプラットフォームまたはバージョンではサポートされていません",
       "nodeCrashed": "ノード '{{node}}' がクラッシュしました: {{reason}}",
@@ -3930,7 +3971,7 @@
       "directoryNotEmpty": "選択したフォルダは空ではありません。空のフォルダを選択するか '--allow-non-empty' を有効にしてください。",
       "winfspMissing": "WinFsp がインストールされていません。Windows で仮想ドライブをマウントするには WinFsp をインストールしてください。",
       "fuseMissing": "システムに FUSE (fuse3) がインストールされていません。マウントを有効にするには fuse3 をインストールしてください。",
-      "macfuseMissing": "macFUSE / FUSE-T がインストールされていません。macOS でマウントするには macFUSE をインストールしてください。",
+      "macfuseMissing": "macFUSE \/ FUSE-T がインストールされていません。macOS でマウントするには macFUSE をインストールしてください。",
       "noFreeDriveLetter": "自動マウントに使用できるドライブ文字がありません。ドライブ文字を解放するか、フォルダーを選択してください。",
       "driveLetterInUse": "選択したドライブ文字は既にシステムで使用されています。",
       "permissionDenied": "マウント処理の権限が拒否されました。",
@@ -3942,7 +3983,7 @@
       "directoriesOnly": "{{operation}} はディレクトリのみ対応しており、ファイルには対応していません: {{source}}",
       "sourcePathInvalid": "ソースパスを解析できませんでした: {{path}}",
       "destinationPathInvalid": "宛先パスを解析できませんでした: {{path}}",
-      "filePathsInvalid": "ソース '{{source}}' または宛先 '{{destination}}' をファイルパスとして解析できませんでした。'remote:path/to/file' 形式かローカルパスを使用してください。",
+      "filePathsInvalid": "ソース '{{source}}' または宛先 '{{destination}}' をファイルパスとして解析できませんでした。'remote:path\/to\/file' 形式かローカルパスを使用してください。",
       "unsupportedOperation": "操作 {{operation}} は転送として実行できません",
       "destinationMissing": "宛先が指定されていません",
       "sourceOverlapsDestination": "ソース {{source}} と宛先 {{destination}} が重なっています。一方がもう一方の中にあります。どのソースとも重ならない宛先を選択してください。",
@@ -3954,7 +3995,7 @@
       "remoteEmpty": "リモート名を空欄にすることはできません",
       "addressAlreadyInUse": "選択したポートまたはアドレスは他のアプリケーションによって使用されています。別のポートを選択してください。",
       "privilegedPort": "1024 未満のポートには管理者権限が必要です。1024 以上のポートを選択してください。",
-      "tlsError": "SSL/TLS 証明書の読み込みまたは解析に失敗しました。",
+      "tlsError": "SSL\/TLS 証明書の読み込みまたは解析に失敗しました。",
       "startFailed": "サーバーの起動に失敗しました: {{error}}",
       "stopFailed": "サーバーの停止に失敗しました: {{error}}",
       "profileNotRunning": "{{remote}} のプロファイル「{{profile}}」で実行中のサーバーが見つかりません"
@@ -3986,6 +4027,8 @@
       "filesFailed": "アップロードできなかったファイル: {{count}}"
     },
     "rclone": {
+      "downloadCancelled": "ユーザーによってダウンロードがキャンセルされました",
+      "noUpdateAvailable": "利用可能なアップデートはありません",
       "mountPluginInstallFailed": "マウントプラグインのインストールに失敗しました: {{error}}",
       "mountPluginVerificationFailed": "インストールは成功しましたが検証に失敗しました。再起動が必要な場合があります。",
       "configEncrypted": "設定が暗号化されていますが、パスワードが入力されていません",
@@ -4014,9 +4057,7 @@
       "startupTimeout": "rclone API の準備完了を待機中にタイムアウトしました（{{seconds}} 秒）",
       "librcloneInitFailed": "librclone を初期化できませんでした: {{error}}",
       "encryptionCheckFailed": "設定が暗号化されているか確認できませんでした: {{error}}",
-      "configLoadFailed": "rclone 設定ファイルを読み込めませんでした: {{error}}",
-      "downloadCancelled": "ユーザーによってダウンロードがキャンセルされました",
-      "noUpdateAvailable": "利用可能なアップデートはありません"
+      "configLoadFailed": "rclone 設定ファイルを読み込めませんでした: {{error}}"
     },
     "security": {
       "passwordEmpty": "パスワードを空欄にすることはできません",
@@ -4040,7 +4081,7 @@
     },
     "backend": {
       "nameEmpty": "バックエンド名を空欄にすることはできません",
-      "invalidName": "バックエンド名はドットで始めること、ドットや空白で終わること、/ \\ : < > \" | ? * を含むこと、CON などの予約名にすることはできません",
+      "invalidName": "バックエンド名はドットで始めること、ドットや空白で終わること、\/ \\ : < > \" | ? * を含むこと、CON などの予約名にすることはできません",
       "cannotAddLocal": "'Local' という名前のバックエンドを追加することはできません",
       "cannotRemoveLocal": "Local バックエンドを削除することはできません",
       "cannotRemoveActive": "アクティブなバックエンドを削除することはできません",
@@ -4260,34 +4301,34 @@
     "stop": "停止",
     "browse": "閲覧",
     "browseInApp": "閲覧 (アプリ内)",
-    "jobsCount": "ジョブ [{{active}}/{{total}}]",
+    "jobsCount": "ジョブ [{{active}}\/{{total}}]",
     "jobsNone": "ジョブ [-]",
-    "mountCount": "マウント [{{active}}/{{total}}]",
-    "syncCount": "同期 [{{active}}/{{total}}]",
-    "copyCount": "コピー [{{active}}/{{total}}]",
-    "moveCount": "移動 [{{active}}/{{total}}]",
-    "bisyncCount": "双方向同期 [{{active}}/{{total}}]",
-    "checkCount": "チェック [{{active}}/{{total}}]",
-    "cryptcheckCount": "暗号チェック [{{active}}/{{total}}]",
-    "deleteCount": "削除 [{{active}}/{{total}}]",
-    "copyurlCount": "URLコピー [{{active}}/{{total}}]",
-    "archivecreateCount": "圧縮 [{{active}}/{{total}}]",
-    "serveCount": "公開サーバー [{{active}}/{{total}}]",
-    "quickRunsCount": "クイック実行 [{{active}}/{{total}}]",
+    "mountCount": "マウント [{{active}}\/{{total}}]",
+    "syncCount": "同期 [{{active}}\/{{total}}]",
+    "copyCount": "コピー [{{active}}\/{{total}}]",
+    "moveCount": "移動 [{{active}}\/{{total}}]",
+    "bisyncCount": "双方向同期 [{{active}}\/{{total}}]",
+    "checkCount": "チェック [{{active}}\/{{total}}]",
+    "cryptcheckCount": "暗号チェック [{{active}}\/{{total}}]",
+    "deleteCount": "削除 [{{active}}\/{{total}}]",
+    "copyurlCount": "URLコピー [{{active}}\/{{total}}]",
+    "archivecreateCount": "圧縮 [{{active}}\/{{total}}]",
+    "serveCount": "公開サーバー [{{active}}\/{{total}}]",
+    "quickRunsCount": "クイック実行 [{{active}}\/{{total}}]",
+    "workflowsCount": "ワークフロー [{{active}}\/{{total}}]",
     "tooltipDefault": "RClone Manager",
     "tooltipTasks": "ジョブ {{count}}件",
     "tooltipMounts": "マウント {{count}}件",
     "tooltipServes": "公開サーバー {{count}}件",
-    "workflowsCount": "ワークフロー [{{active}}/{{total}}]",
-    "indexCount": "ディレクトリ一覧 [{{active}}/{{total}}]"
+    "indexCount": "ディレクトリ一覧 [{{active}}\/{{total}}]"
   },
   "powerInhibitor": {
     "reason": "アクティブな操作を実行中: {{details}}",
     "mounts": "{{count}} マウント",
     "jobs": "{{count}} ジョブ",
     "serves": "{{count}} サーバー",
-    "progress": "{{done}} / {{total}}",
-    "speed": "{{speed}}/秒",
+    "progress": "{{done}} \/ {{total}}",
+    "speed": "{{speed}}\/秒",
     "timeLeft": "残り {{time}}",
     "checked": "{{count}} 件確認済み"
   },
@@ -4347,6 +4388,10 @@
       "jobCompleted": "{{backend}} 上の {{remote}} で {{type}} が正常に完了しました。",
       "jobFailed": "{{backend}} 上の {{remote}} での {{type}} に失敗しました: {{error}}",
       "jobStopped": "{{backend}} 上の {{remote}} での {{type}} を停止しました。",
+      "workflowStarted": "ワークフロー '{{name}}' の実行を開始しました。",
+      "workflowCompleted": "ワークフロー '{{name}}' が {{duration}} で正常に完了しました。",
+      "workflowFailed": "ワークフロー '{{name}}' が失敗しました: {{error}}",
+      "workflowStopped": "ワークフロー '{{name}}' が停止されました。",
       "serveStarted": "{{backend}} 上の {{remote}} での公開サーバーを開始しました。",
       "serveFailed": "{{backend}} 上の {{remote}} での公開サーバーの開始に失敗しました: {{error}}",
       "serveStopped": "{{backend}} 上の {{remote}} のサーバーを停止しました。",
@@ -4380,10 +4425,6 @@
       "enginePasswordRequired": "設定ファイルにアクセスするにはパスワードが必要です。",
       "engineAuthFailed": "rcloneエンジンとの認証に失敗しました: {{error}}",
       "powerInhibited": "実行中の操作があるため、システムのサスペンドを抑止しています。",
-      "workflowStarted": "ワークフロー '{{name}}' の実行を開始しました。",
-      "workflowCompleted": "ワークフロー '{{name}}' が {{duration}} で正常に完了しました。",
-      "workflowFailed": "ワークフロー '{{name}}' が失敗しました: {{error}}",
-      "workflowStopped": "ワークフロー '{{name}}' が停止されました。",
       "unmountFailed": "{{backend}} から {{remote}} のアンマウントに失敗しました: {{error}}",
       "serveStopFailed": "{{backend}} 上の {{remote}} の {{protocol}} サーバー停止に失敗しました: {{error}}"
     },
@@ -4651,9 +4692,9 @@
       "actions": {
         "duplicate": "ノードを複製",
         "delete": "ノードを削除",
+        "inspectJob": "ジョブを検査",
         "duplicateWorkflow": "ワークフローを複製",
-        "deleteWorkflow": "ワークフローを削除",
-        "inspectJob": "ジョブを検査"
+        "deleteWorkflow": "ワークフローを削除"
       },
       "canvas": {
         "navigation": "キャンバスナビゲーション",
@@ -4693,7 +4734,7 @@
         "warningsCount": "警告 ({{count}})",
         "parameters": "パラメーター & オプション",
         "nodeTitle": "ノード名",
-        "nodeSubtitle": "サブタイトル / 説明",
+        "nodeSubtitle": "サブタイトル \/ 説明",
         "subtitlePlaceholder": "例: 日次ドキュメントバックアップ",
         "cronExpression": "Cron 式",
         "invalidCron": "無効な cron 式です",
@@ -4701,7 +4742,7 @@
         "watchFolder": "監視フォルダパス",
         "debounceSeconds": "デバウンス遅延 (秒)",
         "remote": "リモート",
-        "localOrSelect": "ローカル / リモートを選択",
+        "localOrSelect": "ローカル \/ リモートを選択",
         "sourcePath": "ソースパス (srcFs)",
         "destinationPath": "宛先パス (dstFs)",
         "mountPoint": "マウントポイント",
@@ -4720,11 +4761,11 @@
         "opEquals": "等しい (==)",
         "opNotEquals": "等しくない (!=)",
         "opContains": "含む",
-        "opTruthy": "空でない / 真 (Truthy)",
-        "leftValue": "左辺の式 / 値",
+        "opTruthy": "空でない \/ 真 (Truthy)",
+        "leftValue": "左辺の式 \/ 値",
         "rightValue": "右辺の比較値",
         "conditionValuePlaceholder": "値または {{nodes.id.field}}",
-        "conditionFilePathPlaceholder": "/ファイルパスまたは {{nodes.id.path}}",
+        "conditionFilePathPlaceholder": "\/ファイルパスまたは {{nodes.id.path}}",
         "targetNode": "ターゲットノード",
         "targetNodeField": "出力フィールド",
         "targetNodePlaceholder": "ターゲットノードを選択",
@@ -4734,24 +4775,28 @@
         "alertMessage": "アラートメッセージ",
         "severity": "重要度レベル",
         "severityInfo": "情報",
-        "severityError": "エラー / アラート",
+        "severityError": "エラー \/ アラート",
+        "manualDesc": "手動トリガーでオンデマンドにワークフローを開始します。追加設定は不要です。",
+        "parallelForkDesc": "実行を複数の同時並行ブランチに分割します。",
+        "joinDesc": "後続処理に進む前に、すべての受信並列ブランチの完了を待機します。",
+        "jobEventProfile": "対象プロファイル \/ ジョブ",
+        "jobEventPlaceholder": "監視するプロファイルを選択",
+        "targetMountNode": "対象マウントノード",
+        "targetMountNodePlaceholder": "マウントノードを選択",
+        "targetServeNode": "対象配信ノード",
+        "targetServeNodePlaceholder": "配信ノードを選択",
+        "unmountPlaceholder": "\/mnt\/remote または C:\\Mount",
+        "delayPreset5s": "5秒",
+        "delayPreset15s": "15秒",
+        "delayPreset30s": "30秒",
+        "delayPreset1m": "1分",
+        "delayPreset5m": "5分",
         "openDetailed": "詳細設定",
         "openDetailedTooltip": "詳細なパラメーターおよびフラグエディターを開く",
         "activeConfig": "アクティブな設定とフラグ",
         "noActiveConfig": "追加のフラグやフィルターは設定されていません",
         "removeFlag": "パラメーターを削除",
         "addFlagsHint": "詳細設定をクリックして高度な Rclone フラグ、フィルター、VFS オプションを設定します。",
-        "manualDesc": "手動トリガーでオンデマンドにワークフローを開始します。追加設定は不要です。",
-        "parallelForkDesc": "実行を複数の同時並行ブランチに分割します。",
-        "joinDesc": "後続処理に進む前に、すべての受信並列ブランチの完了を待機します。",
-        "jobEventProfile": "対象プロファイル / ジョブ",
-        "jobEventPlaceholder": "監視するプロファイルを選択",
-        "unmountPlaceholder": "/mnt/remote または C:\\Mount",
-        "delayPreset5s": "5秒",
-        "delayPreset15s": "15秒",
-        "delayPreset30s": "30秒",
-        "delayPreset1m": "1分",
-        "delayPreset5m": "5分",
         "appStartDesc": "アプリケーション起動時に設定した遅延時間後に自動でトリガーします。",
         "startupDelay": "起動遅延（秒）",
         "delay0s": "即時 (0秒)",
@@ -4761,7 +4806,7 @@
         "eventStateSuccess": "成功時のみ",
         "eventStateFailed": "失敗時のみ",
         "optionalPath": "サブフォルダーパス（任意）",
-        "scriptCommand": "コマンド / スクリプト",
+        "scriptCommand": "コマンド \/ スクリプト",
         "scriptArguments": "引数（任意）",
         "workingDir": "作業ディレクトリ（任意）",
         "failOnError": "エラー時に失敗",
@@ -4769,21 +4814,21 @@
         "quickRunPlaceholder": "クイック実行を選択...",
         "stopStatus": "終了ステータス",
         "stopStatusSuccess": "成功として完了",
-        "stopStatusFailed": "エラー/失敗として停止",
-        "stopMessage": "停止メッセージ / 理由",
+        "stopStatusFailed": "エラー\/失敗として停止",
+        "stopMessage": "停止メッセージ \/ 理由",
         "stopMessagePlaceholder": "ワークフローを停止する理由",
         "powerAction": "電源アクション",
-        "powerSleep": "スリープ / サスペンド",
+        "powerSleep": "スリープ \/ サスペンド",
         "powerShutdown": "コンピューターのシャットダウン",
         "powerHibernate": "休止状態",
-        "powerLock": "画面ロック / セッションロック",
+        "powerLock": "画面ロック \/ セッションロック",
         "auditMessage": "監査ログメッセージ",
         "severityWarn": "警告",
         "opNotContains": "含まない",
         "opGreaterThan": "より大きい (>)",
         "opLessThan": "より小さい (<)",
         "opIsEmpty": "空である",
-        "opFileExists": "ファイル/パスが存在する",
+        "opFileExists": "ファイル\/パスが存在する",
         "executionStatus": "実行状態",
         "liveActiveService": "アクティブなバックグラウンドサービス",
         "currentlyMounted": "マウント先",
@@ -4792,15 +4837,11 @@
         "stopServeNow": "サーバー停止",
         "openInBrowser": "ブラウザで開く",
         "serveProtocol": "配信プロトコル",
-        "serveAddress": "配信アドレス / ポート",
-        "targetMountNode": "対象マウントノード",
-        "targetMountNodePlaceholder": "マウントノードを選択",
-        "targetServeNode": "対象配信ノード",
-        "targetServeNodePlaceholder": "配信ノードを選択",
+        "serveAddress": "配信アドレス \/ ポート",
         "modeTargetNode": "ターゲットノード",
         "serverId": "サーバーID",
         "modeCustom": "カスタム",
-        "alertAction": "アラートアクション / チャンネル",
+        "alertAction": "アラートアクション \/ チャンネル",
         "selectAlertAction": "アラートアクションを選択...",
         "noAlertActionsFound": "保存済みのアラートアクションが見つかりません",
         "openAlertsModal": "アクションを設定",
@@ -4871,6 +4912,10 @@
           "healthStatusMsg": "ワークフローのステップがステータス {{prev.status}} で終了しました。\n転送量: {{prev.bytesFormatted}}"
         }
       },
+      "liveStatus": {
+        "mounted": "マウント中",
+        "serving": "公開中"
+      },
       "status": {
         "running": "実行中",
         "success": "完了",
@@ -4925,6 +4970,8 @@
         "notificationDesc": "デスクトップ通知バナーを表示",
         "unmount": "リモートのマウント解除",
         "unmountDesc": "アクティブなローカルファイルシステムを安全にマウント解除",
+        "stopServe": "配信停止",
+        "stopServeDesc": "リモートのアクティブなネットワーク配信インスタンスを停止",
         "appStart": "アプリ起動時",
         "appStartDesc": "RClone Managerの起動時に自動でトリガー",
         "cleanup": "ゴミ箱のクリーンアップ",
@@ -4939,8 +4986,6 @@
         "systemPowerDesc": "ホストシステムのスリープ、ロック、またはシャットダウン",
         "logAudit": "監査ログ",
         "logAuditDesc": "ワークフロー実行ログにエントリを記録",
-        "stopServe": "配信停止",
-        "stopServeDesc": "リモートのアクティブなネットワーク配信インスタンスを停止",
         "sync": "同期",
         "copy": "コピー",
         "check": "チェック",
@@ -5009,6 +5054,7 @@
       "name": "ワークフロー名",
       "description": "ワークフローの説明",
       "descriptionPlaceholder": "このワークフローの目的を入力...",
+      "showInTray": "システムトレイに表示",
       "deleteConfirm": "このワークフローを削除してもよろしいですか？",
       "stats": {
         "title": "概要",
@@ -5016,10 +5062,6 @@
         "connections": "接続数",
         "created": "作成日",
         "updated": "更新日"
-      },
-      "liveStatus": {
-        "mounted": "マウント中",
-        "serving": "公開中"
       },
       "recipes": {
         "driftCheckSync": {
@@ -5119,7 +5161,7 @@
         "manualTriggerDesc": "オンデマンドで手動トリガー",
         "vfsRefresh": {
           "name": "VFSキャッシュ更新自動化",
-          "description": "マウントされたドライブのディレクトリキャッシュを再読み込みするためにvfs/refresh RCコマンドを送信し、デスクトップへ通知します。",
+          "description": "マウントされたドライブのディレクトリキャッシュを再読み込みするためにvfs\/refresh RCコマンドを送信し、デスクトップへ通知します。",
           "nodes": {
             "node-notify-success": {
               "title": "VFS キャッシュを更新しました",
@@ -5139,7 +5181,6 @@
         "title": "ワークフロービルダーへようこそ",
         "subtitle": "rclone 操作を自動化する新しいワークフローを作成するか、テンプレートを選択して開始してください。"
       },
-      "showInTray": "システムトレイに表示",
       "copyName": "{{name}} (コピー)"
     },
     "shortcuts": {
@@ -5191,11 +5232,11 @@
       "recommended": "推奨設定",
       "objectStorage": "オブジェクトストレージ (S3, B2, GCS)",
       "webdav": "WebDAV",
-      "nextcloud": "Nextcloud / ownCloud"
+      "nextcloud": "Nextcloud \/ ownCloud"
     },
     "builtInDescription": {
       "recommended": "新しいリモートが最初に使う、完全な VFS キャッシュとバランスの取れた転送設定です。",
-      "objectStorage": "推奨設定に、S3・Backblaze B2・Google Cloud Storage 向けの調整（並列アップロード、大きめのチャンク、HTTP/2 なし）を加えたものです。",
+      "objectStorage": "推奨設定に、S3・Backblaze B2・Google Cloud Storage 向けの調整（並列アップロード、大きめのチャンク、HTTP\/2 なし）を加えたものです。",
       "webdav": "推奨設定に、WebDAV サーバー向けの少し長めの書き戻し遅延を加えたものです。",
       "nextcloud": "WebDAV の設定に、Nextcloud と ownCloud 向けの大きめのアップロードチャンクサイズを加えたものです。"
     }
@@ -5214,7 +5255,7 @@
   "rcloneExamples": {
     "types": {
       "duration": {
-        "0s": "無効 / 無制限 (0s)",
+        "0s": "無効 \/ 無制限 (0s)",
         "10s": "10 秒",
         "30s": "30 秒",
         "1m": "1 分",
@@ -5228,7 +5269,7 @@
         "off": "無効 (off)"
       },
       "sizeSuffix": {
-        "0": "無制限 / 無効 (0)",
+        "0": "無制限 \/ 無効 (0)",
         "512k": "512 KiB",
         "1M": "1 MiB",
         "8M": "8 MiB",
@@ -5242,7 +5283,7 @@
         "10G": "10 GiB",
         "100G": "100 GiB",
         "1T": "1 TiB",
-        "off": "無制限 / 無効 (off)"
+        "off": "無制限 \/ 無効 (off)"
       },
       "countSuffix": {
         "0": "なし (0)",
@@ -5252,15 +5293,15 @@
         "100k": "100,000 (100k)",
         "1M": "100 万 (1M)",
         "10M": "1,000 万 (1M)",
-        "off": "無制限 / 無効 (off)"
+        "off": "無制限 \/ 無効 (off)"
       },
       "bwTimetable": {
         "off": "無制限 (off)",
-        "512k": "512 KiB/s",
-        "1M": "1 MiB/s",
-        "5M": "5 MiB/s",
-        "10M": "10 MiB/s",
-        "50M": "50 MiB/s",
+        "512k": "512 KiB\/s",
+        "1M": "1 MiB\/s",
+        "5M": "5 MiB\/s",
+        "10M": "10 MiB\/s",
+        "50M": "50 MiB\/s",
         "split": "10M アップロード, 50M ダウンロード",
         "schedule": "タイムテーブルスケジュール"
       },
@@ -5275,47 +5316,6 @@
         "false": "無効 (false)",
         "unset": "未設定"
       }
-    }
-  },
-  "powerMenu": {
-    "title": "電源オプション",
-    "executing": "処理を実行中...",
-    "activeOpsTitle": "実行中のタスク",
-    "activeOpsCount": "{{jobs}} 件の転送、{{mounts}} 件のマウント、{{serves}} 件の配信が稼働中",
-    "actions": {
-      "shutdownApp": {
-        "title": "アプリを終了",
-        "desc": "RClone Managerとバックグラウンドタスクを安全に停止します"
-      },
-      "restartApp": {
-        "title": "アプリを再起動",
-        "desc": "アプリケーションとWebサーバーを再起動します"
-      },
-      "emergencyStop": {
-        "title": "緊急停止",
-        "desc": "すべてのアクティブな転送を直ちに停止し、マウントを解除します"
-      },
-      "systemShutdown": {
-        "title": "PCをシャットダウン",
-        "desc": "ホストPC / サーバーの電源を完全に切ります"
-      },
-      "systemSleep": {
-        "title": "スリープ / サスペンド",
-        "desc": "ホストマシンをスリープ状態にします"
-      },
-      "systemLock": {
-        "title": "セッションのロック",
-        "desc": "現在のユーザーセッションをロックします"
-      }
-    },
-    "status": {
-      "shuttingDown": "アプリケーションを終了しています...",
-      "restarting": "アプリケーションを再起動しています...",
-      "stoppingOperations": "すべての操作を停止しています...",
-      "emergencyStopSuccess": "アクティブな操作とマウントをすべて停止しました",
-      "hostShuttingDown": "オペレーティングシステムをシャットダウンしています...",
-      "hostSleeping": "システムをスリープに移行しています...",
-      "hostLocking": "ユーザーセッションをロックしています..."
     }
   },
   "vault": {

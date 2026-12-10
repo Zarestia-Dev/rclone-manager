@@ -43,7 +43,7 @@
     "actions": "Дії",
     "notConfigured": "Не налаштовано",
     "unknown": "Невідомо",
-    "notAvailable": "Н/Д",
+    "notAvailable": "Н\/Д",
     "unlimited": "Без обмежень",
     "limitedTo": "Обмежено: {{rate}}"
   },
@@ -69,7 +69,7 @@
     "time": "Невірний формат дати й часу. Використовуйте ISO 8601: YYYY-MM-DDTHH:mm:ssZ",
     "bwTimetable": "Невірний формат пропускної здатності",
     "fileMode": "Має бути вісімковий формат (3–4 цифри, кожна 0–7). Приклад: 755",
-    "urlArray": "Усі URL мають бути коректними та починатися з http:// або https://",
+    "urlArray": "Усі URL мають бути коректними та починатися з http:\/\/ або https:\/\/",
     "bandwidth": "Невірний формат пропускної здатності. Приклад: 10M, 1G, 100K або комбінації",
     "passwordMismatch": "Паролі не збігаються",
     "remoteName": {
@@ -374,6 +374,7 @@
       "remoteFilter": "Фільтр за сховищем",
       "backendFilter": "Фільтр за бекендом",
       "profileFilter": "Фільтр за профілем",
+      "workflowFilter": "Фільтр робочих процесів",
       "autoAcknowledge": "Автопідтвердження",
       "autoAcknowledgeHint": "Автоматично позначати сповіщення як підтверджені. Ідеально для сповіщень, які вже викликають системні повідомлення.",
       "actions": "Дії для запуску",
@@ -381,8 +382,7 @@
       "noActionsHint": "Спочатку потрібно створити дію сповіщення, перш ніж призначати її правилу.",
       "filtersEmptyHint": "Залиште порожнім, щоб відповідати всім подіям.",
       "scopeFilters": "Фільтри області",
-      "allEvents": "Усі події",
-      "workflowFilter": "Фільтр робочих процесів"
+      "allEvents": "Усі події"
     },
     "events": {
       "job": "Завдання та операції з файлами",
@@ -407,7 +407,7 @@
       "noActionsCreated": "Ще не створено жодної дії сповіщення.",
       "kind": "Тип дії",
       "os_toast": "Сповіщення ОС",
-      "webhook": "Webhook (HTTP/S)",
+      "webhook": "Webhook (HTTP\/S)",
       "script": "Власний скрипт",
       "telegram": "Telegram",
       "whatsapp": "WhatsApp",
@@ -415,13 +415,13 @@
       "email": "Електронна пошта",
       "placeholderName": "Введіть назву дії",
       "url": "URL webhook",
-      "method": "Метод HTTP/S",
+      "method": "Метод HTTP\/S",
       "timeout": "Тайм-аут (секунди)",
       "bodyTemplate": "Шаблон тіла (JSON)",
       "bodyTemplateHint": "Підтримує змінні Handlebars",
       "tlsVerify": "Перевірка TLS",
       "retryCount": "Кількість повторів",
-      "command": "Команда / шлях до скрипта",
+      "command": "Команда \/ шлях до скрипта",
       "args": "Аргументи скрипта",
       "argsHint": "(розділені пробілами)",
       "scriptContextHint": "Передаються як змінні середовища",
@@ -433,7 +433,7 @@
       "botToken": "Токен бота",
       "chatId": "ID чату",
       "telegramTopicId": "ID теми (необов’язково)",
-      "usernameOrChatId": "Ім'я користувача / ID чату",
+      "usernameOrChatId": "Ім'я користувача \/ ID чату",
       "phone": "Номер телефону",
       "apiKey": "Ключ API",
       "gatewayUrl": "URL шлюзу",
@@ -441,8 +441,8 @@
       "messageTemplate": "Шаблон повідомлення",
       "messageTemplateHint": "Підтримує змінні Handlebars",
       "telegram_info": "Токен бота можна отримати від @BotFather, а Chat ID - від @userinfobot.",
-      "telegram_botless_info": "Режим без бота використовує CallMeBot (https://api.callmebot.com) для надсилання сповіщень Telegram прямо на ваше ім'я користувача без токена бота.",
-      "whatsapp_callmebot_info": "Надсилає сповіщення WhatsApp через CallMeBot (https://api.callmebot.com). Введіть номер телефону (з кодом країни) та ключ API CallMeBot.",
+      "telegram_botless_info": "Режим без бота використовує CallMeBot (https:\/\/api.callmebot.com) для надсилання сповіщень Telegram прямо на ваше ім'я користувача без токена бота.",
+      "whatsapp_callmebot_info": "Надсилає сповіщення WhatsApp через CallMeBot (https:\/\/api.callmebot.com). Введіть номер телефону (з кодом країни) та ключ API CallMeBot.",
       "whatsapp_gateway_info": "Надсилає сповіщення WhatsApp через ваш власний HTTP-шлюз.",
       "host": "Хост",
       "port": "Порт",
@@ -456,7 +456,7 @@
       "to": "Адреса отримувача",
       "encryption": "Шифрування",
       "subjectTemplate": "Шаблон теми",
-      "headers": "Заголовки HTTP/S",
+      "headers": "Заголовки HTTP\/S",
       "presets": "Шаблони",
       "discord": "Discord",
       "slack": "Slack",
@@ -474,6 +474,7 @@
     "resetFailed": "Не вдалося скинути {{key}} до типового значення.",
     "loadFailed": "Не вдалося завантажити налаштування застосунку.",
     "remoteResetSuccess": "Налаштування для {{remote}} успішно скинуто",
+    "remoteSaveFailed": "Не вдалося зберегти віддалене сховище: {{error}}",
     "general": {
       "tray_enabled": {
         "label": "Увімкнути значок у треї",
@@ -558,7 +559,7 @@
       },
       "rclone_flags": {
         "label": "Додаткові flags Rclone",
-        "description": "Додати додаткові flags до процесу rclone (наприклад, --cache-dir=/path/to/cache). Деякі flags зарезервовано."
+        "description": "Додати додаткові flags до процесу rclone (наприклад, --cache-dir=\/path\/to\/cache). Деякі flags зарезервовано."
       },
       "rclone_env_vars": {
         "label": "Змінні середовища Rclone",
@@ -689,7 +690,6 @@
         "description": "Перед вивантаженням, а також перед копіюванням або переміщенням до іншого віддаленого підключення показує параметри передавання. Параметри за замовчуванням уже заповнені, також можна імпортувати шаблон."
       }
     },
-    "remoteSaveFailed": "Не вдалося зберегти віддалене сховище: {{error}}",
     "wizard": {
       "show_mascot": {
         "label": "Показувати маскота",
@@ -932,7 +932,7 @@
       "browse": "Огляд",
       "testingAction": "Перевірка...",
       "test": "Перевірити",
-      "existingBinaryPlaceholder": "/path/to/rclone",
+      "existingBinaryPlaceholder": "\/path\/to\/rclone",
       "status": {
         "untested": "Не перевірено",
         "testing": "Перевірка...",
@@ -951,7 +951,7 @@
           "custom": {
             "description": "Виберіть власний шлях встановлення.",
             "label": "Шлях встановлення",
-            "placeholder": "/path/to/install"
+            "placeholder": "\/path\/to\/install"
           },
           "existing": {
             "description": "Використати наявний виконуваний файл rclone.",
@@ -966,7 +966,7 @@
           "custom": {
             "description": "Виберіть власний файл конфігурації rclone.",
             "label": "Файл конфігурації",
-            "placeholder": "/path/to/rclone.conf"
+            "placeholder": "\/path\/to\/rclone.conf"
           },
           "existing": {
             "description": "Використати наявний виконуваний файл rclone (необовʼязково).",
@@ -1015,6 +1015,9 @@
         "failDownload": "Не вдалося завантажити файл",
         "resolveChoose": "Обрати, яку версію залишити"
       },
+      "messages": {
+        "resolveFailed": "Не вдалося вирішити розбіжність файлів: {{error}}"
+      },
       "empty": {
         "noRecent": "Немає нещодавньої активності файлів",
         "recentHint": "Завершені дії з файлами з’являються тут під час виконання операцій.",
@@ -1039,9 +1042,6 @@
           "seconds": "{{seconds}} с",
           "lessThanSecond": "<1 с"
         }
-      },
-      "messages": {
-        "resolveFailed": "Не вдалося вирішити розбіжність файлів: {{error}}"
       },
       "titleDelete": "Видалення файлів",
       "titleActivity": "Активність",
@@ -1161,7 +1161,7 @@
       "name": "Назва",
       "required": "{{field}} є обовʼязковим",
       "alreadyExists": "{{name}} вже існує",
-      "forbiddenChars": "{{name}} містить заборонені символи («/» або «:»)",
+      "forbiddenChars": "{{name}} містить заборонені символи («\/» або «:»)",
       "create": "Створити"
     },
     "actions": {
@@ -1346,7 +1346,7 @@
       "invalidRegexp": "Некоректний регулярний вираз",
       "noResults": "Немає результатів",
       "matches": "Збігів: {{total}}",
-      "matchPosition": "{{current}} / {{total}}"
+      "matchPosition": "{{current}} \/ {{total}}"
     },
     "jsonEditor": {
       "noFields": "Немає полів для показу в режимі JSON",
@@ -1433,7 +1433,7 @@
       "mountPoint": "Точка монтування",
       "remote": "Сховище",
       "invalidCommand": "Невірна команда rclone. Вкажіть команду з підтримуваною операцією (наприклад, sync, copy, mount) або flags.",
-      "patch": "Патч / застосувати до активного",
+      "patch": "Патч \/ застосувати до активного",
       "patchProfile": "Пропатчити активні профілі",
       "patchInfo": "Операцію (sync, serve чи mount) не вказано. Імпортовані flags буде застосовано як патч безпосередньо до вашого активного профілю конфігурації.",
       "patchInfoRemoteStep": "Операцію (sync, serve чи mount) не вказано. Щоб застосувати ці flags як патч, перейдіть до конкретного кроку конфігурації (наприклад, Sync, Mount чи Serve) замість кроку Remote.",
@@ -1453,7 +1453,7 @@
     "obscure": {
       "title": "Замаскувати пароль",
       "description": "Маскує відкритий рядок за допомогою стандартного алгоритму маскування rclone, щоб його можна було безпечно зберегти у файлах або параметрах конфігурації.",
-      "clearPlaceholder": "Відкритий пароль / Рядок",
+      "clearPlaceholder": "Відкритий пароль \/ Рядок",
       "clearPlaceholderText": "Введіть пароль у вигляді простого тексту",
       "action": "Замаскувати",
       "resultTitle": "Замасковане значення",
@@ -1480,13 +1480,13 @@
       "switchToJson": "Перемкнути на режим JSON",
       "unknownTopLevelProperty": "Попередження: «{{key}}» не є стандартною властивістю верхнього рівня для цього профілю і може бути проігнорована.",
       "jsonEditorInfo": {
-        "sync": "Профіль Sync/Copy/Move: задайте шляхи «srcFs» і «dstFs», поля рівня профілю та прапорці rclone (вилучіть початкові «--» і замініть «-» на «_»).",
+        "sync": "Профіль Sync\/Copy\/Move: задайте шляхи «srcFs» і «dstFs», поля рівня профілю та прапорці rclone (вилучіть початкові «--» і замініть «-» на «_»).",
         "bisync": "Профіль Bisync: задайте шляхи «path1» і «path2», поля рівня профілю та прапорці rclone (вилучіть початкові «--» і замініть «-» на «_»).",
         "check": "Профіль перевірки: встановіть шляхи 'srcFs' та 'dstFs', поля рівня профілю та прапорці перевірки (вилучіть початкові «--» і замініть «-» на «_»).",
         "mount": "Профіль Mount: задайте шляхи «fs» і «mountPoint», «mountType», поля рівня профілю та параметри монтування (вилучіть початкові «--» і замініть «-» на «_»).",
         "serve": "Профіль Serve: задайте шлях «fs», «serveType», поля рівня профілю та параметри надання доступу (вилучіть початкові «--» і замініть «-» на «_»).",
         "vfs": "Профіль VFS: задайте власні параметри кешування, буферизації та сумісності віртуальної файлової системи у вигляді пар «ключ-значення» (вилучіть початкові «--» і замініть «-» на «_»).",
-        "filter": "Профіль Filter: задайте glob-шаблони, правила включення/виключення та параметри фільтрування файлів у вигляді пар «ключ-значення» (вилучіть початкові «--» і замініть «-» на «_»).",
+        "filter": "Профіль Filter: задайте glob-шаблони, правила включення\/виключення та параметри фільтрування файлів у вигляді пар «ключ-значення» (вилучіть початкові «--» і замініть «-» на «_»).",
         "backend": "Профіль Backend: налаштуйте розширені параметри протоколу та специфічні для сховища параметри зʼєднання у вигляді пар «ключ-значення» (вилучіть початкові «--» і замініть «-» на «_»).",
         "runtimeRemote": "Runtime Remote: задайте динамічні перевизначення зʼєднання та налаштування продуктивності у вигляді пар «ключ-значення» (вилучіть початкові «--» і замініть «-» на «_»)."
       },
@@ -1527,7 +1527,7 @@
       "operationDescription": "Налаштуйте джерело, призначення та параметри автозапуску для цієї операції.",
       "allowOtherWarning": {
         "title": "Необхідне налаштування FUSE",
-        "description": "Увімкнення '--allow-other' вимагає налаштування /etc/fuse.conf на хост-системі для запобігання помилкам монтування. Будь ласка, переконайтеся, що 'user_allow_other' розкоментовано/увімкнено в /etc/fuse.conf.",
+        "description": "Увімкнення '--allow-other' вимагає налаштування \/etc\/fuse.conf на хост-системі для запобігання помилкам монтування. Будь ласка, переконайтеся, що 'user_allow_other' розкоментовано\/увімкнено в \/etc\/fuse.conf.",
         "learnMore": "Пошук підтримки на форумі Rclone"
       },
       "hideCommandOptions": "Приховати параметри команди",
@@ -1635,7 +1635,7 @@
       "watchMixedSourcesNote": "У реальному часі відстежуватимуться лише локальні теки-джерела. Зміни у віддалених джерелах не запускатимуть синхронізацію автоматично.",
       "watchFilterNote": "Спостерігач файлів враховує ваш профіль Filter. Зміни файлів або каталогів, що відповідають вашим виключенням (наприклад, за шаблоном, розміром чи віком), не запускатимуть синхронізацію.",
       "mobileSafMountNote": "В Android монтування робить це сховище доступним у системному виборі файлів та інших програмах через SAF (Storage Access Framework).",
-      "scheduleDescription": "Якщо ввімкнено, ця операція виконуватиметься <strong>періодично</strong> за cron-розкладом нижче.",
+      "scheduleDescription": "Якщо ввімкнено, ця операція виконуватиметься <strong>періодично<\/strong> за cron-розкладом нижче.",
       "scheduleSubtitle": "Запускайте цю операцію автоматично за періодичним розкладом.",
       "sourcePaths": "Шляхи джерел",
       "destinationPath": "Шлях призначення",
@@ -1646,7 +1646,7 @@
       "enterSourcePath": "Введіть шлях джерела...",
       "otherRemotes": "Інші сховища",
       "enterDestPath": "Введіть шлях призначення...",
-      "enterDownloadUrl": "Введіть URL для завантаження (наприклад, https://example.com/file.zip)",
+      "enterDownloadUrl": "Введіть URL для завантаження (наприклад, https:\/\/example.com\/file.zip)",
       "copyUrlCustomFilenamePlaceholder": "Автоматичне ім'я файлу (необов'язково)",
       "copyUrlFileSettingsWarning": "Власні імена файлів встановлюються окремо для кожного рядка URL вище. Будь-який рядок із порожнім ім'ям файлу використовуватиме автоматично визначені імена.",
       "urlLabel": "URL",
@@ -1715,19 +1715,19 @@
       "cronOptions": {
         "everyMinute": "* (Щохвилини)",
         "onTheHour": "0 (На початку години)",
-        "every5Minutes": "*/5 (Кожні 5 хвилин)",
-        "every10Minutes": "*/10 (Кожні 10 хвилин)",
-        "every15Minutes": "*/15 (Кожні 15 хвилин)",
-        "every30Minutes": "*/30 (Кожні 30 хвилин)",
+        "every5Minutes": "*\/5 (Кожні 5 хвилин)",
+        "every10Minutes": "*\/10 (Кожні 10 хвилин)",
+        "every15Minutes": "*\/15 (Кожні 15 хвилин)",
+        "every30Minutes": "*\/30 (Кожні 30 хвилин)",
         "everyHour": "* (Щогодини)",
         "midnight": "0 (Опівночі)",
-        "every2Hours": "*/2 (Кожні 2 години)",
-        "every4Hours": "*/4 (Кожні 4 години)",
-        "every6Hours": "*/6 (Кожні 6 годин)",
+        "every2Hours": "*\/2 (Кожні 2 години)",
+        "every4Hours": "*\/4 (Кожні 4 години)",
+        "every6Hours": "*\/6 (Кожні 6 годин)",
         "everyDay": "* (Щодня)",
         "firstDay": "1 (Перший день)",
         "middle": "15 (Середина)",
-        "every2Days": "*/2 (Кожні 2 дні)",
+        "every2Days": "*\/2 (Кожні 2 дні)",
         "everyMonth": "* (Щомісяця)",
         "intervalN": {
           "one": "{{count}} година",
@@ -2116,7 +2116,7 @@
       "archiveextract": "Видобування архіву",
       "copyUrlDesc": "Створити публічні посилання для завантаження файлів",
       "archivecreate": "Архівувати",
-      "archivecreateDesc": "Стиснути папки/файли в архів (Zip, Tar тощо)",
+      "archivecreateDesc": "Стиснути папки\/файли в архів (Zip, Tar тощо)",
       "default": "Типово",
       "serveBehave": "Налаштуйте протоколи надання доступу (HTTP, FTP тощо). Підтримується кілька профілів.",
       "mountBehave": "Налаштуйте поведінку монтування та параметри віртуальної файлової системи.",
@@ -2189,9 +2189,9 @@
       "exportConfig": "Експортувати конфігурацію",
       "toggleBrowser": "Перемкнути файловий браузер",
       "openFlowOverlay": "Перемкнути робочу область Flow",
-      "closeDialog": "Закрити вікно / скасувати дію",
+      "closeDialog": "Закрити вікно \/ скасувати дію",
       "saveWorkflow": "Зберегти робочий процес",
-      "deleteSelected": "Видалити вибрані вузли/ребра"
+      "deleteSelected": "Видалити вибрані вузли\/ребра"
     },
     "categories": {
       "global": "Глобальні",
@@ -2216,6 +2216,47 @@
       "confirmTitle": "Виконуються активні завдання",
       "confirmMessage": "У RClone Manager виконуються активні завдання (передачі: {{jobs}}, монтування: {{mounts}}, сервери: {{serves}}). Ви впевнені, що хочете зупинити все та вийти?",
       "stopAndQuit": "Зупинити та вийти"
+    }
+  },
+  "powerMenu": {
+    "title": "Параметри живлення",
+    "executing": "Виконання дії...",
+    "activeOpsTitle": "Поточні активні завдання",
+    "activeOpsCount": "Виконується: передач - {{jobs}}, точок монтування - {{mounts}}, серверів - {{serves}}",
+    "actions": {
+      "shutdownApp": {
+        "title": "Закрити програму",
+        "desc": "Безпечно зупиняє RClone Manager та фонові завдання"
+      },
+      "restartApp": {
+        "title": "Перезапустити програму",
+        "desc": "Перезапускає програму та веб-сервер"
+      },
+      "emergencyStop": {
+        "title": "Екстрена зупинка",
+        "desc": "Негайно зупиняє всі передачі та розмонтовує диски"
+      },
+      "systemShutdown": {
+        "title": "Вимкнути систему",
+        "desc": "Повністю вимикає хост-комп'ютер \/ сервер"
+      },
+      "systemSleep": {
+        "title": "Сплячий режим",
+        "desc": "Переводить хост-систему в сплячий режим"
+      },
+      "systemLock": {
+        "title": "Заблокувати сеанс",
+        "desc": "Блокує поточний сеанс користувача"
+      }
+    },
+    "status": {
+      "shuttingDown": "Програма завершує роботу...",
+      "restarting": "Програма перезапускається...",
+      "stoppingOperations": "Зупинка всіх операцій...",
+      "emergencyStopSuccess": "Усі активні операції та монтування зупинено",
+      "hostShuttingDown": "Операційна система вимикається...",
+      "hostSleeping": "Переведення системи в сплячий режим...",
+      "hostLocking": "Блокування сеансу користувача..."
     }
   },
   "modals": {
@@ -2418,7 +2459,7 @@
         "max": "Значення має бути не більше {{val}}.",
         "invalidPath": "Введіть коректний абсолютний шлях до файлу.",
         "bandwidth": "Невірний формат (наприклад, 10M або 5M:2M).",
-        "urlArray": "Усі елементи мають бути коректними URL (наприклад, https://...).",
+        "urlArray": "Усі елементи мають бути коректними URL (наприклад, https:\/\/...).",
         "reserved": "Зарезервоване значення: {{value}}",
         "invalid": "Невірне значення."
       },
@@ -2833,7 +2874,7 @@
       "clear": "Очистити консоль",
       "emptyTitle": "RC-консоль rclone",
       "emptyHint": "Виконуйте будь-які виклики віддаленого керування rclone. Почніть вводити, щоб побачити підказки, або введіть help для довідки щодо синтаксису.",
-      "placeholder": "rc-команда, наприклад core/version",
+      "placeholder": "rc-команда, наприклад core\/version",
       "run": "Виконати",
       "statusOk": "OK",
       "statusError": "Помилка",
@@ -2842,7 +2883,7 @@
       "dangerous": "Небезпечно",
       "confirmDanger": "{{command}} може видалити дані або змінити стан rclone. Натисніть Enter ще раз, щоб виконати, Esc — щоб скасувати.",
       "suggestionsUnavailable": "Підказки недоступні: не вдалося отримати список команд від rclone.",
-      "helpText": "Виконайте будь-який виклик віддаленого керування (rc) rclone.\n\n  core/version\n  operations/list fs=drive: remote=Photos\n  operations/list --json '{\"fs\":\"drive:\"}'\n  core/command -a ls -a drive: -o max-depth=1\n\nПари ключ=значення надсилаються як рядки, як у \"rclone rc\".\n-o ім'я=значення заповнює \"opt\", -a значення заповнює \"arg\", --json приймає об'єкт JSON.\nДодайте _async=true, щоб виконати виклик як завдання, і _group=ім'я, щоб задати групу статистики.\n\nTab доповнює команду, ↑/↓ гортають історію, Ctrl+L або \"clear\" очищає консоль.\nhelp <команда> відкриває документацію виклику, а список API ліворуч дозволяє переглянути всі виклики.",
+      "helpText": "Виконайте будь-який виклик віддаленого керування (rc) rclone.\n\n  core\/version\n  operations\/list fs=drive: remote=Photos\n  operations\/list --json '{\"fs\":\"drive:\"}'\n  core\/command -a ls -a drive: -o max-depth=1\n\nПари ключ=значення надсилаються як рядки, як у \"rclone rc\".\n-o ім'я=значення заповнює \"opt\", -a значення заповнює \"arg\", --json приймає об'єкт JSON.\nДодайте _async=true, щоб виконати виклик як завдання, і _group=ім'я, щоб задати групу статистики.\n\nTab доповнює команду, ↑\/↓ гортають історію, Ctrl+L або \"clear\" очищає консоль.\nhelp <команда> відкриває документацію виклику, а список API ліворуч дозволяє переглянути всі виклики.",
       "errors": {
         "empty": "Спершу введіть команду.",
         "unclosedQuote": "Лапку не закрито. Зворотна скісна риска перед лапкою екранує її, тому шлях у лапках слід завершувати двома зворотними скісними рисками (C:\\dir\\\\).",
@@ -2932,10 +2973,10 @@
         "lost": "Завдання не знайдено",
         "stop": "Зупинити",
         "transfers": {
-          "one": "{{done}} / {{count}} передача",
-          "few": "{{done}} / {{count}} передачі",
-          "many": "{{done}} / {{count}} передач",
-          "other": "{{done}} / {{count}} передачі"
+          "one": "{{done}} \/ {{count}} передача",
+          "few": "{{done}} \/ {{count}} передачі",
+          "many": "{{done}} \/ {{count}} передач",
+          "other": "{{done}} \/ {{count}} передачі"
         },
         "checks": {
           "one": "{{count}} перевірка",
@@ -3399,7 +3440,7 @@
       "shortcutTooltip": "Ярлик (спільний елемент)",
       "sharedItemTooltip": "Спільний елемент",
       "onedriveRemoteTooltip": "Зовнішній спільний елемент",
-      "linkTooltip": "Посилання / Ярлик",
+      "linkTooltip": "Посилання \/ Ярлик",
       "shortcutBadge": "Ярлик",
       "sharedBadge": "Спільний"
     },
@@ -4000,7 +4041,7 @@
       "noRunning": "Зараз немає активних завдань."
     },
     "automations": {
-      "activeCount": "{{active}} активних / {{total}} усього",
+      "activeCount": "{{active}} активних \/ {{total}} усього",
       "noScheduled": "Немає автоматизацій",
       "noConfigured": "Автоматизації не налаштовано. Налаштуйте операції з cron-розкладами або моніторингом файлів у реальному часі, щоб створити автоматизації.",
       "nextRun": "Наступний запуск:"
@@ -4086,7 +4127,7 @@
       "cleanupFailed": "Не вдалося виконати очищення на «{{fs}}»: {{error}}",
       "systemPowerFailed": "Не вдалося виконати дію живлення системи «{{action}}»: {{error}}",
       "missingMountPoint": "У конфігурації вузла unmount відсутній «mountPoint», а цільовий вузол не надав точку монтування",
-      "missingStopServeTarget": "У конфігурації вузла stop_serve відсутні і «targetNodeId»/«serverId», і «remoteName»",
+      "missingStopServeTarget": "У конфігурації вузла stop_serve відсутні і «targetNodeId»\/«serverId», і «remoteName»",
       "rcCommandFailed": "Команда RC «{{command}}» завершилася помилкою: {{error}}",
       "unsupportedNodeType": "Тип вузла робочого процесу «{{type}}» не підтримується на цій платформі або у цій версії",
       "nodeCrashed": "Вузол «{{node}}» аварійно завершився: {{reason}}",
@@ -4143,7 +4184,7 @@
       "directoryNotEmpty": "Вибрана папка не порожня. Виберіть порожню папку або ввімкніть '--allow-non-empty'.",
       "winfspMissing": "Драйвер WinFsp не встановлено. Встановіть WinFsp для монтування віртуальних дисків у Windows.",
       "fuseMissing": "Пакет FUSE (fuse3) не встановлено в системі. Встановіть fuse3 для монтування.",
-      "macfuseMissing": "macFUSE / FUSE-T не встановлено. Встановіть macFUSE для монтування в macOS.",
+      "macfuseMissing": "macFUSE \/ FUSE-T не встановлено. Встановіть macFUSE для монтування в macOS.",
       "noFreeDriveLetter": "Немає вільної літери диска для автоматичного монтування. Звільніть літеру або виберіть теку.",
       "driveLetterInUse": "Вибрана літера диска вже використовується системою.",
       "permissionDenied": "Відмовлено в доступі під час спроби монтування.",
@@ -4155,7 +4196,7 @@
       "directoriesOnly": "{{operation}} підтримує лише каталоги, а не файли: {{source}}",
       "sourcePathInvalid": "Не вдалося розібрати вихідний шлях: {{path}}",
       "destinationPathInvalid": "Не вдалося розібрати шлях призначення: {{path}}",
-      "filePathsInvalid": "Не вдалося розібрати джерело '{{source}}' або призначення '{{destination}}' як шлях до файлу. Використайте формат 'remote:шлях/до/файлу' або локальний шлях.",
+      "filePathsInvalid": "Не вдалося розібрати джерело '{{source}}' або призначення '{{destination}}' як шлях до файлу. Використайте формат 'remote:шлях\/до\/файлу' або локальний шлях.",
       "unsupportedOperation": "Операцію {{operation}} не можна виконати як передачу",
       "destinationMissing": "Призначення не вказано",
       "sourceOverlapsDestination": "Джерело {{source}} і призначення {{destination}} перетинаються: одне міститься в іншому. Виберіть призначення, яке не перетинається з жодним джерелом.",
@@ -4167,7 +4208,7 @@
       "remoteEmpty": "Назва сховища не може бути порожньою",
       "addressAlreadyInUse": "Вибраний порт або адреса вже використовується іншою програмою. Виберіть інший порт.",
       "privilegedPort": "Порти нижче 1024 вимагають прав адміністратора. Виберіть порт 1024 або вище.",
-      "tlsError": "Не вдалося завантажити або розібрати SSL/TLS сертифікат.",
+      "tlsError": "Не вдалося завантажити або розібрати SSL\/TLS сертифікат.",
       "startFailed": "Не вдалося запустити сервер: {{error}}",
       "stopFailed": "Не вдалося зупинити сервер: {{error}}",
       "profileNotRunning": "Не знайдено запущеного сервера для профілю «{{profile}}» на {{remote}}"
@@ -4199,6 +4240,8 @@
       "filesFailed": "Файли, які не вдалося вивантажити: {{count}}"
     },
     "rclone": {
+      "downloadCancelled": "Завантаження скасовано користувачем",
+      "noUpdateAvailable": "Немає доступних оновлень",
       "mountPluginInstallFailed": "Не вдалося встановити плагін монтування: {{error}}",
       "mountPluginVerificationFailed": "Встановлення вдалося, але перевірку не пройдено. Може знадобитися перезапуск.",
       "configEncrypted": "Конфігурацію зашифровано, але пароль не надано",
@@ -4227,9 +4270,7 @@
       "startupTimeout": "Минув час очікування готовності API rclone ({{seconds}} с)",
       "librcloneInitFailed": "Не вдалося ініціалізувати librclone: {{error}}",
       "encryptionCheckFailed": "Не вдалося перевірити, чи зашифровано конфігурацію: {{error}}",
-      "configLoadFailed": "Не вдалося завантажити файл конфігурації rclone: {{error}}",
-      "downloadCancelled": "Завантаження скасовано користувачем",
-      "noUpdateAvailable": "Немає доступних оновлень"
+      "configLoadFailed": "Не вдалося завантажити файл конфігурації rclone: {{error}}"
     },
     "security": {
       "passwordEmpty": "Пароль не може бути порожнім",
@@ -4253,7 +4294,7 @@
     },
     "backend": {
       "nameEmpty": "Назва бекенду не може бути порожньою",
-      "invalidName": "Назва бекенду не може починатися з крапки, закінчуватися крапкою чи пробілом, містити / \\ : < > \" | ? * або бути зарезервованим ім’ям, як-от CON",
+      "invalidName": "Назва бекенду не може починатися з крапки, закінчуватися крапкою чи пробілом, містити \/ \\ : < > \" | ? * або бути зарезервованим ім’ям, як-от CON",
       "cannotAddLocal": "Неможливо додати бекенд з назвою «Local»",
       "cannotRemoveLocal": "Неможливо вилучити бекенд Local",
       "cannotRemoveActive": "Неможливо вилучити активний бекенд",
@@ -4476,26 +4517,26 @@
     "stop": "Зупинити",
     "browse": "Огляд",
     "browseInApp": "Огляд (у застосунку)",
-    "jobsCount": "Завдання [{{active}}/{{total}}]",
+    "jobsCount": "Завдання [{{active}}\/{{total}}]",
     "jobsNone": "Завдання [-]",
-    "mountCount": "Монтування [{{active}}/{{total}}]",
-    "syncCount": "Синхронізація [{{active}}/{{total}}]",
-    "copyCount": "Копіювання [{{active}}/{{total}}]",
-    "moveCount": "Переміщення [{{active}}/{{total}}]",
-    "bisyncCount": "BiSync [{{active}}/{{total}}]",
-    "checkCount": "Перевірити [{{active}}/{{total}}]",
-    "cryptcheckCount": "Шифрована перевірка [{{active}}/{{total}}]",
-    "deleteCount": "Видалити [{{active}}/{{total}}]",
-    "copyurlCount": "Копіювати URL [{{active}}/{{total}}]",
-    "archivecreateCount": "Архівувати [{{active}}/{{total}}]",
-    "serveCount": "Роздача [{{active}}/{{total}}]",
-    "quickRunsCount": "Швидкі запуски [{{active}}/{{total}}]",
+    "mountCount": "Монтування [{{active}}\/{{total}}]",
+    "syncCount": "Синхронізація [{{active}}\/{{total}}]",
+    "copyCount": "Копіювання [{{active}}\/{{total}}]",
+    "moveCount": "Переміщення [{{active}}\/{{total}}]",
+    "bisyncCount": "BiSync [{{active}}\/{{total}}]",
+    "checkCount": "Перевірити [{{active}}\/{{total}}]",
+    "cryptcheckCount": "Шифрована перевірка [{{active}}\/{{total}}]",
+    "deleteCount": "Видалити [{{active}}\/{{total}}]",
+    "copyurlCount": "Копіювати URL [{{active}}\/{{total}}]",
+    "archivecreateCount": "Архівувати [{{active}}\/{{total}}]",
+    "serveCount": "Роздача [{{active}}\/{{total}}]",
+    "quickRunsCount": "Швидкі запуски [{{active}}\/{{total}}]",
+    "workflowsCount": "Робочі процеси [{{active}}\/{{total}}]",
     "tooltipDefault": "RClone Manager",
     "tooltipTasks": "Завдань: {{count}}",
     "tooltipMounts": "Монтувань: {{count}}",
     "tooltipServes": "Роздач: {{count}}",
-    "workflowsCount": "Робочі процеси [{{active}}/{{total}}]",
-    "indexCount": "Списки каталогів [{{active}}/{{total}}]"
+    "indexCount": "Списки каталогів [{{active}}\/{{total}}]"
   },
   "powerInhibitor": {
     "reason": "Виконуються активні операції: {{details}}",
@@ -4503,7 +4544,7 @@
     "jobs": "Завдання: {{count}}",
     "serves": "Сервери: {{count}}",
     "progress": "{{done}} з {{total}}",
-    "speed": "{{speed}}/с",
+    "speed": "{{speed}}\/с",
     "timeLeft": "залишилося {{time}}",
     "checked": "Перевірено: {{count}}"
   },
@@ -4563,6 +4604,10 @@
       "jobCompleted": "Операцію «{{type}}» для {{remote}} на {{backend}} успішно завершено.",
       "jobFailed": "Не вдалося виконати операцію «{{type}}» для {{remote}} на {{backend}}: {{error}}",
       "jobStopped": "Операцію «{{type}}» для {{remote}} на {{backend}} зупинено.",
+      "workflowStarted": "Запущено робочий процес '{{name}}'.",
+      "workflowCompleted": "Процес '{{name}}' успішно завершено за {{duration}}.",
+      "workflowFailed": "Процес '{{name}}' завершився з помилкою: {{error}}",
+      "workflowStopped": "Процес '{{name}}' було зупинено.",
       "serveStarted": "Розпочато надання доступу для {{remote}} на {{backend}}.",
       "serveFailed": "Не вдалося розпочати надання доступу для {{remote}} на {{backend}}: {{error}}",
       "serveStopped": "Сервер для {{remote}} зупинено на {{backend}}.",
@@ -4596,10 +4641,6 @@
       "enginePasswordRequired": "Для доступу до файлу конфігурації потрібен пароль.",
       "engineAuthFailed": "Не вдалося автентифікуватися в двигуні rclone: {{error}}",
       "powerInhibited": "Активні операції запобігають переходу системи в режим сну.",
-      "workflowStarted": "Запущено робочий процес '{{name}}'.",
-      "workflowCompleted": "Процес '{{name}}' успішно завершено за {{duration}}.",
-      "workflowFailed": "Процес '{{name}}' завершився з помилкою: {{error}}",
-      "workflowStopped": "Процес '{{name}}' було зупинено.",
       "unmountFailed": "Не вдалося розмонтувати {{remote}} на {{backend}}: {{error}}",
       "serveStopFailed": "Не вдалося зупинити сервер {{protocol}} для {{remote}} на {{backend}}: {{error}}"
     },
@@ -4867,9 +4908,9 @@
       "actions": {
         "duplicate": "Дублювати вузол",
         "delete": "Видалити вузол",
+        "inspectJob": "Інспектувати завдання",
         "duplicateWorkflow": "Дублювати процес",
-        "deleteWorkflow": "Видалити процес",
-        "inspectJob": "Інспектувати завдання"
+        "deleteWorkflow": "Видалити процес"
       },
       "canvas": {
         "navigation": "Навігація по полотну",
@@ -4909,7 +4950,7 @@
         "warningsCount": "Попередження ({{count}})",
         "parameters": "Параметри та опції",
         "nodeTitle": "Назва вузла",
-        "nodeSubtitle": "Підзаголовок / Опис",
+        "nodeSubtitle": "Підзаголовок \/ Опис",
         "subtitlePlaceholder": "Напр. Щоденне резервне копіювання",
         "cronExpression": "Вираз Cron",
         "invalidCron": "Некоректний вираз cron",
@@ -4917,7 +4958,7 @@
         "watchFolder": "Шлях до відстежуваної папки",
         "debounceSeconds": "Затримка стабілізації (сек)",
         "remote": "Віддалений диск",
-        "localOrSelect": "Локальний / Вибрати диск",
+        "localOrSelect": "Локальний \/ Вибрати диск",
         "sourcePath": "Вихідний шлях (srcFs)",
         "destinationPath": "Шлях призначення (dstFs)",
         "mountPoint": "Точка монтування",
@@ -4936,11 +4977,11 @@
         "opEquals": "Дорівнює (==)",
         "opNotEquals": "Не дорівнює (!=)",
         "opContains": "Містить",
-        "opTruthy": "Не порожньо / Істина (Truthy)",
-        "leftValue": "Лівий вираз / Значення",
+        "opTruthy": "Не порожньо \/ Істина (Truthy)",
+        "leftValue": "Лівий вираз \/ Значення",
         "rightValue": "Праве значення порівняння",
         "conditionValuePlaceholder": "значення або {{nodes.id.field}}",
-        "conditionFilePathPlaceholder": "/шлях/до/файлу або {{nodes.id.path}}",
+        "conditionFilePathPlaceholder": "\/шлях\/до\/файлу або {{nodes.id.path}}",
         "targetNode": "Цільовий вузол",
         "targetNodeField": "Поле виводу",
         "targetNodePlaceholder": "Виберіть цільовий вузол",
@@ -4950,24 +4991,28 @@
         "alertMessage": "Текст сповіщення",
         "severity": "Рівень важливості",
         "severityInfo": "Інформація",
-        "severityError": "Помилка / Попередження",
+        "severityError": "Помилка \/ Попередження",
+        "manualDesc": "Ручний запуск запускає процес на вимогу. Додаткове налаштування не потрібне.",
+        "parallelForkDesc": "Розділяє виконання на кілька паралельних гілок.",
+        "joinDesc": "Очікує завершення всіх вхідних паралельних гілок перед продовженням.",
+        "jobEventProfile": "Цільовий профіль \/ завдання",
+        "jobEventPlaceholder": "Оберіть профіль для відстеження",
+        "targetMountNode": "Цільовий вузол монтування",
+        "targetMountNodePlaceholder": "Оберіть вузол монтування",
+        "targetServeNode": "Цільовий вузол сервера",
+        "targetServeNodePlaceholder": "Оберіть вузол сервера",
+        "unmountPlaceholder": "\/mnt\/remote або C:\\Mount",
+        "delayPreset5s": "5 с",
+        "delayPreset15s": "15 с",
+        "delayPreset30s": "30 с",
+        "delayPreset1m": "1 хв",
+        "delayPreset5m": "5 хв",
         "openDetailed": "Детальні налаштування",
         "openDetailedTooltip": "Відкрити панель розширених параметрів і прапорців",
         "activeConfig": "Активна конфігурація та прапорці",
         "noActiveConfig": "Додаткових прапорців або фільтрів не налаштовано",
         "removeFlag": "Видалити параметр",
         "addFlagsHint": "Натисніть Детальні налаштування, щоб налаштувати розширені прапорці Rclone, фільтри та опції VFS.",
-        "manualDesc": "Ручний запуск запускає процес на вимогу. Додаткове налаштування не потрібне.",
-        "parallelForkDesc": "Розділяє виконання на кілька паралельних гілок.",
-        "joinDesc": "Очікує завершення всіх вхідних паралельних гілок перед продовженням.",
-        "jobEventProfile": "Цільовий профіль / завдання",
-        "jobEventPlaceholder": "Оберіть профіль для відстеження",
-        "unmountPlaceholder": "/mnt/remote або C:\\Mount",
-        "delayPreset5s": "5 с",
-        "delayPreset15s": "15 с",
-        "delayPreset30s": "30 с",
-        "delayPreset1m": "1 хв",
-        "delayPreset5m": "5 хв",
         "appStartDesc": "Автоматичний запуск при старті програми з можливості затримки.",
         "startupDelay": "Затримка запуску (секунди)",
         "delay0s": "Негайно (0 с)",
@@ -4977,7 +5022,7 @@
         "eventStateSuccess": "Лише при успіху",
         "eventStateFailed": "Лише при помилці",
         "optionalPath": "Необов'язковий шлях до підпапки",
-        "scriptCommand": "Команда / шлях до скрипта",
+        "scriptCommand": "Команда \/ шлях до скрипта",
         "scriptArguments": "Аргументи (необов'язково)",
         "workingDir": "Робоча директорія (необов'язково)",
         "failOnError": "Зупиняти при помилці",
@@ -4986,20 +5031,20 @@
         "stopStatus": "Статус завершення",
         "stopStatusSuccess": "Завершити успішно",
         "stopStatusFailed": "Перервати з помилкою",
-        "stopMessage": "Повідомлення про зупинку / причина",
+        "stopMessage": "Повідомлення про зупинку \/ причина",
         "stopMessagePlaceholder": "Причина зупинки робочого процесу",
         "powerAction": "Дія живлення",
         "powerSleep": "Сплячий режим",
         "powerShutdown": "Вимкнення комп'ютера",
         "powerHibernate": "Гібернація",
-        "powerLock": "Блокування екрана / сеансу",
+        "powerLock": "Блокування екрана \/ сеансу",
         "auditMessage": "Повідомлення журналу аудиту",
         "severityWarn": "Попередження",
         "opNotContains": "Не містить",
         "opGreaterThan": "Більше (>)",
         "opLessThan": "Менше (<)",
         "opIsEmpty": "Порожньо",
-        "opFileExists": "Файл/шлях існує",
+        "opFileExists": "Файл\/шлях існує",
         "executionStatus": "Стан виконання",
         "liveActiveService": "Активна фонова служба",
         "currentlyMounted": "Змонтовано в",
@@ -5008,15 +5053,11 @@
         "stopServeNow": "Зупинити сервер",
         "openInBrowser": "Відкрити в браузері",
         "serveProtocol": "Протокол роздачі",
-        "serveAddress": "Адреса / порт роздачі",
-        "targetMountNode": "Цільовий вузол монтування",
-        "targetMountNodePlaceholder": "Оберіть вузол монтування",
-        "targetServeNode": "Цільовий вузол сервера",
-        "targetServeNodePlaceholder": "Оберіть вузол сервера",
+        "serveAddress": "Адреса \/ порт роздачі",
         "modeTargetNode": "Цільовий вузол",
         "serverId": "ID сервера",
         "modeCustom": "Власний",
-        "alertAction": "Дія сповіщення / Канал",
+        "alertAction": "Дія сповіщення \/ Канал",
         "selectAlertAction": "Виберіть дію сповіщення...",
         "noAlertActionsFound": "Збережених дій сповіщень не знайдено",
         "openAlertsModal": "Налаштувати дії",
@@ -5087,6 +5128,10 @@
           "healthStatusMsg": "Крок робочого процесу завершено зі статусом: {{prev.status}}.\nПередано: {{prev.bytesFormatted}}"
         }
       },
+      "liveStatus": {
+        "mounted": "Змонтовано",
+        "serving": "Надання доступу"
+      },
       "status": {
         "running": "Виконується",
         "success": "Завершено",
@@ -5141,6 +5186,8 @@
         "notificationDesc": "Показати системне спливаюче сповіщення",
         "unmount": "Розмонтувати диск",
         "unmountDesc": "Безпечне розмонтування активної файлової системи",
+        "stopServe": "Зупинити сервер",
+        "stopServeDesc": "Зупинити активні мережеві служби для сховища",
         "appStart": "При запуску програми",
         "appStartDesc": "Автоматичний запуск при старті RClone Manager",
         "cleanup": "Очищення кошика",
@@ -5155,8 +5202,6 @@
         "systemPowerDesc": "Сплячий режим, блокування або вимкнення системи",
         "logAudit": "Журнал аудиту",
         "logAuditDesc": "Записати запис у журнал виконання процесу",
-        "stopServe": "Зупинити сервер",
-        "stopServeDesc": "Зупинити активні мережеві служби для сховища",
         "sync": "Синхронізувати",
         "copy": "Копіювати",
         "check": "Перевірити",
@@ -5225,6 +5270,7 @@
       "name": "Назва процесу",
       "description": "Опис процесу",
       "descriptionPlaceholder": "Опишіть призначення цього робочого процесу...",
+      "showInTray": "Показувати в системному треї",
       "deleteConfirm": "Ви дійсно хочете видалити цей процес?",
       "stats": {
         "title": "Огляд",
@@ -5232,10 +5278,6 @@
         "connections": "Зв'язки",
         "created": "Створено",
         "updated": "Оновлено"
-      },
-      "liveStatus": {
-        "mounted": "Змонтовано",
-        "serving": "Надання доступу"
       },
       "recipes": {
         "driftCheckSync": {
@@ -5303,7 +5345,7 @@
         },
         "watchUpload": {
           "name": "Відстеження папки та автозавантаження",
-          "description": "Відстежує локальну папку та копіює нові/змінені файли до хмари.",
+          "description": "Відстежує локальну папку та копіює нові\/змінені файли до хмари.",
           "nodes": {
             "node-action-notify": {
               "title": "Автозавантаження завершено",
@@ -5335,7 +5377,7 @@
         "manualTriggerDesc": "Запускається вручну на вимогу",
         "vfsRefresh": {
           "name": "Автоматизація оновлення кешу VFS",
-          "description": "Надсилає RC-команду vfs/refresh для перезавантаження кешу каталогів на змонтованих дисках та сповіщає стільницю.",
+          "description": "Надсилає RC-команду vfs\/refresh для перезавантаження кешу каталогів на змонтованих дисках та сповіщає стільницю.",
           "nodes": {
             "node-notify-success": {
               "title": "Кеш VFS оновлено",
@@ -5355,7 +5397,6 @@
         "title": "Ласкаво просимо до конструктора робочих процесів",
         "subtitle": "Створіть новий робочий процес або виберіть готовий шаблон для автоматизації операцій rclone."
       },
-      "showInTray": "Показувати в системному треї",
       "copyName": "{{name}} (копія)"
     },
     "shortcuts": {
@@ -5407,11 +5448,11 @@
       "recommended": "Рекомендовані налаштування",
       "objectStorage": "Об'єктне сховище (S3, B2, GCS)",
       "webdav": "WebDAV",
-      "nextcloud": "Nextcloud / ownCloud"
+      "nextcloud": "Nextcloud \/ ownCloud"
     },
     "builtInDescription": {
       "recommended": "Повний кеш VFS і збалансовані налаштування передавання, з яких починається кожне нове підключення.",
-      "objectStorage": "Рекомендовані налаштування плюс оптимізація для S3, Backblaze B2 і Google Cloud Storage: паралельне завантаження, більші фрагменти, без HTTP/2.",
+      "objectStorage": "Рекомендовані налаштування плюс оптимізація для S3, Backblaze B2 і Google Cloud Storage: паралельне завантаження, більші фрагменти, без HTTP\/2.",
       "webdav": "Рекомендовані налаштування з трохи більшою затримкою відкладеного запису для серверів WebDAV.",
       "nextcloud": "Налаштування WebDAV із більшим розміром фрагмента завантаження для Nextcloud і ownCloud."
     }
@@ -5430,7 +5471,7 @@
   "rcloneExamples": {
     "types": {
       "duration": {
-        "0s": "Вимкнено / Нескінченно (0s)",
+        "0s": "Вимкнено \/ Нескінченно (0s)",
         "10s": "10 секунд",
         "30s": "30 секунд",
         "1m": "1 хвилина",
@@ -5444,7 +5485,7 @@
         "off": "Вимкнено (off)"
       },
       "sizeSuffix": {
-        "0": "Без обмежень / Вимкнено (0)",
+        "0": "Без обмежень \/ Вимкнено (0)",
         "512k": "512 КіБ",
         "1M": "1 МіБ",
         "8M": "8 МіБ",
@@ -5458,7 +5499,7 @@
         "10G": "10 ГіБ",
         "100G": "100 ГіБ",
         "1T": "1 ТіБ",
-        "off": "Без обмежень / Вимкнено (off)"
+        "off": "Без обмежень \/ Вимкнено (off)"
       },
       "countSuffix": {
         "0": "Немає (0)",
@@ -5468,22 +5509,22 @@
         "100k": "100 000 (100k)",
         "1M": "1 мільйон (1M)",
         "10M": "10 мільйонів (10M)",
-        "off": "Без обмежень / Вимкнено (off)"
+        "off": "Без обмежень \/ Вимкнено (off)"
       },
       "bwTimetable": {
         "off": "Без обмежень (off)",
-        "512k": "512 КіБ/с",
-        "1M": "1 МіБ/с",
-        "5M": "5 МіБ/с",
-        "10M": "10 МіБ/с",
-        "50M": "50 МіБ/с",
+        "512k": "512 КіБ\/с",
+        "1M": "1 МіБ\/с",
+        "5M": "5 МіБ\/с",
+        "10M": "10 МіБ\/с",
+        "50M": "50 МіБ\/с",
         "split": "10M вивантаження, 50M завантаження",
         "schedule": "Розклад за часом"
       },
       "fileMode": {
-        "0644": "Власник читання/запис, Інші лише читання (0644)",
-        "0666": "Читання/запис для всіх (0666)",
-        "0755": "Власник читання/запис/вик, Інші читання/вик (0755)",
+        "0644": "Власник читання\/запис, Інші лише читання (0644)",
+        "0666": "Читання\/запис для всіх (0666)",
+        "0755": "Власник читання\/запис\/вик, Інші читання\/вик (0755)",
         "0777": "Повний доступ для всіх (0777)"
       },
       "tristate": {
@@ -5491,47 +5532,6 @@
         "false": "Вимкнено (false)",
         "unset": "Не встановлено"
       }
-    }
-  },
-  "powerMenu": {
-    "title": "Параметри живлення",
-    "executing": "Виконання дії...",
-    "activeOpsTitle": "Поточні активні завдання",
-    "activeOpsCount": "Виконується: передач - {{jobs}}, точок монтування - {{mounts}}, серверів - {{serves}}",
-    "actions": {
-      "shutdownApp": {
-        "title": "Закрити програму",
-        "desc": "Безпечно зупиняє RClone Manager та фонові завдання"
-      },
-      "restartApp": {
-        "title": "Перезапустити програму",
-        "desc": "Перезапускає програму та веб-сервер"
-      },
-      "emergencyStop": {
-        "title": "Екстрена зупинка",
-        "desc": "Негайно зупиняє всі передачі та розмонтовує диски"
-      },
-      "systemShutdown": {
-        "title": "Вимкнути систему",
-        "desc": "Повністю вимикає хост-комп'ютер / сервер"
-      },
-      "systemSleep": {
-        "title": "Сплячий режим",
-        "desc": "Переводить хост-систему в сплячий режим"
-      },
-      "systemLock": {
-        "title": "Заблокувати сеанс",
-        "desc": "Блокує поточний сеанс користувача"
-      }
-    },
-    "status": {
-      "shuttingDown": "Програма завершує роботу...",
-      "restarting": "Програма перезапускається...",
-      "stoppingOperations": "Зупинка всіх операцій...",
-      "emergencyStopSuccess": "Усі активні операції та монтування зупинено",
-      "hostShuttingDown": "Операційна система вимикається...",
-      "hostSleeping": "Переведення системи в сплячий режим...",
-      "hostLocking": "Блокування сеансу користувача..."
     }
   },
   "vault": {
