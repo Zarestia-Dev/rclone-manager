@@ -43,7 +43,7 @@
     "actions": "Actions",
     "notConfigured": "Not Configured",
     "unknown": "Unknown",
-    "notAvailable": "N/A",
+    "notAvailable": "N\/A",
     "unlimited": "Unlimited",
     "limitedTo": "Limited to {{rate}}"
   },
@@ -69,7 +69,7 @@
     "time": "Invalid datetime format. Use ISO 8601: YYYY-MM-DDTHH:mm:ssZ",
     "bwTimetable": "Invalid bandwidth format",
     "fileMode": "Must be octal format (3-4 digits, each 0-7). Example: 755",
-    "urlArray": "All URLs must be valid and start with http:// or https://",
+    "urlArray": "All URLs must be valid and start with http:\/\/ or https:\/\/",
     "bandwidth": "Invalid bandwidth format. Use: 10M, 1G, 100K or combinations",
     "passwordMismatch": "Passwords do not match",
     "remoteName": {
@@ -393,7 +393,7 @@
       "noActionsCreated": "No alert actions have been created yet.",
       "kind": "Action Type",
       "os_toast": "OS Notification",
-      "webhook": "Webhook (HTTP/S)",
+      "webhook": "Webhook (HTTP\/S)",
       "script": "Custom Script",
       "telegram": "Telegram",
       "whatsapp": "WhatsApp",
@@ -401,13 +401,13 @@
       "email": "Email",
       "placeholderName": "Enter action name",
       "url": "Webhook URL",
-      "method": "HTTP/S Method",
+      "method": "HTTP\/S Method",
       "timeout": "Timeout (Seconds)",
       "bodyTemplate": "Body Template (JSON)",
       "bodyTemplateHint": "Supports Handlebars variables",
       "tlsVerify": "TLS Verification",
       "retryCount": "Retry Count",
-      "command": "Script Command / Path",
+      "command": "Script Command \/ Path",
       "args": "Script Arguments",
       "argsHint": "(Space separated)",
       "scriptContextHint": "Injected as environment variables",
@@ -419,7 +419,7 @@
       "botToken": "Bot Token",
       "chatId": "Chat ID",
       "telegramTopicId": "Topic ID (optional)",
-      "usernameOrChatId": "Username / Chat ID",
+      "usernameOrChatId": "Username \/ Chat ID",
       "phone": "Phone Number",
       "apiKey": "API Key",
       "gatewayUrl": "Gateway URL",
@@ -427,8 +427,8 @@
       "messageTemplate": "Message Template",
       "messageTemplateHint": "Supports Handlebars variables",
       "telegram_info": "You can find your Bot Token from @BotFather and your Chat ID from @userinfobot.",
-      "telegram_botless_info": "Bot-less mode uses CallMeBot (https://api.callmebot.com) to send Telegram alerts directly to your username without creating a bot token.",
-      "whatsapp_callmebot_info": "Sends WhatsApp alerts via CallMeBot (https://api.callmebot.com). Enter your phone number (including country code) and your CallMeBot API Key.",
+      "telegram_botless_info": "Bot-less mode uses CallMeBot (https:\/\/api.callmebot.com) to send Telegram alerts directly to your username without creating a bot token.",
+      "whatsapp_callmebot_info": "Sends WhatsApp alerts via CallMeBot (https:\/\/api.callmebot.com). Enter your phone number (including country code) and your CallMeBot API Key.",
       "whatsapp_gateway_info": "Sends WhatsApp alerts via your custom HTTP gateway endpoint.",
       "host": "Host",
       "port": "Port",
@@ -442,7 +442,7 @@
       "to": "To Address",
       "encryption": "Encryption",
       "subjectTemplate": "Subject Template",
-      "headers": "HTTP/S Headers",
+      "headers": "HTTP\/S Headers",
       "presets": "Presets",
       "discord": "Discord",
       "slack": "Slack",
@@ -545,7 +545,7 @@
       },
       "rclone_flags": {
         "label": "Additional Rclone Flags",
-        "description": "Add extra flags to the rclone process (e.g., --cache-dir=/path/to/cache). Some flags are reserved."
+        "description": "Add extra flags to the rclone process (e.g., --cache-dir=\/path\/to\/cache). Some flags are reserved."
       },
       "rclone_env_vars": {
         "label": "Rclone Environment Variables",
@@ -918,7 +918,7 @@
       "browse": "Browse",
       "testingAction": "Testing...",
       "test": "Test",
-      "existingBinaryPlaceholder": "/path/to/rclone",
+      "existingBinaryPlaceholder": "\/path\/to\/rclone",
       "status": {
         "untested": "Not tested",
         "testing": "Testing...",
@@ -937,7 +937,7 @@
           "custom": {
             "description": "Choose a custom installation path.",
             "label": "Install Path",
-            "placeholder": "/path/to/install"
+            "placeholder": "\/path\/to\/install"
           },
           "existing": {
             "description": "Use an existing rclone binary.",
@@ -952,7 +952,7 @@
           "custom": {
             "description": "Select a custom rclone config file.",
             "label": "Config File",
-            "placeholder": "/path/to/rclone.conf"
+            "placeholder": "\/path\/to\/rclone.conf"
           },
           "existing": {
             "description": "Use an existing rclone binary (optional).",
@@ -1135,7 +1135,7 @@
       "name": "Name",
       "required": "{{field}} is required",
       "alreadyExists": "{{name}} already exists",
-      "forbiddenChars": "{{name}} contains forbidden characters ('/' or ':' )",
+      "forbiddenChars": "{{name}} contains forbidden characters ('\/' or ':' )",
       "create": "Create"
     },
     "actions": {
@@ -1318,7 +1318,7 @@
       "invalidRegexp": "Invalid regular expression",
       "noResults": "No results",
       "matches": "{{total}} matches",
-      "matchPosition": "{{current}} / {{total}}"
+      "matchPosition": "{{current}} \/ {{total}}"
     },
     "jsonEditor": {
       "noFields": "No fields to display in JSON mode",
@@ -1403,7 +1403,7 @@
       "mountPoint": "Mount Point",
       "remote": "Remote",
       "invalidCommand": "Invalid rclone command. Please provide a command with a supported operation (e.g. sync, copy, mount) or flags.",
-      "patch": "Patch / Apply to Active",
+      "patch": "Patch \/ Apply to Active",
       "patchProfile": "Patch Active Profiles",
       "patchInfo": "No operation (sync, serve, or mount) was specified. The imported flags will be applied as a patch directly to your active configuration profiles.",
       "patchInfoRemoteStep": "No operation (sync, serve, or mount) was specified. To apply these flags as a patch, please navigate to a specific configuration step (e.g., Sync, Mount, or Serve) instead of the Remote step.",
@@ -1421,7 +1421,7 @@
     "obscure": {
       "title": "Obscure Password",
       "description": "Obscures a clear string using rclone's standard obscuring algorithm so it can be safely saved to configuration files or parameters.",
-      "clearPlaceholder": "Clear Password / String",
+      "clearPlaceholder": "Clear Password \/ String",
       "clearPlaceholderText": "Enter plain text password",
       "action": "Obscure",
       "resultTitle": "Obscured Value",
@@ -1448,13 +1448,13 @@
       "switchToJson": "Switch to JSON Mode",
       "unknownTopLevelProperty": "Warning: '{{key}}' is not a standard top-level property for this profile and might be ignored.",
       "jsonEditorInfo": {
-        "sync": "Sync/Copy/Move Profile: Set 'srcFs' and 'dstFs' paths, profile-level fields, and rclone flags (remove leading '--' and replace '-' with '_').",
+        "sync": "Sync\/Copy\/Move Profile: Set 'srcFs' and 'dstFs' paths, profile-level fields, and rclone flags (remove leading '--' and replace '-' with '_').",
         "bisync": "Bisync Profile: Set 'path1' and 'path2' paths, profile-level fields, and rclone flags (remove leading '--' and replace '-' with '_').",
         "check": "Check Profile: Set 'srcFs' and 'dstFs' paths, profile-level fields, and check flags (remove leading '--' and replace '-' with '_').",
         "mount": "Mount Profile: Set 'fs' and 'mountPoint' paths, 'mountType', profile-level fields, and mount options (remove leading '--' and replace '-' with '_').",
         "serve": "Serve Profile: Set 'fs' path, 'serveType', profile-level fields, and serve options (remove leading '--' and replace '-' with '_').",
         "vfs": "VFS Profile: Set custom Virtual File System caching, buffering, and compatibility options as key-value pairs (remove leading '--' and replace '-' with '_').",
-        "filter": "Filter Profile: Set glob patterns, inclusion/exclusion rules, and file filtering options as key-value pairs (remove leading '--' and replace '-' with '_').",
+        "filter": "Filter Profile: Set glob patterns, inclusion\/exclusion rules, and file filtering options as key-value pairs (remove leading '--' and replace '-' with '_').",
         "backend": "Backend Profile: Configure advanced protocol options and remote-specific connection settings as key-value pairs (remove leading '--' and replace '-' with '_').",
         "runtimeRemote": "Runtime Remote: Set dynamic connection overrides and performance tweaks as key-value pairs (remove leading '--' and replace '-' with '_')."
       },
@@ -1495,7 +1495,7 @@
       "operationDescription": "Configure source, destination, and auto-start options for this operation.",
       "allowOtherWarning": {
         "title": "FUSE Configuration Required",
-        "description": "Enabling '--allow-other' requires configuring /etc/fuse.conf on the host system to avoid mount failures. Please ensure 'user_allow_other' is uncommented/enabled in /etc/fuse.conf.",
+        "description": "Enabling '--allow-other' requires configuring \/etc\/fuse.conf on the host system to avoid mount failures. Please ensure 'user_allow_other' is uncommented\/enabled in \/etc\/fuse.conf.",
         "learnMore": "Search Rclone Forum Support"
       },
       "hideCommandOptions": "Hide Command Options",
@@ -1603,7 +1603,7 @@
       "watchMixedSourcesNote": "Only local source directories will be monitored in real-time. Changes on remote sources will not trigger sync automatically.",
       "watchFilterNote": "The file watcher respects your Filter Profile. Changes to files or directories that match your exclusions (e.g. by pattern, size, or age) will not trigger a sync.",
       "mobileSafMountNote": "On Android, mounting makes this remote available in the system file picker and other apps via SAF (Storage Access Framework).",
-      "scheduleDescription": "When enabled, this operation will run <strong>recurring</strong> based on the cron schedule below.",
+      "scheduleDescription": "When enabled, this operation will run <strong>recurring<\/strong> based on the cron schedule below.",
       "scheduleSubtitle": "Run this operation automatically on a recurring schedule.",
       "sourcePaths": "Source Paths",
       "destinationPath": "Destination Path",
@@ -1614,7 +1614,7 @@
       "enterSourcePath": "Enter source path...",
       "otherRemotes": "Other Remotes",
       "enterDestPath": "Enter destination path...",
-      "enterDownloadUrl": "Enter download URL (e.g., https://example.com/file.zip)",
+      "enterDownloadUrl": "Enter download URL (e.g., https:\/\/example.com\/file.zip)",
       "copyUrlCustomFilenamePlaceholder": "Auto filename (optional)",
       "copyUrlFileSettingsWarning": "Custom filenames are set individually per URL row above. Any row with an empty filename will use auto-determined names.",
       "urlLabel": "URL",
@@ -1683,19 +1683,19 @@
       "cronOptions": {
         "everyMinute": "* (Every minute)",
         "onTheHour": "0 (On the hour)",
-        "every5Minutes": "*/5 (Every 5 minutes)",
-        "every10Minutes": "*/10 (Every 10 minutes)",
-        "every15Minutes": "*/15 (Every 15 minutes)",
-        "every30Minutes": "*/30 (Every 30 minutes)",
+        "every5Minutes": "*\/5 (Every 5 minutes)",
+        "every10Minutes": "*\/10 (Every 10 minutes)",
+        "every15Minutes": "*\/15 (Every 15 minutes)",
+        "every30Minutes": "*\/30 (Every 30 minutes)",
         "everyHour": "* (Every hour)",
         "midnight": "0 (Midnight)",
-        "every2Hours": "*/2 (Every 2 hours)",
-        "every4Hours": "*/4 (Every 4 hours)",
-        "every6Hours": "*/6 (Every 6 hours)",
+        "every2Hours": "*\/2 (Every 2 hours)",
+        "every4Hours": "*\/4 (Every 4 hours)",
+        "every6Hours": "*\/6 (Every 6 hours)",
         "everyDay": "* (Every day)",
         "firstDay": "1 (First day)",
         "middle": "15 (Middle)",
-        "every2Days": "*/2 (Every 2 days)",
+        "every2Days": "*\/2 (Every 2 days)",
         "everyMonth": "* (Every month)",
         "intervalN": {
           "one": "{{count}} hour",
@@ -2068,7 +2068,7 @@
       "archiveextract": "Extract Archive",
       "copyUrlDesc": "Generate public download URLs for files",
       "archivecreate": "Archive",
-      "archivecreateDesc": "Compress folders/files into an archive (Zip, Tar, etc.)",
+      "archivecreateDesc": "Compress folders\/files into an archive (Zip, Tar, etc.)",
       "default": "Default",
       "serveBehave": "Configure serving protocols (HTTP, FTP, etc). Multi-profile supported.",
       "mountBehave": "Configure mount behavior and virtual file system tuning.",
@@ -2141,9 +2141,9 @@
       "exportConfig": "Export Configuration",
       "toggleBrowser": "Toggle File Browser",
       "openFlowOverlay": "Toggle Flow Workspace",
-      "closeDialog": "Close Dialog/Cancel Action",
+      "closeDialog": "Close Dialog\/Cancel Action",
       "saveWorkflow": "Save Workflow",
-      "deleteSelected": "Delete Selected Nodes/Edges"
+      "deleteSelected": "Delete Selected Nodes\/Edges"
     },
     "categories": {
       "global": "Global",
@@ -2190,10 +2190,10 @@
       },
       "systemShutdown": {
         "title": "Power Off System",
-        "desc": "Completely shuts down the host PC/Server"
+        "desc": "Completely shuts down the host PC\/Server"
       },
       "systemSleep": {
-        "title": "Suspend / Sleep",
+        "title": "Suspend \/ Sleep",
         "desc": "Puts the host machine to sleep"
       },
       "systemLock": {
@@ -2411,7 +2411,7 @@
         "max": "Value must be no more than {{val}}.",
         "invalidPath": "Please enter a valid absolute file path.",
         "bandwidth": "Invalid format (e.g., 10M or 5M:2M).",
-        "urlArray": "All items must be valid URLs (e.g., https://...).",
+        "urlArray": "All items must be valid URLs (e.g., https:\/\/...).",
         "reserved": "Reserved value: {{value}}",
         "invalid": "Invalid value."
       },
@@ -2822,7 +2822,7 @@
       "clear": "Clear console",
       "emptyTitle": "rclone RC Console",
       "emptyHint": "Run any rclone remote-control call. Start typing for suggestions, or type help for the syntax.",
-      "placeholder": "rc command, e.g. core/version",
+      "placeholder": "rc command, e.g. core\/version",
       "run": "Run",
       "statusOk": "OK",
       "statusError": "Error",
@@ -2831,7 +2831,7 @@
       "dangerous": "Dangerous",
       "confirmDanger": "{{command}} can delete data or change the state of rclone. Press Enter again to run it, Esc to cancel.",
       "suggestionsUnavailable": "Suggestions are unavailable: the command list could not be read from rclone.",
-      "helpText": "Run any rclone remote-control (rc) call.\n\n  core/version\n  operations/list fs=drive: remote=Photos\n  operations/list --json '{\"fs\":\"drive:\"}'\n  core/command -a ls -a drive: -o max-depth=1\n\nkey=value pairs are sent as strings, like \"rclone rc\" does.\n-o name=value fills \"opt\", -a value fills \"arg\", --json takes a JSON object.\nAdd _async=true to run the call as a job, _group=name to set a stats group.\n\nTab completes a command, ↑/↓ browse the history, Ctrl+L or \"clear\" empties the console.\nhelp <command> opens the documentation of a call, and the API list on the left browses all of them.",
+      "helpText": "Run any rclone remote-control (rc) call.\n\n  core\/version\n  operations\/list fs=drive: remote=Photos\n  operations\/list --json '{\"fs\":\"drive:\"}'\n  core\/command -a ls -a drive: -o max-depth=1\n\nkey=value pairs are sent as strings, like \"rclone rc\" does.\n-o name=value fills \"opt\", -a value fills \"arg\", --json takes a JSON object.\nAdd _async=true to run the call as a job, _group=name to set a stats group.\n\nTab completes a command, ↑\/↓ browse the history, Ctrl+L or \"clear\" empties the console.\nhelp <command> opens the documentation of a call, and the API list on the left browses all of them.",
       "errors": {
         "empty": "Type a command first.",
         "unclosedQuote": "A quote is not closed. A backslash before a quote escapes it, so end a quoted path with two backslashes (C:\\dir\\\\).",
@@ -2842,7 +2842,7 @@
       },
       "backendHint": "The backend that receives these calls",
       "readOnly": "Read-only",
-      "readWrite": "Read/write",
+      "readWrite": "Read\/write",
       "readOnlyHint": "Read-only mode only lets calls that read through. Click to switch.",
       "masked": "Secrets masked",
       "unmasked": "Secrets shown",
@@ -2913,8 +2913,8 @@
         "lost": "Job not found",
         "stop": "Stop",
         "transfers": {
-          "one": "{{done}} / {{count}} transfer",
-          "other": "{{done}} / {{count}} transfers"
+          "one": "{{done}} \/ {{count}} transfer",
+          "other": "{{done}} \/ {{count}} transfers"
         },
         "checks": {
           "one": "{{count}} check",
@@ -3362,7 +3362,7 @@
       "shortcutTooltip": "Shortcut (Shared Item)",
       "sharedItemTooltip": "Shared Item",
       "onedriveRemoteTooltip": "External Shared Item",
-      "linkTooltip": "Link / Shortcut",
+      "linkTooltip": "Link \/ Shortcut",
       "shortcutBadge": "Shortcut",
       "sharedBadge": "Shared"
     },
@@ -3905,7 +3905,7 @@
       "noRunning": "No active jobs are currently running."
     },
     "automations": {
-      "activeCount": "{{active}} active / {{total}} total",
+      "activeCount": "{{active}} active \/ {{total}} total",
       "noScheduled": "No automations",
       "noConfigured": "No automations configured. Configure operations with cron schedules or real-time file monitoring to create automations.",
       "nextRun": "Next Run:"
@@ -3985,7 +3985,7 @@
       "cleanupFailed": "Cleanup failed on '{{fs}}': {{error}}",
       "systemPowerFailed": "Failed to execute system power action '{{action}}': {{error}}",
       "missingMountPoint": "Missing 'mountPoint' in unmount node config and target node produced no mount point",
-      "missingStopServeTarget": "Missing both 'targetNodeId'/'serverId' and 'remoteName' in stop_serve node config",
+      "missingStopServeTarget": "Missing both 'targetNodeId'\/'serverId' and 'remoteName' in stop_serve node config",
       "rcCommandFailed": "RC command '{{command}}' failed: {{error}}",
       "unsupportedNodeType": "Unsupported workflow node type '{{type}}' on this platform or version",
       "nodeCrashed": "Node '{{node}}' crashed: {{reason}}",
@@ -4042,7 +4042,7 @@
       "directoryNotEmpty": "Selected folder is not empty. Please choose an empty folder or enable '--allow-non-empty'.",
       "winfspMissing": "WinFsp is not installed. Please install WinFsp to mount virtual drives on Windows.",
       "fuseMissing": "FUSE (fuse3) is not installed on your system. Please install fuse3 to enable mounting.",
-      "macfuseMissing": "macFUSE / FUSE-T is not installed on your system. Please install macFUSE to enable mounting on macOS.",
+      "macfuseMissing": "macFUSE \/ FUSE-T is not installed on your system. Please install macFUSE to enable mounting on macOS.",
       "noFreeDriveLetter": "No free drive letter is available for automatic mounting. Free a drive letter or select a folder.",
       "driveLetterInUse": "Selected drive letter is already in use by the system.",
       "permissionDenied": "Permission denied while attempting to mount.",
@@ -4054,7 +4054,7 @@
       "directoriesOnly": "{{operation}} supports only directories, not files: {{source}}",
       "sourcePathInvalid": "Could not read the source path: {{path}}",
       "destinationPathInvalid": "Could not read the destination path: {{path}}",
-      "filePathsInvalid": "Could not read source '{{source}}' or destination '{{destination}}' as a file path. Use the format 'remote:path/to/file' or a local path.",
+      "filePathsInvalid": "Could not read source '{{source}}' or destination '{{destination}}' as a file path. Use the format 'remote:path\/to\/file' or a local path.",
       "unsupportedOperation": "The operation {{operation}} cannot run as a transfer",
       "destinationMissing": "No destination specified",
       "sourceOverlapsDestination": "The source {{source}} and the destination {{destination}} overlap: one is inside the other. Choose a destination that does not overlap any source.",
@@ -4066,7 +4066,7 @@
       "remoteEmpty": "Remote name cannot be empty",
       "addressAlreadyInUse": "The selected port or address is already in use by another application. Please choose a different port.",
       "privilegedPort": "Ports below 1024 require administrator privileges. Please choose a port numbered 1024 or higher.",
-      "tlsError": "Failed to load or parse SSL/TLS certificate.",
+      "tlsError": "Failed to load or parse SSL\/TLS certificate.",
       "startFailed": "Failed to start serve: {{error}}",
       "stopFailed": "Failed to stop serve: {{error}}",
       "profileNotRunning": "No running serve found for profile '{{profile}}' on {{remote}}"
@@ -4152,7 +4152,7 @@
     },
     "backend": {
       "nameEmpty": "Backend name cannot be empty",
-      "invalidName": "Backend name cannot start with a dot, end with a dot or space, contain / \\ : < > \" | ? * or be a reserved name such as CON",
+      "invalidName": "Backend name cannot start with a dot, end with a dot or space, contain \/ \\ : < > \" | ? * or be a reserved name such as CON",
       "cannotAddLocal": "Cannot add a backend named 'Local'",
       "cannotRemoveLocal": "Cannot remove the Local backend",
       "cannotRemoveActive": "Cannot remove the active backend",
@@ -4373,26 +4373,26 @@
     "stop": "Stop",
     "browse": "Browse",
     "browseInApp": "Browse (In App)",
-    "jobsCount": "Jobs [{{active}}/{{total}}]",
+    "jobsCount": "Jobs [{{active}}\/{{total}}]",
     "jobsNone": "Jobs [-]",
-    "mountCount": "Mount [{{active}}/{{total}}]",
-    "syncCount": "Sync [{{active}}/{{total}}]",
-    "copyCount": "Copy [{{active}}/{{total}}]",
-    "moveCount": "Move [{{active}}/{{total}}]",
-    "bisyncCount": "BiSync [{{active}}/{{total}}]",
-    "checkCount": "Check [{{active}}/{{total}}]",
-    "cryptcheckCount": "Crypt Check [{{active}}/{{total}}]",
-    "deleteCount": "Delete [{{active}}/{{total}}]",
-    "copyurlCount": "Copy URL [{{active}}/{{total}}]",
-    "archivecreateCount": "Archive [{{active}}/{{total}}]",
-    "serveCount": "Serve [{{active}}/{{total}}]",
-    "quickRunsCount": "Quick Runs [{{active}}/{{total}}]",
-    "workflowsCount": "Workflows [{{active}}/{{total}}]",
+    "mountCount": "Mount [{{active}}\/{{total}}]",
+    "syncCount": "Sync [{{active}}\/{{total}}]",
+    "copyCount": "Copy [{{active}}\/{{total}}]",
+    "moveCount": "Move [{{active}}\/{{total}}]",
+    "bisyncCount": "BiSync [{{active}}\/{{total}}]",
+    "checkCount": "Check [{{active}}\/{{total}}]",
+    "cryptcheckCount": "Crypt Check [{{active}}\/{{total}}]",
+    "deleteCount": "Delete [{{active}}\/{{total}}]",
+    "copyurlCount": "Copy URL [{{active}}\/{{total}}]",
+    "archivecreateCount": "Archive [{{active}}\/{{total}}]",
+    "serveCount": "Serve [{{active}}\/{{total}}]",
+    "quickRunsCount": "Quick Runs [{{active}}\/{{total}}]",
+    "workflowsCount": "Workflows [{{active}}\/{{total}}]",
     "tooltipDefault": "RClone Manager",
     "tooltipTasks": "Jobs: {{count}}",
     "tooltipMounts": "Mounts: {{count}}",
     "tooltipServes": "Serves: {{count}}",
-    "indexCount": "Directory Listings [{{active}}/{{total}}]"
+    "indexCount": "Directory Listings [{{active}}\/{{total}}]"
   },
   "powerInhibitor": {
     "reason": "Active operations running: {{details}}",
@@ -4400,7 +4400,7 @@
     "jobs": "Jobs: {{count}}",
     "serves": "Servers: {{count}}",
     "progress": "{{done}} of {{total}}",
-    "speed": "{{speed}}/s",
+    "speed": "{{speed}}\/s",
     "timeLeft": "{{time}} left",
     "checked": "Checked: {{count}}"
   },
@@ -4806,7 +4806,7 @@
         "warningsCount": "Warnings ({{count}})",
         "parameters": "Parameters & Options",
         "nodeTitle": "Node Title",
-        "nodeSubtitle": "Subtitle / Description",
+        "nodeSubtitle": "Subtitle \/ Description",
         "subtitlePlaceholder": "e.g. Daily Documents Backup",
         "cronExpression": "Cron Expression",
         "invalidCron": "Invalid cron expression",
@@ -4814,7 +4814,7 @@
         "watchFolder": "Watch Folder Path",
         "debounceSeconds": "Debounce Delay (seconds)",
         "remote": "Remote",
-        "localOrSelect": "Local / Select Remote",
+        "localOrSelect": "Local \/ Select Remote",
         "sourcePath": "Source Path (srcFs)",
         "destinationPath": "Destination Path (dstFs)",
         "mountPoint": "Mount Point",
@@ -4833,11 +4833,11 @@
         "opEquals": "Equals (==)",
         "opNotEquals": "Not Equals (!=)",
         "opContains": "Contains",
-        "opTruthy": "Is Non-Empty / Truthy",
-        "leftValue": "Left Expression / Value",
+        "opTruthy": "Is Non-Empty \/ Truthy",
+        "leftValue": "Left Expression \/ Value",
         "rightValue": "Right Comparison Value",
         "conditionValuePlaceholder": "value or {{nodes.id.field}}",
-        "conditionFilePathPlaceholder": "/path/to/file or {{nodes.id.path}}",
+        "conditionFilePathPlaceholder": "\/path\/to\/file or {{nodes.id.path}}",
         "targetNode": "Target Node",
         "targetNodeField": "Output Field",
         "targetNodePlaceholder": "Select target node",
@@ -4847,17 +4847,17 @@
         "alertMessage": "Alert Message",
         "severity": "Severity Level",
         "severityInfo": "Informational",
-        "severityError": "Error / Alert",
+        "severityError": "Error \/ Alert",
         "manualDesc": "Manual trigger starts the workflow on demand. No additional configuration required.",
         "parallelForkDesc": "Splits execution into multiple concurrent branches.",
         "joinDesc": "Waits for all incoming parallel branches to complete before proceeding.",
-        "jobEventProfile": "Target Profile / Job",
+        "jobEventProfile": "Target Profile \/ Job",
         "jobEventPlaceholder": "Select a profile to monitor",
         "targetMountNode": "Target Mount Node",
         "targetMountNodePlaceholder": "Select Mount Node",
         "targetServeNode": "Target Serve Node",
         "targetServeNodePlaceholder": "Select Serve Node",
-        "unmountPlaceholder": "/mnt/remote or C:\\Mount",
+        "unmountPlaceholder": "\/mnt\/remote or C:\\Mount",
         "delayPreset5s": "5s",
         "delayPreset15s": "15s",
         "delayPreset30s": "30s",
@@ -4878,7 +4878,7 @@
         "eventStateSuccess": "Only on Success",
         "eventStateFailed": "Only on Failure",
         "optionalPath": "Optional Subfolder Path",
-        "scriptCommand": "Command / Script",
+        "scriptCommand": "Command \/ Script",
         "scriptArguments": "Arguments (optional)",
         "workingDir": "Working Directory (optional)",
         "failOnError": "Fail on Error",
@@ -4886,21 +4886,21 @@
         "quickRunPlaceholder": "Select a quick run...",
         "stopStatus": "Termination Status",
         "stopStatusSuccess": "Complete with Success",
-        "stopStatusFailed": "Halt with Error / Failure",
-        "stopMessage": "Stop Message / Reason",
+        "stopStatusFailed": "Halt with Error \/ Failure",
+        "stopMessage": "Stop Message \/ Reason",
         "stopMessagePlaceholder": "Reason for halting workflow",
         "powerAction": "Power Action",
-        "powerSleep": "Sleep / Suspend",
+        "powerSleep": "Sleep \/ Suspend",
         "powerShutdown": "Shutdown Computer",
         "powerHibernate": "Hibernate",
-        "powerLock": "Lock Screen / Session",
+        "powerLock": "Lock Screen \/ Session",
         "auditMessage": "Audit Log Message",
         "severityWarn": "Warning",
         "opNotContains": "Does Not Contain",
         "opGreaterThan": "Greater Than (>)",
         "opLessThan": "Less Than (<)",
         "opIsEmpty": "Is Empty",
-        "opFileExists": "File/Path Exists",
+        "opFileExists": "File\/Path Exists",
         "executionStatus": "Execution Status",
         "liveActiveService": "Active Background Service",
         "currentlyMounted": "Mounted at",
@@ -4909,11 +4909,11 @@
         "stopServeNow": "Stop Server",
         "openInBrowser": "Open in Browser",
         "serveProtocol": "Serve Protocol",
-        "serveAddress": "Serve Address / Port",
+        "serveAddress": "Serve Address \/ Port",
         "modeTargetNode": "Target Node",
         "serverId": "Server ID",
         "modeCustom": "Custom",
-        "alertAction": "Alert Action / Channel",
+        "alertAction": "Alert Action \/ Channel",
         "selectAlertAction": "Select an alert action...",
         "noAlertActionsFound": "No saved alert actions found",
         "openAlertsModal": "Configure Actions",
@@ -5201,7 +5201,7 @@
         },
         "watchUpload": {
           "name": "Folder Watcher & Auto Upload",
-          "description": "Monitors a local folder for changes and copies new/modified files to cloud storage.",
+          "description": "Monitors a local folder for changes and copies new\/modified files to cloud storage.",
           "nodes": {
             "node-action-notify": {
               "title": "Auto Upload Finished",
@@ -5233,7 +5233,7 @@
         "manualTriggerDesc": "Triggered manually on demand",
         "vfsRefresh": {
           "name": "VFS Cache Refresh Automation",
-          "description": "Sends a vfs/refresh Remote Control (RC) command to reload directory cache on mounted drives and notifies desktop.",
+          "description": "Sends a vfs\/refresh Remote Control (RC) command to reload directory cache on mounted drives and notifies desktop.",
           "nodes": {
             "node-notify-success": {
               "title": "VFS Cache Refreshed",
@@ -5304,11 +5304,11 @@
       "recommended": "Recommended settings",
       "objectStorage": "Object storage (S3, B2, GCS)",
       "webdav": "WebDAV",
-      "nextcloud": "Nextcloud / ownCloud"
+      "nextcloud": "Nextcloud \/ ownCloud"
     },
     "builtInDescription": {
       "recommended": "Full VFS cache and balanced transfer settings that every new remote starts with.",
-      "objectStorage": "The recommended settings plus tuning for S3, Backblaze B2 and Google Cloud Storage: parallel uploads, larger chunks, no HTTP/2.",
+      "objectStorage": "The recommended settings plus tuning for S3, Backblaze B2 and Google Cloud Storage: parallel uploads, larger chunks, no HTTP\/2.",
       "webdav": "The recommended settings with a slightly longer write-back delay for WebDAV servers.",
       "nextcloud": "The WebDAV settings with a larger upload chunk size for Nextcloud and ownCloud."
     }
@@ -5327,7 +5327,7 @@
   "rcloneExamples": {
     "types": {
       "duration": {
-        "0s": "Off / Infinite (0s)",
+        "0s": "Off \/ Infinite (0s)",
         "10s": "10 seconds",
         "30s": "30 seconds",
         "1m": "1 minute",
@@ -5341,7 +5341,7 @@
         "off": "Disabled (off)"
       },
       "sizeSuffix": {
-        "0": "Unlimited / Off (0)",
+        "0": "Unlimited \/ Off (0)",
         "512k": "512 KiB",
         "1M": "1 MiB",
         "8M": "8 MiB",
@@ -5355,7 +5355,7 @@
         "10G": "10 GiB",
         "100G": "100 GiB",
         "1T": "1 TiB",
-        "off": "Unlimited / Off (off)"
+        "off": "Unlimited \/ Off (off)"
       },
       "countSuffix": {
         "0": "None (0)",
@@ -5365,22 +5365,22 @@
         "100k": "100,000 (100k)",
         "1M": "1 Million (1M)",
         "10M": "10 Million (10M)",
-        "off": "Unlimited / Disabled (off)"
+        "off": "Unlimited \/ Disabled (off)"
       },
       "bwTimetable": {
         "off": "Unlimited (off)",
-        "512k": "512 KiB/s",
-        "1M": "1 MiB/s",
-        "5M": "5 MiB/s",
-        "10M": "10 MiB/s",
-        "50M": "50 MiB/s",
+        "512k": "512 KiB\/s",
+        "1M": "1 MiB\/s",
+        "5M": "5 MiB\/s",
+        "10M": "10 MiB\/s",
+        "50M": "50 MiB\/s",
         "split": "10M upload, 50M download",
         "schedule": "Time-table schedule"
       },
       "fileMode": {
-        "0644": "User read/write, Others read-only (0644)",
-        "0666": "Read/write everyone (0666)",
-        "0755": "User read/write/exec, Others read/exec (0755)",
+        "0644": "User read\/write, Others read-only (0644)",
+        "0666": "Read\/write everyone (0666)",
+        "0755": "User read\/write\/exec, Others read\/exec (0755)",
         "0777": "Full access everyone (0777)"
       },
       "tristate": {
