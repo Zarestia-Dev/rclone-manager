@@ -623,6 +623,9 @@ fn constrain_vss_payload(payload: &mut Value) -> Result<(), String> {
         config.insert(key.to_owned(), json!(""));
     }
     // A lost snapshot is a read error and must never authorize continuing deletions.
+    // rclone's fs.DeleteModeAfter (the RC field is a numeric enum).
+    const DELETE_AFTER: u8 = 3;
+    config.insert("DeleteMode".to_owned(), json!(DELETE_AFTER));
     config.insert("IgnoreErrors".to_owned(), json!(false));
     config.insert("Inplace".to_owned(), json!(false));
     Ok(())
@@ -1162,8 +1165,9 @@ mod batch_tests {
 
     #[test]
     fn vss_preserves_the_io_error_guard_and_rejects_secondary_write_paths() {
-        let mut safe = json!({"_config": {"IgnoreErrors": true, "Inplace": true, "Transfers": 4}});
+        let mut safe = json!({"_config": {"DeleteMode": 1, "IgnoreErrors": true, "Inplace": true, "Transfers": 4}});
         constrain_vss_payload(&mut safe).unwrap();
+        assert_eq!(safe["_config"]["DeleteMode"], 3);
         assert_eq!(safe["_config"]["IgnoreErrors"], false);
         assert_eq!(safe["_config"]["Inplace"], false);
         assert_eq!(safe["_config"]["BackupDir"], "");

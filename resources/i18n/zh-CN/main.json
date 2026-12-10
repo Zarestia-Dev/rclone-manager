@@ -4046,7 +4046,7 @@
       "vssUnsupported": "VSS 要求 RClone Manager 在 Windows 上运行并使用本地 rclone 引擎。",
       "vssDestinationUnverified": "VSS 无法验证写入目标。请使用固定本地驱动器上的绝对路径，并且不指定额外的备份目录或后缀。",
       "vssSourceInvalid": "VSS 要求使用同一个固定 NTFS 卷上的本地路径，不允许访问父目录或使用备用数据流。",
-      "vssHelperFailed": "无法验证或连接 VSS 辅助程序。请在配置设置中重新启用。",
+      "vssHelperFailed": "无法验证或连接 VSS 辅助程序。请在 Windows 主机上为运行 RClone Manager 的账户重新运行设置。",
       "vssRecoveryRequired": "VSS 助手无法确定中断的快照归属于哪个任务。快照已保留。请让 Windows 管理员检查 VSS 恢复记录。",
       "vssCreateFailed": "Windows 无法创建 VSS 快照。传输未启动。",
       "vssCleanupFailed": "无法确认 VSS 快照已删除。任务将标记为失败。",

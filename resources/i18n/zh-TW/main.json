@@ -4087,7 +4087,7 @@
       "vssUnsupported": "VSS 要求 RClone Manager 在 Windows 上執行並使用本機 rclone 引擎。",
       "vssDestinationUnverified": "VSS 無法驗證寫入目的地。請使用固定本機磁碟機上的絕對路徑，並且不要指定其他備份資料夾或後置字串。",
       "vssSourceInvalid": "VSS 要求使用同一固定 NTFS 磁碟區上的本機路徑，不允許存取上層資料夾或使用替代資料流。",
-      "vssHelperFailed": "無法驗證或連線至 VSS 輔助程式。請在設定檔中重新啟用。",
+      "vssHelperFailed": "無法驗證或連線至 VSS 輔助程式。請在 Windows 主機上為執行 RClone Manager 的帳戶重新執行設定。",
       "vssRecoveryRequired": "VSS 輔助程式無法確認中斷的快照屬於哪個工作。快照已保留。請 Windows 管理員檢查 VSS 復原記錄。",
       "vssCreateFailed": "Windows 無法建立 VSS 快照。傳輸尚未開始。",
       "vssCleanupFailed": "無法確認 VSS 快照已移除。工作會標記為失敗。",

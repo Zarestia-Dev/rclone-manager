@@ -539,10 +539,15 @@ async fn request(
 }
 
 pub(super) async fn maintain() -> Result<(), String> {
+    let identity = identity().await?;
+    // A missing installation has nothing to maintain. Avoid reporting it as busy
+    // to the first interactive launch while the startup check is in progress.
+    if !check(&identity).await?.ready {
+        return Ok(());
+    }
     let _slot = tokio::time::timeout(Duration::from_secs(120), SLOT.clone().lock_owned())
         .await
         .map_err(|_| busy())?;
-    let identity = identity().await?;
     if wait_for_task(&identity, true).await? {
         request(&identity, "", "maintenance", &[]).await?;
     }

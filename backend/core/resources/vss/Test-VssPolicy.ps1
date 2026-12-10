@@ -95,6 +95,19 @@ try {
     Check ($review.InventoryCompared -and $review.Candidates.Count -eq 1) 'inventory is advisory'
     Check ((& $module { $script:deletions }) -eq 1) 'no extra deletion on ambiguous ownership'
 
+    $staged = New-Receipt
+    $staged.Id = 'b' * 32
+    $staged.ShadowId = $null
+    $staged.Device = ''
+    $staged.Ready = $false
+    $stagedRun = Join-Path (Join-Path $root 'sessions') $staged.Id
+    $null=[IO.Directory]::CreateDirectory($stagedRun)
+    Write-VssJson (Join-Path $stagedRun 'receipt.json.new') $staged
+    Check ((Repair-VssOwnedSessions $root $sid) -eq 2) 'complete staged first write enters review'
+    $stagedReview = Join-Path (Join-Path $root 'review') $staged.Id
+    Check (Test-Path -LiteralPath (Join-Path $stagedReview 'receipt.json.new')) 'original staged record preserved'
+    Check ((& $module { $script:deletions }) -eq 1) 'staged first write never authorizes deletion'
+
     $null=[IO.Directory]::CreateDirectory($run)
     $receipt.Removed = 'false'
     Write-VssJson $receiptPath $receipt
@@ -108,9 +121,9 @@ try {
     $ended=Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json
     Check ($ended.Removed -and $ended.EndReason -ceq 'expired') 'receipt proves lease ended and cleanup succeeded'
     (Get-Item -LiteralPath $receiptPath).LastWriteTimeUtc = [DateTime]::UtcNow.AddDays(-31)
-    Check ((Repair-VssOwnedSessions $root $sid) -eq 1) 'confirmed journals are retained for 30 days'
+    Check ((Repair-VssOwnedSessions $root $sid) -eq 2) 'confirmed journals are retained for 30 days'
     Check (-not (Test-Path -LiteralPath $run)) 'old confirmed journal was pruned'
-    Check ((Repair-VssOwnedSessions $root $sid -Removing) -eq 1) 'uninstall retains ambiguous records'
+    Check ((Repair-VssOwnedSessions $root $sid -Removing) -eq 2) 'uninstall retains ambiguous records'
     Check (Test-Path -LiteralPath $reviewRun) 'administrator still has the review record'
 
     Add-Type -Path (Join-Path $PSScriptRoot 'Native.cs')

@@ -4046,7 +4046,7 @@
       "vssUnsupported": "VSS を使用するには、RClone Manager を Windows で実行し、ローカルの rclone エンジンを使用する必要があります。",
       "vssDestinationUnverified": "VSS は書き込み先を確認できませんでした。別のバックアップ先や接尾辞を指定せず、固定ローカルドライブ上の絶対パスを使用してください。",
       "vssSourceInvalid": "VSS では 1 つの固定 NTFS ボリューム上のローカルパスが必要です。親ディレクトリの参照や代替データストリームは使用できません。",
-      "vssHelperFailed": "VSS ヘルパーの確認または接続に失敗しました。プロファイル設定で再度有効にしてください。",
+      "vssHelperFailed": "VSS ヘルパーの確認または接続に失敗しました。Windows ホストで、RClone Manager を実行するアカウント用にセットアップをやり直してください。",
       "vssRecoveryRequired": "VSS ヘルパーは中断されたスナップショットの所有元を確認できませんでした。スナップショットは保持されています。Windows 管理者に VSS の復旧記録の確認を依頼してください。",
       "vssCreateFailed": "Windows が VSS スナップショットを作成できませんでした。転送は開始されていません。",
       "vssCleanupFailed": "VSS スナップショットの削除を確認できませんでした。処理は失敗と記録されます。",

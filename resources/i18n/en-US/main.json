@@ -4158,7 +4158,7 @@
       "vssUnsupported": "VSS requires RClone Manager to run on Windows with a local rclone engine.",
       "vssDestinationUnverified": "VSS could not verify the write destination. Use an absolute path on a fixed local drive, without a separate backup directory or suffix.",
       "vssSourceInvalid": "VSS requires local paths on one fixed NTFS volume, without parent traversal or alternate data streams.",
-      "vssHelperFailed": "The VSS helper could not be verified or contacted. Enable it again in the profile settings.",
+      "vssHelperFailed": "The VSS helper could not be verified or contacted. Run VSS helper setup again on the Windows host for the account running RClone Manager.",
       "vssRecoveryRequired": "The VSS helper could not establish ownership of an interrupted snapshot. The snapshot was left in place. Ask a Windows administrator to review the VSS recovery records.",
       "vssCreateFailed": "Windows could not create the VSS snapshot. The transfer did not start.",
       "vssCleanupFailed": "Removal of the owned VSS snapshot could not be confirmed. The run is not marked successful.",

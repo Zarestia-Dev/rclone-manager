@@ -206,15 +206,27 @@ function Repair-VssOwnedSessions {
             if (-not $directory.PSIsContainer -or $directory.Name -notmatch '^[0-9a-f]{32}$') { throw 'INVALID_SESSION' }
             Assert-VssProtectedFile $directory.FullName
             $path = Join-Path $directory.FullName 'receipt.json'
-            if (-not [IO.File]::Exists($path)) {
-                if (@(Get-ChildItem -LiteralPath $directory.FullName -Force).Count) { throw 'RECEIPT_REQUIRES_REVIEW' }
-                [IO.Directory]::Delete($directory.FullName)
-                continue
+            $initialWriteInterrupted = -not [IO.File]::Exists($path)
+            if ($initialWriteInterrupted) {
+                $entries = @(Get-ChildItem -LiteralPath $directory.FullName -Force)
+                if (-not $entries.Count) {
+                    [IO.Directory]::Delete($directory.FullName)
+                    continue
+                }
+                if ($entries.Count -ne 1 -or $entries[0].Name -cne 'receipt.json.new' -or $entries[0].PSIsContainer) {
+                    throw 'RECEIPT_REQUIRES_REVIEW'
+                }
+                $path = $entries[0].FullName
             }
             Assert-VssProtectedFile $path
             $receipt = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($receipt.Id -cne $directory.Name -or $receipt.Sid -cne $Sid -or $receipt.Removed -isnot [bool]) {
                 throw 'RECEIPT_REQUIRES_REVIEW'
+            }
+            if ($initialWriteInterrupted) {
+                if ($receipt.Removed) { throw 'RECEIPT_REQUIRES_REVIEW' }
+                Move-VssPendingToReview $Root $receipt $Sid $directory.FullName
+                continue
             }
             if (-not $receipt.Removed) {
                 if ($null -eq $receipt.ShadowId) {

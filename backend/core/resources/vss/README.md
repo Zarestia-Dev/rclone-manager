@@ -67,8 +67,12 @@ An interruption can leave a well-formed record without a snapshot ID. The helper
 protected record to `%ProgramData%/RCloneManagerVss/<account SID>/review` and leaves all
 unverified snapshots in place. The helper can then accept a new job or be removed. The
 warning in the application or server log points to the records. The before/after inventory
-in a review record helps the administrator inspect Windows VSS. Creation time, volume,
-and inventory differences alone cannot establish ownership. Invalid, foreign, or
+in a review record helps the administrator inspect Windows VSS. From an elevated PowerShell, run `vssadmin list shadows` and compare
+the volume and exact IDs with the protected `receipt.json` (or `receipt.json.new`) and
+`review.json`. Check with the Windows administrator or backup product that owns
+the snapshot before taking any action. Creation time, volume and inventory differences
+alone cannot establish ownership. An administrator may archive the entire protected
+review entry once the investigation is documented. Invalid, foreign, or
 unexpected records still stop the helper and require investigation.
 
 ### Snapshot behavior
@@ -109,7 +113,8 @@ and the deepest existing directory before comparing every destination to every l
 It uses the resolved path for the transfer. Mapped drives, UNC paths and rclone remotes
 are refused because their live endpoint can refer back to a source. Separate backup
 directories and suffixes are also refused until their write destination can be verified.
-Profiles with VSS disabled retain their existing destination support.
+VSS Sync also delays deletions until after transfers and keeps the rclone I/O-error guard enabled.
+Profiles with VSS disabled retain their existing destination and deletion settings.
 
 The helper expects the first request within 15 seconds of connecting. During a transfer,
 the app sends a heartbeat every 15 seconds and the helper acknowledges it. After 60 seconds

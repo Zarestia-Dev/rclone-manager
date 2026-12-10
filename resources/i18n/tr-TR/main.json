@@ -4158,7 +4158,7 @@
       "vssUnsupported": "VSS, RClone Manager’ın Windows üzerinde yerel bir rclone motoruyla çalışmasını gerektirir.",
       "vssDestinationUnverified": "VSS yazma hedefini doğrulayamadı. Ayrı bir yedekleme dizini veya son ek olmadan sabit bir yerel sürücüdeki mutlak yolu kullanın.",
       "vssSourceInvalid": "VSS, tek bir sabit NTFS biriminde yerel yollar gerektirir. Üst dizine geçiş ve alternatif veri akışları desteklenmez.",
-      "vssHelperFailed": "VSS yardımcısı doğrulanamadı veya ona bağlanılamadı. Profil ayarlarından yeniden etkinleştirin.",
+      "vssHelperFailed": "VSS yardımcısı doğrulanamadı veya ona bağlanılamadı. Windows sunucusunda RClone Manager’ı çalıştıran hesap için kurulumu yeniden çalıştırın.",
       "vssRecoveryRequired": "VSS yardımcısı, yarıda kesilen anlık görüntünün sahibini doğrulayamadı. Anlık görüntü korundu. Bir Windows yöneticisinden VSS kurtarma kayıtlarını incelemesini isteyin.",
       "vssCreateFailed": "Windows, VSS anlık görüntüsünü oluşturamadı. Aktarım başlamadı.",
       "vssCleanupFailed": "VSS anlık görüntüsünün silindiği doğrulanamadı. Görev başarısız sayılır.",

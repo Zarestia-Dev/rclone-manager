@@ -4118,7 +4118,7 @@
       "vssUnsupported": "VSS exige que RClone Manager s’exécute sous Windows avec un moteur rclone local.",
       "vssDestinationUnverified": "VSS n’a pas pu vérifier la destination d’écriture. Utilisez un chemin absolu sur un disque local fixe, sans dossier de sauvegarde distinct ni suffixe.",
       "vssSourceInvalid": "VSS exige des chemins locaux sur un seul volume NTFS fixe, sans remontée de répertoire ni flux alternatifs.",
-      "vssHelperFailed": "Impossible de vérifier ou de contacter l’assistant VSS. Réactivez-le dans les paramètres du profil.",
+      "vssHelperFailed": "Impossible de vérifier ou de contacter l’assistant VSS. Relancez sa configuration sur l’hôte Windows pour le compte qui exécute RClone Manager.",
       "vssRecoveryRequired": "L’assistant VSS n’a pas pu établir à qui appartient un instantané interrompu. L’instantané a été conservé. Demandez à un administrateur Windows de vérifier les journaux de récupération VSS.",
       "vssCreateFailed": "Windows n’a pas pu créer l’instantané VSS. Le transfert n’a pas démarré.",
       "vssCleanupFailed": "La suppression de l’instantané VSS n’a pas pu être confirmée. La tâche est signalée comme échouée.",
