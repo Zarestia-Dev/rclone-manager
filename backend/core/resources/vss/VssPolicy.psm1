@@ -158,16 +158,22 @@ function Initialize-VssPrivateTemp {
 function Remove-VssPrivateTemp {
     param([string]$Root, [string]$Sid)
     $temp = Join-Path $Root 'compiler-temp'
-    Assert-VssProtectedRoot $temp $Sid
-    $files = @(Get-ChildItem -LiteralPath $temp -Force)
-    foreach ($file in $files) {
-        if ($file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-            throw 'UNEXPECTED_COMPILER_TEMP_ENTRY'
+    try {
+        Assert-VssProtectedRoot $temp $Sid
+        $files = @(Get-ChildItem -LiteralPath $temp -Force)
+        foreach ($file in $files) {
+            if ($file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                throw 'UNEXPECTED_COMPILER_TEMP_ENTRY'
+            }
+            Assert-VssProtectedFile $file.FullName
         }
-        Assert-VssProtectedFile $file.FullName
+        foreach ($file in $files) { Remove-Item -LiteralPath $file.FullName -Force }
+        [IO.Directory]::Delete($temp)
     }
-    foreach ($file in $files) { Remove-Item -LiteralPath $file.FullName -Force }
-    [IO.Directory]::Delete($temp)
+    catch {
+        # The task and scripts are already gone. Return the path for manual review.
+        return $temp
+    }
 }
 
 function Get-VssVolumeInventory {

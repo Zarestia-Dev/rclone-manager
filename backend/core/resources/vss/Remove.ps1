@@ -65,13 +65,17 @@ try {
             foreach ($path in $scripts) { Assert-VssProtectedFile $path }
 
             $exitCode = 24
-            Remove-VssPrivateTemp $root $Sid
             if ($task) {
                 Unregister-ScheduledTask -TaskPath '\' -TaskName $taskName -Confirm:$false
                 $disabled = $false
             }
             foreach ($path in $scripts) { Remove-Item -LiteralPath $path -Force }
-            [Console]::WriteLine((@{ reviewCount = $reviewCount; reviewPath = (Join-Path $root 'review') } | ConvertTo-Json -Compress))
+            $compilerTempReviewPath = Remove-VssPrivateTemp $root $Sid
+            [Console]::WriteLine((@{
+                reviewCount = $reviewCount
+                reviewPath = Join-Path $root 'review'
+                compilerTempReviewPath = $compilerTempReviewPath
+            } | ConvertTo-Json -Compress))
         }
         finally {
             if ($disabled) { $null = Enable-ScheduledTask -TaskPath '\' -TaskName $taskName }

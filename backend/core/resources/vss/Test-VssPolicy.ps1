@@ -133,10 +133,11 @@ try {
     [IO.File]::WriteAllText($temporaryFile, 'temporary compiler output')
     $unexpectedDirectory = Join-Path $compilerTemp 'unexpected'
     $null = [IO.Directory]::CreateDirectory($unexpectedDirectory)
-    Reject { Remove-VssPrivateTemp $root $sid } 'compiler cleanup refuses unexpected directories'
+    Check ((Remove-VssPrivateTemp $root $sid) -eq $compilerTemp) 'unexpected compiler directory is reported for review'
+    Check ([IO.Directory]::Exists($unexpectedDirectory)) 'unexpected compiler directory is preserved'
     Check ([IO.File]::Exists($temporaryFile)) 'compiler cleanup validates all entries before deletion'
     [IO.Directory]::Delete($unexpectedDirectory)
-    Remove-VssPrivateTemp $root $sid
+    Check ($null -eq (Remove-VssPrivateTemp $root $sid)) 'successful compiler cleanup needs no review'
     Check (-not (Test-Path -LiteralPath $compilerTemp)) 'compiler directory and leftover files are removed'
     Check (Test-Path -LiteralPath $reviewRun) 'compiler cleanup preserves the review record'
 
