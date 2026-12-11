@@ -49,14 +49,23 @@ try {
         try {
             $exitCode = 23
             $native = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$request.native))
-            Initialize-VssPrivateTemp $root $Sid
-            Add-Type -TypeDefinition $native
+            $previousTemp = $env:TEMP
+            $previousTmp = $env:TMP
+            try {
+                Initialize-VssPrivateTemp $root $Sid
+                Add-Type -TypeDefinition $native
+            }
+            finally {
+                $env:TEMP = $previousTemp
+                $env:TMP = $previousTmp
+            }
             $reviewCount = Repair-VssOwnedSessions $root $Sid -Removing
             $scripts = @('Broker.ps1', 'VssPolicy.psm1', 'Native.cs', 'manifest.json') | ForEach-Object { Join-Path $root $_ } |
                 Where-Object { Test-Path -LiteralPath $_ }
             foreach ($path in $scripts) { Assert-VssProtectedFile $path }
 
             $exitCode = 24
+            Remove-VssPrivateTemp $root $Sid
             if ($task) {
                 Unregister-ScheduledTask -TaskPath '\' -TaskName $taskName -Confirm:$false
                 $disabled = $false

@@ -19,6 +19,7 @@ foreach ($bad in @('D:relative','D:\\source', '\\server\share', 'D:\a\..\b', 'D:
 $request.Sources=@(); Reject { Assert-VssRequest $request $sid } 'empty sources'
 $request.Sources=@('D:\Source'); $request.Id='../escape'; Reject { Assert-VssRequest $request $sid } 'invalid run ID'
 & $module {
+    function script:Assert-VssProtectedRoot { param($Root, $Sid) }
     function script:Assert-VssProtectedFile { param($Path) }
     function script:Get-VssVolumeInventory { param($Volume) return '{44444444-4444-4444-8444-444444444444}' }
     function script:Get-VssComputerBinding { return 'test-machine' }
@@ -125,6 +126,19 @@ try {
     Check (-not (Test-Path -LiteralPath $run)) 'old confirmed journal was pruned'
     Check ((Repair-VssOwnedSessions $root $sid -Removing) -eq 2) 'uninstall retains ambiguous records'
     Check (Test-Path -LiteralPath $reviewRun) 'administrator still has the review record'
+
+    $compilerTemp = Join-Path $root 'compiler-temp'
+    $null = [IO.Directory]::CreateDirectory($compilerTemp)
+    $temporaryFile = Join-Path $compilerTemp 'compile.tmp'
+    [IO.File]::WriteAllText($temporaryFile, 'temporary compiler output')
+    $unexpectedDirectory = Join-Path $compilerTemp 'unexpected'
+    $null = [IO.Directory]::CreateDirectory($unexpectedDirectory)
+    Reject { Remove-VssPrivateTemp $root $sid } 'compiler cleanup refuses unexpected directories'
+    Check ([IO.File]::Exists($temporaryFile)) 'compiler cleanup validates all entries before deletion'
+    [IO.Directory]::Delete($unexpectedDirectory)
+    Remove-VssPrivateTemp $root $sid
+    Check (-not (Test-Path -LiteralPath $compilerTemp)) 'compiler directory and leftover files are removed'
+    Check (Test-Path -LiteralPath $reviewRun) 'compiler cleanup preserves the review record'
 
     Add-Type -Path (Join-Path $PSScriptRoot 'Native.cs')
     Check $true 'native helper compilation'

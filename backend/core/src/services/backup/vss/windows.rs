@@ -236,7 +236,7 @@ pub(super) async fn status() -> Result<HelperStatus, String> {
     check(&identity().await?).await
 }
 
-async fn require_protected_executable() -> Result<(), String> {
+pub(super) async fn require_protected_executable() -> Result<(), String> {
     let path = std::env::current_exe().map_err(|_| failed())?;
     let encoded = base64::engine::general_purpose::STANDARD
         .encode(path.to_str().ok_or_else(failed)?.as_bytes());

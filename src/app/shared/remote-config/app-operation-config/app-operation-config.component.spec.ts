@@ -53,6 +53,9 @@ describe('OperationConfigComponent', () => {
 
   const getDriveOptions = vi.fn();
   const vssSupported = signal(false);
+  const vssStatus = signal<VssHelperStatus | null>(null);
+  const vssSetupAllowed = signal(false);
+  const vssCanEnableFromUi = signal(false);
 
   const createOpFormGroup = (path = ''): FormGroup => {
     return new FormGroup({
@@ -83,6 +86,9 @@ describe('OperationConfigComponent', () => {
 
   beforeEach(async () => {
     vssSupported.set(false);
+    vssStatus.set({ ready: true, busy: false });
+    vssSetupAllowed.set(false);
+    vssCanEnableFromUi.set(false);
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -141,7 +147,10 @@ describe('OperationConfigComponent', () => {
           provide: WindowsVssService,
           useValue: {
             supported: vssSupported,
-            status: (): VssHelperStatus => ({ ready: true, busy: false }),
+            status: vssStatus,
+            setupAllowed: vssSetupAllowed,
+            canEnableFromUi: vssCanEnableFromUi,
+            pending: signal(false),
             refresh: vi.fn().mockResolvedValue(undefined),
           },
         },
@@ -264,6 +273,31 @@ describe('OperationConfigComponent', () => {
     expect(control('mat-slide-toggle[formControlName="useVss"]')).toBeNull();
     expect(form.value.useVss).toBe(true);
   });
+
+  it.each([
+    [false, false, 'backendErrors.backup.vssProtectedSetupRequired'],
+    [true, false, 'wizards.appOperation.vssServerHelperSetupHelp'],
+    [true, true, 'wizards.appOperation.vssHelperSetupHelp'],
+  ])(
+    'shows the setup guidance for eligibility %s and desktop setup %s',
+    async (allowed, canEnable, hint) => {
+      vssSupported.set(true);
+      vssStatus.set(null);
+      vssSetupAllowed.set(allowed);
+      vssCanEnableFromUi.set(canEnable);
+      setupComponent('sync', 'example', false);
+      await settle();
+
+      const section = control('mat-slide-toggle[formControlName="useVss"]')?.closest(
+        '.detail-section'
+      );
+      expect(section?.textContent).toContain(hint);
+      const buttons = Array.from(section?.querySelectorAll('button') ?? []);
+      expect(
+        buttons.some(button => button.textContent?.includes('wizards.appOperation.vssHelperEnable'))
+      ).toBe(canEnable);
+    }
+  );
 
   it('keeps occupied and reserved letters selectable with a hint, keeps the current drive and offers folder mode', async () => {
     backendServiceMock.isWindows.mockReturnValue(true);

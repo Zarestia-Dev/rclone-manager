@@ -19,6 +19,7 @@ pub struct HelperStatus {
 #[serde(rename_all = "camelCase")]
 pub struct Availability {
     supported: bool,
+    setup_allowed: bool,
     helper: Option<HelperStatus>,
 }
 
@@ -44,7 +45,17 @@ pub async fn get_vss_availability(
     };
     #[cfg(not(windows))]
     let helper = None;
-    Ok(Availability { supported, helper })
+    #[cfg(windows)]
+    let setup_allowed = supported
+        && !helper.as_ref().is_some_and(|status| status.ready)
+        && windows::require_protected_executable().await.is_ok();
+    #[cfg(not(windows))]
+    let setup_allowed = false;
+    Ok(Availability {
+        supported,
+        setup_allowed,
+        helper,
+    })
 }
 
 #[derive(Debug)]

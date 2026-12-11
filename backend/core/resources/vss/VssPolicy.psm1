@@ -155,6 +155,21 @@ function Initialize-VssPrivateTemp {
     $env:TMP = $temp
 }
 
+function Remove-VssPrivateTemp {
+    param([string]$Root, [string]$Sid)
+    $temp = Join-Path $Root 'compiler-temp'
+    Assert-VssProtectedRoot $temp $Sid
+    $files = @(Get-ChildItem -LiteralPath $temp -Force)
+    foreach ($file in $files) {
+        if ($file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw 'UNEXPECTED_COMPILER_TEMP_ENTRY'
+        }
+        Assert-VssProtectedFile $file.FullName
+    }
+    foreach ($file in $files) { Remove-Item -LiteralPath $file.FullName -Force }
+    [IO.Directory]::Delete($temp)
+}
+
 function Get-VssVolumeInventory {
     param([string]$Volume)
     @(Get-CimInstance -ClassName Win32_ShadowCopy -ErrorAction Stop |
@@ -258,4 +273,4 @@ function Repair-VssOwnedSessions {
 }
 
 Export-ModuleMember -Function Write-VssJson, Get-VssComputerBinding, Get-VssProgramData, Assert-VssSid, Assert-VssPlainPath,
-    Assert-VssProtectedRoot, Assert-VssProtectedFile, Assert-VssRequest, Assert-VssOwnership, Get-VssShadow, Get-VssVolumeInventory, Initialize-VssPrivateTemp, Remove-VssOwnedSnapshot, Move-VssPendingToReview, Repair-VssOwnedSessions
+    Assert-VssProtectedRoot, Assert-VssProtectedFile, Assert-VssRequest, Assert-VssOwnership, Get-VssShadow, Get-VssVolumeInventory, Initialize-VssPrivateTemp, Remove-VssPrivateTemp, Remove-VssOwnedSnapshot, Move-VssPendingToReview, Repair-VssOwnedSessions

@@ -447,7 +447,9 @@
         <span appPill size="sm" tone="primary">{{
           'wizards.appOperation.vssHelperReady' | translate
         }}</span>
-      } @else if (vss.canEnableFromUi) {
+      } @else if (!vss.setupAllowed()) {
+        <p>{{ 'backendErrors.backup.vssProtectedSetupRequired' | translate }}</p>
+      } @else if (vss.canEnableFromUi()) {
         <p>{{ 'wizards.appOperation.vssHelperSetupHelp' | translate }}</p>
         <button
           matButton="outlined"

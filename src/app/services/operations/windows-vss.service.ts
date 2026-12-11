@@ -9,6 +9,7 @@ export interface VssHelperStatus {
 
 interface VssAvailability {
   supported: boolean;
+  setupAllowed: boolean;
   helper: VssHelperStatus | null;
 }
 
@@ -26,7 +27,8 @@ export class WindowsVssService extends TauriBaseService {
   readonly supported = computed(() => this.current()?.supported ?? false);
   readonly status = computed(() => this.current()?.helper ?? null);
   readonly pending = signal(false);
-  readonly canEnableFromUi = this.isTauri;
+  readonly setupAllowed = computed(() => this.current()?.setupAllowed ?? false);
+  readonly canEnableFromUi = computed(() => this.isTauri && this.setupAllowed());
 
   async refresh(): Promise<void> {
     const generation = ++this.generation;
@@ -44,7 +46,7 @@ export class WindowsVssService extends TauriBaseService {
   }
 
   async enable(): Promise<void> {
-    if (!this.canEnableFromUi || !this.supported() || this.pending()) return;
+    if (!this.canEnableFromUi() || !this.supported() || this.pending()) return;
     this.pending.set(true);
     const backendName = this.backend.activeBackend();
     try {
@@ -55,7 +57,7 @@ export class WindowsVssService extends TauriBaseService {
       );
       if (backendName === this.backend.activeBackend()) {
         ++this.generation;
-        this.response.set({ supported: true, helper, backendName });
+        this.response.set({ supported: true, setupAllowed: false, helper, backendName });
       }
     } finally {
       this.pending.set(false);

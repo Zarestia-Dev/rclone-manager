@@ -18,7 +18,9 @@ describe('Windows VSS service', () => {
   beforeEach(() => {
     originalTauri = Object.getOwnPropertyDescriptor(window, '__TAURI_INTERNALS__');
     Object.defineProperty(window, '__TAURI_INTERNALS__', { value: {}, configurable: true });
-    invoke = vi.fn().mockResolvedValue({ supported: true, helper: readyHelper });
+    invoke = vi
+      .fn()
+      .mockResolvedValue({ supported: true, setupAllowed: true, helper: readyHelper });
     activeBackend = signal('Local');
     notifications = { showSuccess: vi.fn(), showError: vi.fn() };
     TestBed.configureTestingModule({
@@ -52,7 +54,7 @@ describe('Windows VSS service', () => {
   });
 
   it('uses the host response to hide VSS and block setup', async () => {
-    invoke.mockResolvedValueOnce({ supported: false, helper: null });
+    invoke.mockResolvedValueOnce({ supported: false, setupAllowed: false, helper: null });
     const service = TestBed.inject(WindowsVssService);
     await service.refresh();
     await service.enable();
@@ -61,6 +63,19 @@ describe('Windows VSS service', () => {
     });
     expect(service.supported()).toBe(false);
     expect(service.status()).toBeNull();
+  });
+
+  it('keeps VSS support available while blocking setup from an unprotected install', async () => {
+    invoke.mockResolvedValueOnce({ supported: true, setupAllowed: false, helper: null });
+    const service = TestBed.inject(WindowsVssService);
+    await service.refresh();
+    await service.enable();
+
+    expect(service.supported()).toBe(true);
+    expect(service.canEnableFromUi()).toBe(false);
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('get_vss_availability', {
+      backendName: 'Local',
+    });
   });
 
   it('shows support in web mode when the host confirms it and leaves setup to the server admin', async () => {
@@ -73,15 +88,19 @@ describe('Windows VSS service', () => {
     });
     expect(service.supported()).toBe(true);
     expect(service.status()).toEqual(readyHelper);
-    expect(service.canEnableFromUi).toBe(false);
+    expect(service.canEnableFromUi()).toBe(false);
   });
 
   it('hides the old status and discards a late response after the backend changes', async () => {
     const service = TestBed.inject(WindowsVssService);
     await service.refresh();
-    let resolve!: (value: { supported: boolean; helper: VssHelperStatus }) => void;
+    let resolve!: (value: {
+      supported: boolean;
+      setupAllowed: boolean;
+      helper: VssHelperStatus;
+    }) => void;
     invoke.mockReturnValueOnce(
-      new Promise<{ supported: boolean; helper: VssHelperStatus }>(done => {
+      new Promise<{ supported: boolean; setupAllowed: boolean; helper: VssHelperStatus }>(done => {
         resolve = done;
       })
     );
@@ -89,9 +108,9 @@ describe('Windows VSS service', () => {
     activeBackend.set('Remote');
     expect(service.supported()).toBe(false);
     expect(service.status()).toBeNull();
-    invoke.mockResolvedValueOnce({ supported: false, helper: null });
+    invoke.mockResolvedValueOnce({ supported: false, setupAllowed: false, helper: null });
     await service.refresh();
-    resolve({ supported: true, helper: readyHelper });
+    resolve({ supported: true, setupAllowed: true, helper: readyHelper });
     await first;
     expect(service.supported()).toBe(false);
     expect(service.status()).toBeNull();
@@ -108,7 +127,11 @@ describe('Windows VSS service', () => {
 
   it('enables only on an explicit request and blocks duplicate setup requests', async () => {
     const service = TestBed.inject(WindowsVssService);
-    invoke.mockResolvedValueOnce({ supported: true, helper: { ready: false, busy: false } });
+    invoke.mockResolvedValueOnce({
+      supported: true,
+      setupAllowed: true,
+      helper: { ready: false, busy: false },
+    });
     await service.refresh();
     let resolve!: (value: VssHelperStatus) => void;
     invoke.mockReturnValueOnce(
@@ -130,7 +153,7 @@ describe('Windows VSS service', () => {
 
   it('reports setup failures without claiming readiness and releases the busy state', async () => {
     const service = TestBed.inject(WindowsVssService);
-    invoke.mockResolvedValueOnce({ supported: true, helper: null });
+    invoke.mockResolvedValueOnce({ supported: true, setupAllowed: true, helper: null });
     await service.refresh();
     const error = new Error('cancelled');
     invoke.mockRejectedValueOnce(error);

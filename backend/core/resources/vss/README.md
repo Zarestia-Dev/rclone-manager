@@ -40,7 +40,7 @@ $result.ExitCode
 ```
 
 Exit code 0 confirms removal of the helper task and scripts. It also removes confirmed
-session records. If unverified snapshots need review, the command prints a count and path
+session records and the protected compiler temporary directory. If unverified snapshots need review, the command prints a count and path
 when invoked from a console. The protected review directory and lock file may remain.
 Exit code 20 indicates that setup or administrator verification failed. Exit code 21
 indicates an unexpected helper registration or directory. Exit code 22 indicates a busy
