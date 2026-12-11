@@ -70,11 +70,14 @@ try {
                 $disabled = $false
             }
             foreach ($path in $scripts) { Remove-Item -LiteralPath $path -Force }
+            # Windows PowerShell can keep Add-Type's compiler directory until its finalizer runs.
+            [GC]::Collect()
+            [GC]::WaitForPendingFinalizers()
             $compilerTempReviewPath = Remove-VssPrivateTemp $root $Sid
             [Console]::WriteLine((@{
                 reviewCount = $reviewCount
                 reviewPath = Join-Path $root 'review'
-                compilerTempReviewPath = $compilerTempReviewPath
+                compilerTempReviewPath = if ($compilerTempReviewPath) { [string]$compilerTempReviewPath } else { $null }
             } | ConvertTo-Json -Compress))
         }
         finally {
