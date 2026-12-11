@@ -69,7 +69,7 @@
     "time": "日期時間格式無效，請使用 ISO 8601：YYYY-MM-DDTHH:mm:ssZ",
     "bwTimetable": "頻寬格式無效",
     "fileMode": "必須為八進位制格式（3–4 位數字，每位 0–7）。示例：755",
-    "urlArray": "所有 URL 必須有效並以 http:// 或 https:// 開頭",
+    "urlArray": "所有 URL 必須有效並以 http:\/\/ 或 https:\/\/ 開頭",
     "bandwidth": "頻寬格式無效。示例：10M、1G、100K 或組合格式",
     "passwordMismatch": "兩次輸入的密碼不一致",
     "remoteName": {
@@ -216,7 +216,7 @@
   },
   "sidebar": {
     "toggleSidebar": "切換側邊欄",
-    "toggleSearch": "顯示/隱藏搜尋列",
+    "toggleSearch": "顯示\/隱藏搜尋列",
     "remotes": "遠端連線",
     "searchPlaceholder": "搜尋遠端連線...",
     "hiddenOnDashboard": "在儀表板上隱藏",
@@ -386,7 +386,7 @@
       "noActionsCreated": "尚未建立任何警報操作。",
       "kind": "操作型別",
       "os_toast": "系統通知",
-      "webhook": "Webhook (HTTP/S)",
+      "webhook": "Webhook (HTTP\/S)",
       "script": "自定義指令碼",
       "telegram": "Telegram",
       "whatsapp": "WhatsApp",
@@ -394,13 +394,13 @@
       "email": "電子郵件",
       "placeholderName": "輸入操作名稱",
       "url": "Webhook 網址",
-      "method": "HTTP/S 方法",
+      "method": "HTTP\/S 方法",
       "timeout": "逾時時間（秒）",
       "bodyTemplate": "正文模板 (JSON)",
       "bodyTemplateHint": "支援 Handlebars 變數",
       "tlsVerify": "TLS 驗證",
       "retryCount": "重試次數",
-      "command": "指令碼命令 / 路徑",
+      "command": "指令碼命令 \/ 路徑",
       "args": "指令碼引數",
       "argsHint": "（以空格分隔）",
       "scriptContextHint": "作為環境變數注入",
@@ -412,7 +412,7 @@
       "botToken": "機器人權杖 (Token) (Bot Token)",
       "chatId": "會話 ID (Chat ID)",
       "telegramTopicId": "主題 ID（選填）",
-      "usernameOrChatId": "使用者名稱 / 會話 ID",
+      "usernameOrChatId": "使用者名稱 \/ 會話 ID",
       "phone": "電話號碼",
       "apiKey": "API 金鑰",
       "gatewayUrl": "閘道 URL",
@@ -420,8 +420,8 @@
       "messageTemplate": "訊息模板",
       "messageTemplateHint": "支援 Handlebars 變數",
       "telegram_info": "您可以從 @BotFather 取得機器人權杖 (Token)，從 @userinfobot 取得您的會話 ID。",
-      "telegram_botless_info": "無 Bot 模式使用 CallMeBot (https://api.callmebot.com) 直接傳送 Telegram 警報至您的使用者名稱，無需建立機器人 Token。",
-      "whatsapp_callmebot_info": "透過 CallMeBot (https://api.callmebot.com) 傳送 WhatsApp 警報。請輸入您的電話號碼（含國家/地區程式碼）和 CallMeBot API 金鑰。",
+      "telegram_botless_info": "無 Bot 模式使用 CallMeBot (https:\/\/api.callmebot.com) 直接傳送 Telegram 警報至您的使用者名稱，無需建立機器人 Token。",
+      "whatsapp_callmebot_info": "透過 CallMeBot (https:\/\/api.callmebot.com) 傳送 WhatsApp 警報。請輸入您的電話號碼（含國家\/地區程式碼）和 CallMeBot API 金鑰。",
       "whatsapp_gateway_info": "透過自定義 HTTP 閘道端點傳送 WhatsApp 警報。",
       "host": "主機",
       "port": "連線埠",
@@ -435,7 +435,7 @@
       "to": "收件人地址",
       "encryption": "加密方式",
       "subjectTemplate": "主題模板",
-      "headers": "HTTP/S 請求頭",
+      "headers": "HTTP\/S 請求頭",
       "presets": "預設",
       "discord": "Discord",
       "slack": "Slack",
@@ -538,7 +538,7 @@
       },
       "rclone_flags": {
         "label": "額外 Rclone 引數",
-        "description": "為 rclone 處理程式新增額外引數（如 --cache-dir=/path/to/cache），部分引數為保留項"
+        "description": "為 rclone 處理程式新增額外引數（如 --cache-dir=\/path\/to\/cache），部分引數為保留項"
       },
       "rclone_env_vars": {
         "label": "Rclone 環境變數",
@@ -884,7 +884,7 @@
   },
   "shared": {
     "search": {
-      "toggle": "顯示/隱藏搜尋",
+      "toggle": "顯示\/隱藏搜尋",
       "placeholder": "搜尋...",
       "ariaLabel": "搜尋",
       "title": "未找到結果",
@@ -911,7 +911,7 @@
       "browse": "瀏覽",
       "testingAction": "檢測中...",
       "test": "檢測",
-      "existingBinaryPlaceholder": "/path/to/rclone",
+      "existingBinaryPlaceholder": "\/path\/to\/rclone",
       "status": {
         "untested": "未檢測",
         "testing": "檢測中...",
@@ -930,7 +930,7 @@
           "custom": {
             "description": "選擇自定義安裝路徑",
             "label": "安裝路徑",
-            "placeholder": "/path/to/install"
+            "placeholder": "\/path\/to\/install"
           },
           "existing": {
             "description": "使用已存在的 rclone 程式",
@@ -945,7 +945,7 @@
           "custom": {
             "description": "選擇自定義的 rclone 設定檔案",
             "label": "設定檔案",
-            "placeholder": "/path/to/rclone.conf"
+            "placeholder": "\/path\/to\/rclone.conf"
           },
           "existing": {
             "description": "使用已存在的 rclone 程式（可選）",
@@ -1122,7 +1122,7 @@
       "name": "名稱",
       "required": "{{field}} 為必填項",
       "alreadyExists": "{{name}} 已存在",
-      "forbiddenChars": "{{name}} 包含禁用字元（'/' 或 ':'）",
+      "forbiddenChars": "{{name}} 包含禁用字元（'\/' 或 ':'）",
       "create": "建立"
     },
     "actions": {
@@ -1304,7 +1304,7 @@
       "invalidRegexp": "無效的規則運算式",
       "noResults": "沒有結果",
       "matches": "{{total}} 個符合項目",
-      "matchPosition": "{{current}} / {{total}}"
+      "matchPosition": "{{current}} \/ {{total}}"
     },
     "jsonEditor": {
       "noFields": "JSON 模式下沒有可顯示的欄位",
@@ -1388,7 +1388,7 @@
       "mountPoint": "掛載點",
       "remote": "遠端連線",
       "invalidCommand": "無效的 rclone 命令。請提供包含受支援操作（例如 sync, copy, mount）或標誌的命令。",
-      "patch": "修補 / 應用到當前活動設定",
+      "patch": "修補 \/ 應用到當前活動設定",
       "patchProfile": "修補當前活動設定檔案",
       "patchInfo": "未指定操作（sync、serve 或 mount）。匯入的引數將作為補丁直接應用到您當前活動的設定檔案中。",
       "patchInfoRemoteStep": "未指定操作（sync、serve 或 mount）。要將這些引數作為補丁應用，請先導航到具體的設定步驟（例如“同步”、“掛載”或“服務”），而不是“遠端連線”步驟。",
@@ -1405,7 +1405,7 @@
     "obscure": {
       "title": "混淆密碼",
       "description": "使用 rclone 的標準混淆演算法混淆明文字串，以便安全地儲存到設定檔案或引數中。",
-      "clearPlaceholder": "明文密碼/字串",
+      "clearPlaceholder": "明文密碼\/字串",
       "clearPlaceholderText": "輸入明文密碼",
       "action": "混淆",
       "resultTitle": "混淆後的值",
@@ -1432,13 +1432,13 @@
       "switchToJson": "切換到 JSON 模式",
       "unknownTopLevelProperty": "警告：'{{key}}' 不是此設定檔案的標準頂級屬性，可能會被忽略。",
       "jsonEditorInfo": {
-        "sync": "同步/複製/移動設定檔案：設定 'srcFs' 和 'dstFs' 路徑、設定檔案級欄位及 rclone 標誌（移除前導 '--' 並將 '-' 替換為 '_'）。",
+        "sync": "同步\/複製\/移動設定檔案：設定 'srcFs' 和 'dstFs' 路徑、設定檔案級欄位及 rclone 標誌（移除前導 '--' 並將 '-' 替換為 '_'）。",
         "bisync": "雙向同步 (Bisync) (Bisync) 設定檔案：設定 'path1' 和 'path2' 路徑、設定檔案級欄位及 rclone 標誌（移除前導 '--' 並將 '-' 替換為 '_'）。",
         "check": "檢查設定檔案：設定 'srcFs' 和 'dstFs' 路徑、設定檔案級欄位及檢查引數（移除前導 '--' 並將 '-' 替換為 '_'）。",
         "mount": "掛載 (Mount) 設定檔案：設定 'fs' 和 'mountPoint' 路徑、'mountType'、設定檔案級欄位及掛載選項（移除前導 '--' 並將 '-' 替換為 '_'）。",
         "serve": "服務 (Serve) 設定檔案：設定 'fs' 路徑、'serveType'、設定檔案級欄位及服務選項（移除前導 '--' 並將 '-' 替換為 '_'）。",
         "vfs": "VFS 設定檔案：以鍵值對形式設定自定義虛擬檔案系統（VFS）快取、緩衝和相容性選項（移除前導 '--' 並將 '-' 替換為 '_'）。",
-        "filter": "過濾設定檔案：以鍵值對形式設定萬用字元模式、包含/排除規則以及檔案過濾選項（移除前導 '--' 並將 '-' 替換為 '_'）。",
+        "filter": "過濾設定檔案：以鍵值對形式設定萬用字元模式、包含\/排除規則以及檔案過濾選項（移除前導 '--' 並將 '-' 替換為 '_'）。",
         "backend": "後端設定檔案：以鍵值對形式設定進階協議選項和特定遠端連線的連線設定（移除前導 '--' 並將 '-' 替換為 '_'）。",
         "runtimeRemote": "執行時遠端連線：以鍵值對形式設定動態連線覆蓋及效能調整項（移除前導 '--' 並將 '-' 替換為 '_'）。"
       },
@@ -1479,7 +1479,7 @@
       "operationDescription": "為此操作設定源路徑、目標路徑和自動啟動選項",
       "allowOtherWarning": {
         "title": "需要設定 FUSE",
-        "description": "啟用 '--allow-other' 需要在主機系統上設定 /etc/fuse.conf 以避免掛載失敗。請確保 /etc/fuse.conf 中的 'user_allow_other' 已取消註釋/啟用。",
+        "description": "啟用 '--allow-other' 需要在主機系統上設定 \/etc\/fuse.conf 以避免掛載失敗。請確保 \/etc\/fuse.conf 中的 'user_allow_other' 已取消註釋\/啟用。",
         "learnMore": "在 Rclone 論壇中搜尋支援"
       },
       "hideCommandOptions": "隱藏命令列選項",
@@ -1493,8 +1493,8 @@
       "addOption": "新增選項",
       "predefinedOptions": {
         "obscure": {
-          "label": "模糊/加密",
-          "description": "將密碼視為純文字，並在儲存到設定之前對其進行模糊/加密處理"
+          "label": "模糊\/加密",
+          "description": "將密碼視為純文字，並在儲存到設定之前對其進行模糊\/加密處理"
         },
         "noObscure": {
           "label": "不模糊",
@@ -1587,7 +1587,7 @@
       "watchMixedSourcesNote": "系統僅會實時監控本機源目錄。遠端源目錄中的更改不會自動觸發同步。",
       "watchFilterNote": "檔案監視器會遵守您的過濾設定。與排除項（例如按模式、大小或時間）匹配的檔案或目錄的更改不會觸發同步。",
       "mobileSafMountNote": "在 Android 上，掛載後此遠端連線可透過 SAF（儲存訪問框架）在系統檔案選擇器和其他應用中使用。",
-      "scheduleDescription": "啟用後，此操作將根據下方的 cron 計劃<strong>定期</strong>執行",
+      "scheduleDescription": "啟用後，此操作將根據下方的 cron 計劃<strong>定期<\/strong>執行",
       "scheduleSubtitle": "按定期計劃自動執行此操作。",
       "sourcePaths": "源路徑列表",
       "destinationPath": "目標路徑",
@@ -1598,7 +1598,7 @@
       "enterSourcePath": "輸入源路徑...",
       "otherRemotes": "其他遠端連線",
       "enterDestPath": "輸入目標路徑...",
-      "enterDownloadUrl": "輸入下載連結（例如：https://example.com/file.zip）",
+      "enterDownloadUrl": "輸入下載連結（例如：https:\/\/example.com\/file.zip）",
       "copyUrlCustomFilenamePlaceholder": "自動檔案名（可選）",
       "copyUrlFileSettingsWarning": "自定義檔案名是在上面的每個 URL 行中單獨設定的。任何檔案名為空的行都將使用自動確定的檔案名。",
       "urlLabel": "URL",
@@ -1667,19 +1667,19 @@
       "cronOptions": {
         "everyMinute": "*（每分鐘）",
         "onTheHour": "0（整點）",
-        "every5Minutes": "*/5（每5分鐘）",
-        "every10Minutes": "*/10（每10分鐘）",
-        "every15Minutes": "*/15（每15分鐘）",
-        "every30Minutes": "*/30（每30分鐘）",
+        "every5Minutes": "*\/5（每5分鐘）",
+        "every10Minutes": "*\/10（每10分鐘）",
+        "every15Minutes": "*\/15（每15分鐘）",
+        "every30Minutes": "*\/30（每30分鐘）",
         "everyHour": "*（每小時）",
         "midnight": "0（午夜）",
-        "every2Hours": "*/2（每2小時）",
-        "every4Hours": "*/4（每4小時）",
-        "every6Hours": "*/6（每6小時）",
+        "every2Hours": "*\/2（每2小時）",
+        "every4Hours": "*\/4（每4小時）",
+        "every6Hours": "*\/6（每6小時）",
         "everyDay": "*（每天）",
         "firstDay": "1（第一天）",
         "middle": "15（月中）",
-        "every2Days": "*/2（每2天）",
+        "every2Days": "*\/2（每2天）",
         "everyMonth": "*（每月）",
         "intervalN": {
           "other": "{{count}} 小時"
@@ -2050,7 +2050,7 @@
       "archiveextract": "解壓縮封存",
       "copyUrlDesc": "為檔案生成公開下載 URL",
       "archivecreate": "封存",
-      "archivecreateDesc": "將資料夾/檔案壓縮到封存檔案（Zip、Tar 等）中",
+      "archivecreateDesc": "將資料夾\/檔案壓縮到封存檔案（Zip、Tar 等）中",
       "default": "預設",
       "serveBehave": "設定服務協議（HTTP、FTP 等），支援多設定檔案。",
       "mountBehave": "設定掛載行為與虛擬檔案系統調優。",
@@ -2121,9 +2121,9 @@
       "newRemoteQuick": "新增遠端連線（快速）",
       "loadConfig": "載入設定",
       "exportConfig": "匯出設定",
-      "toggleBrowser": "顯示/隱藏檔案瀏覽器",
+      "toggleBrowser": "顯示\/隱藏檔案瀏覽器",
       "openFlowOverlay": "切換 Flow 工作區",
-      "closeDialog": "關閉對話方塊/取消操作",
+      "closeDialog": "關閉對話方塊\/取消操作",
       "saveWorkflow": "儲存工作流",
       "deleteSelected": "刪除選取的節點／連線"
     },
@@ -2393,7 +2393,7 @@
         "max": "值不能超過 {{val}}",
         "invalidPath": "請輸入有效的絕對檔案路徑",
         "bandwidth": "格式無效（如 10M 或 5M:2M）",
-        "urlArray": "所有項必須是有效 URL（如 https://...）",
+        "urlArray": "所有項必須是有效 URL（如 https:\/\/...）",
         "reserved": "保留值：{{value}}",
         "invalid": "值無效"
       },
@@ -2732,7 +2732,7 @@
         "emptySettings": "未找到旗標",
         "adjustTerms": "請調整搜尋關鍵詞",
         "showing": {
-          "other": "顯示 {{shown}} / 共 {{count}} 項旗標"
+          "other": "顯示 {{shown}} \/ 共 {{count}} 項旗標"
         }
       },
       "pageTitle": {
@@ -2802,7 +2802,7 @@
       "clear": "清除主控台",
       "emptyTitle": "rclone RC 主控台",
       "emptyHint": "執行任何 rclone 遠端控制呼叫。開始輸入即可取得建議，輸入 help 檢視語法。",
-      "placeholder": "rc 指令，例如 core/version",
+      "placeholder": "rc 指令，例如 core\/version",
       "run": "執行",
       "statusOk": "成功",
       "statusError": "錯誤",
@@ -2811,7 +2811,7 @@
       "dangerous": "危險",
       "confirmDanger": "{{command}} 可能會刪除資料或變更 rclone 的狀態。再按一次 Enter 執行，按 Esc 取消。",
       "suggestionsUnavailable": "建議無法使用：無法從 rclone 讀取指令清單。",
-      "helpText": "執行任何 rclone 遠端控制 (rc) 呼叫。\n\n  core/version\n  operations/list fs=drive: remote=Photos\n  operations/list --json '{\"fs\":\"drive:\"}'\n  core/command -a ls -a drive: -o max-depth=1\n\nkey=value 參數與 \"rclone rc\" 一樣以字串形式傳送。\n-o name=value 填入 \"opt\"，-a value 填入 \"arg\"，--json 接受 JSON 物件。\n加上 _async=true 可將呼叫當作工作執行，加上 _group=name 可設定統計群組。\n\nTab 補全指令，↑/↓ 瀏覽歷史記錄，Ctrl+L 或 \"clear\" 清除主控台。\nhelp <指令> 會開啟某個呼叫的文件，左側的 API 清單可瀏覽全部呼叫。",
+      "helpText": "執行任何 rclone 遠端控制 (rc) 呼叫。\n\n  core\/version\n  operations\/list fs=drive: remote=Photos\n  operations\/list --json '{\"fs\":\"drive:\"}'\n  core\/command -a ls -a drive: -o max-depth=1\n\nkey=value 參數與 \"rclone rc\" 一樣以字串形式傳送。\n-o name=value 填入 \"opt\"，-a value 填入 \"arg\"，--json 接受 JSON 物件。\n加上 _async=true 可將呼叫當作工作執行，加上 _group=name 可設定統計群組。\n\nTab 補全指令，↑\/↓ 瀏覽歷史記錄，Ctrl+L 或 \"clear\" 清除主控台。\nhelp <指令> 會開啟某個呼叫的文件，左側的 API 清單可瀏覽全部呼叫。",
       "errors": {
         "empty": "請先輸入指令。",
         "unclosedQuote": "引號未結束。引號前的反斜線會跳脫該引號，因此帶引號的路徑應以兩個反斜線結尾 (C:\\dir\\\\)。",
@@ -2889,7 +2889,7 @@
         "lost": "找不到工作",
         "stop": "停止",
         "transfers": {
-          "other": "{{done}} / {{count}} 個傳輸"
+          "other": "{{done}} \/ {{count}} 個傳輸"
         },
         "checks": {
           "other": "{{count}} 項檢查"
@@ -3329,7 +3329,7 @@
       "shortcutTooltip": "捷徑（共用項目）",
       "sharedItemTooltip": "共用項目",
       "onedriveRemoteTooltip": "外部共用項目",
-      "linkTooltip": "連結 / 捷徑",
+      "linkTooltip": "連結 \/ 捷徑",
       "shortcutBadge": "捷徑",
       "sharedBadge": "已共用"
     },
@@ -3825,7 +3825,7 @@
         "loading": "正在載入任務資訊"
       },
       "progress": "進度：",
-      "of": "/",
+      "of": "\/",
       "eta": "預計剩餘時間：",
       "speed": "傳輸速度：",
       "transfers": "傳輸：",
@@ -3843,7 +3843,7 @@
       "noRunning": "當前沒有正在執行的活動任務。"
     },
     "automations": {
-      "activeCount": "活動 {{active}} / 總計 {{total}}",
+      "activeCount": "活動 {{active}} \/ 總計 {{total}}",
       "noScheduled": "暫無自動化",
       "noConfigured": "未設定任何自動化。可透過設定 Cron 運算式或實時檔案監控來建立自動化。",
       "nextRun": "下次執行："
@@ -3920,7 +3920,7 @@
       "cleanupFailed": "在「{{fs}}」上清理失敗：{{error}}",
       "systemPowerFailed": "無法執行系統電源操作「{{action}}」：{{error}}",
       "missingMountPoint": "unmount 節點設定中缺少「mountPoint」，且目標節點未提供掛載點",
-      "missingStopServeTarget": "stop_serve 節點設定中同時缺少「targetNodeId」/「serverId」和「remoteName」",
+      "missingStopServeTarget": "stop_serve 節點設定中同時缺少「targetNodeId」\/「serverId」和「remoteName」",
       "rcCommandFailed": "RC 命令「{{command}}」失敗：{{error}}",
       "unsupportedNodeType": "此平台或版本不支援工作流程節點類型「{{type}}」",
       "nodeCrashed": "節點「{{node}}」已當機：{{reason}}",
@@ -3977,7 +3977,7 @@
       "directoryNotEmpty": "所選資料夾非空。請選擇空資料夾或啟用 '--allow-non-empty'。",
       "winfspMissing": "未安裝 WinFsp。在 Windows 上掛載虛擬驅動器需要安裝 WinFsp。",
       "fuseMissing": "系統未安裝 FUSE (fuse3)。請安裝 fuse3 以啟用掛載功能。",
-      "macfuseMissing": "系統未安裝 macFUSE / FUSE-T。在 macOS 上掛載需要安裝 macFUSE。",
+      "macfuseMissing": "系統未安裝 macFUSE \/ FUSE-T。在 macOS 上掛載需要安裝 macFUSE。",
       "noFreeDriveLetter": "沒有可供自動掛載使用的可用磁碟機代號。請釋出一個代號或選取資料夾。",
       "driveLetterInUse": "所選磁碟機代號已被系統佔用。",
       "permissionDenied": "嘗試掛載時許可權不足。",
@@ -3989,7 +3989,7 @@
       "directoriesOnly": "{{operation}} 僅支援目錄，不支援檔案：{{source}}",
       "sourcePathInvalid": "無法解析來源路徑：{{path}}",
       "destinationPathInvalid": "無法解析目的路徑：{{path}}",
-      "filePathsInvalid": "無法將來源 '{{source}}' 或目的地 '{{destination}}' 解析為檔案路徑。請使用 'remote:path/to/file' 格式或本機路徑。",
+      "filePathsInvalid": "無法將來源 '{{source}}' 或目的地 '{{destination}}' 解析為檔案路徑。請使用 'remote:path\/to\/file' 格式或本機路徑。",
       "unsupportedOperation": "操作 {{operation}} 無法作為傳輸執行",
       "destinationMissing": "未指定目的地",
       "sourceOverlapsDestination": "來源 {{source}} 與目的地 {{destination}} 重疊：其中一個位於另一個之內。請選擇不與任何來源重疊的目的地。",
@@ -4001,7 +4001,7 @@
       "remoteEmpty": "遠端連線名稱不能為空",
       "addressAlreadyInUse": "所選連線埠或地址已被其他程式佔用。請更換連線埠。",
       "privilegedPort": "1024 以下的連線埠需要管理員許可權。請選擇 1024 或更高的連線埠。",
-      "tlsError": "載入或解析 SSL/TLS 證書失敗。",
+      "tlsError": "載入或解析 SSL\/TLS 證書失敗。",
       "startFailed": "啟動服務失敗：{{error}}",
       "stopFailed": "停止服務失敗：{{error}}",
       "profileNotRunning": "在 {{remote}} 上找不到設定檔案 '{{profile}}' 正在執行的服務"
@@ -4102,7 +4102,7 @@
     },
     "backend": {
       "nameEmpty": "後端名稱不能為空",
-      "invalidName": "後端名稱不能以點開頭，不能以點或空格結尾，不能包含 / \\ : < > \" | ? *，也不能是 CON 等保留名稱",
+      "invalidName": "後端名稱不能以點開頭，不能以點或空格結尾，不能包含 \/ \\ : < > \" | ? *，也不能是 CON 等保留名稱",
       "cannotAddLocal": "無法新增名為 'Local' 的後端",
       "cannotRemoveLocal": "無法移除本機後端",
       "cannotRemoveActive": "無法移除當前活動後端",
@@ -4322,34 +4322,34 @@
     "stop": "停止",
     "browse": "瀏覽",
     "browseInApp": "在應用程式內瀏覽",
-    "jobsCount": "任務 [{{active}}/{{total}}]",
+    "jobsCount": "任務 [{{active}}\/{{total}}]",
     "jobsNone": "任務 [—]",
-    "mountCount": "掛載 [{{active}}/{{total}}]",
-    "syncCount": "同步 [{{active}}/{{total}}]",
-    "copyCount": "複製 [{{active}}/{{total}}]",
-    "moveCount": "移動 [{{active}}/{{total}}]",
-    "bisyncCount": "雙向同步 (Bisync) [{{active}}/{{total}}]",
-    "checkCount": "檢查 [{{active}}/{{total}}]",
-    "cryptcheckCount": "加密檢查 [{{active}}/{{total}}]",
-    "deleteCount": "刪除 [{{active}}/{{total}}]",
-    "copyurlCount": "複製 URL [{{active}}/{{total}}]",
-    "archivecreateCount": "封存 [{{active}}/{{total}}]",
-    "serveCount": "服務 [{{active}}/{{total}}]",
-    "quickRunsCount": "快速執行 [{{active}}/{{total}}]",
+    "mountCount": "掛載 [{{active}}\/{{total}}]",
+    "syncCount": "同步 [{{active}}\/{{total}}]",
+    "copyCount": "複製 [{{active}}\/{{total}}]",
+    "moveCount": "移動 [{{active}}\/{{total}}]",
+    "bisyncCount": "雙向同步 (Bisync) [{{active}}\/{{total}}]",
+    "checkCount": "檢查 [{{active}}\/{{total}}]",
+    "cryptcheckCount": "加密檢查 [{{active}}\/{{total}}]",
+    "deleteCount": "刪除 [{{active}}\/{{total}}]",
+    "copyurlCount": "複製 URL [{{active}}\/{{total}}]",
+    "archivecreateCount": "封存 [{{active}}\/{{total}}]",
+    "serveCount": "服務 [{{active}}\/{{total}}]",
+    "quickRunsCount": "快速執行 [{{active}}\/{{total}}]",
+    "workflowsCount": "工作流程 [{{active}}\/{{total}}]",
     "tooltipDefault": "RClone Manager",
     "tooltipTasks": "{{count}} 個任務",
     "tooltipMounts": "{{count}} 個掛載",
     "tooltipServes": "{{count}} 個服務",
-    "workflowsCount": "工作流程 [{{active}}/{{total}}]",
-    "indexCount": "目錄清單 [{{active}}/{{total}}]"
+    "indexCount": "目錄清單 [{{active}}\/{{total}}]"
   },
   "powerInhibitor": {
     "reason": "正在執行活動操作：{{details}}",
     "mounts": "{{count}} 個掛載",
     "jobs": "{{count}} 個任務",
     "serves": "{{count}} 個服務",
-    "progress": "{{done}} / {{total}}",
-    "speed": "{{speed}}/秒",
+    "progress": "{{done}} \/ {{total}}",
+    "speed": "{{speed}}\/秒",
     "timeLeft": "剩餘 {{time}}",
     "checked": "已檢查 {{count}} 個"
   },
@@ -4755,7 +4755,7 @@
         "warningsCount": "警告（{{count}}）",
         "parameters": "引數與選項",
         "nodeTitle": "節點標題",
-        "nodeSubtitle": "副標題 / 描述",
+        "nodeSubtitle": "副標題 \/ 描述",
         "subtitlePlaceholder": "例如：每日文檔備份",
         "cronExpression": "Cron 表示式",
         "invalidCron": "無效的 Cron 表示式",
@@ -4763,7 +4763,7 @@
         "watchFolder": "監控資料夾路徑",
         "debounceSeconds": "防抖延遲 (秒)",
         "remote": "遠程存儲",
-        "localOrSelect": "本地 / 選擇遠程",
+        "localOrSelect": "本地 \/ 選擇遠程",
         "sourcePath": "源路徑 (srcFs)",
         "destinationPath": "目標路徑 (dstFs)",
         "mountPoint": "掛載點",
@@ -4782,11 +4782,11 @@
         "opEquals": "等於 (==)",
         "opNotEquals": "不等於 (!=)",
         "opContains": "包含",
-        "opTruthy": "非空 / 真值 (Truthy)",
-        "leftValue": "左側表示式 / 值",
+        "opTruthy": "非空 \/ 真值 (Truthy)",
+        "leftValue": "左側表示式 \/ 值",
         "rightValue": "右側比較值",
         "conditionValuePlaceholder": "值或 {{nodes.id.field}}",
-        "conditionFilePathPlaceholder": "/檔案路徑或 {{nodes.id.path}}",
+        "conditionFilePathPlaceholder": "\/檔案路徑或 {{nodes.id.path}}",
         "targetNode": "目標節點",
         "targetNodeField": "輸出欄位",
         "targetNodePlaceholder": "選擇目標節點",
@@ -4796,17 +4796,17 @@
         "alertMessage": "提示內容",
         "severity": "嚴重程度",
         "severityInfo": "資訊",
-        "severityError": "錯誤 / 警告",
+        "severityError": "錯誤 \/ 警告",
         "manualDesc": "手動觸發按需啟動工作流程。無需額外設定。",
         "parallelForkDesc": "將執行拆分為多個並行分支。",
         "joinDesc": "等待所有傳入的平行分支完成後再繼續。",
-        "jobEventProfile": "目標設定檔 / 任務",
+        "jobEventProfile": "目標設定檔 \/ 任務",
         "jobEventPlaceholder": "選擇要監控的設定檔",
         "targetMountNode": "目標掛載節點",
         "targetMountNodePlaceholder": "選擇掛載節點",
         "targetServeNode": "目標服務節點",
         "targetServeNodePlaceholder": "選擇服務節點",
-        "unmountPlaceholder": "/mnt/remote 或 C:\\Mount",
+        "unmountPlaceholder": "\/mnt\/remote 或 C:\\Mount",
         "delayPreset5s": "5 秒",
         "delayPreset15s": "15 秒",
         "delayPreset30s": "30 秒",
@@ -4827,7 +4827,7 @@
         "eventStateSuccess": "僅在成功時",
         "eventStateFailed": "僅在失敗時",
         "optionalPath": "選用子資料夾路徑",
-        "scriptCommand": "命令 / 指令碼路徑",
+        "scriptCommand": "命令 \/ 指令碼路徑",
         "scriptArguments": "引數（選填）",
         "workingDir": "工作目錄（選填）",
         "failOnError": "出錯時失敗",
@@ -4836,13 +4836,13 @@
         "stopStatus": "終止狀態",
         "stopStatusSuccess": "成功完成",
         "stopStatusFailed": "以錯誤／失敗中止",
-        "stopMessage": "停止訊息 / 原因",
+        "stopMessage": "停止訊息 \/ 原因",
         "stopMessagePlaceholder": "終止工作流的原因",
         "powerAction": "電源操作",
-        "powerSleep": "待命 / 睡眠",
+        "powerSleep": "待命 \/ 睡眠",
         "powerShutdown": "關閉電腦",
         "powerHibernate": "休眠",
-        "powerLock": "鎖定螢幕 / 工作階段",
+        "powerLock": "鎖定螢幕 \/ 工作階段",
         "auditMessage": "稽核日誌訊息",
         "severityWarn": "警告",
         "opNotContains": "不包含",
@@ -4858,11 +4858,11 @@
         "stopServeNow": "停止伺服器",
         "openInBrowser": "在瀏覽器中開啟",
         "serveProtocol": "服務通訊協定",
-        "serveAddress": "服務位址 / 連接埠",
+        "serveAddress": "服務位址 \/ 連接埠",
         "modeTargetNode": "目標節點",
         "serverId": "服務 ID",
         "modeCustom": "自定義",
-        "alertAction": "告警動作 / 渠道",
+        "alertAction": "告警動作 \/ 渠道",
         "selectAlertAction": "選擇告警動作...",
         "noAlertActionsFound": "未找到已儲存的告警動作",
         "openAlertsModal": "設定動作",
@@ -5075,6 +5075,7 @@
       "name": "工作流名稱",
       "description": "工作流描述",
       "descriptionPlaceholder": "描述此工作流的用途...",
+      "showInTray": "在系統匣顯示",
       "deleteConfirm": "確定要刪除此工作流嗎？",
       "stats": {
         "title": "概覽",
@@ -5149,7 +5150,7 @@
         },
         "watchUpload": {
           "name": "資料夾監視與自動上傳",
-          "description": "監視本機資料夾的變更，並將新檔案/修改後的檔案複製到雲端儲存。",
+          "description": "監視本機資料夾的變更，並將新檔案\/修改後的檔案複製到雲端儲存。",
           "nodes": {
             "node-action-notify": {
               "title": "自動上傳完成",
@@ -5181,7 +5182,7 @@
         "manualTriggerDesc": "按需手動觸發",
         "vfsRefresh": {
           "name": "VFS 快取重新整理自動化",
-          "description": "傳送 vfs/refresh 遠端控制 (RC) 命令以重新載入已掛載磁碟機上的目錄快取，並向桌面發送通知。",
+          "description": "傳送 vfs\/refresh 遠端控制 (RC) 命令以重新載入已掛載磁碟機上的目錄快取，並向桌面發送通知。",
           "nodes": {
             "node-notify-success": {
               "title": "VFS 快取已更新",
@@ -5201,7 +5202,6 @@
         "title": "歡迎使用工作流構建器",
         "subtitle": "建立新的工作流或選擇預設範本，以自動化您的 rclone 操作。"
       },
-      "showInTray": "在系統匣顯示",
       "copyName": "{{name}}（副本）"
     },
     "shortcuts": {
@@ -5253,11 +5253,11 @@
       "recommended": "推薦設定",
       "objectStorage": "物件儲存 (S3, B2, GCS)",
       "webdav": "WebDAV",
-      "nextcloud": "Nextcloud / ownCloud"
+      "nextcloud": "Nextcloud \/ ownCloud"
     },
     "builtInDescription": {
       "recommended": "每個新遠端預設使用的完整 VFS 快取與均衡的傳輸設定。",
-      "objectStorage": "推薦設定，外加針對 S3、Backblaze B2 與 Google Cloud Storage 的最佳化：平行上傳、更大的區塊、停用 HTTP/2。",
+      "objectStorage": "推薦設定，外加針對 S3、Backblaze B2 與 Google Cloud Storage 的最佳化：平行上傳、更大的區塊、停用 HTTP\/2。",
       "webdav": "推薦設定，並為 WebDAV 伺服器稍微延長寫回延遲。",
       "nextcloud": "WebDAV 設定，並為 Nextcloud 與 ownCloud 使用更大的上傳區塊大小。"
     }
@@ -5276,7 +5276,7 @@
   "rcloneExamples": {
     "types": {
       "duration": {
-        "0s": "關閉 / 無限 (0s)",
+        "0s": "關閉 \/ 無限 (0s)",
         "10s": "10 秒",
         "30s": "30 秒",
         "1m": "1 分鐘",
@@ -5290,7 +5290,7 @@
         "off": "停用 (off)"
       },
       "sizeSuffix": {
-        "0": "無限制 / 關閉 (0)",
+        "0": "無限制 \/ 關閉 (0)",
         "512k": "512 KiB",
         "1M": "1 MiB",
         "8M": "8 MiB",
@@ -5304,7 +5304,7 @@
         "10G": "10 GiB",
         "100G": "100 GiB",
         "1T": "1 TiB",
-        "off": "無限制 / 關閉 (off)"
+        "off": "無限制 \/ 關閉 (off)"
       },
       "countSuffix": {
         "0": "無 (0)",
@@ -5314,22 +5314,22 @@
         "100k": "100,000 (100k)",
         "1M": "100 萬 (1M)",
         "10M": "1,000 萬 (10M)",
-        "off": "無限制 / 停用 (off)"
+        "off": "無限制 \/ 停用 (off)"
       },
       "bwTimetable": {
         "off": "無限制 (off)",
-        "512k": "512 KiB/s",
-        "1M": "1 MiB/s",
-        "5M": "5 MiB/s",
-        "10M": "10 MiB/s",
-        "50M": "50 MiB/s",
+        "512k": "512 KiB\/s",
+        "1M": "1 MiB\/s",
+        "5M": "5 MiB\/s",
+        "10M": "10 MiB\/s",
+        "50M": "50 MiB\/s",
         "split": "10M 上傳, 50M 下載",
         "schedule": "時間表計劃"
       },
       "fileMode": {
-        "0644": "用戶 讀/寫，其他人 只讀 (0644)",
-        "0666": "所有人 讀/寫 (0666)",
-        "0755": "用戶 讀/寫/執行，其他人 讀/執行 (0755)",
+        "0644": "用戶 讀\/寫，其他人 只讀 (0644)",
+        "0666": "所有人 讀\/寫 (0666)",
+        "0755": "用戶 讀\/寫\/執行，其他人 讀\/執行 (0755)",
         "0777": "所有人 完全訪問 (0777)"
       },
       "tristate": {

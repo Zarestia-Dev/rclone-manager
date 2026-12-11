@@ -1,3 +1,8 @@
 files:
+  - source: /resources/i18n/en-US/main.json
+    translation: /resources/i18n/%locale%/%original_file_name%
+    type: nestjs_i18n
   - source: /resources/i18n/en-US/**/*.json
     translation: /resources/i18n/%locale%/%original_file_name%
+    ignore:
+      - /resources/i18n/en-US/main.json

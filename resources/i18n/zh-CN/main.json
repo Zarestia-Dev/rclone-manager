@@ -69,7 +69,7 @@
     "time": "日期时间格式无效，请使用 ISO 8601：YYYY-MM-DDTHH:mm:ssZ",
     "bwTimetable": "带宽格式无效",
     "fileMode": "必须为八进制格式（3–4 位数字，每位 0–7）。示例：755",
-    "urlArray": "所有 URL 必须有效并以 http:// 或 https:// 开头",
+    "urlArray": "所有 URL 必须有效并以 http:\/\/ 或 https:\/\/ 开头",
     "bandwidth": "带宽格式无效。示例：10M、1G、100K 或组合格式",
     "passwordMismatch": "两次输入的密码不一致",
     "remoteName": {
@@ -216,7 +216,7 @@
   },
   "sidebar": {
     "toggleSidebar": "切换侧边栏",
-    "toggleSearch": "显示/隐藏搜索栏",
+    "toggleSearch": "显示\/隐藏搜索栏",
     "remotes": "远程存储",
     "searchPlaceholder": "搜索远程存储...",
     "hiddenOnDashboard": "在仪表板上隐藏",
@@ -353,6 +353,7 @@
       "remoteFilter": "远程过滤",
       "backendFilter": "后端过滤",
       "profileFilter": "配置过滤",
+      "workflowFilter": "工作流过滤器",
       "autoAcknowledge": "自动确认",
       "autoAcknowledgeHint": "自动将警报标记为已确认。适用于已触发系统通知的警报。",
       "actions": "触发操作",
@@ -360,8 +361,7 @@
       "noActionsHint": "您需要先创建一个警报操作，然后才能将其分配给规则。",
       "filtersEmptyHint": "留空以匹配所有事件。",
       "scopeFilters": "范围过滤器",
-      "allEvents": "所有事件",
-      "workflowFilter": "工作流过滤器"
+      "allEvents": "所有事件"
     },
     "events": {
       "job": "任务与文件操作",
@@ -386,7 +386,7 @@
       "noActionsCreated": "尚未创建任何警报操作。",
       "kind": "操作类型",
       "os_toast": "系统通知",
-      "webhook": "Webhook (HTTP/S)",
+      "webhook": "Webhook (HTTP\/S)",
       "script": "自定义脚本",
       "telegram": "Telegram",
       "whatsapp": "WhatsApp",
@@ -394,13 +394,13 @@
       "email": "电子邮件",
       "placeholderName": "输入操作名称",
       "url": "Webhook 地址",
-      "method": "HTTP/S 方法",
+      "method": "HTTP\/S 方法",
       "timeout": "超时时间（秒）",
       "bodyTemplate": "正文模板 (JSON)",
       "bodyTemplateHint": "支持 Handlebars 变量",
       "tlsVerify": "TLS 验证",
       "retryCount": "重试次数",
-      "command": "脚本命令 / 路径",
+      "command": "脚本命令 \/ 路径",
       "args": "脚本参数",
       "argsHint": "（以空格分隔）",
       "scriptContextHint": "作为环境变量注入",
@@ -412,7 +412,7 @@
       "botToken": "机器人令牌 (Bot Token)",
       "chatId": "会话 ID (Chat ID)",
       "telegramTopicId": "话题 ID（可选）",
-      "usernameOrChatId": "用户名 / 会话 ID",
+      "usernameOrChatId": "用户名 \/ 会话 ID",
       "phone": "电话号码",
       "apiKey": "API 密钥",
       "gatewayUrl": "网关 URL",
@@ -420,8 +420,8 @@
       "messageTemplate": "消息模板",
       "messageTemplateHint": "支持 Handlebars 变量",
       "telegram_info": "您可以从 @BotFather 获取机器人令牌，从 @userinfobot 获取您的会话 ID。",
-      "telegram_botless_info": "无 Bot 模式使用 CallMeBot (https://api.callmebot.com) 直接发送 Telegram 警报至您的用户名，无需创建机器人 Token。",
-      "whatsapp_callmebot_info": "通过 CallMeBot (https://api.callmebot.com) 发送 WhatsApp 警报。请输入您的电话号码（含国家/地区代码）和 CallMeBot API 密钥。",
+      "telegram_botless_info": "无 Bot 模式使用 CallMeBot (https:\/\/api.callmebot.com) 直接发送 Telegram 警报至您的用户名，无需创建机器人 Token。",
+      "whatsapp_callmebot_info": "通过 CallMeBot (https:\/\/api.callmebot.com) 发送 WhatsApp 警报。请输入您的电话号码（含国家\/地区代码）和 CallMeBot API 密钥。",
       "whatsapp_gateway_info": "通过自定义 HTTP 网关端点发送 WhatsApp 警报。",
       "host": "主机",
       "port": "端口",
@@ -435,7 +435,7 @@
       "to": "收件人地址",
       "encryption": "加密方式",
       "subjectTemplate": "主题模板",
-      "headers": "HTTP/S 请求头",
+      "headers": "HTTP\/S 请求头",
       "presets": "预设",
       "discord": "Discord",
       "slack": "Slack",
@@ -453,6 +453,7 @@
     "resetFailed": "将 {{key}} 恢复默认失败",
     "loadFailed": "加载应用设置失败",
     "remoteResetSuccess": "{{remote}} 的设置已重置成功",
+    "remoteSaveFailed": "保存远程存储失败：{{error}}",
     "general": {
       "tray_enabled": {
         "label": "启用托盘图标",
@@ -537,7 +538,7 @@
       },
       "rclone_flags": {
         "label": "额外 Rclone 参数",
-        "description": "为 rclone 进程添加额外参数（如 --cache-dir=/path/to/cache），部分参数为保留项"
+        "description": "为 rclone 进程添加额外参数（如 --cache-dir=\/path\/to\/cache），部分参数为保留项"
       },
       "rclone_env_vars": {
         "label": "Rclone 环境变量",
@@ -668,7 +669,6 @@
         "description": "在上传，或复制、移动到其他远程存储之前，显示传输选项。默认传输选项已预先填好，也可以导入模板。"
       }
     },
-    "remoteSaveFailed": "保存远程存储失败：{{error}}",
     "wizard": {
       "show_mascot": {
         "label": "显示吉祥物",
@@ -884,7 +884,7 @@
   },
   "shared": {
     "search": {
-      "toggle": "显示/隐藏搜索",
+      "toggle": "显示\/隐藏搜索",
       "placeholder": "搜索...",
       "ariaLabel": "搜索",
       "title": "未找到结果",
@@ -911,7 +911,7 @@
       "browse": "浏览",
       "testingAction": "检测中...",
       "test": "检测",
-      "existingBinaryPlaceholder": "/path/to/rclone",
+      "existingBinaryPlaceholder": "\/path\/to\/rclone",
       "status": {
         "untested": "未检测",
         "testing": "检测中...",
@@ -930,7 +930,7 @@
           "custom": {
             "description": "选择自定义安装路径",
             "label": "安装路径",
-            "placeholder": "/path/to/install"
+            "placeholder": "\/path\/to\/install"
           },
           "existing": {
             "description": "使用已存在的 rclone 程序",
@@ -945,7 +945,7 @@
           "custom": {
             "description": "选择自定义的 rclone 配置文件",
             "label": "配置文件",
-            "placeholder": "/path/to/rclone.conf"
+            "placeholder": "\/path\/to\/rclone.conf"
           },
           "existing": {
             "description": "使用已存在的 rclone 程序（可选）",
@@ -994,6 +994,9 @@
         "failDownload": "下载文件失败",
         "resolveChoose": "选择要保留的版本"
       },
+      "messages": {
+        "resolveFailed": "解决文件不匹配失败：{{error}}"
+      },
       "empty": {
         "noRecent": "没有最近的文件活动",
         "recentHint": "操作过程中已完成的文件活动显示在此处。",
@@ -1015,9 +1018,6 @@
           "seconds": "{{seconds}}秒",
           "lessThanSecond": "<1秒"
         }
-      },
-      "messages": {
-        "resolveFailed": "解决文件不匹配失败：{{error}}"
       },
       "titleDelete": "删除活动",
       "titleActivity": "活动",
@@ -1122,7 +1122,7 @@
       "name": "名称",
       "required": "{{field}} 为必填项",
       "alreadyExists": "{{name}} 已存在",
-      "forbiddenChars": "{{name}} 包含禁用字符（'/' 或 ':'）",
+      "forbiddenChars": "{{name}} 包含禁用字符（'\/' 或 ':'）",
       "create": "创建"
     },
     "actions": {
@@ -1304,7 +1304,7 @@
       "invalidRegexp": "无效的正则表达式",
       "noResults": "无结果",
       "matches": "{{total}} 个匹配",
-      "matchPosition": "{{current}} / {{total}}"
+      "matchPosition": "{{current}} \/ {{total}}"
     },
     "jsonEditor": {
       "noFields": "JSON 模式下没有可显示的字段",
@@ -1388,7 +1388,7 @@
       "mountPoint": "挂载点",
       "remote": "远程存储",
       "invalidCommand": "无效的 rclone 命令。请提供包含受支持操作（例如 sync, copy, mount）或标志的命令。",
-      "patch": "修补 / 应用到当前活动配置",
+      "patch": "修补 \/ 应用到当前活动配置",
       "patchProfile": "修补当前活动配置文件",
       "patchInfo": "未指定操作（sync、serve 或 mount）。导入的参数将作为补丁直接应用到您当前活动的配置文件中。",
       "patchInfoRemoteStep": "未指定操作（sync、serve 或 mount）。要将这些参数作为补丁应用，请先导航到具体的配置步骤（例如“同步”、“挂载”或“服务”），而不是“远程连接”步骤。",
@@ -1405,7 +1405,7 @@
     "obscure": {
       "title": "混淆密码",
       "description": "使用 rclone 的标准混淆算法混淆明文字符串，以便安全地保存到配置文件或参数中。",
-      "clearPlaceholder": "明文密码/字符串",
+      "clearPlaceholder": "明文密码\/字符串",
       "clearPlaceholderText": "输入明文密码",
       "action": "混淆",
       "resultTitle": "混淆后的值",
@@ -1432,13 +1432,13 @@
       "switchToJson": "切换到 JSON 模式",
       "unknownTopLevelProperty": "警告：'{{key}}' 不是此配置文件的标准顶级属性，可能会被忽略。",
       "jsonEditorInfo": {
-        "sync": "同步/复制/移动配置文件：设置 'srcFs' 和 'dstFs' 路径、配置文件级字段及 rclone 标志（移除前导 '--' 并将 '-' 替换为 '_'）。",
+        "sync": "同步\/复制\/移动配置文件：设置 'srcFs' 和 'dstFs' 路径、配置文件级字段及 rclone 标志（移除前导 '--' 并将 '-' 替换为 '_'）。",
         "bisync": "双向同步 (Bisync) 配置文件：设置 'path1' 和 'path2' 路径、配置文件级字段及 rclone 标志（移除前导 '--' 并将 '-' 替换为 '_'）。",
         "check": "检查配置文件：设置 'srcFs' 和 'dstFs' 路径、配置文件级字段及检查参数（移除前导 '--' 并将 '-' 替换为 '_'）。",
         "mount": "挂载 (Mount) 配置文件：设置 'fs' 和 'mountPoint' 路径、'mountType'、配置文件级字段及挂载选项（移除前导 '--' 并将 '-' 替换为 '_'）。",
         "serve": "服务 (Serve) 配置文件：设置 'fs' 路径、'serveType'、配置文件级字段及服务选项（移除前导 '--' 并将 '-' 替换为 '_'）。",
         "vfs": "VFS 配置文件：以键值对形式设置自定义虚拟文件系统（VFS）缓存、缓冲和兼容性选项（移除前导 '--' 并将 '-' 替换为 '_'）。",
-        "filter": "过滤配置文件：以键值对形式设置通配符模式、包含/排除规则以及文件过滤选项（移除前导 '--' 并将 '-' 替换为 '_'）。",
+        "filter": "过滤配置文件：以键值对形式设置通配符模式、包含\/排除规则以及文件过滤选项（移除前导 '--' 并将 '-' 替换为 '_'）。",
         "backend": "后端配置文件：以键值对形式配置高级协议选项和特定远程存储的连接设置（移除前导 '--' 并将 '-' 替换为 '_'）。",
         "runtimeRemote": "运行时远程存储：以键值对形式设置动态连接覆盖及性能调整项（移除前导 '--' 并将 '-' 替换为 '_'）。"
       },
@@ -1479,7 +1479,7 @@
       "operationDescription": "为此操作配置源路径、目标路径和自动启动选项",
       "allowOtherWarning": {
         "title": "需要配置 FUSE",
-        "description": "启用 '--allow-other' 需要在主机系统上配置 /etc/fuse.conf 以避免挂载失败。请确保 /etc/fuse.conf 中的 'user_allow_other' 已取消注释/启用。",
+        "description": "启用 '--allow-other' 需要在主机系统上配置 \/etc\/fuse.conf 以避免挂载失败。请确保 \/etc\/fuse.conf 中的 'user_allow_other' 已取消注释\/启用。",
         "learnMore": "在 Rclone 论坛中搜索支持"
       },
       "hideCommandOptions": "隐藏命令行选项",
@@ -1493,8 +1493,8 @@
       "addOption": "添加选项",
       "predefinedOptions": {
         "obscure": {
-          "label": "模糊/加密",
-          "description": "将密码视为纯文本，并在保存到配置之前对其进行模糊/加密处理"
+          "label": "模糊\/加密",
+          "description": "将密码视为纯文本，并在保存到配置之前对其进行模糊\/加密处理"
         },
         "noObscure": {
           "label": "不模糊",
@@ -1587,7 +1587,7 @@
       "watchMixedSourcesNote": "系统仅会实时监控本地源目录。远程源目录中的更改不会自动触发同步。",
       "watchFilterNote": "文件监视器会遵守您的过滤配置。与排除项（例如按模式、大小或时间）匹配的文件或目录的更改不会触发同步。",
       "mobileSafMountNote": "在 Android 上，挂载后此远程存储可通过 SAF（存储访问框架）在系统文件选择器和其他应用中使用。",
-      "scheduleDescription": "启用后，此操作将根据下方的 cron 计划<strong>定期</strong>运行",
+      "scheduleDescription": "启用后，此操作将根据下方的 cron 计划<strong>定期<\/strong>运行",
       "scheduleSubtitle": "按定期计划自动运行此操作。",
       "sourcePaths": "源路径列表",
       "destinationPath": "目标路径",
@@ -1598,7 +1598,7 @@
       "enterSourcePath": "输入源路径...",
       "otherRemotes": "其他远程存储",
       "enterDestPath": "输入目标路径...",
-      "enterDownloadUrl": "输入下载链接（例如：https://example.com/file.zip）",
+      "enterDownloadUrl": "输入下载链接（例如：https:\/\/example.com\/file.zip）",
       "copyUrlCustomFilenamePlaceholder": "自动文件名（可选）",
       "copyUrlFileSettingsWarning": "自定义文件名是在上面的每个 URL 行中单独设置的。任何文件名为空的行都将使用自动确定的文件名。",
       "urlLabel": "URL",
@@ -1667,19 +1667,19 @@
       "cronOptions": {
         "everyMinute": "*（每分钟）",
         "onTheHour": "0（整点）",
-        "every5Minutes": "*/5（每5分钟）",
-        "every10Minutes": "*/10（每10分钟）",
-        "every15Minutes": "*/15（每15分钟）",
-        "every30Minutes": "*/30（每30分钟）",
+        "every5Minutes": "*\/5（每5分钟）",
+        "every10Minutes": "*\/10（每10分钟）",
+        "every15Minutes": "*\/15（每15分钟）",
+        "every30Minutes": "*\/30（每30分钟）",
         "everyHour": "*（每小时）",
         "midnight": "0（午夜）",
-        "every2Hours": "*/2（每2小时）",
-        "every4Hours": "*/4（每4小时）",
-        "every6Hours": "*/6（每6小时）",
+        "every2Hours": "*\/2（每2小时）",
+        "every4Hours": "*\/4（每4小时）",
+        "every6Hours": "*\/6（每6小时）",
         "everyDay": "*（每天）",
         "firstDay": "1（第一天）",
         "middle": "15（月中）",
-        "every2Days": "*/2（每2天）",
+        "every2Days": "*\/2（每2天）",
         "everyMonth": "*（每月）",
         "intervalN": {
           "other": "{{count}} 小时"
@@ -2050,7 +2050,7 @@
       "archiveextract": "解压归档",
       "copyUrlDesc": "为文件生成公开下载 URL",
       "archivecreate": "归档",
-      "archivecreateDesc": "将文件夹/文件压缩到归档文件（Zip、Tar 等）中",
+      "archivecreateDesc": "将文件夹\/文件压缩到归档文件（Zip、Tar 等）中",
       "default": "默认",
       "serveBehave": "配置服务协议（HTTP、FTP 等），支持多配置文件。",
       "mountBehave": "配置挂载行为与虚拟文件系统调优。",
@@ -2121,11 +2121,11 @@
       "newRemoteQuick": "新建远程存储（快速）",
       "loadConfig": "加载配置",
       "exportConfig": "导出配置",
-      "toggleBrowser": "显示/隐藏文件浏览器",
+      "toggleBrowser": "显示\/隐藏文件浏览器",
       "openFlowOverlay": "切换 Flow 工作区",
-      "closeDialog": "关闭对话框/取消操作",
+      "closeDialog": "关闭对话框\/取消操作",
       "saveWorkflow": "保存工作流",
-      "deleteSelected": "删除选中的节点/边"
+      "deleteSelected": "删除选中的节点\/边"
     },
     "categories": {
       "global": "全局",
@@ -2150,6 +2150,47 @@
       "confirmTitle": "有正在运行的任务",
       "confirmMessage": "RClone Manager 有正在运行的任务（{{jobs}} 个传输任务，{{mounts}} 个挂载，{{serves}} 个服务）。您确定要停止所有任务并退出吗？",
       "stopAndQuit": "停止并退出"
+    }
+  },
+  "powerMenu": {
+    "title": "电源选项",
+    "executing": "正在执行操作...",
+    "activeOpsTitle": "进行中的活动任务",
+    "activeOpsCount": "{{jobs}} 个传输作业、{{mounts}} 个挂载、{{serves}} 个服务运行中",
+    "actions": {
+      "shutdownApp": {
+        "title": "关闭应用",
+        "desc": "安全停止 RClone Manager 与后台任务"
+      },
+      "restartApp": {
+        "title": "重启应用",
+        "desc": "重启应用程序与 Web 服务器"
+      },
+      "emergencyStop": {
+        "title": "紧急停止",
+        "desc": "立即停止所有活动传输并卸载"
+      },
+      "systemShutdown": {
+        "title": "关闭主机系统",
+        "desc": "完全关闭主机电脑 \/ 服务器"
+      },
+      "systemSleep": {
+        "title": "待机 \/ 睡眠",
+        "desc": "让主机进入睡眠状态"
+      },
+      "systemLock": {
+        "title": "锁定会话",
+        "desc": "锁定当前用户会话"
+      }
+    },
+    "status": {
+      "shuttingDown": "应用程序正在关闭...",
+      "restarting": "应用程序正在重启...",
+      "stoppingOperations": "正在停止所有操作...",
+      "emergencyStopSuccess": "已停止所有进行中的操作与挂载",
+      "hostShuttingDown": "操作系统正在关机...",
+      "hostSleeping": "正在让系统进入睡眠...",
+      "hostLocking": "正在锁定系统会话..."
     }
   },
   "modals": {
@@ -2352,7 +2393,7 @@
         "max": "值不能超过 {{val}}",
         "invalidPath": "请输入有效的绝对文件路径",
         "bandwidth": "格式无效（如 10M 或 5M:2M）",
-        "urlArray": "所有项必须是有效 URL（如 https://...）",
+        "urlArray": "所有项必须是有效 URL（如 https:\/\/...）",
         "reserved": "保留值：{{value}}",
         "invalid": "值无效"
       },
@@ -2691,7 +2732,7 @@
         "emptySettings": "未找到标志",
         "adjustTerms": "请调整搜索关键词",
         "showing": {
-          "other": "显示 {{shown}} / 共 {{count}} 项标志"
+          "other": "显示 {{shown}} \/ 共 {{count}} 项标志"
         }
       },
       "pageTitle": {
@@ -2761,7 +2802,7 @@
       "clear": "清空控制台",
       "emptyTitle": "rclone RC 控制台",
       "emptyHint": "运行任意 rclone 远程控制调用。开始输入即可获得建议，输入 help 查看语法。",
-      "placeholder": "rc 命令，例如 core/version",
+      "placeholder": "rc 命令，例如 core\/version",
       "run": "运行",
       "statusOk": "成功",
       "statusError": "错误",
@@ -2770,7 +2811,7 @@
       "dangerous": "危险",
       "confirmDanger": "{{command}} 可能会删除数据或更改 rclone 的状态。再次按 Enter 运行，按 Esc 取消。",
       "suggestionsUnavailable": "建议不可用：无法从 rclone 读取命令列表。",
-      "helpText": "运行任意 rclone 远程控制 (rc) 调用。\n\n  core/version\n  operations/list fs=drive: remote=Photos\n  operations/list --json '{\"fs\":\"drive:\"}'\n  core/command -a ls -a drive: -o max-depth=1\n\nkey=value 参数与 \"rclone rc\" 一样以字符串形式发送。\n-o name=value 填入 \"opt\"，-a value 填入 \"arg\"，--json 接受 JSON 对象。\n添加 _async=true 将调用作为任务运行，添加 _group=name 设置统计分组。\n\nTab 补全命令，↑/↓ 浏览历史，Ctrl+L 或 \"clear\" 清空控制台。\nhelp <命令> 会打开某个调用的文档，左侧的 API 列表可浏览全部调用。",
+      "helpText": "运行任意 rclone 远程控制 (rc) 调用。\n\n  core\/version\n  operations\/list fs=drive: remote=Photos\n  operations\/list --json '{\"fs\":\"drive:\"}'\n  core\/command -a ls -a drive: -o max-depth=1\n\nkey=value 参数与 \"rclone rc\" 一样以字符串形式发送。\n-o name=value 填入 \"opt\"，-a value 填入 \"arg\"，--json 接受 JSON 对象。\n添加 _async=true 将调用作为任务运行，添加 _group=name 设置统计分组。\n\nTab 补全命令，↑\/↓ 浏览历史，Ctrl+L 或 \"clear\" 清空控制台。\nhelp <命令> 会打开某个调用的文档，左侧的 API 列表可浏览全部调用。",
       "errors": {
         "empty": "请先输入命令。",
         "unclosedQuote": "引号未闭合。引号前的反斜杠会转义该引号，因此带引号的路径应以两个反斜杠结尾 (C:\\dir\\\\)。",
@@ -2848,7 +2889,7 @@
         "lost": "找不到任务",
         "stop": "停止",
         "transfers": {
-          "other": "{{done}} / {{count}} 个传输"
+          "other": "{{done}} \/ {{count}} 个传输"
         },
         "checks": {
           "other": "{{count}} 项检查"
@@ -3288,7 +3329,7 @@
       "shortcutTooltip": "快捷方式（共享项目）",
       "sharedItemTooltip": "共享项目",
       "onedriveRemoteTooltip": "外部共享项目",
-      "linkTooltip": "链接 / 快捷方式",
+      "linkTooltip": "链接 \/ 快捷方式",
       "shortcutBadge": "快捷方式",
       "sharedBadge": "已共享"
     },
@@ -3784,7 +3825,7 @@
         "loading": "正在加载任务信息"
       },
       "progress": "进度：",
-      "of": "/",
+      "of": "\/",
       "eta": "预计剩余时间：",
       "speed": "传输速度：",
       "transfers": "传输：",
@@ -3802,7 +3843,7 @@
       "noRunning": "当前没有正在运行的活动任务。"
     },
     "automations": {
-      "activeCount": "活动 {{active}} / 总计 {{total}}",
+      "activeCount": "活动 {{active}} \/ 总计 {{total}}",
       "noScheduled": "暂无自动化",
       "noConfigured": "未配置任何自动化。可通过配置 Cron 表达式或实时文件监控来创建自动化。",
       "nextRun": "下次运行："
@@ -3879,7 +3920,7 @@
       "cleanupFailed": "在“{{fs}}”上清理失败：{{error}}",
       "systemPowerFailed": "无法执行系统电源操作“{{action}}”：{{error}}",
       "missingMountPoint": "unmount 节点配置中缺少“mountPoint”，且目标节点未提供挂载点",
-      "missingStopServeTarget": "stop_serve 节点配置中同时缺少“targetNodeId”/“serverId”和“remoteName”",
+      "missingStopServeTarget": "stop_serve 节点配置中同时缺少“targetNodeId”\/“serverId”和“remoteName”",
       "rcCommandFailed": "RC 命令“{{command}}”失败：{{error}}",
       "unsupportedNodeType": "此平台或版本不支持工作流节点类型“{{type}}”",
       "nodeCrashed": "节点“{{node}}”已崩溃：{{reason}}",
@@ -3936,7 +3977,7 @@
       "directoryNotEmpty": "所选文件夹非空。请选择空文件夹或启用 '--allow-non-empty'。",
       "winfspMissing": "未安装 WinFsp。在 Windows 上挂载虚拟驱动器需要安装 WinFsp。",
       "fuseMissing": "系统未安装 FUSE (fuse3)。请安装 fuse3 以启用挂载功能。",
-      "macfuseMissing": "系统未安装 macFUSE / FUSE-T。在 macOS 上挂载需要安装 macFUSE。",
+      "macfuseMissing": "系统未安装 macFUSE \/ FUSE-T。在 macOS 上挂载需要安装 macFUSE。",
       "noFreeDriveLetter": "没有可供自动挂载使用的空闲盘符。请释放一个盘符或选择文件夹。",
       "driveLetterInUse": "所选盘符已被系统占用。",
       "permissionDenied": "尝试挂载时权限不足。",
@@ -3948,7 +3989,7 @@
       "directoriesOnly": "{{operation}} 仅支持目录，不支持文件：{{source}}",
       "sourcePathInvalid": "无法解析源路径：{{path}}",
       "destinationPathInvalid": "无法解析目标路径：{{path}}",
-      "filePathsInvalid": "无法将源 '{{source}}' 或目标 '{{destination}}' 解析为文件路径。请使用 'remote:path/to/file' 格式或本地路径。",
+      "filePathsInvalid": "无法将源 '{{source}}' 或目标 '{{destination}}' 解析为文件路径。请使用 'remote:path\/to\/file' 格式或本地路径。",
       "unsupportedOperation": "操作 {{operation}} 无法作为传输运行",
       "destinationMissing": "未指定目标",
       "sourceOverlapsDestination": "源 {{source}} 与目标 {{destination}} 重叠：其中一个位于另一个之内。请选择不与任何源重叠的目标。",
@@ -3960,7 +4001,7 @@
       "remoteEmpty": "远程存储名称不能为空",
       "addressAlreadyInUse": "所选端口或地址已被其他程序占用。请更换端口。",
       "privilegedPort": "1024 以下的端口需要管理员权限。请选择 1024 或更高的端口。",
-      "tlsError": "加载或解析 SSL/TLS 证书失败。",
+      "tlsError": "加载或解析 SSL\/TLS 证书失败。",
       "startFailed": "启动服务失败：{{error}}",
       "stopFailed": "停止服务失败：{{error}}",
       "profileNotRunning": "在 {{remote}} 上未找到配置文件 '{{profile}}' 正在运行的服务"
@@ -3992,6 +4033,8 @@
       "filesFailed": "无法上传的文件：{{count}}"
     },
     "rclone": {
+      "downloadCancelled": "用户已取消下载",
+      "noUpdateAvailable": "没有可用的更新",
       "mountPluginInstallFailed": "安装挂载插件失败: {{error}}",
       "mountPluginVerificationFailed": "安装成功但验证失败。可能需要重新启动。",
       "configEncrypted": "配置已加密，未提供密码",
@@ -4020,9 +4063,7 @@
       "startupTimeout": "等待 rclone API 就绪超时（{{seconds}} 秒）",
       "librcloneInitFailed": "librclone 初始化失败：{{error}}",
       "encryptionCheckFailed": "无法检查配置是否已加密：{{error}}",
-      "configLoadFailed": "无法加载 rclone 配置文件：{{error}}",
-      "downloadCancelled": "用户已取消下载",
-      "noUpdateAvailable": "没有可用的更新"
+      "configLoadFailed": "无法加载 rclone 配置文件：{{error}}"
     },
     "security": {
       "passwordEmpty": "密码不能为空",
@@ -4061,7 +4102,7 @@
     },
     "backend": {
       "nameEmpty": "后端名称不能为空",
-      "invalidName": "后端名称不能以点开头，不能以点或空格结尾，不能包含 / \\ : < > \" | ? *，也不能是 CON 等保留名称",
+      "invalidName": "后端名称不能以点开头，不能以点或空格结尾，不能包含 \/ \\ : < > \" | ? *，也不能是 CON 等保留名称",
       "cannotAddLocal": "无法添加名为 'Local' 的后端",
       "cannotRemoveLocal": "无法移除本地后端",
       "cannotRemoveActive": "无法移除当前活动后端",
@@ -4281,34 +4322,34 @@
     "stop": "停止",
     "browse": "浏览",
     "browseInApp": "在应用内浏览",
-    "jobsCount": "任务 [{{active}}/{{total}}]",
+    "jobsCount": "任务 [{{active}}\/{{total}}]",
     "jobsNone": "任务 [—]",
-    "mountCount": "挂载 [{{active}}/{{total}}]",
-    "syncCount": "同步 [{{active}}/{{total}}]",
-    "copyCount": "复制 [{{active}}/{{total}}]",
-    "moveCount": "移动 [{{active}}/{{total}}]",
-    "bisyncCount": "双向同步 [{{active}}/{{total}}]",
-    "checkCount": "检查 [{{active}}/{{total}}]",
-    "cryptcheckCount": "加密检查 [{{active}}/{{total}}]",
-    "deleteCount": "删除 [{{active}}/{{total}}]",
-    "copyurlCount": "复制 URL [{{active}}/{{total}}]",
-    "archivecreateCount": "归档 [{{active}}/{{total}}]",
-    "serveCount": "服务 [{{active}}/{{total}}]",
-    "quickRunsCount": "快捷运行 [{{active}}/{{total}}]",
+    "mountCount": "挂载 [{{active}}\/{{total}}]",
+    "syncCount": "同步 [{{active}}\/{{total}}]",
+    "copyCount": "复制 [{{active}}\/{{total}}]",
+    "moveCount": "移动 [{{active}}\/{{total}}]",
+    "bisyncCount": "双向同步 [{{active}}\/{{total}}]",
+    "checkCount": "检查 [{{active}}\/{{total}}]",
+    "cryptcheckCount": "加密检查 [{{active}}\/{{total}}]",
+    "deleteCount": "删除 [{{active}}\/{{total}}]",
+    "copyurlCount": "复制 URL [{{active}}\/{{total}}]",
+    "archivecreateCount": "归档 [{{active}}\/{{total}}]",
+    "serveCount": "服务 [{{active}}\/{{total}}]",
+    "quickRunsCount": "快捷运行 [{{active}}\/{{total}}]",
+    "workflowsCount": "工作流 [{{active}}\/{{total}}]",
     "tooltipDefault": "RClone Manager",
     "tooltipTasks": "{{count}} 个作业",
     "tooltipMounts": "{{count}} 个挂载",
     "tooltipServes": "{{count}} 个服务",
-    "workflowsCount": "工作流 [{{active}}/{{total}}]",
-    "indexCount": "目录列表 [{{active}}/{{total}}]"
+    "indexCount": "目录列表 [{{active}}\/{{total}}]"
   },
   "powerInhibitor": {
     "reason": "正在运行活动操作：{{details}}",
     "mounts": "{{count}} 个挂载",
     "jobs": "{{count}} 个任务",
     "serves": "{{count}} 个服务",
-    "progress": "{{done}} / {{total}}",
-    "speed": "{{speed}}/秒",
+    "progress": "{{done}} \/ {{total}}",
+    "speed": "{{speed}}\/秒",
     "timeLeft": "剩余 {{time}}",
     "checked": "已检查 {{count}} 个"
   },
@@ -4368,6 +4409,10 @@
       "jobCompleted": "已成功完成 {{backend}} 上远程存储 {{remote}} 的 {{type}}。",
       "jobFailed": "{{backend}} 上远程存储 {{remote}} 的 {{type}} 失败：{{error}}",
       "jobStopped": "已停止 {{backend}} 上远程存储 {{remote}} 的 {{type}}。",
+      "workflowStarted": "工作流 '{{name}}' 开始执行。",
+      "workflowCompleted": "工作流 '{{name}}' 已在 {{duration}} 内顺利完成。",
+      "workflowFailed": "工作流 '{{name}}' 失败: {{error}}",
+      "workflowStopped": "工作流 '{{name}}' 已被停止。",
       "serveStarted": "已在 {{backend}} 上为远程存储 {{remote}} 启动了服务。",
       "serveFailed": "无法在 {{backend}} 上为远程存储 {{remote}} 启动服务：{{error}}",
       "serveStopped": "已停止 {{backend}} 上 {{remote}} 的服务。",
@@ -4401,10 +4446,6 @@
       "enginePasswordRequired": "访问配置文件需要密码。",
       "engineAuthFailed": "无法通过 rclone 引擎身份验证：{{error}}",
       "powerInhibited": "正在运行的操作正在阻止系统休眠。",
-      "workflowStarted": "工作流 '{{name}}' 开始执行。",
-      "workflowCompleted": "工作流 '{{name}}' 已在 {{duration}} 内顺利完成。",
-      "workflowFailed": "工作流 '{{name}}' 失败: {{error}}",
-      "workflowStopped": "工作流 '{{name}}' 已被停止。",
       "unmountFailed": "从 {{backend}} 卸载 {{remote}} 失败：{{error}}",
       "serveStopFailed": "停止 {{backend}} 上 {{remote}} 的 {{protocol}} 服务失败：{{error}}"
     },
@@ -4672,9 +4713,9 @@
       "actions": {
         "duplicate": "复制节点",
         "delete": "删除节点",
+        "inspectJob": "检查任务",
         "duplicateWorkflow": "复制工作流",
-        "deleteWorkflow": "删除工作流",
-        "inspectJob": "检查任务"
+        "deleteWorkflow": "删除工作流"
       },
       "canvas": {
         "navigation": "画布导航",
@@ -4714,7 +4755,7 @@
         "warningsCount": "警告（{{count}}）",
         "parameters": "参数与选项",
         "nodeTitle": "节点标题",
-        "nodeSubtitle": "副标题 / 描述",
+        "nodeSubtitle": "副标题 \/ 描述",
         "subtitlePlaceholder": "例如：每日文档备份",
         "cronExpression": "Cron 表达式",
         "invalidCron": "无效的 Cron 表达式",
@@ -4722,7 +4763,7 @@
         "watchFolder": "监控文件夹路径",
         "debounceSeconds": "防抖延迟 (秒)",
         "remote": "远程存储",
-        "localOrSelect": "本地 / 选择远程",
+        "localOrSelect": "本地 \/ 选择远程",
         "sourcePath": "源路径 (srcFs)",
         "destinationPath": "目标路径 (dstFs)",
         "mountPoint": "挂载点",
@@ -4741,11 +4782,11 @@
         "opEquals": "等于 (==)",
         "opNotEquals": "不等于 (!=)",
         "opContains": "包含",
-        "opTruthy": "非空 / 真值 (Truthy)",
-        "leftValue": "左侧表达式 / 值",
+        "opTruthy": "非空 \/ 真值 (Truthy)",
+        "leftValue": "左侧表达式 \/ 值",
         "rightValue": "右侧比较值",
         "conditionValuePlaceholder": "值或 {{nodes.id.field}}",
-        "conditionFilePathPlaceholder": "/文件路径或 {{nodes.id.path}}",
+        "conditionFilePathPlaceholder": "\/文件路径或 {{nodes.id.path}}",
         "targetNode": "目标节点",
         "targetNodeField": "输出字段",
         "targetNodePlaceholder": "选择目标节点",
@@ -4755,24 +4796,28 @@
         "alertMessage": "提示内容",
         "severity": "严重程度",
         "severityInfo": "信息",
-        "severityError": "错误 / 警告",
+        "severityError": "错误 \/ 警告",
+        "manualDesc": "手动触发按需启动工作流。无需额外配置。",
+        "parallelForkDesc": "将执行拆分为多个并发分支。",
+        "joinDesc": "等待所有传入的并行分支完成后再继续。",
+        "jobEventProfile": "目标配置文件 \/ 任务",
+        "jobEventPlaceholder": "选择要监控的配置文件",
+        "targetMountNode": "目标挂载节点",
+        "targetMountNodePlaceholder": "选择挂载节点",
+        "targetServeNode": "目标服务节点",
+        "targetServeNodePlaceholder": "选择服务节点",
+        "unmountPlaceholder": "\/mnt\/remote 或 C:\\Mount",
+        "delayPreset5s": "5 秒",
+        "delayPreset15s": "15 秒",
+        "delayPreset30s": "30 秒",
+        "delayPreset1m": "1 分钟",
+        "delayPreset5m": "5 分钟",
         "openDetailed": "详细设置",
         "openDetailedTooltip": "打开完整参数与标志编辑器底栏",
         "activeConfig": "当前有效配置与标志",
         "noActiveConfig": "未配置额外的标志或过滤器",
         "removeFlag": "移除参数",
         "addFlagsHint": "点击详细设置以配置高级 Rclone 标志、过滤器和 VFS 选项。",
-        "manualDesc": "手动触发按需启动工作流。无需额外配置。",
-        "parallelForkDesc": "将执行拆分为多个并发分支。",
-        "joinDesc": "等待所有传入的并行分支完成后再继续。",
-        "jobEventProfile": "目标配置文件 / 任务",
-        "jobEventPlaceholder": "选择要监控的配置文件",
-        "unmountPlaceholder": "/mnt/remote 或 C:\\Mount",
-        "delayPreset5s": "5 秒",
-        "delayPreset15s": "15 秒",
-        "delayPreset30s": "30 秒",
-        "delayPreset1m": "1 分钟",
-        "delayPreset5m": "5 分钟",
         "appStartDesc": "应用启动时自动触发，支持可选延迟。",
         "startupDelay": "启动延迟（秒）",
         "delay0s": "立即 (0秒)",
@@ -4782,7 +4827,7 @@
         "eventStateSuccess": "仅在成功时",
         "eventStateFailed": "仅在失败时",
         "optionalPath": "可选子文件夹路径",
-        "scriptCommand": "命令 / 脚本路径",
+        "scriptCommand": "命令 \/ 脚本路径",
         "scriptArguments": "参数（可选）",
         "workingDir": "工作目录（可选）",
         "failOnError": "出错时失败",
@@ -4790,21 +4835,21 @@
         "quickRunPlaceholder": "选择一个快捷运行...",
         "stopStatus": "终止状态",
         "stopStatusSuccess": "成功完成",
-        "stopStatusFailed": "以错误/失败中止",
-        "stopMessage": "停止消息 / 原因",
+        "stopStatusFailed": "以错误\/失败中止",
+        "stopMessage": "停止消息 \/ 原因",
         "stopMessagePlaceholder": "终止工作流的原因",
         "powerAction": "电源操作",
-        "powerSleep": "睡眠 / 挂起",
+        "powerSleep": "睡眠 \/ 挂起",
         "powerShutdown": "关闭计算机",
         "powerHibernate": "休眠",
-        "powerLock": "锁定屏幕 / 会话",
+        "powerLock": "锁定屏幕 \/ 会话",
         "auditMessage": "审计日志消息",
         "severityWarn": "警告",
         "opNotContains": "不包含",
         "opGreaterThan": "大于 (>)",
         "opLessThan": "小于 (<)",
         "opIsEmpty": "为空",
-        "opFileExists": "文件/路径存在",
+        "opFileExists": "文件\/路径存在",
         "executionStatus": "执行状态",
         "liveActiveService": "活动后台服务",
         "currentlyMounted": "挂载于",
@@ -4813,15 +4858,11 @@
         "stopServeNow": "停止服务器",
         "openInBrowser": "在浏览器中打开",
         "serveProtocol": "服务协议",
-        "serveAddress": "服务地址 / 端口",
-        "targetMountNode": "目标挂载节点",
-        "targetMountNodePlaceholder": "选择挂载节点",
-        "targetServeNode": "目标服务节点",
-        "targetServeNodePlaceholder": "选择服务节点",
+        "serveAddress": "服务地址 \/ 端口",
         "modeTargetNode": "目标节点",
         "serverId": "服务 ID",
         "modeCustom": "自定义",
-        "alertAction": "告警动作 / 渠道",
+        "alertAction": "告警动作 \/ 渠道",
         "selectAlertAction": "选择告警动作...",
         "noAlertActionsFound": "未找到已保存的告警动作",
         "openAlertsModal": "配置动作",
@@ -4892,6 +4933,10 @@
           "healthStatusMsg": "工作流步骤已结束，状态：{{prev.status}}。\n已传输：{{prev.bytesFormatted}}"
         }
       },
+      "liveStatus": {
+        "mounted": "已挂载",
+        "serving": "服务运行中"
+      },
       "status": {
         "running": "运行中",
         "success": "已完成",
@@ -4946,6 +4991,8 @@
         "notificationDesc": "显示系统桌面通知气泡",
         "unmount": "卸载挂载",
         "unmountDesc": "安全卸载当前活跃的本地文件系统挂载",
+        "stopServe": "停止服务",
+        "stopServeDesc": "停止远端连接的活动网络服务实例",
         "appStart": "应用启动时",
         "appStartDesc": "RClone Manager 启动时自动触发",
         "cleanup": "清理回收站",
@@ -4960,8 +5007,6 @@
         "systemPowerDesc": "使主机系统睡眠、锁定或关机",
         "logAudit": "审计日志",
         "logAuditDesc": "在工作流执行日志中写入记录",
-        "stopServe": "停止服务",
-        "stopServeDesc": "停止远端连接的活动网络服务实例",
         "sync": "同步",
         "copy": "复制",
         "check": "检查",
@@ -5030,6 +5075,7 @@
       "name": "工作流名称",
       "description": "工作流描述",
       "descriptionPlaceholder": "描述此工作流的用途...",
+      "showInTray": "在系统托盘显示",
       "deleteConfirm": "确定要删除此工作流吗？",
       "stats": {
         "title": "概览",
@@ -5037,10 +5083,6 @@
         "connections": "连接数",
         "created": "创建时间",
         "updated": "更新时间"
-      },
-      "liveStatus": {
-        "mounted": "已挂载",
-        "serving": "服务运行中"
       },
       "recipes": {
         "driftCheckSync": {
@@ -5108,7 +5150,7 @@
         },
         "watchUpload": {
           "name": "文件夹监视与自动上传",
-          "description": "监视本地文件夹的更改，并将新文件/修改后的文件复制到云端存储。",
+          "description": "监视本地文件夹的更改，并将新文件\/修改后的文件复制到云端存储。",
           "nodes": {
             "node-action-notify": {
               "title": "自动上传完成",
@@ -5140,7 +5182,7 @@
         "manualTriggerDesc": "按需手动触发",
         "vfsRefresh": {
           "name": "VFS 缓存刷新自动化",
-          "description": "发送 vfs/refresh 远程控制 (RC) 命令以重新加载已挂载驱动器上的目录缓存，并向桌面发送通知。",
+          "description": "发送 vfs\/refresh 远程控制 (RC) 命令以重新加载已挂载驱动器上的目录缓存，并向桌面发送通知。",
           "nodes": {
             "node-notify-success": {
               "title": "VFS 缓存已刷新",
@@ -5160,7 +5202,6 @@
         "title": "欢迎使用工作流构建器",
         "subtitle": "创建新的工作流或选择预设模板，以自动化您的 rclone 操作。"
       },
-      "showInTray": "在系统托盘显示",
       "copyName": "{{name}}（副本）"
     },
     "shortcuts": {
@@ -5212,11 +5253,11 @@
       "recommended": "推荐设置",
       "objectStorage": "对象存储 (S3, B2, GCS)",
       "webdav": "WebDAV",
-      "nextcloud": "Nextcloud / ownCloud"
+      "nextcloud": "Nextcloud \/ ownCloud"
     },
     "builtInDescription": {
       "recommended": "每个新远程存储默认使用的完整 VFS 缓存和均衡的传输设置。",
-      "objectStorage": "推荐设置，外加针对 S3、Backblaze B2 和 Google Cloud Storage 的优化：并行上传、更大的分块、关闭 HTTP/2。",
+      "objectStorage": "推荐设置，外加针对 S3、Backblaze B2 和 Google Cloud Storage 的优化：并行上传、更大的分块、关闭 HTTP\/2。",
       "webdav": "推荐设置，并为 WebDAV 服务器略微延长写回延迟。",
       "nextcloud": "WebDAV 设置，并为 Nextcloud 和 ownCloud 使用更大的上传分块大小。"
     }
@@ -5235,7 +5276,7 @@
   "rcloneExamples": {
     "types": {
       "duration": {
-        "0s": "关闭 / 无限 (0s)",
+        "0s": "关闭 \/ 无限 (0s)",
         "10s": "10 秒",
         "30s": "30 秒",
         "1m": "1 分钟",
@@ -5249,7 +5290,7 @@
         "off": "禁用 (off)"
       },
       "sizeSuffix": {
-        "0": "无限制 / 关闭 (0)",
+        "0": "无限制 \/ 关闭 (0)",
         "512k": "512 KiB",
         "1M": "1 MiB",
         "8M": "8 MiB",
@@ -5263,7 +5304,7 @@
         "10G": "10 GiB",
         "100G": "100 GiB",
         "1T": "1 TiB",
-        "off": "无限制 / 关闭 (off)"
+        "off": "无限制 \/ 关闭 (off)"
       },
       "countSuffix": {
         "0": "无 (0)",
@@ -5273,22 +5314,22 @@
         "100k": "100,000 (100k)",
         "1M": "100 万 (1M)",
         "10M": "1,000 万 (10M)",
-        "off": "无限制 / 禁用 (off)"
+        "off": "无限制 \/ 禁用 (off)"
       },
       "bwTimetable": {
         "off": "无限制 (off)",
-        "512k": "512 KiB/s",
-        "1M": "1 MiB/s",
-        "5M": "5 MiB/s",
-        "10M": "10 MiB/s",
-        "50M": "50 MiB/s",
+        "512k": "512 KiB\/s",
+        "1M": "1 MiB\/s",
+        "5M": "5 MiB\/s",
+        "10M": "10 MiB\/s",
+        "50M": "50 MiB\/s",
         "split": "10M 上传, 50M 下载",
         "schedule": "时间表计划"
       },
       "fileMode": {
-        "0644": "用户 读/写，其他人 只读 (0644)",
-        "0666": "所有人 读/写 (0666)",
-        "0755": "用户 读/写/执行，其他人 读/执行 (0755)",
+        "0644": "用户 读\/写，其他人 只读 (0644)",
+        "0666": "所有人 读\/写 (0666)",
+        "0755": "用户 读\/写\/执行，其他人 读\/执行 (0755)",
         "0777": "所有人 完全访问 (0777)"
       },
       "tristate": {
@@ -5296,47 +5337,6 @@
         "false": "已禁用 (false)",
         "unset": "未设置"
       }
-    }
-  },
-  "powerMenu": {
-    "title": "电源选项",
-    "executing": "正在执行操作...",
-    "activeOpsTitle": "进行中的活动任务",
-    "activeOpsCount": "{{jobs}} 个传输作业、{{mounts}} 个挂载、{{serves}} 个服务运行中",
-    "actions": {
-      "shutdownApp": {
-        "title": "关闭应用",
-        "desc": "安全停止 RClone Manager 与后台任务"
-      },
-      "restartApp": {
-        "title": "重启应用",
-        "desc": "重启应用程序与 Web 服务器"
-      },
-      "emergencyStop": {
-        "title": "紧急停止",
-        "desc": "立即停止所有活动传输并卸载"
-      },
-      "systemShutdown": {
-        "title": "关闭主机系统",
-        "desc": "完全关闭主机电脑 / 服务器"
-      },
-      "systemSleep": {
-        "title": "待机 / 睡眠",
-        "desc": "让主机进入睡眠状态"
-      },
-      "systemLock": {
-        "title": "锁定会话",
-        "desc": "锁定当前用户会话"
-      }
-    },
-    "status": {
-      "shuttingDown": "应用程序正在关闭...",
-      "restarting": "应用程序正在重启...",
-      "stoppingOperations": "正在停止所有操作...",
-      "emergencyStopSuccess": "已停止所有进行中的操作与挂载",
-      "hostShuttingDown": "操作系统正在关机...",
-      "hostSleeping": "正在让系统进入睡眠...",
-      "hostLocking": "正在锁定系统会话..."
     }
   },
   "vault": {

@@ -66,10 +66,10 @@
     "duration": "Geçersiz süre formatı. Kullanım: 1h30m45s, 5m, 1h",
     "sizeSuffix": "Geçersiz boyut formatı. Kullanım: 100Ki, 16Mi, 1Gi veya \"off\"",
     "tristate": "Değer true, false veya boş olmalıdır",
-    "time": "Geçersiz tarih/saat formatı. ISO 8601 kullanın: YYYY-MM-DDTHH:mm:ssZ",
+    "time": "Geçersiz tarih\/saat formatı. ISO 8601 kullanın: YYYY-MM-DDTHH:mm:ssZ",
     "bwTimetable": "Geçersiz bant genişliği formatı",
     "fileMode": "Sekizli formatta olmalıdır (3-4 rakam, her biri 0-7). Örnek: 755",
-    "urlArray": "Tüm URL'ler geçerli olmalı ve http:// veya https:// ile başlamalıdır",
+    "urlArray": "Tüm URL'ler geçerli olmalı ve http:\/\/ veya https:\/\/ ile başlamalıdır",
     "bandwidth": "Geçersiz bant genişliği formatı. Kullanım: 10M, 1G, 100K veya kombinasyonlar",
     "passwordMismatch": "Şifreler eşleşmiyor",
     "remoteName": {
@@ -221,8 +221,8 @@
     "index": "Dizin Listeleri"
   },
   "sidebar": {
-    "toggleSidebar": "Kenar Çubuğunu Aç/Kapat",
-    "toggleSearch": "Arama çubuğunu aç/kapat",
+    "toggleSidebar": "Kenar Çubuğunu Aç\/Kapat",
+    "toggleSearch": "Arama çubuğunu aç\/kapat",
     "remotes": "Uzak Bağlantılar",
     "searchPlaceholder": "Uzak bağlantıları ara...",
     "hiddenOnDashboard": "Kontrol Panelinde Gizli",
@@ -393,7 +393,7 @@
       "noActionsCreated": "Henüz hiçbir uyarı eylemi oluşturulmadı.",
       "kind": "Eylem Tipi",
       "os_toast": "Sistem Bildirimi",
-      "webhook": "Webhook (HTTP/S)",
+      "webhook": "Webhook (HTTP\/S)",
       "script": "Özel Betik",
       "telegram": "Telegram",
       "whatsapp": "WhatsApp",
@@ -401,13 +401,13 @@
       "email": "E-posta",
       "placeholderName": "Eylem adını girin",
       "url": "Webhook Adresi",
-      "method": "HTTP/S Metodu",
+      "method": "HTTP\/S Metodu",
       "timeout": "Zaman Aşımı (Saniye)",
       "bodyTemplate": "Gövde Şablonu (JSON)",
       "bodyTemplateHint": "Handlebars değişkenlerini destekler",
       "tlsVerify": "TLS Doğrulaması",
       "retryCount": "Yeniden Deneme Sayısı",
-      "command": "Betik Komutu / Yolu",
+      "command": "Betik Komutu \/ Yolu",
       "args": "Betik Argümanları",
       "argsHint": "(Boşlukla ayrılmış)",
       "scriptContextHint": "Ortam değişkenleri olarak enjekte edilir",
@@ -419,7 +419,7 @@
       "botToken": "Bot Erişim Belirteci",
       "chatId": "Sohbet Kimliği (Chat ID)",
       "telegramTopicId": "Konu kimliği (isteğe bağlı)",
-      "usernameOrChatId": "Kullanıcı Adı / Sohbet Kimliği",
+      "usernameOrChatId": "Kullanıcı Adı \/ Sohbet Kimliği",
       "phone": "Telefon Numarası",
       "apiKey": "API Anahtarı",
       "gatewayUrl": "Ağ Geçidi Adresi",
@@ -427,8 +427,8 @@
       "messageTemplate": "Mesaj Şablonu",
       "messageTemplateHint": "Handlebars değişkenlerini destekler",
       "telegram_info": "Bot Token'ınızı @BotFather'dan, Sohbet Kimliğinizi (Chat ID) @userinfobot'tan bulabilirsiniz.",
-      "telegram_botless_info": "Botsuz mod, bot token oluşturmadan doğrudan Telegram kullanıcı adınıza bildirim göndermek için CallMeBot (https://api.callmebot.com) servisini kullanır.",
-      "whatsapp_callmebot_info": "CallMeBot (https://api.callmebot.com) üzerinden WhatsApp bildirimleri gönderir. Telefon numaranızı (ülke koduyla) ve CallMeBot API Anahtarınızı girin.",
+      "telegram_botless_info": "Botsuz mod, bot token oluşturmadan doğrudan Telegram kullanıcı adınıza bildirim göndermek için CallMeBot (https:\/\/api.callmebot.com) servisini kullanır.",
+      "whatsapp_callmebot_info": "CallMeBot (https:\/\/api.callmebot.com) üzerinden WhatsApp bildirimleri gönderir. Telefon numaranızı (ülke koduyla) ve CallMeBot API Anahtarınızı girin.",
       "whatsapp_gateway_info": "Özel HTTP gateway uç noktanız üzerinden WhatsApp bildirimleri gönderir.",
       "host": "Sunucu (Host)",
       "port": "Bağlantı Noktası (Port)",
@@ -442,7 +442,7 @@
       "to": "Alıcı Adresi",
       "encryption": "Şifreleme",
       "subjectTemplate": "Konu Şablonu",
-      "headers": "HTTP/S Üstbilgileri (Headers)",
+      "headers": "HTTP\/S Üstbilgileri (Headers)",
       "presets": "Hazır Ayarlar (Presets)",
       "discord": "Discord",
       "slack": "Slack",
@@ -460,6 +460,7 @@
     "resetFailed": "{{key}} varsayılana sıfırlanamadı.",
     "loadFailed": "Uygulama ayarları yüklenemedi.",
     "remoteResetSuccess": "{{remote}} ayarları başarıyla sıfırlandı",
+    "remoteSaveFailed": "Uzak bağlantı kaydedilemedi: {{error}}",
     "general": {
       "tray_enabled": {
         "label": "Tepsi Simgesini Etkinleştir",
@@ -544,7 +545,7 @@
       },
       "rclone_flags": {
         "label": "Ek Rclone Bayrakları",
-        "description": "Rclone işlemine ek bayraklar ekleyin (örn. --cache-dir=/path/to/cache). Bazı bayraklar ayrılmıştır."
+        "description": "Rclone işlemine ek bayraklar ekleyin (örn. --cache-dir=\/path\/to\/cache). Bazı bayraklar ayrılmıştır."
       },
       "rclone_env_vars": {
         "label": "Rclone Ortam Değişkenleri",
@@ -675,7 +676,6 @@
         "description": "Bir yüklemeden ya da başka bir uzak bağlantıya kopyalama veya taşımadan önce aktarım seçeneklerini gösterir. Varsayılan aktarım seçenekleri doldurulmuş gelir; bir şablon da içe aktarılabilir."
       }
     },
-    "remoteSaveFailed": "Uzak bağlantı kaydedilemedi: {{error}}",
     "wizard": {
       "show_mascot": {
         "label": "Maskotu göster",
@@ -891,7 +891,7 @@
   },
   "shared": {
     "search": {
-      "toggle": "Aramayı aç/kapat",
+      "toggle": "Aramayı aç\/kapat",
       "placeholder": "Ara...",
       "ariaLabel": "Ara",
       "title": "Aramanızla eşleşen seçenek yok",
@@ -918,7 +918,7 @@
       "browse": "Gözat",
       "testingAction": "Test ediliyor...",
       "test": "Test Et",
-      "existingBinaryPlaceholder": "/yol/to/rclone",
+      "existingBinaryPlaceholder": "\/yol\/to\/rclone",
       "status": {
         "untested": "Test edilmedi",
         "testing": "Test ediliyor...",
@@ -937,7 +937,7 @@
           "custom": {
             "description": "Özel bir kurulum yolu seçin.",
             "label": "Kurulum Yolu",
-            "placeholder": "/yol/kurulum"
+            "placeholder": "\/yol\/kurulum"
           },
           "existing": {
             "description": "Mevcut bir rclone ikili dosyasını kullanın.",
@@ -952,7 +952,7 @@
           "custom": {
             "description": "Özel bir rclone yapılandırma dosyası seçin.",
             "label": "Yapılandırma Dosyası",
-            "placeholder": "/yol/rclone.conf"
+            "placeholder": "\/yol\/rclone.conf"
           },
           "existing": {
             "description": "Mevcut bir rclone ikili dosyasını seçin (isteğe bağlı).",
@@ -1001,6 +1001,9 @@
         "failDownload": "Dosya indirilemedi",
         "resolveChoose": "Hangi sürümün korunacağını seç"
       },
+      "messages": {
+        "resolveFailed": "Dosya uyuşmazlığı çözülemedi: {{error}}"
+      },
       "empty": {
         "noRecent": "Yakın zamanda dosya etkinliği yok",
         "recentHint": "Tamamlanan dosya etkinlikleri işlemler yürütülürken burada görünür.",
@@ -1023,9 +1026,6 @@
           "seconds": "{{seconds}}sn",
           "lessThanSecond": "<1sn"
         }
-      },
-      "messages": {
-        "resolveFailed": "Dosya uyuşmazlığı çözülemedi: {{error}}"
       },
       "titleDelete": "Silme Etkinliği",
       "titleActivity": "Etkinlik",
@@ -1085,7 +1085,7 @@
       },
       "compare": {
         "title": "Dosya iki tarafta da değişti",
-        "position": "{{index}} / {{total}}",
+        "position": "{{index}} \/ {{total}}",
         "source": "Kaynak",
         "destination": "Hedef",
         "modified": "Değiştirilme",
@@ -1135,7 +1135,7 @@
       "name": "Ad",
       "required": "{{field}} gereklidir",
       "alreadyExists": "{{name}} zaten mevcut",
-      "forbiddenChars": "{{name}} yasak karakterler içeriyor ('/' veya ':' )",
+      "forbiddenChars": "{{name}} yasak karakterler içeriyor ('\/' veya ':' )",
       "create": "Oluştur"
     },
     "actions": {
@@ -1310,7 +1310,7 @@
       "position": "Satır {{line}}, sütun {{column}}",
       "previous": "Önceki eşleşme",
       "next": "Sonraki eşleşme",
-      "caseSensitive": "Büyük/küçük harf duyarlı",
+      "caseSensitive": "Büyük\/küçük harf duyarlı",
       "wholeWord": "Tam sözcük",
       "regexp": "Düzenli ifade",
       "replace": "Değiştir",
@@ -1318,7 +1318,7 @@
       "invalidRegexp": "Geçersiz düzenli ifade",
       "noResults": "Sonuç bulunamadı",
       "matches": "{{total}} eşleşme",
-      "matchPosition": "{{current}} / {{total}}"
+      "matchPosition": "{{current}} \/ {{total}}"
     },
     "jsonEditor": {
       "noFields": "JSON modunda gösterilecek alan yok",
@@ -1403,8 +1403,8 @@
       "mountPoint": "Bağlama Noktası",
       "remote": "Uzak Bağlantı",
       "invalidCommand": "Geçersiz rclone komutu. Lütfen desteklenen bir işlem (örneğin sync, copy, mount) or bayraklar içeren bir komut girin.",
-      "patch": "Aktif Olana Yama Yap / Uygula",
-      "patchProfile": "Aktif Profili/Profilleri Yamala",
+      "patch": "Aktif Olana Yama Yap \/ Uygula",
+      "patchProfile": "Aktif Profili\/Profilleri Yamala",
       "patchInfo": "Herhangi bir işlem (sync, serve veya mount) belirtilmedi. İçe aktarılan bayraklar doğrudan aktif yapılandırma profilinize yama olarak uygulanacaktır.",
       "patchInfoRemoteStep": "Herhangi bir işlem (sync, serve veya mount) belirtilmedi. Bu bayrakları yama olarak uygulamak için lütfen Uzak Bağlantı (Remote) adımı yerine değiştirmek istediğiniz özel bir yapılandırma adımına (ör. Sync, Mount veya Serve) gidin.",
       "applyPatch": "Yamayı Uygula",
@@ -1421,7 +1421,7 @@
     "obscure": {
       "title": "Şifreyi Gizle (Obscure)",
       "description": "Düz metin şifreyi rclone'un standart karartma algoritmasını kullanarak gizler. Bu değeri yapılandırma dosyalarında veya parametrelerinde güvenle kullanabilirsiniz.",
-      "clearPlaceholder": "Düz Metin Şifre / Dizi",
+      "clearPlaceholder": "Düz Metin Şifre \/ Dizi",
       "clearPlaceholderText": "Düz metin şifreyi girin",
       "action": "Gizle",
       "resultTitle": "Gizlenmiş Değer",
@@ -1448,13 +1448,13 @@
       "switchToJson": "JSON Moduna Geç",
       "unknownTopLevelProperty": "Uyarı: '{{key}}' bu profil için standart bir üst düzey özellik değildir ve yoksayılabilir.",
       "jsonEditorInfo": {
-        "sync": "Senkronizasyon/Kopyalama/Taşıma Profili: 'srcFs' ve 'dstFs' yollarını, profil düzeyindeki alanları ve rclone bayraklarını ayarlayın (baştaki '--' işaretini kaldırın ve '-' yerine '_' kullanın).",
+        "sync": "Senkronizasyon\/Kopyalama\/Taşıma Profili: 'srcFs' ve 'dstFs' yollarını, profil düzeyindeki alanları ve rclone bayraklarını ayarlayın (baştaki '--' işaretini kaldırın ve '-' yerine '_' kullanın).",
         "bisync": "Çift Yönlü Senkronizasyon (Bisync) Profili: 'path1' ve 'path2' yollarını, profil düzeyindeki alanları ve rclone bayraklarını ayarlayın (baştaki '--' işaretini kaldırın ve '-' yerine '_' kullanın).",
         "check": "Denetleme Profili: 'srcFs' ve 'dstFs' yollarını, profil düzeyindeki alanları ve denetleme bayraklarını ayarlayın (baştaki '--' işaretini kaldırın ve '-' yerine '_' kullanın).",
         "mount": "Bağlama (Mount) Profili: 'fs' ve 'mountPoint' yollarını, 'mountType' değerini, profil düzeyindeki alanları ve bağlama seçeneklerini ayarlayın (baştaki '--' işaretini kaldırın ve '-' yerine '_' kullanın).",
         "serve": "Sunma (Serve) Profili: 'fs' yolunu, 'serveType' değerini, profil düzeyindeki alanları ve sunma seçeneklerini ayarlayın (baştaki '--' işaretini kaldırın ve '-' yerine '_' kullanın).",
         "vfs": "VFS Profili: Özel Sanal Dosya Sistemi önbellekleme, arabelleğe alma ve uyumluluk seçeneklerini anahtar-değer çiftleri olarak ayarlayın (baştaki '--' işaretini kaldırın ve '-' yerine '_' kullanın).",
-        "filter": "Filtre Profili: Dosya filtreleme seçeneklerini, dahil etme/hariç tutma kurallarını anahtar-değer çiftleri olarak ayarlayın (baştaki '--' işaretini kaldırın ve '-' yerine '_' kullanın).",
+        "filter": "Filtre Profili: Dosya filtreleme seçeneklerini, dahil etme\/hariç tutma kurallarını anahtar-değer çiftleri olarak ayarlayın (baştaki '--' işaretini kaldırın ve '-' yerine '_' kullanın).",
         "backend": "Arka Uç Profili: Gelişmiş protokol seçeneklerini ve uzak bağlantıya özel bağlantı ayarlarını anahtar-değer çiftleri olarak yapılandırın (baştaki '--' işaretini kaldırın ve '-' yerine '_' kullanın).",
         "runtimeRemote": "Çalışma Zamanı Uzak Bağlantısı: Dinamik bağlantı geçersiz kılmalarını ve performans ayarlarını anahtar-değer çiftleri olarak ayarlayın (baştaki '--' işaretini kaldırın ve '-' yerine '_' kullanın)."
       },
@@ -1495,7 +1495,7 @@
       "operationDescription": "Bu işlem için kaynak, hedef ve otomatik başlatma seçeneklerini yapılandırın.",
       "allowOtherWarning": {
         "title": "FUSE Yapılandırması Gerekli",
-        "description": "'--allow-other' seçeneğini etkinleştirmek, bağlama hatalarını önlemek için ana sistemde /etc/fuse.conf dosyasının yapılandırılmasını gerektirir. Lütfen /etc/fuse.conf dosyasında 'user_allow_other' seçeneğinin etkinleştirildiğinden (yorum işaretinin kaldırıldığından) emin olun.",
+        "description": "'--allow-other' seçeneğini etkinleştirmek, bağlama hatalarını önlemek için ana sistemde \/etc\/fuse.conf dosyasının yapılandırılmasını gerektirir. Lütfen \/etc\/fuse.conf dosyasında 'user_allow_other' seçeneğinin etkinleştirildiğinden (yorum işaretinin kaldırıldığından) emin olun.",
         "learnMore": "Rclone Forum Desteğinde Ara"
       },
       "hideCommandOptions": "Komut Seçeneklerini Gizle",
@@ -1543,7 +1543,7 @@
         "move": "Sunucu tarafında taşıma",
         "publicLink": "Bağlantı paylaşımı",
         "emptyDirectories": "Boş klasörler",
-        "caseInsensitive": "Büyük/küçük harfe duyarsız adlar",
+        "caseInsensitive": "Büyük\/küçük harfe duyarsız adlar",
         "duplicateFiles": "Aynı adlı dosyalar",
         "readMetadata": "Metadata okuma",
         "writeMetadata": "Metadata yazma"
@@ -1603,7 +1603,7 @@
       "watchMixedSourcesNote": "Sadece yerel kaynak dizinleri gerçek zamanlı olarak izlenecektir. Uzak kaynaklardaki değişiklikler senkronizasyonu otomatik olarak tetiklemez.",
       "watchFilterNote": "Dosya izleyici Filtre Profilinize uyar. Hariç tutulan dosyalar veya dizinlerdeki (örneğin örüntü, boyut veya yaşa göre) değişiklikler senkronizasyonu tetiklemez.",
       "mobileSafMountNote": "Android'de bağlama (mount) yapıldığında, bu uzaktan sunucu SAF (Depolama Erişim Çerçevesi) aracılığıyla sistem dosya seçicisinde ve diğer uygulamalarda kullanılabilir hale gelir.",
-      "scheduleDescription": "Etkinleştirildiğinde, bu işlem aşağıdaki cron zamanlamasına göre <strong>tekrarlı</strong> olarak çalışır.",
+      "scheduleDescription": "Etkinleştirildiğinde, bu işlem aşağıdaki cron zamanlamasına göre <strong>tekrarlı<\/strong> olarak çalışır.",
       "scheduleSubtitle": "Bu işlemi belirli aralıklarla otomatik olarak çalışacak şekilde zamanlayın.",
       "sourcePaths": "Kaynak Yolları",
       "destinationPath": "Hedef Yolu",
@@ -1614,7 +1614,7 @@
       "enterSourcePath": "Kaynak yolunu girin...",
       "otherRemotes": "Diğer Uzak Bağlantılar",
       "enterDestPath": "Hedef yolunu girin...",
-      "enterDownloadUrl": "İndirme URL'sini girin (örneğin, https://example.com/file.zip)",
+      "enterDownloadUrl": "İndirme URL'sini girin (örneğin, https:\/\/example.com\/file.zip)",
       "copyUrlCustomFilenamePlaceholder": "Otomatik dosya adı (isteğe bağlı)",
       "copyUrlFileSettingsWarning": "Özel dosya adları yukarıdaki her URL satırı için ayrı ayrı ayarlanır. Boş bırakılan satırlarda otomatik belirlenen dosya adları kullanılacaktır.",
       "urlLabel": "URL",
@@ -1683,19 +1683,19 @@
       "cronOptions": {
         "everyMinute": "* (Her dakika)",
         "onTheHour": "0 (Saat başında)",
-        "every5Minutes": "*/5 (Her 5 dakikada bir)",
-        "every10Minutes": "*/10 (Her 10 dakikada bir)",
-        "every15Minutes": "*/15 (Her 15 dakikada bir)",
-        "every30Minutes": "*/30 (Her 30 dakikada bir)",
+        "every5Minutes": "*\/5 (Her 5 dakikada bir)",
+        "every10Minutes": "*\/10 (Her 10 dakikada bir)",
+        "every15Minutes": "*\/15 (Her 15 dakikada bir)",
+        "every30Minutes": "*\/30 (Her 30 dakikada bir)",
         "everyHour": "* (Her saat)",
         "midnight": "0 (Gece yarısı)",
-        "every2Hours": "*/2 (Her 2 saatte bir)",
-        "every4Hours": "*/4 (Her 4 saatte bir)",
-        "every6Hours": "*/6 (Her 6 saatte bir)",
+        "every2Hours": "*\/2 (Her 2 saatte bir)",
+        "every4Hours": "*\/4 (Her 4 saatte bir)",
+        "every6Hours": "*\/6 (Her 6 saatte bir)",
         "everyDay": "* (Her gün)",
         "firstDay": "1 (İlk gün)",
         "middle": "15 (Ortası)",
-        "every2Days": "*/2 (Her 2 günde bir)",
+        "every2Days": "*\/2 (Her 2 günde bir)",
         "everyMonth": "* (Her ay)",
         "intervalN": {
           "one": "{{count}} saatte bir",
@@ -1933,8 +1933,8 @@
       "undo": "Geri Al",
       "timeLeft": "{{time}} kaldı",
       "failedOf": {
-        "one": "{{count}}/{{total}} başarısız",
-        "other": "{{count}}/{{total}} başarısız"
+        "one": "{{count}}\/{{total}} başarısız",
+        "other": "{{count}}\/{{total}} başarısız"
       },
       "itemsCount": {
         "one": "{{count}} öğe",
@@ -1972,7 +1972,7 @@
       }
     },
     "fileViewer": {
-      "position": "{{index}} / {{total}}",
+      "position": "{{index}} \/ {{total}}",
       "closeViewer": "Görüntüleyiciyi kapat",
       "download": "{{name}} İndir",
       "previousFile": "Önceki dosya",
@@ -2074,7 +2074,7 @@
       "archiveextract": "Arşivi Çıkartma",
       "copyUrlDesc": "Dosyalar için genel indirme bağlantıları (URL) oluşturun",
       "archivecreate": "Arşivle",
-      "archivecreateDesc": "Klasörleri/dosyaları bir arşive (Zip, Tar vb.) sıkıştırın",
+      "archivecreateDesc": "Klasörleri\/dosyaları bir arşive (Zip, Tar vb.) sıkıştırın",
       "default": "Varsayılan",
       "serveBehave": "Sunucu protokollerini yapılandırın (HTTP, FTP, vb.). Çoklu profil desteklenir.",
       "mountBehave": "Bağlama davranışını ve sanal dosya sistemi ayarlarını yapılandırın.",
@@ -2145,11 +2145,11 @@
       "newRemoteQuick": "Yeni Uzak Sunucu Oluştur (Hızlı)",
       "loadConfig": "Yapılandırmayı Yükle",
       "exportConfig": "Yapılandırmayı Dışa Aktar",
-      "toggleBrowser": "Dosya Tarayıcısını Aç/Kapat",
-      "openFlowOverlay": "Akış Çalışma Alanını Aç/Kapat",
-      "closeDialog": "İletişim Kutusunu Kapat/İptal Et",
+      "toggleBrowser": "Dosya Tarayıcısını Aç\/Kapat",
+      "openFlowOverlay": "Akış Çalışma Alanını Aç\/Kapat",
+      "closeDialog": "İletişim Kutusunu Kapat\/İptal Et",
       "saveWorkflow": "İş Akışını Kaydet",
-      "deleteSelected": "Seçili Düğümleri/Kenarları Sil"
+      "deleteSelected": "Seçili Düğümleri\/Kenarları Sil"
     },
     "categories": {
       "global": "Genel",
@@ -2196,7 +2196,7 @@
       },
       "systemShutdown": {
         "title": "Cihazı Kapat",
-        "desc": "İşletim sistemini (PC / Sunucu) tamamen kapatır"
+        "desc": "İşletim sistemini (PC \/ Sunucu) tamamen kapatır"
       },
       "systemSleep": {
         "title": "Askıya Al",
@@ -2417,7 +2417,7 @@
         "max": "Değer en fazla {{val}} olmalıdır.",
         "invalidPath": "Lütfen geçerli bir mutlak dosya yolu girin.",
         "bandwidth": "Geçersiz biçim (örn., 10M veya 5M:2M).",
-        "urlArray": "Tüm ögeler geçerli URL ler olmalıdır (örn., https://...).",
+        "urlArray": "Tüm ögeler geçerli URL ler olmalıdır (örn., https:\/\/...).",
         "reserved": "Ayrılmış değer: {{value}}",
         "invalid": "Geçersiz değer."
       },
@@ -2749,7 +2749,7 @@
     },
     "rcloneFlags": {
       "search": {
-        "toggle": "Aramayı Aç/Kapat",
+        "toggle": "Aramayı Aç\/Kapat",
         "label": "Rclone bayraklarını ara",
         "placeholderHome": "Tüm servis ve bayraklarda ara...",
         "placeholderPage": "{{page}} içinde ara...",
@@ -2828,7 +2828,7 @@
       "clear": "Konsolu temizle",
       "emptyTitle": "rclone RC Konsolu",
       "emptyHint": "Herhangi bir rclone uzaktan kontrol çağrısını çalıştırın. Öneriler için yazmaya başlayın ya da söz dizimi için help yazın.",
-      "placeholder": "rc komutu, örn. core/version",
+      "placeholder": "rc komutu, örn. core\/version",
       "run": "Çalıştır",
       "statusOk": "Tamam",
       "statusError": "Hata",
@@ -2837,7 +2837,7 @@
       "dangerous": "Tehlikeli",
       "confirmDanger": "{{command}} verileri silebilir veya rclone'un durumunu değiştirebilir. Çalıştırmak için tekrar Enter'a, iptal etmek için Esc'ye basın.",
       "suggestionsUnavailable": "Öneriler kullanılamıyor: komut listesi rclone'dan okunamadı.",
-      "helpText": "Herhangi bir rclone uzaktan kontrol (rc) çağrısını çalıştırın.\n\n  core/version\n  operations/list fs=drive: remote=Photos\n  operations/list --json '{\"fs\":\"drive:\"}'\n  core/command -a ls -a drive: -o max-depth=1\n\nanahtar=değer çiftleri \"rclone rc\" gibi metin olarak gönderilir.\n-o ad=değer \"opt\" alanını, -a değer \"arg\" alanını doldurur, --json bir JSON nesnesi alır.\nÇağrıyı iş olarak çalıştırmak için _async=true, istatistik grubu belirlemek için _group=ad ekleyin.\n\nTab komutu tamamlar, ↑/↓ geçmişte gezinir, Ctrl+L veya \"clear\" konsolu boşaltır.\nhelp <komut> bir çağrının belgelerini açar, soldaki API listesi ise hepsine göz atmanızı sağlar.",
+      "helpText": "Herhangi bir rclone uzaktan kontrol (rc) çağrısını çalıştırın.\n\n  core\/version\n  operations\/list fs=drive: remote=Photos\n  operations\/list --json '{\"fs\":\"drive:\"}'\n  core\/command -a ls -a drive: -o max-depth=1\n\nanahtar=değer çiftleri \"rclone rc\" gibi metin olarak gönderilir.\n-o ad=değer \"opt\" alanını, -a değer \"arg\" alanını doldurur, --json bir JSON nesnesi alır.\nÇağrıyı iş olarak çalıştırmak için _async=true, istatistik grubu belirlemek için _group=ad ekleyin.\n\nTab komutu tamamlar, ↑\/↓ geçmişte gezinir, Ctrl+L veya \"clear\" konsolu boşaltır.\nhelp <komut> bir çağrının belgelerini açar, soldaki API listesi ise hepsine göz atmanızı sağlar.",
       "errors": {
         "empty": "Önce bir komut yazın.",
         "unclosedQuote": "Kapatılmamış bir tırnak var. Tırnaktan önceki ters eğik çizgi tırnağı kaçırır, bu yüzden tırnak içindeki bir yolu iki ters eğik çizgiyle bitirin (C:\\dir\\\\).",
@@ -2848,7 +2848,7 @@
       },
       "backendHint": "Bu çağrıları alan arka uç",
       "readOnly": "Salt okunur",
-      "readWrite": "Okuma/yazma",
+      "readWrite": "Okuma\/yazma",
       "readOnlyHint": "Salt okunur mod yalnızca okuyan çağrılara izin verir. Değiştirmek için tıklayın.",
       "masked": "Gizliler maskeli",
       "unmasked": "Gizliler görünür",
@@ -2919,8 +2919,8 @@
         "lost": "İş bulunamadı",
         "stop": "Durdur",
         "transfers": {
-          "one": "{{done}} / {{count}} aktarım",
-          "other": "{{done}} / {{count}} aktarım"
+          "one": "{{done}} \/ {{count}} aktarım",
+          "other": "{{done}} \/ {{count}} aktarım"
         },
         "checks": {
           "one": "{{count}} denetim",
@@ -2941,7 +2941,7 @@
     },
     "wizard": {
       "title": "Ne yapmak istiyorsun?",
-      "stepOf": "Adım {{current}} / {{total}}",
+      "stepOf": "Adım {{current}} \/ {{total}}",
       "loadFailed": "Bulut depolamaların yüklenemedi.",
       "noRemotes": "Önce bir bulut depolama ekle, sonra buraya dön.",
       "remoteLabel": "Hangi bulut?",
@@ -3368,14 +3368,14 @@
       "shortcutTooltip": "Kısayol (Paylaşılan Öğe)",
       "sharedItemTooltip": "Paylaşılan Öğe",
       "onedriveRemoteTooltip": "Harici Paylaşılan Öğe",
-      "linkTooltip": "Bağlantı / Kısayol",
+      "linkTooltip": "Bağlantı \/ Kısayol",
       "shortcutBadge": "Kısayol",
       "sharedBadge": "Paylaşılan"
     },
     "sidebar": {
       "configureTitle": "Kenar Çubuğu Öğelerini Yapılandır",
-      "configureDescription": "Sıralarını değiştirmek için öğeleri sürükleyin veya kenar çubuğunda diskleri ve bulut sunucularını gizlemek/göstermek için göz simgesini kullanın.",
-      "toggleSearch": "Aramayı aç/kapat"
+      "configureDescription": "Sıralarını değiştirmek için öğeleri sürükleyin veya kenar çubuğunda diskleri ve bulut sunucularını gizlemek\/göstermek için göz simgesini kullanın.",
+      "toggleSearch": "Aramayı aç\/kapat"
     },
     "shortcuts": {
       "title": "Nautilus Klavye Kısayolları"
@@ -3481,7 +3481,7 @@
         "addPlaceholder": "Ekle",
         "findLabel": "Aranan metin",
         "replaceLabel": "Yeni değer",
-        "caseSensitive": "Büyük/küçük harf duyarlı",
+        "caseSensitive": "Büyük\/küçük harf duyarlı",
         "counterStart": "Sayacı başlat",
         "counterStep": "Artış",
         "counterPadding": "Basamaklar (dolgu)",
@@ -3893,7 +3893,7 @@
         "loading": "İş bilgisi yükleniyor"
       },
       "progress": "İlerleme:",
-      "of": "/",
+      "of": "\/",
       "eta": "Tahmini Süre:",
       "speed": "Transfer Hızı:",
       "transfers": "Transferler:",
@@ -3911,7 +3911,7 @@
       "noRunning": "Şu anda çalışan aktif iş yok."
     },
     "automations": {
-      "activeCount": "{{active}} aktif / {{total}} toplam",
+      "activeCount": "{{active}} aktif \/ {{total}} toplam",
       "noScheduled": "Otomasyon yok",
       "noConfigured": "Otomasyon yapılandırılmamış. Otomasyon oluşturmak için cron zamanlamaları veya gerçek zamanlı dosya izlemeyi yapılandırın.",
       "nextRun": "Sonraki Çalışma:"
@@ -3991,7 +3991,7 @@
       "cleanupFailed": "'{{fs}}' üzerinde temizleme başarısız: {{error}}",
       "systemPowerFailed": "'{{action}}' sistem güç eylemi yürütülemedi: {{error}}",
       "missingMountPoint": "unmount düğüm yapılandırmasında 'mountPoint' eksik ve hedef düğüm bir bağlama noktası üretmedi",
-      "missingStopServeTarget": "stop_serve düğüm yapılandırmasında hem 'targetNodeId'/'serverId' hem de 'remoteName' eksik",
+      "missingStopServeTarget": "stop_serve düğüm yapılandırmasında hem 'targetNodeId'\/'serverId' hem de 'remoteName' eksik",
       "rcCommandFailed": "RC komutu '{{command}}' başarısız oldu: {{error}}",
       "unsupportedNodeType": "'{{type}}' iş akışı düğüm türü bu platformda veya sürümde desteklenmiyor",
       "nodeCrashed": "'{{node}}' düğümü çöktü: {{reason}}",
@@ -4048,10 +4048,10 @@
       "directoryNotEmpty": "Seçilen klasör boş değil. Lütfen boş bir klasör seçin veya '--allow-non-empty' seçeneğini açın.",
       "winfspMissing": "WinFsp kurulu değil. Windows üzerinde sanal sürücü bağlamak için lütfen WinFsp kurun.",
       "fuseMissing": "Sisteminizde FUSE (fuse3) kurulu değil. Bağlama yapabilmek için lütfen fuse3 paketini kurun.",
-      "macfuseMissing": "Sisteminizde macFUSE / FUSE-T kurulu değil. macOS üzerinde bağlama yapabilmek için lütfen macFUSE kurun.",
+      "macfuseMissing": "Sisteminizde macFUSE \/ FUSE-T kurulu değil. macOS üzerinde bağlama yapabilmek için lütfen macFUSE kurun.",
       "noFreeDriveLetter": "Otomatik bağlama için boş sürücü harfi yok. Bir sürücü harfini boşaltın veya bir klasör seçin.",
       "driveLetterInUse": "Seçilen sürücü harfi sistem tarafından zaten kullanılıyor.",
-      "permissionDenied": "Bağlama sırasında erişim engellendi / yetki yetersiz.",
+      "permissionDenied": "Bağlama sırasında erişim engellendi \/ yetki yetersiz.",
       "deviceBusy": "Hedef bağlama noktası veya aygıt meşgul. Dizine erişen açık dosyaları, dosya yöneticilerini veya uçbirimleri kapatıp tekrar deneyin.",
       "profileNotMounted": "'{{profile}}' profili {{remote}} üzerinde bağlı değil"
     },
@@ -4060,7 +4060,7 @@
       "directoriesOnly": "{{operation}} yalnızca dizinleri destekler, dosyaları değil: {{source}}",
       "sourcePathInvalid": "Kaynak yolu okunamadı: {{path}}",
       "destinationPathInvalid": "Hedef yolu okunamadı: {{path}}",
-      "filePathsInvalid": "'{{source}}' kaynağı veya '{{destination}}' hedefi dosya yolu olarak okunamadı. 'remote:yol/dosya' biçimini veya yerel bir yol kullanın.",
+      "filePathsInvalid": "'{{source}}' kaynağı veya '{{destination}}' hedefi dosya yolu olarak okunamadı. 'remote:yol\/dosya' biçimini veya yerel bir yol kullanın.",
       "unsupportedOperation": "{{operation}} işlemi aktarım olarak çalıştırılamaz",
       "destinationMissing": "Hedef belirtilmedi",
       "sourceOverlapsDestination": "{{source}} kaynağı ile {{destination}} hedefi çakışıyor: biri diğerinin içinde. Hiçbir kaynakla çakışmayan bir hedef seçin.",
@@ -4072,7 +4072,7 @@
       "remoteEmpty": "Uzak bağlantı adı boş olamaz",
       "addressAlreadyInUse": "Seçilen port veya adres başka bir uygulama tarafından kullanılıyor. Lütfen farklı bir port seçin.",
       "privilegedPort": "1024'ten küçük portlar yönetici ayrıcalığı gerektirir. Lütfen 1024 veya üzeri bir port seçin.",
-      "tlsError": "SSL/TLS sertifikası yüklenemedi veya geçersiz.",
+      "tlsError": "SSL\/TLS sertifikası yüklenemedi veya geçersiz.",
       "startFailed": "Sunucu başlatılamadı: {{error}}",
       "stopFailed": "Sunucu durdurulamadı: {{error}}",
       "profileNotRunning": "{{remote}} üzerinde '{{profile}}' profili için çalışan bir sunucu bulunamadı"
@@ -4089,7 +4089,7 @@
       "diskFull": "Hedef disk veya sürücü dolu. Yeterli boş disk alanı yok.",
       "fileLocked": "Dosya kilitli veya başka bir işlem tarafından kullanılıyor.",
       "readOnly": "Hedef dosya sistemi salt okunur veya yazma korumalı.",
-      "ioError": "Giriş/Çıkış hatası: {{error}}",
+      "ioError": "Giriş\/Çıkış hatası: {{error}}",
       "intoItself": "“{{name}}” klasörü kendi içine kopyalanamaz veya taşınamaz.",
       "noItems": "Hiçbir öğe seçilmedi."
     },
@@ -4173,7 +4173,7 @@
     },
     "backend": {
       "nameEmpty": "Arka uç adı boş olamaz",
-      "invalidName": "Arka uç adı nokta ile başlayamaz, nokta veya boşlukla bitemez, / \\ : < > \" | ? * içeremez ve CON gibi ayrılmış bir ad olamaz",
+      "invalidName": "Arka uç adı nokta ile başlayamaz, nokta veya boşlukla bitemez, \/ \\ : < > \" | ? * içeremez ve CON gibi ayrılmış bir ad olamaz",
       "cannotAddLocal": "'Local' adında bir arka uç eklenemez",
       "cannotRemoveLocal": "Local arka ucu kaldırılamaz",
       "cannotRemoveActive": "Aktif arka uç kaldırılamaz",
@@ -4247,7 +4247,7 @@
       "updateUnavailable": "Güncelleme dosyası artık mevcut değil: {{error}}",
       "relaunchFailed": "Yeniden başlatma başarısız: {{error}}",
       "notWritable": "Güncelleme yolu yazılabilir değil",
-      "ioError": "Giriş/Çıkış hatası: {{error}}",
+      "ioError": "Giriş\/Çıkış hatası: {{error}}",
       "externallyManaged": "Bu kurulum paket yöneticisi veya dağıtım sistemi üzerinden güncellenir.",
       "disabledByAdministrator": "Uygulama güncellemeleri yönetici tarafından devre dışı bırakıldı.",
       "unsupportedInstallation": "Bu kurulum otomatik güncelleme yüklemeyi desteklemiyor.",
@@ -4394,34 +4394,34 @@
     "stop": "Durdur",
     "browse": "Gözat",
     "browseInApp": "Gözat (Uygulama İçi)",
-    "jobsCount": "İşler [{{active}}/{{total}}]",
+    "jobsCount": "İşler [{{active}}\/{{total}}]",
     "jobsNone": "İşler [-]",
-    "mountCount": "Bağla [{{active}}/{{total}}]",
-    "syncCount": "Senkronize [{{active}}/{{total}}]",
-    "copyCount": "Kopyala [{{active}}/{{total}}]",
-    "moveCount": "Taşı [{{active}}/{{total}}]",
-    "bisyncCount": "Çift Yönlü [{{active}}/{{total}}]",
-    "checkCount": "Denetle [{{active}}/{{total}}]",
-    "cryptcheckCount": "Şifreli Denetim [{{active}}/{{total}}]",
-    "deleteCount": "Sil [{{active}}/{{total}}]",
-    "copyurlCount": "URL Kopyala [{{active}}/{{total}}]",
-    "archivecreateCount": "Arşivle [{{active}}/{{total}}]",
-    "serveCount": "Sunucu [{{active}}/{{total}}]",
-    "quickRunsCount": "Hızlı Çalıştırmalar [{{active}}/{{total}}]",
-    "workflowsCount": "İş Akışları [{{active}}/{{total}}]",
+    "mountCount": "Bağla [{{active}}\/{{total}}]",
+    "syncCount": "Senkronize [{{active}}\/{{total}}]",
+    "copyCount": "Kopyala [{{active}}\/{{total}}]",
+    "moveCount": "Taşı [{{active}}\/{{total}}]",
+    "bisyncCount": "Çift Yönlü [{{active}}\/{{total}}]",
+    "checkCount": "Denetle [{{active}}\/{{total}}]",
+    "cryptcheckCount": "Şifreli Denetim [{{active}}\/{{total}}]",
+    "deleteCount": "Sil [{{active}}\/{{total}}]",
+    "copyurlCount": "URL Kopyala [{{active}}\/{{total}}]",
+    "archivecreateCount": "Arşivle [{{active}}\/{{total}}]",
+    "serveCount": "Sunucu [{{active}}\/{{total}}]",
+    "quickRunsCount": "Hızlı Çalıştırmalar [{{active}}\/{{total}}]",
+    "workflowsCount": "İş Akışları [{{active}}\/{{total}}]",
     "tooltipDefault": "RClone Yöneticisi",
     "tooltipTasks": "{{count}} İş",
     "tooltipMounts": "{{count}} Bağlama",
     "tooltipServes": "{{count}} Sunucu",
-    "indexCount": "Dizin Listeleri [{{active}}/{{total}}]"
+    "indexCount": "Dizin Listeleri [{{active}}\/{{total}}]"
   },
   "powerInhibitor": {
     "reason": "Aktif işlemler devam ediyor: {{details}}",
     "mounts": "{{count}} bağlantı",
     "jobs": "{{count}} iş",
     "serves": "{{count}} sunucu",
-    "progress": "{{done}} / {{total}}",
-    "speed": "{{speed}}/sn",
+    "progress": "{{done}} \/ {{total}}",
+    "speed": "{{speed}}\/sn",
     "timeLeft": "{{time}} kaldı",
     "checked": "{{count}} dosya kontrol edildi"
   },
@@ -4691,10 +4691,10 @@
   "flow": {
     "title": "Akış",
     "search": "Akışlarda ara...",
-    "toggleSearch": "Aramayı Aç/Kapat",
+    "toggleSearch": "Aramayı Aç\/Kapat",
     "loading": "Akışlar yükleniyor...",
     "noResults": "Eşleşen akış öğesi bulunamadı",
-    "toggleSidebar": "Akış Kenar Çubuğunu Aç/Kapat",
+    "toggleSidebar": "Akış Kenar Çubuğunu Aç\/Kapat",
     "empty": {
       "description": "Hızlı operasyonlar ve boru hatları ile başlamak için hızlı bir çalıştırma veya iş akışı oluşturun."
     },
@@ -4791,7 +4791,7 @@
       },
       "canvas": {
         "navigation": "Tuval Gezintisi",
-        "toggleMinimap": "Mini Haritayı Aç/Kapat",
+        "toggleMinimap": "Mini Haritayı Aç\/Kapat",
         "enterFocusMode": "Tuvala Odaklan (Gezintiyi Gizle)",
         "exitFocusMode": "Odaktan Çık (Gezintiyi Göster)"
       },
@@ -4809,7 +4809,7 @@
         "fitToView": "Ekrana Sığdır",
         "snapToGrid": "Izgaraya Hizala",
         "showRun": "Son çalıştırmayı göster",
-        "toggleInspector": "Denetleyiciyi Aç/Kapat",
+        "toggleInspector": "Denetleyiciyi Aç\/Kapat",
         "dryRun": "Simülasyon (Dry Run)",
         "dryRunTooltip": "Verileri değiştirmeden veya gerçek komutlar çalıştırmadan iş akışını simüle et"
       },
@@ -4827,7 +4827,7 @@
         "warningsCount": "Uyarılar ({{count}})",
         "parameters": "Parametreler ve Seçenekler",
         "nodeTitle": "Düğüm Başlığı",
-        "nodeSubtitle": "Alt Başlık / Açıklama",
+        "nodeSubtitle": "Alt Başlık \/ Açıklama",
         "subtitlePlaceholder": "Örn. Günlük Belgeler Yedeklemesi",
         "cronExpression": "Cron İfadesi",
         "invalidCron": "Geçersiz cron ifadesi",
@@ -4835,7 +4835,7 @@
         "watchFolder": "İzlenecek Klasör Yolu",
         "debounceSeconds": "Gecikme Süresi (saniye)",
         "remote": "Uzak Bağlantı",
-        "localOrSelect": "Yerel / Remote Seç",
+        "localOrSelect": "Yerel \/ Remote Seç",
         "sourcePath": "Kaynak Yol (srcFs)",
         "destinationPath": "Hedef Yol (dstFs)",
         "mountPoint": "Mount Noktası",
@@ -4854,11 +4854,11 @@
         "opEquals": "Eşittir (==)",
         "opNotEquals": "Eşit Değildir (!=)",
         "opContains": "İçerir",
-        "opTruthy": "Dolu / Doğru (Truthy)",
-        "leftValue": "Sol İfade / Değer",
+        "opTruthy": "Dolu \/ Doğru (Truthy)",
+        "leftValue": "Sol İfade \/ Değer",
         "rightValue": "Sağ Karşılaştırma Değeri",
         "conditionValuePlaceholder": "değer veya {{nodes.id.field}}",
-        "conditionFilePathPlaceholder": "/dosya/yolu veya {{nodes.id.path}}",
+        "conditionFilePathPlaceholder": "\/dosya\/yolu veya {{nodes.id.path}}",
         "targetNode": "Hedef Düğüm",
         "targetNodeField": "Çıktı Alanı",
         "targetNodePlaceholder": "Hedef düğümü seçin",
@@ -4868,17 +4868,17 @@
         "alertMessage": "Uyarı Mesajı",
         "severity": "Önem Seviyesi",
         "severityInfo": "Bilgi",
-        "severityError": "Hata / Uyarı",
+        "severityError": "Hata \/ Uyarı",
         "manualDesc": "Elle tetikleme iş akışını isteğe bağlı olarak başlatır. Ek bir yapılandırma gerektirmez.",
         "parallelForkDesc": "Çalıştırmayı birden fazla eşzamanlı dala ayırır.",
         "joinDesc": "Devam etmeden önce tüm gelen paralel dalların tamamlanmasını bekler.",
-        "jobEventProfile": "Hedef Profil / İşlem",
+        "jobEventProfile": "Hedef Profil \/ İşlem",
         "jobEventPlaceholder": "İzlenecek profili seçin",
         "targetMountNode": "Hedef Mount Düğümü",
         "targetMountNodePlaceholder": "Mount Düğümü Seçin",
         "targetServeNode": "Hedef Sunucu Düğümü",
         "targetServeNodePlaceholder": "Sunucu Düğümü Seçin",
-        "unmountPlaceholder": "/mnt/remote veya C:\\Mount",
+        "unmountPlaceholder": "\/mnt\/remote veya C:\\Mount",
         "delayPreset5s": "5 sn",
         "delayPreset15s": "15 sn",
         "delayPreset30s": "30 sn",
@@ -4899,7 +4899,7 @@
         "eventStateSuccess": "Yalnızca Başarılı",
         "eventStateFailed": "Yalnızca Hatalı",
         "optionalPath": "İsteğe Bağlı Alt Klasör Yolu",
-        "scriptCommand": "Komut / Betik Yolu",
+        "scriptCommand": "Komut \/ Betik Yolu",
         "scriptArguments": "Argümanlar (isteğe bağlı)",
         "workingDir": "Çalışma Dizini (isteğe bağlı)",
         "failOnError": "Hata Durumunda Durdur",
@@ -4908,7 +4908,7 @@
         "stopStatus": "Sonlandırma Durumu",
         "stopStatusSuccess": "Başarıyla Tamamla",
         "stopStatusFailed": "Hata ile Sonlandır",
-        "stopMessage": "Sonlandırma Mesajı / Nedeni",
+        "stopMessage": "Sonlandırma Mesajı \/ Nedeni",
         "stopMessagePlaceholder": "İş akışını durdurma nedeni",
         "powerAction": "Güç Eylemi",
         "powerSleep": "Uyku Modu (Suspend)",
@@ -4921,7 +4921,7 @@
         "opGreaterThan": "Büyüktür (>)",
         "opLessThan": "Küçüktür (<)",
         "opIsEmpty": "Boştur",
-        "opFileExists": "Dosya/Yol Mevcut",
+        "opFileExists": "Dosya\/Yol Mevcut",
         "executionStatus": "Yürütme Durumu",
         "liveActiveService": "Aktif Arka Plan Servisi",
         "currentlyMounted": "Bağlantı Noktası",
@@ -4930,11 +4930,11 @@
         "stopServeNow": "Sunucuyu Durdur",
         "openInBrowser": "Tarayıcıda Aç",
         "serveProtocol": "Sunucu Protokolü",
-        "serveAddress": "Sunucu Adresi / Port",
+        "serveAddress": "Sunucu Adresi \/ Port",
         "modeTargetNode": "Hedef Düğüm",
         "serverId": "Sunucu ID",
         "modeCustom": "Özel",
-        "alertAction": "Alarm Aksiyonu / Kanal",
+        "alertAction": "Alarm Aksiyonu \/ Kanal",
         "selectAlertAction": "Bir alarm aksiyonu seçin...",
         "noAlertActionsFound": "Kayıtlı alarm aksiyonu bulunamadı",
         "openAlertsModal": "Aksiyonları Yapılandır",
@@ -4991,8 +4991,8 @@
         "opLessOrEqual": "Küçük veya Eşit (<=)",
         "opStartsWith": "İle Başlar",
         "opEndsWith": "İle Biter",
-        "opArrayNotEmpty": "Liste / Dizi Dolu",
-        "opArrayIsEmpty": "Liste / Dizi Boş",
+        "opArrayNotEmpty": "Liste \/ Dizi Dolu",
+        "opArrayIsEmpty": "Liste \/ Dizi Boş",
         "preview": "Mesaj Önizlemesi",
         "presets": {
           "checkReportTitle": "Fark Tespit Edildi (Check Denetimi)",
@@ -5069,7 +5069,7 @@
         "appStartDesc": "RClone Manager başladığında otomatik tetiklenir",
         "cleanup": "Çöp Kutusunu Temizle",
         "cleanupDesc": "Uzak depolamadaki çöp kutusunu boşalt",
-        "execScript": "Betik / Komut Çalıştır",
+        "execScript": "Betik \/ Komut Çalıştır",
         "execScriptDesc": "Yerel kabuk komutu veya betik çalıştır",
         "quickRun": "Hızlı İşlem",
         "quickRunDesc": "Kayıtlı bir Hızlı İşlem profilini çalıştır",
@@ -5222,7 +5222,7 @@
         },
         "watchUpload": {
           "name": "Klasör İzleyici ve Otomatik Yükleme",
-          "description": "Yerel klasörü değişiklikler için izler ve yeni/düzenlenen dosyaları buluta kopyalar.",
+          "description": "Yerel klasörü değişiklikler için izler ve yeni\/düzenlenen dosyaları buluta kopyalar.",
           "nodes": {
             "node-action-notify": {
               "title": "Otomatik Yükleme Bitti",
@@ -5254,7 +5254,7 @@
         "manualTriggerDesc": "İsteğe bağlı manuel olarak tetiklenir",
         "vfsRefresh": {
           "name": "VFS Önbellek Yenileme Otomasyonu",
-          "description": "Bağlı sürücülerde dizin önbelleğini yeniden yüklemek için vfs/refresh RC komutu gönderir ve masaüstünü bilgilendirir.",
+          "description": "Bağlı sürücülerde dizin önbelleğini yeniden yüklemek için vfs\/refresh RC komutu gönderir ve masaüstünü bilgilendirir.",
           "nodes": {
             "node-notify-success": {
               "title": "VFS Önbelleği Yenilendi",
@@ -5325,11 +5325,11 @@
       "recommended": "Önerilen ayarlar",
       "objectStorage": "Nesne depolama (S3, B2, GCS)",
       "webdav": "WebDAV",
-      "nextcloud": "Nextcloud / ownCloud"
+      "nextcloud": "Nextcloud \/ ownCloud"
     },
     "builtInDescription": {
       "recommended": "Her yeni uzak bağlantının başladığı tam VFS önbelleği ve dengeli aktarım ayarları.",
-      "objectStorage": "Önerilen ayarlar ve S3, Backblaze B2 ile Google Cloud Storage için iyileştirmeler: paralel yükleme, daha büyük parçalar, HTTP/2 kapalı.",
+      "objectStorage": "Önerilen ayarlar ve S3, Backblaze B2 ile Google Cloud Storage için iyileştirmeler: paralel yükleme, daha büyük parçalar, HTTP\/2 kapalı.",
       "webdav": "WebDAV sunucuları için biraz daha uzun geri yazma gecikmesi içeren önerilen ayarlar.",
       "nextcloud": "Nextcloud ve ownCloud için daha büyük yükleme parça boyutu içeren WebDAV ayarları."
     }
@@ -5348,7 +5348,7 @@
   "rcloneExamples": {
     "types": {
       "duration": {
-        "0s": "Kapalı / Sonsuz (0s)",
+        "0s": "Kapalı \/ Sonsuz (0s)",
         "10s": "10 saniye",
         "30s": "30 saniye",
         "1m": "1 dakika",
@@ -5362,7 +5362,7 @@
         "off": "Devre dışı (off)"
       },
       "sizeSuffix": {
-        "0": "Sınırsız / Kapalı (0)",
+        "0": "Sınırsız \/ Kapalı (0)",
         "512k": "512 KiB",
         "1M": "1 MiB",
         "8M": "8 MiB",
@@ -5376,7 +5376,7 @@
         "10G": "10 GiB",
         "100G": "100 GiB",
         "1T": "1 TiB",
-        "off": "Sınırsız / Kapalı (off)"
+        "off": "Sınırsız \/ Kapalı (off)"
       },
       "countSuffix": {
         "0": "Yok (0)",
@@ -5386,28 +5386,28 @@
         "100k": "100.000 (100k)",
         "1M": "1 Milyon (1M)",
         "10M": "10 Milyon (10M)",
-        "off": "Sınırsız / Devre dışı (off)"
+        "off": "Sınırsız \/ Devre dışı (off)"
       },
       "bwTimetable": {
         "off": "Sınırsız (off)",
-        "512k": "512 KiB/s",
-        "1M": "1 MiB/s",
-        "5M": "5 MiB/s",
-        "10M": "10 MiB/s",
-        "50M": "50 MiB/s",
+        "512k": "512 KiB\/s",
+        "1M": "1 MiB\/s",
+        "5M": "5 MiB\/s",
+        "10M": "10 MiB\/s",
+        "50M": "50 MiB\/s",
         "split": "10M yükleme, 50M indirme",
         "schedule": "Zaman çizelgesi programı"
       },
       "fileMode": {
-        "0644": "Kullanıcı okuma/yazma, Diğerleri salt okunur (0644)",
-        "0666": "Herkes okuma/yazma (0666)",
-        "0755": "Kullanıcı okuma/yazma/çalıştırma, Diğerleri okuma/çalıştırma (0755)",
+        "0644": "Kullanıcı okuma\/yazma, Diğerleri salt okunur (0644)",
+        "0666": "Herkes okuma\/yazma (0666)",
+        "0755": "Kullanıcı okuma\/yazma\/çalıştırma, Diğerleri okuma\/çalıştırma (0755)",
         "0777": "Herkes tam erişim (0777)"
       },
       "tristate": {
         "true": "Etkin (true)",
         "false": "Devre dışı (false)",
-        "unset": "Açıkta / Ayarlanmamış"
+        "unset": "Açıkta \/ Ayarlanmamış"
       }
     }
   },
