@@ -136,14 +136,10 @@ $category-colors: (
 // Selection Row Item
 .selection-row {
   @extend %option-content-layout;
-  display: flex;
-  align-items: center;
   gap: var(--space-md);
   padding: var(--space-sm) var(--space-md);
   width: 100%;
   text-align: left;
-  background: transparent;
-  border: none;
   cursor: pointer;
   transition: var(--transition-fast);
 

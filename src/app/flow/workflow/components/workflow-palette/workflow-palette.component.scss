@@ -41,12 +41,8 @@
 
   .palette-close-btn {
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     width: 28px;
     height: 28px;
-    background: transparent;
-    border: none;
     border-radius: var(--radius-xs);
     color: var(--dim-color);
     cursor: pointer;
@@ -90,7 +86,6 @@
 .palette-items-list {
   flex: 1;
   overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
   padding: var(--space-sm);
   display: flex;
   flex-direction: column;

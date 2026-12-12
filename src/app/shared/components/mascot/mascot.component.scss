@@ -41,9 +41,7 @@ svg {
   width: 100%;
   height: 100%;
   overflow: visible;
-  // A long press is a feature here: no panning, and no long-press callout on touch screens.
   touch-action: none;
-  -webkit-touch-callout: none;
 
   // data-look names where the mascot looks; --look is the sideways part (-1 left, 1 right) and
   // --look-up is 1 when it looks up.

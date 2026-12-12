@@ -59,7 +59,6 @@
     gap: var(--space-xs);
 
     .strategy-card {
-      display: flex;
       align-items: flex-start;
       gap: var(--space-sm);
       padding: var(--space-sm);
@@ -95,7 +94,6 @@
           width: 8px;
           height: 8px;
           border-radius: 50%;
-          background: transparent;
           transition: var(--transition-fast);
 
           &.active {
@@ -153,15 +151,12 @@
     }
 
     .category-card-header {
-      display: flex;
-      align-items: center;
       gap: var(--space-xs);
       padding: var(--space-xs) var(--space-sm);
       background: var(--bg-elevated);
       cursor: pointer;
       user-select: none;
       width: 100%;
-      border: none;
       font: inherit;
       text-align: left;
     }

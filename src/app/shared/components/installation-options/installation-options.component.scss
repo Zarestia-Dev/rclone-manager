@@ -10,9 +10,7 @@
   display: grid;
 
   .option-tab {
-    display: flex;
     flex-direction: column;
-    align-items: center;
     gap: var(--space-xs);
     padding: var(--space-xs);
     box-shadow:

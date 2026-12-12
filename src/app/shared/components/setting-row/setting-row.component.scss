@@ -55,7 +55,6 @@
 
 .details-toggle {
   display: inline-flex;
-  align-items: center;
   gap: var(--space-xxs);
   margin-top: var(--space-xxs);
   padding: 0;
@@ -83,7 +82,6 @@
   border-radius: var(--radius-circle);
 
   &:hover:not(:disabled) {
-    color: var(--tone-text);
     background: rgba(var(--tone-rgb), 0.28);
   }
 }

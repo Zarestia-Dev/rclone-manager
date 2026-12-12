@@ -168,7 +168,6 @@
       gap: 2px;
       padding: var(--space-xxs) 6px;
       background: var(--card-bg-color);
-      box-shadow: 0 0 0 1px var(--border-color);
       border-radius: 999px;
       box-shadow:
         0 8px 32px rgba(0, 0, 0, 0.28),
@@ -721,7 +720,6 @@
     .preview-content {
       min-width: unset;
       max-width: 100vw;
-      max-height: 100%;
       border-radius: 0;
     }
 

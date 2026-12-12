@@ -19,7 +19,6 @@
       padding: var(--space-sm) var(--space-md) !important;
 
       .mat-content {
-        display: flex;
         flex-direction: column;
         gap: var(--space-xxs);
         margin-right: 0;
@@ -133,8 +132,6 @@ app-alert-banner {
     grid-row: 2;
     flex: none;
     flex-direction: column;
-    align-items: stretch;
-    padding: 0;
 
     // Spelled like the shared row's own rule (`.path-item-row mat-form-field.path-input-field`,
     // which sets `flex: 1`) so that these win: a field with `flex: 1` ignores its height.

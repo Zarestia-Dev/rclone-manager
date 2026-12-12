@@ -370,9 +370,6 @@ header {
         font-size: var(--font-size-xs);
         color: var(--window-fg-color);
         max-width: 65%;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
         text-align: right;
       }
     }

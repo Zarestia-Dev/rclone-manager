@@ -44,7 +44,6 @@
       top: 14px;
       z-index: 10;
       display: inline-flex;
-      align-items: center;
       gap: 6px;
       height: 34px;
       background: var(--card-bg-color);
@@ -120,7 +119,6 @@
       gap: 14px;
       padding: 6px var(--space-xs) 6px var(--space-md);
       background: var(--card-bg-color);
-      box-shadow: 0 0 0 1px var(--border-color);
       border-radius: 9999px;
       box-shadow:
         0 10px 30px rgba(0, 0, 0, 0.25),
@@ -166,7 +164,6 @@
 
         .unsaved-save-btn {
           display: inline-flex;
-          align-items: center;
           gap: 6px;
           height: 32px;
           padding: 0 14px;
@@ -217,7 +214,6 @@
       width: 36px;
       height: 36px;
       border-radius: 50%;
-      justify-content: center;
 
       .palette-trigger-label,
       .palette-trigger-arrow {
@@ -230,7 +226,6 @@
       width: 36px;
       height: 36px;
       border-radius: 50%;
-      justify-content: center;
 
       .inspector-trigger-label,
       .inspector-trigger-arrow {

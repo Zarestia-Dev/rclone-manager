@@ -80,7 +80,6 @@
     gap: var(--space-sm);
     flex-wrap: wrap;
     justify-content: center;
-    margin: 0;
     font-size: var(--font-size-base);
     font-weight: bold;
   }
@@ -421,7 +420,6 @@
   .release-notes {
     font-size: var(--font-size-md);
     line-height: 1.7;
-    color: var(--window-fg-color);
   }
 }
 

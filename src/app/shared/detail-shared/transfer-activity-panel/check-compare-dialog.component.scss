@@ -98,14 +98,11 @@
 }
 
 .choice {
-  display: flex;
   flex-direction: column;
   gap: var(--space-xs);
   min-width: 0;
   padding: var(--space-sm) var(--space-md);
-  border: none;
   border-radius: var(--radius-md);
-  background: transparent;
   box-shadow: var(--ring-border);
   color: inherit;
   font: inherit;

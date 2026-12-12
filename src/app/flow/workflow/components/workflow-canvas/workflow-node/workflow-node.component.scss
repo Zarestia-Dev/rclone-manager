@@ -19,8 +19,6 @@ $badge-states: (
   box-shadow: var(--box-shadow);
   cursor: grab;
   box-sizing: border-box;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
   transition: box-shadow 0.2s ease;
 
   *,
@@ -124,7 +122,6 @@ $badge-states: (
 
         &:hover {
           background: rgba(var(--accent-color-rgb), 0.15);
-          color: var(--accent-color);
         }
 
         &.is-running {

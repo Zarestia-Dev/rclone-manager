@@ -46,11 +46,8 @@
   height: 100%;
   position: relative;
   display: flex;
-  align-items: center;
-  justify-content: center;
   cursor: pointer;
   padding: 0;
-  background: transparent;
 
   .thumb-img,
   .thumb-video {
@@ -136,7 +133,6 @@
     align-items: center;
     gap: var(--space-xs);
     min-width: 0;
-    flex-wrap: nowrap;
   }
 }
 

@@ -121,7 +121,6 @@
   @media (max-width: 600px) {
     flex-wrap: wrap;
     padding: var(--space-sm);
-    gap: var(--space-sm);
 
     // The close button stays beside the text on the first row; the actions fill the row below it.
     .alert-actions {

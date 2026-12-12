@@ -218,19 +218,14 @@
 
   // Warning Colors
   --warning-bg-color: #cd9309;
-  --warning-fg-color: rgba(0, 0, 0, 0.8);
   --warning-color: var(--gnome-yellow-1);
 
   // Destructive/Error Colors
   --destructive-bg-color: var(--gnome-red-4);
-  --destructive-fg-color: #ffffff;
   --destructive-color: var(--gnome-red-1);
 
   // Interaction Colors
-  --border-color: color-mix(in srgb, currentColor 15%, transparent);
   --hover-bg-color: rgba(var(--window-fg-color-rgb), 0.07);
-  --active-bg-color: color-mix(in srgb, currentColor 16%, transparent);
-  --selected-bg-color: color-mix(in srgb, currentColor 10%, transparent);
 
   // Dim/Muted
   --dim-color: color-mix(in srgb, var(--window-fg-color) 55%, transparent);
@@ -250,7 +245,6 @@
   --window-fg-color-rgb: 255, 255, 255;
   --view-bg-color-rgb: 30, 30, 30;
   --sidebar-bg-color-rgb: 46, 46, 50;
-  --dim-color-rgb: 147, 144, 144;
   --accent-color-rgb: 153, 193, 241; // GNOME Blue 1
   --success-color-rgb: 143, 240, 164; // GNOME Green 1
   --warning-color-rgb: 249, 240, 107; // GNOME Yellow 1
@@ -386,7 +380,6 @@ $dark-theme: (
   --mat-sys-surface-dim: var(--sidebar-bg-color);
   --mat-sys-surface-container: var(--view-bg-color);
   --mat-sys-surface-container-low: var(--sidebar-bg-color);
-  --mat-sys-surface-container-lowest: var(--view-bg-color);
   --mat-sys-surface-container-high: var(--card-bg-color);
   --mat-sys-surface-container-highest: var(--card-bg-color);
   --mat-sys-surface-variant: var(--sidebar-bg-color);
@@ -409,29 +402,25 @@ $dark-theme: (
   --mat-sys-scrim: rgba(0, 0, 0, 0.3);
   --mat-sys-shadow: rgba(0, 0, 0, 0.15);
 
-  // Primary overrides (keep green for buttons/actions)
-  --mat-sys-primary: var(--gnome-green-4);
-  --mat-sys-on-primary: #ffffff;
+  // Not set here, because mat.theme() above already gives the same colour: primary, on-primary,
+  // on-primary-container, on-secondary, on-tertiary, on-tertiary-container, on-error,
+  // on-error-container and surface-container-lowest.
+
+  // Primary (green)
   --mat-sys-primary-container: color-mix(in srgb, var(--gnome-green-4) 15%, var(--view-bg-color));
-  --mat-sys-on-primary-container: var(--gnome-green-5);
 
   // Secondary (neutral for less emphasis)
   --mat-sys-secondary: var(--dim-color);
-  --mat-sys-on-secondary: #ffffff;
   --mat-sys-secondary-container: var(--sidebar-bg-color);
   --mat-sys-on-secondary-container: var(--window-fg-color);
 
   // Tertiary (accent blue)
   --mat-sys-tertiary: var(--gnome-blue-3);
-  --mat-sys-on-tertiary: #ffffff;
   --mat-sys-tertiary-container: color-mix(in srgb, var(--gnome-blue-3) 15%, var(--view-bg-color));
-  --mat-sys-on-tertiary-container: var(--gnome-blue-5);
 
   // Error colors
   --mat-sys-error: var(--gnome-red-3);
-  --mat-sys-on-error: #ffffff;
   --mat-sys-error-container: color-mix(in srgb, var(--gnome-red-3) 15%, var(--view-bg-color));
-  --mat-sys-on-error-container: var(--gnome-red-5);
 }
 
 .dark {
@@ -464,7 +453,6 @@ $dark-theme: (
   // Inverse colors (for snackbars, tooltips)
   --mat-sys-inverse-surface: #fafafb;
   --mat-sys-inverse-on-surface: rgba(0, 0, 6, 0.8);
-  --mat-sys-inverse-primary: var(--gnome-green-4);
 
   // Scrim/shadow
   --mat-sys-scrim: rgba(0, 0, 0, 0.5);
@@ -768,7 +756,6 @@ html[data-system-accent] {
 
 html,
 body {
-  width: 100%;
   height: 100%;
   border-radius: var(--app-border-radius);
   overflow: hidden;
@@ -783,11 +770,9 @@ body {
   @include mat.form-field-overrides(
     (
       filled-label-text-color: var(--dim-color),
-      filled-input-text-color: var(--window-fg-color),
       filled-input-text-placeholder-color: var(--dim-color),
       filled-focus-label-text-color: var(--accent-color),
       filled-caret-color: var(--accent-color),
-      filled-hover-label-text-color: var(--window-fg-color),
     )
   );
 
@@ -823,7 +808,6 @@ body {
   @include mat.fab-overrides(
     (
       container-shape: var(--button-border-radius),
-      small-container-shape: var(--button-border-radius),
       extended-container-shape: var(--button-border-radius),
     )
   );
@@ -839,16 +823,12 @@ body {
       elevated-container-color: var(--view-bg-color),
       filled-container-color: var(--view-bg-color),
       outlined-container-color: var(--view-bg-color),
-      elevated-container-shape: var(--card-border-radius),
-      filled-container-shape: var(--card-border-radius),
-      outlined-container-shape: var(--card-border-radius),
       elevated-container-elevation: var(--shadow-gnome),
     )
   );
 
   @include mat.expansion-overrides(
     (
-      container-shape: var(--card-border-radius),
       container-elevation-shadow: var(--shadow-gnome),
     )
   );
@@ -927,7 +907,6 @@ button {
 
   span {
     display: flex;
-    flex-direction: row;
     gap: var(--space-xs);
   }
 
@@ -965,7 +944,6 @@ button {
   .resize-handle {
     position: absolute;
     pointer-events: auto;
-    background-color: transparent;
 
     &.n {
       top: 0;
@@ -1045,11 +1023,8 @@ app-setting-row {
   --mat-form-field-container-text-line-height: 20px;
   --mat-button-toggle-height: 28px;
   --mat-button-toggle-shape: var(--radius-xs);
-  --mat-button-toggle-background-color: transparent;
   --mat-button-toggle-divider-color: transparent;
-  --mat-button-toggle-text-color: var(--window-fg-color);
   --mat-button-toggle-selected-state-background-color: var(--popover-bg-color);
-  --mat-button-toggle-selected-state-text-color: var(--window-fg-color);
 
   // On a dark card the popover colour is the card's own, so the chosen segment gets libadwaita's
   // lighter tint instead.
@@ -1351,14 +1326,11 @@ $contrast-line: color-mix(in srgb, var(--window-fg-color) 50%, transparent);
 // ============================================================================
 mat-tab-group,
 .mat-mdc-tab-group {
-  display: flex;
-  flex-direction: column;
   flex: 1;
   min-height: 0;
 
   .mat-mdc-tab-body-wrapper {
     flex: 1;
-    display: flex;
     flex-direction: column;
     min-height: 0;
   }
@@ -1368,13 +1340,6 @@ mat-tab-group,
     display: flex;
     flex-direction: column;
     min-height: 0;
-
-    &.mat-mdc-tab-body-active {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-    }
   }
 
   .mat-mdc-tab-body-content {
@@ -1414,8 +1379,6 @@ mat-accordion:not(.dull) {
 
   .mat-expansion-panel-header-description {
     justify-content: flex-end;
-    align-items: center;
-    display: flex;
     gap: var(--space-xs);
     font-size: clamp(12px, 2vw, 14px);
     font-weight: 500;
@@ -1436,7 +1399,6 @@ mat-accordion:not(.dull) {
 
 .hide-scrollbar {
   scrollbar-width: none;
-  -ms-overflow-style: none;
 
   &::-webkit-scrollbar {
     display: none;
@@ -1603,7 +1565,6 @@ mark {
     &:focus-visible,
     &.cdk-menu-item-highlighted {
       background-color: var(--hover-bg-color);
-      outline: none;
 
       .shortcut {
         color: var(--window-fg-color);
@@ -1801,10 +1762,6 @@ mark {
     font-size: 1.25em;
   }
 
-  h4 {
-    font-size: 1em;
-  }
-
   // Paragraphs & Lists
   p,
   ul,
@@ -1826,7 +1783,6 @@ mark {
   }
 
   ol {
-    list-style-type: decimal;
     padding-left: 2em;
   }
 
@@ -1846,16 +1802,13 @@ mark {
   }
 
   em {
-    font-style: italic;
     color: var(--dim-color);
   }
 
   // Code
   code {
     padding: 0.2em 0.4em;
-    margin: 0;
     font-size: 85%;
-    font-family: var(--font-mono);
     background-color: rgba(var(--window-fg-color-rgb), 0.1);
     border-radius: 6px;
   }
@@ -1872,12 +1825,10 @@ mark {
 
     code {
       padding: 0;
-      margin: 0;
       font-size: 100%;
       word-break: normal;
       white-space: pre;
       background: transparent;
-      border: 0;
       color: var(--window-fg-color);
     }
   }
@@ -1903,7 +1854,6 @@ mark {
   // Horizontal Rule
   hr {
     height: 0.25em;
-    padding: 0;
     margin: 24px 0;
     background-color: rgba(var(--window-fg-color-rgb), 0.2);
     border: 0;
@@ -1911,9 +1861,7 @@ mark {
 
   // Tables
   table {
-    border-spacing: 0;
     border-collapse: collapse;
-    margin-top: 0;
     margin-bottom: 16px;
     width: max-content;
     max-width: 100%;
@@ -1932,7 +1880,6 @@ mark {
     }
 
     tr {
-      background-color: transparent;
       border-top: 1px solid rgba(var(--window-fg-color-rgb), 0.1);
 
       &:nth-child(2n) {
@@ -1945,8 +1892,6 @@ mark {
   img {
     max-width: 100%;
     box-sizing: border-box;
-    background-color: transparent;
-    margin: 16px 0;
     border-radius: 4px;
     display: block;
     height: auto;
@@ -2008,10 +1953,8 @@ mark {
   justify-content: center;
   width: 32px;
   height: 32px;
-  border: none;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  outline: none;
   position: relative;
   overflow: hidden;
   padding: 0;
@@ -2057,9 +2000,7 @@ mark {
 // is 640 CSS px wide, and mouse users would lose every scrollbar.
 @media (pointer: coarse) {
   * {
-    -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    -ms-overflow-style: none;
 
     &::-webkit-scrollbar {
       display: none;

@@ -17,8 +17,6 @@ $hex-cells-size: calc(var(--space-lg) * 2 + var(--space-xxs) / 2)
 @mixin hex-mask($image, $size) {
   mask-image: $image;
   mask-size: $size;
-  -webkit-mask-image: $image;
-  -webkit-mask-size: $size;
 }
 
 :host {
