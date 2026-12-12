@@ -1150,22 +1150,19 @@
     "settingControl": {
       "default": "Predeterminado: {{value}}",
       "resetToDefault": "Restablecer al valor predeterminado",
+      "details": "Detalles",
       "obscureValue": "Ocultar contraseña usando rclone",
       "enabled": "Activado",
       "disabled": "Desactivado",
       "addItem": "Añadir elemento",
-      "increase": "Aumentar",
-      "decrease": "Disminuir",
       "autoUnset": "Auto (sin establecer)",
-      "true": "Verdadero",
-      "false": "Falso",
       "none": "ninguno",
       "date": "Fecha",
-      "time": "Hora",
       "others": "otros",
       "aria": {
-        "item": "{{name}} elemento {{index}}",
-        "removeItem": "Eliminar {{name}} elemento",
+        "item": "Elemento {{index}} de {{name}}",
+        "removeItem": "Eliminar el elemento {{index}} de {{name}}",
+        "addItem": "Añadir un elemento nuevo a {{name}}",
         "date": "{{name}} fecha",
         "time": "{{name}} hora"
       },
@@ -2401,15 +2398,19 @@
       "resetAll": "Restablecer toda la configuración",
       "noSettingsFound": "No se encontraron ajustes que coincidan",
       "trySearching": "Intente buscar:",
+      "env": {
+        "locked": "Definido por una variable de entorno",
+        "hint": "Esta variable de entorno anula el ajuste mientras la aplicación se ejecuta. El valor no se guarda. Elimine la variable para cambiar el ajuste aquí."
+      },
+      "searchSuggestions": {
+        "startup": "inicio",
+        "tray": "bandeja",
+        "bandwidth": "ancho de banda",
+        "log": "registro"
+      },
       "readyToRestartHeader": "Ajustes que requieren reinicio",
-      "readyToRestartDesc": "Los siguientes cambios requieren un reinicio del motor para que surtan efecto:",
       "discardChanges": "Descartar cambios",
       "saveAndRestart": "Guardar y reiniciar el motor",
-      "enabled": "Activado",
-      "disabled": "Desactivado",
-      "items": "elementos",
-      "resetToDefault": "Restablecer a los valores predeterminados",
-      "addItem": "Agregar elemento",
       "validation": {
         "required": "Este campo es obligatorio.",
         "integer": "Debe ser un número entero válido.",
@@ -2434,17 +2435,9 @@
         "discardChanges": "Descartar cambios pendientes",
         "saveAndRestart": "Guardar los cambios y reiniciar el motor",
         "settingsCategories": "Categorías de configuración",
-        "itemIndex": "Elemento {{index}}",
-        "removeItemIndex": "Eliminar elemento {{index}}",
-        "addNewItem": "Agregar nuevo elemento {{name}}",
         "filePathFor": "Ruta de archivo para {{name}}",
         "browseFor": "Buscar {{name}}",
-        "folderPathFor": "Ruta de carpeta para {{name}}",
-        "scrollToPending": "Desplazarse a la sección de cambios pendientes"
-      },
-      "pendingChangesTooltip": {
-        "one": "Tiene {{count}} cambio sin guardar que requiere reiniciar el motor. Haga clic para desplazarse hasta él.",
-        "other": "Tiene {{count}} cambios sin guardar que requieren reiniciar el motor. Haga clic para desplazarse hasta ellos."
+        "folderPathFor": "Ruta de carpeta para {{name}}"
       }
     },
     "export": {
@@ -2581,7 +2574,6 @@
         "engineOffline": "Motor sin conexión"
       },
       "notifications": {
-        "switchFailed": "Error al cambiar: {{message}}",
         "connectionSuccess": "Conexión exitosa",
         "fileSelectFailed": "Error al seleccionar el archivo",
         "saveFailed": "Error al guardar el backend: {{message}}",
@@ -2755,11 +2747,19 @@
         "placeholderPage": "Buscar en {{page}}...",
         "emptyResult": "No se ha encontrado ninguna bandera de Rclone",
         "emptySettings": "No se encontraron banderas",
-        "adjustTerms": "Intente ajustar sus términos de búsqueda",
+        "hint": "Busque por bandera (--transfers o RCLONE_TRANSFERS), por nombre o por una palabra de la descripción.",
+        "didYouMean": "¿Quiso decir {{flag}}?",
+        "otherPages": {
+          "one": "{{count}} coincidencia más en otras páginas",
+          "other": "{{count}} coincidencias más en otras páginas"
+        },
         "showing": {
           "one": "Mostrando {{shown}} de {{count}} bandera",
           "other": "Mostrando {{shown}} de {{count}} banderas"
         }
+      },
+      "aria": {
+        "navigateTo": "Abrir {{name}} en {{place}}"
       },
       "pageTitle": {
         "home": "Banderas de Rclone",
