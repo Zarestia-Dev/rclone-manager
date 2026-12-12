@@ -51,6 +51,7 @@ describe('RemoteConfigStateService', () => {
           provide: RemoteManagementService,
           useValue: {
             getRemotes: vi.fn().mockResolvedValue([]),
+            refreshConfigs: vi.fn().mockResolvedValue(undefined),
             getRemoteConfigFields: vi.fn().mockResolvedValue([]),
             getRemoteTypes: vi.fn().mockResolvedValue([]),
           },
@@ -891,6 +892,26 @@ describe('RemoteConfigStateService', () => {
       .mockReturnValue({ config: { name: 'drive', type: 'drive' } });
     await service.init({ name: 'drive', remoteType: 'drive', editTarget: 'remote' });
     expect(TestBed.inject(FlagConfigService).loadConfigFields).not.toHaveBeenCalled();
+  });
+
+  it('reads the configs from rclone again before an edit or a clone, not before a new remote', async () => {
+    const refresh = vi.mocked(TestBed.inject(RemoteManagementService).refreshConfigs);
+    TestBed.inject(RemoteFacadeService).getRemote = vi
+      .fn()
+      .mockReturnValue({ config: { name: 'drive', type: 'drive' } });
+
+    await service.init(undefined);
+    expect(refresh).not.toHaveBeenCalled();
+
+    await service.init({ name: 'drive', remoteType: 'drive', editTarget: 'remote' });
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    vi.mocked(TestBed.inject(RemoteFacadeService).cloneRemote).mockResolvedValue({
+      name: 'drive-clone',
+      config: { name: 'drive-clone', type: 'drive' },
+    } as RemoteSettings);
+    await service.init({ cloneFrom: 'drive', remoteType: 'drive' });
+    expect(refresh).toHaveBeenCalledTimes(2);
   });
 
   it('passes provider overviews to the shared remote configuration step', async () => {

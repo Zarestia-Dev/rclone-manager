@@ -465,6 +465,18 @@ pub async fn get_configs(app: AppHandle) -> Result<serde_json::Value, String> {
         .await)
 }
 
+/// Reads the remote configs from rclone again. rclone rewrites an OAuth token when it refreshes
+/// it and the cache does not hear of that, so a copy made from the cache (an edit, a clone, an
+/// export) could carry a token rclone has replaced.
+pub async fn refresh_configs(app: AppHandle) -> Result<(), String> {
+    let manager = app.state::<BackendManager>();
+    let backend = manager.get_active().await;
+    manager
+        .remote_cache_for(&backend.name)
+        .refresh_remotes_and_configs(app.clone(), &backend)
+        .await
+}
+
 /// Get all remote settings from rcman sub-settings (including orphaned remotes)
 pub async fn get_settings(
     app: AppHandle,

@@ -639,6 +639,10 @@ export class RemoteConfigStateService {
     this.cloneTarget.set(!!dialogData?.cloneFrom);
 
     this.initializationFailed.set(false);
+    // An edit or a clone saves the token it read, which rclone may have refreshed since.
+    if (dialogData?.cloneFrom || (dialogData?.name !== undefined && dialogData.name !== null)) {
+      await this.remoteManagementService.refreshConfigs();
+    }
     await Promise.all([
       this.remoteFacade.loadRemotes(),
       this.loadExistingRemotes(),

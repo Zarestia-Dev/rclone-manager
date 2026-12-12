@@ -173,6 +173,7 @@ macro_rules! MASTER_COMMAND_LIST {
             // CACHE
             (get_cached_remotes, $crate::rclone::state::cache::get_cached_remotes, []);
             (get_configs, $crate::rclone::state::cache::get_configs, []);
+            (refresh_configs, $crate::rclone::state::cache::refresh_configs, []);
             (get_settings, $crate::rclone::state::cache::get_settings, []);
             (get_cached_mounted_remotes, $crate::rclone::state::cache::get_cached_mounted_remotes, []);
             (get_cached_serves, $crate::rclone::state::cache::get_cached_serves, []);

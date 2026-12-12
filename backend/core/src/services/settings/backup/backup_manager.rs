@@ -93,6 +93,7 @@ pub async fn backup_settings(
         use crate::rclone::backend::BackendManager;
         let backend_manager = app_handle.state::<BackendManager>();
 
+        crate::rclone::state::cache::refresh_configs(app_handle.clone()).await?;
         let all_configs = backend_manager.remote_cache().await.get_configs().await;
         if let Some(remote_config) = all_configs
             .get(name)

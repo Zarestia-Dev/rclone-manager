@@ -251,6 +251,11 @@ export class RemoteManagementService extends TauriBaseService {
     );
   }
 
+  /** Reads the configs from rclone again: it rewrites an OAuth token when it refreshes it. */
+  async refreshConfigs(): Promise<void> {
+    await abortableRequest(this.scope.signal, () => this.invokeCommand<void>('refresh_configs'));
+  }
+
   async getAllRemoteConfigs(): Promise<Record<string, unknown>> {
     if (this.configRequest) return this.configRequest;
     const scope = this.scope;
