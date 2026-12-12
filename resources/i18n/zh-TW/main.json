@@ -1137,22 +1137,19 @@
     "settingControl": {
       "default": "預設值：{{value}}",
       "resetToDefault": "恢復預設",
+      "details": "詳情",
       "obscureValue": "使用 rclone 混淆密碼",
       "enabled": "已啟用",
       "disabled": "已禁用",
       "addItem": "新增項",
-      "increase": "增加",
-      "decrease": "減少",
       "autoUnset": "自動（未設定）",
-      "true": "是",
-      "false": "否",
       "none": "無",
       "date": "日期",
-      "time": "時間",
       "others": "其他",
       "aria": {
         "item": "{{name}} 項 {{index}}",
-        "removeItem": "移除 {{name}} 項",
+        "removeItem": "移除 {{name}} 第 {{index}} 項",
+        "addItem": "新增新的 {{name}} 項",
         "date": "{{name}} 日期",
         "time": "{{name}} 時間"
       },
@@ -2377,15 +2374,19 @@
       "resetAll": "重設所有設定",
       "noSettingsFound": "未找到匹配的設定",
       "trySearching": "嘗試搜尋：",
+      "env": {
+        "locked": "由環境變數設定",
+        "hint": "設定此環境變數後，應用程式執行期間會覆寫此設定。該值不會被儲存。若要在此處變更設定，請移除該變數。"
+      },
+      "searchSuggestions": {
+        "startup": "開機",
+        "tray": "系統匣",
+        "bandwidth": "頻寬",
+        "log": "日誌"
+      },
       "readyToRestartHeader": "需要重新啟動生效的設定",
-      "readyToRestartDesc": "以下修改需要重新啟動引擎才能生效：",
       "discardChanges": "放棄更改",
       "saveAndRestart": "儲存並重新啟動引擎",
-      "enabled": "已啟用",
-      "disabled": "已禁用",
-      "items": "項",
-      "resetToDefault": "恢復預設",
-      "addItem": "新增項",
       "validation": {
         "required": "此欄位為必填項",
         "integer": "必須為有效整數",
@@ -2410,16 +2411,9 @@
         "discardChanges": "放棄未儲存的更改",
         "saveAndRestart": "儲存更改並重新啟動引擎",
         "settingsCategories": "設定分類",
-        "itemIndex": "第 {{index}} 項",
-        "removeItemIndex": "移除第 {{index}} 項",
-        "addNewItem": "新增新的 {{name}} 項",
         "filePathFor": "{{name}} 的檔案路徑",
         "browseFor": "瀏覽選擇 {{name}}",
-        "folderPathFor": "{{name}} 的資料夾路徑",
-        "scrollToPending": "捲動到未儲存更改區域"
-      },
-      "pendingChangesTooltip": {
-        "other": "你有 {{count}} 項未儲存更改，需要重新啟動引擎才能生效。點選捲動到該處。"
+        "folderPathFor": "{{name}} 的資料夾路徑"
       }
     },
     "export": {
@@ -2556,7 +2550,6 @@
         "engineOffline": "引擎離線"
       },
       "notifications": {
-        "switchFailed": "切換失敗：{{message}}",
         "connectionSuccess": "連線成功",
         "fileSelectFailed": "選擇檔案失敗",
         "saveFailed": "儲存後端失敗：{{message}}",
@@ -2730,10 +2723,17 @@
         "placeholderPage": "在 {{page}} 中搜尋...",
         "emptyResult": "未找到 Rclone 旗標",
         "emptySettings": "未找到旗標",
-        "adjustTerms": "請調整搜尋關鍵詞",
+        "hint": "可依旗標（--transfers 或 RCLONE_TRANSFERS）、名稱或描述中的詞語搜尋。",
+        "didYouMean": "您是不是想搜尋 {{flag}}？",
+        "otherPages": {
+          "other": "其他頁面中還有 {{count}} 項符合"
+        },
         "showing": {
           "other": "顯示 {{shown}} \/ 共 {{count}} 項旗標"
         }
+      },
+      "aria": {
+        "navigateTo": "開啟 {{place}} 中的 {{name}}"
       },
       "pageTitle": {
         "home": "Rclone 旗標",
