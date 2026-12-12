@@ -1422,5 +1422,21 @@
   "index_rewrite": {
     "title": "Réécrire les listes inchangées",
     "help": "Écrit toutes les listes même si elles n'ont pas changé, par exemple pour appliquer de nouveaux en-têtes ou métadonnées."
+  },
+  "max_errors": {
+    "title": "Erreurs maximales",
+    "help": "Arrêter les transferts après ce nombre d'erreurs (0 pour désactiver)"
+  },
+  "rc_allow_host": {
+    "title": "Hôte autorisé de contrôle à distance",
+    "help": "Nom d'hôte supplémentaire accepté dans l'en-tête Host des requêtes non authentifiées via loopback"
+  },
+  "vfs_cache_downloader_idle_time": {
+    "title": "Délai d'inactivité du téléchargeur du cache VFS",
+    "help": "Durée pendant laquelle un téléchargeur du cache peut rester inactif avant de s'arrêter"
+  },
+  "vfs_cache_downloader_max_errors": {
+    "title": "Erreurs maximales du téléchargeur du cache VFS",
+    "help": "Nombre d'erreurs qu'un téléchargeur du cache tolère avant d'abandonner"
   }
 }
