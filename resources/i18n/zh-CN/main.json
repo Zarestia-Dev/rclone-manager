@@ -1691,7 +1691,7 @@
       },
       "cronPlaceholder": "输入 cron 表达式（例如 0 0 * * *）",
       "vssTitle": "从 Windows 快照 (VSS) 读取",
-      "vssHelp": "读取某个时刻的本地源，包括锁定的文件。快照创建失败时任务会停止。未保存的数据不包含在内。",
+      "vssHelp": "读取某个时刻的本地源，包括锁定的文件。快照创建失败时任务会停止。未保存的数据不包含在内。 目标必须位于本地固定驱动器上。使用 VSS 时不支持网络或云端目标。",
       "vssHelperReady": "VSS 辅助程序已启用",
       "vssHelperEnable": "启用 VSS 辅助程序",
       "vssHelperSetupHelp": "Windows 会要求管理员确认。应用保持常规权限。辅助程序仅创建和删除自己的快照。",

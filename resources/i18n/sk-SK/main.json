@@ -1725,7 +1725,7 @@
       },
       "cronPlaceholder": "Zadajte výraz cron (napr. 0 0 * * *)",
       "vssTitle": "Čítať zo snímky Windows (VSS)",
-      "vssHelp": "Lokálne zdroje sa čítajú zo stavu v jednom okamihu vrátane zamknutých súborov. Pri chybe snímky sa živé súbory nepoužijú. Neuložené údaje v aplikáciách sa nezálohujú.",
+      "vssHelp": "Lokálne zdroje sa čítajú zo stavu v jednom okamihu vrátane zamknutých súborov. Pri chybe snímky sa živé súbory nepoužijú. Neuložené údaje v aplikáciách sa nezálohujú. Cieľ musí byť na pevnom lokálnom disku. Pri použití VSS nie sú dostupné sieťové ani cloudové ciele.",
       "vssHelperReady": "VSS pomocník je povolený",
       "vssHelperEnable": "Povoliť VSS pomocníka",
       "vssHelperSetupHelp": "Pri nastavení si Windows vyžiada potvrdenie správcu. Aplikácia si ponechá bežné oprávnenia. Pomocník iba vytvára a odstraňuje vlastné snímky; neplánuje ani neprenáša súbory.",

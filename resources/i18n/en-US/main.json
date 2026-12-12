@@ -1708,7 +1708,7 @@
       },
       "cronPlaceholder": "Enter a cron expression (e.g. 0 0 * * *)",
       "vssTitle": "Read from a Windows snapshot (VSS)",
-      "vssHelp": "Read local sources from a fixed point in time, including locked files. No fallback to live files if snapshot creation fails. Unsaved data in applications is not included.",
+      "vssHelp": "Read local sources from a fixed point in time, including locked files. No fallback to live files if snapshot creation fails. Unsaved data in applications is not included. The destination must be on a fixed local drive. Network and cloud destinations are unavailable with VSS.",
       "vssHelperReady": "VSS helper enabled",
       "vssHelperEnable": "Enable VSS helper",
       "vssHelperSetupHelp": "Windows will ask for administrator confirmation during setup. The app keeps its normal permissions. The helper only creates and removes its own snapshots; it does not schedule or transfer files.",

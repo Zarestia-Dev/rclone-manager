@@ -1708,7 +1708,7 @@
       },
       "cronPlaceholder": "Bir cron ifadesi girin (ör. 0 0 * * *)",
       "vssTitle": "Windows anlık görüntüsünden oku (VSS)",
-      "vssHelp": "Kilitli dosyalar dahil yerel kaynakları belirli bir andaki durumuyla okur. Anlık görüntü alınamazsa görev durur. Kaydedilmemiş veriler dahil edilmez.",
+      "vssHelp": "Kilitli dosyalar dahil yerel kaynakları belirli bir andaki durumuyla okur. Anlık görüntü alınamazsa görev durur. Kaydedilmemiş veriler dahil edilmez. Hedef sabit bir yerel sürücüde olmalıdır. VSS ile ağ ve bulut hedefleri kullanılamaz.",
       "vssHelperReady": "VSS yardımcısı etkin",
       "vssHelperEnable": "VSS yardımcısını etkinleştir",
       "vssHelperSetupHelp": "Windows yönetici onayı ister. Uygulama normal izinleriyle çalışır. Yardımcı yalnızca kendi anlık görüntülerini oluşturur ve siler.",

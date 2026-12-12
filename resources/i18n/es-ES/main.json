@@ -1708,7 +1708,7 @@
       },
       "cronPlaceholder": "Introduzca una expresión cron (ej. 0 0 * * *)",
       "vssTitle": "Leer desde una instantánea de Windows (VSS)",
-      "vssHelp": "Lee las fuentes locales tal como estaban en un momento concreto, incluidos los archivos bloqueados. Si falla la instantánea, se detiene la tarea. Los cambios sin guardar quedan fuera.",
+      "vssHelp": "Lee las fuentes locales tal como estaban en un momento concreto, incluidos los archivos bloqueados. Si falla la instantánea, se detiene la tarea. Los cambios sin guardar quedan fuera. El destino debe estar en una unidad local fija. VSS no admite destinos de red ni en la nube.",
       "vssHelperReady": "Asistente VSS habilitado",
       "vssHelperEnable": "Habilitar el asistente VSS",
       "vssHelperSetupHelp": "Windows solicitará confirmación de administrador. La aplicación conserva sus permisos habituales. El asistente solo crea y elimina sus propias instantáneas.",

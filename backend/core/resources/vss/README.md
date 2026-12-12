@@ -35,13 +35,17 @@ from an elevated PowerShell. Use that instance's executable and the SID of its W
 
 ```powershell
 $serverAccountSid = '<SID from whoami /user>'
-$result = Start-Process -FilePath '.\rclone-manager-server.exe' -ArgumentList '--remove-vss-helper', $serverAccountSid -Wait -PassThru
+# Use a unique file in the administrator-controlled working directory.
+$outputFile = Join-Path (Get-Location).Path ('vss-removal-' + [guid]::NewGuid().ToString('N') + '.json')
+$result = Start-Process -FilePath '.\rclone-manager-server.exe' -ArgumentList '--remove-vss-helper', $serverAccountSid -RedirectStandardOutput $outputFile -Wait -PassThru
 $result.ExitCode
+Get-Content -LiteralPath $outputFile
 ```
 
 Exit code 0 confirms removal of the helper task and scripts and cleanup of confirmed
-session records. If unverified snapshots need review, the command prints a count and
-path when invoked from a console. The protected review directory and lock file may remain.
+session records. Release executables open without a console. The example redirects
+their output to a file so the administrator can read the review count and path. The
+protected review directory and lock file may remain.
 After removing the task and scripts, the command tries to remove the protected compiler
 temporary directory. If this cleanup cannot finish, it reports the directory in
 `compilerTempReviewPath` for administrator review and still exits successfully.
@@ -64,7 +68,8 @@ At app or server startup, an already-enabled helper checks past sessions even wh
 profile has VSS turned off. It retries the check before each VSS job and before removal.
 It verifies the exact snapshot ID and volume before deleting an owned snapshot, including
 after Windows reassigns its device path. It verifies the recorded target before removing
-an exposure link. Confirmed receipts expire after 30 days.
+an exposure link. Confirmed cleanup receipts are pruned on the next maintenance pass
+after 24 hours. Unverified records remain available for administrator review.
 
 An interruption can leave a well-formed record without a snapshot ID. The helper moves its
 protected record to `%ProgramData%/RCloneManagerVss/<account SID>/review` and leaves all
@@ -101,7 +106,10 @@ verifies the pipe owner before sending source paths. It uses identification-leve
 and verifies the requested ID in a protected receipt before accepting a snapshot.
 
 Sources must be ordinary local paths on one fixed NTFS volume. Multiple files and folders
-on that volume are supported. Link following is disabled in the snapshot filesystem.
+on that volume are supported. A source path containing a reparse point is rejected,
+including junctions and some cloud placeholder folders such as OneDrive. Link following
+is disabled in the snapshot filesystem, so the profile's `--copy-links` option does
+not apply to VSS reads.
 VSS uses ClientAccessible without application-writer coordination. It captures the on-disk
 state and does not guarantee database consistency. Keep Windows fully patched and use
 standard NTFS permissions on the source volume. In particular, apply the Windows ACL
@@ -126,7 +134,11 @@ helper releases the lease and cleans up its snapshot. Windows sleep and hibernat
 not count toward the awake deadline. Pausing an entire VM is a hypervisor operation and
 can behave differently. Byte transfer must stop if the lease is lost. A successful job
 requires a protected cleanup receipt. Start the profile again to request a fresh snapshot.
-Manual starts report a busy helper. Scheduled jobs wait briefly for the current lease.
+The helper holds one snapshot lease per Windows account. Manual starts report a busy
+helper immediately. Scheduled starts wait up to two minutes for the in-app slot and up
+to two minutes for a busy scheduled task. They fail with a busy message if either wait
+expires. Schedule profiles at different times with enough time for the previous backup
+to finish.
 
 Run `Test-VssPolicy.ps1` with PowerShell 5.1 or later. It uses synthetic state and fake CIM
 inventory; on Windows it also tests a private native named pipe without creating snapshots

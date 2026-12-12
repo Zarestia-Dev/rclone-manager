@@ -1708,7 +1708,7 @@
       },
       "cronPlaceholder": "Entrez une expression cron (ex. 0 0 * * *)",
       "vssTitle": "Lire depuis un instantané Windows (VSS)",
-      "vssHelp": "Lit les sources locales à un instant donné, y compris les fichiers verrouillés. La tâche s’arrête si la création échoue. Les données non enregistrées sont exclues.",
+      "vssHelp": "Lit les sources locales à un instant donné, y compris les fichiers verrouillés. La tâche s’arrête si la création échoue. Les données non enregistrées sont exclues. La destination doit se trouver sur un lecteur local fixe. VSS ne prend pas en charge les destinations réseau ou cloud.",
       "vssHelperReady": "Assistant VSS activé",
       "vssHelperEnable": "Activer l’assistant VSS",
       "vssHelperSetupHelp": "Windows demande une confirmation administrateur. L’application conserve ses autorisations habituelles. L’assistant crée et supprime uniquement ses propres instantanés.",

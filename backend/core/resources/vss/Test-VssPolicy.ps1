@@ -121,8 +121,11 @@ try {
     Remove-VssOwnedSnapshot $root $receipt $sid -EndReason 'expired'
     $ended=Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json
     Check ($ended.Removed -and $ended.EndReason -ceq 'expired') 'receipt proves lease ended and cleanup succeeded'
-    (Get-Item -LiteralPath $receiptPath).LastWriteTimeUtc = [DateTime]::UtcNow.AddDays(-31)
-    Check ((Repair-VssOwnedSessions $root $sid) -eq 2) 'confirmed journals are retained for 30 days'
+    (Get-Item -LiteralPath $receiptPath).LastWriteTimeUtc = [DateTime]::UtcNow.AddHours(-23)
+    Check ((Repair-VssOwnedSessions $root $sid) -eq 2) 'maintenance preserves recent confirmed journals'
+    Check (Test-Path -LiteralPath $receiptPath) 'a recent cleanup acknowledgement stays readable'
+    (Get-Item -LiteralPath $receiptPath).LastWriteTimeUtc = [DateTime]::UtcNow.AddHours(-25)
+    Check ((Repair-VssOwnedSessions $root $sid) -eq 2) 'maintenance prunes confirmed journals older than 24 hours'
     Check (-not (Test-Path -LiteralPath $run)) 'old confirmed journal was pruned'
     Check ((Repair-VssOwnedSessions $root $sid -Removing) -eq 2) 'uninstall retains ambiguous records'
     Check (Test-Path -LiteralPath $reviewRun) 'administrator still has the review record'

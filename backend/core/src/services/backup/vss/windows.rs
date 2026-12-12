@@ -1,6 +1,6 @@
 use std::os::windows::io::AsRawHandle;
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use base64::Engine;
 use serde::{Deserialize, Serialize};
@@ -236,7 +236,21 @@ pub(super) async fn status() -> Result<HelperStatus, String> {
     check(&identity().await?).await
 }
 
-pub(super) async fn require_protected_executable() -> Result<(), String> {
+// Only the UI hint is cached. Setup and removal always repeat the security check.
+pub(super) async fn setup_allowed() -> bool {
+    static CACHE: Mutex<Option<(Instant, bool)>> = Mutex::const_new(None);
+    let mut cached = CACHE.lock().await;
+    if let Some((checked, allowed)) = *cached
+        && checked.elapsed() < Duration::from_secs(30)
+    {
+        return allowed;
+    }
+    let allowed = require_protected_executable().await.is_ok();
+    *cached = Some((Instant::now(), allowed));
+    allowed
+}
+
+async fn require_protected_executable() -> Result<(), String> {
     let path = std::env::current_exe().map_err(|_| failed())?;
     let encoded = base64::engine::general_purpose::STANDARD
         .encode(path.to_str().ok_or_else(failed)?.as_bytes());
@@ -340,32 +354,43 @@ fn elevate_install(sid: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub(super) async fn run_helper_command_if_requested() {
-    let args: Vec<_> = std::env::args_os().collect();
-    let script = match args.get(1).and_then(|arg| arg.to_str()) {
+pub(super) fn run_helper_command_if_requested() {
+    let mut args = std::env::args_os().skip(1);
+    let script = match args.next().as_deref().and_then(std::ffi::OsStr::to_str) {
         Some("--install-vss-helper") => INSTALL,
         Some("--remove-vss-helper") => REMOVE,
         _ => return,
     };
-    if require_protected_executable().await.is_err() {
-        eprintln!(
-            "Run VSS setup or removal using an administrator-protected copy under Program Files."
-        );
-        std::process::exit(101);
-    }
-    let sid = args
-        .get(2)
-        .and_then(|arg| arg.to_str())
-        .filter(|sid| valid_sid(sid));
-    let result = if args.len() == 3 {
-        match sid {
-            Some(sid) => run_helper_script(script, sid).await,
-            None => Err(failed()),
-        }
-    } else {
-        Err(failed())
+    let sid = args.next();
+    let Some(sid) = sid
+        .as_deref()
+        .and_then(std::ffi::OsStr::to_str)
+        .filter(|sid| valid_sid(sid))
+    else {
+        std::process::exit(100);
     };
-    std::process::exit(result.unwrap_or(100));
+    if args.next().is_some() {
+        std::process::exit(100);
+    }
+
+    // Only the helper commands need this runtime. Normal startup must set its
+    // process environment before the application runtime starts worker threads.
+    let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    else {
+        std::process::exit(100);
+    };
+    let status = runtime.block_on(async {
+        if require_protected_executable().await.is_err() {
+            eprintln!(
+                "Run VSS setup or removal using an administrator-protected copy under Program Files."
+            );
+            return 101;
+        }
+        run_helper_script(script, sid).await.unwrap_or(100)
+    });
+    std::process::exit(status);
 }
 
 async fn run_helper_script(template: &str, sid: &str) -> Result<i32, String> {

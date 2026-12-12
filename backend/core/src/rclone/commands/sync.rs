@@ -548,8 +548,10 @@ pub async fn submit_transfer_batch(
         metadata,
     )
     .await;
-    if result.is_err() {
-        snapshot.finish().await?;
+    if result.is_err()
+        && let Err(error) = snapshot.finish().await
+    {
+        log::warn!("VSS cleanup also failed after transfer submission failed: {error}");
     }
     result
 }
@@ -1147,6 +1149,59 @@ mod batch_tests {
                 .unwrap()
                 .unwrap()
         }
+    }
+
+    #[tokio::test]
+    async fn prepared_vss_directories_run_as_one_read_only_union() {
+        let mut runner = BatchBackend::new(
+            vec![("First folder", Ok(true)), ("Second's folder", Ok(true))],
+            true,
+        )
+        .await;
+        let prefix =
+            ":local,copy_links=false,links=false,no_check_updated=false:/protected/snapshot";
+        let mut common = common_config();
+        common.source = vec![
+            format!("{prefix}/First folder"),
+            format!("{prefix}/Second's folder"),
+        ];
+        common.dest = "/fixture/destination".into();
+        let pairs = common
+            .source
+            .iter()
+            .map(|source| (source.clone(), common.dest.clone()))
+            .collect();
+        let metadata = JobMetadata::new(
+            "fixture",
+            OperationType::Sync.as_job_type().unwrap(),
+            common.source.clone(),
+            common.dest.clone(),
+        )
+        .with_no_cache(true);
+
+        let error = submit_transfer_batch_inner(
+            runner.app.clone(),
+            runner.backend.clone(),
+            OperationType::Sync,
+            pairs,
+            &common,
+            ChainMode::Foreground,
+            metadata,
+        )
+        .await
+        .unwrap_err();
+        assert!(error.contains("batch captured"), "{error}");
+        let requests = runner.requests().await;
+        assert_eq!(requests[0].1["fs"], prefix);
+        assert_eq!(requests[1].1["fs"], prefix);
+        let inputs = requests[2].1["inputs"].as_array().unwrap();
+        assert_eq!(inputs.len(), 1);
+        assert_eq!(inputs[0]["_path"], crate::rclone::endpoints::sync::SYNC);
+        assert_eq!(
+            inputs[0]["srcFs"],
+            r#":union,upstreams='":local,copy_links=false,links=false,no_check_updated=false:/protected/snapshot/First folder:ro" ":local,copy_links=false,links=false,no_check_updated=false:/protected/snapshot/Second''s folder:ro"':"#
+        );
+        assert_eq!(inputs[0]["dstFs"], "/fixture/destination");
     }
 
     #[tokio::test]

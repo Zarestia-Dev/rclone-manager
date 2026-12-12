@@ -1708,7 +1708,7 @@
       },
       "cronPlaceholder": "Insira uma expressão cron (por exemplo: 0 0 * * *)",
       "vssTitle": "Ler de um instantâneo do Windows (VSS)",
-      "vssHelp": "Lê as origens locais em um ponto no tempo, incluindo arquivos bloqueados. Se o instantâneo falhar, a tarefa para. Dados não salvos ficam de fora.",
+      "vssHelp": "Lê as origens locais em um ponto no tempo, incluindo arquivos bloqueados. Se o instantâneo falhar, a tarefa para. Dados não salvos ficam de fora. O destino deve estar em uma unidade local fixa. O VSS não aceita destinos de rede ou na nuvem.",
       "vssHelperReady": "Auxiliar do VSS ativado",
       "vssHelperEnable": "Ativar o auxiliar do VSS",
       "vssHelperSetupHelp": "O Windows solicita confirmação de administrador. O aplicativo mantém suas permissões normais. O auxiliar só cria e remove seus próprios instantâneos.",

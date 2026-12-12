@@ -221,6 +221,7 @@ function Move-VssPendingToReview {
 function Repair-VssOwnedSessions {
     param([string]$Root, [string]$Sid, [switch]$Removing)
     $sessions = Join-Path $Root 'sessions'
+    $pruneBefore = [DateTime]::UtcNow.AddDays(-1)
     if (Test-Path -LiteralPath $sessions) {
         Assert-VssProtectedFile $sessions
         foreach ($directory in Get-ChildItem -LiteralPath $sessions -Force) {
@@ -256,7 +257,7 @@ function Repair-VssOwnedSessions {
                 }
                 Remove-VssOwnedSnapshot $Root $receipt $Sid -Recovering
             }
-            if ($Removing -or (Get-Item -LiteralPath $path).LastWriteTimeUtc -lt [DateTime]::UtcNow.AddDays(-30)) {
+            if ($Removing -or (Get-Item -LiteralPath $path).LastWriteTimeUtc -lt $pruneBefore) {
                 $files = @(Get-ChildItem -LiteralPath $directory.FullName -Force)
                 foreach ($file in $files) {
                     if ($file.PSIsContainer -or $file.Name -cnotin @('receipt.json', 'receipt.json.new')) { throw 'UNEXPECTED_SESSION_FILES' }

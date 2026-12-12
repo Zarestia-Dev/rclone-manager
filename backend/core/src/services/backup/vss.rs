@@ -48,7 +48,7 @@ pub async fn get_vss_availability(
     #[cfg(windows)]
     let setup_allowed = supported
         && !helper.as_ref().is_some_and(|status| status.ready)
-        && windows::require_protected_executable().await.is_ok();
+        && windows::setup_allowed().await;
     #[cfg(not(windows))]
     let setup_allowed = false;
     Ok(Availability {
@@ -263,8 +263,8 @@ pub async fn enable_helper_for_active(
 
 /// Local setup and removal entry point for the Windows helper.
 #[cfg(windows)]
-pub async fn run_helper_command_if_requested() {
-    windows::run_helper_command_if_requested().await;
+pub fn run_helper_command_if_requested() {
+    windows::run_helper_command_if_requested();
 }
 
 #[cfg(windows)]
