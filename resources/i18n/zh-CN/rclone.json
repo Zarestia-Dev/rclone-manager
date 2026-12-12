@@ -1422,5 +1422,21 @@
   "index_rewrite": {
     "title": "重写未更改的列表",
     "help": "即使未更改也写入所有列表，例如为了应用新的标头或元数据。"
+  },
+  "max_errors": {
+    "title": "最大错误数",
+    "help": "出现这么多错误后停止传输（0 表示关闭）"
+  },
+  "rc_allow_host": {
+    "title": "远程控制允许主机名",
+    "help": "环回地址上未认证请求的 Host 头中额外接受的主机名"
+  },
+  "vfs_cache_downloader_idle_time": {
+    "title": "VFS缓存下载器空闲时间",
+    "help": "缓存下载器在停止前可空闲的时间"
+  },
+  "vfs_cache_downloader_max_errors": {
+    "title": "VFS缓存下载器最大错误数",
+    "help": "缓存下载器放弃前可容忍的错误数"
   }
 }
