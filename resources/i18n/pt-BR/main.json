@@ -490,7 +490,7 @@
         }
       },
       "start_on_startup": {
-        "label": "Começar no Começo",
+        "label": "Iniciar com o sistema",
         "description": "Começar o aplicativo automaticamente quando o sistema iniciar. Um cofre bloqueado continua bloqueado até você abrir o app."
       },
       "start_on_startup_early": {
@@ -1150,22 +1150,19 @@
     "settingControl": {
       "default": "Padrão: {{value}}",
       "resetToDefault": "Redefinir para o padrão",
+      "details": "Detalhes",
       "obscureValue": "Criar senha obscura utilizando o rclone",
       "enabled": "Habilitado",
       "disabled": "Desabilitado",
       "addItem": "Adicionar item",
-      "increase": "Aumentar",
-      "decrease": "Diminuir",
       "autoUnset": "Auto (não definida)",
-      "true": "Verdadeiro",
-      "false": "Falso",
       "none": "nenhum",
       "date": "Data",
-      "time": "Tempo",
       "others": "outros",
       "aria": {
-        "item": "Item {{name}} {{index}}",
-        "removeItem": "Remova o item {{name}}",
+        "item": "Item {{index}} de {{name}}",
+        "removeItem": "Remover o item {{index}} de {{name}}",
+        "addItem": "Adicionar um novo item a {{name}}",
         "date": "Data de {{name}}",
         "time": "Tempo de {{name}}"
       },
@@ -2401,15 +2398,19 @@
       "resetAll": "Redefinir Todas as Configurações",
       "noSettingsFound": "Nenhum ajuste encontrado correspondente",
       "trySearching": "Tente procurar:",
+      "env": {
+        "locked": "Definido por uma variável de ambiente",
+        "hint": "Esta variável de ambiente substitui a configuração enquanto o aplicativo está em execução. O valor não é salvo. Remova a variável para alterar a configuração aqui."
+      },
+      "searchSuggestions": {
+        "startup": "iniciar",
+        "tray": "bandeja",
+        "bandwidth": "largura de banda",
+        "log": "log"
+      },
       "readyToRestartHeader": "Configurações que requerem Reinicialização",
-      "readyToRestartDesc": "As alterações seguintes exigem reinicialização do motor para serem aplicadas:",
       "discardChanges": "Descartar Alterações",
       "saveAndRestart": "Salvar & Reiniciar o Motor",
-      "enabled": "Habilitado",
-      "disabled": "Desabilitado",
-      "items": "itens",
-      "resetToDefault": "Redefinir para o padrão",
-      "addItem": "Adicionar Item",
       "validation": {
         "required": "Este campo é obrigatório.",
         "integer": "Deve ser um número inteiro válido.",
@@ -2434,17 +2435,9 @@
         "discardChanges": "Descartar alterações pendentes",
         "saveAndRestart": "Reiniciar o motor após salvar alterações",
         "settingsCategories": "Categorias de ajustes",
-        "itemIndex": "Item {{index}}",
-        "removeItemIndex": "Remova o item {{index}}.",
-        "addNewItem": "Adicionar novo item de {{name}}",
         "filePathFor": "Caminho de arquivo para {{name}}",
         "browseFor": "Procure por {{name}}",
-        "folderPathFor": "Caminho de diretório para {{name}}",
-        "scrollToPending": "Acesse seção de alterações pendentes"
-      },
-      "pendingChangesTooltip": {
-        "one": "Você tem {{count}} alteração não salva que requer reinicialização do motor. Clique para rolar até ela.",
-        "other": "Você tem {{count}} alterações não salvas que requerem reinicialização do motor. Clique para rolar até elas."
+        "folderPathFor": "Caminho de diretório para {{name}}"
       }
     },
     "export": {
@@ -2581,7 +2574,6 @@
         "engineOffline": "Motor offline"
       },
       "notifications": {
-        "switchFailed": "Falha ao alternar: {{message}}",
         "connectionSuccess": "Conexão bem-sucedida",
         "fileSelectFailed": "Falha ao selecionar o arquivo",
         "saveFailed": "Falha ao salvar backend: {{message}}",
@@ -2755,11 +2747,19 @@
         "placeholderPage": "Procure em {{page}}...",
         "emptyResult": "Nenhuma flag RClone encontrada",
         "emptySettings": "Nenhuma flag encontrada",
-        "adjustTerms": "Tente ajustar seus termos de pesquisa",
+        "hint": "Pesquise por flag (--transfers ou RCLONE_TRANSFERS), por nome ou por uma palavra da descrição.",
+        "didYouMean": "Você quis dizer {{flag}}?",
+        "otherPages": {
+          "one": "Mais {{count}} correspondência em outras páginas",
+          "other": "Mais {{count}} correspondências em outras páginas"
+        },
         "showing": {
           "one": "Mostrando {{shown}} de {{count}} flag",
           "other": "Mostrando {{shown}} de {{count}} flags"
         }
+      },
+      "aria": {
+        "navigateTo": "Abrir {{name}} em {{place}}"
       },
       "pageTitle": {
         "home": "Flags do Rclone",
@@ -4270,7 +4270,7 @@
       "saveFailed": "Falha ao salvar configuração: {{error}}",
       "resetFailed": "Falha ao reiniciar configuração: {{error}}",
       "resetAllFailed": "Falha ao redefinir todas as configurações: {{error}}",
-      "autostartFailed": "Falha ao alterar “Começar no Começo”: {{error}}",
+      "autostartFailed": "Falha ao alterar “Iniciar com o sistema”: {{error}}",
       "deleteFailed": "Falha ao excluir configurações remotas: {{error}}",
       "taskFailed": "A tarefa de configurações falhou: {{error}}",
       "deleteEntryFailed": "Falha ao excluir a entrada de configuração: {{error}}",
