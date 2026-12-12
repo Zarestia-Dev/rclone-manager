@@ -1150,22 +1150,19 @@
     "settingControl": {
       "default": "Default: {{value}}",
       "resetToDefault": "Reset to default",
+      "details": "Details",
       "obscureValue": "Obscure password using rclone",
       "enabled": "Enabled",
       "disabled": "Disabled",
       "addItem": "Add Item",
-      "increase": "Increase",
-      "decrease": "Decrease",
       "autoUnset": "Auto (unset)",
-      "true": "True",
-      "false": "False",
       "none": "none",
       "date": "Date",
-      "time": "Time",
       "others": "others",
       "aria": {
         "item": "{{name}} item {{index}}",
-        "removeItem": "Remove {{name}} item",
+        "removeItem": "Remove {{name}} item {{index}}",
+        "addItem": "Add new {{name}} item",
         "date": "{{name}} date",
         "time": "{{name}} time"
       },
@@ -2401,15 +2398,19 @@
       "resetAll": "Reset All Settings",
       "noSettingsFound": "No settings found matching",
       "trySearching": "Try searching for:",
+      "env": {
+        "locked": "Set by an environment variable",
+        "hint": "Setting this environment variable overrides the setting while the app runs. The value is not saved. Remove the variable to change the setting here."
+      },
+      "searchSuggestions": {
+        "startup": "startup",
+        "tray": "tray",
+        "bandwidth": "bandwidth",
+        "log": "log"
+      },
       "readyToRestartHeader": "Settings Requiring Restart",
-      "readyToRestartDesc": "The following changes require an engine restart to take effect:",
       "discardChanges": "Discard Changes",
       "saveAndRestart": "Save & Restart Engine",
-      "enabled": "Enabled",
-      "disabled": "Disabled",
-      "items": "items",
-      "resetToDefault": "Reset to default",
-      "addItem": "Add Item",
       "validation": {
         "required": "This field is required.",
         "integer": "Must be a valid whole number.",
@@ -2434,17 +2435,9 @@
         "discardChanges": "Discard pending changes",
         "saveAndRestart": "Save changes and restart engine",
         "settingsCategories": "Settings categories",
-        "itemIndex": "Item {{index}}",
-        "removeItemIndex": "Remove item {{index}}",
-        "addNewItem": "Add new {{name}} item",
         "filePathFor": "File path for {{name}}",
         "browseFor": "Browse for {{name}}",
-        "folderPathFor": "Folder path for {{name}}",
-        "scrollToPending": "Scroll to pending changes section"
-      },
-      "pendingChangesTooltip": {
-        "one": "You have {{count}} unsaved change that requires an engine restart. Click to scroll to it.",
-        "other": "You have {{count}} unsaved changes that require an engine restart. Click to scroll to them."
+        "folderPathFor": "Folder path for {{name}}"
       }
     },
     "export": {
@@ -2581,7 +2574,6 @@
         "engineOffline": "Engine offline"
       },
       "notifications": {
-        "switchFailed": "Failed to switch: {{message}}",
         "connectionSuccess": "Connection successful",
         "fileSelectFailed": "Failed to select file",
         "saveFailed": "Failed to save backend: {{message}}",
@@ -2755,11 +2747,19 @@
         "placeholderPage": "Search in {{page}}...",
         "emptyResult": "No Rclone flags found",
         "emptySettings": "No flags found",
-        "adjustTerms": "Try adjusting your search terms",
+        "hint": "Search by flag (--transfers or RCLONE_TRANSFERS), by name, or by a word from the description.",
+        "didYouMean": "Did you mean {{flag}}?",
+        "otherPages": {
+          "one": "{{count}} more match on other pages",
+          "other": "{{count}} more matches on other pages"
+        },
         "showing": {
           "one": "Showing {{shown}} of {{count}} flag",
           "other": "Showing {{shown}} of {{count}} flags"
         }
+      },
+      "aria": {
+        "navigateTo": "Open {{name}} in {{place}}"
       },
       "pageTitle": {
         "home": "Rclone Flags",
