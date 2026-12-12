@@ -158,6 +158,9 @@ async fn initialize_unlocked(app_handle: AppHandle) -> Result<(), String> {
 
     // Automation is optional: when it fails, health monitoring and the profile
     // auto-starts below must still run.
+    #[cfg(windows)]
+    crate::utils::spawn(crate::services::backup::vss::maintain_on_startup());
+
     let autostarts = match automation::initialize_automations(app_handle.clone()).await {
         Ok(autostarts) => Some(autostarts),
         Err(error) => {

@@ -56,6 +56,7 @@ import { CronInputComponent } from 'src/app/shared/remote-config/cron-input/cron
 import { NumberInputComponent } from 'src/app/shared/components/number-input/number-input.component';
 import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
 import { PathFieldComponent } from 'src/app/shared/components/path-field/path-field.component';
+import { WindowsVssService } from 'src/app/services/operations/windows-vss.service';
 import { formatCronHumanReadable } from 'src/app/services/i18n/cron-locale.mapper';
 import { UrlPreviewComponent } from 'src/app/shared/components/url-preview/url-preview.component';
 import { ConfigSearchService } from 'src/app/services/remote/config-search.service';
@@ -197,11 +198,32 @@ export class OperationConfigComponent {
   protected readonly volumeNameControl = computed(() =>
     this.mountOptionControl(MOUNT_VOLUME_NAME_KEYS)
   );
+  readonly vss = inject(WindowsVssService);
   readonly isServe = computed(() => this.operationType() === 'serve');
   readonly isCoreCommandOp = computed(() => this.hasFlag('coreCommand'));
   readonly otherRemotes = computed(() =>
     this.existingRemotes().filter(r => r !== this.currentRemoteName())
   );
+
+  private readonly canConfigureVss = computed(
+    () =>
+      this.opFormGroup().contains('useVss') && ['sync', 'copy'].includes(this.operationType() ?? '')
+  );
+
+  readonly showVss = computed(
+    () =>
+      this.canConfigureVss() &&
+      this.vss.supported() &&
+      this.matchesSearch(['vss', 'snapshot', 'locked', 'backup'], ['wizards.appOperation.vssTitle'])
+  );
+
+  async enableVssHelper(): Promise<void> {
+    try {
+      await this.vss.enable();
+    } catch {
+      /* The service displays the translated error. */
+    }
+  }
 
   private readonly formVersion = signal<number>(0);
 
@@ -404,6 +426,9 @@ export class OperationConfigComponent {
   });
 
   constructor() {
+    effect(() => {
+      if (this.canConfigureVss()) void this.vss.refresh();
+    });
     effect(onCleanup => {
       const form = this.opFormGroup();
       const sub = form.valueChanges.subscribe(() => this.formVersion.update((v: number) => v + 1));

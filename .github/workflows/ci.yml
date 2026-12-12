@@ -115,6 +115,10 @@ jobs:
           cargo test --locked -p rclone-manager-server --lib
       - name: Updater unit tests
         run: cargo test --locked -p rclone-manager-core --lib services::updates -- --test-threads=1
+      - name: Windows VSS helper policy
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./core/resources/vss/Test-VssPolicy.ps1
       - name: Native unit tests
         run: |
           cargo test --locked -p rclone-manager-core --features desktop,tray-gtk,notifications --lib

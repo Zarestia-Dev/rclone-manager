@@ -437,6 +437,33 @@
       }
     </div>
   }
+  @if (showVss()) {
+    <div class="detail-section">
+      <mat-slide-toggle formControlName="useVss">{{
+        'wizards.appOperation.vssTitle' | translate
+      }}</mat-slide-toggle>
+      <p>{{ 'wizards.appOperation.vssHelp' | translate }}</p>
+      @if (vss.status()?.ready) {
+        <span appPill size="sm" tone="primary">{{
+          'wizards.appOperation.vssHelperReady' | translate
+        }}</span>
+      } @else if (!vss.setupAllowed()) {
+        <p>{{ 'backendErrors.backup.vssProtectedSetupRequired' | translate }}</p>
+      } @else if (vss.canEnableFromUi()) {
+        <p>{{ 'wizards.appOperation.vssHelperSetupHelp' | translate }}</p>
+        <button
+          matButton="outlined"
+          type="button"
+          [disabled]="vss.pending()"
+          (click)="enableVssHelper()"
+        >
+          {{ 'wizards.appOperation.vssHelperEnable' | translate }}
+        </button>
+      } @else {
+        <p>{{ 'wizards.appOperation.vssServerHelperSetupHelp' | translate }}</p>
+      }
+    </div>
+  }
 </ng-container>
 
 <ng-template #pathRow let-item let-isDest="isDest">

@@ -93,6 +93,8 @@ pub fn dispatch_invoke(invoke: tauri::ipc::Invoke<tauri::Wry>) -> bool {
         return true;
     }
     let handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
+        #[cfg(all(windows, feature = "desktop"))]
+        enable_vss_helper,
         crate::native::files::open_in_files,
         crate::native::files::open_file_natively,
         #[cfg(desktop)]
@@ -112,6 +114,19 @@ pub fn dispatch_invoke(invoke: tauri::ipc::Invoke<tauri::Wry>) -> bool {
         crate::native::window::get_system_accent_color,
     ];
     handler(invoke)
+}
+
+#[cfg(all(windows, feature = "desktop"))]
+#[tauri::command]
+async fn enable_vss_helper(
+    app: tauri::AppHandle,
+    backend_name: String,
+) -> Result<rclone_manager_core::services::backup::vss::HelperStatus, String> {
+    rclone_manager_core::services::backup::vss::enable_helper_for_active(
+        app.backend().clone(),
+        backend_name,
+    )
+    .await
 }
 
 #[cfg(all(test, desktop))]

@@ -3,6 +3,9 @@
     windows_subsystem = "windows"
 )]
 fn main() {
+    #[cfg(all(windows, feature = "desktop"))]
+    rclone_manager_core::services::backup::vss::run_helper_command_if_requested();
+
     rclone_manager_core::services::updates::binary::on_startup();
     rclone_manager_lib::prepare_environment();
     let runtime = rclone_manager_core::utils::init_runtime();

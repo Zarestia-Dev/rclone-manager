@@ -1689,7 +1689,13 @@
         "clear": "清除",
         "cronFor": "{{name}} 的 cron 表达式"
       },
-      "cronPlaceholder": "输入 cron 表达式（例如 0 0 * * *）"
+      "cronPlaceholder": "输入 cron 表达式（例如 0 0 * * *）",
+      "vssTitle": "从 Windows 快照 (VSS) 读取",
+      "vssHelp": "读取某个时刻的本地源，包括锁定的文件。快照创建失败时任务会停止。未保存的数据不包含在内。 目标必须位于本地固定驱动器上。使用 VSS 时不支持网络或云端目标。",
+      "vssHelperReady": "VSS 辅助程序已启用",
+      "vssHelperEnable": "启用 VSS 辅助程序",
+      "vssHelperSetupHelp": "Windows 会要求管理员确认。应用保持常规权限。辅助程序仅创建和删除自己的快照。",
+      "vssServerHelperSetupHelp": "请服务器管理员在 Windows 主机上为运行 RClone Manager Server 的账户配置 VSS 助手。"
     },
     "cronPresets": {
       "daily-9am": {
@@ -4077,7 +4083,22 @@
       "refreshFailed": "备份恢复后刷新系统失败: {{error}}",
       "restoreIncomplete": "备份恢复未完成: {{error}}",
       "wrongPassword": "密码错误，请重试",
-      "passwordRequired": "此备份需要密码才能解密"
+      "passwordRequired": "此备份需要密码才能解密",
+      "vssUnsupported": "VSS 要求 RClone Manager 在 Windows 上运行并使用本地 rclone 引擎。",
+      "vssDestinationUnverified": "VSS 无法验证写入目标。请使用固定本地驱动器上的绝对路径，并且不指定额外的备份目录或后缀。",
+      "vssSourceInvalid": "VSS 要求使用同一个固定 NTFS 卷上的本地路径，不允许访问父目录或使用备用数据流。",
+      "vssHelperFailed": "无法验证或连接 VSS 辅助程序。请在 Windows 主机上为运行 RClone Manager 的账户重新运行设置。",
+      "vssRecoveryRequired": "VSS 助手无法确定中断的快照归属于哪个任务。快照已保留。请让 Windows 管理员检查 VSS 恢复记录。",
+      "vssCreateFailed": "Windows 无法创建 VSS 快照。传输未启动。",
+      "vssCleanupFailed": "无法确认 VSS 快照已删除。任务将标记为失败。",
+      "vssHelperBusy": "其他 VSS 任务或设置仍在运行。请等待完成。",
+      "vssSetupCancelled": "管理员确认已取消。VSS 仍处于禁用状态。",
+      "vssHelperRequired": "从快照启动备份前，请为运行 RClone Manager 的 Windows 账户配置 VSS 助手。",
+      "vssOperationUnsupported": "VSS 适用于同步和复制配置，不能用于移动或删除实时源。",
+      "vssSetupFailed": "VSS 设置未完成（代码 {{code}}）。请保留现有任务并报告此代码。",
+      "vssProtectedSetupRequired": "请使用 Program Files 中由管理员控制权限的可信副本来设置 VSS。",
+      "vssLeaseExpired": "VSS 辅助程序停止接收心跳信号并删除了快照。请重新运行配置以创建新快照。",
+      "vssLeaseLost": "与 VSS 辅助程序的连接已断开，快照已删除。请重新运行配置以创建新快照。"
     },
     "backend": {
       "nameEmpty": "后端名称不能为空",

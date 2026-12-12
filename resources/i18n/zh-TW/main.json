@@ -1689,7 +1689,13 @@
         "clear": "清除",
         "cronFor": "{{name}} 的 cron 運算式"
       },
-      "cronPlaceholder": "輸入 cron 運算式（例如 0 0 * * *）"
+      "cronPlaceholder": "輸入 cron 運算式（例如 0 0 * * *）",
+      "vssTitle": "從 Windows 快照 (VSS) 讀取",
+      "vssHelp": "讀取某個時間點的本機來源，包括鎖定的檔案。快照建立失敗時會停止工作。未儲存的資料不包含在內。 目的地必須位於本機固定磁碟機。使用 VSS 時不支援網路或雲端目的地。",
+      "vssHelperReady": "已啟用 VSS 輔助程式",
+      "vssHelperEnable": "啟用 VSS 輔助程式",
+      "vssHelperSetupHelp": "Windows 會要求系統管理員確認。應用程式保留一般權限。輔助程式只會建立和移除自己的快照。",
+      "vssServerHelperSetupHelp": "請伺服器管理員在 Windows 主機上為執行 RClone Manager Server 的帳戶設定 VSS 輔助程式。"
     },
     "cronPresets": {
       "daily-9am": {
@@ -4077,7 +4083,22 @@
       "refreshFailed": "備份恢復後重新整理系統失敗: {{error}}",
       "restoreIncomplete": "備份恢復未完成: {{error}}",
       "wrongPassword": "密碼錯誤，請重試",
-      "passwordRequired": "此備份需要密碼才能解密"
+      "passwordRequired": "此備份需要密碼才能解密",
+      "vssUnsupported": "VSS 要求 RClone Manager 在 Windows 上執行並使用本機 rclone 引擎。",
+      "vssDestinationUnverified": "VSS 無法驗證寫入目的地。請使用固定本機磁碟機上的絕對路徑，並且不要指定其他備份資料夾或後置字串。",
+      "vssSourceInvalid": "VSS 要求使用同一固定 NTFS 磁碟區上的本機路徑，不允許存取上層資料夾或使用替代資料流。",
+      "vssHelperFailed": "無法驗證或連線至 VSS 輔助程式。請在 Windows 主機上為執行 RClone Manager 的帳戶重新執行設定。",
+      "vssRecoveryRequired": "VSS 輔助程式無法確認中斷的快照屬於哪個工作。快照已保留。請 Windows 管理員檢查 VSS 復原記錄。",
+      "vssCreateFailed": "Windows 無法建立 VSS 快照。傳輸尚未開始。",
+      "vssCleanupFailed": "無法確認 VSS 快照已移除。工作會標記為失敗。",
+      "vssHelperBusy": "其他 VSS 工作或設定仍在進行中。請等待完成。",
+      "vssSetupCancelled": "系統管理員確認已取消。VSS 仍處於停用狀態。",
+      "vssHelperRequired": "從快照開始備份前，請為執行 RClone Manager 的 Windows 帳戶設定 VSS 輔助程式。",
+      "vssOperationUnsupported": "VSS 可用於同步和複製設定檔，無法用來移動或刪除即時來源。",
+      "vssSetupFailed": "VSS 設定未完成（代碼 {{code}}）。請保留現有工作並回報此代碼。",
+      "vssProtectedSetupRequired": "請使用 Program Files 中權限由系統管理員控制的可信副本來設定 VSS。",
+      "vssLeaseExpired": "VSS 輔助程式停止接收心跳訊號並移除快照。請重新執行設定檔以建立新快照。",
+      "vssLeaseLost": "與 VSS 輔助程式的連線中斷，快照已移除。請重新執行設定檔以建立新快照。"
     },
     "backend": {
       "nameEmpty": "後端名稱不能為空",

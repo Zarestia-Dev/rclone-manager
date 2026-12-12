@@ -79,6 +79,11 @@ pub struct JobMetadata {
     /// as the file browser's default.
     #[serde(default)]
     pub transfer_options: Option<String>,
+    /// The live snapshot stays in the monitor, outside serialized job metadata.
+    #[serde(skip)]
+    pub(crate) vss_session: Option<Arc<crate::services::backup::vss::Session>>,
+    #[serde(skip)]
+    pub(crate) vss_chain_continues: bool,
 }
 
 impl JobMetadata {
@@ -102,6 +107,8 @@ impl JobMetadata {
             parent_job_id: None,
             execute_id: None,
             transfer_options: None,
+            vss_session: None,
+            vss_chain_continues: false,
         }
     }
 
@@ -273,7 +280,10 @@ impl JobRequest {
     /// The request of a job that can run again as it was sent. A mount starts from its profile,
     /// and a Quick Run or a workflow node from its own view.
     fn for_retry(endpoint: &str, payload: &Value, metadata: &JobMetadata) -> Option<Self> {
-        let retryable = !metadata.no_cache
+        // The original payload points at a snapshot that will be removed. Running the
+        // profile again creates a fresh snapshot through the normal transfer entry point.
+        let retryable = metadata.vss_session.is_none()
+            && !metadata.no_cache
             && metadata.job_type != JobType::Mount
             && matches!(metadata.starter, None | Some(Starter::Profile { .. }));
         retryable.then(|| {
@@ -733,6 +743,32 @@ async fn monitor_job(
                     }
                 }
                 let finished = status["finished"] == true;
+                if !finished
+                    && status["executeId"].is_string()
+                    && let Some(snapshot) = metadata.vss_session.as_ref()
+                    && snapshot.interrupted().await
+                {
+                    if let Err(error) = transport
+                        .rpc_with_timeout(
+                            job::STOP,
+                            Some(&json!({"jobid": jobid})),
+                            Duration::from_secs(3),
+                        )
+                        .await
+                    {
+                        warn!("Could not stop VSS job {jobid} after losing its lease: {error}");
+                    }
+                    let message = crate::localized_error!("backendErrors.backup.vssLeaseLost");
+                    return handle_job_completion(
+                        &context,
+                        jobid,
+                        &metadata,
+                        json!({"finished": true, "success": false, "error": message}),
+                        &app,
+                        None,
+                    )
+                    .await;
+                }
                 let mut last_stats = None;
                 if let Some(stats) = stats {
                     if finished {
@@ -777,6 +813,27 @@ async fn monitor_job(
                     "Job {jobid} monitor error ({consecutive_errors}/{MAX_CONSECUTIVE_ERRORS}): {error}"
                 );
                 if consecutive_errors >= MAX_CONSECUTIVE_ERRORS {
+                    // Stop a live snapshot reader only if it still belongs to the observed engine.
+                    if metadata.vss_session.is_some()
+                        && let Some(run) = engine_run.as_deref()
+                        && let Ok(status) = transport
+                            .rpc_with_timeout(
+                                job::STATUS,
+                                Some(&json!({"jobid": jobid})),
+                                Duration::from_secs(3),
+                            )
+                            .await
+                        && status["executeId"].as_str() == Some(run)
+                        && status["finished"] == false
+                    {
+                        let _ = transport
+                            .rpc_with_timeout(
+                                job::STOP,
+                                Some(&json!({"jobid": jobid})),
+                                Duration::from_secs(3),
+                            )
+                            .await;
+                    }
                     let message = crate::localized_error!("backendErrors.job.monitoringFailed", "error" => error);
                     return handle_job_completion(
                         &context,
@@ -822,7 +879,17 @@ async fn handle_job_completion(
     app: &AppHandle,
     last_stats: Option<Value>,
 ) -> Result<Value, String> {
-    let outcome = resolve_job_outcome(&job_status, &metadata.job_type, &metadata.source);
+    let mut outcome = resolve_job_outcome(&job_status, &metadata.job_type, &metadata.source);
+    if let Some(snapshot) = metadata.vss_session.as_ref()
+        && (!outcome.success || !metadata.vss_chain_continues)
+        && let Err(error) = snapshot.finish().await
+    {
+        outcome.success = false;
+        outcome.stopped = false;
+        outcome.error_msg = Some(error);
+        job_status["success"] = json!(false);
+        job_status["error"] = json!(outcome.error_msg);
+    }
 
     if !metadata.no_cache {
         if let Err(error) = persist_final_job_state(

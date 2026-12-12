@@ -193,6 +193,8 @@ export interface RemoteConfigStepVisibility {
 }
 
 export interface AppConfig {
+  /** Read the local Windows source from a shadow copy. */
+  useVss?: boolean;
   autoStart?: boolean;
   /** Seconds to wait after startup before the profile auto-starts. */
   autoStartDelay?: number;
@@ -218,6 +220,7 @@ export const MOUNT_NETWORK_MODE_KEYS: readonly string[] = [
 export const MOUNT_VOLUME_NAME_KEYS: readonly string[] = ['volname', 'VolName', 'VolumeName'];
 
 export const APP_CONFIG_DEFAULTS: Readonly<Required<AppConfig>> = Object.freeze({
+  useVss: false,
   autoStart: false,
   autoStartDelay: 0,
   cronEnabled: false,

@@ -1706,7 +1706,13 @@
         "clear": "Temizle",
         "cronFor": "{{name}} için cron ifadesi"
       },
-      "cronPlaceholder": "Bir cron ifadesi girin (ör. 0 0 * * *)"
+      "cronPlaceholder": "Bir cron ifadesi girin (ör. 0 0 * * *)",
+      "vssTitle": "Windows anlık görüntüsünden oku (VSS)",
+      "vssHelp": "Kilitli dosyalar dahil yerel kaynakları belirli bir andaki durumuyla okur. Anlık görüntü alınamazsa görev durur. Kaydedilmemiş veriler dahil edilmez. Hedef sabit bir yerel sürücüde olmalıdır. VSS ile ağ ve bulut hedefleri kullanılamaz.",
+      "vssHelperReady": "VSS yardımcısı etkin",
+      "vssHelperEnable": "VSS yardımcısını etkinleştir",
+      "vssHelperSetupHelp": "Windows yönetici onayı ister. Uygulama normal izinleriyle çalışır. Yardımcı yalnızca kendi anlık görüntülerini oluşturur ve siler.",
+      "vssServerHelperSetupHelp": "Sunucu yöneticisinden Windows ana makinesinde RClone Manager Server’ı çalıştıran hesap için VSS yardımcısını kurmasını isteyin."
     },
     "cronPresets": {
       "daily-9am": {
@@ -4148,7 +4154,22 @@
       "refreshFailed": "Yedek geri yükleme sonrasında sistem yenilenemedi: {{error}}",
       "restoreIncomplete": "Yedekleme geri yükleme tamamlanamadı: {{error}}",
       "wrongPassword": "Yanlış şifre. Lütfen tekrar deneyin.",
-      "passwordRequired": "Bu yedeğin şifresini çözmek için parola gerekiyor."
+      "passwordRequired": "Bu yedeğin şifresini çözmek için parola gerekiyor.",
+      "vssUnsupported": "VSS, RClone Manager’ın Windows üzerinde yerel bir rclone motoruyla çalışmasını gerektirir.",
+      "vssDestinationUnverified": "VSS yazma hedefini doğrulayamadı. Ayrı bir yedekleme dizini veya son ek olmadan sabit bir yerel sürücüdeki mutlak yolu kullanın.",
+      "vssSourceInvalid": "VSS, tek bir sabit NTFS biriminde yerel yollar gerektirir. Üst dizine geçiş ve alternatif veri akışları desteklenmez.",
+      "vssHelperFailed": "VSS yardımcısı doğrulanamadı veya ona bağlanılamadı. Windows sunucusunda RClone Manager’ı çalıştıran hesap için kurulumu yeniden çalıştırın.",
+      "vssRecoveryRequired": "VSS yardımcısı, yarıda kesilen anlık görüntünün sahibini doğrulayamadı. Anlık görüntü korundu. Bir Windows yöneticisinden VSS kurtarma kayıtlarını incelemesini isteyin.",
+      "vssCreateFailed": "Windows, VSS anlık görüntüsünü oluşturamadı. Aktarım başlamadı.",
+      "vssCleanupFailed": "VSS anlık görüntüsünün silindiği doğrulanamadı. Görev başarısız sayılır.",
+      "vssHelperBusy": "Başka bir VSS görevi veya kurulumu sürüyor. Bitmesini bekleyin.",
+      "vssSetupCancelled": "Yönetici onayı iptal edildi. VSS devre dışı kaldı.",
+      "vssHelperRequired": "Anlık görüntüden yedek almadan önce RClone Manager’ı çalıştıran Windows hesabı için VSS yardımcısını kurun.",
+      "vssOperationUnsupported": "VSS, eşitleme ve kopyalama profillerinde kullanılabilir. Canlı kaynak taşınamaz veya silinemez.",
+      "vssSetupFailed": "VSS kurulumu tamamlanamadı (kod {{code}}). Mevcut görevi koruyun ve bu kodu bildirin.",
+      "vssProtectedSetupRequired": "VSS kurulumunu Program Files altında, izinleri yönetici denetiminde olan güvenilir bir kopyadan çalıştırın.",
+      "vssLeaseExpired": "VSS yardımcısı bağlantı sinyali alamadı ve anlık görüntüyü sildi. Yeni görüntü için profili yeniden çalıştırın.",
+      "vssLeaseLost": "VSS yardımcısıyla bağlantı kesildi ve anlık görüntü silindi. Yeni görüntü için profili yeniden çalıştırın."
     },
     "backend": {
       "nameEmpty": "Arka uç adı boş olamaz",

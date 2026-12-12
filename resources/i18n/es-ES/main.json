@@ -1706,7 +1706,13 @@
         "clear": "Borrar",
         "cronFor": "Expresión Cron para {{name}}"
       },
-      "cronPlaceholder": "Introduzca una expresión cron (ej. 0 0 * * *)"
+      "cronPlaceholder": "Introduzca una expresión cron (ej. 0 0 * * *)",
+      "vssTitle": "Leer desde una instantánea de Windows (VSS)",
+      "vssHelp": "Lee las fuentes locales tal como estaban en un momento concreto, incluidos los archivos bloqueados. Si falla la instantánea, se detiene la tarea. Los cambios sin guardar quedan fuera. El destino debe estar en una unidad local fija. VSS no admite destinos de red ni en la nube.",
+      "vssHelperReady": "Asistente VSS habilitado",
+      "vssHelperEnable": "Habilitar el asistente VSS",
+      "vssHelperSetupHelp": "Windows solicitará confirmación de administrador. La aplicación conserva sus permisos habituales. El asistente solo crea y elimina sus propias instantáneas.",
+      "vssServerHelperSetupHelp": "Pide al administrador que configure el asistente de VSS en el equipo Windows para la cuenta que ejecuta RClone Manager Server."
     },
     "cronPresets": {
       "daily-9am": {
@@ -4148,7 +4154,22 @@
       "refreshFailed": "Error al actualizar el sistema tras restaurar la copia de seguridad: {{error}}",
       "restoreIncomplete": "La restauración de la copia de seguridad quedó incompleta: {{error}}",
       "wrongPassword": "Contraseña incorrecta. Inténtalo de nuevo.",
-      "passwordRequired": "Esta copia de seguridad requiere una contraseña para descifrarla."
+      "passwordRequired": "Esta copia de seguridad requiere una contraseña para descifrarla.",
+      "vssUnsupported": "VSS requiere que RClone Manager se ejecute en Windows con un motor de rclone local.",
+      "vssDestinationUnverified": "VSS no pudo verificar el destino de escritura. Usa una ruta absoluta en un disco local fijo, sin otro directorio de respaldo ni sufijo.",
+      "vssSourceInvalid": "VSS requiere rutas locales en un único volumen NTFS fijo, sin rutas ascendentes ni flujos alternativos.",
+      "vssHelperFailed": "No se pudo verificar el asistente VSS o establecer conexión. Vuelve a configurarlo en el equipo Windows para la cuenta que ejecuta RClone Manager.",
+      "vssRecoveryRequired": "El asistente de VSS no pudo identificar al propietario de una instantánea interrumpida. La instantánea se conservó. Pide a un administrador de Windows que revise los registros de recuperación de VSS.",
+      "vssCreateFailed": "Windows no pudo crear la instantánea VSS. La transferencia no se inició.",
+      "vssCleanupFailed": "No se pudo confirmar la eliminación de la instantánea VSS. La tarea queda como fallida.",
+      "vssHelperBusy": "Hay otra tarea VSS o una configuración en curso. Espera a que termine.",
+      "vssSetupCancelled": "Se canceló la confirmación de administrador. VSS sigue deshabilitado.",
+      "vssHelperRequired": "Configura el asistente de VSS para la cuenta de Windows que ejecuta RClone Manager antes de iniciar una copia desde una instantánea.",
+      "vssOperationUnsupported": "VSS admite perfiles de sincronización y copia. No permite mover ni eliminar el origen activo.",
+      "vssSetupFailed": "No se completó la configuración de VSS (código {{code}}). Conserva la tarea existente e indica este código.",
+      "vssProtectedSetupRequired": "Configura VSS desde una copia de confianza en Program Files con permisos controlados por el administrador.",
+      "vssLeaseExpired": "El asistente dejó de recibir avisos y eliminó la instantánea VSS. Vuelve a ejecutar el perfil para crear otra.",
+      "vssLeaseLost": "Se perdió la conexión con el asistente VSS y se eliminó la instantánea. Vuelve a ejecutar el perfil para crear otra."
     },
     "backend": {
       "nameEmpty": "El nombre del backend no puede estar vacío",

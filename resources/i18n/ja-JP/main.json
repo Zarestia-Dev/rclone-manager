@@ -1689,7 +1689,13 @@
         "clear": "クリア",
         "cronFor": "{{name}} のCron式"
       },
-      "cronPlaceholder": "Cron式を入力してください (例: 0 0 * * *)"
+      "cronPlaceholder": "Cron式を入力してください (例: 0 0 * * *)",
+      "vssTitle": "Windows スナップショット（VSS）から読み取る",
+      "vssHelp": "ロック中のファイルを含め、ローカルソースをある時点の状態から読み取ります。作成に失敗すると処理を停止します。未保存のデータは含まれません。 保存先はローカルの固定ドライブに限られます。VSS ではネットワークやクラウドの保存先は使用できません。",
+      "vssHelperReady": "VSS ヘルパーは有効です",
+      "vssHelperEnable": "VSS ヘルパーを有効にする",
+      "vssHelperSetupHelp": "Windows が管理者の確認を求めます。アプリは通常の権限で動作します。ヘルパーは自身のスナップショットの作成と削除のみを行います。",
+      "vssServerHelperSetupHelp": "サーバー管理者に、RClone Manager Server を実行するアカウント用に Windows ホストで VSS ヘルパーを設定するよう依頼してください。"
     },
     "cronPresets": {
       "daily-9am": {
@@ -4077,7 +4083,22 @@
       "refreshFailed": "バックアップ復元後のシステム更新に失敗しました: {{error}}",
       "restoreIncomplete": "バックアップの復元が不完全でした: {{error}}",
       "wrongPassword": "パスワードが正しくありません。再試行してください。",
-      "passwordRequired": "このバックアップの復号化にはパスワードが必要です。"
+      "passwordRequired": "このバックアップの復号化にはパスワードが必要です。",
+      "vssUnsupported": "VSS を使用するには、RClone Manager を Windows で実行し、ローカルの rclone エンジンを使用する必要があります。",
+      "vssDestinationUnverified": "VSS は書き込み先を確認できませんでした。別のバックアップ先や接尾辞を指定せず、固定ローカルドライブ上の絶対パスを使用してください。",
+      "vssSourceInvalid": "VSS では 1 つの固定 NTFS ボリューム上のローカルパスが必要です。親ディレクトリの参照や代替データストリームは使用できません。",
+      "vssHelperFailed": "VSS ヘルパーの確認または接続に失敗しました。Windows ホストで、RClone Manager を実行するアカウント用にセットアップをやり直してください。",
+      "vssRecoveryRequired": "VSS ヘルパーは中断されたスナップショットの所有元を確認できませんでした。スナップショットは保持されています。Windows 管理者に VSS の復旧記録の確認を依頼してください。",
+      "vssCreateFailed": "Windows が VSS スナップショットを作成できませんでした。転送は開始されていません。",
+      "vssCleanupFailed": "VSS スナップショットの削除を確認できませんでした。処理は失敗と記録されます。",
+      "vssHelperBusy": "別の VSS 処理または設定が進行中です。完了するまでお待ちください。",
+      "vssSetupCancelled": "管理者の確認がキャンセルされました。VSS は無効のままです。",
+      "vssHelperRequired": "スナップショットからバックアップする前に、RClone Manager を実行する Windows アカウント用に VSS ヘルパーを設定してください。",
+      "vssOperationUnsupported": "VSS は同期とコピーのプロファイルで使用できます。元のファイルの移動や削除には使用できません。",
+      "vssSetupFailed": "VSS の設定に失敗しました（コード {{code}}）。既存のタスクを残し、このコードを報告してください。",
+      "vssProtectedSetupRequired": "Program Files にある、管理者がアクセス権を管理する信頼済みのコピーから VSS を設定してください。",
+      "vssLeaseExpired": "VSS ヘルパーへの応答が途絶え、スナップショットが削除されました。プロファイルを再実行して作成し直してください。",
+      "vssLeaseLost": "VSS ヘルパーとの接続が切れ、スナップショットが削除されました。プロファイルを再実行して作成し直してください。"
     },
     "backend": {
       "nameEmpty": "バックエンド名を空欄にすることはできません",
