@@ -350,31 +350,34 @@ func rcVfsUnmount(ctx context.Context, in rc.Params) (out rc.Params, err error) 
 	return rc.Params{"success": true}, nil
 }
 
-func getOrCreateVFS(fsName string) (*vfs.VFS, error) {
+func getOrCreateVFS(fsName string) (*vfs.VFS, bool, error) {
 	vfsMutex.Lock()
 	instance, _ := findMatchingVFS(fsName)
 	vfsMutex.Unlock()
 
 	if instance != nil {
-		return instance, nil
+		return instance, false, nil
 	}
 
 	return createDefaultVFS(fsName)
 }
 
-func createDefaultVFS(fsName string) (*vfs.VFS, error) {
+func createDefaultVFS(fsName string) (*vfs.VFS, bool, error) {
 	vfsMutex.Lock()
 	defer vfsMutex.Unlock()
 
 	if instance, _ := findMatchingVFS(fsName); instance != nil {
-		return instance, nil
+		return instance, false, nil
 	}
 
 	f, err := fs.NewFs(context.Background(), fsName)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create fs for %s: %w", fsName, err)
+		return nil, false, fmt.Errorf("failed to create fs for %s: %w", fsName, err)
 	}
 
+	// Known limitation: the documents provider sends only the fs name, never the profile's VFS
+	// options. A VFS created here therefore uses these defaults even if the app later matches
+	// the mount to a profile with different options.
 	opts := vfscommon.Opt
 	opts.CacheMode = vfscommon.CacheModeWrites
 	opts.ChunkSize = 2 * fs.Mebi
@@ -385,7 +388,7 @@ func createDefaultVFS(fsName string) (*vfs.VFS, error) {
 
 	instance := vfs.New(context.Background(), f, &opts)
 	vfsInstances[fsName] = instance
-	return instance, nil
+	return instance, true, nil
 }
 
 // markDirStale makes the next read of dirPath list the remote again, as a change notification
@@ -422,7 +425,7 @@ func rcVfsList(ctx context.Context, in rc.Params) (out rc.Params, err error) {
 	}
 	remotePath, _ := in.GetString("remote")
 
-	v, err := getOrCreateVFS(fsName)
+	v, createdVFS, err := getOrCreateVFS(fsName)
 	if err != nil {
 		return nil, err
 	}
@@ -443,7 +446,7 @@ func rcVfsList(ctx context.Context, in rc.Params) (out rc.Params, err error) {
 			"ModTime": item.ModTime().Format(time.RFC3339),
 		})
 	}
-	return rc.Params{"list": list}, nil
+	return rc.Params{"list": list, "created_vfs": createdVFS}, nil
 }
 
 func rcVfsStat(ctx context.Context, in rc.Params) (out rc.Params, err error) {
@@ -453,7 +456,7 @@ func rcVfsStat(ctx context.Context, in rc.Params) (out rc.Params, err error) {
 	}
 	remotePath, _ := in.GetString("remote")
 
-	v, err := getOrCreateVFS(fsName)
+	v, createdVFS, err := getOrCreateVFS(fsName)
 	if err != nil {
 		return nil, err
 	}
@@ -464,6 +467,7 @@ func rcVfsStat(ctx context.Context, in rc.Params) (out rc.Params, err error) {
 	}
 
 	return rc.Params{
+		"created_vfs": createdVFS,
 		"item": rc.Params{
 			"Name":    node.Name(),
 			"Path":    remotePath,
@@ -482,7 +486,7 @@ func rcVfsOpen(ctx context.Context, in rc.Params) (out rc.Params, err error) {
 	remotePath, _ := in.GetString("remote")
 	modeStr, _ := in.GetString("mode")
 
-	v, err := getOrCreateVFS(fsName)
+	v, createdVFS, err := getOrCreateVFS(fsName)
 	if err != nil {
 		return nil, err
 	}
@@ -508,8 +512,9 @@ func rcVfsOpen(ctx context.Context, in rc.Params) (out rc.Params, err error) {
 	}
 
 	return rc.Params{
-		"handle_id": handleID,
-		"size":      size,
+		"handle_id":   handleID,
+		"size":        size,
+		"created_vfs": createdVFS,
 	}, nil
 }
 
