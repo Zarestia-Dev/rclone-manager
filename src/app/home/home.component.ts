@@ -34,6 +34,7 @@ import {
   RemoteSettings,
   SyncOperationType,
   SYNC_TYPES,
+  isEnvironmentRemote,
 } from '@app/types';
 
 import { RemoteFacadeService } from '../services/facade/remote-facade.service';
@@ -111,6 +112,7 @@ export class HomeComponent {
   );
 
   readonly selectedRemote = this.remoteFacadeService.selectedRemote;
+  protected readonly isEnvironmentRemote = isEnvironmentRemote;
   private readonly selectedRemoteName = computed(() => this.selectedRemote()?.name);
   private readonly mainContent = viewChild<ElementRef<HTMLElement>>('mainContent');
 

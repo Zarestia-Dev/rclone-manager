@@ -1422,5 +1422,21 @@
   "index_rewrite": {
     "title": "Prepísať nezmenené výpisy",
     "help": "Zapísať každý výpis, aj keď sa nezmenil, napríklad na použitie nových hlavičiek alebo metadát."
+  },
+  "max_errors": {
+    "title": "Maximálny počet chýb",
+    "help": "Zastaviť prenos po tomto počte chýb (0 pre vypnutie)"
+  },
+  "rc_allow_host": {
+    "title": "Povolený hostiteľ vzdialeného ovládania",
+    "help": "Ďalší názov hostiteľa akceptovaný v hlavičke Host neoverených požiadaviek cez loopback"
+  },
+  "vfs_cache_downloader_idle_time": {
+    "title": "Čas nečinnosti sťahovača vyrovnávacej pamäte VFS",
+    "help": "Čas, počas ktorého môže byť sťahovač vyrovnávacej pamäte nečinný, kým sa zastaví"
+  },
+  "vfs_cache_downloader_max_errors": {
+    "title": "Maximálny počet chýb sťahovača vyrovnávacej pamäte VFS",
+    "help": "Počet chýb, ktoré sťahovač vyrovnávacej pamäte toleruje, kým to vzdá"
   }
 }

@@ -1422,5 +1422,21 @@
   "index_rewrite": {
     "title": "Değişmeyen listeleri yeniden yaz",
     "help": "Değişmemiş olsa bile her listeyi yazar; örneğin yeni başlık veya meta veri uygulamak için."
+  },
+  "max_errors": {
+    "title": "Maksimum Hata",
+    "help": "Bu kadar hata oluştuktan sonra transferi durdur (0 kapalı)"
+  },
+  "rc_allow_host": {
+    "title": "RC Host İzni",
+    "help": "Loopback üzerinden gelen kimliği doğrulanmamış isteklerin Host başlığında kabul edilen ek ana makine adı"
+  },
+  "vfs_cache_downloader_idle_time": {
+    "title": "VFS Önbellek İndirici Boşta Kalma Süresi",
+    "help": "Bir önbellek indiricisinin durmadan önce boşta kalabileceği süre"
+  },
+  "vfs_cache_downloader_max_errors": {
+    "title": "VFS Önbellek İndirici Maksimum Hata",
+    "help": "Bir önbellek indiricisinin vazgeçmeden önce tolere ettiği hata sayısı"
   }
 }

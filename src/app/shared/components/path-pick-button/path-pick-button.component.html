@@ -1,0 +1,23 @@
+<button
+  type="button"
+  class="action-button"
+  [disabled]="disabled()"
+  [cdkMenuTriggerFor]="menu"
+  [attr.title]="'common.browse' | translate"
+  [attr.aria-label]="'common.browse' | translate"
+>
+  <mat-icon svgIcon="folder-open" />
+</button>
+
+<ng-template #menu>
+  <div class="material-context-menu" cdkMenu appCdkOverlayAutopos>
+    <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="pick('files')">
+      <mat-icon svgIcon="file"></mat-icon>
+      <span class="item-label">{{ 'nautilus.titles.selectFile' | translate }}</span>
+    </button>
+    <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="pick('folders')">
+      <mat-icon svgIcon="folder"></mat-icon>
+      <span class="item-label">{{ 'nautilus.titles.selectFolder' | translate }}</span>
+    </button>
+  </div>
+</ng-template>

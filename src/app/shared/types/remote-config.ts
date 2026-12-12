@@ -462,6 +462,10 @@ export interface RcConfigOption {
   Advanced?: boolean;
   Exclusive?: boolean;
   Sensitive?: boolean;
+  /** The value is a program rclone runs on the machine it runs on. */
+  Exec?: boolean;
+  /** The value is a path on the machine rclone runs on, which it reads or writes. */
+  IsPath?: boolean;
   DefaultStr: string;
   ValueStr?: string;
   Type: string;

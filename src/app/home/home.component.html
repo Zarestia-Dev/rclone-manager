@@ -208,21 +208,28 @@
       <button class="menu-item" cdkMenuItem (click)="openRcConsole(activeRemote.name)">
         <span>{{ 'home.options.inRcConsole' | translate }}</span>
       </button>
-      <button class="menu-item" cdkMenuItem (click)="cloneRemote(activeRemote.name)">
-        <span>{{ 'home.options.cloneRemote' | translate }}</span>
-      </button>
+      @let fromEnvironment = isEnvironmentRemote(activeRemote.config);
+      @if (!fromEnvironment) {
+        <button class="menu-item" cdkMenuItem (click)="cloneRemote(activeRemote.name)">
+          <span>{{ 'home.options.cloneRemote' | translate }}</span>
+        </button>
+      }
       <mat-divider></mat-divider>
-      <button class="menu-item" cdkMenuItem (click)="openExportModal(activeRemote.name)">
-        <span>{{ 'home.options.exportConfig' | translate }}</span>
-      </button>
+      @if (!fromEnvironment) {
+        <button class="menu-item" cdkMenuItem (click)="openExportModal(activeRemote.name)">
+          <span>{{ 'home.options.exportConfig' | translate }}</span>
+        </button>
+      }
       <button class="menu-item" cdkMenuItem (click)="resetRemoteSettings(activeRemote.name)">
         <span>{{ 'home.options.resetSettings' | translate }}</span>
       </button>
-      <mat-divider></mat-divider>
-      <!-- Delete Remote -->
-      <button class="menu-item" cdkMenuItem (click)="deleteRemote(activeRemote.name)">
-        <span>{{ 'home.options.deleteRemote' | translate }}</span>
-      </button>
+      @if (!fromEnvironment) {
+        <mat-divider></mat-divider>
+        <!-- Delete Remote -->
+        <button class="menu-item" cdkMenuItem (click)="deleteRemote(activeRemote.name)">
+          <span>{{ 'home.options.deleteRemote' | translate }}</span>
+        </button>
+      }
     </div>
   }
 </ng-template>

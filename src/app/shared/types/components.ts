@@ -22,6 +22,8 @@ export interface SettingsPanelConfig {
   settings: Record<string, unknown>;
   rcloneValueLabels?: ReadonlyMap<string, string>;
   buttonLabel?: string;
+  /** Translation key of why the settings cannot be edited; they are shown without the edit buttons. */
+  readOnlyNote?: string;
 }
 
 export interface SettingEntry {

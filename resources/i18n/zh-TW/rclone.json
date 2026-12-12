@@ -1422,5 +1422,21 @@
   "index_rewrite": {
     "title": "重寫未變更的清單",
     "help": "即使未變更也寫入所有清單，例如為了套用新的標頭或中繼資料。"
+  },
+  "max_errors": {
+    "title": "最大錯誤數",
+    "help": "發生這麼多錯誤後停止傳輸（0 表示關閉）"
+  },
+  "rc_allow_host": {
+    "title": "遠端控制允許主機名稱",
+    "help": "迴路位址上未驗證請求的 Host 標頭中額外接受的主機名稱"
+  },
+  "vfs_cache_downloader_idle_time": {
+    "title": "VFS快取下載器閒置時間",
+    "help": "快取下載器停止前可閒置的時間"
+  },
+  "vfs_cache_downloader_max_errors": {
+    "title": "VFS快取下載器最大錯誤數",
+    "help": "快取下載器放棄前可容忍的錯誤數"
   }
 }

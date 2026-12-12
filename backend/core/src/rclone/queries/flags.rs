@@ -148,6 +148,11 @@ fn merge_options(options_info: &mut Value, current_options: &Value) {
     }
 }
 
+/// Options rclone reads once, when it starts: the limiters are built then, so `options/set`
+/// (how the saved options are applied) changes the value and nothing else. The bandwidth has
+/// its own live setting (`core/bwlimit`); these are left off the page that would promise them.
+const START_ONLY_OPTIONS: &[&str] = &["bwlimit", "tpslimit", "tpslimit_burst"];
+
 /// Groups a flat options list into a nested object keyed by prefix
 /// (e.g. "HTTP", "Auth") derived from the first segment of `FieldName`.
 fn group_options(merged_info: &Value) -> Value {
@@ -165,6 +170,13 @@ fn group_options(merged_info: &Value) -> Value {
         let mut block_groups: Map<String, Value> = Map::new();
 
         for option in options {
+            if block_name == "main"
+                && option["Name"]
+                    .as_str()
+                    .is_some_and(|name| START_ONLY_OPTIONS.contains(&name))
+            {
+                continue;
+            }
             let mut new_option = option.clone();
 
             let field_name = new_option
@@ -332,6 +344,18 @@ pub async fn get_filter_flags(app: AppHandle) -> Result<Vec<Value>, String> {
     Ok(simplify_field_names(combined))
 }
 
+/// True for a flag the backend panel offers. The panel sets options per call (a profile's
+/// `_config`), so a `Global` option, which rclone only reads from the global options, is left
+/// out: set on a call it would do nothing.
+fn is_backend_panel_flag(flag: &Value) -> bool {
+    // Hard exclusions — never show operation-specific flags in backend.
+    if flag["Global"].as_bool() == Some(true) || flag_has_any_group(flag, BACKEND_EXCLUDE) {
+        return false;
+    }
+    // Only include recognised global/backend groups.
+    flag_has_any_group(flag, BACKEND_INCLUDE)
+}
+
 /// Backend / global daemon flags.
 ///
 /// These are settings that apply to the rclone process as a whole, regardless
@@ -344,14 +368,7 @@ pub async fn get_backend_flags(app: AppHandle) -> Result<Vec<Value>, String> {
     let merged_json = get_all_options_with_values(app).await?;
     let mut flags: Vec<Value> = get_flags_by_category_internal(&merged_json, "main", None, None)
         .into_iter()
-        .filter(|flag| {
-            // Hard exclusions — never show operation-specific flags in backend.
-            if flag_has_any_group(flag, BACKEND_EXCLUDE) {
-                return false;
-            }
-            // Only include recognised global/backend groups.
-            flag_has_any_group(flag, BACKEND_INCLUDE)
-        })
+        .filter(is_backend_panel_flag)
         .collect();
 
     flags.sort_by_key(|f| f["Name"].as_str().unwrap_or("").to_string());
@@ -415,4 +432,44 @@ pub async fn set_rclone_options_bulk(app: AppHandle, payload: Value) -> Result<V
         .map_err(|e| crate::localized_error!("backendErrors.settings.saveFailed", "error" => e))?;
     backend_manager.options_cache.remove(&backend.name).await;
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backend_panel_leaves_out_global_only_options() {
+        let per_call = json!({"Name": "retries", "Groups": "Config"});
+        let global = json!({"Name": "bwlimit", "Groups": "Networking", "Global": true});
+        let not_global = json!({"Name": "timeout", "Groups": "Networking", "Global": false});
+        assert!(is_backend_panel_flag(&per_call));
+        assert!(!is_backend_panel_flag(&global));
+        assert!(is_backend_panel_flag(&not_global));
+    }
+
+    #[test]
+    fn the_options_page_leaves_out_what_options_set_cannot_change() {
+        let info = json!({
+            "main": [
+                {"Name": "bwlimit", "FieldName": "BwLimit"},
+                {"Name": "tpslimit", "FieldName": "TPSLimit"},
+                {"Name": "retries", "FieldName": "Retries"},
+            ],
+            "vfs": [{"Name": "bwlimit", "FieldName": "Other"}],
+        });
+        let grouped = group_options(&info);
+        let main = grouped["main"]["General"].as_array().unwrap();
+        assert_eq!(main.len(), 1);
+        assert_eq!(main[0]["Name"], "retries");
+        assert_eq!(grouped["vfs"]["General"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn backend_panel_keeps_excluding_operation_groups() {
+        assert!(!is_backend_panel_flag(
+            &json!({"Name": "max_errors", "Groups": "Copy"})
+        ));
+        assert!(!is_backend_panel_flag(&json!({"Name": "x"})));
+    }
 }

@@ -94,7 +94,10 @@ pub async fn backup_settings(
         let backend_manager = app_handle.state::<BackendManager>();
 
         let all_configs = backend_manager.remote_cache().await.get_configs().await;
-        if let Some(remote_config) = all_configs.get(name) {
+        if let Some(remote_config) = all_configs
+            .get(name)
+            .filter(|config| !crate::rclone::queries::remote::is_environment_remote(config))
+        {
             options = with_external(
                 options,
                 remote_definition(name, remote_config).map_err(

@@ -13,6 +13,14 @@
         (cut)="keepSecret($event)"
         (blur)="commit.emit()"
       />
+      @if (pickable()) {
+        <app-path-pick-button
+          matSuffix
+          [current]="control.value ?? ''"
+          [disabled]="disabled()"
+          (picked)="setPicked(control, $event)"
+        />
+      }
       <button
         matSuffix
         type="button"

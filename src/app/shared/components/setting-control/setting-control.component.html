@@ -129,6 +129,7 @@
           [controls]="formArrayControls()"
           [label]="title()"
           [sensitive]="isSensitiveField()"
+          [pickable]="!!opt.IsPath"
           [disabled]="isDisabled()"
           (add)="addArrayItem()"
           (remove)="removeArrayItem($event)"
@@ -165,11 +166,22 @@
               />
             </button>
           }
+          @if (opt.IsPath) {
+            <app-path-pick-button
+              matSuffix
+              [current]="control()?.value ?? ''"
+              [disabled]="isDisabled()"
+              (picked)="onPathPicked($event)"
+            />
+          }
         </mat-form-field>
       }
     }
 
     <div details>
+      @if (opt.Exec) {
+        <p class="help-text">{{ 'shared.settingControl.runsProgram' | translate }}</p>
+      }
       @if (help().rest) {
         <p class="help-text" [innerHTML]="help().rest | linebreaks: textHighlight()"></p>
       }

@@ -1049,7 +1049,8 @@ app-setting-row {
   // A button at either end of a field (reveal, obscure, remove, step) sits inside it with a
   // margin, as in libadwaita's entry rows, instead of filling the field's whole height.
   .mat-mdc-form-field-icon-prefix > .action-button,
-  .mat-mdc-form-field-icon-suffix > .action-button {
+  .mat-mdc-form-field-icon-suffix > .action-button,
+  .mat-mdc-form-field-icon-suffix > app-path-pick-button > .action-button {
     width: 26px;
     height: 26px;
     border-radius: var(--radius-xs);
@@ -1064,7 +1065,8 @@ app-setting-row {
     margin-left: var(--space-xs);
   }
 
-  .mat-mdc-form-field-icon-suffix > .action-button {
+  .mat-mdc-form-field-icon-suffix > .action-button,
+  .mat-mdc-form-field-icon-suffix > app-path-pick-button > .action-button {
     margin-right: var(--space-xs);
   }
 

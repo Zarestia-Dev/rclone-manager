@@ -1422,5 +1422,21 @@
   "index_rewrite": {
     "title": "Rewrite unchanged listings",
     "help": "Write every listing even if it has not changed, for example to apply new headers or metadata."
+  },
+  "max_errors": {
+    "title": "Max Errors",
+    "help": "Stop transferring after this many errors (0 for off)"
+  },
+  "rc_allow_host": {
+    "title": "Remote Control Allow Host",
+    "help": "Extra host name accepted in the Host header of unauthenticated requests over loopback"
+  },
+  "vfs_cache_downloader_idle_time": {
+    "title": "VFS Cache Downloader Idle Time",
+    "help": "Time a cache downloader can be idle before it stops"
+  },
+  "vfs_cache_downloader_max_errors": {
+    "title": "VFS Cache Downloader Max Errors",
+    "help": "Number of errors a cache downloader tolerates before giving up"
   }
 }

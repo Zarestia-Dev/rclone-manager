@@ -6,6 +6,12 @@ mat-expansion-panel {
   }
 }
 
+.read-only-note {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--dim-color);
+}
+
 .groups-container {
   display: flex;
   flex-direction: column;

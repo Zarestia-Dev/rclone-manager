@@ -1,17 +1,19 @@
 @let cfg = config();
 
 <ng-template #editAction>
-  <div class="quick-action-wrapper" [class.hidden]="isExpanded()" [inert]="isExpanded()">
-    <button
-      type="button"
-      matIconButton
-      style="color: var(--mat-sys-primary)"
-      [attr.title]="editButtonLabel() | translate"
-      (click)="onEditSettings(); $event.stopPropagation()"
-    >
-      <mat-icon svgIcon="pen"></mat-icon>
-    </button>
-  </div>
+  @if (!cfg.readOnlyNote) {
+    <div class="quick-action-wrapper" [class.hidden]="isExpanded()" [inert]="isExpanded()">
+      <button
+        type="button"
+        matIconButton
+        style="color: var(--mat-sys-primary)"
+        [attr.title]="editButtonLabel() | translate"
+        (click)="onEditSettings(); $event.stopPropagation()"
+      >
+        <mat-icon svgIcon="pen"></mat-icon>
+      </button>
+    </div>
+  }
 </ng-template>
 <mat-expansion-panel
   [expanded]="isExpanded()"
@@ -80,8 +82,12 @@
     </div>
   }
 
-  <button matButton="filled" class="full-action-button" (click)="onEditSettings()">
-    <mat-icon svgIcon="pen"></mat-icon>
-    <span>{{ editButtonLabel() | translate }}</span>
-  </button>
+  @if (cfg.readOnlyNote) {
+    <p class="read-only-note">{{ cfg.readOnlyNote | translate }}</p>
+  } @else {
+    <button matButton="filled" class="full-action-button" (click)="onEditSettings()">
+      <mat-icon svgIcon="pen"></mat-icon>
+      <span>{{ editButtonLabel() | translate }}</span>
+    </button>
+  }
 </mat-expansion-panel>

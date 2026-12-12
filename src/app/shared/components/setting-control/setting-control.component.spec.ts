@@ -8,6 +8,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { SettingControlComponent, summarizeHelp } from './setting-control.component';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { RemoteManagementService } from 'src/app/services/remote/remote-management.service';
+import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { RcConfigOption } from '@app/types';
 
 @Component({
@@ -35,6 +36,10 @@ describe('SettingControlComponent', () => {
   let remoteServiceMock: {
     obscureValue: ReturnType<typeof vi.fn>;
   };
+  let fileSystemMock: {
+    selectFile: ReturnType<typeof vi.fn>;
+    selectFolder: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
     appSettingsServiceMock = {
@@ -44,12 +49,18 @@ describe('SettingControlComponent', () => {
       obscureValue: vi.fn().mockResolvedValue('obscured_pass'),
     };
 
+    fileSystemMock = {
+      selectFile: vi.fn().mockResolvedValue('/keys/id_ed25519'),
+      selectFolder: vi.fn().mockResolvedValue('/keys'),
+    };
+
     TestBed.configureTestingModule({
       imports: [SettingControlComponent, SettingControlHost],
       providers: [
         provideTranslateService(),
         { provide: AppSettingsService, useValue: appSettingsServiceMock },
         { provide: RemoteManagementService, useValue: remoteServiceMock },
+        { provide: FileSystemService, useValue: fileSystemMock },
       ],
     });
 
@@ -147,6 +158,77 @@ describe('SettingControlComponent', () => {
     componentRef.setInput('showObscureButton', false);
     fixture.detectChanges();
     expect(obscureButton()).toBeNull();
+  });
+
+  describe('an option that holds a path or a program', () => {
+    const keyFile: RcConfigOption = {
+      Name: 'key_file',
+      FieldName: 'KeyFile',
+      Help: 'Path to PEM-encoded private key file.',
+      Type: 'string',
+      DefaultStr: '',
+      IsPath: true,
+    };
+    const browse = (): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('button[title="common.browse"]');
+    const show = (option: RcConfigOption): void => {
+      componentRef.setInput('option', option);
+      fixture.detectChanges();
+    };
+
+    it('is not masked because its name says key, unless rclone marks it as secret', () => {
+      show(keyFile);
+      expect(component.isPasswordField()).toBe(false);
+
+      show({ ...keyFile, Sensitive: true });
+      expect(component.isPasswordField()).toBe(true);
+    });
+
+    it('offers the picker only for a path', () => {
+      show(keyFile);
+      expect(browse()).not.toBeNull();
+
+      show({ ...keyFile, IsPath: false });
+      expect(browse()).toBeNull();
+    });
+
+    it('takes the path the picker returns', () => {
+      show(keyFile);
+      component.onPathPicked('/keys/id_ed25519');
+      expect(component.control()?.value).toBe('/keys/id_ed25519');
+      expect(component.control()?.dirty).toBe(true);
+    });
+
+    it('gives each item of a list of paths its own picker', () => {
+      show({ ...keyFile, Name: 'files_from', Type: '[]string' });
+      expect(component.controlType()).toBe('array');
+      component.addArrayItem();
+      fixture.detectChanges();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('app-path-pick-button')
+      ).toHaveLength(1);
+
+      show({ ...keyFile, Name: 'include', Type: '[]string', IsPath: false });
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('app-path-pick-button')
+      ).toHaveLength(0);
+    });
+
+    it('says in its details that rclone runs a program', () => {
+      const command: RcConfigOption = {
+        Name: 'password_command',
+        FieldName: 'PasswordCommand',
+        Help: 'Command for supplying the config password.',
+        Type: 'SpaceSepList',
+        DefaultStr: '',
+        Exec: true,
+      };
+      show(command);
+      expect(component.hasDetails()).toBe(true);
+      component.detailsOpen.set(true);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('shared.settingControl.runsProgram');
+    });
   });
 
   it('edits log format Bits as a list when rclone supplies no examples', () => {

@@ -11,6 +11,14 @@ export interface RemoteConfig {
   [key: string]: unknown;
 }
 
+/**
+ * A remote defined by `RCLONE_CONFIG_*` environment variables: it has no section in the config
+ * file, so rclone gives only its type, and it cannot be edited, cloned, exported or deleted here.
+ */
+export function isEnvironmentRemote(config: RemoteConfig | null | undefined): boolean {
+  return config?.['source'] === 'environment';
+}
+
 export interface RemoteProvider {
   name: string;
   description: string;

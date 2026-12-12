@@ -34,6 +34,7 @@ import {
   isOperationActionInProgress,
   availableOverviewOrigins,
   matchesOriginFilter,
+  isEnvironmentRemote,
 } from '@app/types';
 import { DiskUsagePanelComponent } from '../../../../shared/detail-shared/disk-usage-panel/disk-usage-panel.component';
 import { JobsPanelComponent } from '../../../../shared/detail-shared/jobs-panel/jobs-panel.component';
@@ -249,6 +250,9 @@ export class GeneralDetailComponent {
     },
     settings: this.selectedRemote().config,
     buttonLabel: 'dashboard.generalDetail.editConfiguration',
+    readOnlyNote: isEnvironmentRemote(this.selectedRemote().config)
+      ? 'detailShared.settings.environmentRemote'
+      : undefined,
   }));
 
   readonly diskUsageConfig = computed<DiskUsage>(() => this.selectedRemote().status.diskUsage);

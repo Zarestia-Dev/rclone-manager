@@ -3,6 +3,7 @@ import {
   createDefaultRemoteStatus,
   createDefaultRemoteOperationState,
   createDefaultRemoteFeatures,
+  isEnvironmentRemote,
 } from './remotes';
 import { OPERATION_REGISTRY } from './operation-registry';
 
@@ -54,5 +55,15 @@ describe('Remote Factory Functions', () => {
       expect(features.IsLocal).toBe(true);
       expect(features.loading).toBe(true);
     });
+  });
+});
+
+describe('isEnvironmentRemote', () => {
+  it('is true only for a remote rclone reports as defined by environment variables', () => {
+    expect(isEnvironmentRemote({ name: 'a', type: 's3', source: 'environment' })).toBe(true);
+    expect(isEnvironmentRemote({ name: 'a', type: 's3', source: 'file' })).toBe(false);
+    expect(isEnvironmentRemote({ name: 'a', type: 's3' })).toBe(false);
+    expect(isEnvironmentRemote(null)).toBe(false);
+    expect(isEnvironmentRemote(undefined)).toBe(false);
   });
 });

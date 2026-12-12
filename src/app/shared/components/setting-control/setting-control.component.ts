@@ -45,6 +45,7 @@ import { LineBreaksPipe } from '@app/pipes';
 import { NumberInputComponent } from '../number-input/number-input.component';
 import { HighlightComponent } from '../highlight/highlight.component';
 import { ListFieldComponent } from '../list-field/list-field.component';
+import { PathPickButtonComponent } from '../path-pick-button/path-pick-button.component';
 import { SettingRowComponent, SettingRowLayout } from '../setting-row/setting-row.component';
 import { RemoteManagementService } from 'src/app/services/remote/remote-management.service';
 import { RcloneValueMapperService } from 'src/app/services/remote/rclone-value-mapper.service';
@@ -138,6 +139,7 @@ export function summarizeHelp(help: string): { summary: string; rest: string } {
     SettingRowComponent,
     HighlightComponent,
     ListFieldComponent,
+    PathPickButtonComponent,
   ],
   templateUrl: './setting-control.component.html',
   styleUrl: './setting-control.component.scss',
@@ -203,6 +205,8 @@ export class SettingControlComponent implements ControlValueAccessor, Validator 
     const opt = this.mergedOption();
     if (!opt) return false;
     if (opt.IsPassword || opt.Sensitive) return true;
+    // A path to a key file is not the key: its name must not mask it.
+    if (opt.IsPath) return false;
     const name = opt.Name.toLowerCase();
     return SENSITIVE_KEYS.some(key => name.includes(key.toLowerCase()));
   });
@@ -247,7 +251,9 @@ export class SettingControlComponent implements ControlValueAccessor, Validator 
   readonly title = computed(() => this.translateOption('title'));
   readonly help = computed(() => summarizeHelp(this.translateOption('help')));
   readonly detailsOpen = signal(false);
-  readonly hasDetails = computed(() => this.showFlag() || !!this.help().rest);
+  readonly hasDetails = computed(
+    () => this.showFlag() || !!this.help().rest || !!this.mergedOption()?.Exec
+  );
 
   readonly rowLayout = computed<SettingRowLayout>(() => {
     switch (this.controlType()) {
@@ -941,6 +947,16 @@ export class SettingControlComponent implements ControlValueAccessor, Validator 
     }
 
     return validators;
+  }
+
+  /** A path chosen with the picker of the machine rclone runs on. */
+  onPathPicked(path: string): void {
+    const ctrl = this.control();
+    if (!ctrl || this.isDisabled()) return;
+    ctrl.setValue(path);
+    ctrl.markAsDirty();
+    ctrl.markAsTouched();
+    this.commitValue();
   }
 
   async obscureFieldValue(event: MouseEvent): Promise<void> {
