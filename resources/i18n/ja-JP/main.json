@@ -1137,22 +1137,19 @@
     "settingControl": {
       "default": "デフォルト: {{value}}",
       "resetToDefault": "デフォルトに戻す",
+      "details": "詳細情報",
       "obscureValue": "rcloneを使用してパスワードを難読化",
       "enabled": "有効",
       "disabled": "無効",
       "addItem": "項目を追加",
-      "increase": "増やす",
-      "decrease": "減らす",
       "autoUnset": "自動 (未設定)",
-      "true": "有効",
-      "false": "無効",
       "none": "なし",
       "date": "日付",
-      "time": "時刻",
       "others": "その他",
       "aria": {
         "item": "{{name}} 項目 {{index}}",
-        "removeItem": "{{name}} 項目を削除",
+        "removeItem": "{{name}} 項目 {{index}} を削除",
+        "addItem": "新しい {{name}} 項目を追加",
         "date": "{{name}} の日付",
         "time": "{{name}} の時刻"
       },
@@ -2377,15 +2374,19 @@
       "resetAll": "全ての設定をリセット",
       "noSettingsFound": "一致する設定が見つかりません",
       "trySearching": "検索キーワードの例:",
+      "env": {
+        "locked": "環境変数で設定されています",
+        "hint": "この環境変数を設定すると、アプリの実行中はこの設定が上書きされます。値は保存されません。ここで変更するには、環境変数を削除してください。"
+      },
+      "searchSuggestions": {
+        "startup": "起動",
+        "tray": "トレイ",
+        "bandwidth": "帯域幅",
+        "log": "ログ"
+      },
       "readyToRestartHeader": "再起動が必要な設定",
-      "readyToRestartDesc": "以下の変更を有効にするにはエンジンの再起動が必要です:",
       "discardChanges": "変更を破棄",
       "saveAndRestart": "保存してエンジンを再起動",
-      "enabled": "有効",
-      "disabled": "無効",
-      "items": "個の項目",
-      "resetToDefault": "デフォルトに戻す",
-      "addItem": "項目を追加",
       "validation": {
         "required": "この項目は必須です。",
         "integer": "有効な整数である必要があります。",
@@ -2410,16 +2411,9 @@
         "discardChanges": "保留中の変更を破棄",
         "saveAndRestart": "変更を保存してエンジンを再起動",
         "settingsCategories": "設定カテゴリー",
-        "itemIndex": "項目 {{index}}",
-        "removeItemIndex": "項目 {{index}} を削除",
-        "addNewItem": "新しい {{name}} 項目を追加",
         "filePathFor": "{{name}} のファイルパス",
         "browseFor": "{{name}} を参照",
-        "folderPathFor": "{{name}} のフォルダパス",
-        "scrollToPending": "変更保留中セクションへスクロール"
-      },
-      "pendingChangesTooltip": {
-        "other": "エンジンの再起動が必要な未保存の変更が {{count}} 件あります。クリックして移動します。"
+        "folderPathFor": "{{name}} のフォルダパス"
       }
     },
     "export": {
@@ -2556,7 +2550,6 @@
         "engineOffline": "エンジンがオフラインです"
       },
       "notifications": {
-        "switchFailed": "切り替えに失敗しました: {{message}}",
         "connectionSuccess": "接続に成功しました",
         "fileSelectFailed": "ファイルの選択に失敗しました",
         "saveFailed": "バックエンドの保存に失敗しました: {{message}}",
@@ -2730,10 +2723,17 @@
         "placeholderPage": "{{page}} 内を検索...",
         "emptyResult": "Rcloneフラグが見つかりません",
         "emptySettings": "フラグが見つかりません",
-        "adjustTerms": "検索条件を変更してください",
+        "hint": "フラグ（--transfers や RCLONE_TRANSFERS）、名前、または説明に含まれる単語で検索できます。",
+        "didYouMean": "もしかして: {{flag}}",
+        "otherPages": {
+          "other": "他のページにさらに {{count}} 件の一致があります"
+        },
         "showing": {
           "other": "{{count}} 個中 {{shown}} 個のフラグを表示"
         }
+      },
+      "aria": {
+        "navigateTo": "{{place}} の {{name}} を開く"
       },
       "pageTitle": {
         "home": "Rcloneフラグ",
