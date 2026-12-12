@@ -1150,22 +1150,19 @@
     "settingControl": {
       "default": "Défaut : {{value}}",
       "resetToDefault": "Réinitialiser par défaut",
+      "details": "Détails",
       "obscureValue": "Masquer le mot de passe avec rclone",
       "enabled": "Activé",
       "disabled": "Désactivé",
       "addItem": "Ajouter un élément",
-      "increase": "Augmenter",
-      "decrease": "Réduire",
       "autoUnset": "Auto (réinitialiser)",
-      "true": "Vrai",
-      "false": "Faux",
       "none": "aucun",
       "date": "Date",
-      "time": "Temps",
       "others": "autres",
       "aria": {
         "item": "{{name}} élément {{index}}",
-        "removeItem": "Retirer un élément {{name}}",
+        "removeItem": "Retirer l'élément {{index}} de {{name}}",
+        "addItem": "Ajouter un nouvel élément {{name}}",
         "date": "Date : {{name}}",
         "time": "{{name}} temps"
       },
@@ -2401,15 +2398,19 @@
       "resetAll": "Réinitialiser tous les paramètres",
       "noSettingsFound": "Aucun paramètre correspondant",
       "trySearching": "Essayez de rechercher :",
+      "env": {
+        "locked": "Défini par une variable d'environnement",
+        "hint": "Cette variable d'environnement remplace le paramètre tant que l'application s'exécute. La valeur n'est pas enregistrée. Supprimez la variable pour modifier le paramètre ici."
+      },
+      "searchSuggestions": {
+        "startup": "démarrage",
+        "tray": "zone de notification",
+        "bandwidth": "bande passante",
+        "log": "journal"
+      },
       "readyToRestartHeader": "Redémarrage des paramètres requis",
-      "readyToRestartDesc": "Les modifications suivantes nécessitent un redémarrage du moteur pour prendre effet :",
       "discardChanges": "Annuler les modifications",
       "saveAndRestart": "Enregistrer et redémarrer le moteur",
-      "enabled": "Activé",
-      "disabled": "Désactivé",
-      "items": "éléments",
-      "resetToDefault": "Réinitialiser par défaut",
-      "addItem": "Ajouter un élément",
       "validation": {
         "required": "Ce champ est obligatoire.",
         "integer": "Doit être un chiffre entier valide.",
@@ -2434,17 +2435,9 @@
         "discardChanges": "Ignorer les modifications en attente",
         "saveAndRestart": "Enregistrer les modifications et redémarrer le moteur",
         "settingsCategories": "Catégories de paramètres",
-        "itemIndex": "Objet {{index}}",
-        "removeItemIndex": "Supprimer l'élément {{index}}",
-        "addNewItem": "Ajouter un nouvel élément {{name}}",
         "filePathFor": "Chemin du fichier pour {{name}}",
         "browseFor": "Parcourir pour {{name}}",
-        "folderPathFor": "Chemin du dossier pour {{name}}",
-        "scrollToPending": "Défiler jusqu'à la section des modifications en attente"
-      },
-      "pendingChangesTooltip": {
-        "one": "Vous avez {{count}} modification non enregistrée nécessitant un redémarrage du moteur. Cliquez pour l'afficher.",
-        "other": "Vous avez {{count}} modifications non enregistrées nécessitant un redémarrage du moteur. Cliquez pour les afficher."
+        "folderPathFor": "Chemin du dossier pour {{name}}"
       }
     },
     "export": {
@@ -2581,7 +2574,6 @@
         "engineOffline": "Moteur hors ligne"
       },
       "notifications": {
-        "switchFailed": "Échec du changement : {{message}}",
         "connectionSuccess": "Connexion réussie",
         "fileSelectFailed": "Échec de la sélection du fichier",
         "saveFailed": "Échec de la sauvegarde du backend : {{message}}",
@@ -2755,11 +2747,19 @@
         "placeholderPage": "Rechercher dans {{page}}...",
         "emptyResult": "Aucun flag de rclone trouvé",
         "emptySettings": "Aucun flag trouvé",
-        "adjustTerms": "Essayez d’ajuster vos termes de recherche",
+        "hint": "Recherchez par flag (--transfers ou RCLONE_TRANSFERS), par nom ou par un mot de la description.",
+        "didYouMean": "Vouliez-vous dire {{flag}} ?",
+        "otherPages": {
+          "one": "{{count}} résultat de plus dans d’autres pages",
+          "other": "{{count}} résultats de plus dans d’autres pages"
+        },
         "showing": {
           "one": "Affichage de {{shown}} sur {{count}} option",
           "other": "Affichage de {{shown}} sur {{count}} options"
         }
+      },
+      "aria": {
+        "navigateTo": "Ouvrir {{name}} dans {{place}}"
       },
       "pageTitle": {
         "home": "Flags de rclone",
