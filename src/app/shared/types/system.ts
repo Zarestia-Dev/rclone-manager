@@ -188,6 +188,10 @@ export interface RcloneFlagMetadata {
   hidden?: boolean;
   /** The `category.key` of an on/off setting that has to be on for this one to apply. */
   depends_on?: string;
+  /** An environment variable sets this setting for this run: it cannot be changed here. */
+  env_override?: boolean;
+  /** The environment variable that overrides this setting, set or not (absent for secrets). */
+  env_var?: string;
 }
 
 export interface SettingMetadata<T = ConfigValue> {
@@ -235,13 +239,6 @@ export interface PendingChange {
   key: string;
   value: ConfigValue; // Replaced unknown
   metadata: SettingMetadata;
-}
-
-export interface PendingChangeDisplay {
-  displayName: string;
-  category: string;
-  key: string;
-  value: unknown;
 }
 
 export type ViewId =

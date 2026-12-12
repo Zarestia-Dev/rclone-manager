@@ -24,6 +24,7 @@ import { ConfigSearchService } from 'src/app/services/remote/config-search.servi
 import { RemoteManagementService } from 'src/app/services/remote/remote-management.service';
 import { JsonEditorComponent } from 'src/app/shared/components/json-editor/json-editor.component';
 import { SettingControlComponent } from 'src/app/shared/components/setting-control/setting-control.component';
+import { SettingGroupComponent } from 'src/app/shared/components/setting-group/setting-group.component';
 import {
   INITIAL_COMMAND_OPTIONS,
   syncNonInteractiveOption,
@@ -60,6 +61,7 @@ import { PillDirective } from '../../directives/pill.directive';
     MatAutocompleteModule,
     MatButtonModule,
     SettingControlComponent,
+    SettingGroupComponent,
     JsonEditorComponent,
     TranslatePipe,
     MatIcon,
@@ -87,7 +89,6 @@ export class RemoteConfigStepComponent {
   readonly remoteTypes = input<RemoteType[]>([]);
   readonly visibility = input<RemoteConfigStepVisibility>({});
   readonly showAdvancedOptions = input<boolean>(false);
-  readonly autoObscure = input(false);
   readonly disabled = input(false);
   readonly searchQuery = input<string>('');
   readonly initialCommandOptions = input<CommandOption[]>(INITIAL_COMMAND_OPTIONS);
@@ -206,14 +207,10 @@ export class RemoteConfigStepComponent {
     ];
   });
 
-  readonly showObscureButton = computed(() => {
-    const options = this.commandOptions();
-    return (
-      !this.autoObscure() ||
-      !options.some(option => option.key === 'obscure' && option.value === true) ||
-      options.some(option => option.key === 'noObscure' && option.value === true)
-    );
-  });
+  /** rclone obscures the passwords it is given unless `noObscure` says they already are. */
+  readonly showObscureButton = computed(() =>
+    this.commandOptions().some(option => option.key === 'noObscure' && option.value === true)
+  );
 
   // ── Effects ───────────────────────────────────────────────────────────────
 

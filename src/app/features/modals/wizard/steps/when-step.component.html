@@ -39,21 +39,19 @@
         />
       } @else {
         @let delay = kind === 'watch' ? 'watchDelay' : 'autoStartDelay';
-        <div class="schedule-editor delay-row">
-          <div class="delay-info">
-            <span class="delay-title">{{ 'wizards.appOperation.' + delay | translate }}</span>
-            <span class="delay-hint">{{
-              'wizards.appOperation.' + delay + 'Hint' | translate
-            }}</span>
-          </div>
+        <app-setting-row
+          class="schedule-editor"
+          layout="compact"
+          [title]="'wizards.appOperation.' + delay | translate"
+          [subtitle]="'wizards.appOperation.' + delay + 'Hint' | translate"
+        >
           <app-number-input
             [ngModel]="kind === 'watch' ? state.scheduleWatchDelay() : state.scheduleStartupDelay()"
             (ngModelChange)="state.setDelay(kind, $event)"
             [min]="0"
-            [allowNegative]="false"
             [ariaLabel]="'wizards.appOperation.' + delay | translate"
           />
-        </div>
+        </app-setting-row>
       }
     }
   </div>

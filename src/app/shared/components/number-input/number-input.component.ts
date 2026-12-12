@@ -1,35 +1,29 @@
 import {
-  Component,
   ChangeDetectionStrategy,
+  Component,
+  computed,
   forwardRef,
   input,
-  signal,
   OnDestroy,
   output,
+  signal,
 } from '@angular/core';
-import {
-  ControlValueAccessor,
-  NG_VALUE_ACCESSOR,
-  FormControl,
-  ReactiveFormsModule,
-} from '@angular/forms';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MatButtonModule } from '@angular/material/button';
+import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { TranslatePipe } from '@ngx-translate/core';
 
+const HOLD_DELAY_MS = 400;
+const HOLD_INTERVAL_MS = 80;
+
+/**
+ * A number field with − and + inside it: the buttons step on press and repeat while held, the
+ * arrow keys step too. `valueCommit` fires when the user is done (blur, Enter, end of a press or
+ * of a key), and only if the value changed, so a caller can save there.
+ */
 @Component({
   selector: 'app-number-input',
-  imports: [
-    ReactiveFormsModule,
-    MatButtonModule,
-    MatIconModule,
-    MatInputModule,
-    MatFormFieldModule,
-    TranslatePipe,
-  ],
+  imports: [MatFormFieldModule, MatInputModule, MatIconModule],
   templateUrl: './number-input.component.html',
   styleUrl: './number-input.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,57 +36,47 @@ import { TranslatePipe } from '@ngx-translate/core';
   ],
 })
 export class NumberInputComponent implements ControlValueAccessor, OnDestroy {
-  readonly placeholder = input<string>('');
-  readonly step = input<number | 'any'>(1);
-  readonly min = input<number | undefined>(undefined);
-  readonly max = input<number | undefined>(undefined);
-  readonly isFloat = input<boolean>(false);
-  readonly isSensitive = input<boolean>(false);
-  readonly ariaLabel = input<string>('');
-  readonly allowNegative = input<boolean>(true);
+  readonly placeholder = input('');
+  readonly step = input(1);
+  readonly min = input<number>();
+  readonly max = input<number>();
+  readonly isFloat = input(false);
+  readonly ariaLabel = input('');
+  /** Shows the field in its error state (it holds no form control of its own); the caller owns the message. */
+  readonly invalid = input(false);
 
-  readonly inputBlur = output<void>();
+  readonly valueCommit = output<void>();
 
-  readonly innerControl = new FormControl<string | number | null>(null);
+  protected readonly text = signal('');
+  protected readonly disabled = signal(false);
 
-  // Hold Timer (stepper long-press)
+  private readonly value = signal<number | null>(null);
+  protected readonly atMin = computed(() => this.isAtBound(this.min(), -1));
+  protected readonly atMax = computed(() => this.isAtBound(this.max(), 1));
+  /** Negative numbers are typed only where the lower bound allows them. */
+  protected readonly allowNegative = computed(() => (this.min() ?? -Infinity) < 0);
+
+  private changed = false;
+  private holdDelay: ReturnType<typeof setTimeout> | null = null;
   private holdInterval: ReturnType<typeof setInterval> | null = null;
-  private holdTimeout: ReturnType<typeof setTimeout> | null = null;
-  private readonly HOLD_DELAY = 400;
-  private readonly HOLD_INTERVAL = 80;
 
   private onChange: (value: number | null) => void = () => {
-    /* empty */
+    /* replaced by registerOnChange */
   };
   private onTouched: () => void = () => {
-    /* empty */
+    /* replaced by registerOnTouched */
   };
 
-  readonly disabled = signal(false);
-
-  constructor() {
-    this.innerControl.valueChanges.pipe(takeUntilDestroyed()).subscribe(val => {
-      if (val === null || val === undefined || val === '') {
-        this.onChange(null);
-        return;
-      }
-      const numVal = this.isFloat() ? parseFloat(String(val)) : parseInt(String(val), 10);
-      this.onChange(isNaN(numVal) ? null : numVal);
-    });
-  }
-
   ngOnDestroy(): void {
-    if (this.holdTimeout) clearTimeout(this.holdTimeout);
-    if (this.holdInterval) clearInterval(this.holdInterval);
+    this.clearHold();
   }
 
   writeValue(value: unknown): void {
-    if (value === null || value === undefined || value === '') {
-      this.innerControl.setValue(null, { emitEvent: false });
-      return;
-    }
-    const parsed = this.isFloat() ? parseFloat(String(value)) : parseInt(String(value), 10);
-    this.innerControl.setValue(isNaN(parsed) ? null : parsed, { emitEvent: false });
+    // The form already holds a number: whether the field takes decimals matters only for typing.
+    const number = value === null || value === undefined || value === '' ? NaN : Number(value);
+    const parsed = Number.isNaN(number) ? null : number;
+    this.value.set(parsed);
+    this.text.set(parsed === null ? '' : String(parsed));
   }
 
   registerOnChange(fn: (value: number | null) => void): void {
@@ -105,119 +89,116 @@ export class NumberInputComponent implements ControlValueAccessor, OnDestroy {
 
   setDisabledState(isDisabled: boolean): void {
     this.disabled.set(isDisabled);
-    if (isDisabled) {
-      this.innerControl.disable({ emitEvent: false });
-    } else {
-      this.innerControl.enable({ emitEvent: false });
+  }
+
+  /** Keeps only what a number can contain, so a paste or a soft keyboard cannot add letters. */
+  protected onInput(event: Event): void {
+    const field = event.target as HTMLInputElement;
+    const cleaned = this.sanitize(field.value);
+    if (cleaned !== field.value) field.value = cleaned;
+    this.text.set(cleaned);
+    this.setValue(this.parse(cleaned));
+  }
+
+  protected onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Enter') {
+      this.finish();
+    } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.stepBy(event.key === 'ArrowUp' ? 1 : -1);
     }
   }
 
-  onBlur(): void {
-    const val = this.innerControl.value;
-    if (val !== null && val !== undefined && val !== '') {
-      // Validate boundaries on blur
-      const current = this.isFloat() ? parseFloat(String(val)) : parseInt(String(val), 10);
-      if (!isNaN(current)) {
-        let bounded = current;
-        const minVal = this.min();
-        const maxVal = this.max();
-        if (minVal !== undefined && bounded < minVal) {
-          bounded = minVal;
-        }
-        if (maxVal !== undefined && bounded > maxVal) {
-          bounded = maxVal;
-        }
-        if (bounded !== current) {
-          this.innerControl.setValue(bounded);
-        }
+  protected onKeyup(event: KeyboardEvent): void {
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') this.emitCommit();
+  }
+
+  protected onBlur(): void {
+    this.finish();
+    this.onTouched();
+  }
+
+  protected startHold(direction: 1 | -1, event: PointerEvent): void {
+    if (this.disabled()) return;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    this.clearHold();
+    this.stepBy(direction);
+    this.holdDelay = setTimeout(() => {
+      this.holdInterval = setInterval(() => this.stepBy(direction), HOLD_INTERVAL_MS);
+    }, HOLD_DELAY_MS);
+  }
+
+  protected stopHold(): void {
+    if (!this.holdDelay && !this.holdInterval) return;
+    this.clearHold();
+    this.emitCommit();
+  }
+
+  /** Brings a typed value inside min and max, then reports it. */
+  private finish(): void {
+    const value = this.value();
+    if (value !== null) {
+      const bounded = this.clamp(value);
+      if (bounded !== value) {
+        this.text.set(String(bounded));
+        this.setValue(bounded);
       }
     }
-    this.onTouched();
-    this.inputBlur.emit();
+    this.emitCommit();
   }
 
-  onStepClick(event: MouseEvent, action: 'increment' | 'decrement'): void {
-    // Pointer presses already step in startHold; keyboard and assistive clicks have no click count.
-    if (event.detail !== 0) return;
-    this.stepChange(action === 'increment' ? 1 : -1);
-    this.onBlur();
-  }
-
-  startHold(action: 'increment' | 'decrement'): void {
+  private stepBy(direction: 1 | -1): void {
     if (this.disabled()) return;
-    this.stopHold();
-    const dir = action === 'increment' ? 1 : -1;
-    this.stepChange(dir);
-    this.holdTimeout = setTimeout(() => {
-      this.holdInterval = setInterval(() => this.stepChange(dir), this.HOLD_INTERVAL);
-    }, this.HOLD_DELAY);
+    const next = this.clamp((this.value() ?? 0) + this.step() * direction);
+    // At the bound the button turns disabled and may never see the pointer go up: the press ends here.
+    if (next === this.value()) {
+      this.clearHold();
+      this.emitCommit();
+      return;
+    }
+    // A float step such as 0.1 must not leave 0.30000000000000004 in the field.
+    const rounded = this.isFloat() ? parseFloat(next.toPrecision(15)) : next;
+    this.text.set(String(rounded));
+    this.setValue(rounded);
   }
 
-  stopHold(): void {
-    if (this.holdTimeout) clearTimeout(this.holdTimeout);
+  private setValue(value: number | null): void {
+    this.value.set(value);
+    this.changed = true;
+    this.onChange(value);
+  }
+
+  private emitCommit(): void {
+    if (!this.changed) return;
+    this.changed = false;
+    this.valueCommit.emit();
+  }
+
+  private clearHold(): void {
+    if (this.holdDelay) clearTimeout(this.holdDelay);
     if (this.holdInterval) clearInterval(this.holdInterval);
-    this.holdTimeout = this.holdInterval = null;
-    this.onBlur();
+    this.holdDelay = this.holdInterval = null;
   }
 
-  private stepChange(direction: 1 | -1): void {
-    if (this.disabled()) return;
-    const current = this.innerControl.value;
-    const num = current !== null && !isNaN(Number(current)) ? Number(current) : 0;
-    const stepVal = this.step();
-    const parsedStep = stepVal === 'any' ? 1.0 : stepVal;
-    const next = num + parsedStep * direction;
-
-    // Apply min/max boundary constraints during active stepping
-    const minVal = this.min();
-    const maxVal = this.max();
-    if (minVal !== undefined && next < minVal) {
-      this.innerControl.setValue(minVal);
-      return;
-    }
-    if (maxVal !== undefined && next > maxVal) {
-      this.innerControl.setValue(maxVal);
-      return;
-    }
-
-    const isFloatVal = this.isFloat();
-    this.innerControl.setValue(isFloatVal ? parseFloat(next.toPrecision(15)) : next);
+  private clamp(value: number): number {
+    return Math.min(this.max() ?? Infinity, Math.max(this.min() ?? -Infinity, value));
   }
 
-  onNumberInput(event: KeyboardEvent): void {
-    const navigationKeys = [
-      'Backspace',
-      'Delete',
-      'Tab',
-      'Escape',
-      'Enter',
-      'Home',
-      'End',
-      'ArrowLeft',
-      'ArrowRight',
-      'ArrowUp',
-      'ArrowDown',
-    ];
-    if (navigationKeys.includes(event.key) || event.ctrlKey || event.metaKey) return;
-
-    if (event.key === '-' && this.allowNegative()) {
-      const inputEl = event.target as HTMLInputElement;
-      if (inputEl.selectionStart === 0 && !inputEl.value.includes('-')) return;
-    }
-
-    if (this.isFloat() && (event.key === '.' || event.key === ',')) {
-      const inputEl = event.target as HTMLInputElement;
-      if (!inputEl.value.includes('.') && !inputEl.value.includes(',')) return;
-    }
-
-    if (!/^\d$/.test(event.key)) {
-      event.preventDefault();
-    }
+  private isAtBound(bound: number | undefined, direction: 1 | -1): boolean {
+    const value = this.value();
+    return bound !== undefined && value !== null && (value - bound) * direction >= 0;
   }
 
-  preventClipboardOnSensitive(event: ClipboardEvent): void {
-    if (this.isSensitive()) {
-      event.preventDefault();
-    }
+  private parse(text: string): number | null {
+    const value = this.isFloat() ? parseFloat(text) : parseInt(text, 10);
+    return Number.isNaN(value) ? null : value;
+  }
+
+  private sanitize(raw: string): string {
+    const decimal = this.isFloat();
+    const cleaned = raw.replace(decimal ? /[^\d.,-]/g : /[^\d-]/g, '').replace(/,/g, '.');
+    const negative = this.allowNegative() && cleaned.startsWith('-') ? '-' : '';
+    const [whole, ...fraction] = cleaned.replace(/-/g, '').split('.');
+    return negative + whole + (decimal && fraction.length ? '.' + fraction.join('') : '');
   }
 }

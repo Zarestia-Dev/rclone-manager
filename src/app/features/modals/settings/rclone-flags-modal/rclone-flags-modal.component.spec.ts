@@ -96,6 +96,17 @@ describe('RcloneFlagsModalComponent search', () => {
     }
   });
 
+  it('shows a result with its translated title, the first line of its help and its flag', () => {
+    TestBed.inject(TranslateService).setTranslation('tr', {
+      vfs_cache_mode: { title: 'Önbellek modu', help: 'Önbellek kipi.\nİkinci satır.' },
+    });
+    component.searchQuery.set('--vfs-cache-mode');
+    const [vm] = component.globalSearchResultViewModels();
+    expect(vm.title).toBe('Önbellek modu');
+    expect(vm.summary).toBe('Önbellek kipi.');
+    expect(vm.flag).toBe('--vfs-cache-mode');
+  });
+
   it('preserves the category JSON editor and invalid input while filtering its chips', async () => {
     jsonMode.set(true);
     component.navigateTo('vfs', 'General');

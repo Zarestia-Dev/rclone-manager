@@ -158,19 +158,19 @@
           <mat-icon svgIcon="server" aria-hidden="true"></mat-icon>
           {{ 'modals.wizard.where.shareConnection' | translate }}
         </span>
-        <div class="delay-row">
-          <div class="delay-info">
-            <span class="delay-title">{{ 'modals.wizard.where.sharePort' | translate }}</span>
-            <span class="delay-hint">{{ 'modals.wizard.where.sharePortHint' | translate }}</span>
-          </div>
+        <app-setting-row
+          layout="compact"
+          [title]="'modals.wizard.where.sharePort' | translate"
+          [subtitle]="'modals.wizard.where.sharePortHint' | translate"
+        >
           <app-number-input
             [ngModel]="state.sharePort()"
             (ngModelChange)="state.setSharePort($event)"
             [min]="1024"
-            [allowNegative]="false"
             [ariaLabel]="'modals.wizard.where.sharePort' | translate"
+            [invalid]="!state.sharePortValid()"
           />
-        </div>
+        </app-setting-row>
         @if (!state.sharePortValid()) {
           <app-alert-banner
             severity="warning"

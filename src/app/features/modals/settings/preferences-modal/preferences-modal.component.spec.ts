@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconRegistry } from '@angular/material/icon';
-import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService, TranslationObject } from '@ngx-translate/core';
+import { FormArray } from '@angular/forms';
 import { Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PreferencesModalComponent } from './preferences-modal.component';
@@ -19,6 +20,7 @@ describe('PreferencesModalComponent', () => {
   const getSettingValue = vi.fn();
   const saveSetting = vi.fn();
   const showError = vi.fn();
+  const resetSetting = vi.fn();
   const dialogData: { category?: string; title?: string } = {};
   /** The file browser's preferences, as its menu opens them. */
   const openFileBrowserPreferences = (): void => {
@@ -28,6 +30,7 @@ describe('PreferencesModalComponent', () => {
   };
 
   beforeEach(() => {
+    saveSetting.mockReset().mockResolvedValue(undefined);
     delete dialogData.category;
     delete dialogData.title;
     TestBed.configureTestingModule({
@@ -79,6 +82,16 @@ describe('PreferencesModalComponent', () => {
                 value: true,
                 metadata: { label: 'settings.hintLabel', depends_on: 'general.missing' },
               },
+              'general.locked_flag': {
+                value_type: 'bool',
+                default: false,
+                value: true,
+                metadata: {
+                  label: 'settings.lockedLabel',
+                  env_override: true,
+                  env_var: 'RCLONE_MANAGER_GENERAL_LOCKED_FLAG',
+                },
+              },
               'general.default_view': {
                 value_type: 'select',
                 default: 'main',
@@ -90,7 +103,10 @@ describe('PreferencesModalComponent', () => {
                 value_type: 'int',
                 default: 5,
                 value: 5,
-                metadata: { label: 'settings.intervalLabel' },
+                metadata: {
+                  label: 'settings.intervalLabel',
+                  env_var: 'RCLONE_MANAGER_GENERAL_POLL_INTERVAL',
+                },
               },
               'general.profile_name': {
                 value_type: 'string',
@@ -108,7 +124,14 @@ describe('PreferencesModalComponent', () => {
                 value_type: 'string[]',
                 default: [],
                 value: [],
+                reserved: ['--rc'],
                 metadata: { label: 'settings.flagsLabel' },
+              },
+              'core.engine_flag': {
+                value_type: 'string',
+                default: '',
+                value: 'a',
+                metadata: { label: 'settings.engineLabel', engine_restart: true },
               },
               'unknown.hidden': { default: false, metadata: { label: 'settings.backgroundLabel' } },
               'nautilus.starred': {
@@ -124,6 +147,7 @@ describe('PreferencesModalComponent', () => {
             }),
             getSettingValue,
             saveSetting,
+            resetSetting,
           },
         },
       ],
@@ -139,14 +163,21 @@ describe('PreferencesModalComponent', () => {
         pathLabel: 'Rclone yolu',
         flagsLabel: 'Ek bayraklar',
         hintLabel: 'İpucu',
+        engineLabel: 'Motor bayrağı',
+        lockedLabel: 'Kilitli ayar',
+      },
+      shared: {
+        settingControl: {
+          resetToDefault: 'Varsayılana sıfırla',
+          details: 'Ayrıntılar',
+          aria: { addItem: 'Yeni {{name}} öğesi ekle' },
+        },
       },
       modals: {
         preferences: {
-          resetToDefault: 'Varsayılana sıfırla',
           aria: {
             filePathFor: '{{name}} için dosya yolu',
             browseFor: '{{name}} için gözat',
-            addNewItem: 'Yeni {{name}} öğesi ekle',
           },
         },
       },
@@ -162,13 +193,13 @@ describe('PreferencesModalComponent', () => {
     ['Profil adı', 'input', 'Profil adı'],
     ['Rclone yolu', 'input', 'Rclone yolu için dosya yolu'],
     ['Rclone yolu', 'button[matSuffix]', 'Rclone yolu için gözat'],
-    ['Rclone yolu', '.reset-btn', 'Varsayılana sıfırla: Rclone yolu'],
+    ['Rclone yolu', '.reset', 'Varsayılana sıfırla: Rclone yolu'],
     ['Ek bayraklar', 'button', 'Yeni Ek bayraklar öğesi ekle'],
   ])('uses the translated title of %s to name its %s', (title, selector, name) => {
     fixture.detectChanges();
     const root: HTMLElement = fixture.nativeElement;
-    const row = Array.from(root.querySelectorAll('.setting-item')).find(
-      item => item.querySelector('.setting-title span')?.textContent?.trim() === title
+    const row = Array.from(root.querySelectorAll('app-setting-row')).find(
+      item => item.querySelector('.title')?.textContent?.trim() === title
     );
 
     expect(row?.querySelector(selector)?.getAttribute('aria-label')).toBe(name);
@@ -283,11 +314,143 @@ describe('PreferencesModalComponent', () => {
     });
   });
 
+  it('offers search suggestions in the language of the app, also after it changes', () => {
+    const translate = TestBed.inject(TranslateService);
+    const words = (startup: string): TranslationObject => ({
+      modals: {
+        preferences: { searchSuggestions: { startup, tray: 't', bandwidth: 'b', log: 'l' } },
+      },
+    });
+    translate.setTranslation('tr', words('başlangıç'), true);
+    translate.setTranslation('en', words('startup'));
+    const { searchSuggestions } =
+      TestBed.createComponent(PreferencesModalComponent).componentInstance;
+    expect(searchSuggestions()).toEqual(['başlangıç', 't', 'b', 'l']);
+    translate.use('en');
+    expect(searchSuggestions()).toEqual(['startup', 't', 'b', 'l']);
+  });
+
   it('treats whitespace as an empty search and requires all words', () => {
     component.onSearchTextChange(' \t ');
     expect(component.hasSearchResults()).toBe(false);
     expect(component.searchResults()).toEqual([]);
     component.onSearchTextChange('arka unrelated');
     expect(component.searchResults()).toEqual([]);
+  });
+
+  it('switches an on/off setting when its text is clicked, and saves it', () => {
+    component.toggleSetting('general', 'background_enabled');
+    expect(component.getFormControl('general', 'background_enabled').value).toBe(true);
+    expect(saveSetting).toHaveBeenCalledWith('general', 'background_enabled', true);
+  });
+
+  it('does not switch a setting that is disabled', () => {
+    component.toggleSetting('general', 'background_hint');
+    expect(component.getFormControl('general', 'background_hint').value).toBe(true);
+    expect(saveSetting).not.toHaveBeenCalled();
+  });
+
+  describe('settings that need the engine to restart', () => {
+    it('wait with their names until the user decides', () => {
+      expect(component.hasPendingRestartChanges()).toBe(false);
+      component.updateSetting('core', 'engine_flag', 'b');
+      expect(component.hasPendingRestartChanges()).toBe(true);
+      expect(component.pendingNames()).toBe('Motor bayrağı');
+      expect(saveSetting).not.toHaveBeenCalled();
+    });
+
+    it('are forgotten when the value returns to what is saved', () => {
+      component.updateSetting('core', 'engine_flag', 'b');
+      component.updateSetting('core', 'engine_flag', 'a');
+      expect(component.hasPendingRestartChanges()).toBe(false);
+    });
+
+    it('are saved together on restart, and put back on discard', async () => {
+      component.getFormControl('core', 'engine_flag').setValue('b');
+      component.updateSetting('core', 'engine_flag', 'b');
+      component.discardPendingChanges();
+      expect(component.getFormControl('core', 'engine_flag').value).toBe('a');
+      expect(component.hasPendingRestartChanges()).toBe(false);
+
+      component.updateSetting('core', 'engine_flag', 'c');
+      await component.savePendingChanges();
+      expect(saveSetting).toHaveBeenCalledExactlyOnceWith('core', 'engine_flag', 'c');
+      expect(component.hasPendingRestartChanges()).toBe(false);
+    });
+
+    it('show a bar with both answers, and no bar when nothing waits', () => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.restart-bar')).toBeNull();
+      component.updateSetting('core', 'engine_flag', 'b');
+      fixture.detectChanges();
+      const bar: HTMLElement = fixture.nativeElement.querySelector('.restart-bar');
+      expect(bar.textContent).toContain('Motor bayrağı');
+      expect(bar.querySelectorAll('button').length).toBe(2);
+    });
+  });
+
+  it('shows the message of the first list item that is not valid on the setting itself', () => {
+    component.addArrayItem('general', 'flags');
+    const item = component.getFormControl('general', 'flags') as FormArray;
+    item.at(0).setValue('--rc');
+    item.at(0).markAsTouched();
+    const flags = component.selectedTabViewModels().find(vm => vm.key === 'flags');
+    expect(flags?.isInvalid).toBe(true);
+    expect(flags?.validationMessage).toContain('reserved');
+  });
+
+  it('groups the search results by tab and marks what they matched', () => {
+    component.onSearchTextChange('arka planda');
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(component.searchResultGroups().map(group => group.items.map(vm => vm.key))).toEqual([
+      ['background_enabled'],
+    ]);
+    expect(
+      Array.from(root.querySelectorAll('app-setting-row .title mark')).map(m => m.textContent)
+    ).toEqual(['Arka', 'planda']);
+  });
+
+  describe('settings an environment variable sets', () => {
+    const row = (root: HTMLElement, title: string): HTMLElement | undefined =>
+      (Array.from(root.querySelectorAll('app-setting-row')) as HTMLElement[]).find(
+        item => item.querySelector('.title')?.textContent?.trim() === title
+      );
+
+    it('are disabled and cannot be switched, with nothing to depend on', () => {
+      const control = component.getFormControl('general', 'locked_flag');
+      expect(control.disabled).toBe(true);
+      component.toggleSetting('general', 'locked_flag');
+      expect(control.value).toBe(true);
+      expect(saveSetting).not.toHaveBeenCalled();
+      expect(component.getFormControl('general', 'poll_interval').enabled).toBe(true);
+    });
+
+    it('stay disabled when the setting they depend on is on', () => {
+      component.getFormControl('general', 'background_enabled').setValue(true);
+      expect(component.getFormControl('general', 'background_hint').enabled).toBe(true);
+      expect(component.getFormControl('general', 'locked_flag').disabled).toBe(true);
+    });
+
+    it('say so under the title and offer no reset, though the value is not the default', () => {
+      fixture.detectChanges();
+      const locked = row(fixture.nativeElement, 'Kilitli ayar');
+      expect(locked?.querySelector('.env-note')?.textContent).toContain('modals.preferences.env');
+      expect(locked?.querySelector('.reset')).toBeNull();
+      expect(row(fixture.nativeElement, 'Yenileme aralığı')?.querySelector('.env-note')).toBeNull();
+    });
+
+    it('name the variable in the details of every setting that has one', () => {
+      fixture.detectChanges();
+      const root: HTMLElement = fixture.nativeElement;
+      expect(row(root, 'Profil adı')?.querySelector('.details-toggle')).toBeNull();
+
+      const interval = row(root, 'Yenileme aralığı');
+      interval?.querySelector<HTMLButtonElement>('.details-toggle')?.click();
+      fixture.detectChanges();
+      expect(interval?.querySelector('.env-var code')?.textContent).toBe(
+        'RCLONE_MANAGER_GENERAL_POLL_INTERVAL'
+      );
+    });
   });
 });

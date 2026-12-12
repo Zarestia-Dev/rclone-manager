@@ -1031,6 +1031,169 @@ button {
   width: 100%;
 }
 
+// The controls of a setting row (app-setting-row) are drawn as GNOME draws them: a flat tint, no
+// line, 34px high (44px under a finger), a 2px ring inside for focus and for an error. The field
+// colour stays Material's, which this theme already maps to libadwaita's.
+app-setting-group .list > * + * {
+  box-shadow: inset 0 1px 0 var(--card-shade-color);
+}
+
+app-setting-row {
+  --mat-form-field-container-height: 34px;
+  --mat-form-field-container-vertical-padding: 7px;
+  --mat-form-field-container-text-size: var(--font-size-md);
+  --mat-form-field-container-text-line-height: 20px;
+  --mat-button-toggle-height: 28px;
+  --mat-button-toggle-shape: var(--radius-xs);
+  --mat-button-toggle-background-color: transparent;
+  --mat-button-toggle-divider-color: transparent;
+  --mat-button-toggle-text-color: var(--window-fg-color);
+  --mat-button-toggle-selected-state-background-color: var(--popover-bg-color);
+  --mat-button-toggle-selected-state-text-color: var(--window-fg-color);
+
+  // On a dark card the popover colour is the card's own, so the chosen segment gets libadwaita's
+  // lighter tint instead.
+  .dark & {
+    --mat-button-toggle-selected-state-background-color: color-mix(
+      in srgb,
+      var(--window-fg-color) 20%,
+      transparent
+    );
+  }
+
+  @media (pointer: coarse) {
+    --mat-form-field-container-height: 44px;
+    --mat-form-field-container-vertical-padding: 12px;
+    --mat-button-toggle-height: 38px;
+  }
+
+  .mat-mdc-form-field .mat-mdc-text-field-wrapper {
+    border-radius: var(--radius-xs);
+  }
+
+  // A button at either end of a field (reveal, obscure, remove, step) sits inside it with a
+  // margin, as in libadwaita's entry rows, instead of filling the field's whole height.
+  .mat-mdc-form-field-icon-prefix > .action-button,
+  .mat-mdc-form-field-icon-suffix > .action-button {
+    width: 26px;
+    height: 26px;
+    border-radius: var(--radius-xs);
+
+    @media (pointer: coarse) {
+      width: 34px;
+      height: 34px;
+    }
+  }
+
+  .mat-mdc-form-field-icon-prefix > .action-button {
+    margin-left: var(--space-xs);
+  }
+
+  .mat-mdc-form-field-icon-suffix > .action-button {
+    margin-right: var(--space-xs);
+  }
+
+  // The toggle of a date or time field is 40px by default, which makes the field taller than the
+  // 34px its text is laid out for: the text then sits above the middle, next to the icon. It
+  // takes the size of the buttons above instead.
+  .mat-datepicker-toggle,
+  .mat-timepicker-toggle {
+    --mat-icon-button-state-layer-size: 26px;
+    --mat-icon-button-icon-size: 20px;
+    margin-right: var(--space-xs);
+
+    @media (pointer: coarse) {
+      --mat-icon-button-state-layer-size: 34px;
+    }
+
+    .mat-mdc-icon-button svg {
+      width: var(--mat-icon-button-icon-size);
+      height: var(--mat-icon-button-icon-size);
+    }
+  }
+
+  // The segments share the row's width, so a long label never pushes the group past the card.
+  .mat-button-toggle-group .mat-button-toggle {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .mat-mdc-form-field.mat-focused .mat-mdc-text-field-wrapper {
+    box-shadow: inset 0 0 0 2px rgba(var(--accent-color-rgb), 0.5);
+  }
+
+  .mat-mdc-form-field.mat-form-field-invalid .mat-mdc-text-field-wrapper {
+    box-shadow: inset 0 0 0 2px rgba(var(--warn-color-rgb), 0.55);
+  }
+
+  .mat-button-toggle-group {
+    padding: 3px;
+    border-radius: var(--radius-xs);
+    background: var(--bg-elevated-4);
+  }
+
+  .mat-button-toggle {
+    border-radius: calc(var(--radius-xs) - 3px);
+    font-weight: 700;
+  }
+
+  .mat-button-toggle-checked {
+    box-shadow: var(--shadow-gnome);
+  }
+}
+
+// What the rows draw with shadows and tints alone gets a line of its own where the system asks for
+// more contrast ("increase contrast") or replaces the colours (forced colors drops shadows).
+$contrast-line: color-mix(in srgb, var(--window-fg-color) 50%, transparent);
+
+@media (prefers-contrast: more) {
+  app-setting-group .list {
+    border: 1px solid $contrast-line;
+  }
+
+  app-setting-group .list > * + * {
+    box-shadow: none;
+    border-top: 1px solid $contrast-line;
+  }
+
+  app-setting-row {
+    .mat-mdc-form-field .mat-mdc-text-field-wrapper {
+      box-shadow: inset 0 0 0 1px $contrast-line;
+    }
+
+    .mat-button-toggle-group {
+      box-shadow: inset 0 0 0 1px $contrast-line;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  app-setting-group .list {
+    border: 1px solid CanvasText;
+  }
+
+  app-setting-group .list > * + * {
+    border-top: 1px solid CanvasText;
+  }
+
+  app-setting-row {
+    .mat-mdc-form-field .mat-mdc-text-field-wrapper,
+    .mat-button-toggle-group {
+      border: 1px solid CanvasText;
+    }
+
+    // The ring that marks focus and error is an outline here; an error is dashed, so it does not
+    // rest on colour alone.
+    .mat-mdc-form-field.mat-focused .mat-mdc-text-field-wrapper {
+      outline: 2px solid Highlight;
+    }
+
+    .mat-mdc-form-field.mat-form-field-invalid .mat-mdc-text-field-wrapper {
+      outline: 2px dashed Highlight;
+    }
+  }
+}
+
 .contextual-action-wrapper {
   display: flex;
   align-items: center;
@@ -1278,6 +1441,34 @@ mat-accordion:not(.dull) {
   &::-webkit-scrollbar {
     display: none;
   }
+}
+
+// Help text that comes as markdown (the linebreaks pipe): its links and its code.
+.help-text {
+  a {
+    color: var(--primary-color-text);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+// A name set in running text: the code of a help text, a flag, an environment variable.
+.code-chip,
+.help-text code {
+  padding: 2px 6px 0;
+  border-radius: var(--radius-xxs);
+  background: var(--bg-elevated-3);
+}
+
+// The part of a text a search matched: app-highlight, and the help text the linebreaks pipe marks.
+mark {
+  border-radius: var(--radius-xxs);
+  background: rgba(var(--accent-color-rgb), 0.28);
+  color: inherit;
 }
 
 .truncate {

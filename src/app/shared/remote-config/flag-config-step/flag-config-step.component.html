@@ -62,15 +62,16 @@
         [existingRemotes]="existingRemotes()"
       />
     } @else if (dynamicFieldBindings().length) {
-      <div class="dynamic-fields" formGroupName="options">
+      <app-setting-group formGroupName="options">
         @for (binding of dynamicFieldBindings(); track binding.trackKey) {
           <app-setting-control
+            [highlight]="searchQuery()"
             [option]="binding.field"
             [formControlName]="binding.controlKey"
             [class.highlighted-field]="highlightedFields().has(binding.controlKey)"
           />
         }
-      </div>
+      </app-setting-group>
     } @else {
       <div class="empty-state">
         <mat-icon svgIcon="search" />

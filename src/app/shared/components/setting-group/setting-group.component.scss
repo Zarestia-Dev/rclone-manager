@@ -1,0 +1,19 @@
+:host {
+  display: block;
+}
+
+h3 {
+  margin: 0 0 var(--space-xs);
+  padding: 0 var(--space-xxs);
+  font-size: var(--font-size-md);
+  font-weight: 700;
+}
+
+// The lines between the rows are drawn in custom-theme.scss: a row may be wrapped in another
+// element, which only a global rule reaches.
+.list {
+  background: var(--view-bg-color);
+  border-radius: var(--radius-sm);
+  box-shadow: inset var(--box-shadow);
+  overflow: hidden;
+}

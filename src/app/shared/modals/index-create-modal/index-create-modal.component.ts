@@ -7,6 +7,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { ConfigValue, RcConfigOption } from '@app/types';
 import { staticFlagDefinitions } from '../../../services/remote/flag-definitions';
 import { SettingControlComponent } from '../../components/setting-control/setting-control.component';
+import { SettingGroupComponent } from '../../components/setting-group/setting-group.component';
 import { AlertBannerComponent } from '../../components/alert-banner/alert-banner.component';
 import { EscapeCloseDirective } from '../../directives/escape-close.directive';
 
@@ -40,6 +41,7 @@ function optionsOf(...fields: string[]): RcConfigOption[] {
     MatIconModule,
     TranslatePipe,
     SettingControlComponent,
+    SettingGroupComponent,
     AlertBannerComponent,
   ],
   hostDirectives: [EscapeCloseDirective],
@@ -71,8 +73,7 @@ function optionsOf(...fields: string[]): RcConfigOption[] {
 
       <form [formGroup]="form">
         @for (section of sections; track section.title) {
-          <section class="form-section">
-            <span class="section-label">{{ section.title | translate }}</span>
+          <app-setting-group [title]="section.title | translate">
             @for (option of section.options; track option.FieldName) {
               <app-setting-control
                 [option]="option"
@@ -80,7 +81,7 @@ function optionsOf(...fields: string[]): RcConfigOption[] {
                 [showFlag]="false"
               />
             }
-          </section>
+          </app-setting-group>
         }
       </form>
     </main>

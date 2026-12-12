@@ -54,26 +54,21 @@
             <ng-container [ngTemplateOutlet]="autoStartToggle" />
           </span>
 
-          <div class="watch-options-container">
-            <div class="watch-option-row">
-              <div class="watch-option-info">
-                <span class="watch-option-title">{{
-                  'wizards.appOperation.autoStartDelay' | translate
-                }}</span>
-                <span class="watch-option-hint">{{
-                  'wizards.appOperation.autoStartDelayHint' | translate
-                }}</span>
-              </div>
-              <div class="watch-option-control">
-                <app-number-input
-                  formControlName="autoStartDelay"
-                  [min]="0"
-                  [allowNegative]="false"
-                  [ariaLabel]="'wizards.appOperation.autoStartDelay' | translate"
-                />
-              </div>
-            </div>
-          </div>
+          <app-setting-group>
+            <app-setting-row
+              layout="compact"
+              [title]="'wizards.appOperation.autoStartDelay' | translate"
+              [subtitle]="'wizards.appOperation.autoStartDelayHint' | translate"
+              [error]="delayError('autoStartDelay')"
+            >
+              <app-number-input
+                formControlName="autoStartDelay"
+                [min]="0"
+                [ariaLabel]="'wizards.appOperation.autoStartDelay' | translate"
+                [invalid]="!!delayError('autoStartDelay')"
+              />
+            </app-setting-row>
+          </app-setting-group>
         </mat-expansion-panel>
       }
       @if (!isMount() && !isServe() && showCronSection()) {
@@ -218,62 +213,37 @@
           </span>
 
           @if (isWatchPossible()) {
-            <div class="watch-options-container">
-              <div class="watch-option-row">
-                <div class="watch-option-info">
-                  <span class="watch-option-title">{{
-                    'wizards.appOperation.watchDelay' | translate
-                  }}</span>
-                  <span class="watch-option-hint">{{
-                    'wizards.appOperation.watchDelayHint' | translate
-                  }}</span>
-                </div>
-                <div class="watch-option-control">
-                  <app-number-input
-                    formControlName="watchDelay"
-                    [min]="0"
-                    [allowNegative]="false"
-                    [ariaLabel]="'wizards.appOperation.watchDelay' | translate"
-                  />
-                  @if (
-                    opFormGroup().get('watchDelay')?.hasError('required') &&
-                    opFormGroup().get('watchDelay')?.touched
-                  ) {
-                    <mat-error class="validation-error">{{
-                      'shared.validation.required' | translate
-                    }}</mat-error>
-                  }
-                  @if (
-                    opFormGroup().get('watchDelay')?.hasError('min') &&
-                    opFormGroup().get('watchDelay')?.touched
-                  ) {
-                    <mat-error class="validation-error">{{
-                      'shared.validation.min' | translate: { val: 0 }
-                    }}</mat-error>
-                  }
-                </div>
-              </div>
+            <app-setting-group>
+              <app-setting-row
+                layout="compact"
+                [title]="'wizards.appOperation.watchDelay' | translate"
+                [subtitle]="'wizards.appOperation.watchDelayHint' | translate"
+                [error]="delayError('watchDelay')"
+              >
+                <app-number-input
+                  formControlName="watchDelay"
+                  [min]="0"
+                  [ariaLabel]="'wizards.appOperation.watchDelay' | translate"
+                  [invalid]="!!delayError('watchDelay')"
+                />
+              </app-setting-row>
 
               @if (operationType() !== 'bisync') {
-                <div class="watch-option-row">
-                  <div class="watch-option-info">
-                    <span class="watch-option-title">{{
-                      'wizards.appOperation.watchChangedOnly' | translate
-                    }}</span>
-                    <span class="watch-option-hint">
-                      {{ 'wizards.appOperation.watchChangedOnlyHint' | translate }}
-                    </span>
-                  </div>
-                  <div class="watch-option-control">
-                    <mat-slide-toggle
-                      formControlName="watchChangedOnly"
-                      [attr.title]="'wizards.appOperation.watchChangedOnlyHint' | translate"
-                      [attr.aria-label]="'wizards.appOperation.watchChangedOnly' | translate"
-                    ></mat-slide-toggle>
-                  </div>
-                </div>
+                <app-setting-row
+                  layout="inline"
+                  [activatable]="true"
+                  [title]="'wizards.appOperation.watchChangedOnly' | translate"
+                  [subtitle]="'wizards.appOperation.watchChangedOnlyHint' | translate"
+                  (activate)="changedOnly.toggle()"
+                >
+                  <mat-slide-toggle
+                    #changedOnly
+                    formControlName="watchChangedOnly"
+                    [aria-label]="'wizards.appOperation.watchChangedOnly' | translate"
+                  />
+                </app-setting-row>
               }
-            </div>
+            </app-setting-group>
 
             @if (watchDelayValue() === 0) {
               <app-alert-banner

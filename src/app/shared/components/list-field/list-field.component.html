@@ -1,0 +1,43 @@
+<div class="items">
+  @for (control of controls(); track control) {
+    <mat-form-field class="no-subscript" subscriptSizing="dynamic">
+      <input
+        matInput
+        [type]="sensitive() ? 'password' : 'text'"
+        [formControl]="control"
+        [attr.aria-label]="
+          'shared.settingControl.aria.item' | translate: { name: label(), index: $index + 1 }
+        "
+        [attr.autocomplete]="sensitive() ? 'off' : null"
+        (copy)="keepSecret($event)"
+        (cut)="keepSecret($event)"
+        (blur)="commit.emit()"
+      />
+      <button
+        matSuffix
+        type="button"
+        class="action-button"
+        [disabled]="disabled()"
+        [attr.title]="
+          'shared.settingControl.aria.removeItem' | translate: { name: label(), index: $index + 1 }
+        "
+        [attr.aria-label]="
+          'shared.settingControl.aria.removeItem' | translate: { name: label(), index: $index + 1 }
+        "
+        (click)="remove.emit($index)"
+      >
+        <mat-icon svgIcon="trash" />
+      </button>
+    </mat-form-field>
+  }
+  <button
+    matButton="outlined"
+    type="button"
+    [disabled]="disabled()"
+    [attr.aria-label]="'shared.settingControl.aria.addItem' | translate: { name: label() }"
+    (click)="add.emit()"
+  >
+    <mat-icon svgIcon="plus" />
+    {{ 'shared.settingControl.addItem' | translate }}
+  </button>
+</div>

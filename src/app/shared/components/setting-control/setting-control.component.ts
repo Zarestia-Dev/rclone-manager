@@ -34,14 +34,18 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule, provideNativeDateAdapter } from '@angular/material/core';
 import { MatTimepickerModule } from '@angular/material/timepicker';
 import { RcConfigOption, SENSITIVE_KEYS } from '@app/types';
 import { Subscription, map } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LineBreaksPipe, RcloneOptionTranslatePipe } from '@app/pipes';
+import { LineBreaksPipe } from '@app/pipes';
 import { NumberInputComponent } from '../number-input/number-input.component';
+import { HighlightComponent } from '../highlight/highlight.component';
+import { ListFieldComponent } from '../list-field/list-field.component';
+import { SettingRowComponent, SettingRowLayout } from '../setting-row/setting-row.component';
 import { RemoteManagementService } from 'src/app/services/remote/remote-management.service';
 import { RcloneValueMapperService } from 'src/app/services/remote/rclone-value-mapper.service';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
@@ -56,6 +60,8 @@ import {
 } from 'src/app/shared/utils';
 import {
   getConfigOptionFlags,
+  hasHighlight,
+  isFlagSearch,
   resolveOptionExamples,
 } from 'src/app/services/remote/utils/remote-config.utils';
 
@@ -101,6 +107,15 @@ const ENCODING_FLAGS: readonly string[] = [
   'Exclamation',
 ].sort();
 
+/**
+ * Splits an option's help into the line the row shows under its title and the rest, which the
+ * details show. Both stay as written (markdown): the row and the details turn them into text.
+ */
+export function summarizeHelp(help: string): { summary: string; rest: string } {
+  const [first = '', ...others] = help.trim().split(/\\n|\r?\n/);
+  return { summary: first.trim(), rest: others.join('\n').trim() };
+}
+
 @Component({
   selector: 'app-setting-control',
   imports: [
@@ -113,13 +128,16 @@ const ENCODING_FLAGS: readonly string[] = [
     MatSlideToggleModule,
     MatIconModule,
     MatButtonModule,
+    MatButtonToggleModule,
     MatDatepickerModule,
     MatNativeDateModule,
     MatTimepickerModule,
     LineBreaksPipe,
-    RcloneOptionTranslatePipe,
     TranslatePipe,
     NumberInputComponent,
+    SettingRowComponent,
+    HighlightComponent,
+    ListFieldComponent,
   ],
   templateUrl: './setting-control.component.html',
   styleUrl: './setting-control.component.scss',
@@ -137,13 +155,19 @@ export class SettingControlComponent implements ControlValueAccessor, Validator 
   private readonly destroyRef = inject(DestroyRef);
   private readonly remoteService = inject(RemoteManagementService);
   private readonly translate = inject(TranslateService);
-  readonly currentLang = this.translate.currentLang;
 
   // Inputs / Outputs
   readonly option = input<RcConfigOption | null>(null);
   readonly optionOverrides = input<Record<string, Partial<RcConfigOption>>>({});
   readonly provider = input<string | null>(null);
+  /** Shows the rclone flag and the default in the details. */
   readonly showFlag = input(true);
+  /** The search query that brought the option here: what it matches is marked. */
+  readonly highlight = input('');
+  /** A flag query is answered by the flag alone, so it marks no word of the title or the help. */
+  protected readonly textHighlight = computed(() =>
+    isFlagSearch(this.highlight()) ? '' : this.highlight()
+  );
   readonly showObscureButton = input(true);
   readonly isDisabled = signal(false);
 
@@ -174,15 +198,7 @@ export class SettingControlComponent implements ControlValueAccessor, Validator 
 
   private readonly controlValueVersion = signal(0);
 
-  readonly isSensitiveField = computed(() => {
-    if (!this.restrictMode()) return false;
-    const opt = this.mergedOption();
-    if (!opt) return false;
-    if (opt.IsPassword || opt.Sensitive) return true;
-    const name = opt.Name.toLowerCase();
-    return SENSITIVE_KEYS.some(key => name.includes(key.toLowerCase()));
-  });
-
+  /** The option holds a secret: rclone says so, or its name does. */
   readonly isPasswordField = computed(() => {
     const opt = this.mergedOption();
     if (!opt) return false;
@@ -190,6 +206,12 @@ export class SettingControlComponent implements ControlValueAccessor, Validator 
     const name = opt.Name.toLowerCase();
     return SENSITIVE_KEYS.some(key => name.includes(key.toLowerCase()));
   });
+
+  /** A secret is masked and kept off the clipboard while the restrict setting is on. */
+  readonly isSensitiveField = computed(() => this.restrictMode() && this.isPasswordField());
+
+  /** rclone obscures only the options it marks as passwords, not every field that looks secret. */
+  readonly isObscurable = computed(() => !!this.mergedOption()?.IsPassword);
 
   readonly hasObscurableValue = computed(() => {
     const ctrl = this.control();
@@ -210,25 +232,7 @@ export class SettingControlComponent implements ControlValueAccessor, Validator 
     return Array.isArray(val) ? val.join(', ') || '[]' : String(val);
   });
 
-  readonly DUMP_FLAGS_FALLBACK = DUMP_FLAGS_FALLBACK;
-  readonly encodingFlags = ENCODING_FLAGS;
-
   // Computed
-  /**
-   * The option's title as its row shows it, which names its field for screen readers and speech
-   * input. Its raw name (vfs_cache_mode) is not what anyone sees.
-   */
-  protected fieldLabel(opt: RcConfigOption | null | undefined): string {
-    if (!opt) return '';
-    return translateRcloneOption(
-      opt.TranslationKey || opt.Name,
-      'title',
-      opt.FieldName || opt.Name,
-      key => this.translate.instant(key),
-      this.provider()
-    );
-  }
-
   readonly mergedOption = computed(
     () => {
       const opt = this.option();
@@ -238,6 +242,30 @@ export class SettingControlComponent implements ControlValueAccessor, Validator 
     },
     { equal: deepEqual }
   );
+
+  /** The option's title as its row shows it; its raw name (vfs_cache_mode) is not what anyone sees. */
+  readonly title = computed(() => this.translateOption('title'));
+  readonly help = computed(() => summarizeHelp(this.translateOption('help')));
+  readonly detailsOpen = signal(false);
+  readonly hasDetails = computed(() => this.showFlag() || !!this.help().rest);
+
+  readonly rowLayout = computed<SettingRowLayout>(() => {
+    switch (this.controlType()) {
+      case 'bool':
+        return 'inline';
+      case 'numeric':
+        return 'compact';
+      case 'time':
+      case 'array':
+      case 'tristate':
+        return 'block';
+      case 'input':
+        // A duration or a size is short; any other text may be a path or a token.
+        return isConvertibleType(this.mergedOption()?.Type ?? '') ? 'field' : 'block';
+      default:
+        return 'field';
+    }
+  });
 
   readonly isMultiselectOption = computed(() => {
     const opt = this.mergedOption();
@@ -253,6 +281,24 @@ export class SettingControlComponent implements ControlValueAccessor, Validator 
     const opt = this.mergedOption();
     return opt ? this.calculateDefaultValue(opt) : '';
   });
+
+  private translateOption(type: 'title' | 'help'): string {
+    const opt = this.mergedOption();
+    if (!opt) return '';
+    return translateRcloneOption(
+      opt.TranslationKey || opt.Name,
+      type,
+      type === 'title' ? opt.FieldName || opt.Name : opt.Help,
+      key => this.translate.instant(key),
+      this.provider()
+    );
+  }
+
+  /** The error shows once the user has touched the field. */
+  protected showError(): boolean {
+    const ctrl = this.control();
+    return !!ctrl && ctrl.invalid && ctrl.touched;
+  }
 
   readonly controlError = computed<string | null>(() => {
     const ctrl = this.control();
@@ -277,14 +323,18 @@ export class SettingControlComponent implements ControlValueAccessor, Validator 
     return this.translate.instant('shared.settingControl.errors.invalidValue');
   });
 
-  readonly controlOptionsList = computed<({ Value?: string; Help?: string } | string)[]>(() => {
+  readonly controlOptionsList = computed<{ Value: string; Help?: string }[]>(() => {
     const opt = this.mergedOption();
     if (!opt) return [];
     const examples = resolveOptionExamples(opt);
     if (examples.length) return examples;
-    if (opt.Type === 'Encoding') return ENCODING_FLAGS as string[];
-    if (opt.Type === 'DumpFlags') return DUMP_FLAGS_FALLBACK as string[];
-    return [];
+    const names =
+      opt.Type === 'Encoding'
+        ? ENCODING_FLAGS
+        : opt.Type === 'DumpFlags'
+          ? DUMP_FLAGS_FALLBACK
+          : [];
+    return names.map(Value => ({ Value }));
   });
 
   readonly controlType = computed<
@@ -353,19 +403,8 @@ export class SettingControlComponent implements ControlValueAccessor, Validator 
 
     if (value === null || value === undefined) return '';
 
-    const examples = this.controlOptionsList();
-    for (const e of examples) {
-      const eObj =
-        typeof e === 'object' && e !== null ? (e as { Value?: unknown; Help?: string }) : null;
-      const eValue = eObj ? (eObj.Value ?? '') : e;
-      if (eValue === value) {
-        if (eObj) {
-          const text = eObj.Help || (typeof eObj.Value === 'string' ? eObj.Value : String(value));
-          return text ? this.translate.instant(text) : '';
-        }
-        return String(e);
-      }
-    }
+    const match = this.controlOptionsList().find(example => example.Value === value);
+    if (match) return this.translate.instant(match.Help || match.Value);
     return value === '' ? '' : String(value);
   });
 
@@ -380,6 +419,7 @@ export class SettingControlComponent implements ControlValueAccessor, Validator 
     /* registered by Angular forms */
   };
   private controlSubscriptions = new Subscription();
+  private openedBySearch = false;
   private pendingWriteValue: unknown = undefined;
   private hasPendingWrite = false;
 
@@ -394,6 +434,27 @@ export class SettingControlComponent implements ControlValueAccessor, Validator 
 
     effect(() => {
       if (this.mergedOption()) untracked(() => this.createControl());
+    });
+
+    // A search that matches only what the details hold (the flag, the rest of the help) shows
+    // nothing unless they are open. They close again when the search no longer needs them, or ends.
+    effect(() => {
+      const query = this.highlight();
+      const words = this.textHighlight();
+      const { summary, rest } = this.help();
+      const shown = [this.title(), summary];
+      const needed =
+        !!query &&
+        !shown.some(text => hasHighlight(text, words)) &&
+        (hasHighlight(rest, words) ||
+          (this.showFlag() && this.flagNames().some(flag => hasHighlight(flag, query))));
+      if (needed) {
+        this.detailsOpen.set(true);
+        this.openedBySearch = true;
+      } else if (this.openedBySearch) {
+        this.detailsOpen.set(false);
+        this.openedBySearch = false;
+      }
     });
 
     this.destroyRef.onDestroy(() => {
@@ -508,6 +569,15 @@ export class SettingControlComponent implements ControlValueAccessor, Validator 
     }
 
     ctrl.setValue(defaultValue);
+    this.commitValue();
+  }
+
+  /** A click on a switch's text works as a click on the switch. */
+  protected toggleBool(): void {
+    const ctrl = this.control();
+    if (!ctrl || this.isDisabled()) return;
+    ctrl.setValue(!ctrl.value);
+    ctrl.markAsDirty();
     this.commitValue();
   }
 
@@ -718,14 +788,12 @@ export class SettingControlComponent implements ControlValueAccessor, Validator 
     return !!t && (isIntType(t) || isFloatType(t));
   });
 
-  /**
-   * The HTML <input step> value for the stepper input: 1 for integer types,
-   * 'any' for floats. Read by the template's stepperInput context.
-   */
-  readonly numericInputStep = computed<number | 'any'>(() => {
-    const t = this.mergedOption()?.Type ?? '';
-    return t.startsWith('float') ? 'any' : 1;
-  });
+  readonly isFloatOption = computed(() => isFloatType(this.mergedOption()?.Type ?? ''));
+
+  /** An unsigned type has no negative numbers. */
+  readonly numericMin = computed(() =>
+    this.mergedOption()?.Type.startsWith('uint') ? 0 : undefined
+  );
 
   private subscribeToChanges(): void {
     const ctrl = this.control();

@@ -59,16 +59,15 @@
     @if (hasSearchResults()) {
       <!-- Search result items, or empty state when nothing matches -->
       @if (searchResults().length > 0) {
-        @for (vm of searchResultViewModels(); track vm.category + '.' + vm.key) {
-          <div class="setting-item">
-            <ng-container
-              [ngTemplateOutlet]="settingTemplate"
-              [ngTemplateOutletContext]="{
-                setting: vm,
-                showCategory: true,
-              }"
-            ></ng-container>
-          </div>
+        @for (group of searchResultGroups(); track group.title) {
+          <app-setting-group [title]="group.title">
+            @for (vm of group.items; track vm.key) {
+              <ng-container
+                [ngTemplateOutlet]="settingRow"
+                [ngTemplateOutletContext]="{ setting: vm }"
+              />
+            }
+          </app-setting-group>
         }
       } @else {
         <div class="empty-state" role="status" aria-live="polite">
@@ -96,104 +95,66 @@
           </div>
         </div>
       }
-    } @else {
-      @if (selectedTabKey(); as activeCategory) {
+    } @else if (selectedTabKey(); as activeCategory) {
+      <app-setting-group>
         @for (vm of selectedTabViewModels(); track vm.key) {
-          <div class="setting-item">
-            <ng-container
-              [ngTemplateOutlet]="settingTemplate"
-              [ngTemplateOutletContext]="{
-                setting: vm,
-                showCategory: false,
-              }"
-            ></ng-container>
-          </div>
+          <ng-container
+            [ngTemplateOutlet]="settingRow"
+            [ngTemplateOutletContext]="{ setting: vm }"
+          />
         }
-        @if (activeCategory === 'nautilus') {
-          <div class="actions">
-            <button matButton="elevated" (click)="openDefaultTransferOptions()">
-              <mat-icon svgIcon="gear"></mat-icon>
-              {{ 'nautilus.transferOptions.defaultTitle' | translate }}
-            </button>
-          </div>
-        }
-        @if (isGeneralTab()) {
-          <div class="actions">
-            <button
-              matButton="elevated"
-              data-tone="warn"
-              (click)="resetSettings()"
-              [attr.aria-label]="'modals.preferences.aria.resetAll' | translate"
-            >
-              <mat-icon svgIcon="rotate-right"></mat-icon>
-              {{ 'modals.preferences.resetAll' | translate }}
-            </button>
-          </div>
-        }
+      </app-setting-group>
+      @if (activeCategory === 'nautilus') {
+        <button matButton type="button" (click)="openDefaultTransferOptions()">
+          <mat-icon svgIcon="gear"></mat-icon>
+          {{ 'nautilus.transferOptions.defaultTitle' | translate }}
+        </button>
       }
-    }
-
-    @if (hasPendingRestartChanges()) {
-      <div class="pending-changes-section">
-        <div class="pending-changes-header">
-          <div class="header-info">
-            <mat-icon svgIcon="circle-exclamation" data-tone="warn"></mat-icon>
-            <div class="header-text">
-              <h3>{{ 'modals.preferences.readyToRestartHeader' | translate }}</h3>
-              <p>{{ 'modals.preferences.readyToRestartDesc' | translate }}</p>
-            </div>
-          </div>
-        </div>
-        <div class="pending-changes-list">
-          @for (change of pendingChangesList(); track change.category + '.' + change.key) {
-            <div class="pending-change-item">
-              <div class="change-info">
-                <strong>{{ change.displayName | translate }}</strong>
-                <span appPill tone="primary">{{ getCategoryDisplayName(change.category) }}</span>
-              </div>
-              <div class="change-value">
-                @if (change.value === true || change.value === false) {
-                  <span appPill [tone]="change.value ? 'primary' : 'warn'">
-                    {{
-                      change.value
-                        ? ('modals.preferences.enabled' | translate)
-                        : ('modals.preferences.disabled' | translate)
-                    }}
-                  </span>
-                } @else if (isArray(change.value)) {
-                  <span appPill tone="accent">
-                    {{ asArray(change.value).length }}
-                    {{ 'modals.preferences.items' | translate }}
-                  </span>
-                } @else {
-                  <span class="text-value">{{ change.value }}</span>
-                }
-              </div>
-            </div>
-          }
-        </div>
-        <div class="pending-changes-actions">
-          <button
-            matButton
-            (click)="discardPendingChanges()"
-            [attr.aria-label]="'modals.preferences.aria.discardChanges' | translate"
-          >
-            <mat-icon svgIcon="close"></mat-icon>
-            {{ 'modals.preferences.discardChanges' | translate }}
-          </button>
+      @if (isGeneralTab()) {
+        <div class="actions">
           <button
             matButton="elevated"
+            type="button"
             data-tone="warn"
-            (click)="savePendingChanges()"
-            [attr.aria-label]="'modals.preferences.aria.saveAndRestart' | translate"
+            (click)="resetSettings()"
+            [attr.aria-label]="'modals.preferences.aria.resetAll' | translate"
           >
             <mat-icon svgIcon="rotate-right"></mat-icon>
-            {{ 'modals.preferences.saveAndRestart' | translate }}
+            {{ 'modals.preferences.resetAll' | translate }}
           </button>
         </div>
-      </div>
+      }
     }
   </main>
+}
+
+@if (hasPendingRestartChanges()) {
+  <section class="restart-bar" role="status">
+    <mat-icon svgIcon="circle-exclamation" data-tone="warn"></mat-icon>
+    <div class="restart-text">
+      <strong>{{ 'modals.preferences.readyToRestartHeader' | translate }}</strong>
+      <span class="truncate">{{ pendingNames() }}</span>
+    </div>
+    <div class="restart-actions">
+      <button
+        matButton
+        type="button"
+        (click)="discardPendingChanges()"
+        [attr.aria-label]="'modals.preferences.aria.discardChanges' | translate"
+      >
+        {{ 'modals.preferences.discardChanges' | translate }}
+      </button>
+      <button
+        matButton="filled"
+        data-tone="warn"
+        type="button"
+        (click)="savePendingChanges()"
+        [attr.aria-label]="'modals.preferences.aria.saveAndRestart' | translate"
+      >
+        {{ 'modals.preferences.saveAndRestart' | translate }}
+      </button>
+    </div>
+  </section>
 }
 
 @if (bottomTabs() && tabs.length > 1 && !hasSearchResults()) {
@@ -219,193 +180,116 @@
   </div>
 }
 
-<!-- ── Setting Header Template ─────────────────────────────────────────── -->
-<ng-template #settingHeader let-setting="setting" let-showCategory="showCategory">
-  <div class="setting">
-    <div class="setting-info">
-      <div class="setting-title">
-        <span>{{ setting.label }}</span>
-        @if (showCategory) {
-          <small appPill tone="primary">{{ setting.categoryDisplayName }}</small>
-        }
-      </div>
-      @if (setting.description) {
-        <p class="help-text">{{ setting.description }}</p>
-      }
-    </div>
-    @if (setting.isModified) {
-      <button
-        matIconButton
-        class="reset-btn"
-        (click)="resetSetting(setting.category, setting.key)"
-        [attr.aria-label]="('modals.preferences.resetToDefault' | translate) + ': ' + setting.label"
-        [attr.title]="'modals.preferences.resetToDefault' | translate"
-      >
-        <mat-icon svgIcon="rotate-right"></mat-icon>
-      </button>
-    }
-  </div>
-</ng-template>
-
-<!-- ── Setting Template ──────────────────────────────────────────────────── -->
-<ng-template #settingTemplate let-setting="setting" let-showCategory="showCategory">
+<!-- One setting: the row names it, the control inside sets it. -->
+<ng-template #settingRow let-setting="setting">
   @if (setting.meta; as meta) {
-    @if (meta.value_type === 'bool' || meta.value_type === 'int') {
-      <ng-container
-        [ngTemplateOutlet]="settingHeader"
-        [ngTemplateOutletContext]="{ setting: setting, showCategory: showCategory }"
-      ></ng-container>
-      <div class="setting-control">
-        @if (meta.value_type === 'bool') {
+    <app-setting-row
+      [title]="setting.label"
+      [subtitle]="setting.description"
+      [highlight]="searchQuery()"
+      [layout]="setting.layout"
+      [modified]="setting.isModified && !setting.envOverridden"
+      [hasDetails]="!!setting.envVar"
+      [error]="setting.isInvalid ? setting.validationMessage : ''"
+      [activatable]="meta.value_type === 'bool'"
+      (activate)="toggleSetting(setting.category, setting.key)"
+      (valueReset)="resetSetting(setting.category, setting.key)"
+    >
+      @if (setting.envOverridden) {
+        <p caption class="env-note" data-tone="orange">
+          <mat-icon svgIcon="lock" />
+          {{ 'modals.preferences.env.locked' | translate }}
+        </p>
+      }
+      @if (setting.envVar) {
+        <div details>
+          <p>{{ 'modals.preferences.env.hint' | translate }}</p>
+          <button
+            type="button"
+            class="code-chip env-var"
+            [appCopyToClipboard]="setting.envVar"
+            [attr.title]="'common.copy' | translate"
+          >
+            <code>{{ setting.envVar }}</code>
+            <mat-icon svgIcon="copy" />
+          </button>
+        </div>
+      }
+      @switch (meta.value_type) {
+        @case ('bool') {
           <mat-slide-toggle
             [formControl]="$any(setting.control)"
             [aria-label]="setting.label"
             (change)="onValueChange(setting.category, setting.key)"
-          ></mat-slide-toggle>
-        } @else {
+          />
+        }
+        @case ('int') {
           <app-number-input
             [formControl]="$any(setting.control)"
             [placeholder]="(meta.metadata?.placeholder | translate) || ''"
             [step]="meta.step || 1"
-            [min]="meta.min !== undefined ? meta.min : undefined"
-            [max]="meta.max !== undefined ? meta.max : undefined"
-            [isFloat]="false"
-            [isSensitive]="false"
-            [allowNegative]="meta.min === undefined || meta.min < 0"
+            [min]="meta.min"
+            [max]="meta.max"
             [ariaLabel]="setting.label"
-            (inputBlur)="onBlur(setting.category, setting.key)"
+            [invalid]="setting.isInvalid"
+            (valueCommit)="onBlur(setting.category, setting.key)"
           />
         }
-      </div>
-    } @else {
-      <div class="setting-full-width">
-        <ng-container
-          [ngTemplateOutlet]="settingHeader"
-          [ngTemplateOutletContext]="{ setting: setting, showCategory: showCategory }"
-        ></ng-container>
-        <div class="setting-control">
-          @switch (meta.value_type) {
-            @case ('string') {
-              <ng-container
-                [ngTemplateOutlet]="textInputTemplate"
-                [ngTemplateOutletContext]="{ setting: setting }"
-              ></ng-container>
-            }
-            @case ('bandwidth') {
-              <ng-container
-                [ngTemplateOutlet]="textInputTemplate"
-                [ngTemplateOutletContext]="{ setting: setting }"
-              ></ng-container>
-            }
-            @case ('select') {
-              <mat-form-field class="input-field no-subscript">
-                <mat-select
-                  [formControl]="$any(setting.control)"
-                  [aria-label]="setting.label"
-                  (selectionChange)="onValueChange(setting.category, setting.key)"
-                >
-                  @for (option of setting.options; track option.value) {
-                    <mat-option [value]="option.value">
-                      {{ option.label }}
-                    </mat-option>
-                  }
-                </mat-select>
-                @if (setting.isInvalid) {
-                  <mat-error>{{ setting.validationMessage }}</mat-error>
-                }
-              </mat-form-field>
-            }
-            @case ('string[]') {
-              <div class="array-items">
-                @for (item of setting.arrayItemViewModels; track item.control) {
-                  <div class="array-item">
-                    <mat-form-field class="input-field">
-                      <input
-                        matInput
-                        [formControl]="item.control"
-                        [attr.aria-label]="
-                          'modals.preferences.aria.itemIndex' | translate: { index: $index + 1 }
-                        "
-                        (blur)="onBlur(setting.category, setting.key)"
-                      />
-                      <button
-                        matIconButton
-                        matSuffix
-                        (click)="removeArrayItem(setting.category, setting.key, $index)"
-                        [attr.aria-label]="
-                          'modals.preferences.aria.removeItemIndex'
-                            | translate: { index: $index + 1 }
-                        "
-                      >
-                        <mat-icon svgIcon="close"></mat-icon>
-                      </button>
-                      @if (item.isInvalid) {
-                        <mat-error>{{ item.validationMessage }}</mat-error>
-                      }
-                    </mat-form-field>
-                  </div>
-                }
-                <button
-                  matButton="outlined"
-                  (click)="addArrayItem(setting.category, setting.key)"
-                  [attr.aria-label]="
-                    'modals.preferences.aria.addNewItem' | translate: { name: setting.label }
-                  "
-                >
-                  <mat-icon svgIcon="plus"></mat-icon>
-                  {{ 'modals.preferences.addItem' | translate }}
-                </button>
-                @if (setting.isInvalid) {
-                  <mat-error class="array-error">{{ setting.validationMessage }}</mat-error>
-                }
-              </div>
-            }
-            <!-- file and folder are structurally identical — delegated to a shared template -->
-            @case ('file') {
-              <ng-container
-                [ngTemplateOutlet]="pathPickerTemplate"
-                [ngTemplateOutletContext]="{
-                  setting: setting,
-                  type: 'file',
-                }"
-              ></ng-container>
-            }
-            @case ('folder') {
-              <ng-container
-                [ngTemplateOutlet]="pathPickerTemplate"
-                [ngTemplateOutletContext]="{
-                  setting: setting,
-                  type: 'folder',
-                }"
-              ></ng-container>
-            }
-          }
-        </div>
-      </div>
-    }
+        @case ('select') {
+          <mat-form-field class="no-subscript" subscriptSizing="dynamic">
+            <mat-select
+              [formControl]="$any(setting.control)"
+              [aria-label]="setting.label"
+              (selectionChange)="onValueChange(setting.category, setting.key)"
+            >
+              @for (option of setting.options; track option.value) {
+                <mat-option [value]="option.value">{{ option.label }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+        @case ('string[]') {
+          <app-list-field
+            [controls]="$any(setting.control).controls"
+            [label]="setting.label"
+            [disabled]="setting.control.disabled"
+            (add)="addArrayItem(setting.category, setting.key)"
+            (remove)="removeArrayItem(setting.category, setting.key, $event)"
+            (commit)="onBlur(setting.category, setting.key)"
+          />
+        }
+        @case ('file') {
+          <ng-container
+            [ngTemplateOutlet]="pathPicker"
+            [ngTemplateOutletContext]="{ setting: setting, type: 'file' }"
+          />
+        }
+        @case ('folder') {
+          <ng-container
+            [ngTemplateOutlet]="pathPicker"
+            [ngTemplateOutletContext]="{ setting: setting, type: 'folder' }"
+          />
+        }
+        @default {
+          <!-- 'string' and 'bandwidth' -->
+          <mat-form-field class="no-subscript" subscriptSizing="dynamic">
+            <input
+              matInput
+              [formControl]="$any(setting.control)"
+              [attr.aria-label]="setting.label"
+              [placeholder]="(meta.metadata?.placeholder | translate) || ''"
+              (blur)="onBlur(setting.category, setting.key)"
+              (keydown.enter)="onBlur(setting.category, setting.key)"
+            />
+          </mat-form-field>
+        }
+      }
+    </app-setting-row>
   }
 </ng-template>
 
-<!-- ── Text Input Template (shared by 'string' and 'bandwidth' cases) ────── -->
-<ng-template #textInputTemplate let-setting="setting">
-  <mat-form-field class="input-field">
-    <input
-      matInput
-      [formControl]="$any(setting.control)"
-      [attr.aria-label]="setting.label"
-      [placeholder]="(setting.meta?.metadata?.placeholder | translate) || ''"
-      (blur)="onBlur(setting.category, setting.key)"
-      (keydown.enter)="onBlur(setting.category, setting.key)"
-    />
-    @if (setting.isInvalid) {
-      <mat-error>{{ setting.validationMessage }}</mat-error>
-    }
-  </mat-form-field>
-</ng-template>
-
-<!-- ── Path Picker Template (shared by 'file' and 'folder' cases) ──────── -->
-<ng-template #pathPickerTemplate let-setting="setting" let-type="type">
-  <mat-form-field class="input-field">
+<ng-template #pathPicker let-setting="setting" let-type="type">
+  <mat-form-field class="no-subscript" subscriptSizing="dynamic">
     <input
       matInput
       [formControl]="$any(setting.control)"
@@ -416,29 +300,13 @@
       "
     />
     <button
-      matIconButton
+      type="button"
       matSuffix
+      class="action-button"
       (click)="openPicker(setting.category, setting.key, type)"
       [attr.aria-label]="'modals.preferences.aria.browseFor' | translate: { name: setting.label }"
     >
       <mat-icon [svgIcon]="type"></mat-icon>
     </button>
-    @if (setting.isInvalid) {
-      <mat-error>{{ setting.validationMessage }}</mat-error>
-    }
   </mat-form-field>
 </ng-template>
-
-@if (hasPendingRestartChanges()) {
-  <button
-    class="floating-pending-indicator"
-    (click)="scrollToPendingChanges()"
-    [attr.title]="
-      'modals.preferences.pendingChangesTooltip' | translate: { count: pendingChangesCount() }
-    "
-    [attr.aria-label]="'modals.preferences.aria.scrollToPending' | translate"
-  >
-    <mat-icon svgIcon="circle-exclamation" class="warning-icon"></mat-icon>
-    <span class="pending-count">{{ pendingChangesCount() }}</span>
-  </button>
-}

@@ -1,55 +1,54 @@
-<div class="stepper-container">
+<mat-form-field
+  class="no-subscript"
+  subscriptSizing="dynamic"
+  [class.mat-form-field-invalid]="invalid()"
+>
   <button
+    matPrefix
     type="button"
-    matIconButton
-    class="stepper-btn"
-    [disabled]="
-      disabled() ||
-      (min() !== undefined && innerControl.value !== null && +innerControl.value <= min()!)
-    "
-    [attr.aria-label]="('shared.settingControl.decrease' | translate) + ' ' + ariaLabel()"
-    (click)="onStepClick($event, 'decrement')"
-    (mousedown)="startHold('decrement')"
-    (touchstart)="startHold('decrement'); $event.preventDefault()"
-    (mouseup)="stopHold()"
-    (mouseleave)="stopHold()"
-    (touchend)="stopHold()"
-    (touchcancel)="stopHold()"
+    class="action-button"
+    tabindex="-1"
+    aria-hidden="true"
+    [disabled]="disabled() || atMin()"
+    (mousedown)="$event.preventDefault()"
+    (pointerdown)="startHold(-1, $event)"
+    (pointerup)="stopHold()"
+    (pointercancel)="stopHold()"
+    (contextmenu)="$event.preventDefault()"
   >
     <mat-icon svgIcon="remove" />
   </button>
-  <mat-form-field class="input-field stepper-input no-subscript">
-    <input
-      matInput
-      [type]="isSensitive() ? 'password' : 'text'"
-      [formControl]="innerControl"
-      [attr.aria-label]="ariaLabel()"
-      [placeholder]="placeholder()"
-      [attr.autocomplete]="isSensitive() ? 'off' : null"
-      (paste)="preventClipboardOnSensitive($event)"
-      (copy)="preventClipboardOnSensitive($event)"
-      (cut)="preventClipboardOnSensitive($event)"
-      (keydown)="onNumberInput($event)"
-      (blur)="onBlur()"
-    />
-  </mat-form-field>
+  <input
+    matInput
+    role="spinbutton"
+    type="text"
+    [attr.inputmode]="isFloat() ? 'decimal' : 'numeric'"
+    [attr.aria-label]="ariaLabel() || null"
+    [attr.aria-valuemin]="min() ?? null"
+    [attr.aria-valuemax]="max() ?? null"
+    [attr.aria-valuenow]="text() === '' ? null : text()"
+    [attr.aria-invalid]="invalid() || null"
+    [placeholder]="placeholder()"
+    [value]="text()"
+    [disabled]="disabled()"
+    (input)="onInput($event)"
+    (keydown)="onKeydown($event)"
+    (keyup)="onKeyup($event)"
+    (blur)="onBlur()"
+  />
   <button
+    matSuffix
     type="button"
-    matIconButton
-    class="stepper-btn"
-    [disabled]="
-      disabled() ||
-      (max() !== undefined && innerControl.value !== null && +innerControl.value >= max()!)
-    "
-    [attr.aria-label]="('shared.settingControl.increase' | translate) + ' ' + ariaLabel()"
-    (click)="onStepClick($event, 'increment')"
-    (mousedown)="startHold('increment')"
-    (touchstart)="startHold('increment'); $event.preventDefault()"
-    (mouseup)="stopHold()"
-    (mouseleave)="stopHold()"
-    (touchend)="stopHold()"
-    (touchcancel)="stopHold()"
+    class="action-button"
+    tabindex="-1"
+    aria-hidden="true"
+    [disabled]="disabled() || atMax()"
+    (mousedown)="$event.preventDefault()"
+    (pointerdown)="startHold(1, $event)"
+    (pointerup)="stopHold()"
+    (pointercancel)="stopHold()"
+    (contextmenu)="$event.preventDefault()"
   >
     <mat-icon svgIcon="plus" />
   </button>
-</div>
+</mat-form-field>

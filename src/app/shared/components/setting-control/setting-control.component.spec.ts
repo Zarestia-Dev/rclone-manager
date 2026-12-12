@@ -5,7 +5,7 @@ import { By } from '@angular/platform-browser';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { of } from 'rxjs';
 import { provideTranslateService } from '@ngx-translate/core';
-import { SettingControlComponent } from './setting-control.component';
+import { SettingControlComponent, summarizeHelp } from './setting-control.component';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { RemoteManagementService } from 'src/app/services/remote/remote-management.service';
 import { RcConfigOption } from '@app/types';
@@ -100,7 +100,7 @@ describe('SettingControlComponent', () => {
 
   it('names its fields after the title its row shows, not the raw option name', () => {
     const title = (): string =>
-      (fixture.nativeElement.querySelector('.setting-title span') as HTMLElement).textContent
+      (fixture.nativeElement.querySelector('app-setting-row .title') as HTMLElement).textContent
         ?.replace('*', '')
         .trim() ?? '';
 
@@ -130,6 +130,25 @@ describe('SettingControlComponent', () => {
     expect(input.getAttribute('aria-label')).toBe(title());
   });
 
+  it('offers to obscure only the options rclone marks as passwords', () => {
+    const obscureButton = (): Element | null =>
+      fixture.nativeElement.querySelector('button[title="Obscure Value"], button.action-button');
+    const base = { FieldName: 'F', Help: '', Type: 'string', DefaultStr: '' } as const;
+
+    componentRef.setInput('option', { ...base, Name: 'host', Sensitive: true });
+    fixture.detectChanges();
+    expect(component.isPasswordField()).toBe(true);
+    expect(obscureButton()).toBeNull();
+
+    componentRef.setInput('option', { ...base, Name: 'pass', IsPassword: true });
+    fixture.detectChanges();
+    expect(obscureButton()).not.toBeNull();
+
+    componentRef.setInput('showObscureButton', false);
+    fixture.detectChanges();
+    expect(obscureButton()).toBeNull();
+  });
+
   it('edits log format Bits as a list when rclone supplies no examples', () => {
     componentRef.setInput('option', {
       Name: 'log_format',
@@ -150,7 +169,7 @@ describe('SettingControlComponent', () => {
 
     const onChange = vi.fn();
     component.registerOnChange(onChange);
-    fixture.debugElement.query(By.css('.add-array-item-btn')).nativeElement.click();
+    fixture.debugElement.queryAll(By.css('app-list-field button')).at(-1)?.nativeElement.click();
     fixture.detectChanges();
     expect(fixture.debugElement.queryAll(By.css('input')).length).toBe(3);
     component.formArrayControls()[2].setValue('UTC');
@@ -448,5 +467,185 @@ describe('SettingControlComponent', () => {
     });
     fixture.detectChanges();
     expect(component.control()?.disabled).toBe(true);
+  });
+  describe('its row', () => {
+    const cacheMode: RcConfigOption = {
+      Name: 'vfs_cache_mode',
+      FieldName: 'CacheMode',
+      Help: 'Cache mode off|minimal|writes|full\nFull caches both reads and writes.',
+      Type: 'string',
+      DefaultStr: 'off',
+      NoPrefix: true,
+    };
+    const q = <T extends HTMLElement>(selector: string): T | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<T>(selector);
+    const show = (option: RcConfigOption, inputs: Record<string, unknown> = {}): void => {
+      componentRef.setInput('option', option);
+      for (const [name, value] of Object.entries(inputs)) componentRef.setInput(name, value);
+      fixture.detectChanges();
+    };
+
+    it('shows the first line of the help under the title and keeps the rest for the details', () => {
+      show(cacheMode);
+      expect(q('.subtitle')?.textContent?.trim()).toBe('Cache mode off|minimal|writes|full');
+      expect(component.hasDetails()).toBe(true);
+      expect(q('.details')).toBeNull();
+
+      q<HTMLButtonElement>('.details-toggle')?.click();
+      fixture.detectChanges();
+      expect(q('.details .help-text')?.textContent).toContain('Full caches both reads and writes.');
+    });
+
+    it('keeps the flag and the default in the details, whatever the help is', () => {
+      show({ ...cacheMode, Help: 'Only allow read-only access' });
+      expect(component.hasDetails()).toBe(true);
+      expect(q('[caption]')).toBeNull();
+      expect(q('.meta')).toBeNull();
+
+      q<HTMLButtonElement>('.details-toggle')?.click();
+      fixture.detectChanges();
+      expect(q('.details .meta code')?.textContent).toBe('--vfs-cache-mode');
+      expect(q('.details .meta')?.textContent).toContain('shared.settingControl.default');
+    });
+
+    it('has no details for a short help when the flag is left out', () => {
+      show({ ...cacheMode, Help: 'Cache mode' }, { showFlag: false });
+      expect(component.hasDetails()).toBe(false);
+      expect(q('.details-toggle')).toBeNull();
+      componentRef.setInput('option', { ...cacheMode, Help: 'Cache mode\nMore' });
+      fixture.detectChanges();
+      expect(component.hasDetails()).toBe(true);
+    });
+
+    it('opens the details when the search matches the flag only, and marks it', () => {
+      show({ ...cacheMode, Help: 'Cache mode' }, { highlight: '--vfs-cache=full' });
+      expect(component.detailsOpen()).toBe(true);
+      expect(q('.details .meta mark')?.textContent).toBe('vfs-cache');
+      expect(q('.title mark')).toBeNull();
+      // The words of a flag are not the words of the title or the help.
+      expect(q('.subtitle mark')).toBeNull();
+    });
+
+    it('opens the details when the search matches only the rest of the help, and marks it', () => {
+      show(cacheMode, { highlight: 'caches both' });
+      expect(component.detailsOpen()).toBe(true);
+      expect(
+        Array.from(fixture.nativeElement.querySelectorAll('.details .help-text mark')).map(
+          mark => (mark as HTMLElement).textContent
+        )
+      ).toEqual(['caches', 'both']);
+    });
+
+    it('closes the details it opened when the search ends, and leaves one the user opened', () => {
+      show(cacheMode, { highlight: 'caches both' });
+      expect(component.detailsOpen()).toBe(true);
+      componentRef.setInput('highlight', '');
+      fixture.detectChanges();
+      expect(component.detailsOpen()).toBe(false);
+
+      component.detailsOpen.set(true);
+      componentRef.setInput('highlight', 'cache');
+      fixture.detectChanges();
+      componentRef.setInput('highlight', '');
+      fixture.detectChanges();
+      expect(component.detailsOpen()).toBe(true);
+    });
+
+    it('leaves the details closed when the search matches what is shown anyway', () => {
+      show(cacheMode, { highlight: 'cache mode' });
+      expect(component.detailsOpen()).toBe(false);
+    });
+
+    it.each([
+      ['bool', 'inline'],
+      ['int', 'compact'],
+      ['Time', 'block'],
+      ['Duration', 'field'],
+      ['string', 'block'],
+      ['[]string', 'block'],
+    ] as const)('seats the control of a %s option %s', (Type, layout) => {
+      show({ ...cacheMode, Name: 'thing', Type, Help: '' });
+      expect(component.rowLayout()).toBe(layout);
+    });
+
+    it('seats a choice from a list beside the text', () => {
+      show({ ...cacheMode, Examples: [{ Value: 'off', Help: '' }] });
+      expect(component.rowLayout()).toBe('field');
+    });
+
+    it('names the controls after the title and shows a reset only for a changed value', () => {
+      show({ ...cacheMode, Name: 'attr_timeout', Type: 'Duration', DefaultStr: '1s', Help: '' });
+      expect(q('input')?.getAttribute('aria-label')).toBe(q('.title')?.textContent?.trim());
+      expect(q('.reset')).toBeNull();
+      component.control()?.setValue('5s');
+      fixture.detectChanges();
+      expect(q('.reset')).not.toBeNull();
+      q<HTMLButtonElement>('.reset')?.click();
+      fixture.detectChanges();
+      expect(component.control()?.value).toBe('1s');
+      expect(q('.reset')).toBeNull();
+    });
+
+    it('shows an error only once the user has touched the field', () => {
+      show({ ...cacheMode, Name: 'min_age', Type: 'Duration', DefaultStr: '0s', Help: '' });
+      component.control()?.setValue('not-a-duration');
+      fixture.detectChanges();
+      expect(q('.error')).toBeNull();
+      component.control()?.markAsTouched();
+      fixture.detectChanges();
+      expect(q('.error')).not.toBeNull();
+    });
+
+    it('switches an on/off option when its text is clicked, and reports it', () => {
+      show({ ...cacheMode, Name: 'read_only', Type: 'bool', DefaultStr: 'false', Help: '' });
+      const committed = vi.fn();
+      component.valueCommit.subscribe(committed);
+      q('.text')?.click();
+      fixture.detectChanges();
+      expect(component.control()?.value).toBe(true);
+      expect(committed).toHaveBeenCalledTimes(1);
+      q('.text')?.click();
+      expect(component.control()?.value).toBe(false);
+    });
+
+    it('does not switch a disabled option', () => {
+      show({ ...cacheMode, Name: 'read_only', Type: 'bool', DefaultStr: 'false', Help: '' });
+      component.setDisabledState(true);
+      q('.text')?.click();
+      expect(component.control()?.value).toBe(false);
+    });
+
+    it('gives an unsigned number a minimum of zero and a float its decimals', () => {
+      show({ ...cacheMode, Name: 'transfers', Type: 'uint32', DefaultStr: '4', Help: '' });
+      expect(component.numericMin()).toBe(0);
+      expect(component.isFloatOption()).toBe(false);
+      show({ ...cacheMode, Name: 'ratio', Type: 'float32', DefaultStr: '1', Help: '' });
+      expect(component.numericMin()).toBeUndefined();
+      expect(component.isFloatOption()).toBe(true);
+    });
+
+    it('offers all three states of a tristate', () => {
+      show({ ...cacheMode, Name: 'fast_list', Type: 'Tristate', DefaultStr: 'unset', Help: '' });
+      expect(component.controlType()).toBe('tristate');
+      expect(fixture.nativeElement.querySelectorAll('mat-button-toggle').length).toBe(3);
+    });
+  });
+
+  describe('summarizeHelp', () => {
+    it('splits at the first line, on real and written line breaks', () => {
+      expect(summarizeHelp('One\nTwo\nThree')).toEqual({ summary: 'One', rest: 'Two\nThree' });
+      expect(summarizeHelp('One\\nTwo')).toEqual({ summary: 'One', rest: 'Two' });
+      expect(summarizeHelp('  Just one  ')).toEqual({ summary: 'Just one', rest: '' });
+      expect(summarizeHelp('')).toEqual({ summary: '', rest: '' });
+    });
+
+    it('keeps the markdown of both parts, for the row and the details to turn into text', () => {
+      expect(
+        summarizeHelp('Get it from [the site](https://rclone.org) or `rclone config`\nMore')
+      ).toEqual({
+        summary: 'Get it from [the site](https://rclone.org) or `rclone config`',
+        rest: 'More',
+      });
+    });
   });
 });

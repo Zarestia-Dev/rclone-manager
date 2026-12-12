@@ -10,6 +10,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { PillDirective } from 'src/app/shared/directives/pill.directive';
 import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
 import { NumberInputComponent } from 'src/app/shared/components/number-input/number-input.component';
+import { SettingRowComponent } from 'src/app/shared/components/setting-row/setting-row.component';
 import { PathFieldComponent } from 'src/app/shared/components/path-field/path-field.component';
 import { WindowsMountTargetComponent } from 'src/app/shared/remote-config/windows-mount-target/windows-mount-target.component';
 import { WizardState } from '../wizard.state';
@@ -29,6 +30,7 @@ import { IconService } from 'src/app/services/ui/icon.service';
     PillDirective,
     AlertBannerComponent,
     NumberInputComponent,
+    SettingRowComponent,
     PathFieldComponent,
     WindowsMountTargetComponent,
   ],

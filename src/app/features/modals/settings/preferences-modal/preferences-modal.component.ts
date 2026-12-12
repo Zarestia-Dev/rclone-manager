@@ -30,7 +30,13 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { SearchContainerComponent } from '../../../../shared/components/search-container/search-container.component';
+import { ListFieldComponent } from '../../../../shared/components/list-field/list-field.component';
 import { NumberInputComponent } from '../../../../shared/components/number-input/number-input.component';
+import { SettingGroupComponent } from '../../../../shared/components/setting-group/setting-group.component';
+import {
+  SettingRowComponent,
+  SettingRowLayout,
+} from '../../../../shared/components/setting-row/setting-row.component';
 
 import { ValidatorRegistryService } from 'src/app/services/ui/validation/validator-registry.service';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
@@ -40,30 +46,18 @@ import { BackendTranslationService } from 'src/app/services/i18n/backend-transla
 import type { TransferOptionValues } from 'src/app/shared/modals/transfer-options-modal/transfer-options-modal.component';
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { LocalStorageService } from 'src/app/services/ui/state/local-storage.service';
-import { ConfigSearchService } from 'src/app/services/remote/config-search.service';
-import {
-  SearchResult,
-  SettingMetadata,
-  SettingTab,
-  PendingChange,
-  PendingChangeDisplay,
-  ConfigValue,
-} from '@app/types';
+import { scoreSearch } from 'src/app/services/remote/utils/remote-config.utils';
+import { SearchResult, SettingMetadata, SettingTab, PendingChange, ConfigValue } from '@app/types';
 
 /** A setting whose choices are the user's templates, not options of the schema. */
 /** Categories whose preferences open from their feature, in a window of their own. */
 const OWN_WINDOW_CATEGORIES = new Set(['nautilus']);
 
 import { PillDirective } from '../../../../shared/directives/pill.directive';
+import { CopyToClipboardDirective } from '../../../../shared/directives/copy-to-clipboard.directive';
 interface OptionViewModel {
   value: unknown;
   label: string;
-}
-
-interface ArrayItemViewModel {
-  control: FormControl;
-  isInvalid: boolean;
-  validationMessage: string;
 }
 
 interface SettingViewModel {
@@ -77,9 +71,24 @@ interface SettingViewModel {
   isModified: boolean;
   isInvalid: boolean;
   validationMessage: string;
-  arrayItemViewModels: ArrayItemViewModel[];
   options: OptionViewModel[];
+  layout: SettingRowLayout;
+  /** The environment variable that sets this setting, and whether it is set. */
+  envVar: string;
+  envOverridden: boolean;
 }
+
+/** Where a setting's control sits in its row; text a user types may be a path, so it goes below. */
+const ROW_LAYOUT: Record<NonNullable<SettingMetadata['value_type']>, SettingRowLayout> = {
+  bool: 'inline',
+  int: 'compact',
+  select: 'field',
+  bandwidth: 'field',
+  string: 'block',
+  'string[]': 'block',
+  file: 'block',
+  folder: 'block',
+};
 
 @Component({
   selector: 'app-preferences-modal',
@@ -95,15 +104,15 @@ interface SettingViewModel {
     SearchContainerComponent,
     TranslatePipe,
     NgTemplateOutlet,
+    ListFieldComponent,
     NumberInputComponent,
+    SettingGroupComponent,
+    SettingRowComponent,
     PillDirective,
+    CopyToClipboardDirective,
   ],
   templateUrl: './preferences-modal.component.html',
-  styleUrls: [
-    './preferences-modal.component.scss',
-    '../../../../styles/_shared-modal.scss',
-    '../../../../shared/components/setting-control/setting-control.component.scss',
-  ],
+  styleUrls: ['./preferences-modal.component.scss', '../../../../styles/_shared-modal.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PreferencesModalComponent {
@@ -117,7 +126,6 @@ export class PreferencesModalComponent {
   private readonly validatorRegistry = inject(ValidatorRegistryService);
   private readonly translate = inject(TranslateService);
   private readonly dialogRef = inject(MatDialogRef<PreferencesModalComponent>);
-  private readonly configSearch = inject(ConfigSearchService);
   /** A category with a window of its own (the file browser's), and that window's title key. */
   private readonly dialogData = inject(MAT_DIALOG_DATA, { optional: true }) as {
     category?: string;
@@ -164,29 +172,24 @@ export class PreferencesModalComponent {
 
   readonly searchSuggestions = signal<string[]>([]);
 
+  /** The settings that answer the search, the best answer first. */
   readonly searchResults = computed((): SearchResult[] => {
     const query = this.searchQuery().trim();
-    const options = this.enrichedOptions();
     if (!query) return [];
 
-    const results: SearchResult[] = [];
-    for (const [fullKey, meta] of Object.entries(options)) {
-      const displayName = meta.metadata?.label || meta.metadata?.display_name || '';
-      const helpText = meta.metadata?.description || meta.metadata?.help_text || '';
-      if (
-        this.configSearch.matchesText(
-          query,
-          [fullKey, displayName, helpText],
-          [displayName, helpText].filter(Boolean)
-        )
-      ) {
+    return Object.entries(this.enrichedOptions())
+      .map(([fullKey, meta]) => {
         const { category, key } = this.splitKey(fullKey);
-        if (this.tabs.some(t => t.key === category)) {
-          results.push({ category, key });
-        }
-      }
-    }
-    return results;
+        const score = scoreSearch(query, {
+          names: [fullKey, key],
+          title: this.getSettingLabel(key, meta),
+          others: [this.getSettingDescription(meta)],
+        });
+        return { category, key, score };
+      })
+      .filter(({ category, score }) => score > 0 && this.tabs.some(t => t.key === category))
+      .sort((a, b) => b.score - a.score)
+      .map(({ category, key }) => ({ category, key }));
   });
 
   readonly selectedTabKey = computed(
@@ -216,6 +219,16 @@ export class PreferencesModalComponent {
     return vms;
   });
 
+  /** The search results, a card per tab, in the order of the tabs. */
+  readonly searchResultGroups = computed(() =>
+    this.tabs
+      .map(tab => ({
+        title: this.getCategoryDisplayName(tab.key),
+        items: this.searchResultViewModels().filter(vm => vm.category === tab.key),
+      }))
+      .filter(group => group.items.length > 0)
+  );
+
   readonly isGeneralTab = computed(() => this.selectedTabKey() === 'general');
 
   /** The options every file browser transfer starts from; they are kept as the dialog saves. */
@@ -228,16 +241,12 @@ export class PreferencesModalComponent {
   }
   readonly hasSearchResults = computed(() => !!this.searchQuery().trim());
   readonly hasPendingRestartChanges = computed(() => this.pendingRestartChanges().size > 0);
-  readonly pendingChangesCount = computed(() => this.pendingRestartChanges().size);
 
-  readonly pendingChangesList = computed((): PendingChangeDisplay[] =>
-    Array.from(this.pendingRestartChanges().values()).map(change => ({
-      displayName:
-        change.metadata.metadata?.display_name || change.metadata.metadata?.label || change.key,
-      category: change.category,
-      key: change.key,
-      value: change.value,
-    }))
+  /** The names of the settings that wait for the restart. */
+  readonly pendingNames = computed(() =>
+    Array.from(this.pendingRestartChanges().values())
+      .map(({ key, metadata }) => this.getSettingLabel(key, metadata))
+      .join(', ')
   );
 
   constructor() {
@@ -273,9 +282,9 @@ export class PreferencesModalComponent {
   // ── Init Helpers ──────────────────────────────────────────────────────────
 
   private populateSearchSuggestions(): void {
-    const keys = ['apiPort', 'startup', 'debug', 'bandwidth'];
+    const keys = ['startup', 'tray', 'bandwidth', 'log'];
     this.translate
-      .get(keys.map(k => `modals.preferences.searchSuggestions.${k}`))
+      .stream(keys.map(k => `modals.preferences.searchSuggestions.${k}`))
       .pipe(takeUntilDestroyed())
       .subscribe(translations => this.searchSuggestions.set(Object.values(translations)));
   }
@@ -360,17 +369,22 @@ export class PreferencesModalComponent {
     }
   }
 
-  /** A setting that depends on another is enabled only while that one is on. */
+  /**
+   * A setting that depends on another is enabled only while that one is on, and one that an
+   * environment variable sets is not enabled at all: a change here would be saved and ignored.
+   */
   private syncDependencies(): void {
     for (const [fullKey, meta] of Object.entries(this.enrichedOptions())) {
-      const parent = meta.metadata?.depends_on;
-      if (!parent) continue;
       const { category, key } = this.splitKey(fullKey);
-      const parentKey = this.splitKey(parent);
       const control = this.getFormControl(category, key);
-      const parentControl = this.getFormControl(parentKey.category, parentKey.key);
-      if (parentControl && !parentControl.value) control?.disable({ emitEvent: false });
-      else control?.enable({ emitEvent: false });
+      const parent = meta.metadata?.depends_on;
+      const parentKey = parent ? this.splitKey(parent) : null;
+      const parentControl = parentKey && this.getFormControl(parentKey.category, parentKey.key);
+      if (meta.metadata?.env_override || (parentControl && !parentControl.value)) {
+        control?.disable({ emitEvent: false });
+      } else {
+        control?.enable({ emitEvent: false });
+      }
     }
   }
 
@@ -393,6 +407,14 @@ export class PreferencesModalComponent {
 
   onValueChange(category: string, key: string): void {
     this.commitSetting(category, key);
+  }
+
+  /** A click on the text of an on/off setting switches it. */
+  toggleSetting(category: string, key: string): void {
+    const control = this.getFormControl(category, key);
+    if (control.disabled) return;
+    control.setValue(!control.value);
+    this.onValueChange(category, key);
   }
 
   private commitSetting(category: string, key: string): void {
@@ -577,10 +599,6 @@ export class PreferencesModalComponent {
     return (this.getFormControl(category, key) as FormArray).at(index) as FormControl;
   }
 
-  getArrayControls(category: string, key: string): AbstractControl[] {
-    return (this.getFormControl(category, key) as FormArray).controls;
-  }
-
   getMetadata(category: string, key: string): SettingMetadata {
     return this.enrichedOptions()[`${category}.${key}`];
   }
@@ -607,12 +625,12 @@ export class PreferencesModalComponent {
       : category.charAt(0).toUpperCase() + category.slice(1);
   }
 
-  getSettingLabel(_category: string, _key: string, meta: SettingMetadata): string {
+  getSettingLabel(key: string, meta: SettingMetadata): string {
     const labelKey = meta.metadata?.label || meta.metadata?.display_name;
-    return labelKey ? this.translate.instant(labelKey) : _key;
+    return labelKey ? this.translate.instant(labelKey) : key;
   }
 
-  getSettingDescription(_category: string, _key: string, meta: SettingMetadata): string {
+  getSettingDescription(meta: SettingMetadata): string {
     const descKey = meta.metadata?.description || meta.metadata?.help_text;
     return descKey ? this.translate.instant(descKey) : '';
   }
@@ -650,17 +668,11 @@ export class PreferencesModalComponent {
     const control = this.settingsForm.get(category)?.get(key) as
       FormControl | FormArray | undefined;
 
-    const arrayItemViewModels: ArrayItemViewModel[] = [];
-    if (control instanceof FormArray) {
-      control.controls.forEach((child, index) => {
-        const itemControl = child as FormControl;
-        arrayItemViewModels.push({
-          control: itemControl,
-          isInvalid: !!itemControl && itemControl.invalid && itemControl.touched,
-          validationMessage: this.getValidationMessage(category, key, index),
-        });
-      });
-    }
+    // A list is invalid through its items, and the row shows the first one's message.
+    const invalidItem =
+      control instanceof FormArray
+        ? control.controls.findIndex(item => item.invalid && item.touched)
+        : -1;
 
     const options: OptionViewModel[] = [];
     if (meta?.options?.length) {
@@ -678,31 +690,19 @@ export class PreferencesModalComponent {
       key,
       meta,
       control,
-      label: meta ? this.getSettingLabel(category, key, meta) : key,
-      description: meta ? this.getSettingDescription(category, key, meta) : '',
+      label: meta ? this.getSettingLabel(key, meta) : key,
+      description: meta ? this.getSettingDescription(meta) : '',
       categoryDisplayName: this.getCategoryDisplayName(category),
       isModified: this.isModified(category, key),
       isInvalid: this.isControlInvalid(category, key),
-      validationMessage: this.getValidationMessage(category, key),
-      arrayItemViewModels,
+      validationMessage:
+        this.getValidationMessage(category, key) ||
+        (invalidItem >= 0 ? this.getValidationMessage(category, key, invalidItem) : ''),
       options,
+      layout: ROW_LAYOUT[meta?.value_type ?? 'string'],
+      envVar: meta?.metadata?.env_var ?? '',
+      envOverridden: !!meta?.metadata?.env_override,
     };
-  }
-
-  scrollToPendingChanges(): void {
-    document.querySelector('.pending-changes-section')?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'start',
-    });
-  }
-
-  // Template utilities — Array.isArray / casting can't be called directly in Angular templates.
-  isArray(value: unknown): boolean {
-    return Array.isArray(value);
-  }
-
-  asArray(value: unknown): unknown[] {
-    return value as unknown[];
   }
 
   // ── Keyboard & Search ─────────────────────────────────────────────────────

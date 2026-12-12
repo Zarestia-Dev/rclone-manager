@@ -23,7 +23,10 @@ import { FlagConfigService } from 'src/app/services/remote/flag-config.service';
 import { RcloneBackendOptionsService } from 'src/app/services/settings/rclone-backend-options.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
-import { stripCliPrefix } from 'src/app/services/remote/utils/remote-config.utils';
+import {
+  closestName,
+  getConfigOptionFlags,
+} from 'src/app/services/remote/utils/remote-config.utils';
 import { ConfigSearchService } from 'src/app/services/remote/config-search.service';
 import {
   RcConfigOption,
@@ -34,9 +37,15 @@ import {
   RCloneFlagsSearchResult,
   ServiceConfig,
 } from '@app/types';
-import { RcloneOptionTranslatePipe } from '@app/pipes';
+import { translateRcloneOption } from 'src/app/services/i18n/rclone-option-translation';
 import { SearchContainerComponent } from '../../../../shared/components/search-container/search-container.component';
-import { SettingControlComponent } from 'src/app/shared/components/setting-control/setting-control.component';
+import {
+  SettingControlComponent,
+  summarizeHelp,
+} from 'src/app/shared/components/setting-control/setting-control.component';
+import { SettingGroupComponent } from 'src/app/shared/components/setting-group/setting-group.component';
+import { PillDirective } from 'src/app/shared/directives/pill.directive';
+import { HighlightComponent } from 'src/app/shared/components/highlight/highlight.component';
 import {
   JsonEditorComponent,
   JSON_EDITOR_LOOKUP_TABLE,
@@ -163,7 +172,6 @@ interface CategoryViewModel {
   category: string;
   icon: string;
   description: string;
-  matchCount: number;
 }
 
 interface ServiceViewModel {
@@ -183,6 +191,10 @@ interface MainCategoryViewModel {
 
 interface SearchResultViewModel {
   result: RCloneFlagsSearchResult;
+  title: string;
+  /** The first line of the option's help: the rest is in the option's details. */
+  summary: string;
+  flag: string;
   serviceIcon: string;
 }
 
@@ -198,9 +210,11 @@ interface SearchResultViewModel {
     ReactiveFormsModule,
     SearchContainerComponent,
     SettingControlComponent,
+    SettingGroupComponent,
+    PillDirective,
+    HighlightComponent,
     JsonEditorComponent,
     TranslatePipe,
-    RcloneOptionTranslatePipe,
   ],
   templateUrl: './rclone-flags-modal.component.html',
   styleUrls: ['./rclone-flags-modal.component.scss', '../../../../styles/_shared-modal.scss'],
@@ -295,47 +309,25 @@ export class RcloneFlagsModalComponent implements OnInit {
     }))
   );
 
+  /** Every option that answers the search, in every page, the best answer first. */
   readonly globalSearchResults = computed<RCloneFlagsSearchResult[]>(() => {
     const query = this.searchQuery().trim();
     if (!query) return [];
 
-    const results: RCloneFlagsSearchResult[] = [];
+    const results: (RCloneFlagsSearchResult & { score: number })[] = [];
     const options = this.groupedOptions();
 
     for (const service in options) {
       for (const category in options[service]) {
         for (const option of options[service][category]) {
-          if (this.configSearch.matches(option, query, null, [service, category])) {
-            results.push({ service, category, option });
-          }
+          const score = this.configSearch.score(option, query, null, [service, category]);
+          if (score > 0) results.push({ service, category, option, score });
         }
       }
     }
-    return results;
-  });
-
-  readonly filteredServices = computed<RCloneService[]>(() => {
-    const query = this.searchQuery().trim().toLowerCase();
-
-    if (!query) {
-      return this.services();
-    }
-
-    const cleanQuery = stripCliPrefix(query);
-
-    const matchedServices = new Set(this.globalSearchResults().map(r => r.service));
-    return this.services()
-      .filter(s => matchedServices.has(s.name) || s.name.toLowerCase().includes(cleanQuery))
-      .map(s => ({ ...s, expanded: true }));
-  });
-
-  readonly searchMatchCounts = computed<Map<string, number>>(() => {
-    const counts = new Map<string, number>();
-    for (const r of this.globalSearchResults()) {
-      const key = `${r.service}---${r.category}`;
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-    return counts;
+    return results
+      .sort((a, b) => b.score - a.score)
+      .map(({ service, category, option }) => ({ service, category, option }));
   });
 
   readonly virtualScrollData = computed<RcConfigOption[]>(() => {
@@ -347,7 +339,24 @@ export class RcloneFlagsModalComponent implements OnInit {
     const query = this.searchQuery().trim();
     if (!query) return options;
 
-    return options.filter(opt => this.configSearch.matches(opt, query, null, [page, category]));
+    return this.globalSearchResults()
+      .filter(result => result.service === page && result.category === category)
+      .map(result => result.option);
+  });
+
+  /** What the search finds on the other pages, which the page's own list leaves out. */
+  readonly otherPagesMatchCount = computed(
+    () => this.globalSearchResults().length - this.filteredOptionsCount()
+  );
+
+  /** The flag nearest to what was typed, offered when nothing matches. */
+  readonly closestFlag = computed(() => {
+    const query = this.searchQuery().trim();
+    if (!query || this.globalSearchResults().length) return null;
+    const flags = Object.values(this.groupedOptions()).flatMap(categories =>
+      Object.values(categories).flatMap(options => options.flatMap(o => getConfigOptionFlags(o)))
+    );
+    return closestName(query, flags);
   });
 
   readonly filteredOptionsCount = computed(() => this.virtualScrollData().length);
@@ -365,7 +374,7 @@ export class RcloneFlagsModalComponent implements OnInit {
       'File System & Storage': [],
       'Network & Servers': [],
     };
-    for (const service of this.filteredServices()) {
+    for (const service of this.services()) {
       const mainCat = SERVICE_CONFIG[service.name]?.mainCategory ?? 'Network & Servers';
       grouped[mainCat]?.push(service);
     }
@@ -395,7 +404,6 @@ export class RcloneFlagsModalComponent implements OnInit {
               category: catName,
               icon: catCfg?.icon ?? 'gear',
               description: catCfg?.description ?? '',
-              matchCount: this.getMatchCountForCategory(svc.name, catName),
             };
           });
           return {
@@ -416,12 +424,22 @@ export class RcloneFlagsModalComponent implements OnInit {
       .filter(mc => mc.services.length > 0);
   });
 
-  readonly globalSearchResultViewModels = computed<SearchResultViewModel[]>(() =>
-    this.globalSearchResults().map(r => ({
-      result: r,
-      serviceIcon: this.getServiceIcon(r.service),
-    }))
-  );
+  readonly globalSearchResultViewModels = computed<SearchResultViewModel[]>(() => {
+    // The texts follow the language of the app.
+    this.translate.currentLang();
+    const translate = (key: string): unknown => this.translate.instant(key);
+    return this.globalSearchResults().map(r => {
+      const name = r.option.TranslationKey || r.option.Name;
+      return {
+        result: r,
+        title: translateRcloneOption(name, 'title', r.option.FieldName || r.option.Name, translate),
+        summary: summarizeHelp(translateRcloneOption(name, 'help', r.option.Help, translate))
+          .summary,
+        flag: getConfigOptionFlags(r.option)[0] ?? '',
+        serviceIcon: this.getServiceIcon(r.service),
+      };
+    });
+  });
 
   readonly virtualScrollOptionViewModels = computed<OptionViewModel[]>(() =>
     this.virtualScrollData().map(opt => {
@@ -563,10 +581,6 @@ export class RcloneFlagsModalComponent implements OnInit {
     return this.currentPage() === 'home'
       ? 'modals.rcloneFlags.search.placeholderHome'
       : 'modals.rcloneFlags.search.placeholderPage';
-  }
-
-  getMatchCountForCategory(serviceName: string, categoryName: string): number {
-    return this.searchMatchCounts().get(`${serviceName}---${categoryName}`) ?? 0;
   }
 
   toggleSearchVisibility(): void {

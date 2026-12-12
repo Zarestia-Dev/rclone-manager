@@ -100,68 +100,6 @@ app-alert-banner {
   }
 }
 
-.watch-options-container {
-  display: flex;
-  flex-direction: column;
-  background-color: var(--bg-elevated);
-  border-radius: var(--radius-md);
-  box-shadow: inset 0 0 0 1px var(--border-color);
-  padding: 0 var(--space-md);
-}
-
-.watch-option-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-lg);
-  padding: var(--space-md) 0;
-
-  & + .watch-option-row {
-    border-top: 1px solid var(--border-color);
-  }
-
-  .watch-option-info {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-xxs);
-    flex: 1;
-
-    .watch-option-title {
-      font-size: var(--font-size-md);
-      font-weight: 500;
-      color: var(--window-fg-color);
-    }
-
-    .watch-option-hint {
-      font-size: var(--font-size-xs);
-      color: var(--dim-color);
-    }
-  }
-
-  .watch-option-control {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    justify-content: center;
-
-    .validation-error {
-      font-size: var(--font-size-xs);
-      color: var(--warn-color);
-    }
-  }
-
-  @container (max-width: 35rem) {
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: var(--space-sm);
-
-    .watch-option-control {
-      align-items: center;
-    }
-  }
-}
-
 // ── Copyurl Row & Wrapper ──────────────────────────────────────────────────
 .copyurl-path-wrapper {
   app-url-preview {

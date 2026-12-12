@@ -340,36 +340,42 @@
           <p>{{ 'shared.search.description' | translate }}</p>
         </div>
       } @else {
-        @for (item of basicFields(); track item.Name; let i = $index) {
-          <app-setting-control
-            class="anim-setting-control"
-            [style.--field-index]="i"
-            [option]="item"
-            [showObscureButton]="showObscureButton()"
-            [formControlName]="item.Name"
-            [provider]="remoteType"
-            (valueChanged)="onFieldChanged(item.Name, $event)"
-          ></app-setting-control>
-        }
-
-        @if (advancedOptionsVisible() && advancedFields().length > 0) {
-          <div class="advanced-section anim-panel" id="section-advanced">
-            <h3 class="section-heading">
-              {{ 'wizards.remoteConfig.advancedOptions' | translate }}
-            </h3>
-
-            @for (item of advancedFields(); track item.Name; let i = $index) {
+        @if (basicFields().length) {
+          <app-setting-group>
+            @for (item of basicFields(); track item.Name; let i = $index) {
               <app-setting-control
                 class="anim-setting-control"
                 [style.--field-index]="i"
                 [option]="item"
+                [highlight]="searchQuery()"
                 [showObscureButton]="showObscureButton()"
                 [formControlName]="item.Name"
                 [provider]="remoteType"
                 (valueChanged)="onFieldChanged(item.Name, $event)"
               ></app-setting-control>
             }
-          </div>
+          </app-setting-group>
+        }
+
+        @if (advancedOptionsVisible() && advancedFields().length > 0) {
+          <app-setting-group
+            class="anim-panel"
+            id="section-advanced"
+            [title]="'wizards.remoteConfig.advancedOptions' | translate"
+          >
+            @for (item of advancedFields(); track item.Name; let i = $index) {
+              <app-setting-control
+                class="anim-setting-control"
+                [style.--field-index]="i"
+                [option]="item"
+                [highlight]="searchQuery()"
+                [showObscureButton]="showObscureButton()"
+                [formControlName]="item.Name"
+                [provider]="remoteType"
+                (valueChanged)="onFieldChanged(item.Name, $event)"
+              ></app-setting-control>
+            }
+          </app-setting-group>
         }
       }
     </div>

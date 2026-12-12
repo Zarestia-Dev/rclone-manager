@@ -10,6 +10,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FileBrowserItem, RcConfigOption } from '@app/types';
 import { staticFlagDefinitions } from '../../../services/remote/flag-definitions';
 import { SettingControlComponent } from '../../components/setting-control/setting-control.component';
+import { SettingGroupComponent } from '../../components/setting-group/setting-group.component';
 import { EscapeCloseDirective } from '../../directives/escape-close.directive';
 
 export interface ArchiveCreateData {
@@ -27,6 +28,7 @@ export interface ArchiveCreateData {
     MatInputModule,
     TranslatePipe,
     SettingControlComponent,
+    SettingGroupComponent,
   ],
   hostDirectives: [EscapeCloseDirective],
   template: `
@@ -44,23 +46,20 @@ export interface ArchiveCreateData {
 
     <main>
       <form [formGroup]="form">
-        <div class="setting-card">
+        <app-setting-group>
           <app-setting-control
             [option]="filenameOption()"
             formControlName="filename"
             [showFlag]="false"
           />
-        </div>
-
-        @for (opt of archiveOptions; track opt.Name) {
-          <div class="setting-card">
+          @for (opt of archiveOptions; track opt.Name) {
             <app-setting-control
               [option]="opt"
               [formControlName]="opt.FieldName || opt.Name"
               [showFlag]="false"
             />
-          </div>
-        }
+          }
+        </app-setting-group>
       </form>
     </main>
 

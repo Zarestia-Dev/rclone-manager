@@ -1,0 +1,62 @@
+<div class="row">
+  <!-- The control itself is what the keyboard reaches; a click on the text is a convenience. -->
+  <div
+    class="text"
+    role="presentation"
+    [class.activatable]="activatable()"
+    (click)="activatable() && activate.emit()"
+  >
+    <div class="title">
+      <app-highlight [text]="title()" [query]="highlight()" />
+      @if (required()) {
+        <span class="required" aria-hidden="true">*</span>
+      }
+    </div>
+    @if (subtitle()) {
+      <p
+        class="subtitle help-text"
+        [class.clamped]="hasDetails() && !expanded()"
+        [innerHTML]="subtitle() | linebreaks: highlight()"
+      ></p>
+    }
+    <ng-content select="[caption]" />
+    @if (hasDetails()) {
+      <button
+        type="button"
+        class="details-toggle"
+        [attr.aria-expanded]="expanded()"
+        (click)="expanded.set(!expanded()); $event.stopPropagation()"
+      >
+        {{ 'shared.settingControl.details' | translate }}
+        <mat-icon svgIcon="chevron-down" />
+      </button>
+    }
+    @if (hasDetails() && expanded()) {
+      <div class="details" role="presentation" (click)="$event.stopPropagation()">
+        <ng-content select="[details]" />
+      </div>
+    }
+  </div>
+  @if (modified()) {
+    <button
+      type="button"
+      class="action-button reset"
+      data-tone="orange"
+      [disabled]="disabled()"
+      [attr.title]="'shared.settingControl.resetToDefault' | translate"
+      [attr.aria-label]="('shared.settingControl.resetToDefault' | translate) + ': ' + title()"
+      (click)="valueReset.emit()"
+    >
+      <mat-icon svgIcon="rotate-right" />
+    </button>
+  }
+  <div class="control">
+    <ng-content />
+  </div>
+</div>
+@if (error()) {
+  <p class="error" role="alert">
+    <mat-icon svgIcon="circle-exclamation" />
+    {{ error() }}
+  </p>
+}

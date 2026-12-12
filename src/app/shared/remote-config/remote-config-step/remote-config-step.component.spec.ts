@@ -128,6 +128,24 @@ describe('RemoteConfigStepComponent field state', () => {
     expect(fixture.componentInstance.commandOptions()).toEqual([]);
   });
 
+  it('offers the obscure button only while noObscure is on', () => {
+    const fixture = TestBed.createComponent(RemoteConfigStepComponent);
+    fixture.componentRef.setInput('form', new FormGroup({ type: new FormControl('drive') }));
+    fixture.componentRef.setInput('initialCommandOptions', [{ key: 'obscure', value: true }]);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    expect(component.showObscureButton()).toBe(false);
+
+    component.commandOptions.set([]);
+    expect(component.showObscureButton()).toBe(false);
+
+    component.commandOptions.set([{ key: 'noObscure', value: false }]);
+    expect(component.showObscureButton()).toBe(false);
+
+    component.commandOptions.set([{ key: 'noObscure', value: true }]);
+    expect(component.showObscureButton()).toBe(true);
+  });
+
   it('populates decorative suggestions from the available remote types', () => {
     const fixture = TestBed.createComponent(RemoteConfigStepComponent);
     fixture.componentRef.setInput('form', new FormGroup({ type: new FormControl('') }));

@@ -48,31 +48,23 @@
                 "
                 [tabindex]="0"
                 [attr.aria-label]="
-                  'Navigate to ' + vm.result.option.FieldName + ' in ' + vm.result.service
+                  'modals.rcloneFlags.aria.navigateTo'
+                    | translate: { name: vm.title, place: vm.result.service }
                 "
               >
                 <div class="config-item-content">
                   <mat-icon [svgIcon]="vm.serviceIcon"></mat-icon>
                   <div class="config-item-text">
-                    <span class="config-item-title">{{
-                      vm.result.option.Name
-                        | rcloneOptionTranslate
-                          : 'title'
-                          : vm.result.option.FieldName || vm.result.option.Name
-                          : undefined
-                          : translate.currentLang()
-                    }}</span>
+                    <span class="config-item-title">
+                      <app-highlight [text]="vm.title" [query]="searchQuery()" />
+                    </span>
                     <small class="config-item-description">
                       {{ vm.result.service | titlecase }} > {{ vm.result.category }}
                     </small>
-                    <small class="config-item-description result-help">{{
-                      vm.result.option.Name
-                        | rcloneOptionTranslate
-                          : 'help'
-                          : vm.result.option.Help
-                          : undefined
-                          : translate.currentLang()
-                    }}</small>
+                    <code class="code-chip config-item-flag">
+                      <app-highlight [text]="vm.flag" [query]="searchQuery()" />
+                    </code>
+                    <small class="config-item-description result-help">{{ vm.summary }}</small>
                   </div>
                 </div>
                 <mat-icon svgIcon="chevron-right"></mat-icon>
@@ -84,6 +76,12 @@
         <div class="empty-state">
           <mat-icon svgIcon="search"></mat-icon>
           <span>{{ 'modals.rcloneFlags.search.emptyResult' | translate }}</span>
+          <p>{{ 'modals.rcloneFlags.search.hint' | translate }}</p>
+          @if (closestFlag(); as flag) {
+            <button appPill tone="accent" type="button" (click)="onSearchInput(flag)">
+              {{ 'modals.rcloneFlags.search.didYouMean' | translate: { flag: flag } }}
+            </button>
+          }
         </div>
       }
     } @else {
@@ -126,7 +124,10 @@
                       (click)="navigateTo(service.name, category.category)"
                       (keydown)="handleKeyboardNavigation($event, service.name, category.category)"
                       [tabindex]="0"
-                      [attr.aria-label]="'Navigate to ' + category.category + ' in ' + service.name"
+                      [attr.aria-label]="
+                        'modals.rcloneFlags.aria.navigateTo'
+                          | translate: { name: category.category, place: service.name }
+                      "
                     >
                       <div class="config-item-content">
                         <mat-icon [svgIcon]="category.icon"></mat-icon>
@@ -188,10 +189,27 @@
 
     <main class="dull">
       <div class="dynamic-fields-header">
-        <span class="fields-count">
-          {{ filteredOptionsCount() }}
-          {{ 'wizards.remoteConfig.fields' | translate }}
-        </span>
+        <div class="fields-info">
+          <span class="fields-count">
+            @if (hasSearchQuery()) {
+              {{
+                'modals.rcloneFlags.search.showing'
+                  | translate: { shown: filteredOptionsCount(), count: totalOptionsCount() }
+              }}
+            } @else {
+              {{ filteredOptionsCount() }}
+              {{ 'wizards.remoteConfig.fields' | translate }}
+            }
+          </span>
+          @if (hasSearchQuery() && filteredOptionsCount() > 0 && otherPagesMatchCount() > 0) {
+            <button appPill tone="accent" size="xs" type="button" (click)="navigateTo('home')">
+              {{
+                'modals.rcloneFlags.search.otherPages'
+                  | translate: { count: otherPagesMatchCount() }
+              }}
+            </button>
+          }
+        </div>
         <button
           type="button"
           matIconButton
@@ -210,13 +228,6 @@
         </button>
       </div>
 
-      @if (hasSearchQuery()) {
-        <small class="search-results-info">{{
-          'modals.rcloneFlags.search.showing'
-            | translate: { shown: filteredOptionsCount(), count: totalOptionsCount() }
-        }}</small>
-      }
-
       @if (showJsonMode()) {
         <app-json-editor
           [formGroup]="rcloneOptionsForm"
@@ -230,20 +241,31 @@
         <div class="empty-state">
           <mat-icon svgIcon="search"></mat-icon>
           <span>{{ 'modals.rcloneFlags.search.emptySettings' | translate }}</span>
-          <p>{{ 'modals.rcloneFlags.search.adjustTerms' | translate }}</p>
+          <p>{{ 'modals.rcloneFlags.search.hint' | translate }}</p>
+          @if (otherPagesMatchCount() > 0) {
+            <button appPill tone="accent" type="button" (click)="navigateTo('home')">
+              {{
+                'modals.rcloneFlags.search.otherPages'
+                  | translate: { count: otherPagesMatchCount() }
+              }}
+            </button>
+          }
         </div>
       } @else {
         <cdk-virtual-scroll-viewport [itemSize]="20" class="virtual-scroll-viewport">
           <form [formGroup]="rcloneOptionsForm">
-            @for (vm of virtualScrollOptionViewModels(); track trackByOption($index, vm.option)) {
-              <app-setting-control
-                [id]="'setting-' + vm.option.Name"
-                [option]="vm.option"
-                [formControlName]="vm.uniqueKey"
-                (valueCommit)="saveRCloneOption(vm.uniqueKey)"
-                (valueChanged)="onOptionValueChanged(vm.uniqueKey, $event)"
-              ></app-setting-control>
-            }
+            <app-setting-group>
+              @for (vm of virtualScrollOptionViewModels(); track trackByOption($index, vm.option)) {
+                <app-setting-control
+                  [id]="'setting-' + vm.option.Name"
+                  [highlight]="searchQuery()"
+                  [option]="vm.option"
+                  [formControlName]="vm.uniqueKey"
+                  (valueCommit)="saveRCloneOption(vm.uniqueKey)"
+                  (valueChanged)="onOptionValueChanged(vm.uniqueKey, $event)"
+                ></app-setting-control>
+              }
+            </app-setting-group>
           </form>
         </cdk-virtual-scroll-viewport>
       }

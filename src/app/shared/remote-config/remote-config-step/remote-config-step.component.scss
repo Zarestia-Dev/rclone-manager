@@ -72,27 +72,6 @@ form,
   transition: var(--transition-fast);
 }
 
-.advanced-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-  padding: var(--space-md);
-  background: color-mix(in srgb, var(--accent-color) 5%, transparent);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-gnome);
-}
-
-.section-heading {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  margin: 0;
-  font-size: var(--font-size-md);
-  font-weight: 600;
-  color: var(--window-fg-color);
-  letter-spacing: -0.01em;
-}
-
 .empty-state {
   position: relative;
   gap: var(--space-md);

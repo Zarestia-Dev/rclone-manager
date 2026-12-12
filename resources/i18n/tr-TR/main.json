@@ -1150,22 +1150,19 @@
     "settingControl": {
       "default": "Varsayılan: {{value}}",
       "resetToDefault": "Varsayılana sıfırla",
+      "details": "Detaylar",
       "obscureValue": "Şifreyi rclone kullanarak gizle",
       "enabled": "Etkin",
       "disabled": "Devre Dışı",
       "addItem": "Öğe Ekle",
-      "increase": "Artır",
-      "decrease": "Azalt",
       "autoUnset": "Otomatik (Ayarlanmamış)",
-      "true": "Doğru",
-      "false": "Yanlış",
       "none": "yok",
       "date": "Tarih",
-      "time": "Saat",
       "others": "diğerleri",
       "aria": {
         "item": "{{name}} ögesi {{index}}",
-        "removeItem": "{{name}} ögesini kaldır",
+        "removeItem": "{{index}}. {{name}} ögesini kaldır",
+        "addItem": "Yeni {{name}} öğesi ekle",
         "date": "{{name}} tarihi",
         "time": "{{name}} saati"
       },
@@ -2401,15 +2398,19 @@
       "resetAll": "Tüm Ayarları Sıfırla",
       "noSettingsFound": "Eşleşen ayar bulunamadı",
       "trySearching": "Şunu aramayı deneyin:",
+      "env": {
+        "locked": "Bir ortam değişkeniyle ayarlandı",
+        "hint": "Bu ortam değişkeni, uygulama çalıştığı sürece ayarı geçersiz kılar. Değer kaydedilmez. Ayarı buradan değiştirmek için değişkeni kaldırın."
+      },
+      "searchSuggestions": {
+        "startup": "başlangıç",
+        "tray": "tepsi",
+        "bandwidth": "bant",
+        "log": "günlük"
+      },
       "readyToRestartHeader": "Yeniden Başlatma Gerektiren Ayarlar",
-      "readyToRestartDesc": "Aşağıdaki değişikliklerin etkili olması için motorun yeniden başlatılması gerekir:",
       "discardChanges": "Değişiklikleri İptal Et",
       "saveAndRestart": "Kaydet ve Motoru Yeniden Başlat",
-      "enabled": "Etkin",
-      "disabled": "Devre Dışı",
-      "items": "öge",
-      "resetToDefault": "Varsayılanlara sıfırla",
-      "addItem": "Öge Ekle",
       "validation": {
         "required": "Bu alan zorunludur.",
         "integer": "Geçerli bir tam sayı olmalıdır.",
@@ -2434,17 +2435,9 @@
         "discardChanges": "Bekleyen değişiklikleri at",
         "saveAndRestart": "Değişiklikleri kaydet ve motoru yeniden başlat",
         "settingsCategories": "Ayar kategorileri",
-        "itemIndex": "Öğe {{index}}",
-        "removeItemIndex": "Öğeyi kaldır {{index}}",
-        "addNewItem": "Yeni {{name}} öğesi ekle",
         "filePathFor": "{{name}} için dosya yolu",
         "browseFor": "{{name}} için gözat",
-        "folderPathFor": "{{name}} için klasör yolu",
-        "scrollToPending": "Bekleyen değişiklikler bölümüne kaydır"
-      },
-      "pendingChangesTooltip": {
-        "one": "Motorun yeniden başlatılmasını gerektiren {{count}} kaydedilmemiş değişikliğiniz var. Onlara kaydırmak için tıklayın.",
-        "other": "Motorun yeniden başlatılmasını gerektiren {{count}} kaydedilmemiş değişikliğiniz var. Onlara kaydırmak için tıklayın."
+        "folderPathFor": "{{name}} için klasör yolu"
       }
     },
     "export": {
@@ -2581,7 +2574,6 @@
         "engineOffline": "Motor çevrimdışı"
       },
       "notifications": {
-        "switchFailed": "Değiştirme başarısız: {{message}}",
         "connectionSuccess": "Bağlantı başarılı",
         "fileSelectFailed": "Dosya seçimi başarısız oldu",
         "saveFailed": "Arka uç kaydedilemedi: {{message}}",
@@ -2755,11 +2747,19 @@
         "placeholderPage": "{{page}} içinde ara...",
         "emptyResult": "Rclone bayrağı bulunamadı",
         "emptySettings": "Bayrak bulunamadı",
-        "adjustTerms": "Arama terimlerinizi ayarlamayı deneyin",
+        "hint": "Bayrağa (--transfers veya RCLONE_TRANSFERS), ada ya da açıklamadaki bir kelimeye göre arayın.",
+        "didYouMean": "{{flag}} mi demek istediniz?",
+        "otherPages": {
+          "one": "Diğer sayfalarda {{count}} eşleşme daha var",
+          "other": "Diğer sayfalarda {{count}} eşleşme daha var"
+        },
         "showing": {
           "one": "{{count}} bayraktan {{shown}} tanesi gösteriliyor",
           "other": "{{count}} bayraktan {{shown}} tanesi gösteriliyor"
         }
+      },
+      "aria": {
+        "navigateTo": "{{place}} içinde {{name}} öğesini aç"
       },
       "pageTitle": {
         "home": "Rclone Bayrakları",

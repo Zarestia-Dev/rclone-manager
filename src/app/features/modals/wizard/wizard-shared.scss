@@ -118,6 +118,11 @@
   background: var(--bg-elevated);
   border-radius: var(--radius-md);
   box-shadow: var(--box-shadow);
+
+  // The card pads its content; a setting row in it must not pad it a second time.
+  app-setting-row {
+    padding: 0;
+  }
 }
 
 // A line with a tile in the colour of what it means: green is safe, blue is news, red is a loss.
@@ -149,33 +154,6 @@
     &[data-tone="warn"] span {
       font-weight: 500;
     }
-  }
-}
-
-.delay-row {
-  display: flex;
-  gap: var(--space-md);
-  align-items: center;
-  justify-content: space-between;
-
-  .delay-info {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-xxs);
-    min-width: 0;
-  }
-
-  .delay-title {
-    font-weight: 500;
-  }
-
-  .delay-hint {
-    color: var(--dim-color);
-    font-size: var(--font-size-sm);
-  }
-
-  app-number-input {
-    flex: none;
   }
 }
 
@@ -362,11 +340,6 @@
       width: 48px;
       height: 48px;
     }
-  }
-
-  .delay-row {
-    flex-direction: column;
-    align-items: stretch;
   }
 }
 

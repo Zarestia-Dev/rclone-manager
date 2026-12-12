@@ -1,9 +1,3 @@
-.dynamic-fields {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
-
 app-alert-banner {
   margin-top: var(--space-sm);
 }
@@ -23,5 +17,5 @@ app-alert-banner {
 
 .highlighted-field {
   outline: thin solid var(--purple);
-  border-radius: var(--radius-md);
+  outline-offset: -1px;
 }

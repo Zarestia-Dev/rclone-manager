@@ -1,216 +1,110 @@
-@if (control()) {
-  <ng-template #settingInfo let-opt>
-    <div class="setting">
-      <div class="setting-info">
-        <div class="setting-title">
-          <span>
-            {{
-              opt.TranslationKey || opt.Name
-                | rcloneOptionTranslate
-                  : 'title'
-                  : opt.FieldName || opt.Name
-                  : provider()
-                  : currentLang()
-            }}
-            @if (opt.Required) {
-              <small class="required-asterisk">*</small>
-            }
-          </span>
-          @if (showFlag()) {
-            @for (flag of flagNames(); track flag) {
-              <code>{{ flag }}</code>
-            }
-          }
-        </div>
-        <p
-          class="help-text"
-          [innerHTML]="
-            opt.TranslationKey || opt.Name
-              | rcloneOptionTranslate: 'help' : opt.Help : provider() : currentLang()
-              | linebreaks
-          "
-        ></p>
-        <small class="default-value">{{
-          'shared.settingControl.default' | translate: { value: displayDefault() }
-        }}</small>
-      </div>
-      @if (isValueChanged()) {
-        <button
-          matIconButton
-          class="reset-btn"
-          [disabled]="isDisabled()"
-          (click)="resetToDefault()"
-          [attr.title]="'shared.settingControl.resetToDefault' | translate"
-          [attr.aria-label]="'shared.settingControl.resetToDefault' | translate"
-        >
-          <mat-icon svgIcon="refresh" />
-        </button>
+@if (control() && mergedOption(); as opt) {
+  <app-setting-row
+    [title]="title()"
+    [subtitle]="help().summary"
+    [highlight]="textHighlight()"
+    [layout]="rowLayout()"
+    [required]="!!opt.Required"
+    [modified]="isValueChanged()"
+    [disabled]="isDisabled()"
+    [error]="showError() ? (controlError() ?? '') : ''"
+    [hasDetails]="hasDetails()"
+    [(expanded)]="detailsOpen"
+    [activatable]="controlType() === 'bool'"
+    (activate)="toggleBool()"
+    (valueReset)="resetToDefault()"
+  >
+    @switch (controlType()) {
+      @case ('numeric') {
+        <app-number-input
+          [formControl]="$any(control())"
+          [placeholder]="opt.DefaultStr || ''"
+          [min]="numericMin()"
+          [isFloat]="isFloatOption()"
+          [ariaLabel]="title()"
+          [invalid]="showError()"
+          (valueCommit)="commitValue()"
+        />
       }
-    </div>
-  </ng-template>
-
-  <ng-template #standardInput let-opt let-inputType="inputType" let-inputStep="inputStep">
-    <div class="setting-full-width">
-      <ng-container *ngTemplateOutlet="settingInfo; context: { $implicit: opt }" />
-      <div class="setting-control">
-        <mat-form-field class="input-field">
-          <input
-            matInput
-            [type]="isPasswordField() ? 'password' : inputType || 'text'"
-            [step]="inputStep || null"
-            [formControl]="$any(control())"
-            [attr.aria-label]="fieldLabel(opt)"
-            [placeholder]="opt.DefaultStr || ''"
-            [attr.autocomplete]="isSensitiveField() ? 'off' : null"
-            (paste)="preventClipboardOnSensitive($event)"
-            (copy)="preventClipboardOnSensitive($event)"
-            (cut)="preventClipboardOnSensitive($event)"
-            (blur)="commitValue()"
-          />
-          @if (isPasswordField() && showObscureButton()) {
-            <button
-              matSuffix
-              type="button"
-              matIconButton
-              [disabled]="isDisabled() || !hasObscurableValue() || isObscuring()"
-              (click)="obscureFieldValue($event)"
-              [attr.title]="'shared.settingControl.obscureValue' | translate"
-              [attr.aria-label]="'shared.settingControl.obscureValue' | translate"
-            >
-              <mat-icon
-                [svgIcon]="isObscuring() ? 'refresh' : 'key'"
-                [class.spinning]="isObscuring()"
-              ></mat-icon>
-            </button>
-          }
-          @if (control()?.invalid && control()?.touched) {
-            <mat-error>{{ controlError() }}</mat-error>
-          }
-        </mat-form-field>
-      </div>
-    </div>
-  </ng-template>
-
-  <ng-template #stepperInput let-opt let-inputType="inputType" let-inputStep="inputStep">
-    <ng-container *ngTemplateOutlet="settingInfo; context: { $implicit: opt }" />
-    <div class="setting-control">
-      <app-number-input
-        [formControl]="$any(control())"
-        [placeholder]="opt.DefaultStr || ''"
-        [step]="inputStep"
-        [min]="opt.Min !== undefined ? opt.Min : undefined"
-        [max]="opt.Max !== undefined ? opt.Max : undefined"
-        [isFloat]="opt.Type === 'float64'"
-        [isSensitive]="isSensitiveField()"
-        [allowNegative]="!opt.Type?.startsWith('uint')"
-        [ariaLabel]="opt.Name"
-        (inputBlur)="commitValue()"
-      />
-    </div>
-  </ng-template>
-
-  <ng-template #standardSelect let-opt>
-    <div class="setting-full-width">
-      <ng-container *ngTemplateOutlet="settingInfo; context: { $implicit: opt }" />
-      <div class="setting-control">
-        <mat-form-field class="input-field">
-          <mat-select
-            [formControl]="$any(control())"
-            [aria-label]="fieldLabel(opt)"
-            (selectionChange)="commitValue()"
-            panelClass="settings-select-panel"
-          >
-            <mat-select-trigger>
-              {{ selectedLabel() }}
-            </mat-select-trigger>
-            @for (example of opt.Examples; track example.Value) {
-              <mat-option [value]="example.Value" class="multi-line-option">
-                <div class="option-content">
-                  <span class="option-label">{{ example.Help || example.Value | translate }}</span>
-                  @if (example.Help && example.Help !== example.Value) {
-                    <small class="option-value-badge">{{ example.Value }}</small>
-                  }
-                </div>
-              </mat-option>
-            }
-          </mat-select>
-          @if (control()?.invalid && control()?.touched) {
-            <mat-error>{{ controlError() }}</mat-error>
-          }
-        </mat-form-field>
-      </div>
-    </div>
-  </ng-template>
-
-  <ng-template #multiSelect let-opt let-optionsList="optionsList">
-    <div class="setting-full-width">
-      <ng-container *ngTemplateOutlet="settingInfo; context: { $implicit: opt }" />
-      <div class="setting-control">
-        <mat-form-field class="input-field">
-          <mat-select
-            multiple
-            [formControl]="$any(control())"
-            [aria-label]="fieldLabel(opt)"
-            (selectionChange)="commitValue()"
-            panelClass="settings-select-panel"
-          >
-            <mat-select-trigger>
-              @if (control()?.value?.length) {
-                {{ selectedLabel() }}
-                @if (control()?.value.length > 1) {
-                  <span class="additional-selection">
-                    (+{{ control()?.value.length - 1 }}
-                    {{ 'shared.settingControl.others' | translate }})
-                  </span>
-                }
-              }
-            </mat-select-trigger>
-            @for (item of optionsList; track item.Value ?? item) {
-              <mat-option [value]="item.Value ?? item" class="multi-line-option">
-                <div class="option-content">
-                  <span class="option-label">{{
-                    item.Help || item.Value || item | translate
-                  }}</span>
-                  @if (item.Help && item.Help !== (item.Value ?? item)) {
-                    <small class="option-value-badge">{{ item.Value ?? item }}</small>
-                  }
-                </div>
-              </mat-option>
-            }
-          </mat-select>
-          @if (control()?.invalid && control()?.touched) {
-            <mat-error>{{ controlError() }}</mat-error>
-          }
-        </mat-form-field>
-      </div>
-    </div>
-  </ng-template>
-
-  <ng-template #autocompleteInput let-opt let-optionsList="optionsList">
-    <div class="setting-full-width">
-      <ng-container *ngTemplateOutlet="settingInfo; context: { $implicit: opt }" />
-      <div class="setting-control">
-        <mat-form-field class="input-field">
+      @case ('bool') {
+        <mat-slide-toggle
+          [formControl]="$any(control())"
+          [aria-label]="title()"
+          (change)="commitValue()"
+        />
+      }
+      @case ('time') {
+        <div class="time-split">
+          <mat-form-field class="no-subscript" subscriptSizing="dynamic">
+            <input
+              matInput
+              [matDatepicker]="picker"
+              [formControl]="$any(dateControl())"
+              [attr.aria-label]="'shared.settingControl.aria.date' | translate: { name: title() }"
+              (dateChange)="commitValue()"
+            />
+            <mat-datepicker-toggle matSuffix [for]="picker" />
+            <mat-datepicker #picker />
+          </mat-form-field>
+          <mat-form-field class="no-subscript" subscriptSizing="dynamic">
+            <input
+              matInput
+              [matTimepicker]="timePicker"
+              [formControl]="$any(timeControl())"
+              [attr.aria-label]="'shared.settingControl.aria.time' | translate: { name: title() }"
+              (blur)="commitValue()"
+            />
+            <mat-timepicker-toggle matSuffix [for]="timePicker" />
+            <mat-timepicker #timePicker />
+          </mat-form-field>
+        </div>
+      }
+      @case ('tristate') {
+        <mat-button-toggle-group
+          class="tristate"
+          hideSingleSelectionIndicator
+          [formControl]="$any(control())"
+          [attr.aria-label]="title()"
+          (change)="commitValue()"
+        >
+          <mat-button-toggle [value]="null">{{
+            'shared.settingControl.autoUnset' | translate
+          }}</mat-button-toggle>
+          <mat-button-toggle [value]="true">{{
+            'shared.settingControl.enabled' | translate
+          }}</mat-button-toggle>
+          <mat-button-toggle [value]="false">{{
+            'shared.settingControl.disabled' | translate
+          }}</mat-button-toggle>
+        </mat-button-toggle-group>
+      }
+      @case ('select') {
+        <ng-container [ngTemplateOutlet]="picker" />
+      }
+      @case ('multiSelect') {
+        <ng-container [ngTemplateOutlet]="picker" />
+      }
+      @case ('autocomplete') {
+        <mat-form-field class="no-subscript" subscriptSizing="dynamic">
           <input
             matInput
             #autoTrigger="matAutocompleteTrigger"
             [type]="isSensitiveField() ? 'password' : 'text'"
             [formControl]="$any(control())"
             [matAutocomplete]="auto"
-            [attr.aria-label]="fieldLabel(opt)"
+            [attr.aria-label]="title()"
             [placeholder]="opt.DefaultStr || ''"
             (blur)="commitValue()"
           />
           <button
             matSuffix
             type="button"
-            matIconButton
-            class="dropdown-arrow-btn"
+            class="action-button"
+            tabindex="-1"
             [disabled]="isDisabled()"
             [attr.title]="'shared.settingControl.showOptions' | translate"
             [attr.aria-label]="'shared.settingControl.showOptions' | translate"
             (click)="$event.stopPropagation(); autoTrigger.openPanel()"
-            tabindex="-1"
           >
             <mat-icon svgIcon="chevron-down" />
           </button>
@@ -219,191 +113,113 @@
             (optionSelected)="commitValue()"
             panelClass="settings-select-panel"
           >
-            @for (item of optionsList || opt.Examples; track item.Value ?? item) {
-              <mat-option [value]="item.Value ?? item" class="multi-line-option">
-                <div class="option-content">
-                  <span class="option-label">{{
-                    item.Help || item.Value || item | translate
-                  }}</span>
-                  @if (item.Help && item.Help !== (item.Value ?? item)) {
-                    <small class="option-value-badge">{{ item.Value ?? item }}</small>
-                  }
-                </div>
+            @for (item of controlOptionsList(); track item.Value) {
+              <mat-option [value]="item.Value" class="multi-line-option">
+                <ng-container
+                  [ngTemplateOutlet]="optionLabel"
+                  [ngTemplateOutletContext]="{ item }"
+                />
               </mat-option>
             }
           </mat-autocomplete>
-          @if (control()?.invalid && control()?.touched) {
-            <mat-error>{{ controlError() }}</mat-error>
-          }
         </mat-form-field>
-      </div>
-    </div>
-  </ng-template>
-
-  <ng-template #arrayInput let-opt>
-    <div class="setting-full-width">
-      <ng-container *ngTemplateOutlet="settingInfo; context: { $implicit: opt }" />
-      <div class="array-items">
-        @for (itemControl of formArrayControls(); track itemControl) {
-          <div class="array-item">
-            <mat-form-field class="array-input">
-              <input
-                matInput
-                [type]="isSensitiveField() ? 'password' : 'text'"
-                [formControl]="$any(itemControl)"
-                [attr.aria-label]="
-                  'shared.settingControl.aria.item'
-                    | translate: { name: fieldLabel(opt), index: $index + 1 }
-                "
-                [attr.autocomplete]="isSensitiveField() ? 'off' : null"
-                (paste)="preventClipboardOnSensitive($event)"
-                (copy)="preventClipboardOnSensitive($event)"
-                (cut)="preventClipboardOnSensitive($event)"
-                (blur)="commitValue()"
-              />
-              <button
-                matIconButton
-                matSuffix
-                (click)="removeArrayItem($index)"
-                [disabled]="isDisabled()"
-                [attr.aria-label]="
-                  'shared.settingControl.aria.removeItem' | translate: { name: fieldLabel(opt) }
-                "
-              >
-                <mat-icon svgIcon="trash" />
-              </button>
-            </mat-form-field>
-          </div>
-        }
-        <button
-          matButton="outlined"
-          class="add-array-item-btn"
-          (click)="addArrayItem()"
-          [disabled]="isDisabled()"
-        >
-          <mat-icon svgIcon="plus" />
-          {{ 'shared.settingControl.addItem' | translate }}
-        </button>
-      </div>
-    </div>
-  </ng-template>
-
-  <div class="setting-item" id="{{ 'setting-' + mergedOption()?.Name }}">
-    @switch (controlType()) {
-      @case ('numeric') {
-        <ng-container
-          *ngTemplateOutlet="
-            stepperInput;
-            context: {
-              $implicit: mergedOption(),
-              inputType: 'number',
-              inputStep: numericInputStep(),
-            }
-          "
-        />
-      }
-      @case ('bool') {
-        <ng-container *ngTemplateOutlet="settingInfo; context: { $implicit: mergedOption() }" />
-        <div class="setting-control">
-          <mat-slide-toggle
-            [formControl]="$any(control())"
-            [attr.aria-label]="fieldLabel(mergedOption())"
-            (change)="commitValue()"
-          >
-            {{
-              control()?.value
-                ? ('shared.settingControl.enabled' | translate)
-                : ('shared.settingControl.disabled' | translate)
-            }}
-          </mat-slide-toggle>
-        </div>
-      }
-      @case ('time') {
-        <div class="setting-full-width">
-          <ng-container *ngTemplateOutlet="settingInfo; context: { $implicit: mergedOption() }" />
-          <div class="setting-control time-split">
-            <mat-form-field class="input-field">
-              <mat-label>{{ 'shared.settingControl.date' | translate }}</mat-label>
-              <input
-                matInput
-                [matDatepicker]="picker"
-                [formControl]="$any(dateControl())"
-                [attr.aria-label]="
-                  'shared.settingControl.aria.date'
-                    | translate: { name: fieldLabel(mergedOption()) }
-                "
-                (dateChange)="commitValue()"
-              />
-              <mat-datepicker-toggle matSuffix [for]="picker" />
-              <mat-datepicker #picker />
-            </mat-form-field>
-            <mat-form-field class="input-field">
-              <mat-label>{{ 'shared.settingControl.time' | translate }}</mat-label>
-              <input
-                matInput
-                [matTimepicker]="timePicker"
-                [formControl]="$any(timeControl())"
-                [attr.aria-label]="
-                  'shared.settingControl.aria.time'
-                    | translate: { name: fieldLabel(mergedOption()) }
-                "
-                (blur)="commitValue()"
-              />
-              <mat-timepicker-toggle matSuffix [for]="timePicker" />
-              <mat-timepicker #timePicker />
-            </mat-form-field>
-          </div>
-        </div>
-      }
-      @case ('tristate') {
-        <div class="setting-full-width">
-          <ng-container *ngTemplateOutlet="settingInfo; context: { $implicit: mergedOption() }" />
-          <div class="setting-control">
-            <mat-form-field class="input-field">
-              <mat-select
-                [formControl]="$any(control())"
-                [aria-label]="fieldLabel(mergedOption())"
-                (selectionChange)="commitValue()"
-              >
-                <mat-option [value]="null">{{
-                  'shared.settingControl.autoUnset' | translate
-                }}</mat-option>
-                <mat-option [value]="true">{{
-                  'shared.settingControl.true' | translate
-                }}</mat-option>
-                <mat-option [value]="false">{{
-                  'shared.settingControl.false' | translate
-                }}</mat-option>
-              </mat-select>
-            </mat-form-field>
-          </div>
-        </div>
-      }
-      @case ('multiSelect') {
-        <ng-container
-          *ngTemplateOutlet="
-            multiSelect;
-            context: { $implicit: mergedOption(), optionsList: controlOptionsList() }
-          "
-        />
-      }
-      @case ('autocomplete') {
-        <ng-container
-          *ngTemplateOutlet="
-            autocompleteInput;
-            context: { $implicit: mergedOption(), optionsList: controlOptionsList() }
-          "
-        />
-      }
-      @case ('select') {
-        <ng-container *ngTemplateOutlet="standardSelect; context: { $implicit: mergedOption() }" />
       }
       @case ('array') {
-        <ng-container *ngTemplateOutlet="arrayInput; context: { $implicit: mergedOption() }" />
+        <app-list-field
+          [controls]="formArrayControls()"
+          [label]="title()"
+          [sensitive]="isSensitiveField()"
+          [disabled]="isDisabled()"
+          (add)="addArrayItem()"
+          (remove)="removeArrayItem($event)"
+          (commit)="commitValue()"
+        />
       }
-      @case ('input') {
-        <ng-container *ngTemplateOutlet="standardInput; context: { $implicit: mergedOption() }" />
+      @default {
+        <mat-form-field class="no-subscript" subscriptSizing="dynamic">
+          <input
+            matInput
+            [type]="isPasswordField() ? 'password' : 'text'"
+            [formControl]="$any(control())"
+            [attr.aria-label]="title()"
+            [placeholder]="opt.DefaultStr || ''"
+            [attr.autocomplete]="isSensitiveField() ? 'off' : null"
+            (paste)="preventClipboardOnSensitive($event)"
+            (copy)="preventClipboardOnSensitive($event)"
+            (cut)="preventClipboardOnSensitive($event)"
+            (blur)="commitValue()"
+          />
+          @if (isObscurable() && showObscureButton()) {
+            <button
+              matSuffix
+              type="button"
+              class="action-button"
+              [disabled]="isDisabled() || !hasObscurableValue() || isObscuring()"
+              [attr.title]="'shared.settingControl.obscureValue' | translate"
+              [attr.aria-label]="'shared.settingControl.obscureValue' | translate"
+              (click)="obscureFieldValue($event)"
+            >
+              <mat-icon
+                [svgIcon]="isObscuring() ? 'refresh' : 'key'"
+                [class.spinning]="isObscuring()"
+              />
+            </button>
+          }
+        </mat-form-field>
       }
     }
-  </div>
+
+    <div details>
+      @if (help().rest) {
+        <p class="help-text" [innerHTML]="help().rest | linebreaks: textHighlight()"></p>
+      }
+      @if (showFlag()) {
+        <div class="meta">
+          @for (flag of flagNames(); track flag) {
+            <code class="code-chip"><app-highlight [text]="flag" [query]="highlight()" /></code>
+          }
+          <span>{{
+            'shared.settingControl.default' | translate: { value: displayDefault() }
+          }}</span>
+        </div>
+      }
+    </div>
+  </app-setting-row>
 }
+
+<!-- A mat-select finds its options only among the content of its own template, so the options
+     are written inside it; the label of one option is shared. -->
+<ng-template #picker>
+  <mat-form-field class="no-subscript" subscriptSizing="dynamic">
+    <mat-select
+      [multiple]="controlType() === 'multiSelect'"
+      [formControl]="$any(control())"
+      [aria-label]="title()"
+      (selectionChange)="commitValue()"
+      panelClass="settings-select-panel"
+    >
+      <mat-select-trigger>
+        {{ selectedLabel() }}
+        @if (controlType() === 'multiSelect' && control()?.value?.length > 1) {
+          <span class="additional-selection">
+            (+{{ control()?.value.length - 1 }} {{ 'shared.settingControl.others' | translate }})
+          </span>
+        }
+      </mat-select-trigger>
+      @for (item of controlOptionsList(); track item.Value) {
+        <mat-option [value]="item.Value" class="multi-line-option">
+          <ng-container [ngTemplateOutlet]="optionLabel" [ngTemplateOutletContext]="{ item }" />
+        </mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+</ng-template>
+
+<ng-template #optionLabel let-item="item">
+  <div class="option-content">
+    <span class="option-label">{{ item.Help || item.Value | translate }}</span>
+    @if (item.Help && item.Help !== item.Value) {
+      <small class="option-value-badge">{{ item.Value }}</small>
+    }
+  </div>
+</ng-template>

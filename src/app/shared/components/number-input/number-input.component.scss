@@ -1,22 +1,15 @@
-.stepper-container {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  justify-content: center;
+:host {
+  display: block;
 }
 
-.stepper-input.mat-mdc-form-field {
-  width: 100px;
-  flex-grow: 0;
-
-  input {
-    text-align: center !important;
-  }
+// The size and the margins of the buttons come from the row (custom-theme.scss).
+.action-button {
+  color: var(--window-fg-color);
+  // The buttons stay where the thumb is; a press must not start a text selection or a scroll.
+  touch-action: none;
 }
 
-// Hide native number spinners
-input[type="number"]::-webkit-outer-spin-button,
-input[type="number"]::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
+input {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }

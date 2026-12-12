@@ -1,0 +1,159 @@
+// The row's own width decides where the control goes, so a dialog and a phone share one rule.
+:host {
+  display: block;
+  container-type: inline-size;
+  padding: var(--space-sm) var(--space-md);
+  min-width: 0;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "text reset control";
+  align-items: center;
+  column-gap: var(--space-xs);
+  row-gap: var(--space-xs);
+}
+
+.text {
+  grid-area: text;
+  min-width: 0;
+  margin-right: var(--space-xs);
+
+  &.activatable {
+    cursor: pointer;
+  }
+}
+
+.title {
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.required {
+  color: var(--warn-color-text);
+}
+
+.subtitle {
+  margin: var(--space-xxs) 0 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+  color: var(--dim-color-text);
+  overflow-wrap: anywhere;
+
+  // With details to open, the subtitle is a teaser of two lines; without them it is all there is.
+  &.clamped {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+}
+
+.details-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  margin-top: var(--space-xxs);
+  padding: 0;
+  border-radius: var(--radius-xxs);
+  font-size: var(--font-size-sm);
+  color: var(--primary-color-text);
+  cursor: pointer;
+
+  mat-icon {
+    width: var(--icon-size-xs);
+    height: var(--icon-size-xs);
+    font-size: var(--icon-size-xs);
+    transition: var(--transition-fast);
+  }
+
+  &[aria-expanded="true"] mat-icon {
+    transform: rotate(180deg);
+  }
+}
+
+.reset {
+  grid-area: reset;
+  color: var(--tone-text);
+  background: rgba(var(--tone-rgb), 0.18);
+  border-radius: var(--radius-circle);
+
+  &:hover:not(:disabled) {
+    color: var(--tone-text);
+    background: rgba(var(--tone-rgb), 0.28);
+  }
+}
+
+.control {
+  grid-area: control;
+  min-width: 0;
+}
+
+:host([data-layout="compact"]) .control {
+  width: 11rem;
+}
+
+:host([data-layout="field"]) .control {
+  width: 15rem;
+}
+
+.details {
+  margin-top: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-xs);
+  background: var(--bg-elevated-2);
+  font-size: var(--font-size-sm);
+  line-height: 1.55;
+  color: var(--dim-color-text);
+
+  // A first line the subtitle cuts opens the details with nothing in them: only the subtitle grows.
+  &:empty {
+    display: none;
+  }
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: var(--space-xs) 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--warn-color-text);
+
+  mat-icon {
+    flex: none;
+    width: var(--icon-size-sm);
+    height: var(--icon-size-sm);
+    font-size: var(--icon-size-sm);
+  }
+}
+
+// Narrow row: the control moves below the text, full width, and the reset button stays at the
+// top right. A switch stays beside its text, as it is small.
+@mixin stacked {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "text reset"
+      "control control";
+  }
+
+  .control {
+    width: 100%;
+  }
+}
+
+:host([data-layout="block"]) {
+  @include stacked;
+}
+
+@container (max-width: 519px) {
+  :host([data-layout="compact"]),
+  :host([data-layout="field"]) {
+    @include stacked;
+  }
+}

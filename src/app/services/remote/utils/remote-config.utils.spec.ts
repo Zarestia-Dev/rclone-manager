@@ -10,13 +10,24 @@ import {
   retargetProfilesRemote,
 } from './profile-mapper.utils';
 import {
+  closestName,
   getConfigOptionFlags,
-  matchesConfigSearch,
+  highlightParts,
+  isFlagSearch,
   matchesConfigSearchText,
   resolveOptionExamples,
   findProfileKey,
   optionKey,
+  scoreConfigSearch,
+  scoreSearch,
 } from './remote-config.utils';
+import { RcConfigOption } from '@app/types';
+
+const matchesConfigSearch = (
+  field: RcConfigOption,
+  query: string,
+  context?: Parameters<typeof scoreConfigSearch>[2]
+): boolean => scoreConfigSearch(field, query, context) > 0;
 
 describe('configuration search', () => {
   const shared = {
@@ -36,11 +47,17 @@ describe('configuration search', () => {
     '  --DRIVE-SHARED-WITH-ME  ',
     'shared  with\tme',
     'drive shared me',
+    // The value of a flag as written in the docs, or in the environment, is not searched.
+    '--drive-shared-with-me=true',
+    '--drive-shared-with-me true',
+    'drive-shared-with-me=true',
+    'RCLONE_DRIVE_SHARED_WITH_ME',
+    'RCLONE_DRIVE_SHARED_WITH_ME=true',
   ])('finds provider options using %s', query => {
     expect(matchesConfigSearch(shared, query, { provider: 'drive' })).toBe(true);
   });
 
-  it.each(['--s3-shared-with-me', '--drive-unrelated', '--drive-shared-with-me=true'])(
+  it.each(['--s3-shared-with-me', '--drive-unrelated', 'RCLONE_S3_SHARED_WITH_ME'])(
     'does not confuse other flags with %s',
     query => expect(matchesConfigSearch(shared, query, { provider: 'drive' })).toBe(false)
   );
@@ -99,6 +116,129 @@ describe('configuration search', () => {
     for (const Name of ['', 'type', 'mountType']) {
       expect(getConfigOptionFlags({ ...shared, Name }, 'drive')).toEqual([]);
     }
+  });
+});
+
+describe('search scoring', () => {
+  const field = (Name: string, Help = ''): RcConfigOption => ({
+    Name,
+    FieldName: '',
+    Help,
+    Type: 'string',
+    DefaultStr: '',
+    NoPrefix: true,
+  });
+  const cacheMode = field('vfs_cache_mode', 'Cache mode off|minimal|writes|full');
+  const readOnly = field('read_only', 'Only allow read-only access');
+  const bwLimit = field('bwlimit', 'Bandwidth limit in KiB/s');
+
+  it.each([
+    ['--vfs-cache-mode', cacheMode],
+    ['vfs-cache-mode', cacheMode],
+    ['vfs_cache_mode', cacheMode],
+    ['vfsCacheMode', cacheMode],
+    ['VFS CACHE MODE', cacheMode],
+    ['--vfs-cache-mode=full', cacheMode],
+    ['--vfs-cache-mode full', cacheMode],
+    ['vfs_cache_mode=full', cacheMode],
+    ['RCLONE_VFS_CACHE_MODE', cacheMode],
+    ['RCLONE_VFS_CACHE_MODE=full', cacheMode],
+    ['readonly', readOnly],
+    ['read only', readOnly],
+    ['--read-only', readOnly],
+    ['--bw-limit', bwLimit],
+    ['--bwlimit', bwLimit],
+  ])('finds an option by how it is written in the docs: %s', (query, option) => {
+    expect(scoreConfigSearch(option, query)).toBeGreaterThan(0);
+  });
+
+  it('does not find other options, and keeps flag queries away from help text', () => {
+    expect(scoreConfigSearch(readOnly, '--vfs-cache-mode')).toBe(0);
+    expect(scoreConfigSearch(cacheMode, '--full')).toBe(0);
+    expect(scoreConfigSearch(cacheMode, 'RCLONE_TRANSFERS=8')).toBe(0);
+    // A lowercase word is not an environment variable, only a word.
+    expect(scoreConfigSearch(field('rclone_note'), 'rclone')).toBeGreaterThan(0);
+  });
+
+  it('reads an equals sign as a flag value only right after the name', () => {
+    expect(isFlagSearch('transfers=8')).toBe(true);
+    expect(isFlagSearch('cache = full')).toBe(false);
+  });
+
+  it('ranks the name itself above a longer one, a title above help', () => {
+    const exact = scoreConfigSearch(field('vfs_cache'), '--vfs-cache');
+    const startsWith = scoreConfigSearch(cacheMode, '--vfs-cache');
+    const holds = scoreConfigSearch(cacheMode, '--cache-mode');
+    expect(exact).toBeGreaterThan(startsWith);
+    expect(startsWith).toBeGreaterThan(holds);
+
+    const inTitle = scoreConfigSearch(cacheMode, 'keep copy', { title: 'Keep a local copy' });
+    const inHelp = scoreConfigSearch({ ...cacheMode, Help: 'Keep a local copy' }, 'keep copy');
+    expect(holds).toBeGreaterThan(inTitle);
+    expect(inTitle).toBeGreaterThan(inHelp);
+    expect(inHelp).toBeGreaterThan(0);
+  });
+
+  it('matches everything for an empty query or a bare dash, nothing for a missing name', () => {
+    expect(scoreConfigSearch(cacheMode, '')).toBeGreaterThan(0);
+    expect(scoreConfigSearch(cacheMode, '--')).toBeGreaterThan(0);
+    expect(scoreSearch('--anything', { names: [null, undefined, ''] })).toBe(0);
+  });
+
+  it('scores a setting that is not an rclone option by its key, title and description', () => {
+    const target = {
+      names: ['general.restrict', 'restrict'],
+      title: 'Restrict Values',
+      others: ['Hide secrets in the interface'],
+    };
+    expect(scoreSearch('general.restrict', target)).toBe(100);
+    expect(scoreSearch('restrict', target)).toBe(100);
+    expect(scoreSearch('values', target)).toBe(40);
+    expect(scoreSearch('secrets interface', target)).toBe(10);
+    expect(scoreSearch('secrets unrelated', target)).toBe(0);
+  });
+});
+
+describe('search highlighting', () => {
+  const marked = (text: string, query: string): string =>
+    highlightParts(text, query)
+      .map(part => (part.hit ? `[${part.text}]` : part.text))
+      .join('');
+
+  it('marks the words of a query', () => {
+    expect(marked('VFS Cache Mode', 'cache mode')).toBe('VFS [Cache] [Mode]');
+    expect(marked('Keep a local copy', 'LOCAL')).toBe('Keep a [local] copy');
+  });
+
+  it('marks a flag across its separators, ignoring the value', () => {
+    expect(marked('--vfs-cache-mode', '--vfs-cache')).toBe('--[vfs-cache]-mode');
+    expect(marked('--vfs-cache-mode', 'vfscache')).toBe('--[vfs-cache]-mode');
+    expect(marked('--read-only', 'readonly=true')).toBe('--[read-only]');
+    expect(marked('--transfers', 'RCLONE_TRANSFERS=8')).toBe('--[transfers]');
+  });
+
+  it('leaves the text alone when nothing matches, and reads regular expression characters as text', () => {
+    expect(marked('Read only', 'transfers')).toBe('Read only');
+    expect(marked('C++ (beta)', '(beta)')).toBe('C++ [(beta)]');
+    expect(marked('anything', '')).toBe('anything');
+    expect(highlightParts('', 'x')).toEqual([{ text: '', hit: false }]);
+  });
+});
+
+describe('closestName', () => {
+  const flags = ['--vfs-cache-mode', '--vfs-cache-max-age', '--transfers', '--bwlimit'];
+
+  it('finds the name a typo was meant for', () => {
+    expect(closestName('--vfs-cache-modes', flags)).toBe('--vfs-cache-mode');
+    expect(closestName('--tranfers', flags)).toBe('--transfers');
+    expect(closestName('RCLONE_TRANSFRS=8', flags)).toBe('--transfers');
+    expect(closestName('bwlimt', flags)).toBe('--bwlimit');
+  });
+
+  it('gives nothing for a query that is far from every name', () => {
+    expect(closestName('--completely-different', flags)).toBeNull();
+    expect(closestName('', flags)).toBeNull();
+    expect(closestName('--x', flags)).toBeNull();
   });
 });
 

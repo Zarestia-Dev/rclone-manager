@@ -57,6 +57,17 @@ describe('ConfigSearchService', () => {
     expect(instant).not.toHaveBeenCalled();
   });
 
+  it('scores the flag above the translated title, and the title above the help', () => {
+    const flag = service.score(field, '--drive-shared-with-me=true', 'drive');
+    const title = service.score(field, 'Benimle Paylaşılanlar', 'drive');
+    const help = service.score(field, 'dosyaları göster', 'drive');
+    expect(flag).toBeGreaterThan(title);
+    expect(title).toBeGreaterThan(help);
+    expect(help).toBeGreaterThan(0);
+    expect(service.score(field, 'unrelated', 'drive')).toBe(0);
+    expect(service.score(field, '', 'drive')).toBeGreaterThan(0);
+  });
+
   it('uses global translations for camelCase options', () => {
     expect(service.matches({ ...field, Name: 'createEmptySrcDirs' }, 'kaynak dizinleri')).toBe(
       true

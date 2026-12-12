@@ -22,6 +22,7 @@ import {
 } from '@app/types';
 import { JsonEditorComponent } from 'src/app/shared/components/json-editor/json-editor.component';
 import { SettingControlComponent } from 'src/app/shared/components/setting-control/setting-control.component';
+import { SettingGroupComponent } from 'src/app/shared/components/setting-group/setting-group.component';
 import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
 import { IconService } from 'src/app/services/ui/icon.service';
 import { ConfigSearchService } from 'src/app/services/remote/config-search.service';
@@ -41,6 +42,7 @@ import { ConfigFormSkeletonComponent } from 'src/app/shared/remote-config/config
     MatIconModule,
     MatButtonModule,
     SettingControlComponent,
+    SettingGroupComponent,
     JsonEditorComponent,
     TranslatePipe,
     AlertBannerComponent,

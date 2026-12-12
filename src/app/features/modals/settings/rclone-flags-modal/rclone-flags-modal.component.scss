@@ -12,6 +12,10 @@ app-json-editor,
   height: 100%;
   min-height: 0;
   flex: 1;
+
+  form {
+    padding: var(--space-md);
+  }
 }
 
 mat-accordion {
@@ -96,6 +100,10 @@ mat-accordion {
       gap: var(--space-xs);
     }
 
+    .config-item-flag {
+      align-self: flex-start;
+    }
+
     .config-item-description {
       color: var(--dim-color);
       font-size: var(--font-size-sm);
@@ -113,12 +121,6 @@ mat-accordion {
     width: var(--icon-size-sm);
     height: var(--icon-size-sm);
   }
-}
-
-// Search Results Info
-.search-results-info {
-  margin: var(--space-sm) var(--space-sm) 0 var(--space-sm);
-  font-weight: 500;
 }
 
 // Overlay Pages
@@ -139,6 +141,14 @@ mat-accordion {
   gap: var(--space-sm);
   padding: var(--space-xs) var(--space-sm);
   border-bottom: 1px solid var(--border-color);
+
+  .fields-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xxs) var(--space-xs);
+    min-width: 0;
+  }
 
   .fields-count {
     font-size: var(--font-size-xs);

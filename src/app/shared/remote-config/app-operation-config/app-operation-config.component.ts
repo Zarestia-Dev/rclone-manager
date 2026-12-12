@@ -54,6 +54,8 @@ import { WindowsMountTargetService } from 'src/app/services/operations/windows-m
 import { PathInspectionService } from 'src/app/services/infrastructure/platform/path-inspection.service';
 import { CronInputComponent } from 'src/app/shared/remote-config/cron-input/cron-input.component';
 import { NumberInputComponent } from 'src/app/shared/components/number-input/number-input.component';
+import { SettingGroupComponent } from 'src/app/shared/components/setting-group/setting-group.component';
+import { SettingRowComponent } from 'src/app/shared/components/setting-row/setting-row.component';
 import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
 import { PathFieldComponent } from 'src/app/shared/components/path-field/path-field.component';
 import { WindowsVssService } from 'src/app/services/operations/windows-vss.service';
@@ -92,6 +94,8 @@ interface PathItem {
     MatExpansionModule,
     CronInputComponent,
     NumberInputComponent,
+    SettingGroupComponent,
+    SettingRowComponent,
     TranslatePipe,
     AlertBannerComponent,
     PathFieldComponent,
@@ -360,6 +364,15 @@ export class OperationConfigComponent {
 
   readonly canAddSource = computed(() => this.hasFlag('multiSource'));
   readonly supportsFileSource = computed(() => this.hasFlag('fileSource'));
+
+  /** The message a delay field shows once the user has touched it, or an empty string. */
+  delayError(name: 'autoStartDelay' | 'watchDelay'): string {
+    const control = this.opFormGroup().get(name);
+    if (!control?.touched) return '';
+    if (control.hasError('required')) return this.translate.instant('shared.validation.required');
+    if (control.hasError('min')) return this.translate.instant('shared.validation.min', { val: 0 });
+    return '';
+  }
 
   isItemPickerDisabled(item: PathItem): boolean {
     if (!this.isNewRemote()) return false;

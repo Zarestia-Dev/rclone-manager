@@ -1,49 +1,3 @@
-// Floating Pending Indicator - Simplified GNOME style
-.floating-pending-indicator {
-  position: absolute;
-  bottom: var(--space-lg);
-  right: var(--space-lg);
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  padding: var(--space-sm) var(--space-md);
-  background: var(--warn-color);
-  border-radius: 999px;
-  color: white;
-  box-shadow: var(--shadow-popover);
-  z-index: 9998;
-  cursor: pointer;
-  transition: var(--transition-fast);
-
-  &:hover {
-    transform: scale(1.02);
-  }
-
-  .warning-icon {
-    width: 20px;
-    height: 20px;
-  }
-
-  .pending-count {
-    font-size: var(--font-size-sm);
-    font-weight: 700;
-    min-width: 24px;
-    height: 24px;
-    background: rgba(255, 255, 255, 0.9);
-    color: var(--warn-color);
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  @media (max-width: 540px) {
-    bottom: var(--space-sm);
-    right: var(--space-sm);
-    padding: var(--space-xs) var(--space-sm);
-  }
-}
-
 // ============================================================================
 // Tabs
 // ============================================================================
@@ -94,17 +48,6 @@
   }
 }
 
-// ============================================================================
-// Actions Section
-// ============================================================================
-.actions {
-  display: flex;
-  justify-content: center;
-  padding: var(--space-xl) 0 var(--space-md) 0;
-  margin-top: var(--space-lg);
-  border-top: 1px solid var(--card-shade-color);
-}
-
 // Search Suggestions
 .search-suggestions {
   display: flex;
@@ -125,119 +68,82 @@
   justify-content: center;
 }
 
-.array-error {
-  margin-top: var(--space-xxs);
-  font-size: var(--font-size-xs);
-}
-
-// ============================================================================
-// Pending Changes Section
-// ============================================================================
-.pending-changes-section {
-  margin-top: var(--space-xl);
-  background: var(--card-bg-color);
-  border-radius: var(--radius-sm);
-  box-shadow: 0 0 0 2px var(--warn-color);
-}
-
-.pending-changes-header {
-  background: rgba(var(--warn-color-rgb), 0.08);
-  padding: var(--space-lg);
-  border-bottom: 1px solid rgba(var(--warn-color-rgb), 0.2);
-}
-
-.header-info {
+// The settings that need the engine to restart wait here until the user decides; the bar sits
+// below the list, above the bottom tabs, so it never covers a setting.
+.restart-bar {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-md);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  margin: 0 var(--space-md) var(--space-md);
+  padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-md);
+  border-radius: var(--radius-sm);
+  background: var(--popover-bg-color);
+  box-shadow: var(--shadow-popover);
+}
+
+.actions {
+  display: flex;
+  justify-content: center;
+}
+
+.restart-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-xs);
+  margin-left: auto;
+}
+
+.restart-text {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  min-width: 0;
+  font-size: var(--font-size-md);
+
+  span {
+    font-size: var(--font-size-sm);
+    color: var(--dim-color-text);
+  }
+}
+
+// A setting an environment variable sets: a note under the title, and the variable in the details.
+.env-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: var(--space-xxs) 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--tone-text);
 
   mat-icon {
-    color: var(--warn-color);
-    width: var(--icon-size-lg);
-    height: var(--icon-size-lg);
+    width: var(--icon-size-sm);
+    height: var(--icon-size-sm);
+    font-size: var(--icon-size-sm);
   }
 }
 
-.header-text {
-  flex: 1;
-
-  h3 {
-    font-size: var(--font-size-xl);
-    font-weight: 600;
-    color: var(--warn-color);
-    margin: 0 0 var(--space-xxs) 0;
-  }
-
-  p {
-    font-size: var(--font-size-md);
-    color: var(--dim-color);
-    margin: 0;
-  }
-}
-
-.pending-changes-list {
-  padding: var(--space-md);
-}
-
-.pending-change-item {
-  display: flex;
+.env-var {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  padding: var(--space-sm) 0;
+  gap: var(--space-xs);
+  max-width: 100%;
+  padding: var(--space-xxs) var(--space-xs);
+  color: var(--window-fg-color);
+  cursor: pointer;
 
-  &:not(:last-child) {
-    border-bottom: 1px solid var(--card-shade-color);
-  }
-}
-
-.change-info {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xxs);
-  flex: 1;
-
-  strong {
-    font-size: var(--font-size-base);
-    font-weight: 500;
-    color: var(--window-fg-color);
-  }
-}
-
-.change-value {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-
-  .text-value {
-    font-size: var(--font-size-sm);
-    color: var(--window-fg-color);
-    font-weight: 600;
-    background: var(--bg-elevated-2);
-    padding: var(--space-xxs) var(--space-xs);
-    border-radius: var(--radius-sm);
-    max-width: 250px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  code {
+    overflow-wrap: anywhere;
     font-family: var(--font-mono);
+    text-align: left;
+    user-select: text;
   }
-}
 
-.pending-changes-actions {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  padding: var(--space-md);
-  background: var(--bg-elevated-1);
-  border-top: 1px solid var(--card-shade-color);
-  gap: var(--space-sm);
-
-  @media (max-width: 540px) {
-    flex-direction: column;
-
-    button {
-      width: 100%;
-      justify-content: center;
-    }
+  mat-icon {
+    flex: none;
+    width: var(--icon-size-sm);
+    height: var(--icon-size-sm);
+    font-size: var(--icon-size-sm);
   }
 }

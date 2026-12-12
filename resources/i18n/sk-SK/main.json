@@ -1163,22 +1163,19 @@
     "settingControl": {
       "default": "Predvolené: {{value}}",
       "resetToDefault": "Obnoviť predvolenú hodnotu",
+      "details": "Podrobnosti",
       "obscureValue": "Zamaskovať heslo pomocou rclone",
       "enabled": "Zapnuté",
       "disabled": "Vypnuté",
       "addItem": "Pridať položku",
-      "increase": "Zvýšiť",
-      "decrease": "Znížiť",
       "autoUnset": "Automaticky (nenastavené)",
-      "true": "Pravda",
-      "false": "Nepravda",
       "none": "žiadne",
       "date": "Dátum",
-      "time": "Čas",
       "others": "ďalšie",
       "aria": {
         "item": "{{name}} – položka {{index}}",
-        "removeItem": "Odstrániť položku {{name}}",
+        "removeItem": "Odstrániť: {{name}} – položka {{index}}",
+        "addItem": "Pridať novú položku {{name}}",
         "date": "{{name}} – dátum",
         "time": "{{name}} – čas"
       },
@@ -2425,15 +2422,19 @@
       "resetAll": "Obnoviť všetky nastavenia",
       "noSettingsFound": "Nenašli sa žiadne nastavenia zodpovedajúce",
       "trySearching": "Skúste vyhľadať:",
+      "env": {
+        "locked": "Nastavené premennou prostredia",
+        "hint": "Táto premenná prostredia prepíše nastavenie, kým aplikácia beží. Hodnota sa neukladá. Ak chcete nastavenie zmeniť tu, premennú odstráňte."
+      },
+      "searchSuggestions": {
+        "startup": "štart",
+        "tray": "lište",
+        "bandwidth": "šírky pásma",
+        "log": "záznam"
+      },
       "readyToRestartHeader": "Nastavenia vyžadujúce reštart",
-      "readyToRestartDesc": "Nasledujúce zmeny sa prejavia až po reštarte jadra:",
       "discardChanges": "Zahodiť zmeny",
       "saveAndRestart": "Uložiť a reštartovať jadro",
-      "enabled": "Zapnuté",
-      "disabled": "Vypnuté",
-      "items": "položiek",
-      "resetToDefault": "Obnoviť predvolenú hodnotu",
-      "addItem": "Pridať položku",
       "validation": {
         "required": "Toto pole je povinné.",
         "integer": "Musí to byť platné celé číslo.",
@@ -2458,18 +2459,9 @@
         "discardChanges": "Zahodiť čakajúce zmeny",
         "saveAndRestart": "Uložiť zmeny a reštartovať jadro",
         "settingsCategories": "Kategórie nastavení",
-        "itemIndex": "Položka {{index}}",
-        "removeItemIndex": "Odstrániť položku {{index}}",
-        "addNewItem": "Pridať novú položku {{name}}",
         "filePathFor": "Cesta k súboru pre {{name}}",
         "browseFor": "Prehľadávať pre {{name}}",
-        "folderPathFor": "Cesta k priečinku pre {{name}}",
-        "scrollToPending": "Posunúť na sekciu čakajúcich zmien"
-      },
-      "pendingChangesTooltip": {
-        "one": "Máte {{count}} neuloženú zmenu, ktorá vyžaduje reštart jadra. Kliknutím sa na ňu posuniete.",
-        "few": "Máte {{count}} neuložené zmeny, ktoré vyžadujú reštart jadra. Kliknutím sa na ne posuniete.",
-        "other": "Máte {{count}} neuložených zmien, ktoré vyžadujú reštart jadra. Kliknutím sa na ne posuniete."
+        "folderPathFor": "Cesta k priečinku pre {{name}}"
       }
     },
     "export": {
@@ -2606,7 +2598,6 @@
         "engineOffline": "Jadro je offline"
       },
       "notifications": {
-        "switchFailed": "Prepnutie zlyhalo: {{message}}",
         "connectionSuccess": "Spojenie bolo úspešné",
         "fileSelectFailed": "Výber súboru zlyhal",
         "saveFailed": "Uloženie backendu zlyhalo: {{message}}",
@@ -2780,12 +2771,21 @@
         "placeholderPage": "Hľadať v {{page}}...",
         "emptyResult": "Nenašli sa žiadne prepínače rclone",
         "emptySettings": "Nenašli sa žiadne prepínače",
-        "adjustTerms": "Skúste upraviť hľadané výrazy",
+        "hint": "Hľadajte podľa prepínača (--transfers alebo RCLONE_TRANSFERS), názvu alebo slova z popisu.",
+        "didYouMean": "Mali ste na mysli {{flag}}?",
+        "otherPages": {
+          "one": "Ďalšia {{count}} zhoda na iných stránkach",
+          "few": "Ďalšie {{count}} zhody na iných stránkach",
+          "other": "Ďalších {{count}} zhôd na iných stránkach"
+        },
         "showing": {
           "one": "Zobrazuje sa {{shown}} z {{count}} prepínača",
           "few": "Zobrazuje sa {{shown}} z {{count}} prepínačov",
           "other": "Zobrazuje sa {{shown}} z {{count}} prepínačov"
         }
+      },
+      "aria": {
+        "navigateTo": "Otvoriť {{name}} v {{place}}"
       },
       "pageTitle": {
         "home": "Prepínače rclone",

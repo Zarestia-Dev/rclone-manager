@@ -1,209 +1,37 @@
-.setting {
+:host {
+  display: block;
+}
+
+.time-split {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+
+  mat-form-field {
+    flex: 1 1 10rem;
+  }
+}
+
+.additional-selection {
+  margin-left: var(--space-xs);
+  font-size: var(--font-size-xs);
+  font-weight: 400;
+  color: var(--dim-color);
+}
+
+.tristate {
+  display: flex;
   width: 100%;
-  position: relative;
-
-  .setting-info {
-    flex: 1;
-    min-width: 0;
-
-    .setting-title {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: var(--space-xs);
-      font-weight: 600;
-      font-size: var(--font-size-base);
-      margin-bottom: var(--space-xs);
-      color: var(--window-fg-color);
-
-      .required-asterisk {
-        color: var(--warn-color);
-      }
-
-      code {
-        font-weight: 500;
-        background-color: rgba(var(--primary-color-rgb), var(--active-opacity));
-        color: var(--primary-color);
-        padding: 2px 6px 0;
-        border-radius: var(--radius-xxs);
-      }
-    }
-
-    .help-text {
-      font-size: var(--font-size-sm);
-      color: var(--dim-color);
-      line-height: 1.6;
-      margin: 0 0 var(--space-xs);
-      word-break: break-word;
-      overflow-wrap: break-word;
-      white-space: normal;
-
-      // Override the block span style for inline use inside help text
-      span {
-        font-weight: 600;
-        color: var(--window-fg-color);
-        display: inline;
-        font-size: inherit;
-      }
-
-      code {
-        background-color: rgba(0, 0, 0, 0.05);
-        border-radius: var(--radius-xxs);
-        padding: 2px 6px 0;
-        font-size: var(--font-size-xs);
-        color: var(--warn-color);
-        word-break: break-word;
-      }
-
-      a {
-        color: var(--primary-color);
-        text-decoration: none;
-        border-bottom: 1px solid rgba(var(--primary-color-rgb), 0.3);
-        transition: var(--transition-fast);
-        word-break: break-all;
-
-        &:hover {
-          border-bottom-color: var(--primary-color);
-          opacity: 0.8;
-        }
-        &:focus {
-          outline: 2px solid var(--primary-color);
-          outline-offset: 2px;
-          border-radius: 2px;
-        }
-      }
-
-      br {
-        display: block;
-        content: "";
-        margin: var(--space-xxs) 0;
-      }
-    }
-
-    .default-value {
-      display: block;
-      font-size: var(--font-size-xs);
-      margin-top: var(--space-xs);
-      font-style: italic;
-      color: var(--dim-color);
-    }
-  }
-
-  .reset-btn {
-    color: var(--orange);
-    background: rgba(var(--orange-rgb), 0.1);
-    &:hover {
-      background: rgba(var(--orange-rgb), 0.2);
-    }
-  }
 }
 
-.setting-item {
-  background: var(--view-bg-color);
-  border-radius: var(--radius-md);
-  padding: var(--space-lg);
-  box-shadow: var(--box-shadow);
+.help-text {
+  margin: 0 0 var(--space-xs);
+  overflow-wrap: anywhere;
+}
+
+.meta {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-md);
-  transition: var(--transition-fast);
-
-  &.setting-full-width,
-  .setting-full-width {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-md);
-    width: 100%;
-  }
-
-  .setting-control {
-    flex-shrink: 0;
-
-    .time-split {
-      display: flex;
-      gap: var(--space-md);
-      align-items: center;
-
-      .input-field {
-        flex: 1;
-      }
-    }
-
-    .additional-selection {
-      font-size: var(--font-size-xs);
-      color: var(--dim-color);
-      margin-left: var(--space-xs);
-      font-weight: 400;
-    }
-  }
-
-  .array-items {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-sm);
-
-    .input-field {
-      width: 100%;
-    }
-
-    button[matSuffix] {
-      color: var(--warn-color);
-      &:hover {
-        background: rgba(var(--warn-color-rgb), 0.1);
-      }
-    }
-  }
-}
-
-@media (max-width: 540px) {
-  .setting-item {
-    padding: var(--space-md);
-    flex-direction: column;
-    text-align: center;
-
-    .setting-info {
-      .setting-title {
-        flex-direction: column;
-        align-items: center;
-        font-size: var(--font-size-sm);
-      }
-
-      .help-text {
-        font-size: var(--font-size-xs);
-        line-height: 1.5;
-        margin-inline: 40px; // We don't want to text overlap mobile reset button
-
-        code {
-          padding: 2px var(--space-xxs);
-        }
-        a {
-          display: inline-block;
-          max-width: 100%;
-        }
-      }
-    }
-
-    .setting-control {
-      width: 100%;
-      flex-shrink: 1;
-
-      .stepper-container {
-        justify-content: center;
-      }
-    }
-
-    .setting-full-width {
-      width: 100%;
-    }
-  }
-  .reset-btn {
-    position: absolute;
-    top: 0;
-    right: 0;
-  }
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-xxs) var(--space-md);
 }
