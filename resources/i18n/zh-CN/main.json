@@ -1137,22 +1137,19 @@
     "settingControl": {
       "default": "默认值：{{value}}",
       "resetToDefault": "恢复默认",
+      "details": "详情",
       "obscureValue": "使用 rclone 混淆密码",
       "enabled": "已启用",
       "disabled": "已禁用",
       "addItem": "添加项",
-      "increase": "增加",
-      "decrease": "减少",
       "autoUnset": "自动（未设置）",
-      "true": "是",
-      "false": "否",
       "none": "无",
       "date": "日期",
-      "time": "时间",
       "others": "其他",
       "aria": {
         "item": "{{name}} 项 {{index}}",
-        "removeItem": "移除 {{name}} 项",
+        "removeItem": "移除 {{name}} 第 {{index}} 项",
+        "addItem": "添加新的 {{name}} 项",
         "date": "{{name}} 日期",
         "time": "{{name}} 时间"
       },
@@ -2377,15 +2374,19 @@
       "resetAll": "重置所有设置",
       "noSettingsFound": "未找到匹配的设置",
       "trySearching": "尝试搜索：",
+      "env": {
+        "locked": "由环境变量设定",
+        "hint": "设置此环境变量后，应用运行期间将覆盖此设置。该值不会被保存。如需在此处修改设置，请移除该变量。"
+      },
+      "searchSuggestions": {
+        "startup": "开机",
+        "tray": "托盘",
+        "bandwidth": "带宽",
+        "log": "日志"
+      },
       "readyToRestartHeader": "需要重启生效的设置",
-      "readyToRestartDesc": "以下修改需要重启引擎才能生效：",
       "discardChanges": "放弃更改",
       "saveAndRestart": "保存并重启引擎",
-      "enabled": "已启用",
-      "disabled": "已禁用",
-      "items": "项",
-      "resetToDefault": "恢复默认",
-      "addItem": "添加项",
       "validation": {
         "required": "此字段为必填项",
         "integer": "必须为有效整数",
@@ -2410,16 +2411,9 @@
         "discardChanges": "放弃未保存的更改",
         "saveAndRestart": "保存更改并重启引擎",
         "settingsCategories": "设置分类",
-        "itemIndex": "第 {{index}} 项",
-        "removeItemIndex": "移除第 {{index}} 项",
-        "addNewItem": "添加新的 {{name}} 项",
         "filePathFor": "{{name}} 的文件路径",
         "browseFor": "浏览选择 {{name}}",
-        "folderPathFor": "{{name}} 的文件夹路径",
-        "scrollToPending": "滚动到未保存更改区域"
-      },
-      "pendingChangesTooltip": {
-        "other": "你有 {{count}} 项未保存更改，需要重启引擎才能生效。点击滚动到该处。"
+        "folderPathFor": "{{name}} 的文件夹路径"
       }
     },
     "export": {
@@ -2556,7 +2550,6 @@
         "engineOffline": "引擎离线"
       },
       "notifications": {
-        "switchFailed": "切换失败：{{message}}",
         "connectionSuccess": "连接成功",
         "fileSelectFailed": "选择文件失败",
         "saveFailed": "保存后端失败：{{message}}",
@@ -2730,10 +2723,17 @@
         "placeholderPage": "在 {{page}} 中搜索...",
         "emptyResult": "未找到 Rclone 标志",
         "emptySettings": "未找到标志",
-        "adjustTerms": "请调整搜索关键词",
+        "hint": "可按标志（--transfers 或 RCLONE_TRANSFERS）、名称或描述中的词语搜索。",
+        "didYouMean": "您是不是想搜索 {{flag}}？",
+        "otherPages": {
+          "other": "其他页面中还有 {{count}} 项匹配"
+        },
         "showing": {
           "other": "显示 {{shown}} \/ 共 {{count}} 项标志"
         }
+      },
+      "aria": {
+        "navigateTo": "打开 {{place}} 中的 {{name}}"
       },
       "pageTitle": {
         "home": "Rclone 标志",
