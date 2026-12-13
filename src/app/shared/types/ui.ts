@@ -280,6 +280,25 @@ export function fileBrowserItemKey(item: FileBrowserItem | null | undefined): st
   return item.entry.ID ? `${base}:${item.entry.ID}` : base;
 }
 
+/** What a list row or a grid caption can show of an entry besides its name. */
+export type FileColumn = 'size' | 'type' | 'modified' | 'location';
+/** The order the columns are offered in; a user's choice reorders the ones in use. */
+export const FILE_COLUMNS: readonly FileColumn[] = ['size', 'type', 'modified', 'location'];
+export const DEFAULT_LIST_COLUMNS: readonly FileColumn[] = ['size', 'modified'];
+/** The translation key of each column's name, in the header, the dialogs and the sort menu. */
+export const FILE_COLUMN_LABELS: Record<FileColumn, string> = {
+  size: 'nautilus.columns.size',
+  type: 'nautilus.columns.type',
+  modified: 'nautilus.columns.modified',
+  location: 'fileBrowser.properties.location',
+};
+/** The lines a grid item shows under its name, at most. */
+export const MAX_GRID_CAPTIONS = 3;
+
+/** Larger icons make room for more caption lines, as in GNOME Files: 48 px one, 64 px two, 96 px and up three. */
+export const captionLineCount = (iconSize: number): number =>
+  iconSize >= 96 ? 3 : iconSize >= 64 ? 2 : 1;
+
 export type CollectionType = 'starred' | 'bookmarks';
 
 export type FilePickerMode = 'local' | 'remote' | 'both';

@@ -187,20 +187,38 @@
    ========================================================================== */
 
 // One line on any width: a long name is shortened, what is selected and its size stay.
-.selection-info-container {
-  position: absolute;
-  bottom: var(--bottom-bar-offset);
-  right: var(--space-xxs);
-  max-width: calc(100% - 2 * var(--space-xxs));
+.selection-info-container,
+.selection-title {
   display: flex;
   gap: 0.3em;
   font-weight: 500;
   font-size: var(--font-size-md);
   color: var(--window-fg-color);
+}
+
+.selection-info-container {
+  position: absolute;
+  bottom: var(--bottom-bar-offset);
+  right: var(--space-xxs);
+  max-width: calc(100% - 2 * var(--space-xxs));
   background: var(--sidebar-bg-color);
   padding: var(--space-xxs) var(--space-md);
   border-radius: var(--radius-sm);
   z-index: 5;
+}
+
+// A phone's top bar while items are selected, in place of the toolbar.
+.selection-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  height: calc(var(--titlebar-height) + 8px);
+  padding: var(--space-xxs) var(--title-bar-padding);
+
+  .selection-title {
+    flex: 1;
+    min-width: 0;
+  }
 }
 
 .selection-detail {
@@ -225,24 +243,28 @@
 }
 
 /* ==========================================================================
-   7. Android Share Banner
+   7. Notice Banner
    ========================================================================== */
 
-.android-share-banner {
+.slow-listing-banner {
+  margin: var(--space-sm) var(--space-sm) 0;
+}
+
+.notice-banner {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
   padding: var(--space-sm) var(--space-md);
   background: color-mix(in srgb, var(--accent-color) 15%, var(--card-bg-color));
 
-  .share-label {
+  .notice-label {
     flex: 1;
     font-size: var(--font-size-sm);
     color: var(--window-fg-color);
     font-weight: 500;
   }
 
-  .share-actions {
+  .notice-actions {
     display: flex;
     align-items: center;
     gap: var(--space-sm);

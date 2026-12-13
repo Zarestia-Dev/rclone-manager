@@ -20,7 +20,10 @@ import { NautilusFileOperationsService } from 'src/app/services/ui/nautilus-file
 import { NautilusSettingsService } from 'src/app/services/ui/nautilus-settings.service';
 import { NautilusSelectionService } from 'src/app/services/ui/nautilus-selection.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
-import { isServerMode } from 'src/app/services/infrastructure/platform/api-client.service';
+import {
+  isMobile,
+  isServerMode,
+} from 'src/app/services/infrastructure/platform/api-client.service';
 import { CopyToClipboardDirective } from '../../../shared/directives/copy-to-clipboard.directive';
 import { FileBrowserItem, FilePickerConfig, DEFAULT_PICKER_OPTIONS } from '@app/types';
 import { SlideMenuController } from 'src/app/shared/utils';
@@ -54,6 +57,8 @@ export class NautilusContextMenuComponent {
   protected readonly pathService = inject(PathService);
 
   protected readonly isServer = isServerMode();
+  /** The backend registers Send To entries on desktop only; a phone browser still reaches a desktop server. */
+  protected readonly sendToSupported = this.isServer || !isMobile();
 
   // Inputs
   readonly files = input<FileBrowserItem[]>([]);
@@ -61,6 +66,7 @@ export class NautilusContextMenuComponent {
   readonly isPickerMode = input<boolean>(false);
   readonly pickerOptions = input<FilePickerConfig>(DEFAULT_PICKER_OPTIONS);
   readonly isCurrentPathRegistered = input<boolean>(false);
+  readonly fullPathInput = input.required<string>();
 
   // Outputs
   readonly navigateTo = output<FileBrowserItem>();
@@ -84,14 +90,6 @@ export class NautilusContextMenuComponent {
   protected readonly activeSelectionCount = computed(() => this.tabSvc.activeSelection().size);
 
   protected readonly supportsPublicLink = this.actions.supportsPublicLink;
-
-  protected readonly fullPathInput = computed(() => {
-    if (this.tabSvc.activeStarredMode()) return '';
-    return this.pathService.getFullDisplayPath(
-      this.tabSvc.activeRemote(),
-      this.tabSvc.activePath()
-    );
-  });
 
   reset(): void {
     this.menuCtrl.reset();

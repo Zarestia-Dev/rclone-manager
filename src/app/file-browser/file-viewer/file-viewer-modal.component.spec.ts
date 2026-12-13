@@ -1,7 +1,11 @@
 import { describe, it, expect, beforeEach, vi, afterEach, type Mock } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, HttpErrorResponse } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { signal } from '@angular/core';
 import { ArchiveListItem, Entry } from '@app/types';
@@ -117,6 +121,7 @@ describe('FileViewerModalComponent', () => {
     notificationServiceMock = {
       showError: vi.fn(),
       showSuccess: vi.fn(),
+      confirmModal: vi.fn().mockResolvedValue(false),
     };
 
     pathServiceMock = {
@@ -192,6 +197,128 @@ describe('FileViewerModalComponent', () => {
       resolveOld('http://localhost/old.jpg');
       await first;
       expect(component.currentUrl()).toBe('http://localhost/second.jpg');
+    });
+
+    it('shows an error when the URL of the file cannot be made', async () => {
+      vi.mocked(fileViewerServiceMock.generateUrl).mockRejectedValueOnce(new Error('no server'));
+
+      await component.updateData();
+
+      expect(component.currentFileType()).toBe('error');
+      expect(component.errorMessage()).toBe('no server');
+      expect(component.isLoading()).toBe(false);
+    });
+
+    describe('a text file', () => {
+      const LARGE = 20 * 1024 * 1024;
+
+      function bytesOf(content: string | number[]): ArrayBuffer {
+        const codes =
+          typeof content === 'string' ? Array.from(content, c => c.charCodeAt(0)) : content;
+        const bytes = new ArrayBuffer(codes.length);
+        new Uint8Array(bytes).set(codes);
+        return bytes;
+      }
+
+      /** Opens it, and answers like a server: a part of a large file is 206. */
+      async function open(
+        size: number,
+        content: string | number[] = 'hello world\n'
+      ): Promise<TestRequest> {
+        component.data.items = [{ ...mockItems[0], Size: size }];
+        await component.updateData();
+        const request = TestBed.inject(HttpTestingController).expectOne(
+          'http://localhost/resolved-url'
+        );
+        request.flush(
+          bytesOf(content),
+          size > 8 * 1024 * 1024 ? { status: 206, statusText: 'Partial Content' } : {}
+        );
+        return request;
+      }
+
+      /** A stand-in for the editor, which the test does not build. */
+      function fakeEditor(): { dispatch: Mock } {
+        const editor = { dispatch: vi.fn(), destroy: vi.fn(), state: { doc: { length: 7 } } };
+        (component as unknown as { editorView: unknown }).editorView = editor;
+        return editor;
+      }
+
+      it('is read whole while the editor can take it', async () => {
+        const request = await open(1024);
+
+        expect(request.request.headers.has('Range')).toBe(false);
+        expect(component.currentFileType()).toBe('text');
+        expect(component.isPaged()).toBe(false);
+        expect(component.textContent()).toBe('hello world\n');
+      });
+
+      it('is read in pages, not editable, when it is too large', async () => {
+        const request = await open(LARGE);
+
+        expect(request.request.headers.get('Range')).toBe('bytes=0-1048575');
+        expect(component.currentFileType()).toBe('text');
+        expect(component.isPaged()).toBe(true);
+        expect(component.textContent()).toBe('hello world\n');
+      });
+
+      it('appends the next page where the last one ended', async () => {
+        await open(LARGE);
+        const editor = fakeEditor();
+
+        const next = component.loadNextPage();
+        const request = TestBed.inject(HttpTestingController).expectOne(
+          'http://localhost/resolved-url'
+        );
+        expect(request.request.headers.get('Range')).toBe('bytes=12-1048587');
+        request.flush(bytesOf('more\n'), { status: 206, statusText: 'Partial Content' });
+        await next;
+
+        expect(editor.dispatch).toHaveBeenCalledWith({ changes: { from: 7, insert: 'more\n' } });
+      });
+
+      it('keeps a character that a page boundary cuts in two', async () => {
+        await open(LARGE, [0x61, 0xc3]);
+        const editor = fakeEditor();
+
+        expect(component.textContent()).toBe('a');
+        const next = component.loadNextPage();
+        TestBed.inject(HttpTestingController)
+          .expectOne('http://localhost/resolved-url')
+          .flush(bytesOf([0xa9]), { status: 206, statusText: 'Partial Content' });
+        await next;
+
+        expect(editor.dispatch).toHaveBeenCalledWith({ changes: { from: 7, insert: 'é' } });
+      });
+
+      it('reads one page at a time', async () => {
+        await open(LARGE);
+        const http = TestBed.inject(HttpTestingController);
+
+        const first = component.loadNextPage();
+        void component.loadNextPage();
+        http
+          .expectOne('http://localhost/resolved-url')
+          .flush(bytesOf('x'), { status: 206, statusText: 'Partial Content' });
+        await first;
+      });
+
+      it('reads no page of a file that was read whole', async () => {
+        await open(1024);
+
+        await component.loadNextPage();
+
+        TestBed.inject(HttpTestingController).expectNone('http://localhost/resolved-url');
+      });
+
+      it('gets a hex preview when its first bytes are binary, however large it is', async () => {
+        await open(LARGE, 'MZ\0\0\u0001\u0002\0\0');
+
+        expect(component.currentFileType()).toBe('binary');
+        expect(component.isPaged()).toBe(false);
+        expect(component.hexDumpRows().length).toBeGreaterThan(0);
+        expect(component.textContent()).toBe('');
+      });
     });
 
     it('clears the previous archive listing while the next archive is being listed', async () => {
@@ -338,7 +465,85 @@ describe('FileViewerModalComponent', () => {
     });
   });
 
+  describe('Unsaved edits', () => {
+    function edit(text: string): void {
+      component.textContent.set('original');
+      component.startEditing();
+      component.editContent.set(text);
+    }
+
+    it('counts an edit as unsaved only when the text changed', () => {
+      expect(component.hasUnsavedEdits()).toBe(false);
+      edit('original');
+      expect(component.hasUnsavedEdits()).toBe(false);
+      component.editContent.set('changed');
+      expect(component.hasUnsavedEdits()).toBe(true);
+    });
+
+    it('stays on the file when the user keeps the edit', async () => {
+      const update = vi
+        .spyOn(component as unknown as ComponentPrivateAccess, 'updateData')
+        .mockResolvedValue(undefined);
+      edit('changed');
+      await component.next();
+      expect(notificationServiceMock.confirmModal).toHaveBeenCalledOnce();
+      expect(component.currentIndex()).toBe(0);
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it('moves on when the user discards the edit', async () => {
+      const update = vi
+        .spyOn(component as unknown as ComponentPrivateAccess, 'updateData')
+        .mockResolvedValue(undefined);
+      (notificationServiceMock.confirmModal as Mock).mockResolvedValue(true);
+      edit('changed');
+      await component.next();
+      expect(component.currentIndex()).toBe(1);
+      expect(update).toHaveBeenCalled();
+    });
+
+    it('does not ask when nothing was changed', async () => {
+      vi.spyOn(component as unknown as ComponentPrivateAccess, 'updateData').mockResolvedValue(
+        undefined
+      );
+      edit('original');
+      await component.next();
+      expect(notificationServiceMock.confirmModal).not.toHaveBeenCalled();
+      expect(component.currentIndex()).toBe(1);
+    });
+  });
+
   describe('Zoom and Pan Controls', () => {
+    it('does not treat a drag on a video as a swipe to the next file', async () => {
+      const next = vi.spyOn(component, 'next').mockResolvedValue(undefined);
+      const video = document.createElement('video');
+      const down = new PointerEvent('pointerdown', {
+        pointerId: 1,
+        pointerType: 'touch',
+        clientX: 200,
+        clientY: 100,
+      });
+      Object.defineProperty(down, 'target', { value: video });
+      component.onMediaPointerDown(down);
+      component.onMediaPointerMove(
+        new PointerEvent('pointermove', {
+          pointerId: 1,
+          pointerType: 'touch',
+          clientX: 120,
+          clientY: 100,
+        })
+      );
+      await component.onMediaPointerUp(
+        new PointerEvent('pointerup', {
+          pointerId: 1,
+          pointerType: 'touch',
+          clientX: 120,
+          clientY: 100,
+        })
+      );
+      expect(next).not.toHaveBeenCalled();
+    });
+
     it('navigates between media items with a horizontal touch swipe', async () => {
       const next = vi.spyOn(component, 'next').mockResolvedValue(undefined);
       component.currentFileType.set('image');

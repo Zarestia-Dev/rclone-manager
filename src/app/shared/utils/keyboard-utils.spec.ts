@@ -62,6 +62,11 @@ describe('keyboard-utils', () => {
       expect(parseCombos('Backspace / Alt + Up')).toEqual([['Backspace'], ['Alt', 'Up']]);
       expect(parseCombos('Delete / Backspace')).toEqual([['Delete'], ['Backspace']]);
     });
+
+    it('keeps the slash key as a key', () => {
+      expect(parseCombos('Ctrl + /')).toEqual([['Ctrl', '/']]);
+      expect(parseCombos('F5 / Ctrl + /')).toEqual([['F5'], ['Ctrl', '/']]);
+    });
   });
 
   describe('matchesCombo', () => {

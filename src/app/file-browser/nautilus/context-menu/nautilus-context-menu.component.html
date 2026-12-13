@@ -317,7 +317,7 @@
       </button>
 
       @if (!tabSvc.activeStarredMode()) {
-        @if (tabSvc.activeRemote() && !tabSvc.activeRemote()?.isLocal) {
+        @if (sendToSupported && tabSvc.activeRemote() && !tabSvc.activeRemote()?.isLocal) {
           <mat-divider></mat-divider>
           <button class="menu-item" cdkMenuItem (click)="toggleSendTo.emit()">
             <span class="item-label">

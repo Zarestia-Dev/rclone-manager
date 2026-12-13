@@ -1,73 +1,99 @@
 <div class="nautilus-bottom-bar" [class.picker-mode]="isPickerMode()" data-tauri-drag-region>
-  <div class="bar-left">
-    <button
-      class="nav-button"
-      (click)="toggleSidebar.emit()"
-      [attr.title]="'sidebar.toggleSidebar' | translate"
-    >
-      <mat-icon [svgIcon]="isSidebarOpen() ? 'left-panel-close' : 'left-panel-open'"></mat-icon>
+  @if (isSelecting()) {
+    <button class="selection-action" (click)="copySelected.emit()">
+      <mat-icon svgIcon="copy"></mat-icon>
+      <span class="truncate">{{ 'nautilus.contextMenu.copy' | translate }}</span>
     </button>
-    <!-- The file browser's own controls, such as its operations -->
-    <ng-content></ng-content>
-  </div>
-
-  <div class="bar-center">
-    @if (isPickerMode()) {
-      <button
-        matButton="elevated"
-        data-tone="accent"
-        (click)="confirmSelection.emit()"
-        [disabled]="isConfirmDisabled()"
-      >
-        {{ 'nautilus.contextMenu.open' | translate }}
-      </button>
-    }
-  </div>
-
-  <div class="bar-right">
-    @if (!isPickerMode()) {
-      <button
-        class="nav-button"
-        (click)="showTabs.emit()"
-        [attr.title]="'nautilus.view.showTabs' | translate"
-        [attr.aria-label]="'nautilus.view.openTabsCount' | translate: { count: tabCount() }"
-      >
-        <!-- The name starts with the count it shows, so speech input ("click 3") finds it. -->
-        <span appPill="outline" size="xs">{{ tabCount() }}</span>
-      </button>
-    }
-    @if (!isMobileOS()) {
-      <button
-        class="nav-button"
-        (click)="popOutToWindow.emit()"
-        [attr.title]="'nautilus.contextMenu.openNewWindow' | translate"
-      >
-        <mat-icon svgIcon="open-link"></mat-icon>
-      </button>
-    }
-    <button
-      class="nav-button"
-      (click)="setLayout.emit(oppositeLayout())"
-      [attr.title]="'nautilus.view.toggleLayout' | translate"
-    >
-      <mat-icon [svgIcon]="oppositeLayout()"></mat-icon>
+    <button class="selection-action" (click)="cutSelected.emit()">
+      <mat-icon svgIcon="scissors"></mat-icon>
+      <span class="truncate">{{ 'nautilus.contextMenu.cut' | translate }}</span>
+    </button>
+    <button class="selection-action" (click)="deleteSelected.emit()">
+      <mat-icon svgIcon="trash"></mat-icon>
+      <span class="truncate">{{ 'nautilus.contextMenu.delete' | translate }}</span>
     </button>
     <button
-      class="nav-button"
-      [cdkMenuTriggerFor]="viewMenu()"
+      class="selection-action"
+      [cdkMenuTriggerFor]="fileMenu()"
       [cdkMenuPosition]="[
-        {
-          originX: 'start',
-          originY: 'top',
-          overlayX: 'start',
-          overlayY: 'bottom',
-          offsetY: -12,
-          offsetX: -6,
-        },
+        { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -12 },
       ]"
-      [attr.title]="'nautilus.view.viewOptions' | translate"
+      (cdkMenuOpened)="moreOpened.emit()"
     >
-      <mat-icon svgIcon="chevron-up"></mat-icon>
+      <mat-icon svgIcon="ellipsis-vertical"></mat-icon>
+      <span class="truncate">{{ 'common.moreActions' | translate }}</span>
     </button>
-  </div>
+  } @else {
+    <div class="bar-left">
+      <button
+        class="nav-button"
+        (click)="toggleSidebar.emit()"
+        [attr.title]="'sidebar.toggleSidebar' | translate"
+      >
+        <mat-icon [svgIcon]="isSidebarOpen() ? 'left-panel-close' : 'left-panel-open'"></mat-icon>
+      </button>
+      <!-- The file browser's own controls, such as its operations -->
+      <ng-content></ng-content>
+    </div>
+
+    <div class="bar-center">
+      @if (isPickerMode()) {
+        <button
+          matButton="elevated"
+          data-tone="accent"
+          (click)="confirmSelection.emit()"
+          [disabled]="isConfirmDisabled()"
+        >
+          {{ 'nautilus.contextMenu.open' | translate }}
+        </button>
+      }
+    </div>
+
+    <div class="bar-right">
+      @if (!isPickerMode()) {
+        <button
+          class="nav-button"
+          (click)="showTabs.emit()"
+          [attr.title]="'nautilus.view.showTabs' | translate"
+          [attr.aria-label]="'nautilus.view.openTabsCount' | translate: { count: tabCount() }"
+        >
+          <!-- The name starts with the count it shows, so speech input ("click 3") finds it. -->
+          <span appPill="outline" size="xs">{{ tabCount() }}</span>
+        </button>
+      }
+      @if (!isMobileOS()) {
+        <button
+          class="nav-button"
+          (click)="popOutToWindow.emit()"
+          [attr.title]="'nautilus.contextMenu.openNewWindow' | translate"
+        >
+          <mat-icon svgIcon="open-link"></mat-icon>
+        </button>
+      }
+      <button
+        class="nav-button"
+        (click)="setLayout.emit(oppositeLayout())"
+        [attr.title]="'nautilus.view.toggleLayout' | translate"
+      >
+        <mat-icon [svgIcon]="oppositeLayout()"></mat-icon>
+      </button>
+      <button
+        class="nav-button"
+        [cdkMenuTriggerFor]="viewMenu()"
+        [cdkMenuPosition]="[
+          {
+            originX: 'start',
+            originY: 'top',
+            overlayX: 'start',
+            overlayY: 'bottom',
+            offsetY: -12,
+            offsetX: -6,
+          },
+        ]"
+        [attr.title]="'nautilus.view.viewOptions' | translate"
+      >
+        <mat-icon svgIcon="chevron-up"></mat-icon>
+      </button>
+    </div>
+  }
 </div>

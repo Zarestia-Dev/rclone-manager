@@ -20,8 +20,9 @@ import { MatButtonModule } from '@angular/material/button';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { HttpClient, HttpHeaders, HttpErrorResponse } from '@angular/common/http';
 import { MatIconModule } from '@angular/material/icon';
-import { catchError, takeUntil } from 'rxjs/operators';
+import { catchError, filter, takeUntil } from 'rxjs/operators';
 import { Subject, of, firstValueFrom } from 'rxjs';
+import { generatePrefixedId } from 'src/app/shared/utils';
 import { marked } from 'marked';
 
 // CodeMirror Imports
@@ -52,6 +53,13 @@ import {
 } from 'src/app/services/infrastructure/platform/api-client.service';
 import type { DetectedSignature, HexDumpRow } from 'src/app/shared/utils/binary-signature.util';
 import { prepareHtmlPreview } from 'src/app/shared/utils/html-preview.util';
+
+/** The largest file the viewer reads whole as text, to show or edit; a larger one is read in pages. */
+const MAX_TEXT_BYTES = 8 * 1024 * 1024;
+/** What the viewer reads of a binary file: enough to tell what it is. */
+const PREVIEW_BYTES = 64 * 1024;
+/** What the viewer reads of a large text file at a time, as the editor scrolls toward its end. */
+const PAGE_BYTES = 1024 * 1024;
 
 @Component({
   selector: 'app-file-viewer-modal',
@@ -114,6 +122,9 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
   private mediaGestureStartX = 0;
   private mediaGestureStartY = 0;
   private mediaGestureMoved = false;
+  // A drag that starts on a player's controls or in the editor is theirs (seeking, selecting,
+  // scrolling sideways), never a swipe to another file.
+  private mediaGestureIsSwipe = true;
   private mediaPinchStartDistance = 0;
   private mediaPinchStartZoom = 1;
   private lastMediaTapAt = 0;
@@ -182,6 +193,11 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
 
   // Editing state
   isEditing = signal(false);
+  /** A text file too large to open whole is read in pages, and cannot be edited. */
+  isPaged = signal(false);
+  private pagedOffset = 0;
+  private pagedDecoder: TextDecoder | null = null;
+  private isLoadingPage = false;
   editContent = signal('');
 
   // Markdown preview
@@ -269,10 +285,7 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
   startEditing(): void {
     this.editContent.set(this.textContent());
     this.isEditing.set(true);
-    this.showMarkdownPreview.set(false);
-    this.showHtmlPreview.set(false);
-    this.htmlPreviewGeneration++;
-    this.isPreparingPreview.set(false);
+    this.resetPreview();
     this.setEditorReadOnly(false, this.editContent());
   }
 
@@ -282,11 +295,16 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
   cancelEditing(): void {
     this.isEditing.set(false);
     this.editContent.set('');
+    this.resetPreview();
+    this.setEditorReadOnly(true, this.textContent());
+  }
+
+  /** Leaves any preview, and drops one that is still being prepared. */
+  private resetPreview(): void {
     this.showMarkdownPreview.set(false);
     this.showHtmlPreview.set(false);
     this.htmlPreviewGeneration++;
     this.isPreparingPreview.set(false);
-    this.setEditorReadOnly(true, this.textContent());
   }
 
   private setEditorReadOnly(readOnly: boolean, content?: string): void {
@@ -354,6 +372,53 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
       parent: editorContainer.nativeElement,
     });
     this.codeEditor.set(this.editorView);
+    if (this.isPaged()) {
+      this.editorView.scrollDOM.addEventListener('scroll', () => this.loadPageIfNearEnd());
+    }
+  }
+
+  /** Reads the next page of a paged file once the editor has scrolled close to what is loaded. */
+  private loadPageIfNearEnd(): void {
+    const dom = this.editorView?.scrollDOM;
+    if (dom && dom.scrollHeight - dom.scrollTop - dom.clientHeight < dom.clientHeight * 3) {
+      void this.loadNextPage();
+    }
+  }
+
+  async loadNextPage(): Promise<void> {
+    const size = this.fileSize() ?? 0;
+    if (!this.pagedDecoder || this.isLoadingPage || this.pagedOffset >= size) return;
+    const generation = this.loadGeneration;
+    this.isLoadingPage = true;
+    try {
+      const end = Math.min(this.pagedOffset + PAGE_BYTES, size) - 1;
+      const body = await firstValueFrom(
+        this.http
+          .get(this.rawUrl(), {
+            headers: new HttpHeaders({ Range: `bytes=${this.pagedOffset}-${end}` }),
+            responseType: 'arraybuffer',
+          })
+          .pipe(takeUntil(this.cancelCurrentRequest$)),
+        { defaultValue: null }
+      );
+      if (!body || generation !== this.loadGeneration) return;
+      const bytes = new Uint8Array(body);
+      // A server that sends nothing more ends the file.
+      this.pagedOffset = bytes.length ? this.pagedOffset + bytes.length : size;
+      const text = this.pagedDecoder.decode(bytes, { stream: this.pagedOffset < size });
+      this.editorView?.dispatch({
+        changes: { from: this.editorView.state.doc.length, insert: text },
+      });
+    } catch (err) {
+      console.warn('Failed to read the next page of the file:', err);
+      this.notificationService.showError(
+        this.translate.instant('fileBrowser.fileViewer.errorLoadFile', { name: this.fileName() })
+      );
+      return;
+    } finally {
+      if (generation === this.loadGeneration) this.isLoadingPage = false;
+    }
+    this.loadPageIfNearEnd();
   }
 
   private async loadLanguageExtension(ext: string): Promise<Extension | null> {
@@ -644,6 +709,8 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
       this.mediaGestureStartX = event.clientX;
       this.mediaGestureStartY = event.clientY;
       this.mediaGestureMoved = false;
+      this.mediaGestureIsSwipe =
+        !(event.target instanceof Element) || !event.target.closest('video, audio, .cm-editor');
       this.initialPanX = this.panX();
       this.initialPanY = this.panY();
     } else if (this.mediaPointers.size === 2) {
@@ -704,7 +771,12 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (this.zoomLevel() <= 1 && Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+    if (
+      this.mediaGestureIsSwipe &&
+      this.zoomLevel() <= 1 &&
+      Math.abs(dx) >= 50 &&
+      Math.abs(dx) > Math.abs(dy) * 1.25
+    ) {
       if (dx < 0) await this.next();
       else await this.back();
     }
@@ -793,10 +865,10 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
     }
     this.lastRenderedText = null;
     this.lastRenderedHtml = null;
-    this.htmlPreviewGeneration++;
-    this.isPreparingPreview.set(false);
-    this.showHtmlPreview.set(false);
-    this.showMarkdownPreview.set(false);
+    this.resetPreview();
+    this.isPaged.set(false);
+    this.pagedDecoder = null;
+    this.isLoadingPage = false;
     this.renderedHtml.set('');
     this.detectedSignature.set(null);
     this.hexDumpRows.set([]);
@@ -865,6 +937,8 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
     } catch (err) {
       if (!isCurrent()) return;
       console.error('Failed to update data:', err);
+      this.errorMessage.set(this.extractErrorMessage(err));
+      this.currentFileType.set('error');
       this.isLoading.set(false);
     }
   }
@@ -902,10 +976,12 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
 
       // Content-inspectable files: text files or binary files (for hex preview & signature detection)
       if (this.fileCategory() === 'text' || this.fileCategory() === 'binary') {
-        const isKnownBinary = this.fileCategory() === 'binary';
-        // For binary files, request only the first 64KB via Range header to be fast and avoid large downloads
-        const headers = isKnownBinary
-          ? new HttpHeaders({ Range: 'bytes=0-65535' })
+        // Only the start of a binary or a large file is requested, to be fast and avoid large downloads.
+        const size = this.currentItem()?.Size ?? 0;
+        const paged = this.fileCategory() === 'binary' || size > MAX_TEXT_BYTES;
+        const firstBytes = this.fileCategory() === 'binary' ? PREVIEW_BYTES : PAGE_BYTES;
+        const headers = paged
+          ? new HttpHeaders({ Range: `bytes=0-${firstBytes - 1}` })
           : new HttpHeaders();
 
         this.http
@@ -926,7 +1002,11 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
           .subscribe(res => {
             if (res?.body) {
               const uint8 = new Uint8Array(res.body);
-              const inspection = binaryUtil.inspectBinary(uint8, this.fileName());
+              // What the first bytes say decides, as in an editor; the rest of a large file is not read for it.
+              const inspection = binaryUtil.inspectBinary(
+                uint8.subarray(0, PREVIEW_BYTES),
+                this.fileName()
+              );
 
               if (inspection.isBinary) {
                 // Special handling for LNK files to show target info even if binary
@@ -940,12 +1020,20 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
                   this.currentFileType.set('text');
                 } else {
                   this.detectedSignature.set(inspection.signature);
-                  this.hexDumpRows.set(inspection.hexDump ?? []);
+                  this.hexDumpRows.set(inspection.hexDump ?? binaryUtil.generateHexDump(uint8));
                   this.currentFileType.set('binary');
                 }
               } else {
                 this.currentFileType.set('text');
-                const text = binaryUtil.decodeText(uint8);
+                const partial = paged && res.status === 206 && uint8.length < size;
+                this.isPaged.set(partial);
+                if (partial) {
+                  this.pagedOffset = uint8.length;
+                  this.pagedDecoder = new TextDecoder();
+                }
+                const text = this.pagedDecoder
+                  ? this.pagedDecoder.decode(uint8, { stream: true })
+                  : binaryUtil.decodeText(uint8);
                 this.textContent.set(text);
                 // Initialize CodeMirror in read-only mode
                 this.safeInitEditor(true, text);
@@ -1118,8 +1206,24 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
     return typeof err === 'string' ? err : 'Unknown error';
   }
 
+  /** True while an edit would be lost by leaving the file: moving on or closing the viewer. */
+  hasUnsavedEdits(): boolean {
+    return this.isEditing() && this.editContent() !== this.textContent();
+  }
+
+  confirmDiscard(): Promise<boolean> {
+    return this.notificationService.confirmModal(
+      'flow.workflow.unsavedChanges',
+      this.translate.instant('fileBrowser.fileViewer.discardConfirm'),
+      'flow.workflow.discard',
+      'common.cancel',
+      { color: 'warn', icon: 'warning' }
+    );
+  }
+
   async back(): Promise<void> {
     if (this.currentIndex() > 0) {
+      if (this.hasUnsavedEdits() && !(await this.confirmDiscard())) return;
       this.startSlideAnimation('previous');
       this.currentIndex.update(i => i - 1);
       await this.updateData();
@@ -1128,6 +1232,7 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
 
   async next(): Promise<void> {
     if (this.currentIndex() < this.data.items.length - 1) {
+      if (this.hasUnsavedEdits() && !(await this.confirmDiscard())) return;
       this.startSlideAnimation('next');
       this.currentIndex.update(i => i + 1);
       await this.updateData();
@@ -1177,14 +1282,20 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
     const item = this.currentItem();
 
     // Use internal Nautilus picker for folder selection
+    const requestId = generatePrefixedId('extract');
     this.nautilusService.openFilePicker({
       selection: 'folders',
       mode: 'both', // Allow picking both local and remote folders
       multi: false,
+      requestId,
     });
 
     try {
-      const result: FilePickerResult = await firstValueFrom(this.nautilusService.filePickerResult$);
+      const result: FilePickerResult = await firstValueFrom(
+        this.nautilusService.filePickerResult$.pipe(
+          filter(picked => picked.requestId === requestId)
+        )
+      );
       if (result.cancelled || !result.paths.length) return;
 
       this.isExtracting.set(true);

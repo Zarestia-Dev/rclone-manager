@@ -26,8 +26,19 @@ import { FormatFileSizePipe, FormatRelativeDatePipe } from '@app/pipes';
 import { IconService } from 'src/app/services/ui/icon.service';
 import { NautilusService } from 'src/app/services/ui/nautilus.service';
 import { NautilusDragDropService } from 'src/app/services/ui/nautilus-drag-drop.service';
-import { Entry, FileBrowserItem, fileBrowserItemKey } from '@app/types';
+import {
+  DEFAULT_LIST_COLUMNS,
+  Entry,
+  FILE_COLUMN_LABELS,
+  FILE_COLUMNS,
+  FileBrowserItem,
+  captionLineCount,
+  FileColumn,
+  fileBrowserItemKey,
+} from '@app/types';
+import { PathService } from 'src/app/services/infrastructure/platform/path.service';
 import { getShareInfo } from 'src/app/shared/utils';
+import { getDirname } from 'src/app/shared/utils/path.utils';
 
 export type SelectionModifiers = Pick<MouseEvent, 'shiftKey' | 'ctrlKey' | 'metaKey'>;
 
@@ -50,13 +61,13 @@ import { PillDirective } from '../../../shared/directives/pill.directive';
   styleUrl: './nautilus-view-pane.component.scss',
 })
 export class NautilusViewPaneComponent implements OnDestroy {
-  readonly gridContainer = viewChild<ElementRef<HTMLElement>>('gridContainer');
-  readonly listContainer = viewChild<ElementRef<HTMLElement>>('listContainer');
+  readonly container = viewChild<ElementRef<HTMLElement>>('container');
 
   private readonly nautilusService = inject(NautilusService);
   private readonly injector = inject(Injector);
   protected readonly dragDrop = inject(NautilusDragDropService);
   protected readonly iconService = inject(IconService);
+  private readonly pathService = inject(PathService);
   protected readonly getShareInfo = getShareInfo;
 
   // --- Inputs ---
@@ -70,6 +81,10 @@ export class NautilusViewPaneComponent implements OnDestroy {
   public readonly layout = input.required<'grid' | 'list'>();
   public readonly iconSize = input.required<number>();
   public readonly listRowHeight = input.required<number>();
+  /** The columns after the name in the list layout, left to right. */
+  public readonly columns = input<readonly FileColumn[]>(DEFAULT_LIST_COLUMNS);
+  /** The lines under a name in the grid layout, top to bottom, for the icon size to fit. */
+  public readonly captions = input<readonly FileColumn[]>([]);
   public readonly isDragging = input.required<boolean>();
   public readonly hoveredFolder = input<FileBrowserItem | null>(null);
   public readonly hoveredFolderPaneIndex = input<number | null>(null);
@@ -82,6 +97,8 @@ export class NautilusViewPaneComponent implements OnDestroy {
   public readonly fileMenu = input<TemplateRef<unknown> | null | undefined>(undefined);
   public readonly isMultiSelectEnabled = input<boolean>(true);
   public readonly isMobile = input<boolean>(false);
+  /** Touch selection mode: every item shows whether it is selected. */
+  public readonly selectionMode = input<boolean>(false);
   public readonly directoryKey = input<string>('');
 
   // --- Outputs ---
@@ -89,8 +106,6 @@ export class NautilusViewPaneComponent implements OnDestroy {
   public readonly clearSelection = output<0 | 1>();
   public readonly setContextItem = output<FileBrowserItem | null>();
   public readonly dropToCurrentDirectory = output<{ event: DragEvent; paneIndex: 0 | 1 }>();
-  public readonly dragStarted = output<{ event: DragEvent; item: FileBrowserItem }>();
-  public readonly dragEnded = output<void>();
   public readonly itemClick = output<{ item: FileBrowserItem; event: Event; index: number }>();
   public readonly itemKeydown = output<{ item: FileBrowserItem; event: KeyboardEvent }>();
   /** Selection from the keyboard: Space, or an arrow key that moves the selection with focus. */
@@ -123,9 +138,20 @@ export class NautilusViewPaneComponent implements OnDestroy {
 
   // --- Computeds ---
   protected readonly gridColumns = computed(() => `repeat(auto-fill, ${this.iconSize() + 40}px)`);
-  protected readonly displayedColumns = computed((): string[] =>
-    this.starredMode() ? ['name', 'size', 'modified', 'star'] : ['name', 'size', 'modified']
+  protected readonly displayedColumns = computed((): string[] => [
+    'name',
+    ...this.columns(),
+    ...(this.starredMode() ? ['star'] : []),
+  ]);
+
+  protected readonly captionLines = computed((): FileColumn[] =>
+    this.captions().slice(0, captionLineCount(this.iconSize()))
   );
+
+  protected readonly columnLabels = FILE_COLUMN_LABELS;
+  protected readonly allColumns = FILE_COLUMNS;
+  /** Columns whose header sorts the list. */
+  private static readonly SORTABLE: ReadonlySet<FileColumn> = new Set(['size', 'type', 'modified']);
 
   /** Items to actually render (progressive: slice of `files()`). */
   protected readonly renderedFiles = computed(() => this.files().slice(0, this._renderLimit()));
@@ -180,15 +206,10 @@ export class NautilusViewPaneComponent implements OnDestroy {
   }
 
   private _resetScroll(): void {
-    const grid = this.gridContainer()?.nativeElement;
-    if (grid) {
-      grid.scrollTop = 0;
-      grid.scrollLeft = 0;
-    }
-    const list = this.listContainer()?.nativeElement;
-    if (list) {
-      list.scrollTop = 0;
-      list.scrollLeft = 0;
+    const container = this.container()?.nativeElement;
+    if (container) {
+      container.scrollTop = 0;
+      container.scrollLeft = 0;
     }
   }
 
@@ -224,7 +245,6 @@ export class NautilusViewPaneComponent implements OnDestroy {
       this._draggedItemPath.set(this._pendingPointerDrag.item.entry.Path);
       this.dragDrop.beginInternalPointerDrag(
         this._pendingPointerDrag.items,
-        this.paneIndex(),
         { x: event.clientX, y: event.clientY },
         this._pendingPointerDrag.svgIcon
       );
@@ -275,16 +295,12 @@ export class NautilusViewPaneComponent implements OnDestroy {
     window.removeEventListener('blur', this._onWindowPointerCancel);
   }
 
-  private get _activeContainer(): HTMLElement | undefined {
-    const ref = this.layout() === 'grid' ? this.gridContainer() : this.listContainer();
-    return ref?.nativeElement;
-  }
-
   // ---------------------------------------------------------------------------
   // Pointer / item interaction
   // ---------------------------------------------------------------------------
 
   protected onItemPointerDown(event: PointerEvent, item: FileBrowserItem): void {
+    this._ignoreNextItemClick = false;
     if (
       this.isMobile() ||
       (event.pointerType && event.pointerType !== 'mouse') ||
@@ -323,6 +339,22 @@ export class NautilusViewPaneComponent implements OnDestroy {
     window.addEventListener('pointerup', this._onWindowPointerUp);
     window.addEventListener('pointercancel', this._onWindowPointerCancel);
     window.addEventListener('blur', this._onWindowPointerCancel);
+  }
+
+  /**
+   * A long press on a phone selects the item, or extends the selection up to it, instead of
+   * opening the item menu. The click that may follow the press must not toggle it again.
+   */
+  protected onItemContextMenu(event: Event, item: FileBrowserItem, index: number): void {
+    if (!this.isMobile()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this._ignoreNextItemClick = true;
+    this.itemSelect.emit({
+      item,
+      index,
+      modifiers: { shiftKey: this.selection().size > 0, ctrlKey: true, metaKey: false },
+    });
   }
 
   protected onItemClick(event: MouseEvent, item: FileBrowserItem, index: number): void {
@@ -451,7 +483,7 @@ export class NautilusViewPaneComponent implements OnDestroy {
 
   /** Items in the first visual row of the grid, read from the rendered layout. */
   private _gridColumnCount(): number {
-    const items = this.gridContainer()?.nativeElement.querySelectorAll<HTMLElement>('.grid-item');
+    const items = this.container()?.nativeElement.querySelectorAll<HTMLElement>('.grid-item');
     if (!items?.length) return 1;
     const top = items[0].getBoundingClientRect().top;
     let columns = 0;
@@ -464,7 +496,7 @@ export class NautilusViewPaneComponent implements OnDestroy {
 
   private _focusItem(key: string): void {
     const focus = (): boolean => {
-      const container = this._activeContainer;
+      const container = this.container()?.nativeElement;
       const el = Array.from(container?.querySelectorAll<HTMLElement>('[data-item-key]') ?? []).find(
         candidate => candidate.getAttribute('data-item-key') === key
       );
@@ -485,6 +517,34 @@ export class NautilusViewPaneComponent implements OnDestroy {
   }
 
   protected readonly getItemKey = fileBrowserItemKey;
+
+  protected isSortable(column: FileColumn): boolean {
+    return NautilusViewPaneComponent.SORTABLE.has(column);
+  }
+
+  protected sortBy(column: FileColumn): void {
+    if (this.isSortable(column)) this.toggleSort.emit(column);
+  }
+
+  /** The folder an entry is in, as its path is shown elsewhere. */
+  protected locationOf(item: FileBrowserItem): string {
+    return this.pathService.getFullDisplayPath(
+      { name: item.meta.remote, isLocal: item.meta.isLocal },
+      getDirname(item.entry.Path)
+    );
+  }
+
+  /** What a narrow list row shows under the name, in place of its hidden columns. */
+  protected captionColumns(item: FileBrowserItem): FileColumn[] {
+    return this.columns().filter(column => this.hasCaption(item, column));
+  }
+
+  /** Whether a grid caption has anything to say for an entry. */
+  protected hasCaption(item: FileBrowserItem, column: FileColumn): boolean {
+    if (column === 'size') return !item.entry.IsDir;
+    if (column === 'modified') return !!item.entry.ModTime;
+    return true;
+  }
 
   /** Sort state of a column header, for screen readers. */
   protected ariaSort(column: string): 'ascending' | 'descending' | null {
@@ -513,7 +573,7 @@ export class NautilusViewPaneComponent implements OnDestroy {
     if (this.isMobile() || event.button !== 0 || !this.isMultiSelectEnabled()) return;
 
     const target = event.target as HTMLElement;
-    const container = this._activeContainer;
+    const container = this.container()?.nativeElement;
     if (!container) return;
 
     const rect = container.getBoundingClientRect();
@@ -579,7 +639,7 @@ export class NautilusViewPaneComponent implements OnDestroy {
   }
 
   private _cacheItemRects(): void {
-    const container = this._activeContainer;
+    const container = this.container()?.nativeElement;
     if (!container) return;
     const rect = container.getBoundingClientRect();
     this._containerRect = rect;
@@ -611,7 +671,7 @@ export class NautilusViewPaneComponent implements OnDestroy {
   private _onMouseMove(event: MouseEvent): void {
     if (!this.lassoActive()) return;
 
-    const container = this._activeContainer;
+    const container = this.container()?.nativeElement;
     if (!container) return;
 
     const rect = this._containerRect ?? container.getBoundingClientRect();

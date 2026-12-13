@@ -251,6 +251,44 @@ describe('NautilusSelectionService', () => {
     );
   });
 
+  it('toggles items with Ctrl and keeps the rest, as a tap does while selecting on a phone', () => {
+    const files = [fileItem, folderItem, imageItem];
+    const ctrl = { shiftKey: false, ctrlKey: true, metaKey: false };
+    service.handleItemClick(fileItem, ctrl, 0, 0, files);
+    service.handleItemClick(imageItem, ctrl, 2, 0, files);
+    expect(selectedItemsSignal()).toEqual(
+      new Set([fileBrowserItemKey(fileItem), fileBrowserItemKey(imageItem)])
+    );
+    service.handleItemClick(fileItem, ctrl, 0, 0, files);
+    expect(selectedItemsSignal()).toEqual(new Set([fileBrowserItemKey(imageItem)]));
+    service.handleItemClick(imageItem, ctrl, 2, 0, files);
+    expect(selectedItemsSignal().size).toBe(0);
+  });
+
+  it('adds the range from the anchor to the current selection with Ctrl + Shift, as a second long press does', () => {
+    const files = [fileItem, folderItem, imageItem];
+    const third = { ...imageItem, entry: { ...imageEntry, Path: 'z.jpg', ID: '4' } };
+    const all = [...files, third];
+    service.handleItemClick(
+      fileItem,
+      { shiftKey: false, ctrlKey: true, metaKey: false },
+      0,
+      0,
+      all
+    );
+    service.handleItemClick(
+      imageItem,
+      { shiftKey: true, ctrlKey: true, metaKey: false },
+      2,
+      0,
+      all
+    );
+    expect(selectedItemsSignal()).toEqual(
+      new Set([fileItem, folderItem, imageItem].map(fileBrowserItemKey))
+    );
+    expect(selectedItemsSignal().has(fileBrowserItemKey(third))).toBe(false);
+  });
+
   it('does not reuse an anchor after navigation clears selection', () => {
     const files = [fileItem, folderItem, imageItem];
     service.handleItemClick(fileItem, new MouseEvent('click'), 0, 0, files);
@@ -317,6 +355,30 @@ describe('NautilusSelectionService', () => {
       expect(selectedSet.has(fileBrowserItemKey(fileItem))).toBe(false);
       // folderItem is a directory (excluded in files picker)
       expect(selectedSet.has(fileBrowserItemKey(folderItem))).toBe(false);
+    });
+  });
+
+  describe('keepListed', () => {
+    it('unselects what the pane no longer lists', () => {
+      selectedItemsSignal.set(
+        new Set([fileBrowserItemKey(fileItem), fileBrowserItemKey(imageItem)])
+      );
+
+      service.keepListed(0, [imageItem, folderItem]);
+
+      expect(syncSelectionMock).toHaveBeenCalledExactlyOnceWith(
+        new Set([fileBrowserItemKey(imageItem)]),
+        0
+      );
+    });
+
+    it('leaves a selection alone when all of it is listed', () => {
+      selectedItemsRightSignal.set(new Set([fileBrowserItemKey(fileItem)]));
+
+      service.keepListed(1, [fileItem, imageItem]);
+      service.keepListed(0, []);
+
+      expect(syncSelectionMock).not.toHaveBeenCalled();
     });
   });
 });

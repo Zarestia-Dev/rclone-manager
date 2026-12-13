@@ -246,6 +246,8 @@ describe('PropertiesModalComponent filesystem paths', () => {
     );
     expect(component.diskUsage()).toEqual({ total: 10000, used: 4000, free: 6000 });
     expect(component.loadingDiskUsage()).toBe(false);
+    expect(remoteOps.getHashsumFile).not.toHaveBeenCalled();
+    await component.calculateHash('md5');
     expect(remoteOps.getHashsumFile).toHaveBeenCalledWith(
       root,
       path,
@@ -279,7 +281,7 @@ describe('PropertiesModalComponent filesystem paths', () => {
     }
   );
 
-  it('loads storage immediately and waits for metadata before automatically hashing a file', async () => {
+  it('loads storage immediately and hashes a file only when asked to', async () => {
     let finishStat!: (result: { item: Entry }) => void;
     remoteOps.getStat.mockReturnValueOnce(
       new Promise(resolve => {
@@ -299,15 +301,8 @@ describe('PropertiesModalComponent filesystem paths', () => {
     expect(remoteOps.getSize).not.toHaveBeenCalled();
     finishStat({ item: createMinimalEntry('Windows/win.ini') });
     await fixture.whenStable();
-    await vi.waitFor(() =>
-      expect(remoteOps.getHashsumFile).toHaveBeenCalledExactlyOnceWith(
-        'C:\\',
-        'Windows/win.ini',
-        'md5',
-        'filemanager',
-        expect.any(String)
-      )
-    );
+    expect(fixture.componentInstance.uncalculatedHashes()).toEqual(['md5']);
+    expect(remoteOps.getHashsumFile).not.toHaveBeenCalled();
     expect(fixture.componentInstance.loadingDiskUsage()).toBe(false);
     expect(remoteOps.getSize).not.toHaveBeenCalled();
     expect(fixture.componentInstance.size()).toMatchObject({ count: 1 });
@@ -346,7 +341,24 @@ describe('PropertiesModalComponent filesystem paths', () => {
     expect(remoteOps.getHashsumFile).not.toHaveBeenCalled();
   });
 
-  it('does not start an automatic hash request after the properties dialog closes', async () => {
+  it('walks a remote folder only when asked to', async () => {
+    data.isLocal = false;
+    data.remoteName = 'drive';
+    data.path = 'photos';
+    data.item = { ...createMinimalEntry('photos'), IsDir: true };
+    const component = await openProperties();
+    expect(remoteOps.getSize).not.toHaveBeenCalled();
+    await component.calculateSize();
+    expect(remoteOps.getSize).toHaveBeenCalledExactlyOnceWith(
+      'drive:',
+      'photos',
+      'filemanager',
+      expect.any(String)
+    );
+    expect(component.size()).toEqual({ count: 1, bytes: 100 });
+  });
+
+  it('does not start the folder size after the properties dialog closes', async () => {
     let finishStat!: (result: { item: Entry }) => void;
     remoteOps.getStat.mockReturnValueOnce(
       new Promise(resolve => {
@@ -357,7 +369,7 @@ describe('PropertiesModalComponent filesystem paths', () => {
     const fixture = TestBed.createComponent(PropertiesModalComponent);
     fixture.detectChanges();
     fixture.destroy();
-    finishStat({ item: createMinimalEntry('Windows/win.ini') });
+    finishStat({ item: { ...createMinimalEntry('Windows'), IsDir: true } });
     await new Promise<void>(resolve => setTimeout(resolve, 0));
     expect(remoteOps.getDiskUsage).toHaveBeenCalledTimes(1);
     expect(remoteOps.getHashsumFile).not.toHaveBeenCalled();
@@ -391,7 +403,8 @@ describe('PropertiesModalComponent filesystem paths', () => {
     data.isLocal = false;
     data.remoteName = 'drive';
     data.path = 'photos/旅行.txt';
-    await openProperties();
+    const component = await openProperties();
+    await component.calculateHash('md5');
     expect(remoteOps.getHashsumFile).toHaveBeenCalledWith(
       'drive:',
       'photos/旅行.txt',
@@ -467,7 +480,9 @@ describe('PropertiesModalComponent filesystem paths', () => {
 
   it('clears a failed hash request so the same file can be retried', async () => {
     remoteOps.getHashsumFile.mockRejectedValueOnce(new Error('backendErrors.remote.notFound'));
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const component = await openProperties();
+    await component.calculateHash('md5');
     expect(component.isHashLoading('md5')).toBe(false);
     expect(component.fileHashes()).toEqual({});
     await component.calculateHash('md5');

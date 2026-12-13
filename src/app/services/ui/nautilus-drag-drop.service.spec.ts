@@ -278,7 +278,7 @@ describe('Nautilus mixed-root drop targets', () => {
   }
 
   it('reveals the bookmark target only while dragging folders over the sidebar', () => {
-    service.beginInternalPointerDrag([ctx.files[0]], 0, { x: 0, y: 0 });
+    service.beginInternalPointerDrag([ctx.files[0]], { x: 0, y: 0 });
     expect(service.canBookmarkDrag()).toBe(false);
     service['_onMove']({ x: 0, y: 0 });
     expect(service.canBookmarkDrag()).toBe(false);
@@ -297,7 +297,7 @@ describe('Nautilus mixed-root drop targets', () => {
     service.cancelInternalPointerDrag();
     expect(service.canBookmarkDrag()).toBe(false);
     const item = { ...ctx.files[0], entry: { ...ctx.files[0].entry, IsDir: false } };
-    service.beginInternalPointerDrag([item], 0, { x: 0, y: 0 });
+    service.beginInternalPointerDrag([item], { x: 0, y: 0 });
     service['_onMove']({ x: 0, y: 0 });
     expect(service.canBookmarkDrag()).toBe(false);
   });
@@ -306,7 +306,7 @@ describe('Nautilus mixed-root drop targets', () => {
     hitElement.setAttribute('data-sidebar-bookmarks-header', 'true');
     isSaved.mockImplementation((_type?: string, root?: string) => root === roots[0].name);
     const item = { ...ctx.files[2], entry: { ...ctx.files[2].entry, IsDir: false } };
-    service.beginInternalPointerDrag([ctx.files[0], ctx.files[1], item], 0, { x: 0, y: 0 });
+    service.beginInternalPointerDrag([ctx.files[0], ctx.files[1], item], { x: 0, y: 0 });
     await service.commitInternalPointerDrag({ x: 0, y: 0 });
     expect(toggleBookmark).toHaveBeenCalledExactlyOnceWith(ctx.files[1]);
     expect(service.canBookmarkDrag()).toBe(false);
@@ -361,13 +361,13 @@ describe('Nautilus mixed-root drop targets', () => {
     pointAt(ctx.files[1]);
     const process = vi
       .spyOn(
-        service as unknown as { _processDrop: (...args: unknown[]) => Promise<void> },
-        '_processDrop'
+        service as unknown as { _processExternalDrop: (...args: unknown[]) => Promise<void> },
+        '_processExternalDrop'
       )
       .mockResolvedValue();
     const event = { stopPropagation: vi.fn(), clientX: 0, clientY: 0 } as unknown as DragEvent;
     await service.dropToCurrentDirectory(event, 0);
-    expect(process).toHaveBeenCalledWith(event, { remote: roots[1], path: 'shared' }, []);
+    expect(process).toHaveBeenCalledWith(event, { remote: roots[1], path: 'shared' });
   });
   it('hover-opens the correct bookmark among identical paths', () => {
     vi.useFakeTimers();
@@ -380,7 +380,7 @@ describe('Nautilus mixed-root drop targets', () => {
   it('hover-opens a different root even when its folder path matches the dragged folder', () => {
     vi.useFakeTimers();
     service['_isInternalDragging'].set(true);
-    service['_items'] = [ctx.files[0]];
+    service['_draggedItems'] = [ctx.files[0]];
     pointAt(ctx.files[1]);
     service['_onMove']({ x: 0, y: 0 });
     vi.advanceTimersByTime(1000);

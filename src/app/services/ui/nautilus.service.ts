@@ -16,7 +16,7 @@ import { Title } from '@angular/platform-browser';
 import { Subject, merge } from 'rxjs';
 import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { ComponentPortal } from '@angular/cdk/portal';
-import { take } from 'rxjs/operators';
+import { filter, take } from 'rxjs/operators';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { EventListenersService } from 'src/app/services/infrastructure/system/event-listeners.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
@@ -26,6 +26,7 @@ import { MountManagementService } from 'src/app/services/operations/mount-manage
 import { withMountedWindowsDrives } from 'src/app/shared/utils/path.utils';
 import { takeUntilDestroyed, outputToObservable } from '@angular/core/rxjs-interop';
 import {
+  CACHE_UPDATED,
   FileBrowserItem,
   CollectionType,
   FilePickerConfig,
@@ -126,6 +127,7 @@ export class NautilusService extends TauriBaseService {
   private browserComponentRef: ComponentRef<NautilusComponent> | null = null;
   private loadRemoteDataInFlight: Promise<void> | null = null;
   private nextLoadRemoteDataPromise: Promise<void> | null = null;
+  private nextLoadWithDrives = false;
 
   private readonly collectionConfig: Record<
     CollectionType,
@@ -173,25 +175,39 @@ export class NautilusService extends TauriBaseService {
 
     merge(
       this.eventListenersService.listenToRcloneEngineReady(),
-      this.eventListenersService.listenToRemoteCacheUpdated(),
-      this.eventListenersService.listenToRemoteSettingsChanged(),
       this.eventListenersService.listenToBackendSwitched()
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         void this.loadRemoteData();
       });
+
+    // The drives belong to the engine, not to the remotes: these change only the remote list. The
+    // raw event announces a change that is not in the cache yet; the refreshed cache sends its own.
+    merge(
+      this.eventListenersService
+        .listenToRemoteCacheUpdated()
+        .pipe(filter(payload => payload === CACHE_UPDATED)),
+      this.eventListenersService.listenToRemoteSettingsChanged()
+    )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        void this.loadRemoteData(false);
+      });
   }
 
-  async loadRemoteData(): Promise<void> {
+  async loadRemoteData(includeDrives = true): Promise<void> {
     if (!this.vault.isAccessible()) return;
     if (this.loadRemoteDataInFlight) {
+      this.nextLoadWithDrives ||= includeDrives;
       if (!this.nextLoadRemoteDataPromise) {
         this.nextLoadRemoteDataPromise = this.loadRemoteDataInFlight
           .catch(() => undefined)
           .then(() => {
+            const withDrives = this.nextLoadWithDrives;
             this.nextLoadRemoteDataPromise = null;
-            return this.loadRemoteData();
+            this.nextLoadWithDrives = false;
+            return this.loadRemoteData(withDrives);
           });
       }
       return this.nextLoadRemoteDataPromise;
@@ -223,6 +239,7 @@ export class NautilusService extends TauriBaseService {
         })();
 
         const loadDrives = (async (): Promise<void> => {
+          if (!includeDrives) return;
           try {
             const drives = await this.remoteManagement.getLocalDrives();
             if (!this.vault.isAccessible()) return;

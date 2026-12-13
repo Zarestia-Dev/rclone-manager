@@ -91,9 +91,6 @@
     .tab-title {
       display: block;
       max-width: calc(100% - 44px);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
       font-size: var(--font-size-md);
       text-align: center;
       margin: 0 auto;

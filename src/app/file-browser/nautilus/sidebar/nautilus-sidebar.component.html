@@ -14,7 +14,7 @@
       </button>
     </div>
     <div class="header-center">
-      <span>{{ title() | translate }}</span>
+      <span class="truncate">{{ title() | translate }}</span>
     </div>
     <div class="header-end">
       @if (!isPickerMode()) {
@@ -43,13 +43,11 @@
         [attr.aria-current]="starredMode() || null"
         [class.drag-over]="isDragging() && hoveredSidebarItem() === 'starred'"
         (click)="starredSelected.emit()"
-        (dragover)="$event.preventDefault()"
-        (drop)="droppedToStarred.emit($event)"
         [cdkContextMenuTriggerFor]="sidebarStarredMenu"
         (cdkContextMenuOpened)="menuCtrl.reset()"
       >
         <mat-icon svgIcon="star"></mat-icon>
-        <span>{{ 'nautilus.titles.starred' | translate }}</span>
+        <span class="truncate">{{ 'nautilus.titles.starred' | translate }}</span>
       </button>
 
       <hr class="sidebar-rule" />
@@ -99,7 +97,7 @@
               item.bm.meta.remoteType ? iconService.getIconName(item.bm.meta.remoteType) : 'folder'
             "
           ></mat-icon>
-          <span>{{ item.bm.entry.Name }}</span>
+          <span class="truncate">{{ item.bm.entry.Name }}</span>
         </button>
       } @empty {
         <p class="empty-hint">{{ 'nautilus.bookmarks.emptyHint' | translate }}</p>
@@ -154,11 +152,11 @@
     (dragover)="$event.preventDefault()"
     (drop)="droppedToRemote.emit({ event: $event, target: remote })"
     [cdkContextMenuTriggerFor]="sidebarRemoteMenu"
-    (cdkContextMenuOpened)="menuCtrl.reset()"
+    (cdkContextMenuOpened)="onRemoteMenuOpened(remote)"
     [cdkContextMenuTriggerData]="{ $implicit: remote }"
   >
     <mat-icon [svgIcon]="icon"></mat-icon>
-    <span class="item-label">
+    <span class="item-label truncate">
       {{ label | translate }}
     </span>
   </button>

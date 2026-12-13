@@ -1,14 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { EMPTY } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { TranslateService } from '@ngx-translate/core';
 import { createMinimalEntry, ExplorerRoot, FilePickerConfig } from '@app/types';
 import { NautilusNavigation } from './navigation-history.service';
 import { NautilusTabService } from './nautilus-tab.service';
+import { ListedFields, NautilusSettingsService } from './nautilus-settings.service';
 import { NautilusService } from './nautilus.service';
 import { LocalStorageService } from './state/local-storage.service';
-import { NotificationService } from './notification.service';
 import { PathService } from '../infrastructure/platform/path.service';
 import { BackendService } from '../infrastructure/system/backend.service';
 import { RemoteFileOperationsService } from '../remote/remote-file-operations.service';
@@ -43,6 +43,7 @@ describe('NautilusTabService navigation', () => {
   const getStat = vi.fn();
   const getRemotePaths = vi.fn();
   const isWindows = vi.fn();
+  const listedFields = signal<ListedFields>({ modTime: true, mimeType: true });
   const pickerState = signal<{ isOpen: boolean; options?: FilePickerConfig }>({ isOpen: false });
   beforeEach(() => {
     TestBed.resetTestingModule();
@@ -50,9 +51,11 @@ describe('NautilusTabService navigation', () => {
     getRemotePaths.mockReset().mockResolvedValue({ list: [] });
     isWindows.mockReset().mockReturnValue(false);
     pickerState.set({ isOpen: false });
+    listedFields.set({ modTime: true, mimeType: true });
     TestBed.configureTestingModule({
       providers: [
         NautilusTabService,
+        { provide: NautilusSettingsService, useValue: { listedFields } },
         { provide: TranslateService, useValue: { instant: (key: string): string => key } },
         {
           provide: LocalStorageService,
@@ -62,7 +65,6 @@ describe('NautilusTabService navigation', () => {
             remove: vi.fn(),
           },
         },
-        { provide: NotificationService, useValue: { showError: vi.fn() } },
         PathService,
         { provide: BackendService, useValue: { isWindows } },
         {
@@ -129,7 +131,7 @@ describe('NautilusTabService navigation', () => {
     expect(await service.setupInitialTab([localDrive, otherDrive], [])).toBe(true);
     expect(service.activeRemote()).toEqual(otherDrive);
     expect(service.activePath()).toBe('Arşiv 2026');
-    expect(getStat).toHaveBeenCalledWith('D:\\', 'Arşiv 2026');
+    expect(getStat).toHaveBeenCalledWith('D:\\', 'Arşiv 2026', { filesOnly: true });
   });
 
   it('opens a selected Windows drive root when the request includes its trailing slash', async () => {
@@ -159,7 +161,7 @@ describe('NautilusTabService navigation', () => {
   ])('uses cloud path rules to find the parent of %s on Windows', async (path, parent) => {
     isWindows.mockReturnValue(true);
     getStat.mockResolvedValueOnce({ item: { IsDir: false } });
-    await service.navigate(remote, path, true);
+    await service.navigate(remote, path);
     expect(service.activePath()).toBe(parent);
     expect(service.pendingPreviewFilePath()).toBe(path);
   });
@@ -176,7 +178,7 @@ describe('NautilusTabService navigation', () => {
       },
     });
     expect(await service.setupInitialTab([], [remote])).toBe(true);
-    expect(getStat).toHaveBeenCalledWith('drive:', 'photos/a\\b.txt');
+    expect(getStat).toHaveBeenCalledWith('drive:', 'photos/a\\b.txt', { filesOnly: true });
     expect(service.activeRemote()).toEqual(remote);
     expect(service.activePath()).toBe('photos');
     expect(service.pendingPreviewFilePath()).toBe('photos/a\\b.txt');
@@ -216,13 +218,13 @@ describe('NautilusTabService navigation', () => {
   });
 
   it('deduplicates panel navigation and truncates the forward branch', async () => {
-    await service.navigate(remote, 'A', true);
-    await service.navigate(remote, 'A', true);
-    await service.navigate(remote, 'B', true);
+    await service.navigate(remote, 'A');
+    await service.navigate(remote, 'A');
+    await service.navigate(remote, 'B');
     expect(service.tabs()[0].left.history).toHaveLength(3);
     service.goBack();
     await Promise.resolve();
-    await service.navigate(remote, 'C', true);
+    await service.navigate(remote, 'C');
     expect(service.tabs()[0].left.history.map(entry => entry.path)).toEqual(['', 'A', 'C']);
   });
 
@@ -251,6 +253,30 @@ describe('NautilusTabService navigation', () => {
     expect(service.tabs()[0].left.loadedPath).toBeUndefined();
     await settleFiles();
     expect(getRemotePaths).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks rclone only for the modification time and the type the view shows', async () => {
+    listedFields.set({ modTime: false, mimeType: false });
+    service.executeNavigate(remote, 'one', true);
+    await settleFiles();
+    expect(getRemotePaths.mock.calls[0][2]).toEqual({ noModTime: true, noMimeType: true });
+
+    listedFields.set({ modTime: true, mimeType: false });
+    await settleFiles();
+    expect(getRemotePaths).toHaveBeenCalledTimes(2);
+    expect(getRemotePaths.mock.calls[1][2]).toEqual({ noModTime: false, noMimeType: true });
+  });
+
+  it('keeps the listing when the view comes to show less than it was listed with', async () => {
+    service.executeNavigate(remote, 'one', true);
+    await settleFiles();
+    expect(getRemotePaths).toHaveBeenCalledTimes(1);
+
+    listedFields.set({ modTime: false, mimeType: false });
+    await settleFiles();
+    listedFields.set({ modTime: true, mimeType: true });
+    await settleFiles();
+    expect(getRemotePaths).toHaveBeenCalledTimes(1);
   });
 
   it('retains the failed destination without resurrecting the previous directory', async () => {
@@ -326,7 +352,36 @@ describe('NautilusTabService navigation', () => {
     await Promise.resolve();
     expect(service.errorState()).toBeNull();
     expect(service.isLoading()).toBe(true);
-    expect(TestBed.inject(NotificationService).showError).not.toHaveBeenCalled();
+  });
+
+  it('stops a listing that a newer one replaces, and starts the newer one after', async () => {
+    const stop = TestBed.inject(JobManagementService).stopJobsByGroup as Mock;
+    getRemotePaths.mockReturnValueOnce(new Promise(vi.fn()));
+    service.executeNavigate(remote, 'slow', true);
+    await settleFiles();
+    expect(stop).not.toHaveBeenCalled();
+
+    getRemotePaths.mockResolvedValueOnce({ list: [createMinimalEntry('fast.mp3')] });
+    service.executeNavigate(remote, 'fast', true);
+    await settleFiles();
+    await settleFiles();
+
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(stop).toHaveBeenCalledWith(service.listReadGroups[0]);
+    expect(stop.mock.invocationCallOrder[0]).toBeLessThan(
+      getRemotePaths.mock.invocationCallOrder[1]
+    );
+  });
+
+  it('does not stop a listing that has finished', async () => {
+    const stop = TestBed.inject(JobManagementService).stopJobsByGroup as Mock;
+    getRemotePaths.mockResolvedValue({ list: [createMinimalEntry('a.mp3')] });
+    service.executeNavigate(remote, 'one', true);
+    await settleFiles();
+    service.executeNavigate(remote, 'two', true);
+    await settleFiles();
+
+    expect(stop).not.toHaveBeenCalled();
   });
 
   it('clears only the navigating split pane', async () => {
@@ -356,13 +411,82 @@ describe('NautilusTabService navigation', () => {
 
   it('restores the root and local history index without a stat request', async () => {
     const root = snapshot(service);
-    await service.navigate(remote, 'A', true);
+    await service.navigate(remote, 'A');
     getStat.mockClear();
     service.restoreNavigation(root);
     expect(service.activeRemote()).toBeNull();
     expect(service.activePath()).toBe('');
     expect(service.tabs()[0].left.historyIndex).toBe(0);
     expect(getStat).not.toHaveBeenCalled();
+  });
+
+  it('opens a known folder, and steps through the history, without a stat request', async () => {
+    service.openFolder(remote, 'A');
+    service.openFolder(remote, 'B');
+    expect(service.activePath()).toBe('B');
+    expect(service.tabs()[0].left.history.map(entry => entry.path)).toEqual(['', 'A', 'B']);
+    service.goBack();
+    expect(service.activePath()).toBe('A');
+    service.goForward();
+    expect(service.activePath()).toBe('B');
+    expect(getStat).not.toHaveBeenCalled();
+  });
+
+  it('drops a file preview that was waiting for its folder when another folder opens', async () => {
+    getStat.mockResolvedValueOnce({ item: { IsDir: false } });
+    await service.navigate(remote, 'photos/a.txt');
+    expect(service.pendingPreviewFilePath()).toBe('photos/a.txt');
+    service.openFolder(remote, 'other');
+    expect(service.pendingPreviewFilePath()).toBeNull();
+  });
+
+  it('shows the state of the active tab, and each tab keeps its own', async () => {
+    getRemotePaths.mockResolvedValue({ list: [createMinimalEntry('a.mp3')] });
+    service.executeNavigate(remote, 'one', true);
+    await settleFiles();
+    service.syncSelection(new Set(['a.mp3']));
+
+    service.createTab(remote, 'two');
+    expect(service.currentPath()).toBe('two');
+    expect(service.selectedItems().size).toBe(0);
+    expect(service.rawFiles()).toEqual([]);
+
+    service.switchTab(0);
+    expect(service.currentPath()).toBe('one');
+    expect(service.selectedItems()).toEqual(new Set(['a.mp3']));
+    expect(service.rawFiles()).toHaveLength(1);
+  });
+
+  it('shows nothing for the right pane once the split closes, and its own state when it opens', async () => {
+    service.executeNavigate(remote, 'left', true);
+    service.toggleSplit();
+    service.switchPane(1);
+    service.executeNavigate(remote, 'right', true);
+    service.syncSelection(new Set(['x']), 1);
+    expect(service.currentPathRight()).toBe('right');
+    expect(service.selectedItemsRight()).toEqual(new Set(['x']));
+    expect(service.activePath()).toBe('right');
+
+    service.toggleSplit();
+    expect(service.activePaneIndex()).toBe(0);
+    expect(service.currentPathRight()).toBe('');
+    expect(service.nautilusRemoteRight()).toBeNull();
+    expect(service.selectedItemsRight().size).toBe(0);
+    expect(service.activePath()).toBe('left');
+  });
+
+  it('stops a pane that is loading, and only that pane', async () => {
+    getRemotePaths.mockReturnValue(new Promise(vi.fn()));
+    service.executeNavigate(remote, 'slow', true);
+    await settleFiles();
+    expect(service.isLoading()).toBe(true);
+
+    service.cancelLoad(0);
+
+    expect(service.isLoading()).toBe(false);
+    expect(TestBed.inject(JobManagementService).stopJobsByGroup).toHaveBeenCalledWith(
+      service.listReadGroups[0]
+    );
   });
 
   it('moves a tab one place at a time, keeping the active tab selected', () => {
@@ -387,7 +511,7 @@ describe('NautilusTabService navigation', () => {
   it('restores the original tab and split pane, including a previously closed tab', async () => {
     service.toggleSplit();
     service.switchPane(1);
-    await service.navigate(remote, 'right/#文件', true);
+    await service.navigate(remote, 'right/#文件');
     const target = snapshot(service);
     service.createTab(remote, 'other');
     service.closeTab(0);
@@ -401,7 +525,7 @@ describe('NautilusTabService navigation', () => {
     const root = snapshot(service);
     const deferred = deferredStat();
     getStat.mockReturnValueOnce(deferred.promise);
-    const pending = service.navigate(remote, 'slow', true);
+    const pending = service.navigate(remote, 'slow');
     service.restoreNavigation(root);
     deferred.resolve({ item: { IsDir: true } });
     await pending;
@@ -411,7 +535,7 @@ describe('NautilusTabService navigation', () => {
   it('does not apply a pending navigation to a newly selected tab', async () => {
     const deferred = deferredStat();
     getStat.mockReturnValueOnce(deferred.promise);
-    const pending = service.navigate(remote, 'slow', true);
+    const pending = service.navigate(remote, 'slow');
     service.createTab(remote, 'new-tab');
     deferred.resolve({ item: { IsDir: true } });
     await pending;
@@ -421,8 +545,8 @@ describe('NautilusTabService navigation', () => {
   it('keeps the latest navigation when stat requests complete out of order', async () => {
     const deferred = deferredStat();
     getStat.mockReturnValueOnce(deferred.promise);
-    const pending = service.navigate(remote, 'old', true);
-    await service.navigate(remote, 'new', true);
+    const pending = service.navigate(remote, 'old');
+    await service.navigate(remote, 'new');
     deferred.resolve({ item: { IsDir: true } });
     await pending;
     expect(service.activePath()).toBe('new');

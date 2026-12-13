@@ -113,6 +113,7 @@
    ========================================================================== */
 
 .folder-card {
+  position: relative;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -139,6 +140,13 @@
     overflow: hidden;
   }
 
+  .folder-caption {
+    margin: 0;
+    max-width: 100%;
+    font-size: var(--font-size-sm);
+    color: var(--dim-color);
+  }
+
   &.hidden-item {
     mat-icon {
       opacity: 0.55;
@@ -146,11 +154,36 @@
   }
 }
 
+// Touch selection mode: a circle in front of the icon (list), or in the card's corner (grid).
+.select-check {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--space-xl);
+  height: var(--space-xl);
+  border: 2px solid var(--dim-color);
+  border-radius: var(--radius-circle);
+
+  &.checked {
+    border: 0;
+  }
+
+  mat-icon {
+    width: 100%;
+    height: 100%;
+  }
+
+  .folder-card > & {
+    position: absolute;
+    top: var(--space-xs);
+    left: var(--space-xs);
+  }
+}
+
 /* ==========================================================================
    4. Drag-hover highlight — shared between grid items and list rows
    ========================================================================== */
 
-:is(.grid-item, tr).folder-drag-over {
+.grid-item.folder-drag-over {
   outline: 2px solid var(--accent-color);
   outline-offset: -2px;
 }
@@ -161,7 +194,7 @@
   border-radius: var(--border-radius);
 }
 
-tr.folder-drag-over {
+tr.folder-drag-over > td {
   background: rgba(var(--accent-color-rgb), 0.15) !important;
 }
 
@@ -196,7 +229,15 @@ tr.folder-drag-over {
   }
 
   .mat-column-modified {
-    width: 130px;
+    width: 170px;
+  }
+
+  .mat-column-type {
+    width: 160px;
+  }
+
+  .mat-column-location {
+    width: 200px;
   }
 
   .mat-column-star {
@@ -204,31 +245,47 @@ tr.folder-drag-over {
     padding: 0 !important;
   }
 
+  // The row's states are painted by its cells: a row's own background and outline stay
+  // square in some engines, so the cells' corners are the only shape that shows.
   tr.mat-mdc-row {
     transition: none;
-    border-radius: var(--border-radius);
     touch-action: pan-y;
 
     &.unselectable {
       opacity: 0.45;
       cursor: not-allowed;
-
-      &:hover {
-        background-color: transparent;
-      }
     }
 
-    &:hover {
+    &:hover:not(.unselectable) > td {
       background-color: var(--hover-bg-color);
     }
 
-    &.selected {
+    &.selected > td {
       background-color: var(--selected-bg-color);
     }
 
     &:focus-visible {
-      outline: 2px solid var(--accent-color);
-      outline-offset: -2px;
+      outline: none;
+
+      > td {
+        box-shadow:
+          inset 0 2px 0 var(--accent-color),
+          inset 0 -2px 0 var(--accent-color);
+      }
+
+      > td:first-child {
+        box-shadow:
+          inset 0 2px 0 var(--accent-color),
+          inset 0 -2px 0 var(--accent-color),
+          inset 2px 0 0 var(--accent-color);
+      }
+
+      > td:last-child {
+        box-shadow:
+          inset 0 2px 0 var(--accent-color),
+          inset 0 -2px 0 var(--accent-color),
+          inset -2px 0 0 var(--accent-color);
+      }
     }
 
     // Corner by corner, so a cell that is both first and last keeps all four.
@@ -299,7 +356,9 @@ tr.folder-drag-over {
   // A pane too narrow for the size and date columns shows them under the name.
   @container (max-width: 480px) {
     .mat-column-size,
-    .mat-column-modified {
+    .mat-column-type,
+    .mat-column-modified,
+    .mat-column-location {
       display: none;
     }
 
@@ -309,7 +368,7 @@ tr.folder-drag-over {
 
     // The hidden columns are still the row's last cells; without the star column the name
     // ends the row.
-    tr.mat-mdc-row:has(td.mat-column-modified:last-child) td.mat-column-name {
+    tr.mat-mdc-row:not(:has(td.mat-column-star)) td.mat-column-name {
       border-top-right-radius: var(--radius-xs);
       border-bottom-right-radius: var(--radius-xs);
     }

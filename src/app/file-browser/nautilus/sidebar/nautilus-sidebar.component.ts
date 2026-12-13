@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   ElementRef,
   inject,
   input,
@@ -107,7 +106,6 @@ export class NautilusSidebarComponent {
   readonly requestBookmarkRemoval = output<FileBrowserItem>();
   readonly requestProperties = output<FileBrowserItem>();
 
-  readonly droppedToStarred = output<DragEvent>();
   readonly droppedToBookmark = output<{ event: DragEvent; target: FileBrowserItem }>();
   readonly droppedToRemote = output<{ event: DragEvent; target: ExplorerRoot }>();
 
@@ -147,13 +145,16 @@ export class NautilusSidebarComponent {
     sortAndFilterRoots(this.cloudRemotes(), this.settings.sidebarHiddenDrives(), this._orderMap())
   );
 
-  constructor() {
-    effect(() => {
-      const remotes = this.displayCloudRemotes();
-      for (const remote of remotes) {
-        this.remoteMetadata.getFeaturesSignal(remote.name);
-      }
-    });
+  /**
+   * A remote's features cost a connection to it, so they are read when its menu opens, not for
+   * every remote in the list. Empty Trash joins the menu when they arrive: it is measured again.
+   */
+  protected onRemoteMenuOpened(remote: ExplorerRoot): void {
+    this.menuCtrl.reset();
+    void this.remoteMetadata.getFeatures(remote.name).then(
+      () => this.menuCtrl.reset(),
+      () => undefined
+    );
   }
 
   hasFeature(remote: ExplorerRoot, feature: string): boolean {
@@ -163,13 +164,8 @@ export class NautilusSidebarComponent {
   readonly driveTooltips = computed<Map<string, string>>(() => {
     const map = new Map<string, string>();
     for (const drive of [...this.displayLocalDrives(), ...this.displayCloudRemotes()]) {
-      const pathInfo = drive.name ? `${drive.name}\n` : '';
-      if (drive.totalSpace === undefined || drive.totalSpace === 0) {
-        map.set(drive.name, pathInfo);
-        continue;
-      }
       const fs = drive.fileSystem ? ` [${drive.fileSystem}]` : '';
-      map.set(drive.name, `${pathInfo}${fs}`);
+      map.set(drive.name, `${drive.name}\n${fs}`);
     }
     return map;
   });

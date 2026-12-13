@@ -32,7 +32,7 @@
           [cdkContextMenuTriggerData]="{ $implicit: vm.tab.id }"
           [attr.title]="vm.tooltip"
         >
-          <span class="tab-title">{{ vm.tab.title }}</span>
+          <span class="tab-title truncate">{{ vm.tab.title }}</span>
           <button
             class="close-tab"
             [attr.aria-label]="'common.close' | translate"

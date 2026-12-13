@@ -1863,6 +1863,7 @@
       "size": "サイズ",
       "contentStats": "コンテンツ統計",
       "calculating": "フォルダサイズを計算中...",
+      "calculateSize": "サイズを計算",
       "containedFiles": "内包ファイル数",
       "totalSize": "合計サイズ",
       "storage": "ストレージ",
@@ -1973,6 +1974,7 @@
       "edit": "編集",
       "cancel": "キャンセル",
       "saveError": "ファイルの保存に失敗しました",
+      "discardConfirm": "このファイルには未保存の変更があります。破棄しますか？",
       "archiveContents": "圧縮ファイルの内容",
       "shortcutTargets": "ショートカットの参照先",
       "extract": "展開",
@@ -3369,12 +3371,17 @@
       "firstModified": "更新日時 (古い順)",
       "sizeLargest": "サイズ (大きい順)",
       "sizeSmallest": "サイズ (小さい順)",
-      "label": "並べ替え"
+      "label": "並べ替え",
+      "typeAz": "種類 (昇順)",
+      "typeZa": "種類 (降順)"
     },
     "columns": {
       "name": "名前",
       "size": "サイズ",
-      "modified": "更新日時"
+      "modified": "更新日時",
+      "type": "種類",
+      "visibleColumns": "表示する列",
+      "visibleColumnsDescription": "ドラッグして列を並べ替えたり、目のアイコンでリストの列の表示/非表示を切り替えたりできます。"
     },
     "empty": {
       "noStarred": "スター付きファイルはありません",
@@ -3718,6 +3725,19 @@
         "keep": "既にある方を残す",
         "replace": "追加する方で置き換える"
       }
+    },
+    "captions": {
+      "title": "グリッドのキャプション",
+      "description": "グリッドで名前の下に表示する内容を選びます。アイコンが大きいほど、表示される行が増えます。",
+      "first": "1 行目",
+      "second": "2 行目",
+      "third": "3 行目",
+      "none": "なし",
+      "notShown": "このアイコンサイズでは表示されません。"
+    },
+    "slowListing": {
+      "message": "このストレージでは、「更新日時」と「種類」の列やキャプションはファイルごとにリクエストが必要なため、大きなフォルダーは開くのが遅くなります。",
+      "hide": "「更新日時」と「種類」を非表示にする"
     }
   },
   "home": {

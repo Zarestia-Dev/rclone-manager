@@ -113,10 +113,28 @@ impl RemoteCache {
         true
     }
 
+    /// Stores the configs and the sorted remote names taken from them. Returns whether they
+    /// differ from what the cache held, so that a refresh that found nothing new stays silent.
+    async fn replace_remote_configs(&self, configs: Value) -> bool {
+        let mut remote_names: Vec<String> = configs
+            .as_object()
+            .map(|m| m.keys().cloned().collect())
+            .unwrap_or_default();
+        remote_names.sort();
+
+        let mut configs_lock = self.configs.write().await;
+        let mut remotes_lock = self.remotes.write().await;
+        let changed =
+            *configs_lock != configs || remotes_lock.as_deref() != Some(remote_names.as_slice());
+        *configs_lock = configs;
+        *remotes_lock = Some(remote_names);
+        changed
+    }
+
     // FULL REFRESH — called on startup / backend switch / remote changes
 
     /// Atomically refreshes both remote configs and remote names from rclone `config/dump`.
-    /// Emits `REMOTE_CACHE_CHANGED` to notify subscribers.
+    /// Emits `REMOTE_CACHE_CHANGED` to notify subscribers, only when something changed.
     pub async fn refresh_remotes_and_configs(
         &self,
         app: AppHandle,
@@ -124,25 +142,12 @@ impl RemoteCache {
     ) -> Result<(), String> {
         match get_all_remote_configs_for_backend(app, backend).await {
             Ok(configs) => {
-                let mut remote_names: Vec<String> = configs
-                    .as_object()
-                    .map(|m| m.keys().cloned().collect())
-                    .unwrap_or_default();
-                remote_names.sort();
-
-                let mut configs_lock = self.configs.write().await;
-                let mut remotes_lock = self.remotes.write().await;
-
-                *configs_lock = configs;
-                *remotes_lock = Some(remote_names);
-
-                drop(remotes_lock);
-                drop(configs_lock);
-
-                crate::services::bridge::emit(
-                    REMOTE_CACHE_CHANGED,
-                    crate::utils::constants::CACHE_UPDATED,
-                );
+                if self.replace_remote_configs(configs).await {
+                    crate::services::bridge::emit(
+                        REMOTE_CACHE_CHANGED,
+                        crate::utils::constants::CACHE_UPDATED,
+                    );
+                }
                 Ok(())
             }
             Err(e) => {
@@ -668,6 +673,22 @@ mod tests {
                 .unwrap_err()
                 .contains("backendErrors.cache.fetchConfigFailed")
         );
+    }
+
+    #[tokio::test]
+    async fn replacing_remote_configs_reports_only_real_changes() {
+        let cache = RemoteCache::new();
+        let drive = json!({"gdrive": {"type": "drive"}});
+        assert!(cache.replace_remote_configs(drive.clone()).await);
+        assert!(!cache.replace_remote_configs(drive).await);
+        assert!(
+            cache
+                .replace_remote_configs(json!({"gdrive": {"type": "drive", "scope": "drive"}}))
+                .await
+        );
+        assert!(cache.replace_remote_configs(json!({})).await);
+        assert!(!cache.replace_remote_configs(json!({})).await);
+        assert_eq!(*cache.remotes.read().await, Some(Vec::new()));
     }
 
     fn profiled_mount(fs: &str, mount_point: &str, profile: &str) -> MountedRemote {

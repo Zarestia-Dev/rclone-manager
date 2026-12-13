@@ -24,6 +24,8 @@ export interface NautilusNavigation {
 interface NavigationEntry {
   session: string;
   index: number;
+  /** Index of the first entry of the unbroken run of entries in this entry's view. */
+  origin: number;
   main: MainNavigation;
   nautilus: NautilusNavigation | null;
 }
@@ -46,6 +48,11 @@ export class NavigationHistoryService {
   readonly current = this.entry.asReadonly();
   readonly canGoBack = computed(() => (this.entry()?.index ?? 0) > 0);
   readonly canGoForward = computed(() => (this.entry()?.index ?? 0) < this.lastIndex());
+  /** Whether Back stays in the current view, e.g. in the file browser instead of closing it. */
+  readonly canGoBackInView = computed(() => {
+    const entry = this.entry();
+    return !!entry && entry.index > entry.origin;
+  });
   private committed: NavigationEntry | null = null;
   private scheduled = false;
   private restoring = false;
@@ -70,12 +77,14 @@ export class NavigationHistoryService {
       ? {
           session: saved.session,
           index: saved.index,
+          origin: saved.origin,
           main: saved.main,
           nautilus: saved.nautilus,
         }
       : {
           session: this.session,
           index: 0,
+          origin: 0,
           main: initial,
           nautilus: parsed?.nautilus ?? null,
         };
@@ -217,7 +226,9 @@ export class NavigationHistoryService {
       this.write(entry, true);
       return;
     }
-    const next = { ...entry, index: (this.committed?.index ?? 0) + 1 };
+    const index = (this.committed?.index ?? 0) + 1;
+    const origin = entry.main.view === this.committed?.main.view ? entry.origin : index;
+    const next = { ...entry, index, origin };
     this.entry.set(next);
     this.lastIndex.set(next.index);
     this.rememberEnd(next);
@@ -244,10 +255,12 @@ export class NavigationHistoryService {
     this.closingLayerBase = null;
     if (keepPending && pending) {
       this.write(entry, true, this.window.location.href);
+      const main = !deepEqual(pending.main, baseline?.main) ? pending.main : entry.main;
       const next = {
         ...entry,
         index: entry.index + 1,
-        main: !deepEqual(pending.main, baseline?.main) ? pending.main : entry.main,
+        origin: main.view === entry.main.view ? entry.origin : entry.index + 1,
+        main,
         nautilus: !deepEqual(pending.nautilus, baseline?.nautilus)
           ? pending.nautilus
           : entry.nautilus,
@@ -323,6 +336,7 @@ function isNavigationEntry(value: unknown): value is NavigationEntry {
   return (
     typeof entry.session === 'string' &&
     index(entry.index) &&
+    index(entry.origin) &&
     !!main &&
     isMainView(main.view) &&
     APP_TABS.includes(main.tab) &&

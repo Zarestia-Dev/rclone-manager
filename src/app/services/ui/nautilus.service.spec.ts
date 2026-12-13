@@ -81,3 +81,51 @@ describe('Nautilus standalone windows', () => {
     expect(context.closeBrowserOverlay).toHaveBeenCalledTimes(opened ? 1 : 0);
   });
 });
+
+describe('Nautilus remote data', () => {
+  const getAllRemoteConfigs = vi.fn();
+  const getLocalDrives = vi.fn();
+  const context = {
+    vault: { isAccessible: vi.fn(() => true) },
+    remoteManagement: { getAllRemoteConfigs, getLocalDrives },
+    loadRemoteDataInFlight: null as Promise<void> | null,
+    nextLoadRemoteDataPromise: null as Promise<void> | null,
+    nextLoadWithDrives: false,
+    _cloudRemotes: { set: vi.fn() },
+    _localDrives: { set: vi.fn() },
+    loadRemoteData: NautilusService.prototype.loadRemoteData,
+  };
+  const service = context as unknown as NautilusService;
+  const load = (includeDrives?: boolean): Promise<void> => service.loadRemoteData(includeDrives);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    context.loadRemoteDataInFlight = null;
+    context.nextLoadRemoteDataPromise = null;
+    context.nextLoadWithDrives = false;
+    getAllRemoteConfigs.mockResolvedValue({ gdrive: { type: 'drive' } });
+    getLocalDrives.mockResolvedValue([{ name: '/', label: 'Root' }]);
+  });
+
+  it('loads the drives with the remotes by default', async () => {
+    await load();
+    expect(getAllRemoteConfigs).toHaveBeenCalledTimes(1);
+    expect(getLocalDrives).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the drives alone when only the remotes changed', async () => {
+    await load(false);
+    expect(getAllRemoteConfigs).toHaveBeenCalledTimes(1);
+    expect(getLocalDrives).not.toHaveBeenCalled();
+    expect(context._localDrives.set).not.toHaveBeenCalled();
+  });
+
+  it('loads the drives in the queued run when a full load was asked for meanwhile', async () => {
+    const first = load(false);
+    const second = load(false);
+    const third = load(true);
+    await Promise.all([first, second, third]);
+    expect(getAllRemoteConfigs).toHaveBeenCalledTimes(2);
+    expect(getLocalDrives).toHaveBeenCalledTimes(1);
+  });
+});

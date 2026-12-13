@@ -28,6 +28,9 @@ export class NautilusBottomBarComponent {
   public readonly isConfirmDisabled = input(false);
   public readonly isSidebarOpen = input(false);
   public readonly tabCount = input(0);
+  /** The selection's actions take the place of the bar's usual controls. */
+  public readonly isSelecting = input(false);
+  public readonly fileMenu = input<TemplateRef<unknown> | null | undefined>(undefined);
 
   // --- Outputs ---
   public readonly setLayout = output<'grid' | 'list'>();
@@ -35,6 +38,10 @@ export class NautilusBottomBarComponent {
   public readonly toggleSidebar = output<void>();
   public readonly popOutToWindow = output<void>();
   public readonly showTabs = output<void>();
+  public readonly copySelected = output<void>();
+  public readonly cutSelected = output<void>();
+  public readonly deleteSelected = output<void>();
+  public readonly moreOpened = output<void>();
 
   protected readonly isMobileOS = isMobileOS;
 

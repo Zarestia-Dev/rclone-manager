@@ -1899,6 +1899,7 @@
       "size": "Veľkosť",
       "contentStats": "Štatistiky obsahu",
       "calculating": "Počíta sa veľkosť priečinka...",
+      "calculateSize": "Vypočítať veľkosť",
       "containedFiles": "Obsiahnuté súbory",
       "totalSize": "Celková veľkosť",
       "storage": "Úložisko",
@@ -2019,6 +2020,7 @@
       "edit": "Upraviť",
       "cancel": "Zrušiť",
       "saveError": "Uloženie súboru zlyhalo",
+      "discardConfirm": "Tento súbor má neuložené zmeny. Zahodiť ich?",
       "archiveContents": "Obsah archívu",
       "shortcutTargets": "Ciele odkazov",
       "extract": "Rozbaliť",
@@ -3447,12 +3449,17 @@
       "firstModified": "Najskôr upravené",
       "sizeLargest": "Veľkosť (od najväčšieho)",
       "sizeSmallest": "Veľkosť (od najmenšieho)",
-      "label": "Zoradiť"
+      "label": "Zoradiť",
+      "typeAz": "Typ (A – Z)",
+      "typeZa": "Typ (Z – A)"
     },
     "columns": {
       "name": "Názov",
       "size": "Veľkosť",
-      "modified": "Upravené"
+      "modified": "Upravené",
+      "type": "Typ",
+      "visibleColumns": "Viditeľné stĺpce",
+      "visibleColumnsDescription": "Presúvaním stĺpcov zmeníte ich poradie; ikonou oka ich skryjete alebo zobrazíte v zozname."
     },
     "empty": {
       "noStarred": "Žiadne súbory s hviezdičkou",
@@ -3853,6 +3860,19 @@
         "keep": "Ponechať ten, ktorý tam je",
         "replace": "Nahradiť prichádzajúcim"
       }
+    },
+    "captions": {
+      "title": "Popisky v mriežke",
+      "description": "Vyberte, čo sa zobrazí pod názvami v mriežke. Pri väčších ikonách sa zobrazí viac riadkov.",
+      "first": "Prvý riadok",
+      "second": "Druhý riadok",
+      "third": "Tretí riadok",
+      "none": "Žiadny",
+      "notShown": "Pri tejto veľkosti ikon sa nezobrazuje."
+    },
+    "slowListing": {
+      "message": "V tomto úložisku si stĺpce a popisky „Upravené“ a „Typ“ vyžadujú samostatnú požiadavku pre každý súbor, preto sa veľké priečinky otvárajú pomaly.",
+      "hide": "Skryť „Upravené“ a „Typ“"
     }
   },
   "home": {

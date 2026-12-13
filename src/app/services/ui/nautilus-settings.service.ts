@@ -1,6 +1,20 @@
 import { inject, Injectable, signal, computed, effect, untracked } from '@angular/core';
 import { LocalStorageService } from './state/local-storage.service';
 import { AppSettingsService } from '../settings/app-settings.service';
+import {
+  captionLineCount,
+  DEFAULT_LIST_COLUMNS,
+  FILE_COLUMNS,
+  FileColumn,
+} from 'src/app/shared/types/ui';
+
+export type SortColumn = 'name' | 'size' | 'type' | 'modified';
+
+/** What rclone has to read of every entry of a listing. */
+export interface ListedFields {
+  modTime: boolean;
+  mimeType: boolean;
+}
 
 /** Where each managed setting of the view was kept in this browser before it was managed. */
 const LEGACY_KEYS: readonly (readonly [string, string])[] = [
@@ -12,6 +26,13 @@ const LEGACY_KEYS: readonly (readonly [string, string])[] = [
   ['nautilus.sidebar_drive_order', 'sidebar_drive_order'],
   ['nautilus.sidebar_hidden_drives', 'sidebar_hidden_drives'],
 ];
+
+/** The ids of a stored list that name a column, each once, in the stored order. */
+function knownColumns(stored: readonly string[]): FileColumn[] {
+  return [...new Set(stored)].filter((id): id is FileColumn =>
+    FILE_COLUMNS.includes(id as FileColumn)
+  );
+}
 
 /**
  * Owns all Nautilus view-state (layout, sort, icon size, show-hidden, sidebar) and keeps it in
@@ -35,10 +56,15 @@ export class NautilusSettingsService {
   readonly savedGridIconSize = signal(96);
   readonly savedListIconSize = signal(24);
 
+  /** The optional columns of the list layout, left to right. */
+  readonly listColumns = signal<readonly FileColumn[]>(DEFAULT_LIST_COLUMNS);
+  /** The lines under a name in the grid layout, top to bottom. */
+  readonly gridCaptions = signal<readonly FileColumn[]>([]);
+
   readonly sidebarDriveOrder = signal<string[]>([]);
   readonly sidebarHiddenDrives = signal<Set<string>>(new Set());
 
-  private readonly _sortColumn = signal<'name' | 'size' | 'modified'>('name');
+  private readonly _sortColumn = signal<SortColumn>('name');
   private readonly _sortAscending = signal(true);
 
   readonly sortColumn = this._sortColumn.asReadonly();
@@ -53,6 +79,30 @@ export class NautilusSettingsService {
   );
   readonly sortDirection = computed((): 'asc' | 'desc' => (this._sortAscending() ? 'asc' : 'desc'));
   readonly listRowHeight = computed(() => this.iconSize() + 16);
+
+  /** The columns of the list, or the captions the grid has room for at this icon size. */
+  readonly shownColumns = computed(() =>
+    this.layout() === 'list'
+      ? this.listColumns()
+      : this.gridCaptions().slice(0, captionLineCount(this.iconSize()))
+  );
+
+  /**
+   * A modification time or a MIME type costs a request of its own on some backends (S3 reads
+   * both with one HEAD request per file), so a listing asks only for what is shown or sorted by.
+   */
+  readonly listedFields = computed<ListedFields>(
+    () => {
+      const shown = this.shownColumns();
+      const sort = this._sortColumn();
+      return {
+        modTime: sort === 'modified' || shown.includes('modified'),
+        mimeType: sort === 'type' || shown.includes('type'),
+      };
+    },
+    // A list that is the same again must not list the folder again.
+    { equal: (a, b) => a.modTime === b.modTime && a.mimeType === b.mimeType }
+  );
 
   private readonly _currentIconSizes = computed(() =>
     this.layout() === 'list'
@@ -79,6 +129,8 @@ export class NautilusSettingsService {
     follow<boolean>('show_hidden', value => this.showHidden.set(value));
     follow<number>('grid_icon_size', value => this.savedGridIconSize.set(value));
     follow<number>('list_icon_size', value => this.savedListIconSize.set(value));
+    follow<string[]>('list_columns', value => this.listColumns.set(knownColumns(value)));
+    follow<string[]>('grid_captions', value => this.gridCaptions.set(knownColumns(value)));
     follow<string[]>('sidebar_drive_order', value => this.sidebarDriveOrder.set(value));
     follow<string[]>('sidebar_hidden_drives', value =>
       this.sidebarHiddenDrives.set(new Set(value))
@@ -96,7 +148,7 @@ export class NautilusSettingsService {
   /** Applies a sort from an encoded key (e.g. 'name-asc') without persisting. */
   applySort(key: string): void {
     const [col, dir] = key.split('-');
-    this._sortColumn.set(col as 'name' | 'size' | 'modified');
+    this._sortColumn.set(col as SortColumn);
     this._sortAscending.set(dir !== 'desc');
   }
 
@@ -106,15 +158,27 @@ export class NautilusSettingsService {
   }
 
   toggleSort(column: string): void {
-    const col = column as 'name' | 'size' | 'modified';
+    const col = column as SortColumn;
     if (this._sortColumn() === col) {
       this._sortAscending.update(v => !v);
     } else {
       this._sortColumn.set(col);
-      // Numeric columns default to descending (largest/most-recent first).
-      this._sortAscending.set(col === 'name');
+      // Size and date default to descending (largest/most-recent first).
+      this._sortAscending.set(col === 'name' || col === 'type');
     }
     this._save('sort', this.sortKey());
+  }
+
+  // ── Columns and captions ────────────────────────────────────────────────────
+
+  setListColumns(columns: readonly FileColumn[]): void {
+    this.listColumns.set(columns);
+    this._save('list_columns', columns);
+  }
+
+  setGridCaptions(captions: readonly FileColumn[]): void {
+    this.gridCaptions.set(captions);
+    this._save('grid_captions', captions);
   }
 
   // ── Layout ──────────────────────────────────────────────────────────────────

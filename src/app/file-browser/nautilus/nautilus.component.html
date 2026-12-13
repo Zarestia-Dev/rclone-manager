@@ -7,10 +7,10 @@
   class="nautilus-overlay-pane"
   autosize
   [style.--bottom-bar-offset]="bottomBarOffset()"
-  (dragover)="onDragOver($event)"
-  (dragenter)="onContainerDragEnter($event)"
-  (dragleave)="onContainerDragLeave($event)"
-  (drop)="onContainerDrop($event)"
+  (dragover)="dragDrop.onDragOver($event)"
+  (dragenter)="dragDrop.onContainerDragEnter($event)"
+  (dragleave)="dragDrop.onContainerDragLeave($event)"
+  (drop)="dragDrop.onContainerDrop($event)"
 >
   <mat-sidenav
     #sidenav
@@ -42,7 +42,7 @@
       (requestPreferences)="actions.openPreferencesModal()"
       (sidenavAction)="onSidebarSidenavAction($event)"
       (requestAbout)="actions.openAboutModal($event)"
-      (requestCleanup)="actions.confirmAndCleanup($event)"
+      (requestCleanup)="actions.emptyTrash($event)"
       (requestIndex)="actions.openIndex($event, '')"
       (remoteOpenedInNewTab)="tabSvc.createTab($event, '')"
       (remoteOpenedInNewWindow)="nautilusService.openStandaloneWindow($event.name, '')"
@@ -50,9 +50,8 @@
       (bookmarkOpenedInNewWindow)="actions.openBookmarkInNewWindow($event)"
       (requestBookmarkRemoval)="nautilusService.toggleItem('bookmarks', $event)"
       (requestProperties)="actions.openPropertiesDialog('bookmark', $event)"
-      (droppedToBookmark)="onDropToBookmark($event.event, $event.target)"
-      (droppedToStarred)="onDropToStarred($event)"
-      (droppedToRemote)="onDropToRemote($event.event, $event.target)"
+      (droppedToBookmark)="dragDrop.dropToBookmark($event.event, $event.target)"
+      (droppedToRemote)="dragDrop.dropToRemote($event.event, $event.target)"
     ></app-nautilus-sidebar>
   </mat-sidenav>
 
@@ -60,43 +59,74 @@
        covers the window, and CoveringOverlayService makes everything behind it inert. -->
   <mat-sidenav-content class="nautilus-main-content" role="main">
     <h1 class="cdk-visually-hidden">{{ 'titlebar.menu.fileBrowser' | translate }}</h1>
-    <app-nautilus-toolbar
-      data-tauri-drag-region
-      [isMobile]="isMobile()"
-      [canGoBack]="isPrimaryRoutedView() ? navigationHistory.canGoBack() : tabSvc.canGoBack()"
-      [canGoForward]="
-        isPrimaryRoutedView() ? navigationHistory.canGoForward() : tabSvc.canGoForward()
-      "
-      [isSearchMode]="isSearchMode()"
-      [searchFilter]="searchFilter()"
-      [isEditingPath]="isEditingPath()"
-      [starredMode]="tabSvc.activeStarredMode()"
-      [activeRemote]="tabSvc.activeRemote()"
-      [pathSegments]="pathSegments()"
-      [isDragging]="dragDrop.isDragging()"
-      [hoveredSegmentIndex]="dragDrop.hoveredSegmentIndex()"
-      [fullPathInput]="fullPathInput()"
-      [layout]="settings.layout()"
-      [pathOptionsMenu]="contextMenu()?.pathOptionsMenuTemplate()"
-      [viewMenu]="viewMenu"
-      (goBack)="handleGoBack()"
-      (goForward)="handleGoForward()"
-      (navigateToSegment)="navigateToSegment($event)"
-      (updatePath)="updatePath($event)"
-      (navigateToPath)="navigateToPath($event)"
-      (layoutChange)="settings.setLayout($event)"
-      (closeOverlay)="closeOverlay.emit(null)"
-      (popOutToWindow)="onPopOutToWindow()"
-      (searchFilterChange)="searchFilter.set($event)"
-      (isSearchModeChange)="isSearchMode.set($event)"
-      (isEditingPathChange)="isEditingPath.set($event)"
-      (droppedOnSegment)="onDropToSegment($event.event, $event.segmentIndex)"
-    >
-      <!-- A narrow screen keeps the operations in the bottom bar, where the toolbar has no room. -->
-      @if (!isMobile()) {
-        <app-operations-panel (openLocation)="navigateToPath($event)"></app-operations-panel>
-      }
-    </app-nautilus-toolbar>
+    @if (isSelecting()) {
+      <div class="selection-toolbar">
+        <button
+          class="action-button"
+          (click)="selectionSvc.clearSelection()"
+          [attr.title]="'common.deselectAll' | translate"
+          [attr.aria-label]="'common.deselectAll' | translate"
+        >
+          <mat-icon svgIcon="close"></mat-icon>
+        </button>
+        @if (selectionSummary(); as summary) {
+          <div class="selection-title">
+            @if (summary.name) {
+              <span class="truncate">{{ summary.name }}</span>
+            }
+            <span class="selection-detail">{{ summary.detail }}</span>
+          </div>
+        }
+        <button
+          class="action-button"
+          (click)="selectAll()"
+          [attr.title]="'nautilus.contextMenu.selectAll' | translate"
+          [attr.aria-label]="'nautilus.contextMenu.selectAll' | translate"
+        >
+          <mat-icon svgIcon="done-all"></mat-icon>
+        </button>
+      </div>
+    } @else {
+      <app-nautilus-toolbar
+        data-tauri-drag-region
+        [isMobile]="isMobile()"
+        [canGoBack]="
+          isPrimaryRoutedView() ? navigationHistory.canGoBackInView() : tabSvc.canGoBack()
+        "
+        [canGoForward]="
+          isPrimaryRoutedView() ? navigationHistory.canGoForward() : tabSvc.canGoForward()
+        "
+        [isSearchMode]="isSearchMode()"
+        [searchFilter]="searchFilter()"
+        [isEditingPath]="isEditingPath()"
+        [starredMode]="tabSvc.activeStarredMode()"
+        [activeRemote]="tabSvc.activeRemote()"
+        [pathSegments]="pathSegments()"
+        [isDragging]="dragDrop.isDragging()"
+        [hoveredSegmentIndex]="dragDrop.hoveredSegmentIndex()"
+        [fullPathInput]="fullPathInput()"
+        [layout]="settings.layout()"
+        [pathOptionsMenu]="contextMenu()?.pathOptionsMenuTemplate()"
+        [viewMenu]="viewMenu"
+        (goBack)="handleGoBack()"
+        (goForward)="handleGoForward()"
+        (navigateToSegment)="navigateToSegment($event)"
+        (updatePath)="updatePath($event)"
+        (navigateToPath)="navigateToPath($event)"
+        (layoutChange)="settings.setLayout($event)"
+        (closeOverlay)="closeOverlay.emit(null)"
+        (popOutToWindow)="onPopOutToWindow()"
+        (searchFilterChange)="searchFilter.set($event)"
+        (searchClosed)="closeSearchMode()"
+        (isEditingPathChange)="isEditingPath.set($event)"
+        (droppedOnSegment)="dragDrop.dropToSegment($event.event, $event.segmentIndex)"
+      >
+        <!-- A narrow screen keeps the operations in the bottom bar, where the toolbar has no room. -->
+        @if (!isMobile()) {
+          <app-operations-panel (openLocation)="navigateToPath($event)"></app-operations-panel>
+        }
+      </app-nautilus-toolbar>
+    }
 
     <!-- A narrow screen lists the tabs in the overview the bottom bar opens. -->
     @if (tabSvc.tabs().length > 1 && !isPickerMode() && !isMobile()) {
@@ -112,6 +142,20 @@
         (closeOtherTabs)="tabSvc.closeOtherTabs($event)"
         (closeTabsToRight)="tabSvc.closeTabsToRight($event)"
       ></app-nautilus-tabs>
+    }
+
+    @if (slowListingColumns().length > 0) {
+      <app-alert-banner
+        class="slow-listing-banner"
+        severity="warning"
+        [description]="'nautilus.slowListing.message' | translate"
+        [dismissable]="true"
+        (dismiss)="dismissSlowListing()"
+      >
+        <button bannerAction type="button" matButton="text" (click)="hideSlowColumns()">
+          {{ 'nautilus.slowListing.hide' | translate }}
+        </button>
+      </app-alert-banner>
     }
 
     <div class="nautilus-content" [style.gridTemplateColumns]="tabSvc.splitGridColumns()">
@@ -150,6 +194,8 @@
           [layout]="settings.layout()"
           [iconSize]="settings.iconSize()"
           [listRowHeight]="settings.listRowHeight()"
+          [columns]="settings.listColumns()"
+          [captions]="settings.gridCaptions()"
           [isDragging]="dragDrop.isDragging()"
           [hoveredFolder]="dragDrop.hoveredFolder()"
           [hoveredFolderPaneIndex]="dragDrop.hoveredFolderPaneIndex()"
@@ -159,23 +205,22 @@
           [sortDirection]="settings.sortDirection()"
           [activePaneIndex]="tabSvc.activePaneIndex()"
           [isItemSelectable]="isItemSelectable"
-          [isMultiSelectEnabled]="!isPickerMode() || !!pickerOptions().multi"
+          [isMultiSelectEnabled]="isMultiSelect()"
           [isMobile]="isMobile()"
+          [selectionMode]="isSelecting()"
           [fileMenu]="contextMenu()?.fileMenuTemplate()"
           (switchPane)="tabSvc.switchPane($event)"
-          (clearSelection)="selectionSvc.clearSelection(pane.index)"
+          (clearSelection)="onBackgroundTap(pane.index)"
           (setContextItem)="setContextItem($event, pane.index)"
-          (dropToCurrentDirectory)="onDropToCurrentDirectory($event.event, $event.paneIndex)"
-          (dragStarted)="onDragStarted($event.event, $event.item)"
-          (dragEnded)="onDragEnded()"
+          (dropToCurrentDirectory)="dragDrop.dropToCurrentDirectory($event.event, $event.paneIndex)"
           (itemClick)="onItemClick($event.item, $event.event, $event.index, pane.index)"
           (itemKeydown)="onItemKeydown($event.item, $event.event, pane.index)"
           (itemSelect)="onItemSelect($event.item, $event.modifiers, $event.index, pane.index)"
           (navigateTo)="navigateTo($event)"
           (toggleStar)="nautilusService.toggleItem('starred', $event)"
           (toggleSort)="settings.toggleSort($event)"
-          (refresh)="tabSvc.refresh(tabSvc.activePaneIndex())"
-          (cancelLoad)="cancelLoad($event)"
+          (refresh)="tabSvc.refresh(pane.index)"
+          (cancelLoad)="tabSvc.cancelLoad($event)"
           (updateSelection)="onUpdateSelection($event, pane.index)"
         ></app-nautilus-view-pane>
       }
@@ -189,8 +234,14 @@
         [isConfirmDisabled]="isConfirmDisabled()"
         [isSidebarOpen]="isSidenavOpen()"
         [tabCount]="tabSvc.tabs().length"
+        [isSelecting]="isSelecting() && !isPickerMode()"
+        [fileMenu]="contextMenu()?.fileMenuTemplate()"
         (setLayout)="settings.setLayout($event)"
         (showTabs)="isTabOverviewOpen.set(true)"
+        (copySelected)="copyOrCutSelected('copy')"
+        (cutSelected)="copyOrCutSelected('cut')"
+        (deleteSelected)="actions.deleteSelectedItems()"
+        (moreOpened)="openSelectionMenu()"
         (confirmSelection)="confirmSelection()"
         (toggleSidebar)="sidenav.toggle()"
         (popOutToWindow)="onPopOutToWindow()"
@@ -224,6 +275,7 @@
       [isPickerMode]="isPickerMode()"
       [pickerOptions]="pickerOptions()"
       [isCurrentPathRegistered]="isCurrentPathRegistered()"
+      [fullPathInput]="fullPathInput()"
       (navigateTo)="navigateTo($event)"
       (uploadFiles)="uploadFiles()"
       (uploadFolder)="uploadFolder()"
@@ -245,7 +297,7 @@
       </div>
     }
 
-    @if (selectionSummary(); as summary) {
+    @if (!isSelecting() && selectionSummary(); as summary) {
       <div class="selection-info-container">
         @if (summary.name) {
           <span class="truncate">{{ summary.name }}</span>
@@ -255,14 +307,14 @@
     }
 
     @if (pendingSharedPaths().length > 0) {
-      <div class="android-share-banner">
+      <div class="notice-banner">
         <mat-icon svgIcon="file-arrow-up" data-tone="accent"></mat-icon>
-        <span class="share-label">
+        <span class="notice-label">
           {{
             'nautilus.androidShare.uploadHere' | translate: { count: pendingSharedPaths().length }
           }}
         </span>
-        <div class="share-actions">
+        <div class="notice-actions">
           <button
             matIconButton
             (click)="cancelSharedFiles()"
@@ -332,6 +384,16 @@
 
     <mat-divider></mat-divider>
 
+    @if (settings.layout() === 'list') {
+      <button class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="openColumnsDialog()">
+        <span class="item-label">{{ 'nautilus.columns.visibleColumns' | translate }}...</span>
+      </button>
+    } @else {
+      <button class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="openCaptionsDialog()">
+        <span class="item-label">{{ 'nautilus.captions.title' | translate }}...</span>
+      </button>
+    }
+
     <button
       class="menu-item"
       cdkMenuItemCheckbox
@@ -378,18 +440,12 @@
 </ng-template>
 
 <!-- Hidden inputs for server uploads -->
-<input
-  #fileUploadInput
-  type="file"
-  multiple
-  style="display: none"
-  (change)="onWebUploadFiles($event)"
-/>
+<input #fileUploadInput type="file" multiple style="display: none" (change)="onWebUpload($event)" />
 <input
   #folderUploadInput
   type="file"
   webkitdirectory
   directory
   style="display: none"
-  (change)="onWebUploadFolder($event)"
+  (change)="onWebUpload($event)"
 />

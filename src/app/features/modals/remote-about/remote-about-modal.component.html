@@ -154,8 +154,12 @@
                 <span class="stat-value">
                   @if (loadingSize()) {
                     <mat-icon svgIcon="spinner" class="colorful-spinner"></mat-icon>
+                  } @else if (sizeInfo(); as size) {
+                    {{ size.count | formatNumber }}
                   } @else {
-                    {{ sizeInfo()?.count || 0 | formatNumber }}
+                    <button type="button" matButton="text" (click)="calculateSize()">
+                      {{ 'fileBrowser.properties.calculateSize' | translate }}
+                    </button>
                   }
                 </span>
               </div>

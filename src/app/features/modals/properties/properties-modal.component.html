@@ -137,6 +137,10 @@
             <span class="label">{{ 'fileBrowser.properties.totalSize' | translate }}</span>
             <span class="value">{{ size()!.bytes | formatFileSize }}</span>
           </div>
+        } @else if (currentItem?.IsDir) {
+          <button matButton="outlined" (click)="calculateSize()">
+            {{ 'fileBrowser.properties.calculateSize' | translate }}
+          </button>
         }
       </div>
     }

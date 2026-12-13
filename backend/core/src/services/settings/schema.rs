@@ -532,7 +532,9 @@ pub struct NautilusSettings {
             ("modified-desc", "nautilus.sort.lastModified"),
             ("modified-asc", "nautilus.sort.firstModified"),
             ("size-desc", "nautilus.sort.sizeLargest"),
-            ("size-asc", "nautilus.sort.sizeSmallest")
+            ("size-asc", "nautilus.sort.sizeSmallest"),
+            ("type-asc", "nautilus.sort.typeAz"),
+            ("type-desc", "nautilus.sort.typeZa")
         )
     )]
     pub sort: String,
@@ -589,6 +591,15 @@ pub struct NautilusSettings {
     #[setting(hidden = true)]
     pub list_icon_size: u32,
 
+    /// The columns of the list layout after the name, left to right: `size`, `type`, `modified`
+    /// and `location`, each at most once.
+    #[setting(hidden = true)]
+    pub list_columns: Vec<String>,
+
+    /// The lines under a name in the grid layout, top to bottom: up to three of the same ids.
+    #[setting(hidden = true)]
+    pub grid_captions: Vec<String>,
+
     #[setting(hidden = true)]
     pub sidebar_drive_order: Vec<String>,
 
@@ -612,6 +623,8 @@ impl Default for NautilusSettings {
             bookmarks: Vec::new(),
             grid_icon_size: 96,
             list_icon_size: 24,
+            list_columns: vec!["size".to_string(), "modified".to_string()],
+            grid_captions: Vec::new(),
             sidebar_drive_order: Vec::new(),
             sidebar_hidden_drives: Vec::new(),
         }
@@ -792,6 +805,16 @@ mod feature_tests {
         assert!(!manager.get::<bool>("nautilus.show_hidden").unwrap());
         assert_eq!(manager.get::<u32>("nautilus.grid_icon_size").unwrap(), 96);
         assert_eq!(manager.get::<u32>("nautilus.list_icon_size").unwrap(), 24);
+        assert_eq!(
+            manager.get::<Vec<String>>("nautilus.list_columns").unwrap(),
+            ["size", "modified"]
+        );
+        assert!(
+            manager
+                .get::<Vec<String>>("nautilus.grid_captions")
+                .unwrap()
+                .is_empty()
+        );
         assert!(
             manager
                 .get::<Vec<String>>("nautilus.sidebar_hidden_drives")
@@ -800,7 +823,7 @@ mod feature_tests {
         );
         let metadata = super::NautilusSettings::get_metadata();
         let options = metadata["nautilus.sort"].constraints.options.as_ref();
-        assert_eq!(options.map(Vec::len), Some(6));
+        assert_eq!(options.map(Vec::len), Some(8));
         // The preferences window shows every setting of the category that is not hidden,
         // so each of those needs a label, and the data the file browser keeps stays off it.
         for (key, setting) in &metadata {
@@ -811,6 +834,8 @@ mod feature_tests {
             "starred",
             "bookmarks",
             "grid_icon_size",
+            "list_columns",
+            "grid_captions",
             "sidebar_drive_order",
         ] {
             assert!(

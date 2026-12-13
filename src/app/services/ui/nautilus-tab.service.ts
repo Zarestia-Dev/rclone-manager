@@ -4,13 +4,13 @@ import { inject, Injectable, signal, computed, DestroyRef, WritableSignal } from
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { TranslateService } from '@ngx-translate/core';
 import { EMPTY, from, of } from 'rxjs';
-import { catchError, distinctUntilChanged, map, switchMap } from 'rxjs/operators';
+import { catchError, distinctUntilChanged, finalize, map, switchMap, tap } from 'rxjs/operators';
 import { LocalStorageService } from './state/local-storage.service';
-import { NotificationService } from 'src/app/services/ui/notification.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
 import { RemoteFileOperationsService } from 'src/app/services/remote/remote-file-operations.service';
 import { JobManagementService } from 'src/app/services/operations/job-management.service';
 import { NautilusService } from 'src/app/services/ui/nautilus.service';
+import { ListedFields, NautilusSettingsService } from './nautilus-settings.service';
 import { EventListenersService } from 'src/app/services/infrastructure/system/event-listeners.service';
 import {
   CHECK_OPERATIONS,
@@ -35,24 +35,18 @@ export interface PaneState {
   loadedRemote?: ExplorerRoot | null;
   loadedPath?: string;
   loadedTrigger?: number;
+  /** What the listing on screen was asked for; a view that shows more lists again. */
+  loadedFields?: ListedFields;
 }
+
+const NO_FILES: FileBrowserItem[] = [];
+const NO_SELECTION = new Set<string>();
 
 export interface Tab {
   id: number;
   title: string;
   left: PaneState;
   right?: PaneState;
-}
-
-/** Signals for a specific pane, resolved by index. */
-export interface PaneRef {
-  remote: WritableSignal<ExplorerRoot | null>;
-  path: WritableSignal<string>;
-  selection: WritableSignal<Set<string>>;
-  rawFiles: WritableSignal<FileBrowserItem[]>;
-  loading: WritableSignal<boolean>;
-  error: WritableSignal<string | null>;
-  refreshTrigger: WritableSignal<number>;
 }
 
 /** View-model snapshot passed to each <app-nautilus-view-pane>. */
@@ -70,12 +64,12 @@ export interface PaneViewModel {
 export class NautilusTabService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly translate = inject(TranslateService);
-  private readonly notificationService = inject(NotificationService);
   private readonly remoteOps = inject(RemoteFileOperationsService);
   private readonly jobManagementService = inject(JobManagementService);
   private readonly pathService = inject(PathService);
   private readonly localStorage = inject(LocalStorageService);
   private readonly nautilusService = inject(NautilusService);
+  private readonly settings = inject(NautilusSettingsService);
   private readonly eventListenersService = inject(EventListenersService);
   private readonly fileViewerSvc = inject(FileViewerService);
 
@@ -83,6 +77,8 @@ export class NautilusTabService {
     0: generatePrefixedId('ui/nautilus/list-left'),
     1: generatePrefixedId('ui/nautilus/list-right'),
   };
+  /** Set while rclone drops the listing a pane left unfinished; the next listing waits for it. */
+  private readonly listStops: Record<0 | 1, Promise<void> | null> = { 0: null, 1: null };
 
   /** Callback when the last tab is closed. */
   onCloseOverlay: () => void = () => {
@@ -91,22 +87,6 @@ export class NautilusTabService {
 
   // -- Signals --
   readonly pendingPreviewFilePath = signal<string | null>(null);
-  readonly nautilusRemote = signal<ExplorerRoot | null>(null);
-  readonly currentPath = signal<string>('');
-  readonly refreshTrigger = signal(0);
-  readonly rawFiles = signal<FileBrowserItem[]>([]);
-  readonly errorState = signal<string | null>(null);
-  readonly isLoading = signal(false);
-
-  readonly nautilusRemoteRight = signal<ExplorerRoot | null>(null);
-  readonly currentPathRight = signal<string>('');
-  readonly refreshTriggerRight = signal(0);
-  readonly isLoadingRight = signal(false);
-  readonly errorStateRight = signal<string | null>(null);
-  readonly rawFilesRight = signal<FileBrowserItem[]>([]);
-
-  readonly selectedItems = signal<Set<string>>(new Set());
-  readonly selectedItemsRight = signal<Set<string>>(new Set());
 
   private interfaceTabCounter = 0;
   private navigationGeneration = 0;
@@ -118,6 +98,29 @@ export class NautilusTabService {
   );
 
   // -- Computeds --
+  // The panes of the active tab hold all the state; what follows only reads them.
+  private readonly leftPane = computed(() => this.tabs()[this.activeTabIndex()]?.left);
+  private readonly rightPane = computed(() => this.tabs()[this.activeTabIndex()]?.right);
+  private readonly activePane = computed(() =>
+    this.activePaneIndex() === 0 ? this.leftPane() : this.rightPane()
+  );
+
+  readonly nautilusRemote = computed(() => this.leftPane()?.remote ?? null);
+  readonly currentPath = computed(() => this.leftPane()?.path ?? '');
+  readonly refreshTrigger = computed(() => this.leftPane()?.refreshTrigger() ?? 0);
+  readonly rawFiles = computed(() => this.leftPane()?.rawFiles() ?? NO_FILES);
+  readonly errorState = computed(() => this.leftPane()?.error() ?? null);
+  readonly isLoading = computed(() => this.leftPane()?.isLoading() ?? false);
+  readonly selectedItems = computed(() => this.leftPane()?.selection ?? NO_SELECTION);
+
+  readonly nautilusRemoteRight = computed(() => this.rightPane()?.remote ?? null);
+  readonly currentPathRight = computed(() => this.rightPane()?.path ?? '');
+  readonly refreshTriggerRight = computed(() => this.rightPane()?.refreshTrigger() ?? 0);
+  readonly rawFilesRight = computed(() => this.rightPane()?.rawFiles() ?? NO_FILES);
+  readonly errorStateRight = computed(() => this.rightPane()?.error() ?? null);
+  readonly isLoadingRight = computed(() => this.rightPane()?.isLoading() ?? false);
+  readonly selectedItemsRight = computed(() => this.rightPane()?.selection ?? NO_SELECTION);
+
   readonly mappedTabs = computed((): NautilusTabItem[] =>
     this.tabs().map(tab => ({
       id: tab.id,
@@ -127,19 +130,10 @@ export class NautilusTabService {
     }))
   );
 
-  readonly activeSelection = computed(() =>
-    this.activePaneIndex() === 0 ? this.selectedItems() : this.selectedItemsRight()
-  );
-
-  readonly activeRemote = computed(() =>
-    this.activePaneIndex() === 0 ? this.nautilusRemote() : this.nautilusRemoteRight()
-  );
-  readonly activePath = computed(() =>
-    this.activePaneIndex() === 0 ? this.currentPath() : this.currentPathRight()
-  );
-  readonly activeFiles = computed(() =>
-    this.activePaneIndex() === 0 ? this.rawFiles() : this.rawFilesRight()
-  );
+  readonly activeSelection = computed(() => this.activePane()?.selection ?? NO_SELECTION);
+  readonly activeRemote = computed(() => this.activePane()?.remote ?? null);
+  readonly activePath = computed(() => this.activePane()?.path ?? '');
+  readonly activeFiles = computed(() => this.activePane()?.rawFiles() ?? NO_FILES);
 
   readonly starredMode = computed(
     () => this.nautilusRemote() === null && this.currentPath() === ''
@@ -151,16 +145,9 @@ export class NautilusTabService {
     this.activePaneIndex() === 0 ? this.starredMode() : this.starredModeRight()
   );
 
-  readonly canGoBack = computed(() => {
-    const tab = this.tabs()[this.activeTabIndex()];
-    if (!tab) return false;
-    const pane = this.activePaneIndex() === 0 ? tab.left : tab.right;
-    return pane ? pane.historyIndex > 0 : false;
-  });
+  readonly canGoBack = computed(() => (this.activePane()?.historyIndex ?? 0) > 0);
   readonly canGoForward = computed(() => {
-    const tab = this.tabs()[this.activeTabIndex()];
-    if (!tab) return false;
-    const pane = this.activePaneIndex() === 0 ? tab.left : tab.right;
+    const pane = this.activePane();
     return pane ? pane.historyIndex < pane.history.length - 1 : false;
   });
 
@@ -182,13 +169,9 @@ export class NautilusTabService {
 
   // ── Selection ────────────────────────────────────────────────────────────────
 
-  /**
-   * Updates both the live pane signal and the serialised tab state so the
-   * selection is preserved when switching tabs.
-   */
+  /** Sets what a pane of the active tab has selected; the tab keeps it when it is switched away. */
   syncSelection(newSelection: Set<string>, paneIndex?: 0 | 1): void {
     const pIdx = paneIndex ?? this.activePaneIndex();
-    this.getPaneRef(pIdx).selection.set(newSelection);
 
     this.tabs.update(tabs =>
       tabs.map((tab, i) => {
@@ -200,21 +183,6 @@ export class NautilusTabService {
         };
       })
     );
-  }
-
-  // -- Pane accessors --
-
-  getPaneRef(paneIndex: 0 | 1): PaneRef {
-    const isLeft = paneIndex === 0;
-    return {
-      remote: isLeft ? this.nautilusRemote : this.nautilusRemoteRight,
-      path: isLeft ? this.currentPath : this.currentPathRight,
-      selection: isLeft ? this.selectedItems : this.selectedItemsRight,
-      rawFiles: isLeft ? this.rawFiles : this.rawFilesRight,
-      loading: isLeft ? this.isLoading : this.isLoadingRight,
-      error: isLeft ? this.errorState : this.errorStateRight,
-      refreshTrigger: isLeft ? this.refreshTrigger : this.refreshTriggerRight,
-    };
   }
 
   // ── Initial tab setup ────────────────────────────────────────────────────────
@@ -304,7 +272,8 @@ export class NautilusTabService {
         const fsName = initialRemote.isLocal
           ? initialRemote.name
           : this.pathService.normalizeRemoteForRclone(initialRemote.name);
-        const stat = await this.remoteOps.getStat(fsName, initialPath);
+        // Only a file answers: rclone then skips listing the parent to look for a directory.
+        const stat = await this.remoteOps.getStat(fsName, initialPath, { filesOnly: true });
         if (stat && stat.item && !stat.item.IsDir) {
           this.pendingPreviewFilePath.set(initialPath);
           initialPath = this.pathService.getParentPath(
@@ -366,20 +335,17 @@ export class NautilusTabService {
   // -- Tab management --
 
   refresh(paneIndex: 0 | 1): void {
-    const ref = this.getPaneRef(paneIndex);
-    ref.loading.set(true);
-    ref.error.set(null);
-    ref.refreshTrigger.update(v => v + 1);
+    const pane = paneIndex === 0 ? this.leftPane() : this.rightPane();
+    if (!pane) return;
+    pane.isLoading.set(true);
+    pane.error.set(null);
+    pane.refreshTrigger.update(v => v + 1);
+  }
 
-    const activeTab = this.tabs()[this.activeTabIndex()];
-    if (activeTab) {
-      const pane = paneIndex === 0 ? activeTab.left : activeTab.right;
-      if (pane) {
-        pane.isLoading.set(true);
-        pane.error.set(null);
-        pane.refreshTrigger.set(ref.refreshTrigger());
-      }
-    }
+  /** Stops the listing a pane of the active tab is waiting for. */
+  cancelLoad(paneIndex: 0 | 1): void {
+    (paneIndex === 0 ? this.leftPane() : this.rightPane())?.isLoading.set(false);
+    void this.stopListReadGroup(this.listReadGroups[paneIndex]);
   }
 
   /** Refresh matching panes now; invalidate inactive tabs for their next activation. */
@@ -404,17 +370,12 @@ export class NautilusTabService {
     };
 
     const activeIndex = this.activeTabIndex();
-    for (const paneIndex of [0, 1] as const) {
-      if (paneIndex === 1 && !this.tabs()[activeIndex]?.right) continue;
-      const ref = this.getPaneRef(paneIndex);
-      if (matches(ref.remote(), ref.path())) this.refresh(paneIndex);
-    }
     for (const [index, tab] of this.tabs().entries()) {
-      if (index === activeIndex) continue;
-      for (const pane of [tab.left, tab.right]) {
-        if (pane && matches(pane.remote, pane.path)) {
-          pane.refreshTrigger.update(value => value + 1);
-        }
+      for (const paneIndex of [0, 1] as const) {
+        const pane = paneIndex === 0 ? tab.left : tab.right;
+        if (!pane || !matches(pane.remote, pane.path)) continue;
+        if (index === activeIndex) this.refresh(paneIndex);
+        else pane.refreshTrigger.update(value => value + 1);
       }
     }
   }
@@ -459,13 +420,11 @@ export class NautilusTabService {
     const paneState = this.createPaneState(remote, path);
 
     // Reuse active files if opening a duplicate location.
-    const activeRemote = this.activeRemote();
-    const activePath = this.activePath();
-    if (remote && activeRemote && remote.name === activeRemote.name && path === activePath) {
-      const pIdx = this.activePaneIndex();
-      paneState.rawFiles.set(pIdx === 0 ? this.rawFiles() : this.rawFilesRight());
-      paneState.isLoading.set(pIdx === 0 ? this.isLoading() : this.isLoadingRight());
-      paneState.error.set(pIdx === 0 ? this.errorState() : this.errorStateRight());
+    const active = this.activePane();
+    if (remote && active?.remote && remote.name === active.remote.name && path === active.path) {
+      paneState.rawFiles.set(active.rawFiles());
+      paneState.isLoading.set(active.isLoading());
+      paneState.error.set(active.error());
     }
 
     const isInitial = this.tabs().length === 0;
@@ -508,12 +467,7 @@ export class NautilusTabService {
     if (i < 0 || i >= list.length) return;
     this.activeTabIndex.set(i);
     const t = list[i];
-    this.syncPaneSignals(0, t.left);
-    if (t.right) {
-      this.syncPaneSignals(1, t.right);
-    } else {
-      this.activePaneIndex.set(0);
-    }
+    if (!t.right) this.activePaneIndex.set(0);
     this.persistSplitState(t);
   }
 
@@ -584,23 +538,8 @@ export class NautilusTabService {
     );
 
     const updatedTab = this.tabs()[idx];
-    if (updatedTab.right) {
-      this.syncPaneSignals(1, updatedTab.right);
-    } else {
-      this.activePaneIndex.set(0);
-    }
+    if (!updatedTab.right) this.activePaneIndex.set(0);
     this.persistSplitState(updatedTab);
-  }
-
-  syncPaneSignals(paneIndex: 0 | 1, state: PaneState): void {
-    const ref = this.getPaneRef(paneIndex);
-    ref.remote.set(state.remote);
-    ref.path.set(state.path);
-    ref.selection.set(state.selection);
-    ref.rawFiles.set(state.rawFiles());
-    ref.loading.set(state.isLoading());
-    ref.error.set(state.error());
-    ref.refreshTrigger.set(state.refreshTrigger());
   }
 
   switchPane(index: 0 | 1): void {
@@ -714,7 +653,7 @@ export class NautilusTabService {
         };
       })
     );
-    this.navigate(entry.remote, entry.path, false);
+    this.openFolder(entry.remote, entry.path, false);
   }
 
   goBack(): void {
@@ -725,7 +664,14 @@ export class NautilusTabService {
     this.traverseHistory(1);
   }
 
-  async navigate(remote: ExplorerRoot | null, path: string, newHistory: boolean): Promise<void> {
+  /** Opens a folder the caller has listed or visited, so no stat request delays it. */
+  openFolder(remote: ExplorerRoot | null, path: string, newHistory = true): void {
+    this.pendingPreviewFilePath.set(null);
+    this.executeNavigate(remote, path, newHistory);
+  }
+
+  /** Opens a path that may be a file, such as a typed path or a link: a file opens its folder. */
+  async navigate(remote: ExplorerRoot | null, path: string): Promise<void> {
     const generation = ++this.navigationGeneration;
     const tabId = this.tabs()[this.activeTabIndex()]?.id;
     const paneIndex = this.activePaneIndex();
@@ -743,7 +689,8 @@ export class NautilusTabService {
         const fsName = remote.isLocal
           ? remote.name
           : this.pathService.normalizeRemoteForRclone(remote.name);
-        const stat = await this.remoteOps.getStat(fsName, path);
+        // Only a file answers: rclone then skips listing the parent to look for a directory.
+        const stat = await this.remoteOps.getStat(fsName, path, { filesOnly: true });
         if (!isCurrent()) return;
         if (stat && stat.item && !stat.item.IsDir) {
           const parentPath = this.pathService.getParentPath(
@@ -751,7 +698,7 @@ export class NautilusTabService {
             this.pathService.pathStyleForRemote(remote)
           );
           this.pendingPreviewFilePath.set(path);
-          this.executeNavigate(remote, parentPath, newHistory);
+          this.executeNavigate(remote, parentPath, true);
           return;
         }
       } catch (err) {
@@ -759,7 +706,7 @@ export class NautilusTabService {
       }
     }
 
-    if (isCurrent()) this.executeNavigate(remote, path, newHistory);
+    if (isCurrent()) this.executeNavigate(remote, path, true);
   }
 
   executeNavigate(remote: ExplorerRoot | null, path: string, newHistory: boolean): void {
@@ -815,7 +762,6 @@ export class NautilusTabService {
     const updatedPane = pIdx === 0 ? updatedTab.left : updatedTab.right;
     if (!updatedPane) return;
     if (isNewLocation) updatedPane.isLoading.set(remote !== null);
-    this.syncPaneSignals(pIdx, updatedPane);
 
     if (pIdx === 1) {
       this.persistSplitState(this.tabs()[index]);
@@ -890,8 +836,6 @@ export class NautilusTabService {
   }
 
   private loadFilesForPane(paneIndex: 0 | 1): void {
-    const ref = this.getPaneRef(paneIndex);
-
     const loadParams = computed(() => {
       const activeTab = this.tabs()[this.activeTabIndex()];
       const pane = paneIndex === 0 ? activeTab?.left : activeTab?.right;
@@ -901,6 +845,7 @@ export class NautilusTabService {
         remote: pane?.remote ?? null,
         path: pane?.path ?? '',
         _trigger: pane?.refreshTrigger() ?? 0,
+        fields: this.settings.listedFields(),
       };
     });
 
@@ -912,13 +857,14 @@ export class NautilusTabService {
             a.pane?.rawFiles === b.pane?.rawFiles &&
             a.remote?.name === b.remote?.name &&
             a.path === b.path &&
-            a._trigger === b._trigger
+            a._trigger === b._trigger &&
+            a.fields === b.fields
         ),
-        switchMap(({ tabId, pane, remote, path, _trigger }) => {
+        switchMap(({ tabId, pane, remote, path, _trigger, fields }) => {
           if (!remote || !pane) {
-            ref.rawFiles.set([]);
-            ref.loading.set(false);
-            ref.error.set(null);
+            pane?.rawFiles.set([]);
+            pane?.isLoading.set(false);
+            pane?.error.set(null);
             return EMPTY;
           }
 
@@ -935,14 +881,13 @@ export class NautilusTabService {
           if (
             pane.loadedRemote?.name === remote.name &&
             pane.loadedPath === path &&
-            pane.loadedTrigger === _trigger
+            pane.loadedTrigger === _trigger &&
+            (!fields.modTime || pane.loadedFields?.modTime) &&
+            (!fields.mimeType || pane.loadedFields?.mimeType)
           ) {
-            this.syncPaneSignals(paneIndex, pane);
             return EMPTY;
           }
 
-          ref.loading.set(true);
-          ref.error.set(null);
           pane.isLoading.set(true);
           pane.error.set(null);
 
@@ -953,15 +898,23 @@ export class NautilusTabService {
           // The same for every entry of the listing.
           const entryRemote = this.pathService.normalizeRemoteName(fsName);
 
-          return from(
-            this.remoteOps.getRemotePaths(fsName, path, {}, 'filemanager', readGroup)
-          ).pipe(
+          let settled = false;
+          const read = (): ReturnType<RemoteFileOperationsService['getRemotePaths']> =>
+            this.remoteOps.getRemotePaths(
+              fsName,
+              path,
+              { noModTime: !fields.modTime, noMimeType: !fields.mimeType },
+              'filemanager',
+              readGroup
+            );
+          const stopping = this.listStops[paneIndex];
+          return from(stopping ? stopping.then(read) : read()).pipe(
+            tap(() => (settled = true)),
             map(res => ({
               tabId,
               pane,
-              remote,
-              path,
               _trigger,
+              fields,
               files: (res.list || []).map(
                 f =>
                   ({
@@ -976,6 +929,7 @@ export class NautilusTabService {
               error: null as string | null,
             })),
             catchError(err => {
+              settled = true;
               if (!isCurrentRequest()) return EMPTY;
               const errorMessage = (err?.message ?? err ?? '').toString().toLowerCase();
               const isCancelled =
@@ -984,30 +938,34 @@ export class NautilusTabService {
                 errorMessage.includes('abort');
 
               if (isCancelled) {
-                ref.loading.set(false);
                 pane.isLoading.set(false);
                 return EMPTY;
               }
 
               console.error('Error fetching files:', err);
-              const msg = this.translate.instant('nautilus.errors.loadFailed');
-              const errStr = err?.message ?? msg;
-              this.notificationService.showError(msg);
+              const errStr = err?.message ?? this.translate.instant('nautilus.errors.loadFailed');
               return of({
                 tabId,
                 pane,
-                remote,
-                path,
                 _trigger,
+                fields,
                 files: [] as FileBrowserItem[],
                 error: errStr,
               });
+            }),
+            // A listing replaced before it ended would otherwise keep running in rclone.
+            finalize(() => {
+              if (settled) return;
+              const stop: Promise<void> = this.stopListReadGroup(readGroup).finally(() => {
+                if (this.listStops[paneIndex] === stop) this.listStops[paneIndex] = null;
+              });
+              this.listStops[paneIndex] = stop;
             })
           );
         }),
         takeUntilDestroyed(this.destroyRef)
       )
-      .subscribe(({ tabId, pane: sourcePane, remote, path, _trigger, files, error }) => {
+      .subscribe(({ tabId, pane: sourcePane, _trigger, fields, files, error }) => {
         const targetTab = this.tabs().find(tab => tab.id === tabId);
         const targetPane = paneIndex === 0 ? targetTab?.left : targetTab?.right;
         // Signal effects run later: a response can settle after navigation but
@@ -1017,10 +975,7 @@ export class NautilusTabService {
           targetPane.refreshTrigger() !== _trigger
         )
           return;
-        const isCurrentPane =
-          this.tabs()[this.activeTabIndex()]?.id === tabId &&
-          ref.remote()?.name === remote?.name &&
-          ref.path() === path;
+        const isCurrentPane = this.tabs()[this.activeTabIndex()]?.id === tabId;
 
         targetPane.isLoading.set(false);
         targetPane.rawFiles.set(files);
@@ -1028,15 +983,14 @@ export class NautilusTabService {
         targetPane.loadedRemote = targetPane.remote;
         targetPane.loadedPath = targetPane.path;
         targetPane.loadedTrigger = _trigger;
-        if (isCurrentPane) this.syncPaneSignals(paneIndex, targetPane);
+        targetPane.loadedFields = fields;
 
         const pending = this.pendingPreviewFilePath();
         if (pending && isCurrentPane && !error) {
           const item = files.find(f => f.entry.Path === pending);
           if (item) {
             this.pendingPreviewFilePath.set(null);
-            const currentRemote = ref.remote();
-            const actualRemoteName = item.meta.remote ?? currentRemote?.name;
+            const actualRemoteName = item.meta.remote ?? targetPane.remote?.name;
             if (actualRemoteName) {
               const isLocal = item.meta.isLocal;
               const idx = files.findIndex(f => f.entry.Path === item.entry.Path);

@@ -154,6 +154,68 @@ describe('NavigationHistoryService', () => {
     expect(service.current()?.main.remote).toBe('A');
   });
 
+  describe('Back inside a view', () => {
+    const root = { tab: 0, pane: 0 as const, remote: null, path: '' };
+    const browser = { ...home, view: 'nautilus' as const };
+
+    async function openFileBrowser(): Promise<void> {
+      service.initialize(home);
+      service.updateMain(browser);
+      service.updateNautilus(root);
+      await settle();
+    }
+
+    it('is not available on the first folder of a view opened from another one', async () => {
+      await openFileBrowser();
+      expect(service.canGoBack()).toBe(true);
+      expect(service.canGoBackInView()).toBe(false);
+    });
+
+    it('follows the folders opened inside the view', async () => {
+      await openFileBrowser();
+      service.updateNautilus({ ...root, remote: 'drive' });
+      await settle();
+      expect(service.canGoBackInView()).toBe(true);
+      service.back();
+      await settle();
+      expect(service.canGoBackInView()).toBe(false);
+      service.forward();
+      await settle();
+      expect(service.canGoBackInView()).toBe(true);
+    });
+
+    it('starts again when the view is opened a second time', async () => {
+      await openFileBrowser();
+      service.updateNautilus({ ...root, remote: 'drive' });
+      service.updateMain(home);
+      await settle();
+      service.updateMain(browser);
+      await settle();
+      expect(service.canGoBackInView()).toBe(false);
+    });
+
+    it('is not available at the start of a window that opens on the view', () => {
+      service.initialize(browser);
+      expect(service.canGoBackInView()).toBe(false);
+    });
+
+    it('is kept when the page reloads inside the view', async () => {
+      await openFileBrowser();
+      service.updateNautilus({ ...root, remote: 'drive' });
+      await settle();
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [{ provide: DOCUMENT, useValue: { defaultView: win } }],
+      });
+      service = TestBed.inject(NavigationHistoryService);
+      service.initialize(home);
+      expect(service.canGoBackInView()).toBe(true);
+      service.back();
+      await settle();
+      expect(service.canGoBackInView()).toBe(false);
+    });
+  });
+
   it('restores Nautilus root, panel identity and index without adding entries', async () => {
     service.initialize({ ...home, view: 'nautilus' });
     const root = { tab: 1, pane: 0 as const, remote: null, path: '' };

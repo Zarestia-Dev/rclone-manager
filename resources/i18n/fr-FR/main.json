@@ -1881,6 +1881,7 @@
       "size": "Taille",
       "contentStats": "Statistiques du contenu",
       "calculating": "Calcul de la taille du dossier...",
+      "calculateSize": "Calculer la taille",
       "containedFiles": "Fichiers Contenus",
       "totalSize": "Taille totale",
       "storage": "Espace de stockage",
@@ -1996,6 +1997,7 @@
       "edit": "Modifier",
       "cancel": "Annuler",
       "saveError": "Échec d'enregistrement du fichier",
+      "discardConfirm": "Ce fichier a des modifications non enregistrées. Les abandonner ?",
       "archiveContents": "Contenu des archives",
       "shortcutTargets": "Cibles des raccourcis",
       "extract": "Extraire",
@@ -3408,12 +3410,17 @@
       "firstModified": "Première modification",
       "sizeLargest": "Taille (la plus grande en premier)",
       "sizeSmallest": "Taille (la plus petite en premier)",
-      "label": "Trier"
+      "label": "Trier",
+      "typeAz": "Type (A-Z)",
+      "typeZa": "Type (Z-A)"
     },
     "columns": {
       "name": "Nom",
       "size": "Taille",
-      "modified": "Modifié"
+      "modified": "Modifié",
+      "type": "Type",
+      "visibleColumns": "Colonnes visibles",
+      "visibleColumnsDescription": "Faites glisser les colonnes pour les réordonner, ou utilisez l'icône de l'œil pour les masquer ou les afficher dans la liste."
     },
     "empty": {
       "noStarred": "Aucun fichier favori",
@@ -3785,6 +3792,19 @@
         "keep": "Conserver celui déjà présent",
         "replace": "Remplacer par le fichier entrant"
       }
+    },
+    "captions": {
+      "title": "Légendes de la grille",
+      "description": "Choisissez ce qui s'affiche sous les noms dans la grille. Plus de lignes apparaissent lorsque les icônes sont plus grandes.",
+      "first": "Première ligne",
+      "second": "Deuxième ligne",
+      "third": "Troisième ligne",
+      "none": "Aucune",
+      "notShown": "Non affichée à cette taille d'icône."
+    },
+    "slowListing": {
+      "message": "Sur ce stockage, les colonnes et légendes « Modifié » et « Type » demandent une requête par fichier : les gros dossiers s'ouvrent lentement.",
+      "hide": "Masquer « Modifié » et « Type »"
     }
   },
   "home": {

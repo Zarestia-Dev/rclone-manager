@@ -46,9 +46,6 @@ mat-toolbar {
       font-size: var(--font-size-md);
       font-weight: 800;
       color: var(--window-fg-color);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
   }
 }
@@ -127,13 +124,9 @@ mat-toolbar {
     color: var(--dim-color);
   }
 
-  span,
-  .item-label {
+  span {
     flex: 1;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &:hover {

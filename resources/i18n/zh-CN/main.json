@@ -1863,6 +1863,7 @@
       "size": "大小",
       "contentStats": "内容统计",
       "calculating": "正在计算文件夹大小...",
+      "calculateSize": "计算大小",
       "containedFiles": "包含文件",
       "totalSize": "总大小",
       "storage": "存储",
@@ -1973,6 +1974,7 @@
       "edit": "编辑",
       "cancel": "取消",
       "saveError": "文件保存失败",
+      "discardConfirm": "此文件有未保存的更改。要放弃吗？",
       "archiveContents": "归档内容",
       "shortcutTargets": "快捷方式目标",
       "extract": "解压",
@@ -3369,12 +3371,17 @@
       "firstModified": "最早修改",
       "sizeLargest": "按大小（从大到小）",
       "sizeSmallest": "按大小（从小到大）",
-      "label": "排序"
+      "label": "排序",
+      "typeAz": "按类型升序",
+      "typeZa": "按类型降序"
     },
     "columns": {
       "name": "名称",
       "size": "大小",
-      "modified": "修改时间"
+      "modified": "修改时间",
+      "type": "类型",
+      "visibleColumns": "可见列",
+      "visibleColumnsDescription": "拖动列以重新排序，或使用眼睛图标在列表中隐藏或显示它们。"
     },
     "empty": {
       "noStarred": "暂无收藏文件",
@@ -3718,6 +3725,19 @@
         "keep": "保留已有的",
         "replace": "用传入的替换"
       }
+    },
+    "captions": {
+      "title": "网格说明文字",
+      "description": "选择在网格中名称下方显示的内容。图标越大，显示的行数越多。",
+      "first": "第一行",
+      "second": "第二行",
+      "third": "第三行",
+      "none": "无",
+      "notShown": "当前图标大小下不显示。"
+    },
+    "slowListing": {
+      "message": "在此存储上，“修改时间”和“类型”列及说明文字需要为每个文件单独发出请求，因此大文件夹打开较慢。",
+      "hide": "隐藏“修改时间”和“类型”"
     }
   },
   "home": {
