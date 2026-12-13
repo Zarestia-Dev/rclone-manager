@@ -707,6 +707,13 @@
       "install": "安装驱动",
       "dismissTooltip": "不再显示"
     },
+    "sharedClientId": {
+      "title": "正在使用 rclone 的共享客户端ID",
+      "warning": "所有 rclone 用户共用此客户端ID，且服务提供商会限制其请求频率，因此浏览和创建文件夹可能很慢或失败。rclone 正在停用它。",
+      "info": "所有 rclone 用户共用此客户端ID，使用人数多时请求可能变慢。使用自己的客户端ID是可选的，但建议这样做。",
+      "guide": "如何创建自己的客户端ID",
+      "add": "添加客户端ID"
+    },
     "battery": {
       "title": "允许后台活动",
       "subtitle": "屏幕关闭时，Android 可能会暂停网络访问。请将 RClone Manager 从电池优化中排除，以保持传输和计划任务持续运行。",
