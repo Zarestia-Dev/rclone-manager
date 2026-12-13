@@ -1363,6 +1363,26 @@
     }
   },
   "wizards": {
+    "bootSync": {
+      "title": "在登入 Windows 前同步",
+      "importTask": "以系統管理員身分在工作排程器匯入工作。保留指定的標準帳戶，並在工作排程器輸入 Windows 密碼。要停用此功能，請先移除工作，再清除核准。",
+      "taskFile": "工作 XML 檔案",
+      "completed": "開機同步已完成。",
+      "running": "正在進行開機同步。",
+      "notRun": "工作尚未執行。 若工作應已執行，請在工作排程器檢查批次登入權限和 Windows 密碼。",
+      "batchLogonDenied": "Windows 拒絕批次登入。請管理員檢查以批次工作登入的權限。",
+      "checkCredentials": "檢查 Windows 帳戶，並在工作排程器更新密碼。",
+      "needsApproval": "設定檔或 rclone 執行檔已變更。請移除工作並核准新的設定。",
+      "configUnavailable": "專用的 rclone 設定已變更或無法解鎖。",
+      "failed": "開機同步失敗。請在工作排程器檢查上次執行結果。",
+      "consent": "核准已儲存的設定檔及個別加密的 rclone 設定。應用程式的保管庫鎖定時，工作仍可使用此設定。應用程式不會從保管庫複製機密。",
+      "configPath": "專用 rclone 設定的路徑",
+      "configPassword": "專用設定密碼",
+      "approve": "核准並準備工作",
+      "configure": "設定開機同步",
+      "refresh": "重新整理狀態",
+      "clearApproval": "清除核准"
+    },
     "cliImport": {
       "title": "從 CLI 匯入",
       "description": "在下方貼上您的 rclone 命令列字串。我們將對其進行分析並設定您的設定檔案選項。",
@@ -3883,6 +3903,17 @@
     }
   },
   "backendErrors": {
+    "bootSync": {
+      "unsupported": "這個設定檔或引擎無法在登入 Windows 前同步。",
+      "configPasswordInvalid": "無法以這個密碼開啟專用的 rclone 設定。",
+      "setupFailed": "無法完成開機同步設定。",
+      "removeTaskFirst": "請先移除排程工作，再清除核准。",
+      "vssRequired": "設定檔需要 VSS，因此無法在登入前執行。",
+      "approvalChanged": "已儲存的設定檔在設定期間變更。請儲存後再次核准。",
+      "encryptedConfigRequired": "請選擇個別加密的 rclone 設定。",
+      "standardAccountRequired": "請使用將執行工作的標準 Windows 帳戶設定同步。",
+      "secureConnectionRequired": "請透過具備驗證的 HTTPS 伺服器連線變更設定。"
+    },
     "workflow": {
       "stopDefaultMessage": "工作流程已被節點停止",
       "auditDefaultMessage": "稽核記錄項目",

@@ -65,6 +65,9 @@ macro_rules! MASTER_COMMAND_LIST {
 
             // SYNC OPERATIONS
             (get_vss_availability, $crate::services::backup::vss::get_vss_availability, [backend_name: String]);
+            (get_boot_sync_status, $crate::services::backup::boot_sync::get_status, [remote: String, profile: String, backend: String]);
+            (prepare_boot_sync, $crate::services::backup::boot_sync::prepare, [request: $crate::services::backup::boot_sync::BootSyncRequest]);
+            (forget_boot_sync, $crate::services::backup::boot_sync::forget, [remote: String, profile: String, backend: String]);
             (start_profile_batch, $crate::rclone::commands::sync::start_profile_batch, [transfer_type: $crate::utils::types::remotes::OperationType, params: $crate::utils::types::remotes::ProfileParams]);
 
             // MOUNT OPERATIONS

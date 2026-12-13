@@ -197,6 +197,18 @@ fn spawn_auto_start_profiles(
         if !config.app.auto_start {
             continue;
         }
+        #[cfg(all(windows, target_arch = "x86_64", not(feature = "librclone")))]
+        if operation == OperationType::Sync
+            && Backend::is_local_name(backend_name)
+            && crate::services::backup::boot_sync::startup_owns_profile(
+                app,
+                remote_name,
+                profile_name,
+            )
+        {
+            info!("Boot Sync owns this profile's automatic launch");
+            continue;
+        }
         started += 1;
         let params = ProfileParams {
             remote_name: remote_name.to_string(),

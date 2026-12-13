@@ -1363,6 +1363,26 @@
     }
   },
   "wizards": {
+    "bootSync": {
+      "title": "在登录 Windows 前同步",
+      "importTask": "以管理员身份在任务计划程序中导入任务。保留指定的标准账户，并在那里输入其 Windows 密码。要关闭功能，请先删除任务，再清除批准。",
+      "taskFile": "任务 XML 文件",
+      "completed": "启动同步已完成。",
+      "running": "启动同步正在运行。",
+      "notRun": "任务尚未运行。 如果任务本应运行，请在任务计划程序中检查批处理登录权限和 Windows 密码。",
+      "batchLogonDenied": "Windows 拒绝了批处理登录。请让管理员检查作为批处理作业登录的权限。",
+      "checkCredentials": "检查 Windows 账户，并在任务计划程序中更新其密码。",
+      "needsApproval": "配置文件或 rclone 可执行文件已更改。请删除任务并批准更新后的配置。",
+      "configUnavailable": "专用 rclone 配置发生变化或无法解锁。",
+      "failed": "启动同步失败。请在任务计划程序中检查上次运行结果。",
+      "consent": "批准已保存的配置文件和单独加密的 rclone 配置。应用保险库锁定后，任务仍可使用该配置。应用不会从保险库复制机密。",
+      "configPath": "专用 rclone 配置的路径",
+      "configPassword": "专用配置密码",
+      "approve": "批准并准备任务",
+      "configure": "设置启动同步",
+      "refresh": "刷新状态",
+      "clearApproval": "清除批准"
+    },
     "cliImport": {
       "title": "从 CLI 导入",
       "description": "在下方粘贴您的 rclone 命令行字符串。我们将对其进行分析并配置您的配置文件选项。",
@@ -3883,6 +3903,17 @@
     }
   },
   "backendErrors": {
+    "bootSync": {
+      "unsupported": "此配置文件或引擎无法在登录 Windows 前同步。",
+      "configPasswordInvalid": "无法用此密码打开专用的 rclone 配置。",
+      "setupFailed": "无法完成启动同步设置。",
+      "removeTaskFirst": "请先删除计划任务，再清除批准。",
+      "vssRequired": "配置文件需要 VSS，不能在登录前运行。",
+      "approvalChanged": "已保存的配置文件在设置期间发生了变化。请保存后重新批准。",
+      "encryptedConfigRequired": "请选择单独加密的 rclone 配置。",
+      "standardAccountRequired": "请使用将要运行任务的标准 Windows 账户来设置同步。",
+      "secureConnectionRequired": "请通过带身份验证的 HTTPS 服务器连接更改设置。"
+    },
     "workflow": {
       "stopDefaultMessage": "工作流已被节点停止",
       "auditDefaultMessage": "审计日志条目",

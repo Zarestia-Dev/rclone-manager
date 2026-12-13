@@ -1393,6 +1393,26 @@
     }
   },
   "wizards": {
+    "bootSync": {
+      "title": "Synchronizácia pred prihlásením do Windows",
+      "importTask": "V Plánovači úloh importuj úlohu ako správca. Ponechaj uvedený bežný účet a zadaj tam jeho heslo do Windows. Ak chceš funkciu vypnúť, odstráň úlohu a potom zruš schválenie.",
+      "taskFile": "Súbor XML úlohy",
+      "completed": "Synchronizácia pri štarte sa dokončila.",
+      "running": "Synchronizácia pri štarte prebieha.",
+      "notRun": "Úloha sa ešte nespustila. Ak sa už mala spustiť, skontroluj oprávnenie na dávkové prihlásenie a heslo účtu Windows v Plánovači úloh.",
+      "batchLogonDenied": "Windows zamietol dávkové prihlásenie. Požiadaj správcu o kontrolu oprávnenia Prihlásiť sa ako dávková úloha.",
+      "checkCredentials": "Skontroluj účet Windows a aktualizuj jeho heslo v Plánovači úloh.",
+      "needsApproval": "Profil alebo program rclone sa zmenil. Odstráň úlohu a schváľ aktualizovanú konfiguráciu.",
+      "configUnavailable": "Samostatnú konfiguráciu rclone sa nepodarilo odomknúť alebo sa zmenila.",
+      "failed": "Synchronizácia pri štarte zlyhala. Skontroluj výsledok posledného spustenia v Plánovači úloh.",
+      "consent": "Schvaľuješ uložený profil a samostatnú šifrovanú konfiguráciu rclone. Úloha má k tejto konfigurácii prístup aj pri zamknutom trezore aplikácie. Aplikácia z trezoru nekopíruje prihlasovacie údaje.",
+      "configPath": "Cesta k samostatnej konfigurácii rclone",
+      "configPassword": "Heslo samostatnej konfigurácie",
+      "approve": "Schváliť a pripraviť úlohu",
+      "configure": "Nastaviť synchronizáciu pri štarte",
+      "refresh": "Obnoviť stav",
+      "clearApproval": "Zrušiť schválenie"
+    },
     "cliImport": {
       "title": "Import z CLI",
       "description": "Vložte nižšie príkazový riadok rclone. Analyzujeme ho a nakonfigurujeme podľa neho možnosti profilu.",
@@ -4026,6 +4046,17 @@
     }
   },
   "backendErrors": {
+    "bootSync": {
+      "unsupported": "Tento profil alebo jadro rclone nepodporuje synchronizáciu pred prihlásením do Windows.",
+      "configPasswordInvalid": "Samostatnú konfiguráciu rclone sa s týmto heslom nepodarilo otvoriť.",
+      "setupFailed": "Nastavenie synchronizácie pri štarte sa nepodarilo dokončiť.",
+      "removeTaskFirst": "Pred zrušením schválenia odstráň naplánovanú úlohu.",
+      "vssRequired": "Profil vyžaduje VSS a pred prihlásením sa nemôže spustiť.",
+      "approvalChanged": "Uložený profil sa počas nastavovania zmenil. Ulož ho a schváľ znova.",
+      "encryptedConfigRequired": "Vyber samostatnú šifrovanú konfiguráciu rclone.",
+      "standardAccountRequired": "Nastav synchronizáciu pod bežným účtom Windows, ktorý ju bude spúšťať.",
+      "secureConnectionRequired": "Na zmenu nastavení sa pripoj cez HTTPS k serveru s overovaním prihlásenia."
+    },
     "workflow": {
       "stopDefaultMessage": "Pracovný postup bol zastavený uzlom",
       "auditDefaultMessage": "Záznam auditu",

@@ -1378,6 +1378,26 @@
     }
   },
   "wizards": {
+    "bootSync": {
+      "title": "Windows oturum açmadan önce eşitle",
+      "importTask": "Görev Zamanlayıcı’da görevi yönetici olarak içe aktarın. Belirtilen standart hesabı koruyun ve Windows parolasını orada girin. Kapatmak için görevi kaldırıp onayı temizleyin.",
+      "taskFile": "Görev XML dosyası",
+      "completed": "Başlangıç eşitlemesi tamamlandı.",
+      "running": "Başlangıç eşitlemesi sürüyor.",
+      "notRun": "Görev henüz çalışmadı. Görevin çalışmış olması gerekiyorsa Görev Zamanlayıcı’da toplu iş oturum açma hakkını ve Windows parolasını kontrol edin.",
+      "batchLogonDenied": "Windows toplu iş oturumunu reddetti. Yöneticiden Toplu iş olarak oturum açma hakkını kontrol etmesini isteyin.",
+      "checkCredentials": "Windows hesabını kontrol edin ve parolayı Görev Zamanlayıcı’da güncelleyin.",
+      "needsApproval": "Profil veya rclone yürütülebilir dosyası değişti. Görevi kaldırın ve güncel yapılandırmayı onaylayın.",
+      "configUnavailable": "Ayrı rclone yapılandırması değişti veya kilidi açılamadı.",
+      "failed": "Başlangıç eşitlemesi başarısız oldu. Görev Zamanlayıcı’da son çalışma sonucuna bakın.",
+      "consent": "Kaydedilen profili ve ayrı bir şifreli rclone yapılandırmasını onaylayın. Görev, uygulama kasası kilitliyken bu yapılandırmaya erişebilir. Uygulama kasadan gizli bilgileri kopyalamaz.",
+      "configPath": "Ayrı rclone yapılandırmasının yolu",
+      "configPassword": "Ayrı yapılandırma parolası",
+      "approve": "Onayla ve görevi hazırla",
+      "configure": "Başlangıç eşitlemesini ayarla",
+      "refresh": "Durumu yenile",
+      "clearApproval": "Onayı temizle"
+    },
     "cliImport": {
       "title": "CLI'dan İçe Aktar",
       "description": "Rclone komut satırı dizenizi aşağıya yapıştırın. Bunu analiz edip profil seçeneklerinizi yapılandıracağız.",
@@ -3954,6 +3974,17 @@
     }
   },
   "backendErrors": {
+    "bootSync": {
+      "unsupported": "Bu profil veya motor, Windows oturumu açılmadan eşitleme yapamaz.",
+      "configPasswordInvalid": "Ayrı rclone yapılandırması bu parolayla açılamadı.",
+      "setupFailed": "Başlangıç eşitlemesi ayarlanamadı.",
+      "removeTaskFirst": "Onayı temizlemeden önce zamanlanmış görevi kaldırın.",
+      "vssRequired": "Profil VSS gerektirir ve oturum açılmadan çalışamaz.",
+      "approvalChanged": "Kayıtlı profil kurulum sırasında değişti. Kaydedip yeniden onaylayın.",
+      "encryptedConfigRequired": "Ayrı bir şifreli rclone yapılandırması seçin.",
+      "standardAccountRequired": "Eşitlemeyi çalıştıracak standart Windows hesabıyla kurun.",
+      "secureConnectionRequired": "Ayarları değiştirmek için sunucuda kimlik doğrulamalı HTTPS kullanın."
+    },
     "workflow": {
       "stopDefaultMessage": "İş akışı durdurma düğümüyle durduruldu",
       "auditDefaultMessage": "Denetim günlüğü girdisi",

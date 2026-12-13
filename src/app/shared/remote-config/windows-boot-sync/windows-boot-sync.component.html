@@ -1,0 +1,44 @@
+@if (status(); as current) {
+  @if (current.supported) {
+    <div class="detail-section">
+      <h3 class="section-title">{{ 'wizards.bootSync.title' | translate }}</h3>
+      @if (current.prepared) {
+        <p>{{ 'wizards.bootSync.importTask' | translate }}</p>
+        <mat-form-field>
+          <mat-label>{{ 'wizards.bootSync.taskFile' | translate }}</mat-label>
+          <input matInput readonly [value]="current.taskPath ?? ''" />
+        </mat-form-field>
+        @if (resultMessage(); as message) {
+          <p role="status">{{ message | translate }}</p>
+        }
+        <button matButton type="button" (click)="refresh()">
+          {{ 'wizards.bootSync.refresh' | translate }}
+        </button>
+        @if (boot.canConfigure) {
+          <button matButton type="button" [disabled]="pending()" (click)="forget()">
+            {{ 'wizards.bootSync.clearApproval' | translate }}
+          </button>
+        }
+      } @else if (boot.canConfigure) {
+        @if (configuring()) {
+          <p>{{ 'wizards.bootSync.consent' | translate }}</p>
+          <mat-form-field>
+            <mat-label>{{ 'wizards.bootSync.configPath' | translate }}</mat-label>
+            <input matInput [formControl]="configPath" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ 'wizards.bootSync.configPassword' | translate }}</mat-label>
+            <input matInput type="password" autocomplete="off" [formControl]="configPassword" />
+          </mat-form-field>
+          <button matButton="filled" type="button" [disabled]="pending()" (click)="prepare()">
+            {{ 'wizards.bootSync.approve' | translate }}
+          </button>
+        } @else {
+          <button matButton="outlined" type="button" (click)="configuring.set(true)">
+            {{ 'wizards.bootSync.configure' | translate }}
+          </button>
+        }
+      }
+    </div>
+  }
+}

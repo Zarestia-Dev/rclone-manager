@@ -1378,6 +1378,26 @@
     }
   },
   "wizards": {
+    "bootSync": {
+      "title": "Sincronización antes de iniciar sesión en Windows",
+      "importTask": "Importa la tarea como administrador en el Programador de tareas. Conserva la cuenta estándar indicada e introduce allí su contraseña de Windows. Para desactivarla, elimina la tarea y luego borra la aprobación.",
+      "taskFile": "Archivo XML de la tarea",
+      "completed": "La sincronización al arrancar terminó.",
+      "running": "La sincronización al arrancar está en curso.",
+      "notRun": "La tarea todavía no se ha ejecutado. Si debería haberse ejecutado, comprueba el inicio de sesión por lotes y la contraseña de Windows en el Programador de tareas.",
+      "batchLogonDenied": "Windows denegó el inicio de sesión por lotes. Pide al administrador que compruebe el derecho Iniciar sesión como trabajo por lotes.",
+      "checkCredentials": "Comprueba la cuenta de Windows y actualiza su contraseña en el Programador de tareas.",
+      "needsApproval": "Cambió el perfil o el ejecutable de rclone. Elimina la tarea y aprueba la configuración actualizada.",
+      "configUnavailable": "La configuración dedicada de rclone ha cambiado o no se ha podido desbloquear.",
+      "failed": "La sincronización al arrancar falló. Comprueba el último resultado en el Programador de tareas.",
+      "consent": "Aprueba el perfil guardado y una configuración de rclone cifrada e independiente. La tarea puede acceder a ella con la bóveda de la aplicación bloqueada. La aplicación no copia secretos de la bóveda.",
+      "configPath": "Ruta de la configuración dedicada de rclone",
+      "configPassword": "Contraseña de la configuración dedicada",
+      "approve": "Aprobar y preparar la tarea",
+      "configure": "Configurar la sincronización al arrancar",
+      "refresh": "Actualizar el estado",
+      "clearApproval": "Borrar la aprobación"
+    },
     "cliImport": {
       "title": "Importar desde CLI",
       "description": "Pegue su cadena de comando rclone a continuación. La analizaremos y configuraremos las opciones de su perfil.",
@@ -3954,6 +3974,17 @@
     }
   },
   "backendErrors": {
+    "bootSync": {
+      "unsupported": "Este perfil o motor no puede sincronizar antes de iniciar sesión en Windows.",
+      "configPasswordInvalid": "No se pudo abrir la configuración dedicada de rclone con esta contraseña.",
+      "setupFailed": "No se pudo completar la configuración de la sincronización al arrancar.",
+      "removeTaskFirst": "Elimina la tarea programada antes de borrar esta aprobación.",
+      "vssRequired": "El perfil requiere VSS y no se puede ejecutar antes de iniciar sesión.",
+      "approvalChanged": "El perfil guardado cambió durante la configuración. Guárdalo y vuelve a aprobarlo.",
+      "encryptedConfigRequired": "Elige una configuración de rclone cifrada e independiente.",
+      "standardAccountRequired": "Configura la sincronización con la cuenta estándar de Windows que la ejecutará.",
+      "secureConnectionRequired": "Usa HTTPS con autenticación del servidor para cambiar estos ajustes."
+    },
     "workflow": {
       "stopDefaultMessage": "Flujo de trabajo detenido por un nodo",
       "auditDefaultMessage": "Entrada del registro de auditoría",

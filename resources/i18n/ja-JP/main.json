@@ -1363,6 +1363,26 @@
     }
   },
   "wizards": {
+    "bootSync": {
+      "title": "Windows にサインインする前に同期",
+      "importTask": "管理者としてタスク スケジューラにタスクをインポートします。指定された標準アカウントを保持し、その Windows パスワードを入力します。無効にするにはタスクを削除してから承認を解除します。",
+      "taskFile": "タスクの XML ファイル",
+      "completed": "起動時の同期が完了しました。",
+      "running": "起動時の同期を実行中です。",
+      "notRun": "タスクはまだ実行されていません。 実行されるはずだった場合は、タスク スケジューラでバッチ ログオンの権限と Windows パスワードを確認してください。",
+      "batchLogonDenied": "Windows がバッチ ログオンを拒否しました。管理者にバッチ ジョブとしてログオンする権限の確認を依頼してください。",
+      "checkCredentials": "Windows アカウントを確認し、タスク スケジューラでパスワードを更新してください。",
+      "needsApproval": "プロファイルまたは rclone 実行ファイルが変更されました。タスクを削除し、更新した構成を承認してください。",
+      "configUnavailable": "専用の rclone 構成が変更されたか、ロックを解除できませんでした。",
+      "failed": "起動時の同期に失敗しました。タスク スケジューラで前回の実行結果を確認してください。",
+      "consent": "保存済みプロファイルと、別の暗号化された rclone 構成を承認します。このタスクはアプリの保管庫がロックされていても構成にアクセスできます。アプリは保管庫の秘密情報をコピーしません。",
+      "configPath": "専用の rclone 構成のパス",
+      "configPassword": "専用構成のパスワード",
+      "approve": "承認してタスクを準備",
+      "configure": "起動時の同期を設定",
+      "refresh": "状態を更新",
+      "clearApproval": "承認を解除"
+    },
     "cliImport": {
       "title": "CLIからインポート",
       "description": "以下にrcloneコマンドライン文字列を貼り付けてください。構文を解析してプロファイルオプションを設定します。",
@@ -3883,6 +3903,17 @@
     }
   },
   "backendErrors": {
+    "bootSync": {
+      "unsupported": "このプロファイルまたはエンジンは Windows のサインイン前に同期できません。",
+      "configPasswordInvalid": "このパスワードでは専用の rclone 構成を開けませんでした。",
+      "setupFailed": "起動時の同期を設定できませんでした。",
+      "removeTaskFirst": "承認を解除する前にスケジュール済みタスクを削除してください。",
+      "vssRequired": "プロファイルには VSS が必要なため、サインイン前に実行できません。",
+      "approvalChanged": "設定中に保存済みプロファイルが変更されました。保存してもう一度承認してください。",
+      "encryptedConfigRequired": "別に暗号化された rclone 構成を選択してください。",
+      "standardAccountRequired": "実行に使用する標準 Windows アカウントで同期を設定してください。",
+      "secureConnectionRequired": "設定を変更するには、サーバー認証付きの HTTPS を使用してください。"
+    },
     "workflow": {
       "stopDefaultMessage": "ワークフローがノードによって停止されました",
       "auditDefaultMessage": "監査ログエントリ",
