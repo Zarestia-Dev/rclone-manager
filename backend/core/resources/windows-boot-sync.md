@@ -10,6 +10,8 @@ The option applies to saved one-way Sync profiles on a Windows x64 host using th
 4. Open Windows Task Scheduler as an administrator. Import the generated file using its filename as the task name, and verify that the action launches the installed RClone Manager executable. Keep the listed standard account, the **At startup** trigger, and **Run whether user is logged on or not** with the Windows password. Leave **Run with highest privileges** and **Do not store password** cleared.
 5. After a cold boot, refresh the status in the Sync profile. Windows can reject the logon before RClone Manager runs and leave **Last Run Result** unchanged. The status checks Task Scheduler history when Windows makes it available. If an expected run is missing, check the batch-logon right and the stored Windows password in Task Scheduler.
 
+New boot Sync tasks for the same Windows account are spaced 30 seconds apart. Preserve the generated delay when importing each task. If other password-based tasks run at startup, give them a separate delay in Task Scheduler.
+
 Review the Sync on disposable folders with dry-run enabled before approving it for live data. The runner supports a single source, named remotes, and the Sync and inline filter options accepted at approval. It refuses VSS, inline credentials, external filter files, run-time macros, application-wide rclone overrides, and options it cannot translate faithfully. A boot-approved profile is skipped by app auto-start at sign-in to keep the two automatic launches from overlapping. Manual runs remain available.
 
 ## Changes and removal

@@ -3,9 +3,9 @@ use std::io;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::{Path, PathBuf};
-use std::ptr::null;
 
 use crate::context::ProductInfo;
+use crate::utils::app::windows_mutex::{NamedMutex, lock_named};
 
 use windows::Win32::Foundation::{
     ERROR_ALREADY_EXISTS, ERROR_FILE_NOT_FOUND, ERROR_INVALID_DATA, VARIANT_FALSE, VARIANT_TRUE,
@@ -62,46 +62,12 @@ pub fn handle_startup_args(product: &ProductInfo) -> Option<OwnedHandle> {
     }
 }
 
-/// Takes a named mutex, waiting up to `wait_ms` for its owner to release it or end. It stays
-/// taken for as long as the handle (and the thread that took it) lives.
-fn lock_named(name: &str, wait_ms: u32) -> io::Result<Option<OwnedHandle>> {
-    use windows_sys::Win32::Foundation::{WAIT_ABANDONED, WAIT_OBJECT_0, WAIT_TIMEOUT};
-    use windows_sys::Win32::System::Threading::{CreateMutexW, WaitForSingleObject};
-
-    let name: Vec<_> = name.encode_utf16().chain(std::iter::once(0)).collect();
-    unsafe {
-        let handle = CreateMutexW(null(), 0, name.as_ptr());
-        if handle.is_null() {
-            return Err(io::Error::last_os_error());
-        }
-        let handle = OwnedHandle::from_raw_handle(handle);
-        match WaitForSingleObject(handle.as_raw_handle(), wait_ms) {
-            WAIT_OBJECT_0 | WAIT_ABANDONED => Ok(Some(handle)),
-            WAIT_TIMEOUT => Ok(None),
-            _ => Err(io::Error::last_os_error()),
-        }
-    }
-}
-
-// Separate Windows sessions of the same account share one Run value and one task.
-struct UserLock(OwnedHandle);
-
-impl UserLock {
-    fn acquire(product: &ProductInfo, sid: &str) -> io::Result<Self> {
-        use windows_sys::Win32::Foundation::WAIT_TIMEOUT;
-        lock_named(
-            &format!(r"Global\{}.startup.{sid}", product.flatpak_id),
-            10_000,
-        )?
-        .map(Self)
-        .ok_or_else(|| io::Error::from_raw_os_error(WAIT_TIMEOUT as i32))
-    }
-}
-
-impl Drop for UserLock {
-    fn drop(&mut self) {
-        unsafe { windows_sys::Win32::System::Threading::ReleaseMutex(self.0.as_raw_handle()) };
-    }
+/// Separate Windows sessions of the same account share one Run value and one task.
+fn lock_user(product: &ProductInfo, sid: &str) -> io::Result<NamedMutex> {
+    NamedMutex::acquire(
+        &format!(r"Global\{}.startup.{sid}", product.flatpak_id),
+        10_000,
+    )
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -491,7 +457,7 @@ pub(super) fn change<T, E>(
     save: impl FnOnce() -> Result<T, E>,
 ) -> Result<Result<T, E>, String> {
     let sid = current_user_sid().map_err(message)?;
-    let _lock = UserLock::acquire(product, &sid).map_err(message)?;
+    let _lock = lock_user(product, &sid).map_err(message)?;
     let Some(transition) = mode()? else {
         return Ok(save());
     };

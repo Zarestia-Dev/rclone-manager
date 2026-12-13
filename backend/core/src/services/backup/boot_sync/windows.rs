@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -15,6 +16,7 @@ use crate::rclone::backend::{BackendManager, routing_transport::RoutingTransport
 use crate::rclone::binaries::util::compute_sha256;
 use crate::rclone::commands::common::resolve_profile_settings;
 use crate::services::{paths::AppPaths, settings::AppSettingsManager};
+use crate::utils::app::windows_mutex::NamedMutex;
 use crate::utils::types::remotes::{OperationType, ProfileConfig, RemoteSettings};
 
 const RUN_ARG: &str = "--run-windows-boot-sync";
@@ -24,6 +26,7 @@ const CONFIG_FILE: &str = "rclone.conf";
 const KEY_FILE: &str = "config.dpapi";
 const MAX_CONFIG: u64 = 8 * 1024 * 1024;
 const MAX_PLAN: u64 = 128 * 1024;
+const BOOT_DELAY_STEP_SECS: u64 = 30;
 const TASK_STATUS: &str = include_str!("../../../../resources/windows-boot-sync-status.ps1");
 
 #[derive(Serialize, Deserialize)]
@@ -52,6 +55,8 @@ struct Approval {
     engine: CheckedFile,
     config_hash: String,
     plan: SyncPlan,
+    #[serde(default = "initial_boot_delay")]
+    boot_delay_secs: u64,
 }
 
 pub async fn status(
@@ -130,6 +135,7 @@ pub async fn forget(
     }
     let root = profile_dir(app, remote, profile)?;
     crate::utils::spawn_blocking(move || {
+        let (_, _lock) = lock_boot_schedule(&root)?;
         if !root.exists() {
             return Ok(());
         }
@@ -302,14 +308,18 @@ fn prepare_files(
     }
     let key = dpapi::protect(config_password.as_bytes())
         .map_err(|_| crate::localized_error!("backendErrors.bootSync.setupFailed"))?;
+    let (workspace, _lock) = lock_boot_schedule(&root)?;
+    let boot_delay_secs = available_boot_delay(workspace)
+        .map_err(|_| crate::localized_error!("backendErrors.bootSync.setupFailed"))?;
     let approval = Approval {
         owner_sid,
         profile,
         engine,
         config_hash: digest(&config),
         plan,
+        boot_delay_secs,
     };
-    let xml = task_xml(&root, &exe, &approval.owner_sid)?;
+    let xml = task_xml(&root, &exe, &approval.owner_sid, boot_delay_secs)?;
     let task_path = task_file(&root)?;
     let parent = root
         .parent()
@@ -343,6 +353,53 @@ fn prepare_files(
         return Err(error);
     }
     Ok(task_path)
+}
+
+fn initial_boot_delay() -> u64 {
+    BOOT_DELAY_STEP_SECS
+}
+
+fn lock_boot_schedule(root: &Path) -> Result<(&Path, NamedMutex), String> {
+    let failed = || crate::localized_error!("backendErrors.bootSync.setupFailed");
+    let workspace = root.parent().and_then(Path::parent).ok_or_else(failed)?;
+    let key = digest(workspace.to_string_lossy().to_lowercase().as_bytes());
+    let lock = NamedMutex::acquire(&format!(r"Global\RCloneManagerBootSync.{key}"), 10_000)
+        .map_err(|_| failed())?;
+    Ok((workspace, lock))
+}
+
+// Tasks using stored Windows credentials can fail to log on when several boot
+// triggers fire together. Keep the approved profiles for this user spaced apart.
+fn available_boot_delay(workspace: &Path) -> io::Result<u64> {
+    let mut reserved = BTreeSet::new();
+    let installs = match fs::read_dir(workspace) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(initial_boot_delay()),
+        Err(error) => return Err(error),
+    };
+    for install in installs {
+        let install = install?;
+        if !is_hex(&install.file_name().to_string_lossy(), 16) || !install.file_type()?.is_dir() {
+            continue;
+        }
+        for profile in fs::read_dir(install.path())? {
+            let profile = profile?;
+            if !is_hex(&profile.file_name().to_string_lossy(), 24) || !profile.file_type()?.is_dir()
+            {
+                continue;
+            }
+            if let Ok(bytes) = read_limited(&profile.path().join(PLAN_FILE), MAX_PLAN)
+                && let Ok(approval) = serde_json::from_slice::<Approval>(&bytes)
+            {
+                reserved.insert(approval.boot_delay_secs);
+            }
+        }
+    }
+    let mut delay = initial_boot_delay();
+    while reserved.contains(&delay) {
+        delay += BOOT_DELAY_STEP_SECS;
+    }
+    Ok(delay)
 }
 
 fn profile_dir(app: &AppHandle, remote: &str, profile: &str) -> Result<PathBuf, String> {
@@ -503,7 +560,7 @@ fn task_file(root: &Path) -> Result<PathBuf, String> {
     Ok(root.join(format!("{}.xml", task_name(root)?)))
 }
 
-fn task_xml(root: &Path, exe: &Path, sid: &str) -> Result<String, String> {
+fn task_xml(root: &Path, exe: &Path, sid: &str, delay: u64) -> Result<String, String> {
     let task = task_name(root)?;
     let command = xml_escape(
         exe.to_str()
@@ -513,7 +570,7 @@ fn task_xml(root: &Path, exe: &Path, sid: &str) -> Result<String, String> {
     Ok(format!(
         r#"<Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo><URI>\{task}</URI></RegistrationInfo>
-  <Triggers><BootTrigger><Enabled>true</Enabled><Delay>PT30S</Delay></BootTrigger></Triggers>
+  <Triggers><BootTrigger><Enabled>true</Enabled><Delay>PT{delay}S</Delay></BootTrigger></Triggers>
   <Principals><Principal id="runner">
     <UserId>{sid}</UserId><LogonType>Password</LogonType><RunLevel>LeastPrivilege</RunLevel>
   </Principal></Principals>
@@ -679,16 +736,45 @@ mod tests {
         let root = Path::new(r"C:\Test & QA\0123456789abcdef\123456789012345678901234");
         let exe = Path::new(r"C:\Program Files\RClone Manager\RClone Manager.exe");
         let sid = "S-1-5-21-1-2-3-1001";
-        let xml = task_xml(root, exe, sid).unwrap();
+        let xml = task_xml(root, exe, sid, 60).unwrap();
         assert!(xml.contains(
             r"<URI>\RCloneManagerBootSync-0123456789abcdef-123456789012345678901234</URI>"
         ));
         assert!(xml.contains("<BootTrigger>"));
+        assert!(xml.contains("<Delay>PT60S</Delay>"));
         assert!(xml.contains("<LogonType>Password</LogonType>"));
         assert!(xml.contains("<RunLevel>LeastPrivilege</RunLevel>"));
         assert!(xml.contains(&format!("<UserId>{sid}</UserId>")));
         assert!(xml.contains(&format!("<Command>{}</Command>", exe.display())));
         assert!(xml.contains(r"-sync &quot;C:\Test &amp; QA\"));
+    }
+
+    #[test]
+    fn boot_delays_reserve_existing_slots_for_the_user_and_reuse_a_removed_slot() {
+        let temp = tempfile::tempdir().unwrap();
+        let workspace = temp.path().join(WORKSPACE);
+        assert_eq!(available_boot_delay(&workspace).unwrap(), 30);
+        let approval = || {
+            serde_json::json!({
+                "owner_sid": "S-1-5-21-1-2-3-1001",
+                "profile": {"path": "C:\\profile.json", "sha256": ""},
+                "engine": {"path": "C:\\rclone.exe", "sha256": ""},
+                "config_hash": "",
+                "plan": {"source": "C:\\Source", "destination": "nas:Mirror", "flags": []},
+            })
+        };
+        let first = workspace.join("0123456789abcdef/000000000000000000000001");
+        let second = workspace.join("1123456789abcdef/000000000000000000000002");
+        fs::create_dir_all(&first).unwrap();
+        fs::create_dir_all(&second).unwrap();
+        fs::write(first.join(PLAN_FILE), approval().to_string()).unwrap();
+        assert_eq!(available_boot_delay(&workspace).unwrap(), 60);
+        let mut staggered = approval();
+        staggered["boot_delay_secs"] = serde_json::json!(60);
+        fs::write(second.join(PLAN_FILE), staggered.to_string()).unwrap();
+        assert_eq!(available_boot_delay(&workspace).unwrap(), 90);
+        fs::remove_dir_all(&first).unwrap();
+        assert_eq!(available_boot_delay(&workspace).unwrap(), 30);
     }
 
     #[test]
