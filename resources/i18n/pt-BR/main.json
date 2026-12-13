@@ -1881,6 +1881,7 @@
       "size": "Tamanho",
       "contentStats": "Estatísticas de Conteúdo",
       "calculating": "Calculando o tamanho do diretório...",
+      "calculateSize": "Calcular tamanho",
       "containedFiles": "Arquivos Contidos",
       "totalSize": "Tamanho Total",
       "storage": "Armazenamento",
@@ -1996,6 +1997,7 @@
       "edit": "Editar",
       "cancel": "Cancelar",
       "saveError": "Falha ao salvar arquivo",
+      "discardConfirm": "Este arquivo tem alterações não salvas. Descartá-las?",
       "archiveContents": "Conteúdo do Arquivo",
       "shortcutTargets": "Alvos de Atalho",
       "extract": "Extrair",
@@ -3408,12 +3410,17 @@
       "firstModified": "Primeira Modificação",
       "sizeLargest": "Tamanho (Maior Primeiro)",
       "sizeSmallest": "Tamanho (Menor Primeiro)",
-      "label": "Ordenar"
+      "label": "Ordenar",
+      "typeAz": "Tipo (A-Z)",
+      "typeZa": "Tipo (Z-A)"
     },
     "columns": {
       "name": "Nome",
       "size": "Tamanho",
-      "modified": "Modificado"
+      "modified": "Modificado",
+      "type": "Tipo",
+      "visibleColumns": "Colunas Visíveis",
+      "visibleColumnsDescription": "Arraste as colunas para reorganizá-las ou clique no ícone de olho para escondê-las ou mostrá-las na lista."
     },
     "empty": {
       "noStarred": "Arquivos Sem Estrela",
@@ -3785,6 +3792,19 @@
         "keep": "Manter o que já está lá",
         "replace": "Substituir pelo recebido"
       }
+    },
+    "captions": {
+      "title": "Legendas da Grade",
+      "description": "Escolha o que aparece abaixo dos nomes na grade. Mais linhas aparecem quando os ícones são maiores.",
+      "first": "Primeira linha",
+      "second": "Segunda linha",
+      "third": "Terceira linha",
+      "none": "Nenhuma",
+      "notShown": "Não aparece neste tamanho de ícone."
+    },
+    "slowListing": {
+      "message": "Neste armazenamento, as colunas e legendas “Modificado” e “Tipo” exigem uma requisição por arquivo, então pastas grandes abrem devagar.",
+      "hide": "Ocultar “Modificado” e “Tipo”"
     }
   },
   "home": {
