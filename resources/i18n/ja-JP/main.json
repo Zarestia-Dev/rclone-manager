@@ -1365,15 +1365,15 @@
   "wizards": {
     "bootSync": {
       "title": "Windows にサインインする前に同期",
-      "importTask": "管理者としてタスク スケジューラにタスクをインポートします。指定された標準アカウントを保持し、その Windows パスワードを入力します。無効にするにはタスクを削除してから承認を解除します。",
+      "importTask": "タスクの実行アカウントは XML を変更できます。保存する前にタスク スケジューラでこれらの値を照合し、実行ファイルが使用中のインストールに属することを確認してください。",
       "taskFile": "タスクの XML ファイル",
       "completed": "起動時の同期が完了しました。",
       "running": "起動時の同期を実行中です。",
       "notRun": "タスクはまだ実行されていません。 実行されるはずだった場合は、タスク スケジューラでバッチ ログオンの権限と Windows パスワードを確認してください。",
       "batchLogonDenied": "Windows がバッチ ログオンを拒否しました。管理者にバッチ ジョブとしてログオンする権限の確認を依頼してください。",
       "checkCredentials": "Windows アカウントを確認し、タスク スケジューラでパスワードを更新してください。",
-      "needsApproval": "プロファイルまたは rclone 実行ファイルが変更されました。タスクを削除し、更新した構成を承認してください。",
-      "configUnavailable": "専用の rclone 構成が変更されたか、ロックを解除できませんでした。",
+      "needsApproval": "保存したプロファイルまたは rclone の実行ファイルが変更されました。保存した同期を再承認してください。",
+      "configUnavailable": "専用の rclone 設定を利用できないか、ロックを解除できませんでした。",
       "failed": "起動時の同期に失敗しました。タスク スケジューラで前回の実行結果を確認してください。",
       "consent": "保存済みプロファイルと、別の暗号化された rclone 構成を承認します。このタスクはアプリの保管庫がロックされていても構成にアクセスできます。アプリは保管庫の秘密情報をコピーしません。",
       "configPath": "専用の rclone 構成のパス",
@@ -1381,7 +1381,16 @@
       "approve": "承認してタスクを準備",
       "configure": "起動時の同期を設定",
       "refresh": "状態を更新",
-      "clearApproval": "承認を解除"
+      "clearApproval": "承認を解除",
+      "accountSid": "Windows アカウントの SID",
+      "taskCommand": "プログラム",
+      "taskArguments": "引数",
+      "taskPrivileges": "標準アカウントを最小権限で使用し、パスワードによるログオンを選択してください。Windows がパスワードを求めない場合はインポートを取り消してください。",
+      "taskMissing": "起動タスクが未インポートか削除されています。アプリ起動時の通常の同期が有効なら実行できます。",
+      "taskMismatch": "登録済みタスクのアカウント、権限、または操作が異なります。管理者にタスクを無効にして設定を確認するよう依頼してください。",
+      "taskDisabled": "Windows でスケジュールされたタスクが無効になっています。",
+      "taskUnavailable": "スケジュールされたタスクを確認できませんでした。",
+      "reapprove": "保存した同期を再承認"
     },
     "cliImport": {
       "title": "CLIからインポート",
@@ -3912,7 +3921,8 @@
       "approvalChanged": "設定中に保存済みプロファイルが変更されました。保存してもう一度承認してください。",
       "encryptedConfigRequired": "別に暗号化された rclone 構成を選択してください。",
       "standardAccountRequired": "実行に使用する標準 Windows アカウントで同期を設定してください。",
-      "secureConnectionRequired": "設定を変更するには、サーバー認証付きの HTTPS を使用してください。"
+      "secureConnectionRequired": "設定を変更するには、サーバー認証付きの HTTPS を使用してください。",
+      "taskDefinitionChanged": "Windows アカウントまたはタスクの操作が変更されました。タスクを確認して削除し、承認を取り消してから再設定してください。"
     },
     "workflow": {
       "stopDefaultMessage": "ワークフローがノードによって停止されました",

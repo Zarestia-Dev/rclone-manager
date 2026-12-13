@@ -1395,15 +1395,15 @@
   "wizards": {
     "bootSync": {
       "title": "Synchronizácia pred prihlásením do Windows",
-      "importTask": "V Plánovači úloh importuj úlohu ako správca. Ponechaj uvedený bežný účet a zadaj tam jeho heslo do Windows. Ak chceš funkciu vypnúť, odstráň úlohu a potom zruš schválenie.",
+      "importTask": "Účet úlohy môže súbor XML upraviť. Pred uložením úlohy porovnaj tieto hodnoty v Plánovači úloh a over, že program patrí k tvojej inštalácii.",
       "taskFile": "Súbor XML úlohy",
       "completed": "Synchronizácia pri štarte sa dokončila.",
       "running": "Synchronizácia pri štarte prebieha.",
       "notRun": "Úloha sa ešte nespustila. Ak sa už mala spustiť, skontroluj oprávnenie na dávkové prihlásenie a heslo účtu Windows v Plánovači úloh.",
       "batchLogonDenied": "Windows zamietol dávkové prihlásenie. Požiadaj správcu o kontrolu oprávnenia Prihlásiť sa ako dávková úloha.",
       "checkCredentials": "Skontroluj účet Windows a aktualizuj jeho heslo v Plánovači úloh.",
-      "needsApproval": "Profil alebo program rclone sa zmenil. Odstráň úlohu a schváľ aktualizovanú konfiguráciu.",
-      "configUnavailable": "Samostatnú konfiguráciu rclone sa nepodarilo odomknúť alebo sa zmenila.",
+      "needsApproval": "Uložený profil alebo program rclone sa zmenil. Znova schváľ uložený Sync.",
+      "configUnavailable": "Vyhradená konfigurácia rclone je nedostupná alebo sa nedá odomknúť.",
       "failed": "Synchronizácia pri štarte zlyhala. Skontroluj výsledok posledného spustenia v Plánovači úloh.",
       "consent": "Schvaľuješ uložený profil a samostatnú šifrovanú konfiguráciu rclone. Úloha má k tejto konfigurácii prístup aj pri zamknutom trezore aplikácie. Aplikácia z trezoru nekopíruje prihlasovacie údaje.",
       "configPath": "Cesta k samostatnej konfigurácii rclone",
@@ -1411,7 +1411,16 @@
       "approve": "Schváliť a pripraviť úlohu",
       "configure": "Nastaviť synchronizáciu pri štarte",
       "refresh": "Obnoviť stav",
-      "clearApproval": "Zrušiť schválenie"
+      "clearApproval": "Zrušiť schválenie",
+      "accountSid": "SID účtu Windows",
+      "taskCommand": "Program",
+      "taskArguments": "Argumenty",
+      "taskPrivileges": "Použi bežný účet s najnižšími oprávneniami a prihlásením pomocou hesla. Ak si Windows heslo nevyžiada, import zruš.",
+      "taskMissing": "Úloha ešte nebola importovaná alebo bola odstránená. Ak je zapnuté bežné spustenie Sync pri štarte aplikácie, stále môže prebehnúť.",
+      "taskMismatch": "Registrovaná úloha má iný účet, oprávnenia alebo akciu. Požiadaj správcu, aby ju deaktivoval a skontroloval jej nastavenia.",
+      "taskDisabled": "Naplánovaná úloha je vo Windows deaktivovaná.",
+      "taskUnavailable": "Naplánovanú úlohu sa nepodarilo overiť.",
+      "reapprove": "Znova schváliť uložený Sync"
     },
     "cliImport": {
       "title": "Import z CLI",
@@ -4055,7 +4064,8 @@
       "approvalChanged": "Uložený profil sa počas nastavovania zmenil. Ulož ho a schváľ znova.",
       "encryptedConfigRequired": "Vyber samostatnú šifrovanú konfiguráciu rclone.",
       "standardAccountRequired": "Nastav synchronizáciu pod bežným účtom Windows, ktorý ju bude spúšťať.",
-      "secureConnectionRequired": "Na zmenu nastavení sa pripoj cez HTTPS k serveru s overovaním prihlásenia."
+      "secureConnectionRequired": "Na zmenu nastavení sa pripoj cez HTTPS k serveru s overovaním prihlásenia.",
+      "taskDefinitionChanged": "Účet Windows alebo akcia úlohy sa zmenili. Over a odstráň úlohu, zruš schválenie a nastav ju znova."
     },
     "workflow": {
       "stopDefaultMessage": "Pracovný postup bol zastavený uzlom",

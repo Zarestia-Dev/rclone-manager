@@ -1380,15 +1380,15 @@
   "wizards": {
     "bootSync": {
       "title": "Sincronización antes de iniciar sesión en Windows",
-      "importTask": "Importa la tarea como administrador en el Programador de tareas. Conserva la cuenta estándar indicada e introduce allí su contraseña de Windows. Para desactivarla, elimina la tarea y luego borra la aprobación.",
+      "importTask": "La cuenta de la tarea puede modificar el XML. Antes de guardar, compara estos valores en el Programador de tareas y comprueba que el programa pertenece a tu instalación.",
       "taskFile": "Archivo XML de la tarea",
       "completed": "La sincronización al arrancar terminó.",
       "running": "La sincronización al arrancar está en curso.",
       "notRun": "La tarea todavía no se ha ejecutado. Si debería haberse ejecutado, comprueba el inicio de sesión por lotes y la contraseña de Windows en el Programador de tareas.",
       "batchLogonDenied": "Windows denegó el inicio de sesión por lotes. Pide al administrador que compruebe el derecho Iniciar sesión como trabajo por lotes.",
       "checkCredentials": "Comprueba la cuenta de Windows y actualiza su contraseña en el Programador de tareas.",
-      "needsApproval": "Cambió el perfil o el ejecutable de rclone. Elimina la tarea y aprueba la configuración actualizada.",
-      "configUnavailable": "La configuración dedicada de rclone ha cambiado o no se ha podido desbloquear.",
+      "needsApproval": "El perfil guardado o el ejecutable de rclone ha cambiado. Vuelve a aprobar la sincronización guardada.",
+      "configUnavailable": "La configuración dedicada de rclone no está disponible o no se pudo desbloquear.",
       "failed": "La sincronización al arrancar falló. Comprueba el último resultado en el Programador de tareas.",
       "consent": "Aprueba el perfil guardado y una configuración de rclone cifrada e independiente. La tarea puede acceder a ella con la bóveda de la aplicación bloqueada. La aplicación no copia secretos de la bóveda.",
       "configPath": "Ruta de la configuración dedicada de rclone",
@@ -1396,7 +1396,16 @@
       "approve": "Aprobar y preparar la tarea",
       "configure": "Configurar la sincronización al arrancar",
       "refresh": "Actualizar el estado",
-      "clearApproval": "Borrar la aprobación"
+      "clearApproval": "Borrar la aprobación",
+      "accountSid": "SID de la cuenta de Windows",
+      "taskCommand": "Programa",
+      "taskArguments": "Argumentos",
+      "taskPrivileges": "Usa la cuenta estándar con privilegios mínimos e inicio de sesión con contraseña. Si Windows no pide su contraseña, cancela la importación.",
+      "taskMissing": "La tarea de arranque aún no se ha importado o se ha eliminado. La sincronización al abrir la aplicación puede ejecutarse si está habilitada.",
+      "taskMismatch": "La cuenta, los privilegios o la acción de la tarea registrada son distintos. Pide al administrador que la deshabilite y revise su configuración.",
+      "taskDisabled": "La tarea programada está deshabilitada en Windows.",
+      "taskUnavailable": "No se pudo verificar la tarea programada.",
+      "reapprove": "Volver a aprobar la sincronización guardada"
     },
     "cliImport": {
       "title": "Importar desde CLI",
@@ -3983,7 +3992,8 @@
       "approvalChanged": "El perfil guardado cambió durante la configuración. Guárdalo y vuelve a aprobarlo.",
       "encryptedConfigRequired": "Elige una configuración de rclone cifrada e independiente.",
       "standardAccountRequired": "Configura la sincronización con la cuenta estándar de Windows que la ejecutará.",
-      "secureConnectionRequired": "Usa HTTPS con autenticación del servidor para cambiar estos ajustes."
+      "secureConnectionRequired": "Usa HTTPS con autenticación del servidor para cambiar estos ajustes.",
+      "taskDefinitionChanged": "La cuenta de Windows o la acción de la tarea han cambiado. Verifica y elimina la tarea, borra la aprobación y configúrala de nuevo."
     },
     "workflow": {
       "stopDefaultMessage": "Flujo de trabajo detenido por un nodo",

@@ -61,7 +61,8 @@ pub async fn autostart_profiles(
                     remote_name,
                     configs,
                     op_type,
-                );
+                )
+                .await;
             }
         }
     }
@@ -184,7 +185,7 @@ where
 }
 
 /// Spawns each enabled profile with the backend from the startup snapshot; returns how many.
-fn spawn_auto_start_profiles(
+async fn spawn_auto_start_profiles(
     app: &AppHandle,
     backend_name: &str,
     recorded: bool,
@@ -205,6 +206,7 @@ fn spawn_auto_start_profiles(
                 remote_name,
                 profile_name,
             )
+            .await
         {
             info!("Boot Sync owns this profile's automatic launch");
             continue;

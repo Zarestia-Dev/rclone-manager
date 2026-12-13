@@ -28,6 +28,31 @@ pub struct BootSyncStatus {
     prepared: bool,
     task_path: Option<PathBuf>,
     task_result: Option<i32>,
+    task_state: Option<BootSyncTaskState>,
+    task_details: Option<BootSyncTaskDetails>,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BootSyncTaskDetails {
+    account_sid: String,
+    command: String,
+    arguments: String,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum BootSyncTaskState {
+    #[cfg(all(windows, target_arch = "x86_64", not(feature = "librclone")))]
+    Missing,
+    #[cfg(all(windows, target_arch = "x86_64", not(feature = "librclone")))]
+    Matching,
+    #[cfg(all(windows, target_arch = "x86_64", not(feature = "librclone")))]
+    Mismatch,
+    #[cfg(all(windows, target_arch = "x86_64", not(feature = "librclone")))]
+    Disabled,
+    #[cfg(all(windows, target_arch = "x86_64", not(feature = "librclone")))]
+    Unavailable,
 }
 
 pub async fn get_status(
@@ -47,7 +72,27 @@ pub async fn get_status(
             prepared: false,
             task_path: None,
             task_result: None,
+            task_state: None,
+            task_details: None,
         })
+    }
+}
+
+pub async fn reapprove(
+    app: AppHandle,
+    remote: String,
+    profile: String,
+    backend: String,
+) -> Result<(), String> {
+    #[cfg(all(windows, target_arch = "x86_64", not(feature = "librclone")))]
+    return windows::reapprove(&app, &remote, &profile, &backend).await;
+
+    #[cfg(not(all(windows, target_arch = "x86_64", not(feature = "librclone"))))]
+    {
+        let _ = (app, remote, profile, backend);
+        Err(crate::localized_error!(
+            "backendErrors.bootSync.unsupported"
+        ))
     }
 }
 

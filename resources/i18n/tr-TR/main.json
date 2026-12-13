@@ -1380,15 +1380,15 @@
   "wizards": {
     "bootSync": {
       "title": "Windows oturum açmadan önce eşitle",
-      "importTask": "Görev Zamanlayıcı’da görevi yönetici olarak içe aktarın. Belirtilen standart hesabı koruyun ve Windows parolasını orada girin. Kapatmak için görevi kaldırıp onayı temizleyin.",
+      "importTask": "Görevin hesabı XML dosyasını değiştirebilir. Kaydetmeden önce bu değerleri Görev Zamanlayıcı’da karşılaştırın ve programın kurulumunuza ait olduğunu doğrulayın.",
       "taskFile": "Görev XML dosyası",
       "completed": "Başlangıç eşitlemesi tamamlandı.",
       "running": "Başlangıç eşitlemesi sürüyor.",
       "notRun": "Görev henüz çalışmadı. Görevin çalışmış olması gerekiyorsa Görev Zamanlayıcı’da toplu iş oturum açma hakkını ve Windows parolasını kontrol edin.",
       "batchLogonDenied": "Windows toplu iş oturumunu reddetti. Yöneticiden Toplu iş olarak oturum açma hakkını kontrol etmesini isteyin.",
       "checkCredentials": "Windows hesabını kontrol edin ve parolayı Görev Zamanlayıcı’da güncelleyin.",
-      "needsApproval": "Profil veya rclone yürütülebilir dosyası değişti. Görevi kaldırın ve güncel yapılandırmayı onaylayın.",
-      "configUnavailable": "Ayrı rclone yapılandırması değişti veya kilidi açılamadı.",
+      "needsApproval": "Kayıtlı profil veya rclone yürütülebilir dosyası değişti. Kayıtlı eşitlemeyi yeniden onaylayın.",
+      "configUnavailable": "Ayrı rclone yapılandırması kullanılamıyor veya kilidi açılamadı.",
       "failed": "Başlangıç eşitlemesi başarısız oldu. Görev Zamanlayıcı’da son çalışma sonucuna bakın.",
       "consent": "Kaydedilen profili ve ayrı bir şifreli rclone yapılandırmasını onaylayın. Görev, uygulama kasası kilitliyken bu yapılandırmaya erişebilir. Uygulama kasadan gizli bilgileri kopyalamaz.",
       "configPath": "Ayrı rclone yapılandırmasının yolu",
@@ -1396,7 +1396,16 @@
       "approve": "Onayla ve görevi hazırla",
       "configure": "Başlangıç eşitlemesini ayarla",
       "refresh": "Durumu yenile",
-      "clearApproval": "Onayı temizle"
+      "clearApproval": "Onayı temizle",
+      "accountSid": "Windows hesabının SID değeri",
+      "taskCommand": "Program",
+      "taskArguments": "Bağımsız değişkenler",
+      "taskPrivileges": "Standart hesabı en düşük ayrıcalıklarla ve parola ile oturum açarak kullanın. Windows parola istemezse içe aktarmayı iptal edin.",
+      "taskMissing": "Başlangıç görevi henüz içe aktarılmadı veya kaldırıldı. Etkinse, uygulama açılırken normal eşitleme yine çalışabilir.",
+      "taskMismatch": "Kayıtlı görevin hesabı, ayrıcalıkları veya eylemi farklı. Yöneticiye görevi devre dışı bırakmasını ve ayarlarını denetlemesini söyleyin.",
+      "taskDisabled": "Zamanlanmış görev Windows’ta devre dışı.",
+      "taskUnavailable": "Zamanlanmış görev doğrulanamadı.",
+      "reapprove": "Kayıtlı eşitlemeyi yeniden onayla"
     },
     "cliImport": {
       "title": "CLI'dan İçe Aktar",
@@ -3983,7 +3992,8 @@
       "approvalChanged": "Kayıtlı profil kurulum sırasında değişti. Kaydedip yeniden onaylayın.",
       "encryptedConfigRequired": "Ayrı bir şifreli rclone yapılandırması seçin.",
       "standardAccountRequired": "Eşitlemeyi çalıştıracak standart Windows hesabıyla kurun.",
-      "secureConnectionRequired": "Ayarları değiştirmek için sunucuda kimlik doğrulamalı HTTPS kullanın."
+      "secureConnectionRequired": "Ayarları değiştirmek için sunucuda kimlik doğrulamalı HTTPS kullanın.",
+      "taskDefinitionChanged": "Windows hesabı veya görev eylemi değişti. Görevi doğrulayıp kaldırın, onayı temizleyin ve yeniden ayarlayın."
     },
     "workflow": {
       "stopDefaultMessage": "İş akışı durdurma düğümüyle durduruldu",

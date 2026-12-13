@@ -3,12 +3,13 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::{
-    BootSyncRequest, BootSyncStatus,
+    BootSyncRequest, BootSyncStatus, BootSyncTaskDetails, BootSyncTaskState,
     plan::{PlanError, SyncPlan},
 };
 use crate::context::AppHandle;
@@ -27,7 +28,8 @@ const KEY_FILE: &str = "config.dpapi";
 const MAX_CONFIG: u64 = 8 * 1024 * 1024;
 const MAX_PLAN: u64 = 128 * 1024;
 const BOOT_DELAY_STEP_SECS: u64 = 30;
-const TASK_STATUS: &str = include_str!("../../../../resources/windows-boot-sync-status.ps1");
+const BOOT_SYNC_RETRIES: u8 = 2;
+const BOOT_SYNC_RETRY_DELAY: Duration = Duration::from_secs(60);
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -53,7 +55,10 @@ struct Approval {
     owner_sid: String,
     profile: CheckedFile,
     engine: CheckedFile,
-    config_hash: String,
+    #[serde(default, rename = "config_hash", skip_serializing)]
+    _legacy_config_hash: Option<serde::de::IgnoredAny>,
+    #[serde(default)]
+    executable: Option<PathBuf>,
     plan: SyncPlan,
     #[serde(default = "initial_boot_delay")]
     boot_delay_secs: u64,
@@ -69,53 +74,71 @@ pub async fn status(
         .state::<BackendManager>()
         .get_active_checked(Some(backend))
         .await?;
-    if !active.is_local {
-        return Ok(BootSyncStatus {
-            supported: false,
-            prepared: false,
-            task_path: None,
-            task_result: None,
-        });
+    let supported = active.is_local;
+    let mut status = BootSyncStatus {
+        supported,
+        prepared: false,
+        task_path: None,
+        task_result: None,
+        task_state: None,
+        task_details: None,
+    };
+    if !supported {
+        return Ok(status);
     }
     let root = profile_dir(app, remote, profile)?;
     crate::utils::spawn_blocking(move || {
-        let prepared = root.join(PLAN_FILE).is_file();
-        let task_result = if prepared { task_result(&root)? } else { None };
-        Ok(BootSyncStatus {
-            supported: true,
-            prepared,
-            task_path: if prepared {
-                Some(task_file(&root)?)
-            } else {
-                None
-            },
-            task_result,
-        })
+        if !root.join(PLAN_FILE).is_file() {
+            return Ok(status);
+        }
+        // Show the actual running program and Windows identity independently
+        // of the two editable files the standard user controls.
+        let exe = std::env::current_exe().map_err(|_| setup_failed())?;
+        let expected = task_details(&root, &exe, &standard_user_sid()?)?;
+        let task_path = task_file(&root)?;
+        let approval_matches = read_approval(&root).is_ok_and(|approval| {
+            approval
+                .task_details(&root)
+                .is_ok_and(|saved| saved == expected)
+        });
+        let (state, result) = if approval_matches {
+            task::status(&task_name(&root)?, &expected, &root.join(PLAN_FILE))
+                .unwrap_or((BootSyncTaskState::Unavailable, None))
+        } else {
+            (BootSyncTaskState::Mismatch, None)
+        };
+        status.prepared = true;
+        status.task_path = Some(task_path);
+        status.task_details = Some(expected);
+        status.task_result = result;
+        status.task_state = Some(state);
+        Ok(status)
     })
     .await
-    .map_err(|_| crate::localized_error!("backendErrors.bootSync.setupFailed"))?
+    .map_err(|_| setup_failed())?
 }
 
-fn task_result(root: &Path) -> Result<Option<i32>, String> {
-    let output = powershell()?
-        .args(["-Command", TASK_STATUS])
-        .env("RCM_BOOT_SYNC_TASK", task_name(root)?)
-        .env("RCM_BOOT_SYNC_APPROVAL", root.join(PLAN_FILE))
-        .output()
-        .map_err(|_| crate::localized_error!("backendErrors.bootSync.setupFailed"))?;
-    if output.status.code() == Some(3) {
-        return Ok(None);
+impl Approval {
+    fn task_details(&self, root: &Path) -> Result<BootSyncTaskDetails, String> {
+        let executable = match &self.executable {
+            Some(path) => path.clone(),
+            None => std::env::current_exe().map_err(|_| setup_failed())?,
+        };
+        task_details(root, &executable, &self.owner_sid)
     }
-    if !output.status.success() {
-        return Err(crate::localized_error!(
-            "backendErrors.bootSync.setupFailed"
-        ));
-    }
-    String::from_utf8_lossy(&output.stdout)
-        .trim()
-        .parse::<i64>()
-        .map(|code| Some(code as i32))
-        .map_err(|_| crate::localized_error!("backendErrors.bootSync.setupFailed"))
+}
+
+fn setup_failed() -> String {
+    crate::localized_error!("backendErrors.bootSync.setupFailed")
+}
+
+fn read_approval(root: &Path) -> io::Result<Approval> {
+    serde_json::from_slice(&read_limited(&root.join(PLAN_FILE), MAX_PLAN)?)
+        .map_err(io::Error::other)
+}
+
+fn task_registered(root: &Path) -> Result<bool, String> {
+    task::with_registered(&task_name(root)?, |task| Ok(task.is_some())).map_err(|_| setup_failed())
 }
 
 pub async fn forget(
@@ -139,28 +162,13 @@ pub async fn forget(
         if !root.exists() {
             return Ok(());
         }
-        if task_result(&root)?.is_some() {
+        let _runner = lock_runner(&root).map_err(|_| setup_failed())?;
+        if task_registered(&root)? {
             return Err(crate::localized_error!(
                 "backendErrors.bootSync.removeTaskFirst"
             ));
         }
-        // Remove only the enrollment files. Any unknown entry is kept for inspection.
-        for file in [
-            root.join(PLAN_FILE),
-            root.join(KEY_FILE),
-            root.join(CONFIG_FILE),
-            task_file(&root)?,
-        ] {
-            match fs::remove_file(file) {
-                Ok(()) => (),
-                Err(err) if err.kind() == io::ErrorKind::NotFound => (),
-                Err(_) => {
-                    return Err(crate::localized_error!(
-                        "backendErrors.bootSync.setupFailed"
-                    ));
-                }
-            }
-        }
+        remove_enrollment_files(&root, &task_file(&root)?).map_err(|_| setup_failed())?;
         fs::remove_dir(&root)
             .map_err(|_| crate::localized_error!("backendErrors.bootSync.setupFailed"))?;
         if let Some(parent) = root.parent() {
@@ -187,7 +195,7 @@ pub async fn prepare(app: &AppHandle, request: BootSyncRequest) -> Result<PathBu
         .state::<BackendManager>()
         .get_active_checked(Some(&backend))
         .await?;
-    if !active.is_local || !valid_entry(&remote) || config_password.is_empty() {
+    if !active.is_local || config_password.is_empty() {
         return Err(crate::localized_error!(
             "backendErrors.bootSync.unsupported"
         ));
@@ -202,6 +210,85 @@ pub async fn prepare(app: &AppHandle, request: BootSyncRequest) -> Result<PathBu
             "backendErrors.bootSync.encryptedConfigRequired"
         ));
     }
+    let (plan, approval) = resolve_approval(app, &remote, &profile, &backend).await?;
+    let engine = crate::services::check_binaries::read_rclone_binary(app);
+    let root = profile_dir(app, &remote, &profile)?;
+    let exe = std::env::current_exe().map_err(|_| setup_failed())?;
+    crate::utils::spawn_blocking(move || {
+        prepare_files(
+            root,
+            plan,
+            approval,
+            engine,
+            config_path,
+            config_password,
+            exe,
+        )
+    })
+    .await
+    .map_err(|_| setup_failed())?
+}
+
+pub async fn reapprove(
+    app: &AppHandle,
+    remote: &str,
+    profile: &str,
+    backend: &str,
+) -> Result<(), String> {
+    let (plan, saved_profile) = resolve_approval(app, remote, profile, backend).await?;
+    let root = profile_dir(app, remote, profile)?;
+    let engine = crate::services::check_binaries::read_rclone_binary(app);
+    crate::utils::spawn_blocking(move || {
+        let owner = standard_user_sid()?;
+        let (_, _schedule) = lock_boot_schedule(&root)?;
+        let _runner = lock_runner(&root).map_err(|_| setup_failed())?;
+        let mut approval = read_approval(&root).map_err(|_| setup_failed())?;
+        let expected = approval.task_details(&root)?;
+        let current = std::env::current_exe().map_err(|_| setup_failed())?;
+        if owner != approval.owner_sid || current.to_str() != Some(&expected.command) {
+            return Err(crate::localized_error!(
+                "backendErrors.bootSync.taskDefinitionChanged"
+            ));
+        }
+        let matches = task::with_registered(&task_name(&root)?, |task| {
+            task.map_or(Ok(true), |task| task::matches_details(task, &expected))
+        })
+        .map_err(|_| setup_failed())?;
+        if !matches {
+            return Err(crate::localized_error!(
+                "backendErrors.bootSync.taskDefinitionChanged"
+            ));
+        }
+        if !saved_profile.matches() || !engine.is_absolute() {
+            return Err(crate::localized_error!(
+                "backendErrors.bootSync.approvalChanged"
+            ));
+        }
+        approval.profile = saved_profile;
+        approval.plan = plan;
+        approval.engine = CheckedFile::new(engine).map_err(|_| setup_failed())?;
+        approval.executable = Some(current);
+        replace_approval(&root, &approval).map_err(|_| setup_failed())
+    })
+    .await
+    .map_err(|_| setup_failed())?
+}
+
+async fn resolve_approval(
+    app: &AppHandle,
+    remote: &str,
+    profile: &str,
+    backend: &str,
+) -> Result<(SyncPlan, CheckedFile), String> {
+    let active = app
+        .state::<BackendManager>()
+        .get_active_checked(Some(backend))
+        .await?;
+    if !active.is_local || !valid_entry(remote) {
+        return Err(crate::localized_error!(
+            "backendErrors.bootSync.unsupported"
+        ));
+    }
     let settings = app.state::<AppSettingsManager>();
     let store = settings
         .sub_settings("remotes")
@@ -214,10 +301,10 @@ pub async fn prepare(app: &AppHandle, request: BootSyncRequest) -> Result<PathBu
     // The boot worker can then verify it without opening or unlocking the app vault.
     let approved_profile = CheckedFile::new(remote_file)
         .map_err(|_| crate::localized_error!("backendErrors.bootSync.setupFailed"))?;
-    let remote_settings = RemoteSettings::load(settings.inner(), &remote)?;
+    let remote_settings = RemoteSettings::load(settings.inner(), remote)?;
     let saved = remote_settings
         .get_configs(OperationType::Sync)
-        .and_then(|profiles| profiles.get(&profile))
+        .and_then(|profiles| profiles.get(profile))
         .ok_or_else(|| crate::localized_error!("backendErrors.bootSync.unsupported"))?;
     if saved.app.use_vss {
         return Err(crate::localized_error!(
@@ -237,8 +324,7 @@ pub async fn prepare(app: &AppHandle, request: BootSyncRequest) -> Result<PathBu
         ));
     }
     let resolved =
-        resolve_profile_settings(app, &remote, &profile, OperationType::Sync, Some(&backend))
-            .await?;
+        resolve_profile_settings(app, remote, profile, OperationType::Sync, Some(backend)).await?;
     let transport = RoutingTransport::for_backend(app.clone(), resolved.backend);
     let schema = transport
         .rpc(
@@ -257,23 +343,7 @@ pub async fn prepare(app: &AppHandle, request: BootSyncRequest) -> Result<PathBu
         ));
     }
 
-    let engine = crate::services::check_binaries::read_rclone_binary(app);
-    let root = profile_dir(app, &remote, &profile)?;
-    let exe = std::env::current_exe()
-        .map_err(|_| crate::localized_error!("backendErrors.bootSync.setupFailed"))?;
-    crate::utils::spawn_blocking(move || {
-        prepare_files(
-            root,
-            plan,
-            approved_profile,
-            engine,
-            config_path,
-            config_password,
-            exe,
-        )
-    })
-    .await
-    .map_err(|_| crate::localized_error!("backendErrors.bootSync.setupFailed"))?
+    Ok((plan, approved_profile))
 }
 
 fn prepare_files(
@@ -295,13 +365,7 @@ fn prepare_files(
         .map_err(|_| crate::localized_error!("backendErrors.bootSync.setupFailed"))?;
     let config = read_limited(&config_path, MAX_CONFIG)
         .map_err(|_| crate::localized_error!("backendErrors.bootSync.setupFailed"))?;
-    let text = std::str::from_utf8(&config)
-        .map_err(|_| crate::localized_error!("backendErrors.bootSync.unsupported"))?;
-    if text
-        .lines()
-        .find(|line| !line.is_empty() && !line.starts_with('#'))
-        != Some("RCLONE_ENCRYPT_V0:")
-    {
+    if !is_encrypted_config(&config) {
         return Err(crate::localized_error!(
             "backendErrors.bootSync.encryptedConfigRequired"
         ));
@@ -315,7 +379,8 @@ fn prepare_files(
         owner_sid,
         profile,
         engine,
-        config_hash: digest(&config),
+        _legacy_config_hash: None,
+        executable: Some(exe.clone()),
         plan,
         boot_delay_secs,
     };
@@ -326,11 +391,9 @@ fn prepare_files(
         .ok_or_else(|| crate::localized_error!("backendErrors.bootSync.setupFailed"))?;
     fs::create_dir_all(parent)
         .map_err(|_| crate::localized_error!("backendErrors.bootSync.setupFailed"))?;
-    fs::create_dir(&root)
-        .map_err(|_| crate::localized_error!("backendErrors.bootSync.setupFailed"))?;
+    create_private_directory(&root, &approval.owner_sid).map_err(|_| setup_failed())?;
     let result = (|| -> Result<(), String> {
         let failed = || crate::localized_error!("backendErrors.bootSync.setupFailed");
-        restrict_directory(&root, &approval.owner_sid).map_err(|_| failed())?;
         let boot_config = root.join(CONFIG_FILE);
         write_new(&boot_config, &config).map_err(|_| failed())?;
         // listremotes reads the config without connecting to any of its remote endpoints.
@@ -388,10 +451,12 @@ fn available_boot_delay(workspace: &Path) -> io::Result<u64> {
             {
                 continue;
             }
-            if let Ok(bytes) = read_limited(&profile.path().join(PLAN_FILE), MAX_PLAN)
-                && let Ok(approval) = serde_json::from_slice::<Approval>(&bytes)
-            {
-                reserved.insert(approval.boot_delay_secs);
+            match read_approval(&profile.path()) {
+                Ok(approval) => {
+                    reserved.insert(approval.boot_delay_secs);
+                }
+                Err(error) if error.kind() == io::ErrorKind::NotFound => (),
+                Err(error) => return Err(error),
             }
         }
     }
@@ -415,8 +480,25 @@ fn profile_dir(app: &AppHandle, remote: &str, profile: &str) -> Result<PathBuf, 
     Ok(local.join(WORKSPACE).join(&install[..16]).join(&id[..24]))
 }
 
-pub fn startup_owns_profile(app: &AppHandle, remote: &str, profile: &str) -> bool {
-    profile_dir(app, remote, profile).is_ok_and(|root| root.join(PLAN_FILE).is_file())
+fn lock_runner(root: &Path) -> io::Result<NamedMutex> {
+    let key = digest(root.to_string_lossy().to_lowercase().as_bytes());
+    NamedMutex::acquire(&format!(r"Global\RCloneManagerBootSync.Run.{key}"), 0)
+}
+
+pub async fn startup_owns_profile(app: &AppHandle, remote: &str, profile: &str) -> bool {
+    let Ok(root) = profile_dir(app, remote, profile) else {
+        return false;
+    };
+    if !root.join(PLAN_FILE).is_file() {
+        return false;
+    }
+    crate::utils::spawn_blocking(move || {
+        // On an unreadable task, avoid a second automatic Sync. If the task
+        // is missing, a runner that started before removal may still be active.
+        task_registered(&root).unwrap_or(true) || lock_runner(&root).is_err()
+    })
+    .await
+    .unwrap_or(true)
 }
 
 pub fn handle_startup_args() {
@@ -463,55 +545,58 @@ fn run(root: &Path) -> Exit {
     {
         return Exit::InvalidApproval;
     }
-    let Ok(file) = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(root.join(PLAN_FILE))
-    else {
+    if !root.join(PLAN_FILE).is_file() {
         return Exit::InvalidApproval;
-    };
-    if file.try_lock().is_err() {
-        return Exit::AlreadyRunning;
     }
-    let Ok(data) = read_limited_from(&file, MAX_PLAN) else {
-        return Exit::InvalidApproval;
+    let Ok(_lock) = lock_runner(root) else {
+        return Exit::AlreadyRunning;
     };
-    let Ok(approval) = serde_json::from_slice::<Approval>(&data) else {
+    let Ok(approval) = read_approval(root) else {
         return Exit::InvalidApproval;
     };
     if approval.owner_sid != owner_sid || approval.plan.validate().is_err() {
         return Exit::InvalidApproval;
     }
-    if !approval.profile.matches() {
-        return Exit::ChangedProfile;
-    }
-    if !approval.engine.matches() {
-        return Exit::ChangedExecutable;
-    }
     let config = root.join(CONFIG_FILE);
-    if !read_limited(&config, MAX_CONFIG)
-        .is_ok_and(|content| digest(&content) == approval.config_hash)
-    {
-        return Exit::ConfigUnavailable;
+    let mut retries_left = BOOT_SYNC_RETRIES;
+    loop {
+        if !approval.profile.matches() {
+            return Exit::ChangedProfile;
+        }
+        if !approval.engine.matches() {
+            return Exit::ChangedExecutable;
+        }
+        if !read_limited(&config, MAX_CONFIG).is_ok_and(|content| is_encrypted_config(&content)) {
+            return Exit::ConfigUnavailable;
+        }
+        let Ok(key) =
+            read_limited(&root.join(KEY_FILE), MAX_PLAN).and_then(|bytes| dpapi::unprotect(&bytes))
+        else {
+            return Exit::ConfigUnavailable;
+        };
+        let Ok(key) = std::str::from_utf8(&key) else {
+            return Exit::ConfigUnavailable;
+        };
+        let code = rclone_command(&approval.engine.path, root, &config, key)
+            .args(approval.plan.args())
+            .status()
+            .ok()
+            .and_then(|status| status.code());
+        if code == Some(0) {
+            return Exit::Success;
+        }
+        if !should_retry_sync(code, retries_left) {
+            return Exit::SyncFailed;
+        }
+        retries_left -= 1;
+        std::thread::sleep(BOOT_SYNC_RETRY_DELAY);
     }
-    let Ok(key) =
-        read_limited(&root.join(KEY_FILE), MAX_PLAN).and_then(|bytes| dpapi::unprotect(&bytes))
-    else {
-        return Exit::ConfigUnavailable;
-    };
-    let Ok(key) = std::str::from_utf8(&key) else {
-        return Exit::ConfigUnavailable;
-    };
+}
 
-    if rclone_command(&approval.engine.path, root, &config, key)
-        .args(approval.plan.args())
-        .status()
-        .is_ok_and(|status| status.success())
-    {
-        Exit::Success
-    } else {
-        Exit::SyncFailed
-    }
+fn should_retry_sync(code: Option<i32>, retries_left: u8) -> bool {
+    // rclone may report a connection error during remote initialization as 1
+    // (uncategorized) or report a later retryable failure as 5 (temporary).
+    retries_left > 0 && matches!(code, Some(1 | 5))
 }
 
 fn rclone_command(exe: &Path, root: &Path, config: &Path, key: &str) -> Command {
@@ -560,13 +645,19 @@ fn task_file(root: &Path) -> Result<PathBuf, String> {
     Ok(root.join(format!("{}.xml", task_name(root)?)))
 }
 
+fn task_details(root: &Path, exe: &Path, sid: &str) -> Result<BootSyncTaskDetails, String> {
+    Ok(BootSyncTaskDetails {
+        account_sid: sid.to_owned(),
+        command: exe.to_str().ok_or_else(setup_failed)?.to_owned(),
+        arguments: format!(r#"{RUN_ARG} "{root}""#, root = root.display()),
+    })
+}
+
 fn task_xml(root: &Path, exe: &Path, sid: &str, delay: u64) -> Result<String, String> {
     let task = task_name(root)?;
-    let command = xml_escape(
-        exe.to_str()
-            .ok_or_else(|| crate::localized_error!("backendErrors.bootSync.setupFailed"))?,
-    );
-    let args = xml_escape(&format!(r#"{RUN_ARG} "{root}""#, root = root.display()));
+    let details = task_details(root, exe, sid)?;
+    let command = xml_escape(&details.command);
+    let args = xml_escape(&details.arguments);
     Ok(format!(
         r#"<Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo><URI>\{task}</URI></RegistrationInfo>
@@ -598,49 +689,16 @@ fn valid_entry(value: &str) -> bool {
 }
 
 fn standard_user_sid() -> Result<String, String> {
-    let output = powershell()?
-        .args([
-            "-Command",
-            r#"
-          $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-          if ($identity.User.Value -notlike 'S-1-5-21-*' -or
-              $identity.Groups.Value -contains 'S-1-5-32-544' -or
-              $identity.Groups.Value -contains 'S-1-5-32-551') { exit 1 }
-          [Console]::Write($identity.User.Value)
-        "#,
-        ])
-        .output()
-        .map_err(|_| crate::localized_error!("backendErrors.bootSync.standardAccountRequired"))?;
-    let sid = String::from_utf8_lossy(&output.stdout);
-    if !output.status.success()
-        || !sid.starts_with("S-1-5-21-")
-        || !sid
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || matches!(byte, b'S' | b'-'))
-    {
-        return Err(crate::localized_error!(
-            "backendErrors.bootSync.standardAccountRequired"
-        ));
-    }
-    Ok(sid.into_owned())
+    crate::utils::app::windows_token::standard_user_sid()
+        .map_err(|_| crate::localized_error!("backendErrors.bootSync.standardAccountRequired"))
 }
 
-fn powershell() -> Result<Command, String> {
-    use std::os::windows::process::CommandExt;
-    use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
-    let mut buffer = [0u16; 260];
-    let len = unsafe { GetSystemDirectoryW(buffer.as_mut_ptr(), buffer.len() as u32) } as usize;
-    if len == 0 || len >= buffer.len() {
-        return Err(crate::localized_error!(
-            "backendErrors.bootSync.setupFailed"
-        ));
-    }
-    let directory = PathBuf::from(String::from_utf16_lossy(&buffer[..len]));
-    let mut command = Command::new(directory.join(r"WindowsPowerShell\v1.0\powershell.exe"));
-    command
-        .creation_flags(0x0800_0000)
-        .args(["-NoLogo", "-NoProfile", "-NonInteractive"]);
-    Ok(command)
+fn is_encrypted_config(content: &[u8]) -> bool {
+    std::str::from_utf8(content).is_ok_and(|text| {
+        text.lines()
+            .find(|line| !line.is_empty() && !line.starts_with('#'))
+            == Some("RCLONE_ENCRYPT_V0:")
+    })
 }
 
 fn read_limited(path: &Path, max: u64) -> io::Result<Vec<u8>> {
@@ -686,37 +744,95 @@ fn digest(data: &[u8]) -> String {
         .collect()
 }
 
-fn restrict_directory(path: &Path, sid: &str) -> io::Result<()> {
-    let status = powershell()
-        .map_err(io::Error::other)?
-        .args([
-            "-Command",
-            r#"
-          $ErrorActionPreference = 'Stop'
-          $acl = [Security.AccessControl.DirectorySecurity]::new()
-          $acl.SetAccessRuleProtection($true, $false)
-          foreach ($sid in @($env:RCM_BOOT_SYNC_SID, 'S-1-5-18', 'S-1-5-32-544')) {
-              $identity = [Security.Principal.SecurityIdentifier]::new($sid)
-              $rule = [Security.AccessControl.FileSystemAccessRule]::new(
-                  $identity, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow')
-              $acl.AddAccessRule($rule)
-          }
-          Set-Acl -LiteralPath $env:RCM_BOOT_SYNC_DIR -AclObject $acl
-        "#,
-        ])
-        .env("RCM_BOOT_SYNC_DIR", path)
-        .env("RCM_BOOT_SYNC_SID", sid)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(io::Error::other(
-            "Could not protect the boot Sync directory",
-        ))
+fn create_private_directory(path: &Path, sid: &str) -> io::Result<()> {
+    use std::{os::windows::ffi::OsStrExt, ptr::null_mut};
+    use windows_sys::Win32::{
+        Foundation::LocalFree,
+        Security::{
+            Authorization::ConvertStringSecurityDescriptorToSecurityDescriptorW,
+            SECURITY_ATTRIBUTES,
+        },
+        Storage::FileSystem::CreateDirectoryW,
+    };
+
+    let path: Vec<_> = path.as_os_str().encode_wide().chain([0]).collect();
+    let descriptor: Vec<_> = format!("D:P(A;OICI;FA;;;{sid})(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)")
+        .encode_utf16()
+        .chain([0])
+        .collect();
+    let mut security_descriptor = null_mut();
+    unsafe {
+        if ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            descriptor.as_ptr(),
+            1,
+            &mut security_descriptor,
+            null_mut(),
+        ) == 0
+        {
+            return Err(io::Error::last_os_error());
+        }
+        let attributes = SECURITY_ATTRIBUTES {
+            nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+            lpSecurityDescriptor: security_descriptor,
+            bInheritHandle: 0,
+        };
+        let result = (CreateDirectoryW(path.as_ptr(), &attributes) == 0)
+            .then(io::Error::last_os_error)
+            .map_or(Ok(()), Err);
+        LocalFree(security_descriptor);
+        result
     }
+}
+
+fn is_config_temporary(name: &str) -> bool {
+    // rclone's Go config writer uses CreateTemp with rclone.conf and
+    // rclone.conf.old as prefixes. Older versions used a dotted suffix.
+    let Some(suffix) = name.strip_prefix(CONFIG_FILE) else {
+        return false;
+    };
+    let suffix = suffix.strip_prefix(".old").unwrap_or(suffix);
+    let suffix = suffix.strip_prefix('.').unwrap_or(suffix);
+    !suffix.is_empty() && suffix.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+fn remove_enrollment_files(root: &Path, task_path: &Path) -> io::Result<()> {
+    // Preserve unrelated entries, including directories with a matching prefix.
+    for entry in fs::read_dir(root)? {
+        let entry = entry?;
+        if entry.file_type()?.is_file() && is_config_temporary(&entry.file_name().to_string_lossy())
+        {
+            fs::remove_file(entry.path())?;
+        }
+    }
+    for path in [
+        root.join(PLAN_FILE),
+        root.join(KEY_FILE),
+        root.join(CONFIG_FILE),
+        root.join("approval.json.pending"),
+        task_path.to_owned(),
+    ] {
+        match fs::remove_file(path) {
+            Ok(()) => (),
+            Err(err) if err.kind() == io::ErrorKind::NotFound => (),
+            Err(err) => return Err(err),
+        }
+    }
+    Ok(())
+}
+
+fn replace_approval(root: &Path, approval: &Approval) -> io::Result<()> {
+    let pending = root.join("approval.json.pending");
+    // Discard a staging file left after a previous interrupted update.
+    match fs::remove_file(&pending) {
+        Ok(()) => (),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => (),
+        Err(err) => return Err(err),
+    }
+    write_new(
+        &pending,
+        &serde_json::to_vec(approval).map_err(io::Error::other)?,
+    )?;
+    fs::rename(pending, root.join(PLAN_FILE))
 }
 
 fn write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
@@ -726,6 +842,7 @@ fn write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
 }
 
 mod dpapi;
+mod task;
 
 #[cfg(test)]
 mod tests {
@@ -768,13 +885,67 @@ mod tests {
         fs::create_dir_all(&first).unwrap();
         fs::create_dir_all(&second).unwrap();
         fs::write(first.join(PLAN_FILE), approval().to_string()).unwrap();
+        let _running = lock_runner(&first).unwrap();
+        assert!(std::thread::scope(|s| s
+            .spawn(|| lock_runner(&first).is_err())
+            .join()
+            .unwrap()));
         assert_eq!(available_boot_delay(&workspace).unwrap(), 60);
         let mut staggered = approval();
         staggered["boot_delay_secs"] = serde_json::json!(60);
         fs::write(second.join(PLAN_FILE), staggered.to_string()).unwrap();
         assert_eq!(available_boot_delay(&workspace).unwrap(), 90);
+        drop(_running);
         fs::remove_dir_all(&first).unwrap();
         assert_eq!(available_boot_delay(&workspace).unwrap(), 30);
+    }
+
+    #[test]
+    fn clearing_approval_removes_rclone_staging_files_and_keeps_unrelated_entries() {
+        let root = tempfile::tempdir().unwrap();
+        let task = root.path().join("task.xml");
+        let gone = [
+            PLAN_FILE,
+            KEY_FILE,
+            CONFIG_FILE,
+            "task.xml",
+            "rclone.conf178",
+            "rclone.conf.old456",
+            "rclone.conf.789",
+            "approval.json.pending",
+        ];
+        for name in gone {
+            fs::write(root.path().join(name), []).unwrap();
+        }
+        fs::write(root.path().join("rclone.conf.notes"), []).unwrap();
+        fs::create_dir(root.path().join("rclone.conf555")).unwrap();
+        remove_enrollment_files(root.path(), &task).unwrap();
+        assert!(gone.iter().all(|name| !root.path().join(name).exists()));
+        assert!(root.path().join("rclone.conf.notes").is_file());
+        assert!(root.path().join("rclone.conf555").is_dir());
+    }
+
+    #[test]
+    fn rclone_can_replace_its_encrypted_config_between_runs() {
+        for contents in [
+            b"# Encrypted\n\nRCLONE_ENCRYPT_V0:\nfirst".as_slice(),
+            b"# Encrypted\nRCLONE_ENCRYPT_V0:\nnew ciphertext".as_slice(),
+        ] {
+            assert!(is_encrypted_config(contents));
+        }
+        assert!(!is_encrypted_config(b"[remote]\ntype = local"));
+    }
+
+    #[test]
+    fn sync_only_retries_temporary_or_uncategorized_rclone_failures_within_budget() {
+        for code in [1, 5] {
+            assert!(should_retry_sync(Some(code), BOOT_SYNC_RETRIES));
+            assert!(should_retry_sync(Some(code), 1));
+            assert!(!should_retry_sync(Some(code), 0));
+        }
+        for code in [None, Some(0), Some(2), Some(3), Some(6), Some(7), Some(9)] {
+            assert!(!should_retry_sync(code, BOOT_SYNC_RETRIES));
+        }
     }
 
     #[test]

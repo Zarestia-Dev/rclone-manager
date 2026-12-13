@@ -1,17 +1,18 @@
 use std::ffi::OsString;
 use std::io;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
-use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+use std::os::windows::io::OwnedHandle;
 use std::path::{Path, PathBuf};
 
 use crate::context::ProductInfo;
 use crate::utils::app::windows_mutex::{NamedMutex, lock_named};
+use crate::utils::app::{
+    windows_scheduler::{ComApartment, connect_local},
+    windows_token::current_user_sid,
+};
 
 use windows::Win32::Foundation::{
     ERROR_ALREADY_EXISTS, ERROR_FILE_NOT_FOUND, ERROR_INVALID_DATA, VARIANT_FALSE, VARIANT_TRUE,
-};
-use windows::Win32::System::Com::{
-    CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
 };
 use windows::Win32::System::TaskScheduler::*;
 use windows::Win32::System::Variant::VARIANT;
@@ -117,22 +118,6 @@ fn task_arguments(product: &ProductInfo) -> String {
     product.autostart_args.join(" ")
 }
 
-struct ComApartment;
-
-impl ComApartment {
-    fn initialize() -> windows::core::Result<Self> {
-        // This runs on the blocking pool or at entry to the uninstall helper.
-        unsafe { CoInitializeEx(None, COINIT_MULTITHREADED).ok()? };
-        Ok(Self)
-    }
-}
-
-impl Drop for ComApartment {
-    fn drop(&mut self) {
-        unsafe { CoUninitialize() };
-    }
-}
-
 struct Scheduler {
     service: ITaskService,
     folder: ITaskFolder,
@@ -156,25 +141,17 @@ struct Registration {
 
 impl Scheduler {
     fn connect(product: &ProductInfo, sid: String) -> windows::core::Result<Self> {
-        let apartment = ComApartment::initialize()?;
-        // The local Task Scheduler uses the caller's Windows identity.
-        unsafe {
-            let service: ITaskService =
-                CoCreateInstance(&TaskScheduler, None, CLSCTX_INPROC_SERVER)?;
-            let empty = VARIANT::default();
-            service.Connect(&empty, &empty, &empty, &empty)?;
-            let folder = service.GetFolder(&BSTR::from("\\"))?;
-            let name = BSTR::from(format!("{}{sid}", task_prefix(product)));
-            let user = BSTR::from(sid);
-            Ok(Self {
-                service,
-                folder,
-                name,
-                user,
-                product: *product,
-                _apartment: apartment,
-            })
-        }
+        let (service, folder, apartment) = connect_local()?;
+        let name = BSTR::from(format!("{}{sid}", task_prefix(product)));
+        let user = BSTR::from(sid);
+        Ok(Self {
+            service,
+            folder,
+            name,
+            user,
+            product: *product,
+            _apartment: apartment,
+        })
     }
 
     fn task(&self) -> Result<Option<Task>, String> {
@@ -306,52 +283,6 @@ impl Task {
 
 fn wide_path(path: &Path) -> BSTR {
     BSTR::from_wide(&path.as_os_str().encode_wide().collect::<Vec<_>>())
-}
-
-fn current_user_sid() -> io::Result<String> {
-    use std::ptr::{null_mut, read_unaligned};
-    use windows_sys::Win32::Foundation::LocalFree;
-    use windows_sys::Win32::Security::{
-        Authorization::ConvertSidToStringSidW, GetTokenInformation, TOKEN_QUERY, TOKEN_USER,
-        TokenUser,
-    };
-    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
-
-    unsafe {
-        let mut token = null_mut();
-        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        let token = OwnedHandle::from_raw_handle(token);
-        let mut length = 0;
-        GetTokenInformation(token.as_raw_handle(), TokenUser, null_mut(), 0, &mut length);
-        if length == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        let mut buffer = vec![0usize; (length as usize).div_ceil(size_of::<usize>())];
-        if GetTokenInformation(
-            token.as_raw_handle(),
-            TokenUser,
-            buffer.as_mut_ptr().cast(),
-            length,
-            &mut length,
-        ) == 0
-        {
-            return Err(io::Error::last_os_error());
-        }
-        let info = read_unaligned(buffer.as_ptr().cast::<TOKEN_USER>());
-        let mut sid = null_mut();
-        if ConvertSidToStringSidW(info.User.Sid, &mut sid) == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        let mut length = 0;
-        while *sid.add(length) != 0 {
-            length += 1;
-        }
-        let string = String::from_utf16_lossy(std::slice::from_raw_parts(sid, length));
-        LocalFree(sid.cast());
-        Ok(string)
-    }
 }
 
 fn message(error: impl ToString) -> String {
@@ -649,7 +580,7 @@ mod tests {
     #[test]
     #[ignore = "uses a disposable Run value on a Windows test machine"]
     fn regular_startup_updates_the_registry_when_scheduler_com_cannot_initialize() {
-        use windows::Win32::System::Com::COINIT_APARTMENTTHREADED;
+        use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 
         std::thread::spawn(|| {
             // Scheduler::connect requires MTA. Establish an incompatible COM apartment

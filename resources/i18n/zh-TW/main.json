@@ -1365,15 +1365,15 @@
   "wizards": {
     "bootSync": {
       "title": "在登入 Windows 前同步",
-      "importTask": "以系統管理員身分在工作排程器匯入工作。保留指定的標準帳戶，並在工作排程器輸入 Windows 密碼。要停用此功能，請先移除工作，再清除核准。",
+      "importTask": "工作帳戶可以修改 XML。儲存前，請在工作排程器中核對這些值，並確認程式屬於你的安裝。",
       "taskFile": "工作 XML 檔案",
       "completed": "開機同步已完成。",
       "running": "正在進行開機同步。",
       "notRun": "工作尚未執行。 若工作應已執行，請在工作排程器檢查批次登入權限和 Windows 密碼。",
       "batchLogonDenied": "Windows 拒絕批次登入。請管理員檢查以批次工作登入的權限。",
       "checkCredentials": "檢查 Windows 帳戶，並在工作排程器更新密碼。",
-      "needsApproval": "設定檔或 rclone 執行檔已變更。請移除工作並核准新的設定。",
-      "configUnavailable": "專用的 rclone 設定已變更或無法解鎖。",
+      "needsApproval": "已儲存的設定檔或 rclone 執行檔已變更。請重新核准已儲存的同步。",
+      "configUnavailable": "專用的 rclone 設定無法使用或無法解鎖。",
       "failed": "開機同步失敗。請在工作排程器檢查上次執行結果。",
       "consent": "核准已儲存的設定檔及個別加密的 rclone 設定。應用程式的保管庫鎖定時，工作仍可使用此設定。應用程式不會從保管庫複製機密。",
       "configPath": "專用 rclone 設定的路徑",
@@ -1381,7 +1381,16 @@
       "approve": "核准並準備工作",
       "configure": "設定開機同步",
       "refresh": "重新整理狀態",
-      "clearApproval": "清除核准"
+      "clearApproval": "清除核准",
+      "accountSid": "Windows 帳戶 SID",
+      "taskCommand": "程式",
+      "taskArguments": "引數",
+      "taskPrivileges": "使用標準帳戶與最低權限，並以密碼登入。如果 Windows 未要求輸入密碼，請取消匯入。",
+      "taskMissing": "啟動工作尚未匯入或已移除。如果已啟用應用程式啟動時的常規同步，它仍可執行。",
+      "taskMismatch": "已註冊工作的帳戶、權限或動作不同。請管理員停用該工作並檢查設定。",
+      "taskDisabled": "排程工作已在 Windows 中停用。",
+      "taskUnavailable": "無法驗證排程工作。",
+      "reapprove": "重新核准已儲存的同步"
     },
     "cliImport": {
       "title": "從 CLI 匯入",
@@ -3912,7 +3921,8 @@
       "approvalChanged": "已儲存的設定檔在設定期間變更。請儲存後再次核准。",
       "encryptedConfigRequired": "請選擇個別加密的 rclone 設定。",
       "standardAccountRequired": "請使用將執行工作的標準 Windows 帳戶設定同步。",
-      "secureConnectionRequired": "請透過具備驗證的 HTTPS 伺服器連線變更設定。"
+      "secureConnectionRequired": "請透過具備驗證的 HTTPS 伺服器連線變更設定。",
+      "taskDefinitionChanged": "Windows 帳戶或工作動作已變更。請檢查並移除工作，清除核准後重新設定。"
     },
     "workflow": {
       "stopDefaultMessage": "工作流程已被節點停止",

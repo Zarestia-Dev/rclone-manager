@@ -13,6 +13,8 @@ export interface BootSyncStatus {
   prepared: boolean;
   taskPath: string | null;
   taskResult: number | null;
+  taskState: 'missing' | 'matching' | 'mismatch' | 'disabled' | 'unavailable' | null;
+  taskDetails: { accountSid: string; command: string; arguments: string } | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -33,5 +35,9 @@ export class WindowsBootSyncService extends TauriBaseService {
 
   forget(profile: BootSyncProfile): Promise<void> {
     return this.invokeWithNotification('forget_boot_sync', { ...profile });
+  }
+
+  reapprove(profile: BootSyncProfile): Promise<void> {
+    return this.invokeWithNotification('reapprove_boot_sync', { ...profile });
   }
 }

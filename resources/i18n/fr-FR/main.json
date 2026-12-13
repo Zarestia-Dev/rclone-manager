@@ -1380,15 +1380,15 @@
   "wizards": {
     "bootSync": {
       "title": "Synchronisation avant la connexion à Windows",
-      "importTask": "Importez la tâche dans le Planificateur en tant qu’administrateur. Conservez le compte standard indiqué et saisissez-y son mot de passe Windows. Pour désactiver la fonction, supprimez la tâche puis effacez l’approbation.",
+      "importTask": "Le compte de la tâche peut modifier le fichier XML. Avant d’enregistrer, comparez ces valeurs dans le Planificateur de tâches et vérifiez que le programme appartient à votre installation.",
       "taskFile": "Fichier XML de la tâche",
       "completed": "La synchronisation au démarrage est terminée.",
       "running": "La synchronisation au démarrage est en cours.",
       "notRun": "La tâche n’a pas encore été exécutée. Si elle aurait dû s’exécuter, vérifiez le droit de connexion par lot et le mot de passe Windows dans le Planificateur.",
       "batchLogonDenied": "Windows a refusé la connexion par lot. Demandez à l’administrateur de vérifier le droit Ouvrir une session en tant que tâche.",
       "checkCredentials": "Vérifiez le compte Windows et actualisez son mot de passe dans le Planificateur de tâches.",
-      "needsApproval": "Le profil ou le binaire rclone a changé. Supprimez la tâche et approuvez la nouvelle configuration.",
-      "configUnavailable": "La configuration rclone dédiée a changé ou n’a pas pu être déverrouillée.",
+      "needsApproval": "Le profil enregistré ou l’exécutable rclone a changé. Approuvez de nouveau la synchronisation enregistrée.",
+      "configUnavailable": "La configuration rclone dédiée est indisponible ou n’a pas pu être déverrouillée.",
       "failed": "La synchronisation au démarrage a échoué. Vérifiez le dernier résultat dans le Planificateur.",
       "consent": "Approuvez le profil enregistré et une configuration rclone chiffrée distincte. La tâche peut y accéder quand le coffre de l’application est verrouillé. L’application ne copie aucun secret du coffre.",
       "configPath": "Chemin de la configuration rclone dédiée",
@@ -1396,7 +1396,16 @@
       "approve": "Approuver et préparer la tâche",
       "configure": "Configurer la synchronisation au démarrage",
       "refresh": "Actualiser l’état",
-      "clearApproval": "Effacer l’approbation"
+      "clearApproval": "Effacer l’approbation",
+      "accountSid": "SID du compte Windows",
+      "taskCommand": "Programme",
+      "taskArguments": "Arguments",
+      "taskPrivileges": "Utilisez le compte standard avec les privilèges minimaux et une connexion par mot de passe. Si Windows ne demande pas le mot de passe, annulez l’importation.",
+      "taskMissing": "La tâche de démarrage n’a pas été importée ou a été supprimée. La synchronisation au lancement de l’application peut encore s’exécuter si elle est activée.",
+      "taskMismatch": "Le compte, les privilèges ou l’action de la tâche enregistrée diffèrent. Demandez à l’administrateur de la désactiver et de vérifier ses paramètres.",
+      "taskDisabled": "La tâche planifiée est désactivée dans Windows.",
+      "taskUnavailable": "Impossible de vérifier la tâche planifiée.",
+      "reapprove": "Approuver de nouveau la synchronisation enregistrée"
     },
     "cliImport": {
       "title": "Importer depuis CLI",
@@ -3983,7 +3992,8 @@
       "approvalChanged": "Le profil enregistré a changé durant la configuration. Enregistrez-le et approuvez-le à nouveau.",
       "encryptedConfigRequired": "Choisissez une configuration rclone chiffrée distincte.",
       "standardAccountRequired": "Configurez la synchronisation sous le compte Windows standard qui l’exécutera.",
-      "secureConnectionRequired": "Utilisez HTTPS avec authentification du serveur pour modifier ces paramètres."
+      "secureConnectionRequired": "Utilisez HTTPS avec authentification du serveur pour modifier ces paramètres.",
+      "taskDefinitionChanged": "Le compte Windows ou l’action de la tâche a changé. Vérifiez et supprimez la tâche, effacez l’approbation et recommencez la configuration."
     },
     "workflow": {
       "stopDefaultMessage": "Flux de travail arrêté par un nœud",

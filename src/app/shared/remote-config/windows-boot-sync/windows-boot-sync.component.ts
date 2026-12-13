@@ -46,7 +46,18 @@ export class WindowsBootSyncComponent {
   private readGeneration = 0;
 
   protected readonly resultMessage = computed(() => {
-    const result = this.status()?.taskResult;
+    const status = this.status();
+    switch (status?.taskState) {
+      case 'missing':
+        return 'wizards.bootSync.taskMissing';
+      case 'mismatch':
+        return 'wizards.bootSync.taskMismatch';
+      case 'disabled':
+        return 'wizards.bootSync.taskDisabled';
+      case 'unavailable':
+        return 'wizards.bootSync.taskUnavailable';
+    }
+    const result = status?.taskResult;
     if (result === null || result === undefined) return null;
     switch (result >>> 0) {
       case 0:
@@ -62,6 +73,8 @@ export class WindowsBootSyncComponent {
       case 0x80070532:
       case 0x80070773:
         return 'wizards.bootSync.checkCredentials';
+      case 41:
+        return 'backendErrors.bootSync.standardAccountRequired';
       case 43:
       case 44:
         return 'wizards.bootSync.needsApproval';
@@ -95,17 +108,34 @@ export class WindowsBootSyncComponent {
 
   protected async prepare(): Promise<void> {
     if (this.pending() || !this.configPath.value.trim() || !this.configPassword.value) return;
-    const request = this.boot.prepare(
-      this.selection(),
-      this.configPath.value.trim(),
-      this.configPassword.value
-    );
+    this.pending.set(true);
+    const selection = this.selection();
+    try {
+      await this.boot.prepare(selection, this.configPath.value.trim(), this.configPassword.value);
+      if (selection === this.selection()) {
+        this.cancelSetup();
+        await this.refresh();
+      }
+    } catch {
+      // The service reports the error. Keep the form editable for another attempt.
+    } finally {
+      this.pending.set(false);
+    }
+  }
+
+  protected cancelSetup(): void {
+    this.configuring.set(false);
     this.configPassword.reset();
+  }
+
+  protected async reapprove(): Promise<void> {
+    if (this.pending()) return;
     this.pending.set(true);
     try {
-      await request;
-      this.configuring.set(false);
+      await this.boot.reapprove(this.selection());
       await this.refresh();
+    } catch {
+      // The service shows how to resolve the problem.
     } finally {
       this.pending.set(false);
     }

@@ -8,6 +8,21 @@
           <mat-label>{{ 'wizards.bootSync.taskFile' | translate }}</mat-label>
           <input matInput readonly [value]="current.taskPath ?? ''" />
         </mat-form-field>
+        @if (current.taskDetails; as task) {
+          <mat-form-field>
+            <mat-label>{{ 'wizards.bootSync.accountSid' | translate }}</mat-label>
+            <input matInput readonly [value]="task.accountSid" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ 'wizards.bootSync.taskCommand' | translate }}</mat-label>
+            <input matInput readonly [value]="task.command" [title]="task.command" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ 'wizards.bootSync.taskArguments' | translate }}</mat-label>
+            <input matInput readonly [value]="task.arguments" [title]="task.arguments" />
+          </mat-form-field>
+          <p>{{ 'wizards.bootSync.taskPrivileges' | translate }}</p>
+        }
         @if (resultMessage(); as message) {
           <p role="status">{{ message | translate }}</p>
         }
@@ -15,6 +30,15 @@
           {{ 'wizards.bootSync.refresh' | translate }}
         </button>
         @if (boot.canConfigure) {
+          @if (
+            current.taskState === 'matching' ||
+            current.taskState === 'missing' ||
+            current.taskState === 'disabled'
+          ) {
+            <button matButton type="button" [disabled]="pending()" (click)="reapprove()">
+              {{ 'wizards.bootSync.reapprove' | translate }}
+            </button>
+          }
           <button matButton type="button" [disabled]="pending()" (click)="forget()">
             {{ 'wizards.bootSync.clearApproval' | translate }}
           </button>
@@ -32,6 +56,9 @@
           </mat-form-field>
           <button matButton="filled" type="button" [disabled]="pending()" (click)="prepare()">
             {{ 'wizards.bootSync.approve' | translate }}
+          </button>
+          <button matButton type="button" [disabled]="pending()" (click)="cancelSetup()">
+            {{ 'common.cancel' | translate }}
           </button>
         } @else {
           <button matButton="outlined" type="button" (click)="configuring.set(true)">
