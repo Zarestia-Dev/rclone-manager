@@ -714,6 +714,13 @@
       "install": "Instalar driver",
       "dismissTooltip": "Não mostrar novamente"
     },
+    "sharedClientId": {
+      "title": "Usando o ID do cliente compartilhado do rclone",
+      "warning": "Todos os usuários do rclone o compartilham e o provedor limita a taxa de requisições, então navegar e criar pastas pode ficar lento ou falhar. O rclone está descontinuando esse ID.",
+      "info": "Todos os usuários do rclone o compartilham, então as requisições podem ficar mais lentas quando muita gente o usa. Ter seu próprio ID do cliente é opcional, mas recomendado.",
+      "guide": "Como criar seu próprio ID do cliente",
+      "add": "Adicionar ID do cliente"
+    },
     "battery": {
       "title": "Permitir atividade em segundo plano",
       "subtitle": "O Android pode pausar o acesso à rede com a tela desligada. Isente o RClone Manager da otimização de bateria para manter transferências e agendamentos em execução.",
