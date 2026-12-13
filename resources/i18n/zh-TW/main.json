@@ -1863,6 +1863,7 @@
       "size": "大小",
       "contentStats": "內容統計",
       "calculating": "正在計算資料夾大小...",
+      "calculateSize": "計算大小",
       "containedFiles": "包含檔案",
       "totalSize": "總大小",
       "storage": "儲存",
@@ -1973,6 +1974,7 @@
       "edit": "編輯",
       "cancel": "取消",
       "saveError": "檔案儲存失敗",
+      "discardConfirm": "此檔案有未儲存的更改。要捨棄嗎？",
       "archiveContents": "封存內容",
       "shortcutTargets": "捷徑目標",
       "extract": "解壓",
@@ -3369,12 +3371,17 @@
       "firstModified": "最早修改",
       "sizeLargest": "按大小（從大到小）",
       "sizeSmallest": "按大小（從小到大）",
-      "label": "排序"
+      "label": "排序",
+      "typeAz": "按類型升序",
+      "typeZa": "按類型降序"
     },
     "columns": {
       "name": "名稱",
       "size": "大小",
-      "modified": "修改時間"
+      "modified": "修改時間",
+      "type": "類型",
+      "visibleColumns": "可見欄位",
+      "visibleColumnsDescription": "拖動欄位以重新排序，或使用眼睛圖示在清單中隱藏或顯示它們。"
     },
     "empty": {
       "noStarred": "暫無收藏檔案",
@@ -3718,6 +3725,19 @@
         "keep": "保留已有的",
         "replace": "以傳入的取代"
       }
+    },
+    "captions": {
+      "title": "格狀說明文字",
+      "description": "選擇在格狀檢視中名稱下方顯示的內容。圖示越大，顯示的行數越多。",
+      "first": "第一行",
+      "second": "第二行",
+      "third": "第三行",
+      "none": "無",
+      "notShown": "目前圖示大小下不顯示。"
+    },
+    "slowListing": {
+      "message": "在此儲存空間上，「修改時間」和「類型」欄位及說明文字需要為每個檔案單獨發出請求，因此大型資料夾開啟較慢。",
+      "hide": "隱藏「修改時間」和「類型」"
     }
   },
   "home": {
