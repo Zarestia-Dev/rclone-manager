@@ -186,7 +186,7 @@ func TestVfsMountUnmount(t *testing.T) {
 		t.Errorf("expected fs %q, got %v", tmpDir, mountRes["fs"])
 	}
 
-	v, err := getOrCreateVFS(tmpDir)
+	v, _, err := getOrCreateVFS(tmpDir)
 	if err != nil {
 		t.Fatalf("getOrCreateVFS failed: %v", err)
 	}
@@ -210,6 +210,52 @@ func TestVfsMountUnmount(t *testing.T) {
 	vfsMutex.Unlock()
 	if inst != nil {
 		t.Errorf("expected VFS instance to be dropped after unmount, but still found")
+	}
+}
+
+func TestGetOrCreateVFSReportsCreation(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	v, created, err := getOrCreateVFS(tmpDir)
+	if err != nil {
+		t.Fatalf("first getOrCreateVFS failed: %v", err)
+	}
+	if !created {
+		t.Error("first getOrCreateVFS should report the instance as created")
+	}
+
+	again, created, err := getOrCreateVFS(tmpDir)
+	if err != nil {
+		t.Fatalf("second getOrCreateVFS failed: %v", err)
+	}
+	if created {
+		t.Error("second getOrCreateVFS should reuse the existing instance")
+	}
+	if again != v {
+		t.Error("second getOrCreateVFS should return the same instance")
+	}
+
+	// The stream handlers surface the same flag to the provider.
+	if _, err := rcVfsUnmount(context.Background(), rc.Params{"fs": tmpDir}); err != nil {
+		t.Fatalf("rcVfsUnmount failed: %v", err)
+	}
+	listRes, err := rcVfsList(context.Background(), rc.Params{"fs": tmpDir, "remote": ""})
+	if err != nil {
+		t.Fatalf("rcVfsList after unmount failed: %v", err)
+	}
+	if listRes["created_vfs"] != true {
+		t.Errorf("rcVfsList after unmount should report created_vfs=true, got %v", listRes["created_vfs"])
+	}
+	listRes, err = rcVfsList(context.Background(), rc.Params{"fs": tmpDir, "remote": ""})
+	if err != nil {
+		t.Fatalf("second rcVfsList failed: %v", err)
+	}
+	if listRes["created_vfs"] != false {
+		t.Errorf("second rcVfsList should report created_vfs=false, got %v", listRes["created_vfs"])
+	}
+
+	if _, err := rcVfsUnmount(context.Background(), rc.Params{"fs": tmpDir}); err != nil {
+		t.Fatalf("cleanup unmount failed: %v", err)
 	}
 }
 
@@ -406,7 +452,7 @@ func TestVfsStreamListSeesRemoteChangesWithoutPolling(t *testing.T) {
 	if names("")["root.txt"] || names("sub")["inner.txt"] {
 		t.Fatal("files exist before they were created")
 	}
-	v, err := getOrCreateVFS(tmpDir)
+	v, _, err := getOrCreateVFS(tmpDir)
 	if err != nil {
 		t.Fatal(err)
 	}

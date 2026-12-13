@@ -394,6 +394,29 @@ pub(crate) async fn unmount_remote_on_backend(
                 }
             });
 
+        let transport = RoutingTransport::for_backend(app.clone(), backend.clone());
+        if let Err(error) = transport
+            .rpc("vfs/stream/unmount", Some(&json!({ "fs": fs_name })))
+            .await
+        {
+            let error_msg = crate::localized_error!(
+                "backendErrors.request.failed",
+                "error" => &error
+            );
+            notify(
+                &app,
+                NotificationEvent::Mount(
+                    Target {
+                        backend: backend.name.clone(),
+                        remote: remote_name.clone(),
+                        profile: profile.clone(),
+                    },
+                    MountStage::UnmountFailed(error_msg.clone()),
+                ),
+            );
+            return Err(error_msg);
+        }
+
         let mut current_mounts = backend_manager
             .remote_cache_for(&backend.name)
             .get_mounted_remotes()
@@ -403,11 +426,6 @@ pub(crate) async fn unmount_remote_on_backend(
         backend_manager
             .remote_cache_for(&backend.name)
             .update_mounts_if_changed(current_mounts)
-            .await;
-
-        let transport = RoutingTransport::for_backend(app.clone(), backend.clone());
-        let _ = transport
-            .rpc("vfs/stream/unmount", Some(&json!({ "fs": fs_name })))
             .await;
 
         let backend_name = backend.name.clone();
