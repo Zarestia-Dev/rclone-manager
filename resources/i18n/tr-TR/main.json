@@ -1881,6 +1881,7 @@
       "size": "Boyut",
       "contentStats": "İçerik İstatistikleri",
       "calculating": "Klasör boyutu hesaplanıyor...",
+      "calculateSize": "Boyutu hesapla",
       "containedFiles": "İçerilen Dosyalar",
       "totalSize": "Toplam Boyut",
       "storage": "Depolama",
@@ -1996,6 +1997,7 @@
       "edit": "Düzenle",
       "cancel": "İptal",
       "saveError": "Dosya kaydedilemedi",
+      "discardConfirm": "Bu dosyada kaydedilmemiş değişiklikler var. Atılsın mı?",
       "archiveContents": "Arşiv İçeriği",
       "shortcutTargets": "Kısayol Hedefleri",
       "extract": "Çıkart",
@@ -3408,12 +3410,17 @@
       "firstModified": "İlk Değiştirilme",
       "sizeLargest": "Boyut (En Büyük)",
       "sizeSmallest": "Boyut (En Küçük)",
-      "label": "Sırala"
+      "label": "Sırala",
+      "typeAz": "Tür (A-Z)",
+      "typeZa": "Tür (Z-A)"
     },
     "columns": {
       "name": "Ad",
       "size": "Boyut",
-      "modified": "Değiştirilme"
+      "modified": "Değiştirilme",
+      "type": "Tür",
+      "visibleColumns": "Görünen Sütunlar",
+      "visibleColumnsDescription": "Sıralarını değiştirmek için sütunları sürükleyin veya listede gizlemek\/göstermek için göz simgesini kullanın."
     },
     "empty": {
       "noStarred": "Yıldızlı Dosya Yok",
@@ -3785,6 +3792,19 @@
         "keep": "Oradakini tut",
         "replace": "Gelenle değiştir"
       }
+    },
+    "captions": {
+      "title": "Izgara Alt Yazıları",
+      "description": "Izgarada adların altında nelerin gösterileceğini seçin. Simgeler büyüdükçe daha fazla satır görünür.",
+      "first": "Birinci satır",
+      "second": "İkinci satır",
+      "third": "Üçüncü satır",
+      "none": "Yok",
+      "notShown": "Bu simge boyutunda gösterilmez."
+    },
+    "slowListing": {
+      "message": "Bu depolamada “Değiştirilme” ve “Tür” sütunları ile alt yazıları her dosya için ayrı bir istek gerektirir, bu yüzden büyük klasörler yavaş açılır.",
+      "hide": "“Değiştirilme” ve “Tür” bilgilerini gizle"
     }
   },
   "home": {
