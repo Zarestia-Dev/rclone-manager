@@ -714,6 +714,13 @@
       "install": "Installer le pilote",
       "dismissTooltip": "Ne plus afficher"
     },
+    "sharedClientId": {
+      "title": "Utilisation de l'identifiant du client partagé de rclone",
+      "warning": "Tous les utilisateurs de rclone le partagent et le fournisseur limite son débit de requêtes, si bien que parcourir et créer des dossiers peut être lent ou échouer. rclone est en train de le retirer.",
+      "info": "Tous les utilisateurs de rclone le partagent, si bien que les requêtes peuvent ralentir lorsqu'il est très utilisé. Votre propre identifiant du client est facultatif, mais recommandé.",
+      "guide": "Comment créer votre propre identifiant du client",
+      "add": "Ajouter un identifiant du client"
+    },
     "battery": {
       "title": "Autoriser l'activité en arrière-plan",
       "subtitle": "Android peut suspendre l'accès au réseau lorsque l'écran est éteint. Exemptez RClone Manager de l'optimisation de la batterie pour que les transferts et les planifications continuent.",
