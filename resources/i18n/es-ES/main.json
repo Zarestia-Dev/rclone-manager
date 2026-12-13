@@ -1881,6 +1881,7 @@
       "size": "Tamaño",
       "contentStats": "Estadísticas de contenido",
       "calculating": "Calculando el tamaño de la carpeta...",
+      "calculateSize": "Calcular tamaño",
       "containedFiles": "Archivos contenidos",
       "totalSize": "Tamaño total",
       "storage": "Almacenamiento",
@@ -1996,6 +1997,7 @@
       "edit": "Editar",
       "cancel": "Cancelar",
       "saveError": "Error al guardar el archivo",
+      "discardConfirm": "Este archivo tiene cambios sin guardar. ¿Descartarlos?",
       "archiveContents": "Contenido del archivo",
       "shortcutTargets": "Objetivos del acceso directo",
       "extract": "Extraer",
@@ -3408,12 +3410,17 @@
       "firstModified": "Primera modificación",
       "sizeLargest": "Tamaño (de mayor a menor)",
       "sizeSmallest": "Tamaño (de menor a mayor)",
-      "label": "Ordenar"
+      "label": "Ordenar",
+      "typeAz": "Tipo (A-Z)",
+      "typeZa": "Tipo (Z-A)"
     },
     "columns": {
       "name": "Nombre",
       "size": "Tamaño",
-      "modified": "Modificado"
+      "modified": "Modificado",
+      "type": "Tipo",
+      "visibleColumns": "Columnas visibles",
+      "visibleColumnsDescription": "Arrastre las columnas para reordenarlas o use el icono de ojo para ocultarlas o mostrarlas en la lista."
     },
     "empty": {
       "noStarred": "No hay archivos favoritos",
@@ -3785,6 +3792,19 @@
         "keep": "Conservar el que ya está",
         "replace": "Reemplazar con el entrante"
       }
+    },
+    "captions": {
+      "title": "Subtítulos de la cuadrícula",
+      "description": "Elija qué se muestra bajo los nombres en la cuadrícula. Aparecen más líneas cuando los iconos son más grandes.",
+      "first": "Primera línea",
+      "second": "Segunda línea",
+      "third": "Tercera línea",
+      "none": "Ninguna",
+      "notShown": "No se muestra con este tamaño de icono."
+    },
+    "slowListing": {
+      "message": "En este almacenamiento, las columnas y los subtítulos «Modificado» y «Tipo» requieren una solicitud por cada archivo, por lo que las carpetas grandes se abren con lentitud.",
+      "hide": "Ocultar «Modificado» y «Tipo»"
     }
   },
   "home": {
