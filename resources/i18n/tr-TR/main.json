@@ -714,6 +714,13 @@
       "install": "Sürücüyü Yükle",
       "dismissTooltip": "Bir daha gösterme"
     },
+    "sharedClientId": {
+      "title": "rclone'un paylaşılan istemci kimliği kullanılıyor",
+      "warning": "Tüm rclone kullanıcıları bunu paylaşır ve sağlayıcı istek sayısını sınırlar; bu yüzden klasörlere göz atmak ve klasör oluşturmak yavaş olabilir ya da başarısız olabilir. rclone bu kimliği kullanımdan kaldırıyor.",
+      "info": "Tüm rclone kullanıcıları bunu paylaştığı için çok kişi kullandığında istekler yavaşlayabilir. Kendi istemci kimliğinizi oluşturmak isteğe bağlıdır, ancak önerilir.",
+      "guide": "Kendi istemci kimliğinizi oluşturma",
+      "add": "İstemci kimliği ekle"
+    },
     "battery": {
       "title": "Arka planda çalışmaya izin ver",
       "subtitle": "Android, ekran kapalıyken ağ erişimini durdurabilir. Aktarımların ve zamanlamaların sürmesi için RClone Manager'ı pil optimizasyonundan muaf tutun.",
