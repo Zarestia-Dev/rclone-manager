@@ -3530,7 +3530,6 @@
         "templateMode": "Premenovať pomocou šablóny",
         "replaceMode": "Nájsť a nahradiť text",
         "templateInput": "Šablóna",
-        "addPlaceholder": "Pridať",
         "findLabel": "Hľadaný text",
         "replaceLabel": "Nahradiť textom",
         "caseSensitive": "Rozlišovať veľké a malé písmená",
@@ -3539,7 +3538,6 @@
         "counterPadding": "Počet číslic (doplnenie)",
         "rename": "Premenovať",
         "original": "Pôvodný názov",
-        "newName": "Nový názov",
         "counter": "Počítadlo",
         "date": "Dátum",
         "modDate": "Dátum úpravy",
@@ -3565,7 +3563,10 @@
           "one": "{{count}} konflikt",
           "few": "{{count}} konflikty",
           "other": "{{count}} konfliktov"
-        }
+        },
+        "previewTitle": "Náhľad",
+        "optionsTitle": "Možnosti",
+        "addText": "Pridať text"
       },
       "index": {
         "title": "Generovať výpisy priečinkov",
@@ -3623,6 +3624,7 @@
       "rmdirsFailed": "Odstránenie prázdnych priečinkov v „{{name}}“ zlyhalo: {{error}}",
       "createFolderFailed": "Vytvorenie priečinka „{{name}}“ zlyhalo: {{error}}",
       "renameFailed": "Premenovanie '{{name}}' zlyhalo: {{error}}",
+      "renameManyFailed": "Premenovanie vybraných položiek zlyhalo: {{error}}",
       "emptyTrashFailed": "Vyprázdnenie koša v {{remote}} zlyhalo: {{error}}",
       "openFileFailed": "Súbor nie je možné otvoriť: chýba kontext vzdialeného servera",
       "minSelection": {

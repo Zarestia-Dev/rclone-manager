@@ -16,257 +16,302 @@
 </header>
 
 <main>
-  <!-- Mode Selection (Segment Control) -->
-  <mat-button-toggle-group
-    [value]="mode()"
-    (change)="setMode($event.value)"
-    name="multi-rename-mode"
-    class="segment-control"
-    hideSingleSelectionIndicator
-  >
-    <mat-button-toggle value="template">
-      {{ 'nautilus.modals.multiRename.templateMode' | translate }}
-    </mat-button-toggle>
-    <mat-button-toggle value="replace">
-      {{ 'nautilus.modals.multiRename.replaceMode' | translate }}
-    </mat-button-toggle>
-  </mat-button-toggle-group>
+  <div class="controls flat-fields">
+    <mat-button-toggle-group
+      [value]="mode()"
+      (change)="setMode($event.value)"
+      name="multi-rename-mode"
+      class="segment-control"
+      hideSingleSelectionIndicator
+    >
+      <mat-button-toggle value="template">
+        {{ 'nautilus.modals.multiRename.templateMode' | translate }}
+      </mat-button-toggle>
+      <mat-button-toggle value="replace">
+        {{ 'nautilus.modals.multiRename.replaceMode' | translate }}
+      </mat-button-toggle>
+    </mat-button-toggle-group>
 
-  <form [formGroup]="form">
-    <!-- Template Mode Inputs -->
-    @if (mode() === 'template') {
-      <div class="form-row">
-        <mat-form-field subscriptSizing="dynamic">
-          <mat-label>{{ 'nautilus.modals.multiRename.templateInput' | translate }}</mat-label>
-          <input
-            #templateInput
-            matInput
-            formControlName="template"
-            placeholder="[Original file name] - [Counter]"
-          />
-        </mat-form-field>
-        <button
-          matButton="outlined"
-          [cdkMenuTriggerFor]="placeholderMenu"
-          type="button"
-          class="add-placeholder-btn"
-        >
-          <mat-icon svgIcon="plus"></mat-icon>
-          {{ 'nautilus.modals.multiRename.addPlaceholder' | translate }}
-        </button>
-        <ng-template #placeholderMenu>
-          <div class="material-context-menu" cdkMenu>
+    <form [formGroup]="form">
+      <div class="card composer">
+        @if (mode() === 'template') {
+          <div class="pattern">
+            <div #mirror class="pattern-mirror" aria-hidden="true">
+              @for (s of templateSegments(); track $index) {
+                <span [class.token]="s.token">{{ s.text }}</span>
+              }
+            </div>
+            <input
+              #templateInput
+              class="pattern-input"
+              formControlName="template"
+              spellcheck="false"
+              autocomplete="off"
+              [attr.aria-label]="'nautilus.modals.multiRename.templateInput' | translate"
+              (input)="mirror.scrollLeft = templateInput.scrollLeft"
+              (scroll)="mirror.scrollLeft = templateInput.scrollLeft"
+            />
+          </div>
+          <div class="placeholder-chips">
+            @for (p of placeholders; track p.token) {
+              <button
+                type="button"
+                appPill
+                [tone]="usedTokens().has(p.token) ? 'accent' : null"
+                (click)="insertPlaceholder(p.token)"
+              >
+                <mat-icon svgIcon="plus"></mat-icon>
+                <span>{{ p.label | translate }}</span>
+              </button>
+            }
+          </div>
+          @if (showCounterConfig()) {
+            <div class="counter-row">
+              <label class="mini-field">
+                <span class="section-label">
+                  {{ 'nautilus.modals.multiRename.counterStart' | translate }}
+                </span>
+                <mat-form-field class="no-subscript" subscriptSizing="dynamic">
+                  <input matInput type="number" formControlName="counterStart" min="0" />
+                </mat-form-field>
+              </label>
+              <label class="mini-field">
+                <span class="section-label">
+                  {{ 'nautilus.modals.multiRename.counterStep' | translate }}
+                </span>
+                <mat-form-field class="no-subscript" subscriptSizing="dynamic">
+                  <input matInput type="number" formControlName="counterStep" min="1" />
+                </mat-form-field>
+              </label>
+              <div class="mini-field">
+                <span class="section-label">
+                  {{ 'nautilus.modals.multiRename.counterPadding' | translate }}
+                </span>
+                <mat-form-field class="no-subscript" subscriptSizing="dynamic">
+                  <mat-select
+                    formControlName="counterPadding"
+                    [aria-label]="'nautilus.modals.multiRename.counterPadding' | translate"
+                  >
+                    @for (n of [1, 2, 3, 4]; track n) {
+                      <mat-option [value]="n">{{ '1'.padStart(n, '0') }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+              </div>
+            </div>
+          }
+        } @else {
+          <label class="mini-field">
+            <span class="section-label">{{
+              'nautilus.modals.multiRename.findLabel' | translate
+            }}</span>
+            <mat-form-field class="no-subscript find" subscriptSizing="dynamic">
+              <input
+                matInput
+                formControlName="findText"
+                spellcheck="false"
+                [errorStateMatcher]="regexErrorMatcher"
+              />
+            </mat-form-field>
+          </label>
+          <label class="mini-field">
+            <span class="section-label">
+              {{ 'nautilus.modals.multiRename.replaceLabel' | translate }}
+            </span>
+            <mat-form-field class="no-subscript" subscriptSizing="dynamic">
+              <input matInput formControlName="replaceWith" spellcheck="false" />
+            </mat-form-field>
+          </label>
+          <div class="placeholder-chips">
             <button
-              class="menu-item"
-              cdkMenuItem
               type="button"
-              (click)="insertPlaceholder('[Original file name]')"
+              appPill
+              [tone]="formValue().caseSensitive ? 'accent' : null"
+              [selected]="!!formValue().caseSensitive"
+              (click)="flip('caseSensitive')"
             >
-              {{ 'nautilus.modals.multiRename.original' | translate }}
+              @if (formValue().caseSensitive) {
+                <mat-icon svgIcon="check-circle"></mat-icon>
+              }
+              <span>{{ 'nautilus.modals.multiRename.caseSensitive' | translate }}</span>
             </button>
             <button
-              class="menu-item"
-              cdkMenuItem
               type="button"
-              (click)="insertPlaceholder('[Counter]')"
+              appPill
+              [tone]="formValue().useRegex ? 'accent' : null"
+              [selected]="!!formValue().useRegex"
+              (click)="flip('useRegex')"
             >
-              {{ 'nautilus.modals.multiRename.counter' | translate }}
-            </button>
-            <button
-              class="menu-item"
-              cdkMenuItem
-              type="button"
-              (click)="insertPlaceholder('[Date]')"
-            >
-              {{ 'nautilus.modals.multiRename.date' | translate }}
-            </button>
-            <button
-              class="menu-item"
-              cdkMenuItem
-              type="button"
-              (click)="insertPlaceholder('[ModDate]')"
-            >
-              {{ 'nautilus.modals.multiRename.modDate' | translate }}
-            </button>
-            <button
-              class="menu-item"
-              cdkMenuItem
-              type="button"
-              (click)="insertPlaceholder('[Extension]')"
-            >
-              {{ 'nautilus.modals.multiRename.extension' | translate }}
+              @if (formValue().useRegex) {
+                <mat-icon svgIcon="check-circle"></mat-icon>
+              }
+              <span>{{ 'nautilus.modals.multiRename.useRegex' | translate }}</span>
             </button>
           </div>
-        </ng-template>
+        }
       </div>
 
-      <!-- Counter Config Panel -->
-      @if (showCounterConfig()) {
-        <div class="counter-config-grid">
-          <mat-form-field subscriptSizing="dynamic">
-            <mat-label>{{ 'nautilus.modals.multiRename.counterStart' | translate }}</mat-label>
-            <input matInput type="number" formControlName="counterStart" min="0" />
-          </mat-form-field>
-          <mat-form-field subscriptSizing="dynamic">
-            <mat-label>{{ 'nautilus.modals.multiRename.counterStep' | translate }}</mat-label>
-            <input matInput type="number" formControlName="counterStep" min="1" />
-          </mat-form-field>
-          <mat-form-field subscriptSizing="dynamic">
-            <mat-label>{{ 'nautilus.modals.multiRename.counterPadding' | translate }}</mat-label>
-            <mat-select formControlName="counterPadding">
-              <mat-option [value]="1">1 (e.g. 1)</mat-option>
-              <mat-option [value]="2">2 (e.g. 01)</mat-option>
-              <mat-option [value]="3">3 (e.g. 001)</mat-option>
-              <mat-option [value]="4">4 (e.g. 0001)</mat-option>
-            </mat-select>
-          </mat-form-field>
+      <section class="options" [class.open]="optionsOpen()">
+        <h3 class="options-title">{{ 'nautilus.modals.multiRename.optionsTitle' | translate }}</h3>
+        <button
+          type="button"
+          class="options-toggle"
+          [attr.aria-expanded]="optionsOpen()"
+          (click)="optionsOpen.set(!optionsOpen())"
+        >
+          <span>{{ 'nautilus.modals.multiRename.optionsTitle' | translate }}</span>
+          <mat-icon svgIcon="chevron-down"></mat-icon>
+        </button>
+        <div class="card options-body">
+          <div class="opt-row">
+            <span class="opt-title">
+              {{ 'nautilus.modals.multiRename.targetScope' | translate }}
+            </span>
+            <mat-form-field class="no-subscript opt-field" subscriptSizing="dynamic">
+              <mat-select
+                formControlName="targetScope"
+                [aria-label]="'nautilus.modals.multiRename.targetScope' | translate"
+              >
+                <mat-option value="all">
+                  {{ 'nautilus.modals.multiRename.targetScopeAll' | translate }}
+                </mat-option>
+                <mat-option value="files">
+                  {{ 'nautilus.modals.multiRename.targetScopeFiles' | translate }}
+                </mat-option>
+                <mat-option value="folders">
+                  {{ 'nautilus.modals.multiRename.targetScopeFolders' | translate }}
+                </mat-option>
+              </mat-select>
+            </mat-form-field>
+          </div>
+          <div class="opt-row">
+            <span class="opt-title">
+              {{ 'nautilus.modals.multiRename.caseTransform' | translate }}
+            </span>
+            <mat-form-field class="no-subscript opt-field" subscriptSizing="dynamic">
+              <mat-select
+                formControlName="caseTransform"
+                [aria-label]="'nautilus.modals.multiRename.caseTransform' | translate"
+              >
+                <mat-option value="none">
+                  {{ 'nautilus.modals.multiRename.caseNone' | translate }}
+                </mat-option>
+                <mat-option value="lowercase">
+                  {{ 'nautilus.modals.multiRename.caseLower' | translate }}
+                </mat-option>
+                <mat-option value="uppercase">
+                  {{ 'nautilus.modals.multiRename.caseUpper' | translate }}
+                </mat-option>
+                <mat-option value="titlecase">
+                  {{ 'nautilus.modals.multiRename.caseTitle' | translate }}
+                </mat-option>
+              </mat-select>
+            </mat-form-field>
+          </div>
+          <div class="opt-row">
+            <span class="opt-title">{{ 'nautilus.modals.multiRename.addText' | translate }}</span>
+            <div class="affix-pair">
+              <mat-form-field class="no-subscript" subscriptSizing="dynamic">
+                <input
+                  matInput
+                  formControlName="prefix"
+                  [placeholder]="'nautilus.modals.multiRename.prefix' | translate"
+                  [attr.aria-label]="'nautilus.modals.multiRename.prefix' | translate"
+                />
+              </mat-form-field>
+              <mat-form-field class="no-subscript" subscriptSizing="dynamic">
+                <input
+                  matInput
+                  formControlName="suffix"
+                  [placeholder]="'nautilus.modals.multiRename.suffix' | translate"
+                  [attr.aria-label]="'nautilus.modals.multiRename.suffix' | translate"
+                />
+              </mat-form-field>
+            </div>
+          </div>
+          <div class="opt-row">
+            <label class="opt-title" for="rename-keep-extension">
+              {{ 'nautilus.modals.multiRename.preserveExtension' | translate }}
+            </label>
+            <mat-slide-toggle
+              inputId="rename-keep-extension"
+              formControlName="preserveExtension"
+              [aria-label]="'nautilus.modals.multiRename.preserveExtension' | translate"
+            />
+          </div>
         </div>
-      }
-    }
-
-    <!-- Find & Replace Mode Inputs -->
-    @if (mode() === 'replace') {
-      <div class="form-row-grid">
-        <mat-form-field subscriptSizing="dynamic">
-          <mat-label>{{ 'nautilus.modals.multiRename.findLabel' | translate }}</mat-label>
-          <input
-            matInput
-            formControlName="findText"
-            [errorStateMatcher]="regexErrorMatcher"
-            placeholder="text to find"
-          />
-          @if (regexError(); as err) {
-            <mat-error>{{
-              'nautilus.modals.multiRename.invalidRegex' | translate: { error: err }
-            }}</mat-error>
-          }
-        </mat-form-field>
-        <mat-form-field subscriptSizing="dynamic">
-          <mat-label>{{ 'nautilus.modals.multiRename.replaceLabel' | translate }}</mat-label>
-          <input matInput formControlName="replaceWith" placeholder="replacement text" />
-        </mat-form-field>
-      </div>
-      <div class="checkbox-row">
-        <mat-checkbox formControlName="caseSensitive">
-          {{ 'nautilus.modals.multiRename.caseSensitive' | translate }}
-        </mat-checkbox>
-        <mat-checkbox formControlName="useRegex">
-          {{ 'nautilus.modals.multiRename.useRegex' | translate }}
-        </mat-checkbox>
-      </div>
-    }
-
-    <!-- Options Section: Scope, Case Transform, Affixes, Extension -->
-    <div class="options-grid">
-      <mat-form-field subscriptSizing="dynamic">
-        <mat-label>{{ 'nautilus.modals.multiRename.targetScope' | translate }}</mat-label>
-        <mat-select formControlName="targetScope">
-          <mat-option value="all">
-            {{ 'nautilus.modals.multiRename.targetScopeAll' | translate }}
-          </mat-option>
-          <mat-option value="files">
-            {{ 'nautilus.modals.multiRename.targetScopeFiles' | translate }}
-          </mat-option>
-          <mat-option value="folders">
-            {{ 'nautilus.modals.multiRename.targetScopeFolders' | translate }}
-          </mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <mat-form-field subscriptSizing="dynamic">
-        <mat-label>{{ 'nautilus.modals.multiRename.caseTransform' | translate }}</mat-label>
-        <mat-select formControlName="caseTransform">
-          <mat-option value="none">
-            {{ 'nautilus.modals.multiRename.caseNone' | translate }}
-          </mat-option>
-          <mat-option value="lowercase">
-            {{ 'nautilus.modals.multiRename.caseLower' | translate }}
-          </mat-option>
-          <mat-option value="uppercase">
-            {{ 'nautilus.modals.multiRename.caseUpper' | translate }}
-          </mat-option>
-          <mat-option value="titlecase">
-            {{ 'nautilus.modals.multiRename.caseTitle' | translate }}
-          </mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <mat-form-field subscriptSizing="dynamic">
-        <mat-label>{{ 'nautilus.modals.multiRename.prefix' | translate }}</mat-label>
-        <input matInput formControlName="prefix" />
-      </mat-form-field>
-
-      <mat-form-field subscriptSizing="dynamic">
-        <mat-label>{{ 'nautilus.modals.multiRename.suffix' | translate }}</mat-label>
-        <input matInput formControlName="suffix" />
-      </mat-form-field>
-    </div>
-
-    <div class="checkbox-row">
-      <mat-checkbox formControlName="preserveExtension">
-        {{ 'nautilus.modals.multiRename.preserveExtension' | translate }}
-      </mat-checkbox>
-    </div>
-  </form>
-
-  <!-- Status / Statistics Bar -->
-  <div class="stats-bar">
-    <span class="stat-pill" [class.changed]="changedCount() > 0">
-      <mat-icon svgIcon="pen"></mat-icon>
-      {{ 'nautilus.modals.multiRename.statsChanged' | translate: { count: changedCount() } }}
-    </span>
-    <span class="stat-pill unchanged">
-      {{ 'nautilus.modals.multiRename.statsUnchanged' | translate: { count: unchangedCount() } }}
-    </span>
-    @if (conflictCount() > 0) {
-      <span class="stat-pill conflict">
-        <mat-icon svgIcon="circle-exclamation"></mat-icon>
-        {{ 'nautilus.modals.multiRename.statsConflicts' | translate: { count: conflictCount() } }}
-      </span>
-    }
+      </section>
+    </form>
   </div>
 
-  <!-- Preview Table -->
-  <div class="preview-container">
-    <div class="preview-header">
-      <span class="col-type"></span>
-      <span class="col-orig">{{ 'nautilus.modals.multiRename.original' | translate }}</span>
-      <span class="col-arrow"></span>
-      <span class="col-new">{{ 'nautilus.modals.multiRename.newName' | translate }}</span>
+  <section class="preview" [style.--preview-rows]="previewItems().length">
+    <div class="preview-head">
+      <h3>{{ 'nautilus.modals.multiRename.previewTitle' | translate }}</h3>
+      @if (changedCount() > 0) {
+        <span appPill size="xs" tone="accent">
+          {{ 'nautilus.modals.multiRename.statsChanged' | translate: { count: changedCount() } }}
+        </span>
+      }
+      @if (conflictCount() > 0) {
+        <span appPill size="xs" tone="warn">
+          <mat-icon svgIcon="circle-exclamation"></mat-icon>
+          {{ 'nautilus.modals.multiRename.statsConflicts' | translate: { count: conflictCount() } }}
+        </span>
+      }
     </div>
-    <cdk-virtual-scroll-viewport itemSize="36" class="preview-list">
+    <cdk-virtual-scroll-viewport itemSize="56" class="preview-list">
       @for (p of previewItems(); track p.item.entry.Path) {
         <div class="preview-row" [class.has-error]="p.hasError" [class.is-changed]="p.isChanged">
-          <span class="col-type" [title]="p.isDir ? 'Folder' : 'File'">
-            <mat-icon [svgIcon]="p.isDir ? 'folder' : 'file'"></mat-icon>
-          </span>
-          <span class="col-orig" [title]="p.originalName">{{ p.originalName }}</span>
-          <span class="col-arrow">
-            <mat-icon svgIcon="right-arrow"></mat-icon>
-          </span>
-          <span class="col-new" [title]="p.newName">
-            {{ p.newName }}
-            @if (p.hasError) {
-              <mat-icon
-                svgIcon="circle-exclamation"
-                class="error-icon"
-                [attr.title]="'nautilus.modals.multiRename.duplicateOrInvalid' | translate"
-              ></mat-icon>
+          <mat-icon [svgIcon]="p.isDir ? 'folder' : 'file'" aria-hidden="true"></mat-icon>
+          <div class="names">
+            <span class="new truncate" [title]="p.newName">{{ p.newName }}</span>
+            @if (p.isChanged) {
+              <span class="old truncate" [title]="p.originalName">{{ p.originalName }}</span>
             }
-          </span>
+          </div>
+          @if (p.hasError) {
+            <span class="state">
+              <mat-icon svgIcon="circle-exclamation"></mat-icon>
+              {{ 'nautilus.modals.multiRename.duplicateOrInvalid' | translate }}
+            </span>
+          }
         </div>
       }
     </cdk-virtual-scroll-viewport>
-  </div>
+  </section>
 </main>
 
 <footer>
-  <button matButton="filled" data-tone="accent" type="button" (click)="dismiss()">
+  <div
+    class="status"
+    [class.ok]="!hasErrors() && hasChanges()"
+    [class.bad]="hasErrors()"
+    role="status"
+  >
+    @if (regexError(); as err) {
+      <mat-icon svgIcon="circle-exclamation"></mat-icon>
+      <span class="truncate">
+        {{ 'nautilus.modals.multiRename.invalidRegex' | translate: { error: err } }}
+      </span>
+    } @else if (conflictCount() > 0) {
+      <mat-icon svgIcon="circle-exclamation"></mat-icon>
+      <span class="truncate">
+        {{ 'nautilus.modals.multiRename.statsConflicts' | translate: { count: conflictCount() } }}
+      </span>
+    } @else {
+      <mat-icon svgIcon="check-circle"></mat-icon>
+      <span class="truncate">
+        {{ 'nautilus.modals.multiRename.statsChanged' | translate: { count: changedCount() } }}
+        ·
+        {{ 'nautilus.modals.multiRename.statsUnchanged' | translate: { count: unchangedCount() } }}
+      </span>
+    }
+  </div>
+  <button matButton="text" type="button" (click)="dismiss()">
     {{ 'common.cancel' | translate }}
   </button>
   <button
     matButton="filled"
-    data-tone="primary"
     type="button"
     [disabled]="hasErrors() || !hasChanges() || isSaving()"
     (click)="onConfirm()"

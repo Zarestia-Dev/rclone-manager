@@ -493,7 +493,7 @@ pub async fn delete(
 
 /// Every filter option set to "no filter", under the names a request takes them by.
 fn no_filter() -> serde_json::Map<String, Value> {
-    const LISTS: [&str; 12] = [
+    const LISTS: [&str; 16] = [
         "filter",
         "filter_from",
         "exclude",
@@ -505,23 +505,21 @@ fn no_filter() -> serde_json::Map<String, Value> {
         "files_from_raw",
         "files_from0",
         "metadata_filter",
-        "metadata_exclude",
-    ];
-    const LIMITS: [&str; 4] = ["min_age", "max_age", "min_size", "max_size"];
-    const METADATA_LISTS: [&str; 3] = [
         "metadata_filter_from",
+        "metadata_exclude",
         "metadata_exclude_from",
         "metadata_include",
+        "metadata_include_from",
     ];
+    const LIMITS: [&str; 4] = ["min_age", "max_age", "min_size", "max_size"];
     let mut options = serde_json::Map::new();
-    for name in LISTS.into_iter().chain(METADATA_LISTS) {
+    for name in LISTS {
         options.insert(name.into(), json!([]));
     }
     for name in LIMITS {
         options.insert(name.into(), json!("off"));
     }
     options.insert("hash_filter".into(), json!(""));
-    options.insert("metadata_include_from".into(), json!([]));
     options
 }
 
@@ -591,8 +589,8 @@ pub async fn rename(
 #[cfg(test)]
 mod tests {
     use super::{
-        ExistingFiles, FsItem, TransferMode, TransferOptions, refuse_transfer_into_itself,
-        transfer_inputs,
+        ExistingFiles, FsItem, RenameItem, TransferMode, TransferOptions,
+        refuse_transfer_into_itself, rename_inputs, transfer_inputs,
     };
     use serde_json::{Value, json};
 
@@ -604,6 +602,56 @@ mod tests {
             is_dir,
             existing_files: ExistingFiles::Replace,
         }
+    }
+
+    #[test]
+    fn a_folder_is_renamed_without_any_filter_and_a_file_is_just_moved() {
+        let renames = [
+            RenameItem {
+                remote: "src:".into(),
+                src_path: "docs".into(),
+                dst_path: "papers".into(),
+                is_dir: true,
+            },
+            RenameItem {
+                remote: "src:".into(),
+                src_path: "a.txt".into(),
+                dst_path: "b.txt".into(),
+                is_dir: false,
+            },
+        ];
+        let inputs = rename_inputs(&renames);
+        assert_eq!(
+            inputs[1],
+            json!({
+                "_path": "operations/movefile",
+                "srcFs": "src:",
+                "srcRemote": "a.txt",
+                "dstFs": "src:",
+                "dstRemote": "b.txt",
+            })
+        );
+
+        let folder = inputs[0].as_object().unwrap();
+        assert_eq!(folder["_path"], "sync/move");
+        assert_eq!(folder["srcFs"], "src:docs");
+        assert_eq!(folder["dstFs"], "src:papers");
+        assert_eq!(folder["deleteEmptySrcDirs"], true);
+        // Each way of excluding a file is switched off, for the whole folder to move.
+        for list in [
+            "filter",
+            "exclude",
+            "include",
+            "exclude_if_present",
+            "files_from",
+            "metadata_exclude",
+        ] {
+            assert_eq!(folder[list], json!([]), "{list}");
+        }
+        for limit in ["min_age", "max_age", "min_size", "max_size"] {
+            assert_eq!(folder[limit], "off", "{limit}");
+        }
+        assert_eq!(folder["hash_filter"], "");
     }
 
     #[test]

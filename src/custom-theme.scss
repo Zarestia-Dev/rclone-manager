@@ -1011,12 +1011,14 @@ button {
 
 // The controls of a setting row (app-setting-row) are drawn as GNOME draws them: a flat tint, no
 // line, 34px high (44px under a finger), a 2px ring inside for focus and for an error. The field
-// colour stays Material's, which this theme already maps to libadwaita's.
+// colour stays Material's, which this theme already maps to libadwaita's. `.flat-fields` gives
+// the same look to controls that sit in a layout of their own.
 app-setting-group .list > * + * {
   box-shadow: inset 0 1px 0 var(--card-shade-color);
 }
 
-app-setting-row {
+app-setting-row,
+.flat-fields {
   --mat-form-field-container-height: 34px;
   --mat-form-field-container-vertical-padding: 7px;
   --mat-form-field-container-text-size: var(--font-size-md);
@@ -1212,6 +1214,11 @@ $contrast-line: color-mix(in srgb, var(--window-fg-color) 50%, transparent);
     min-width: 0 !important;
     height: 96vh !important;
     margin: 0 !important;
+  }
+
+  // The sheet sits outside .app-wrapper, so it keeps clear of the system navigation bar itself.
+  .mobile-sheet-dialog .mat-mdc-dialog-surface {
+    padding-bottom: env(safe-area-inset-bottom);
   }
 
   .mobile-sheet-dialog mat-dialog-container.mat-mdc-dialog-container,
