@@ -946,10 +946,11 @@ export class ModalService extends TauriBaseService {
   openMultiRename<TResult = boolean>(data: {
     items: FileBrowserItem[];
     remote: ExplorerRoot;
+    existingNames: string[];
   }): DialogRefLike<TResult> {
     return this.openModal('multi-rename', {
       ...STANDARD_MODAL_SIZE,
-      maxWidth: '780px',
+      maxWidth: '900px',
       maxHeight: '850px',
       disableClose: true,
       data,

@@ -367,7 +367,13 @@ export class NautilusActionsService {
     const items = this.selectionSvc.getSelectedItemsList(this.tabSvc.activeFiles());
     if (items.length === 0) return;
 
-    const ref = this.modalService.openMultiRename({ items, remote });
+    const selected = new Set(items.map(item => item.entry.Name));
+    const existingNames = this.tabSvc
+      .activeFiles()
+      .map(f => f.entry.Name)
+      .filter(name => !selected.has(name));
+
+    const ref = this.modalService.openMultiRename({ items, remote, existingNames });
 
     const changed = await firstValueFrom(ref.afterClosed());
     if (changed) this._clearSelectionIn(remote, path);

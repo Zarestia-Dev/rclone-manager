@@ -24,6 +24,15 @@ fn update_local_config_password(
         .map_err(|e| format!("Failed to update Local config password: {e}"))
 }
 
+/// Mirrors the Local config password into the in-memory Local backend.
+async fn set_local_backend_config_password(app: &AppHandle, password: Option<String>) {
+    let backend_manager = app.state::<BackendManager>();
+    if let Some(mut backend) = backend_manager.get(LOCAL_BACKEND_NAME).await {
+        backend.config_password = password;
+        let _ = backend_manager.update(LOCAL_BACKEND_NAME, backend).await;
+    }
+}
+
 pub async fn store_config_password(app: AppHandle, password: String) -> Result<(), String> {
     info!("Storing rclone config password");
 
@@ -36,12 +45,7 @@ pub async fn store_config_password(app: AppHandle, password: String) -> Result<(
 
     crate::services::bridge::emit(RCLONE_PASSWORD_STORED, ());
 
-    let backend_manager = app.state::<BackendManager>();
-    if let Some(mut backend) = backend_manager.get(LOCAL_BACKEND_NAME).await {
-        backend.config_password = Some(password.clone());
-        let _ = backend_manager.update(LOCAL_BACKEND_NAME, backend).await;
-        debug!("Updated in-memory Local backend config password");
-    }
+    set_local_backend_config_password(&app, Some(password)).await;
 
     info!("Password stored successfully");
     Ok(())
@@ -92,11 +96,7 @@ pub async fn remove_config_password(app: AppHandle) -> Result<(), String> {
     update_local_config_password(manager.inner(), None)
         .map_err(|e| format!("Failed to clear config password: {e}"))?;
 
-    let backend_manager = app.state::<BackendManager>();
-    if let Some(mut backend) = backend_manager.get(LOCAL_BACKEND_NAME).await {
-        backend.config_password = None;
-        let _ = backend_manager.update(LOCAL_BACKEND_NAME, backend).await;
-    }
+    set_local_backend_config_password(&app, None).await;
 
     rclone_env::clear_config_password();
     info!("Password removed successfully");
@@ -258,6 +258,11 @@ pub async fn is_config_encrypted(app: AppHandle) -> Result<bool, String> {
     }
 }
 
+/// rclone's `--password-command` reads the password from this variable of its own
+/// environment: a command line is readable by every local user, an environment is not.
+#[cfg(not(feature = "librclone"))]
+const PASSWORD_ENV: &str = "RCM_CONFIG_PASSWORD";
+
 #[cfg(not(feature = "librclone"))]
 async fn run_encryption_command(
     app: &AppHandle,
@@ -268,17 +273,9 @@ async fn run_encryption_command(
     let config_path = backend_manager.get_local().await.config_path;
 
     let password_command = if cfg!(windows) {
-        use base64::{Engine as _, engine::general_purpose::STANDARD};
-        let base64_pass = STANDARD.encode(password);
-        format!(
-            "powershell -NoProfile -Command \"[Console]::Out.Write([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{base64_pass}')))\""
-        )
+        format!("powershell -NoProfile -Command [Console]::Out.Write($env:{PASSWORD_ENV})")
     } else {
-        let mut octal_pass = String::new();
-        for byte in password.as_bytes() {
-            octal_pass.push_str(&format!("\\{:03o}", byte));
-        }
-        format!("sh -c \"printf '{octal_pass}'\"")
+        format!("printenv {PASSWORD_ENV}")
     };
 
     let output = build_rclone_command(app, None, config_path.as_deref(), None)
@@ -289,6 +286,7 @@ async fn run_encryption_command(
             "--password-command",
             &password_command,
         ])
+        .env(PASSWORD_ENV, password)
         .output()
         .await
         .map_err(
@@ -324,120 +322,86 @@ async fn run_encryption_command(
     Err(crate::localized_error!(l10n_key, "error" => err_detail))
 }
 
-pub async fn encrypt_config(app: AppHandle, password: String) -> Result<(), String> {
+/// Encrypts the config file with `password`.
+async fn encrypt_config_file(app: &AppHandle, password: &str) -> Result<(), String> {
     #[cfg(feature = "librclone")]
     {
         use crate::utils::types::state::RcloneState;
-        info!("Encrypting rclone configuration via FFI");
         let state = app.state::<RcloneState>();
         let payload = serde_json::json!({ "password": password });
         state
             .transport
             .rpc("config/encrypt", Some(&payload))
             .await
+            .map(drop)
             .map_err(
                 |e| crate::localized_error!("backendErrors.security.encryptFailed", "error" => e),
-            )?;
-
-        let manager = app.state::<AppSettingsManager>();
-
-        if let Err(e) = update_local_config_password(manager.inner(), Some(&password)) {
-            warn!("Failed to store password after encryption: {e}");
-        } else {
-            let backend_manager = app.state::<BackendManager>();
-            if let Some(mut backend) = backend_manager.get(LOCAL_BACKEND_NAME).await {
-                backend.config_password = Some(password.clone());
-                let _ = backend_manager.update(LOCAL_BACKEND_NAME, backend).await;
-            }
-        }
-
-        rclone_env::set_config_password(&password);
-        unlock_rclone_config(app.clone(), password).await?;
-
-        info!("Configuration encrypted successfully");
-        Ok(())
+            )
     }
 
     #[cfg(not(feature = "librclone"))]
-    {
-        info!("Encrypting rclone configuration");
-
-        run_encryption_command(&app, "set", &password).await?;
-
-        let manager = app.state::<AppSettingsManager>();
-
-        if let Err(e) = update_local_config_password(manager.inner(), Some(&password)) {
-            warn!("Failed to store password after encryption: {e}");
-        } else {
-            let backend_manager = app.state::<BackendManager>();
-            if let Some(mut backend) = backend_manager.get(LOCAL_BACKEND_NAME).await {
-                backend.config_password = Some(password.clone());
-                let _ = backend_manager.update(LOCAL_BACKEND_NAME, backend).await;
-            }
-        }
-
-        rclone_env::set_config_password(&password);
-        unlock_rclone_config(app.clone(), password).await?;
-
-        info!("Configuration encrypted successfully");
-        Ok(())
-    }
+    run_encryption_command(app, "set", password).await.map(drop)
 }
 
-pub async fn unencrypt_config(app: AppHandle, password: String) -> Result<(), String> {
+/// Removes the encryption from the config file; `password` unlocks it.
+async fn decrypt_config_file(app: &AppHandle, password: &str) -> Result<(), String> {
     #[cfg(feature = "librclone")]
     {
         use crate::utils::types::state::RcloneState;
-        info!("Unencrypting rclone configuration via FFI");
         let state = app.state::<RcloneState>();
         let payload = serde_json::json!({ "password": password });
         state
             .transport
             .rpc("config/decrypt", Some(&payload))
             .await
+            .map(drop)
             .map_err(
                 |e| crate::localized_error!("backendErrors.security.decryptFailed", "error" => e),
-            )?;
-
-        let manager = app.state::<AppSettingsManager>();
-
-        if let Err(e) = update_local_config_password(manager.inner(), None) {
-            warn!("Failed to remove stored config password: {e}");
-        }
-
-        let backend_manager = app.state::<BackendManager>();
-        if let Some(mut backend) = backend_manager.get(LOCAL_BACKEND_NAME).await {
-            backend.config_password = None;
-            let _ = backend_manager.update(LOCAL_BACKEND_NAME, backend).await;
-        }
-
-        rclone_env::clear_config_password();
-        info!("Configuration unencrypted successfully");
-        Ok(())
+            )
     }
 
     #[cfg(not(feature = "librclone"))]
-    {
-        info!("Unencrypting rclone configuration");
+    run_encryption_command(app, "remove", password)
+        .await
+        .map(drop)
+}
 
-        run_encryption_command(&app, "remove", &password).await?;
+pub async fn encrypt_config(app: AppHandle, password: String) -> Result<(), String> {
+    info!("Encrypting rclone configuration");
 
-        let manager = app.state::<AppSettingsManager>();
+    encrypt_config_file(&app, &password).await?;
 
-        if let Err(e) = update_local_config_password(manager.inner(), None) {
-            warn!("Failed to remove stored config password: {e}");
-        }
+    let manager = app.state::<AppSettingsManager>();
 
-        let backend_manager = app.state::<BackendManager>();
-        if let Some(mut backend) = backend_manager.get(LOCAL_BACKEND_NAME).await {
-            backend.config_password = None;
-            let _ = backend_manager.update(LOCAL_BACKEND_NAME, backend).await;
-        }
-
-        rclone_env::clear_config_password();
-        info!("Configuration unencrypted successfully");
-        Ok(())
+    if let Err(e) = update_local_config_password(manager.inner(), Some(&password)) {
+        warn!("Failed to store password after encryption: {e}");
+    } else {
+        set_local_backend_config_password(&app, Some(password.clone())).await;
     }
+
+    rclone_env::set_config_password(&password);
+    unlock_rclone_config(app.clone(), password).await?;
+
+    info!("Configuration encrypted successfully");
+    Ok(())
+}
+
+pub async fn unencrypt_config(app: AppHandle, password: String) -> Result<(), String> {
+    info!("Unencrypting rclone configuration");
+
+    decrypt_config_file(&app, &password).await?;
+
+    let manager = app.state::<AppSettingsManager>();
+
+    if let Err(e) = update_local_config_password(manager.inner(), None) {
+        warn!("Failed to remove stored config password: {e}");
+    }
+
+    set_local_backend_config_password(&app, None).await;
+
+    rclone_env::clear_config_password();
+    info!("Configuration unencrypted successfully");
+    Ok(())
 }
 
 pub async fn change_config_password(
