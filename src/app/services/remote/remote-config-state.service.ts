@@ -17,6 +17,7 @@ import {
   SYNC_TYPES,
   PROFILE_ICONS,
   PendingRemoteData,
+  sharedClientIdNotice,
   TemplateCategory,
   OPERATION_REGISTRY,
   DEFAULT_PROFILE_NAME,
@@ -310,6 +311,18 @@ export class RemoteConfigStateService {
   });
 
   readonly providerField = computed(() => resolveProviderField(this.dynamicRemoteFields()));
+
+  private readonly remoteFormValue = toSignal(
+    this.remoteForm.valueChanges.pipe(map(() => this.remoteForm.getRawValue())),
+    { initialValue: this.remoteForm.getRawValue() }
+  );
+
+  /** Set while the remote form shows a `client_id` field that is empty on a type that warns. */
+  readonly sharedClientId = computed(() =>
+    this.dynamicRemoteFields().some(f => f.Name === 'client_id')
+      ? sharedClientIdNotice(this.remoteFormValue())
+      : undefined
+  );
 
   private readonly providerValue = toSignal(
     this.remoteForm.valueChanges.pipe(

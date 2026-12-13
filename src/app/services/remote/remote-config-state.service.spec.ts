@@ -168,6 +168,27 @@ describe('RemoteConfigStateService', () => {
     Help: '',
   });
 
+  describe('shared client ID notice', () => {
+    const openDriveForm = (): void => {
+      service.dynamicRemoteFields.set([field('client_id'), field('client_secret')]);
+      service.remoteForm.addControl('client_id', new FormControl(''));
+      service.remoteForm.controls['type'].setValue('drive');
+    };
+
+    it('shows for a Google Drive form with an empty client ID, and goes once one is entered', () => {
+      openDriveForm();
+      expect(service.sharedClientId()?.severity).toBe('warning');
+
+      service.remoteForm.controls['client_id'].setValue('x.apps.googleusercontent.com');
+      expect(service.sharedClientId()).toBeUndefined();
+    });
+
+    it('stays hidden while the form has no client ID field to fill in', () => {
+      service.remoteForm.controls['type'].setValue('drive');
+      expect(service.sharedClientId()).toBeUndefined();
+    });
+  });
+
   describe('profile persistence', () => {
     // The backend turns a saved `X:/` into `X:` when it mounts, so the form keeps what was entered.
     it.each(['X:', 'X:\\', 'X:/'])(

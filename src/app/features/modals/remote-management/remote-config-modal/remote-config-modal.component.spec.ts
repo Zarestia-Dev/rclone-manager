@@ -16,6 +16,7 @@ import { createInitialInteractiveFlowState } from '../../../../services/remote/u
 
 describe('RemoteConfigModalComponent', () => {
   let component: RemoteConfigModalComponent;
+  const host = document.createElement('div');
   let remoteForm: FormGroup;
   let configForm: FormGroup;
   let activeStep: WritableSignal<EditTarget>;
@@ -41,7 +42,7 @@ describe('RemoteConfigModalComponent', () => {
         provideTranslateService(),
         RcloneValueMapperService,
         { provide: MatDialogRef, useValue: { close } },
-        { provide: ElementRef, useValue: { nativeElement: {} } },
+        { provide: ElementRef, useValue: { nativeElement: host } },
         {
           provide: RemoteConfigStateService,
           useValue: {
@@ -96,6 +97,17 @@ describe('RemoteConfigModalComponent', () => {
     activeStep.set('remote');
     expect(component.applicableCategories()).toEqual([]);
     expect(component.currentValues()).toEqual({});
+  });
+
+  it('takes the user to the client ID field from the banner', () => {
+    document.body.append(host);
+    host.innerHTML = '<app-setting-control data-option="client_id"><input /></app-setting-control>';
+    const input = host.querySelector('input') as HTMLInputElement;
+    input.scrollIntoView = vi.fn();
+    component.focusClientId();
+    expect(input.scrollIntoView).toHaveBeenCalled();
+    expect(document.activeElement).toBe(input);
+    host.remove();
   });
 
   it('does not close after an unsuccessful answer submission', async () => {

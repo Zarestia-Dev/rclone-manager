@@ -522,6 +522,7 @@ async fn open_destination(destination: &str) -> Result<StagedFile, String> {
 mod tests {
     use super::*;
 
+    #[cfg(desktop)]
     #[tokio::test]
     async fn mount_folders_must_be_empty_or_missing() {
         let directory = tempfile::tempdir().unwrap();

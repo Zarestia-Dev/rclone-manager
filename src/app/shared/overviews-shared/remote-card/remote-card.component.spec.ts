@@ -93,6 +93,30 @@ describe('RemoteCardComponent', () => {
     expect(host().querySelector('h3.card-name')?.textContent?.trim()).toBe(createMockRemote().name);
   });
 
+  describe('shared client ID indicator', () => {
+    const indicator = (): HTMLElement | null =>
+      host().querySelector('.card-status-indicators [role="img"]');
+
+    it('marks a Google Drive remote that has no client ID of its own', () => {
+      expect(indicator()?.getAttribute('data-tone')).toBe('orange');
+    });
+
+    it('is gone once the remote has its own client ID', () => {
+      fixture.componentRef.setInput('remote', {
+        ...createMockRemote(),
+        config: { name: 'test-remote', type: 'drive', client_id: 'x.apps.googleusercontent.com' },
+      });
+      fixture.detectChanges();
+      expect(indicator()).toBeNull();
+    });
+
+    it('shows only on the General tab', () => {
+      fixture.componentRef.setInput('mode', 'mount');
+      fixture.detectChanges();
+      expect(indicator()).toBeNull();
+    });
+  });
+
   it('is idle, primary-toned and not marked active when nothing is running', () => {
     expect(component.isActive()).toBe(false);
     expect(component.cardTone()).toBe('primary');
@@ -347,6 +371,25 @@ describe('RemoteCardComponent', () => {
       type: 'mount',
       remoteName: 'test-remote',
       profileName: 'default',
+    });
+  });
+
+  it('emits stopJob without a profile when an active operation has none', () => {
+    const activeRemote = createMockRemote({
+      mount: { active: true, configuredProfiles: ['default'], activeProfiles: {} },
+    });
+    fixture.componentRef.setInput('remote', activeRemote);
+    fixture.detectChanges();
+
+    const stopJobSpy = vi.fn();
+    component.stopJob.subscribe(stopJobSpy);
+
+    component.onActionButtonClick('mount');
+
+    expect(stopJobSpy).toHaveBeenCalledWith({
+      type: 'mount',
+      remoteName: 'test-remote',
+      profileName: undefined,
     });
   });
 

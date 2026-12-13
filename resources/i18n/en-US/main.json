@@ -714,6 +714,13 @@
       "install": "Install Driver",
       "dismissTooltip": "Don't show again"
     },
+    "sharedClientId": {
+      "title": "Using rclone's shared client ID",
+      "warning": "All rclone users share it and the provider limits its request rate, so browsing and creating folders can be slow or fail. rclone is retiring it.",
+      "info": "All rclone users share it, so requests can slow down when many people use it. Your own client ID is optional but recommended.",
+      "guide": "How to create your own client ID",
+      "add": "Add client ID"
+    },
     "battery": {
       "title": "Allow background activity",
       "subtitle": "Android can pause network access while the screen is off. Exempt RClone Manager from battery optimization to keep transfers and schedules running.",

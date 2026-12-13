@@ -721,6 +721,13 @@
       "install": "Nainštalovať ovládač",
       "dismissTooltip": "Už nezobrazovať"
     },
+    "sharedClientId": {
+      "title": "Používa sa zdieľané ID klienta rclone",
+      "warning": "Zdieľajú ho všetci používatelia rclone a poskytovateľ obmedzuje počet jeho požiadaviek, preto môže byť prehliadanie a vytváranie priečinkov pomalé alebo zlyhávať. rclone ho vyraďuje z používania.",
+      "info": "Zdieľajú ho všetci používatelia rclone, preto sa požiadavky môžu spomaliť, keď ho používa veľa ľudí. Vlastné ID klienta je voliteľné, ale odporúča sa.",
+      "guide": "Ako vytvoriť vlastné ID klienta",
+      "add": "Pridať ID klienta"
+    },
     "battery": {
       "title": "Povoliť aktivitu na pozadí",
       "subtitle": "Android môže pri vypnutej obrazovke pozastaviť prístup k sieti. Vyňatím RClone Managera z optimalizácie batérie zabezpečíte, že prenosy a plány budú pokračovať.",

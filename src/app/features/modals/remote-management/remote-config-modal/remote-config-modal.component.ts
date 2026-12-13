@@ -275,6 +275,14 @@ export class RemoteConfigModalComponent {
       ?.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'nearest' });
   }
 
+  focusClientId(): void {
+    const input = (this.hostEl.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '[data-option="client_id"] input'
+    );
+    input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    input?.focus({ preventScroll: true });
+  }
+
   toggleSidebar(): void {
     this.isSidebarOpen.update(v => !v);
   }

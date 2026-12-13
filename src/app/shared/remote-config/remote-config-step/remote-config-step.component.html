@@ -346,6 +346,7 @@
               <app-setting-control
                 class="anim-setting-control"
                 [style.--field-index]="i"
+                [attr.data-option]="item.Name"
                 [option]="item"
                 [highlight]="searchQuery()"
                 [showObscureButton]="showObscureButton()"
@@ -367,6 +368,7 @@
               <app-setting-control
                 class="anim-setting-control"
                 [style.--field-index]="i"
+                [attr.data-option]="item.Name"
                 [option]="item"
                 [highlight]="searchQuery()"
                 [showObscureButton]="showObscureButton()"

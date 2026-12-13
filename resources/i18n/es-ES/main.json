@@ -714,6 +714,13 @@
       "install": "Instalar controlador",
       "dismissTooltip": "No volver a mostrar"
     },
+    "sharedClientId": {
+      "title": "Se usa el ID de cliente compartido de rclone",
+      "warning": "Lo comparten todos los usuarios de rclone y el proveedor limita su tasa de solicitudes, por lo que explorar y crear carpetas puede ser lento o fallar. rclone lo está retirando.",
+      "info": "Lo comparten todos los usuarios de rclone, así que las solicitudes pueden ir más lentas cuando mucha gente lo usa. Tu propio ID de cliente es opcional, pero recomendable.",
+      "guide": "Cómo crear tu propio ID de cliente",
+      "add": "Añadir ID de cliente"
+    },
     "battery": {
       "title": "Permitir actividad en segundo plano",
       "subtitle": "Android puede suspender el acceso a la red con la pantalla apagada. Excluye RClone Manager de la optimización de batería para mantener activas las transferencias y programaciones.",

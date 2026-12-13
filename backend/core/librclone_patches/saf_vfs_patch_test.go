@@ -186,7 +186,7 @@ func TestVfsMountUnmount(t *testing.T) {
 		t.Errorf("expected fs %q, got %v", tmpDir, mountRes["fs"])
 	}
 
-	v, _, err := getOrCreateVFS(tmpDir)
+	v, err := getOrCreateVFS(tmpDir)
 	if err != nil {
 		t.Fatalf("getOrCreateVFS failed: %v", err)
 	}
@@ -213,49 +213,68 @@ func TestVfsMountUnmount(t *testing.T) {
 	}
 }
 
-func TestGetOrCreateVFSReportsCreation(t *testing.T) {
+func TestStreamHandlersReportCreatedVFSOnce(t *testing.T) {
 	tmpDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(tmpDir, "a.txt"), []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	unmount := func() {
+		if _, err := rcVfsUnmount(ctx, rc.Params{"fs": tmpDir}); err != nil {
+			t.Fatalf("rcVfsUnmount failed: %v", err)
+		}
+	}
+	defer unmount()
 
-	v, created, err := getOrCreateVFS(tmpDir)
+	v, err := getOrCreateVFS(tmpDir)
 	if err != nil {
-		t.Fatalf("first getOrCreateVFS failed: %v", err)
+		t.Fatalf("getOrCreateVFS failed: %v", err)
 	}
-	if !created {
-		t.Error("first getOrCreateVFS should report the instance as created")
+	again, err := getOrCreateVFS(tmpDir)
+	if err != nil || again != v {
+		t.Fatalf("second getOrCreateVFS should return the same instance, got %v, %v", again, err)
 	}
 
-	again, created, err := getOrCreateVFS(tmpDir)
+	// A call that fails after the instance was created must not use up the report.
+	if _, err := rcVfsStat(ctx, rc.Params{"fs": tmpDir, "remote": "missing.txt"}); err == nil {
+		t.Fatal("stat of a missing file should fail")
+	}
+	res, err := rcVfsStat(ctx, rc.Params{"fs": tmpDir, "remote": "a.txt"})
 	if err != nil {
-		t.Fatalf("second getOrCreateVFS failed: %v", err)
+		t.Fatalf("rcVfsStat failed: %v", err)
 	}
-	if created {
-		t.Error("second getOrCreateVFS should reuse the existing instance")
+	if res["created_vfs"] != true {
+		t.Errorf("first successful answer should report created_vfs=true, got %v", res["created_vfs"])
 	}
-	if again != v {
-		t.Error("second getOrCreateVFS should return the same instance")
+	res, err = rcVfsList(ctx, rc.Params{"fs": tmpDir, "remote": ""})
+	if err != nil {
+		t.Fatalf("rcVfsList failed: %v", err)
+	}
+	if res["created_vfs"] != false {
+		t.Errorf("later answers should report created_vfs=false, got %v", res["created_vfs"])
 	}
 
-	// The stream handlers surface the same flag to the provider.
-	if _, err := rcVfsUnmount(context.Background(), rc.Params{"fs": tmpDir}); err != nil {
-		t.Fatalf("rcVfsUnmount failed: %v", err)
-	}
-	listRes, err := rcVfsList(context.Background(), rc.Params{"fs": tmpDir, "remote": ""})
+	// An instance made again after an unmount is reported again, by whichever handler answers.
+	unmount()
+	res, err = rcVfsList(ctx, rc.Params{"fs": tmpDir, "remote": ""})
 	if err != nil {
 		t.Fatalf("rcVfsList after unmount failed: %v", err)
 	}
-	if listRes["created_vfs"] != true {
-		t.Errorf("rcVfsList after unmount should report created_vfs=true, got %v", listRes["created_vfs"])
-	}
-	listRes, err = rcVfsList(context.Background(), rc.Params{"fs": tmpDir, "remote": ""})
-	if err != nil {
-		t.Fatalf("second rcVfsList failed: %v", err)
-	}
-	if listRes["created_vfs"] != false {
-		t.Errorf("second rcVfsList should report created_vfs=false, got %v", listRes["created_vfs"])
+	if res["created_vfs"] != true {
+		t.Errorf("list after unmount should report created_vfs=true, got %v", res["created_vfs"])
 	}
 
-	if _, err := rcVfsUnmount(context.Background(), rc.Params{"fs": tmpDir}); err != nil {
-		t.Fatalf("cleanup unmount failed: %v", err)
+	// An unmount drops a report nobody received.
+	unmount()
+	if _, err := rcVfsStat(ctx, rc.Params{"fs": tmpDir, "remote": "missing.txt"}); err == nil {
+		t.Fatal("stat of a missing file should fail")
+	}
+	unmount()
+	vfsMutex.Lock()
+	pending := len(vfsUnannounced)
+	vfsMutex.Unlock()
+	if pending != 0 {
+		t.Errorf("unmount should forget unreported instances, %d left", pending)
 	}
 }
 
@@ -452,7 +471,7 @@ func TestVfsStreamListSeesRemoteChangesWithoutPolling(t *testing.T) {
 	if names("")["root.txt"] || names("sub")["inner.txt"] {
 		t.Fatal("files exist before they were created")
 	}
-	v, _, err := getOrCreateVFS(tmpDir)
+	v, err := getOrCreateVFS(tmpDir)
 	if err != nil {
 		t.Fatal(err)
 	}

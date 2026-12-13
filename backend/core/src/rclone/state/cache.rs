@@ -189,6 +189,40 @@ impl RemoteCache {
         self.update_mounts_if_changed(mounts).await
     }
 
+    /// Adds one mount the backend's rclone started on its own (the Android documents provider
+    /// creating its VFS), guessing its starter as [`Self::update_mounts_from_engine`] does. It adds
+    /// to the cache as it is now, so mounts reported at the same time do not replace each other.
+    /// Returns false when the cache already holds the mount point.
+    pub async fn add_mount_from_engine(
+        &self,
+        app: &AppHandle,
+        backend: &Backend,
+        mut mount: MountedRemote,
+    ) -> bool {
+        let point = normalize_mount_path(&mount.mount_point);
+        let known = |mounts: &[MountedRemote]| {
+            mounts
+                .iter()
+                .any(|m| normalize_mount_path(&m.mount_point) == point)
+        };
+        if known(&self.mounted.read().await) {
+            return false;
+        }
+        if mount.starter.is_none() && is_active(app, backend).await {
+            mount.starter = guess_mount_starter(&saved_starters(app, OperationType::Mount), &mount);
+        }
+        let mut cache = self.mounted.write().await;
+        if known(&cache) {
+            return false;
+        }
+        cache.push(mount);
+        drop(cache);
+
+        info!("📡 Mount cache changed");
+        crate::services::bridge::emit(MOUNT_STATE_CHANGED, crate::utils::constants::CACHE_UPDATED);
+        true
+    }
+
     /// Update the serves from the backend's rclone, as [`Self::update_mounts_from_engine`] does.
     pub async fn update_serves_from_engine(
         &self,
@@ -673,6 +707,33 @@ mod tests {
                 .unwrap_err()
                 .contains("backendErrors.cache.fetchConfigFailed")
         );
+    }
+
+    #[tokio::test]
+    async fn mounts_added_at_the_same_time_all_stay_in_the_cache() {
+        let cache = std::sync::Arc::new(RemoteCache::new());
+        let backend = Backend::new_remote("offline", "127.0.0.1", 0);
+        let add = |name: &str| {
+            let (cache, backend) = (cache.clone(), backend.clone());
+            let mut mount = MountedRemote::new(format!("{name}:"), format!("saf://{name}"));
+            // A mount that already has its starter is not guessed, which needs the app's state.
+            mount.starter = Some(Starter::Profile {
+                name: "Default".into(),
+            });
+            async move {
+                cache
+                    .add_mount_from_engine(&AppHandle::default(), &backend, mount)
+                    .await
+            }
+        };
+        let names = ["a", "b", "c", "d", "e", "f"];
+        let added = futures::future::join_all(names.iter().map(|n| add(n))).await;
+        assert!(added.iter().all(|added| *added));
+        assert_eq!(cache.get_mounted_remotes().await.len(), names.len());
+
+        // The same mount point again changes nothing.
+        assert!(!add("a").await);
+        assert_eq!(cache.get_mounted_remotes().await.len(), names.len());
     }
 
     #[tokio::test]

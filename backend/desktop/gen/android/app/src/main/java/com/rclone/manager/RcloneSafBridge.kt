@@ -384,34 +384,10 @@ object RcloneSafBridge {
 
   private fun notifyVfsCreated(result: JSONObject?, fs: String) {
     if (result?.optBoolean("created_vfs") != true) return
-    persistLazyMount(fs)
     try {
       nativeNotifyVfsCreated(fs)
     } catch (e: Throwable) {
       Logger.error("notifyVfsCreated failed for $fs: ${e.message}")
-    }
-  }
-
-  private fun persistLazyMount(fs: String) {
-    try {
-      val colonPosition = fs.indexOf(':')
-      if (colonPosition < 0) return
-      val remote = fs.substring(0, colonPosition).trim()
-      if (remote.isEmpty()) return
-      loadMountedRemotesIfNeeded()
-      if (cachedSafRoots.any { it.remoteName == remote }) return
-      val ctx = appContext ?: return
-      val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-      val existing =
-        try {
-          JSONArray(prefs.getString(KEY_MOUNTED_REMOTES, "[]") ?: "[]")
-        } catch (e: Throwable) {
-          JSONArray()
-        }
-      existing.put(JSONObject().put("fs", fs).put("mount_point", "saf://$remote"))
-      updateMountedRemotesInternal(existing.toString(), saveToPrefs = true)
-    } catch (e: Throwable) {
-      Logger.error("persistLazyMount failed for $fs: ${e.message}")
     }
   }
 
@@ -423,6 +399,17 @@ object RcloneSafBridge {
   private var isMountedRemotesLoaded = false
   @Volatile
   private var cachedSafRoots: List<SafRootItem> = emptyList()
+
+  /**
+   * Whether the app has this remote mounted. The Go side creates a VFS for any remote the
+   * provider asks about, so an unmounted remote must not reach it: a file manager that still
+   * holds the old root would bring the VFS, and with it the mount, back.
+   */
+  private fun isMounted(remoteName: String): Boolean {
+    loadMountedRemotesIfNeeded()
+    val cleanName = remoteName.trim().trimEnd(':')
+    return cachedSafRoots.any { it.remoteName == cleanName }
+  }
 
   fun getSafSource(remoteName: String): String {
     val cleanName = remoteName.trim().trimEnd(':')
@@ -520,6 +507,7 @@ object RcloneSafBridge {
 
   /** Null when the listing failed, so callers can tell an error from an empty directory. */
   fun listDirectory(remote: String, path: String): JSONArray? {
+    if (!isMounted(remote)) return null
     val fs = getSafSource(remote)
     val params = JSONObject().put("fs", fs).put("remote", path)
     val res = rpc("vfs/stream/list", params)
@@ -529,6 +517,7 @@ object RcloneSafBridge {
   }
 
   fun getFileInfo(remote: String, path: String): JSONObject? {
+    if (!isMounted(remote)) return null
     val fs = getSafSource(remote)
     val params = JSONObject().put("fs", fs).put("remote", path)
     val res = rpc("vfs/stream/stat", params)
@@ -537,6 +526,7 @@ object RcloneSafBridge {
   }
 
   fun openVfsFile(remote: String, path: String, mode: String): JSONObject? {
+    if (!isMounted(remote)) return null
     val fs = getSafSource(remote)
     val params = JSONObject().put("fs", fs).put("remote", path).put("mode", mode)
     val res = rpc("vfs/stream/open", params)

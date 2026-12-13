@@ -707,6 +707,13 @@
       "install": "安裝驅動",
       "dismissTooltip": "不再顯示"
     },
+    "sharedClientId": {
+      "title": "正在使用 rclone 的共用用戶端 ID",
+      "warning": "所有 rclone 使用者共用此用戶端 ID，且服務供應商會限制其請求頻率，因此瀏覽與建立資料夾可能很慢或失敗。rclone 正在停用它。",
+      "info": "所有 rclone 使用者共用此用戶端 ID，使用人數多時請求可能變慢。使用自己的用戶端 ID 為選用，但建議這樣做。",
+      "guide": "如何建立自己的用戶端 ID",
+      "add": "新增用戶端 ID"
+    },
     "battery": {
       "title": "允許背景活動",
       "subtitle": "螢幕關閉時，Android 可能會暫停網路存取。請將 RClone Manager 從電池最佳化中排除，以維持傳輸與排程持續執行。",

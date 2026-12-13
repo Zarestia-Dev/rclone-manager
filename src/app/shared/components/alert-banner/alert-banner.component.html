@@ -16,7 +16,17 @@
     }
   </div>
 </div>
-<div class="alert-actions"><ng-content select="[bannerAction]"></ng-content></div>
+<div class="alert-actions">
+  @if (actionLabel()) {
+    <button matButton="tonal" type="button" [attr.title]="actionLabel()" (click)="action.emit()">
+      @if (actionIcon()) {
+        <mat-icon [svgIcon]="actionIcon()"></mat-icon>
+      }
+      <span>{{ actionLabel() }}</span>
+    </button>
+  }
+  <ng-content select="[bannerAction]"></ng-content>
+</div>
 @if (dismissable()) {
   <button
     type="button"
