@@ -1881,6 +1881,7 @@
       "size": "Size",
       "contentStats": "Content Stats",
       "calculating": "Calculating folder size...",
+      "calculateSize": "Calculate size",
       "containedFiles": "Contained Files",
       "totalSize": "Total Size",
       "storage": "Storage",
@@ -1996,6 +1997,7 @@
       "edit": "Edit",
       "cancel": "Cancel",
       "saveError": "Failed to save file",
+      "discardConfirm": "This file has unsaved changes. Discard them?",
       "archiveContents": "Archive Contents",
       "shortcutTargets": "Shortcut Targets",
       "extract": "Extract",
@@ -3408,12 +3410,17 @@
       "firstModified": "First Modified",
       "sizeLargest": "Size (Largest First)",
       "sizeSmallest": "Size (Smallest First)",
-      "label": "Sort"
+      "label": "Sort",
+      "typeAz": "Type (A-Z)",
+      "typeZa": "Type (Z-A)"
     },
     "columns": {
       "name": "Name",
       "size": "Size",
-      "modified": "Modified"
+      "modified": "Modified",
+      "type": "Type",
+      "visibleColumns": "Visible Columns",
+      "visibleColumnsDescription": "Drag columns to reorder them, or toggle the eye icon to hide or show them in the list."
     },
     "empty": {
       "noStarred": "No Starred Files",
@@ -3785,6 +3792,19 @@
         "keep": "Keep the one there",
         "replace": "Replace with the incoming one"
       }
+    },
+    "captions": {
+      "title": "Grid Captions",
+      "description": "Choose what is shown beneath the names in the grid. More lines appear when the icons are larger.",
+      "first": "First line",
+      "second": "Second line",
+      "third": "Third line",
+      "none": "None",
+      "notShown": "Not shown at this icon size."
+    },
+    "slowListing": {
+      "message": "On this storage, the Modified and Type columns and captions need a request for every file, so large folders open slowly.",
+      "hide": "Hide Modified and Type"
     }
   },
   "home": {
