@@ -7,8 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Read From a Windows Snapshot (VSS)**: A Sync or Copy profile on Windows with the local rclone engine can read its local source from a Volume Shadow Copy (**Read from a Windows snapshot (VSS)** in the profile), so locked files are copied as they were at one point in time. If the snapshot cannot be created, the job stops before rclone starts; it never falls back to the live files. The destination must be on a fixed local drive. Turning it on needs a one-time **Enable VSS helper** with Windows administrator confirmation (the app keeps its normal permissions); on a Windows server the administrator sets the helper up for the account that runs the server (see `backend/core/resources/vss/README.md`). Thanks to [@Vaso73](https://github.com/Vaso73) ([#437](https://github.com/Zarestia-Dev/rclone-manager/pull/437)).
+- **Remotes Defined by Environment Variables**: A remote that rclone gets from `RCLONE_CONFIG_<NAME>_*` variables now shows in the remote list. It is read-only, because it has no entry in the config file: it cannot be edited, cloned, exported or deleted, and a backup leaves it out.
+- **File and Folder Picker for Path Options**: A rclone option that holds a path (a key file, a cache folder) has a button that picks a file or a folder from the machine, in the Rclone Flags window and the remote editor, also for each item of a list option.
+- **Search by Flag**: The search of Preferences and of the Rclone Flags window understands what you would type on the command line: `--transfers`, `--transfers=8`, `RCLONE_TRANSFERS`, and a name without the dashes or with other separators (`readonly`, `read-only`). The best match comes first, the matching words are marked, and when nothing matches the window suggests the closest flag.
 
 - **Docker: Choose the File Browser's Home**: The server README and `docker-compose.yml` show how to open your own files as **Home** with `HOME` set to a folder inside a mounted volume, instead of mounting them at `/home/rclone-manager`, where the container changes the owner of every file on start. The image now keeps Rclone's cache in `/data/cache` (`XDG_CACHE_HOME`), so nothing is written into that folder, and the bisync listings and mount caches survive a container update. On the first start, an existing cache in `/home/rclone-manager/.cache/rclone` is moved there.
+
+### Changed
+
+- **Settings Redesigned**: Preferences, the Rclone Flags window, the remote editor and the profile options show each setting as a row in a group: title, a short description and the control, which moves below the text on a narrow window. **Details** opens the full help, the flag and its default; the reset button appears only on a setting that was changed; numbers have `-` and `+` buttons inside the field and only save a value that changed; a list option has an **Add** row; a three-state option is a segmented control. Settings that need an engine restart collect in a bar above the bottom tabs (**Discard** / **Restart**) instead of a card and a floating button. A setting that an environment variable overrides says so and cannot be changed in the window, instead of saving a value that had no effect.
+- **Options That Do Nothing Are Left Out**: The backend options page no longer lists options rclone only reads from its global options (set on a profile they had no effect), and the global options page leaves out `bwlimit`, `tpslimit` and `tpslimit_burst`, which rclone reads once at start; use the bandwidth setting instead of `bwlimit`. Options that run a program on the machine (`Exec`) say so in their details.
 
 ### Removed
 
@@ -16,6 +25,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Edit or Clone Could Save an Old OAuth Token**: Rclone rewrites a remote's token when it refreshes it, and the app's copy did not hear of it, so editing or cloning a remote (Drive, OneDrive, Dropbox and others) could save the token rclone had already replaced. The remote is read from rclone again before an edit or a clone.
+- **Link in an Option's Help Linked Twice**: The address of a Markdown link in an option's help was turned into a second link inside the first. It is now one link.
 - **Server Tray Missing After Sign-In (Linux)**: A server started at sign-in before the panel that shows tray icons (Fedora, GNOME with the AppIndicator extension, Plasma) never showed its icon until restarted. It now tries again every 5 seconds for 2 minutes.
 - **Server Tray Gone After an Update (GNOME)**: After updating itself, the server's tray icon could disappear until the next start, because GNOME's AppIndicator extension mixed it up with the icon of the version before. The server now removes its icon and waits a second before it restarts. This applies to updates from this version on.
 - **Server Tray Still Listed When Turned Off (Plasma)**: Turning the tray off moved the server's icon to Plasma's hidden icons instead of removing it.
