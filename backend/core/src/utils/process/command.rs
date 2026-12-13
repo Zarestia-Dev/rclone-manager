@@ -2,14 +2,17 @@ use std::ffi::OsStr;
 use std::process::Stdio;
 
 /// A command with the output handling and platform flags every spawned process
-/// shares: piped stdio, killed on drop, and no console window on Windows.
+/// shares: piped stdio, killed on drop, and no console window on Windows. It does not
+/// inherit the rclone config password, which this process keeps in its environment for
+/// rclone; `build_rclone_command` hands it to rclone.
 pub fn command(program: impl AsRef<OsStr>) -> tokio::process::Command {
     let mut command = tokio::process::Command::new(program);
     command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .kill_on_drop(true);
+        .kill_on_drop(true)
+        .env_remove(crate::services::security::rclone_env::CONFIG_PASS_VAR);
 
     #[cfg(windows)]
     {

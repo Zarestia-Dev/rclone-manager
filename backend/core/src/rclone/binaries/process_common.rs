@@ -16,16 +16,8 @@ async fn apply_rclone_environment(
     app: &AppHandle,
     mut command: tokio::process::Command,
 ) -> Result<tokio::process::Command, crate::rclone::engine::error::EngineError> {
-    let mut password_found = false;
-
-    let env_vars = rclone_env::vars();
-    if env_vars.contains_key(rclone_env::CONFIG_PASS_VAR) {
-        debug!("Applying RCLONE_* environment to the rclone process");
-        for (key, value) in env_vars {
-            command.env(&key, &value);
-        }
-        password_found = true;
-    }
+    // `build_rclone_command` already handed the password to the process.
+    let password_found = rclone_env::config_password().is_some();
 
     let settings_manager = app.state::<AppSettingsManager>();
     if let Ok(settings) = settings_manager.get_all() {

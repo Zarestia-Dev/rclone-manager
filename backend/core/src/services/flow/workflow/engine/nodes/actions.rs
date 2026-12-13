@@ -240,6 +240,21 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn test_exec_script_cannot_read_config_password() {
+        use crate::services::security::rclone_env;
+
+        // Never cleared: another test clearing it mid-run would let this one pass for nothing.
+        rclone_env::set_config_password("exec-test-secret");
+        let config = json!({ "command": "printf '[%s]' \"$RCLONE_CONFIG_PASS\"" });
+        let result = handle_exec_script_node(&config, &CancellationToken::new(), false)
+            .await
+            .expect("printf should succeed");
+
+        assert_eq!(result.value["stdout"], "[]");
+    }
+
     #[tokio::test]
     async fn test_exec_script_success() {
         let config = json!({

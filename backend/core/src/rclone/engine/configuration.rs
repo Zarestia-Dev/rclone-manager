@@ -102,20 +102,14 @@ impl RcApiEngine {
 
         info!("Configuration is encrypted, testing password");
 
-        let env_vars = rclone_env::vars();
-
-        if !env_vars.contains_key("RCLONE_CONFIG_PASS") {
+        let password = rclone_env::config_password();
+        if password.is_none() {
             warn!("No password available for encrypted configuration");
             return Err(EngineError::PasswordRequired);
         }
 
         #[cfg(feature = "librclone")]
         {
-            let password = env_vars
-                .get("RCLONE_CONFIG_PASS")
-                .cloned()
-                .unwrap_or_default();
-
             let state = app.state::<RcloneState>();
             let payload = serde_json::json!({ "password": password });
 
@@ -159,7 +153,6 @@ impl RcApiEngine {
                 LISTREMOTES_TIMEOUT,
                 build_rclone_command(app, None, config_path_string.as_deref(), None)
                     .args(["listremotes", "--ask-password=false"])
-                    .envs(&env_vars)
                     .output(),
             )
             .await

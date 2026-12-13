@@ -1,8 +1,8 @@
 use crate::services::alerts::{
     dispatch::run_with_retry, template::TemplateContext, types::ScriptAction,
 };
+use crate::utils::process::command::command;
 use std::time::Duration;
-use tokio::process::Command;
 
 /// Execute a user-defined script / binary, injecting alert context as
 /// environment variables (`ALERT_TITLE`, `ALERT_BODY`, `ALERT_SEVERITY`, …).
@@ -25,7 +25,7 @@ pub async fn dispatch(action: &ScriptAction, ctx: &TemplateContext) -> Result<()
             async move {
                 let result = tokio::time::timeout(
                     timeout,
-                    Command::new(&action.command)
+                    command(&action.command)
                         .args(&action.args)
                         .envs(&action.env_vars)
                         .envs(&env_map)
@@ -53,4 +53,48 @@ pub async fn dispatch(action: &ScriptAction, ctx: &TemplateContext) -> Result<()
         },
     )
     .await
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use crate::services::security::rclone_env;
+
+    fn context() -> TemplateContext {
+        TemplateContext {
+            title: String::new(),
+            body: String::new(),
+            severity: "info".to_string(),
+            severity_code: 0,
+            event_kind: String::new(),
+            remote: String::new(),
+            profile: String::new(),
+            backend: String::new(),
+            operation: String::new(),
+            origin: crate::utils::types::origin::Origin::Internal,
+            workflow: String::new(),
+            timestamp: String::new(),
+            rule_id: String::new(),
+            rule_name: String::new(),
+            source: None,
+            destination: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn script_cannot_read_config_password() {
+        // Never cleared: another test clearing it mid-run would let this one pass for nothing.
+        rclone_env::set_config_password("alert-test-secret");
+        let action = ScriptAction {
+            command: "sh".to_string(),
+            args: vec![
+                "-c".to_string(),
+                "test -z \"$RCLONE_CONFIG_PASS\"".to_string(),
+            ],
+            ..ScriptAction::default()
+        };
+        let result = dispatch(&action, &context()).await;
+
+        assert_eq!(result, Ok(()));
+    }
 }
