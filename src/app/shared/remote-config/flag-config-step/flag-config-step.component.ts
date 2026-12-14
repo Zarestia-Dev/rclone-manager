@@ -79,6 +79,15 @@ export class FlagConfigStepComponent {
 
   readonly serveTypeValue = signal('');
   readonly isAllowOtherEnabled = signal(false);
+  private readonly deleteMode = signal<unknown>(undefined);
+  /** What the chosen delete mode does with the filters, when that is not what one expects. */
+  readonly deleteModeNote = computed(() => {
+    const mode = this.deleteMode();
+    return this.flagType() === 'delete' &&
+      (mode === 'filesAndEmptyFolders' || mode === 'purge' || mode === 'emptyFolders')
+      ? `wizards.appOperation.deleteMode.${mode}.note`
+      : null;
+  });
 
   readonly dynamicFieldBindings = computed(() => {
     const query = this.searchQuery();
@@ -141,11 +150,14 @@ export class FlagConfigStepComponent {
       const options = this.optionsGroup();
       if (!options) {
         this.isAllowOtherEnabled.set(false);
+        this.deleteMode.set(undefined);
         return;
       }
 
-      const checkValue = (): void =>
+      const checkValue = (): void => {
         this.isAllowOtherEnabled.set(!!options.get('allow_other')?.value);
+        this.deleteMode.set(options.get('deleteMode')?.value);
+      };
 
       checkValue();
 

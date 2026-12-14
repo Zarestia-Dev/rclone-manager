@@ -1235,9 +1235,9 @@
     "title": "Nombre de archivo automático",
     "help": "Obtener el nombre del archivo de la URL o de las cabeceras si el destino es un directorio."
   },
-  "rmdirs": {
-    "title": "Eliminar directorios vacíos",
-    "help": "Eliminar directorios vacíos después de borrar archivos."
+  "delete_mode": {
+    "title": "Modo de eliminación",
+    "help": "Qué elimina de la carpeta elegida."
   },
   "format": {
     "title": "Formato de archivo",

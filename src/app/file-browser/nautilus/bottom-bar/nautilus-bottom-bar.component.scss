@@ -47,3 +47,26 @@
     cursor: not-allowed;
   }
 }
+
+.selection-action {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xxs);
+  font-size: var(--font-size-sm);
+  transition: var(--transition-fast);
+
+  &:hover,
+  &.cdk-menu-trigger-opened {
+    background: var(--hover-bg-color);
+  }
+
+  span {
+    max-width: 100%;
+  }
+}

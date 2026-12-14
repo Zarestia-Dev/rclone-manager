@@ -31,6 +31,7 @@ impl RemoteCache {
             configs: RwLock::new(json!({})),
             mounted: RwLock::new(Vec::new()),
             serves: RwLock::new(Vec::new()),
+            started: parking_lot::Mutex::default(),
         }
     }
 
@@ -113,10 +114,28 @@ impl RemoteCache {
         true
     }
 
+    /// Stores the configs and the sorted remote names taken from them. Returns whether they
+    /// differ from what the cache held, so that a refresh that found nothing new stays silent.
+    async fn replace_remote_configs(&self, configs: Value) -> bool {
+        let mut remote_names: Vec<String> = configs
+            .as_object()
+            .map(|m| m.keys().cloned().collect())
+            .unwrap_or_default();
+        remote_names.sort();
+
+        let mut configs_lock = self.configs.write().await;
+        let mut remotes_lock = self.remotes.write().await;
+        let changed =
+            *configs_lock != configs || remotes_lock.as_deref() != Some(remote_names.as_slice());
+        *configs_lock = configs;
+        *remotes_lock = Some(remote_names);
+        changed
+    }
+
     // FULL REFRESH — called on startup / backend switch / remote changes
 
     /// Atomically refreshes both remote configs and remote names from rclone `config/dump`.
-    /// Emits `REMOTE_CACHE_CHANGED` to notify subscribers.
+    /// Emits `REMOTE_CACHE_CHANGED` to notify subscribers, only when something changed.
     pub async fn refresh_remotes_and_configs(
         &self,
         app: AppHandle,
@@ -124,25 +143,12 @@ impl RemoteCache {
     ) -> Result<(), String> {
         match get_all_remote_configs_for_backend(app, backend).await {
             Ok(configs) => {
-                let mut remote_names: Vec<String> = configs
-                    .as_object()
-                    .map(|m| m.keys().cloned().collect())
-                    .unwrap_or_default();
-                remote_names.sort();
-
-                let mut configs_lock = self.configs.write().await;
-                let mut remotes_lock = self.remotes.write().await;
-
-                *configs_lock = configs;
-                *remotes_lock = Some(remote_names);
-
-                drop(remotes_lock);
-                drop(configs_lock);
-
-                crate::services::bridge::emit(
-                    REMOTE_CACHE_CHANGED,
-                    crate::utils::constants::CACHE_UPDATED,
-                );
+                if self.replace_remote_configs(configs).await {
+                    crate::services::bridge::emit(
+                        REMOTE_CACHE_CHANGED,
+                        crate::utils::constants::CACHE_UPDATED,
+                    );
+                }
                 Ok(())
             }
             Err(e) => {
@@ -155,8 +161,9 @@ impl RemoteCache {
     }
 
     /// Update the mounts from the backend's rclone. A mount new to the cache that the app did not
-    /// start gets the saved profile or Quick Run it matches (see [`guess_mount_starter`]); the
-    /// settings are read only then, not on every poll.
+    /// start in this session gets what the app wrote down of it (see `started.rs`), else the
+    /// saved profile or Quick Run it matches (see [`guess_mount_starter`]); the settings are
+    /// read only then, not on every poll.
     pub async fn update_mounts_from_engine(
         &self,
         app: &AppHandle,
@@ -175,13 +182,55 @@ impl RemoteCache {
                 })
                 .collect()
         };
+        let unknown: Vec<usize> = unknown
+            .into_iter()
+            .filter(|&i| !self.restore_mount(&mut mounts[i]))
+            .collect();
         if !unknown.is_empty() && is_active(app, backend).await {
             let saved = saved_starters(app, OperationType::Mount);
             for i in unknown {
                 mounts[i].starter = guess_mount_starter(&saved, &mounts[i]);
             }
         }
-        self.update_mounts_if_changed(mounts).await
+        let changed = self.update_mounts_if_changed(mounts).await;
+        if changed {
+            self.save_started(app, backend).await;
+        }
+        changed
+    }
+
+    /// Adds one mount the backend's rclone started on its own (the Android documents provider
+    /// creating its VFS), guessing its starter as [`Self::update_mounts_from_engine`] does. It adds
+    /// to the cache as it is now, so mounts reported at the same time do not replace each other.
+    /// Returns false when the cache already holds the mount point.
+    pub async fn add_mount_from_engine(
+        &self,
+        app: &AppHandle,
+        backend: &Backend,
+        mut mount: MountedRemote,
+    ) -> bool {
+        let point = normalize_mount_path(&mount.mount_point);
+        let known = |mounts: &[MountedRemote]| {
+            mounts
+                .iter()
+                .any(|m| normalize_mount_path(&m.mount_point) == point)
+        };
+        if known(&self.mounted.read().await) {
+            return false;
+        }
+        if mount.starter.is_none() && is_active(app, backend).await {
+            mount.starter = guess_mount_starter(&saved_starters(app, OperationType::Mount), &mount);
+        }
+        let mut cache = self.mounted.write().await;
+        if known(&cache) {
+            return false;
+        }
+        cache.push(mount);
+        drop(cache);
+
+        info!("📡 Mount cache changed");
+        crate::services::bridge::emit(MOUNT_STATE_CHANGED, crate::utils::constants::CACHE_UPDATED);
+        true
     }
 
     /// Update the serves from the backend's rclone, as [`Self::update_mounts_from_engine`] does.
@@ -199,13 +248,21 @@ impl RemoteCache {
                 })
                 .collect()
         };
+        let unknown: Vec<usize> = unknown
+            .into_iter()
+            .filter(|&i| !self.restore_serve(&mut serves[i]))
+            .collect();
         if !unknown.is_empty() && is_active(app, backend).await {
             let saved = saved_starters(app, OperationType::Serve);
             for i in unknown {
                 serves[i].starter = guess_serve_starter(&saved, &serves[i]);
             }
         }
-        self.update_serves_if_changed(serves).await
+        let changed = self.update_serves_if_changed(serves).await;
+        if changed {
+            self.save_started(app, backend).await;
+        }
+        changed
     }
 
     /// Refresh mounted remotes from rclone API and update cache.
@@ -247,6 +304,7 @@ impl RemoteCache {
     /// Remote config loading is required for a usable backend; mount/serve
     /// discovery may fail when those capabilities are unavailable.
     pub async fn refresh_all(&self, app: AppHandle, backend: &Backend) -> Result<(), String> {
+        self.attach_current_run(&app, backend).await;
         let (remotes, _mounts, _serves) = tokio::join!(
             self.refresh_remotes_and_configs(app.clone(), backend),
             self.refresh_mounted_remotes(app.clone(), backend),
@@ -668,6 +726,49 @@ mod tests {
                 .unwrap_err()
                 .contains("backendErrors.cache.fetchConfigFailed")
         );
+    }
+
+    #[tokio::test]
+    async fn mounts_added_at_the_same_time_all_stay_in_the_cache() {
+        let cache = std::sync::Arc::new(RemoteCache::new());
+        let backend = Backend::new_remote("offline", "127.0.0.1", 0);
+        let add = |name: &str| {
+            let (cache, backend) = (cache.clone(), backend.clone());
+            let mut mount = MountedRemote::new(format!("{name}:"), format!("saf://{name}"));
+            // A mount that already has its starter is not guessed, which needs the app's state.
+            mount.starter = Some(Starter::Profile {
+                name: "Default".into(),
+            });
+            async move {
+                cache
+                    .add_mount_from_engine(&AppHandle::default(), &backend, mount)
+                    .await
+            }
+        };
+        let names = ["a", "b", "c", "d", "e", "f"];
+        let added = futures::future::join_all(names.iter().map(|n| add(n))).await;
+        assert!(added.iter().all(|added| *added));
+        assert_eq!(cache.get_mounted_remotes().await.len(), names.len());
+
+        // The same mount point again changes nothing.
+        assert!(!add("a").await);
+        assert_eq!(cache.get_mounted_remotes().await.len(), names.len());
+    }
+
+    #[tokio::test]
+    async fn replacing_remote_configs_reports_only_real_changes() {
+        let cache = RemoteCache::new();
+        let drive = json!({"gdrive": {"type": "drive"}});
+        assert!(cache.replace_remote_configs(drive.clone()).await);
+        assert!(!cache.replace_remote_configs(drive).await);
+        assert!(
+            cache
+                .replace_remote_configs(json!({"gdrive": {"type": "drive", "scope": "drive"}}))
+                .await
+        );
+        assert!(cache.replace_remote_configs(json!({})).await);
+        assert!(!cache.replace_remote_configs(json!({})).await);
+        assert_eq!(*cache.remotes.read().await, Some(Vec::new()));
     }
 
     fn profiled_mount(fs: &str, mount_point: &str, profile: &str) -> MountedRemote {

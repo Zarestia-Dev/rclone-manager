@@ -5,9 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TranslateService } from '@ngx-translate/core';
 import { DEFAULT_JOB_STATS, ExplorerRoot, JobChangeEvent, JobInfo, JobStatus } from '@app/types';
 import { NautilusTabService } from './nautilus-tab.service';
+import { NautilusSettingsService } from './nautilus-settings.service';
 import { NautilusService } from './nautilus.service';
 import { LocalStorageService } from './state/local-storage.service';
-import { NotificationService } from './notification.service';
 import { PathService } from '../infrastructure/platform/path.service';
 import { BackendService } from '../infrastructure/system/backend.service';
 import { RemoteFileOperationsService } from '../remote/remote-file-operations.service';
@@ -37,6 +37,10 @@ describe('Nautilus operation refresh', () => {
     TestBed.configureTestingModule({
       providers: [
         NautilusTabService,
+        {
+          provide: NautilusSettingsService,
+          useValue: { listedFields: signal({ modTime: true, mimeType: true }) },
+        },
         PathService,
         { provide: BackendService, useValue: { isWindows } },
         { provide: TranslateService, useValue: { instant: (key: string): string => key } },
@@ -48,7 +52,6 @@ describe('Nautilus operation refresh', () => {
             remove: vi.fn(),
           },
         },
-        { provide: NotificationService, useValue: { showError: vi.fn() } },
         {
           provide: RemoteFileOperationsService,
           useValue: {

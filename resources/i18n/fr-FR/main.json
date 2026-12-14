@@ -714,6 +714,13 @@
       "install": "Installer le pilote",
       "dismissTooltip": "Ne plus afficher"
     },
+    "sharedClientId": {
+      "title": "Utilisation de l'identifiant du client partagé de rclone",
+      "warning": "Tous les utilisateurs de rclone le partagent et le fournisseur limite son débit de requêtes, si bien que parcourir et créer des dossiers peut être lent ou échouer. rclone est en train de le retirer.",
+      "info": "Tous les utilisateurs de rclone le partagent, si bien que les requêtes peuvent ralentir lorsqu'il est très utilisé. Votre propre identifiant du client est facultatif, mais recommandé.",
+      "guide": "Comment créer votre propre identifiant du client",
+      "add": "Ajouter un identifiant du client"
+    },
     "battery": {
       "title": "Autoriser l'activité en arrière-plan",
       "subtitle": "Android peut suspendre l'accès au réseau lorsque l'écran est éteint. Exemptez RClone Manager de l'optimisation de la batterie pour que les transferts et les planifications continuent.",
@@ -1609,6 +1616,27 @@
       "mountDriveLettersUnavailable": "Impossible de vérifier les lettres de lecteur. Réessayez.",
       "mountFolderLocalDrive": "Choisissez un dossier sur un lecteur local.",
       "mountFolderAlreadyExists": "Le dossier de montage existe déjà. Utilisez un nouveau nom.",
+      "deleteMode": {
+        "files": {
+          "title": "Supprimer les fichiers",
+          "description": "Supprime les fichiers qui correspondent aux filtres. Les dossiers sont conservés."
+        },
+        "filesAndEmptyFolders": {
+          "title": "Supprimer les fichiers et les dossiers vides",
+          "description": "Supprime les fichiers qui correspondent aux filtres, puis tous les dossiers devenus vides. Le dossier choisi est conservé.",
+          "note": "Les filtres déterminent quels fichiers sont supprimés. Les dossiers vides sont supprimés ensuite, sans les filtres : un dossier qu’une règle de filtre exclut est donc supprimé lui aussi s’il est vide. Une simulation n’énumère que les dossiers déjà vides, car aucun fichier n’est supprimé."
+        },
+        "purge": {
+          "title": "Purger",
+          "description": "Supprime le dossier lui-même avec tout son contenu, même les fichiers que les filtres excluent.",
+          "note": "La purge ignore les filtres : le dossier est supprimé avec tout son contenu, y compris les fichiers que les filtres excluent."
+        },
+        "emptyFolders": {
+          "title": "Supprimer les dossiers vides",
+          "description": "Supprime les dossiers qui ne contiennent aucun fichier. Aucun fichier n’est touché et le dossier choisi est conservé.",
+          "note": "La suppression des dossiers vides ignore les filtres et ne touche aucun fichier."
+        }
+      },
       "multiSourceOneWayInfo": "Plusieurs chemins source détectés. La vérification unidirectionnelle a été automatiquement activée pour s'assurer que rclone vérifie chaque source par rapport à la destination.",
       "multiSourceSyncInfo": "Les sources sont synchronisées comme un seul dossier : la destination conserve chaque fichier présent dans au moins l'une d'elles. Si le même chemin existe dans plusieurs sources, le fichier de la première source de la liste est utilisé ; avec « Listage rapide » activé, ce n'est pas garanti. La copie côté serveur n'est pas utilisée, même si une source et la destination se trouvent sur le même dépôt distant.",
       "multiSourceCopyInfo": "Les sources sont copiées l'une après l'autre, en commençant par la dernière de la liste. Si le même chemin existe dans plusieurs sources, c'est le fichier de la première source de la liste qui reste dans la destination. Si une source échoue, celles qui attendent encore ne sont pas copiées.",
@@ -1910,6 +1938,7 @@
       "size": "Taille",
       "contentStats": "Statistiques du contenu",
       "calculating": "Calcul de la taille du dossier...",
+      "calculateSize": "Calculer la taille",
       "containedFiles": "Fichiers Contenus",
       "totalSize": "Taille totale",
       "storage": "Espace de stockage",
@@ -2025,6 +2054,7 @@
       "edit": "Modifier",
       "cancel": "Annuler",
       "saveError": "Échec d'enregistrement du fichier",
+      "discardConfirm": "Ce fichier a des modifications non enregistrées. Les abandonner ?",
       "archiveContents": "Contenu des archives",
       "shortcutTargets": "Cibles des raccourcis",
       "extract": "Extraire",
@@ -3437,12 +3467,17 @@
       "firstModified": "Première modification",
       "sizeLargest": "Taille (la plus grande en premier)",
       "sizeSmallest": "Taille (la plus petite en premier)",
-      "label": "Trier"
+      "label": "Trier",
+      "typeAz": "Type (A-Z)",
+      "typeZa": "Type (Z-A)"
     },
     "columns": {
       "name": "Nom",
       "size": "Taille",
-      "modified": "Modifié"
+      "modified": "Modifié",
+      "type": "Type",
+      "visibleColumns": "Colonnes visibles",
+      "visibleColumnsDescription": "Faites glisser les colonnes pour les réordonner, ou utilisez l'icône de l'œil pour les masquer ou les afficher dans la liste."
     },
     "empty": {
       "noStarred": "Aucun fichier favori",
@@ -3509,7 +3544,9 @@
         "templateMode": "Renommer à l'aide d'un modèle",
         "replaceMode": "Rechercher et remplacer du texte",
         "templateInput": "Modèle",
-        "addPlaceholder": "Ajouter",
+        "previewTitle": "Aperçu",
+        "optionsTitle": "Options",
+        "addText": "Ajouter du texte",
         "findLabel": "Rechercher",
         "replaceLabel": "Remplacer par",
         "caseSensitive": "Respecter la casse",
@@ -3518,7 +3555,6 @@
         "counterPadding": "Chiffres (remplissage)",
         "rename": "Renommer",
         "original": "Nom d'origine",
-        "newName": "Nouveau nom",
         "counter": "Compteur",
         "date": "Date",
         "modDate": "Date de modification",
@@ -3596,6 +3632,7 @@
       "rmdirsFailed": "Impossible de supprimer les dossiers vides dans \"{{name}}\" : {{error}}",
       "createFolderFailed": "Impossible de créer le dossier \"{{name}}\" : {{error}}",
       "renameFailed": "Impossible de renommer '{{name}}' : {{error}}",
+      "renameManyFailed": "Impossible de renommer les éléments sélectionnés : {{error}}",
       "emptyTrashFailed": "Impossible de vider la corbeille dans {{remote}} : {{error}}",
       "openFileFailed": "Impossible d'ouvrir le fichier : contexte du serveur du dépôt distant manquant",
       "minSelection": {
@@ -3814,6 +3851,19 @@
         "keep": "Conserver celui déjà présent",
         "replace": "Remplacer par le fichier entrant"
       }
+    },
+    "captions": {
+      "title": "Légendes de la grille",
+      "description": "Choisissez ce qui s'affiche sous les noms dans la grille. Plus de lignes apparaissent lorsque les icônes sont plus grandes.",
+      "first": "Première ligne",
+      "second": "Deuxième ligne",
+      "third": "Troisième ligne",
+      "none": "Aucune",
+      "notShown": "Non affichée à cette taille d'icône."
+    },
+    "slowListing": {
+      "message": "Sur ce stockage, les colonnes et légendes « Modifié » et « Type » demandent une requête par fichier : les gros dossiers s'ouvrent lentement.",
+      "hide": "Masquer « Modifié » et « Type »"
     }
   },
   "home": {

@@ -23,6 +23,14 @@ export const serveTranslationKeys: Record<string, Record<string, string>> = {
 };
 
 /**
+ * Whether a delete mode gives the filters to rclone. `purge` ignores them, and `rmdirs` counts a
+ * folder that holds only files a filter excludes as empty and then fails to remove it.
+ */
+export function deleteModeTakesFilters(mode: unknown): boolean {
+  return mode !== 'purge' && mode !== 'emptyFolders';
+}
+
+/**
  * The file reports sync, copy and move can return. Each one is off by default because a report
  * lists every file it covers; the job keeps what rclone returns (see `get_job_report`).
  */
@@ -707,16 +715,40 @@ export const staticFlagDefinitions: Record<string, RcConfigOption[]> = {
       FieldName: 'autoFilename',
     },
   ],
+  // What a delete removes. Saved only as `deleteMode`; the backend maps each mode to its calls.
   delete: [
     {
-      Name: 'rmdirs',
-      Help: 'Remove empty directories after deleting files.',
-      Default: false,
-      DefaultStr: 'false',
-      Value: false,
-      Type: 'bool',
+      Name: 'deleteMode',
+      Help: 'What the delete removes.',
+      Default: 'files',
+      DefaultStr: 'files',
+      Value: 'files',
+      Type: 'string',
       Advanced: false,
-      FieldName: 'rmdirs',
+      Exclusive: true,
+      FieldName: 'deleteMode',
+      Examples: [
+        {
+          Value: 'files',
+          Help: 'wizards.appOperation.deleteMode.files.title',
+          Description: 'wizards.appOperation.deleteMode.files.description',
+        },
+        {
+          Value: 'filesAndEmptyFolders',
+          Help: 'wizards.appOperation.deleteMode.filesAndEmptyFolders.title',
+          Description: 'wizards.appOperation.deleteMode.filesAndEmptyFolders.description',
+        },
+        {
+          Value: 'purge',
+          Help: 'wizards.appOperation.deleteMode.purge.title',
+          Description: 'wizards.appOperation.deleteMode.purge.description',
+        },
+        {
+          Value: 'emptyFolders',
+          Help: 'wizards.appOperation.deleteMode.emptyFolders.title',
+          Description: 'wizards.appOperation.deleteMode.emptyFolders.description',
+        },
+      ],
     },
   ],
   // Named as rclone names them. The backend moves them to where `operations/index` reads them:

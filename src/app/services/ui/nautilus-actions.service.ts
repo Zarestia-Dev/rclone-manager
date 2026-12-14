@@ -145,11 +145,11 @@ export class NautilusActionsService {
     this.modalService.openRemoteAbout(remote);
   }
 
-  async confirmAndCleanup(r: ExplorerRoot): Promise<void> {
+  async emptyTrash(r: ExplorerRoot): Promise<void> {
     await this.remoteFacadeSvc.emptyTrash(r, 'filemanager');
   }
 
-  async openFilePreview(item: FileBrowserItem, activePaneFiles: FileBrowserItem[]): Promise<void> {
+  openFilePreview(item: FileBrowserItem, activePaneFiles: FileBrowserItem[]): void {
     const currentRemote = this.tabSvc.activeRemote();
     const actualRemoteName = item.meta.remote ?? currentRemote?.name;
     if (!actualRemoteName) {
@@ -195,7 +195,6 @@ export class NautilusActionsService {
   async openRename(): Promise<void> {
     const item = this.contextMenuItem();
     const remote = this.tabSvc.activeRemote();
-    const path = this.tabSvc.activePath();
     if (!item || !remote) return;
 
     const existingNames = this.tabSvc
@@ -203,8 +202,8 @@ export class NautilusActionsService {
       .filter(f => f.entry.Name !== item.entry.Name)
       .map(f => f.entry.Name);
 
-    const changed = await this.fileOps.openRenameDialog(remote, item, existingNames);
-    if (changed) this._refresh(remote, path);
+    // The rename is a job: the listing reloads when it ends.
+    await this.fileOps.openRenameDialog(remote, item, existingNames);
   }
 
   getSelectedOrContextItems(): FileBrowserItem[] {
@@ -223,13 +222,9 @@ export class NautilusActionsService {
     const itemsToDelete = this.getSelectedOrContextItems();
     if (itemsToDelete.length === 0) return;
 
-    const refreshNeeded = await this.fileOps.deleteItems(remote, itemsToDelete);
-    if (refreshNeeded) {
-      if (this.tabSvc.activeRemote()?.name === remote.name && this.tabSvc.activePath() === path) {
-        this.tabSvc.syncSelection(new Set(), this.tabSvc.activePaneIndex());
-      }
-      this._refresh(remote, path);
-    }
+    // The delete is a job: the listing reloads when it ends.
+    const submitted = await this.fileOps.deleteItems(remote, itemsToDelete);
+    if (submitted) this._clearSelectionIn(remote, path);
   }
 
   async removeEmptyDirs(): Promise<void> {
@@ -270,8 +265,8 @@ export class NautilusActionsService {
     const selectedFiles = this.getSelectedOrContextItems();
     if (selectedFiles.length === 0) return;
 
-    const changed = await this.fileOps.openArchiveCreateDialog(remote, selectedFiles, path);
-    if (changed) this._refresh(remote, path);
+    // The archive is a job: the listing reloads when it ends.
+    await this.fileOps.openArchiveCreateDialog(remote, selectedFiles, path);
   }
 
   openContextMenuOpenInNewTab(): void {
@@ -357,38 +352,11 @@ export class NautilusActionsService {
     if (items.length === 0) return;
 
     const existingNames = this.tabSvc.activeFiles().map(f => f.entry.Name);
-    const ref = await this.notificationService.openInput<string>({
-      title: this.translate.instant('nautilus.modals.newFolder.title'),
-      label: this.translate.instant('nautilus.modals.newFolder.label'),
-      icon: 'folder',
-      placeholder: this.translate.instant('nautilus.modals.newFolder.placeholder'),
-      existingNames,
-    });
+    const newPath = await this.fileOps.openNewFolderDialog(remote, path, existingNames);
+    if (!newPath) return;
 
-    let folderName: string | undefined;
-    try {
-      folderName = await firstValueFrom(ref.afterClosed());
-      if (!folderName) return;
-
-      const newPath = pathUtils.joinPath(path, folderName);
-      const normalizedRemote = this.pathSvc.normalizeExplorerRoot(remote);
-
-      await this.remoteOps.makeDirectory(normalizedRemote, newPath, 'filemanager');
-      await this.fileOps.performFileOperations(items, remote, newPath, 'move');
-
-      if (this.tabSvc.activeRemote()?.name === remote.name && this.tabSvc.activePath() === path) {
-        this.tabSvc.syncSelection(new Set(), this.tabSvc.activePaneIndex());
-      }
-      this._refresh(remote, path);
-    } catch (err) {
-      console.error('Failed to create folder with selected items', err);
-      this.notificationService.showError(
-        this.translate.instant('nautilus.errors.createFolderFailed', {
-          name: folderName || 'selection',
-          error: (err as Error)?.message || String(err),
-        })
-      );
-    }
+    await this.fileOps.performFileOperations(items, remote, newPath, 'move');
+    this._clearSelectionIn(remote, path);
   }
 
   async openMultiRename(): Promise<void> {
@@ -399,14 +367,22 @@ export class NautilusActionsService {
     const items = this.selectionSvc.getSelectedItemsList(this.tabSvc.activeFiles());
     if (items.length === 0) return;
 
-    const ref = this.modalService.openMultiRename({ items, remote });
+    const selected = new Set(items.map(item => item.entry.Name));
+    const existingNames = this.tabSvc
+      .activeFiles()
+      .map(f => f.entry.Name)
+      .filter(name => !selected.has(name));
+
+    const ref = this.modalService.openMultiRename({ items, remote, existingNames });
 
     const changed = await firstValueFrom(ref.afterClosed());
-    if (changed) {
-      if (this.tabSvc.activeRemote()?.name === remote.name && this.tabSvc.activePath() === path) {
-        this.tabSvc.syncSelection(new Set(), this.tabSvc.activePaneIndex());
-      }
-      this._refresh(remote, path);
+    if (changed) this._clearSelectionIn(remote, path);
+  }
+
+  /** Unselects, unless the user has since moved to another folder. */
+  private _clearSelectionIn(remote: ExplorerRoot, path: string): void {
+    if (this.tabSvc.activeRemote()?.name === remote.name && this.tabSvc.activePath() === path) {
+      this.tabSvc.syncSelection(new Set(), this.tabSvc.activePaneIndex());
     }
   }
 

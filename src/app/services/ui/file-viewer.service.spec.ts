@@ -3,7 +3,7 @@ import { Overlay } from '@angular/cdk/overlay';
 import { EventEmitter } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { Entry } from '@app/types';
 import { FileViewerService } from './file-viewer.service';
 import { VaultService } from '../security/vault.service';
@@ -65,13 +65,15 @@ describe('FileViewerService media URLs', () => {
     };
     closeViewer: EventEmitter<void>;
     backdrop: Subject<MouseEvent>;
+    viewer: { hasUnsavedEdits: Mock; confirmDiscard: Mock };
   }
 
   function setupViewer(): ViewerSetup {
     const closeViewer = new EventEmitter<void>();
     const backdrop = new Subject<MouseEvent>();
+    const viewer = { hasUnsavedEdits: vi.fn(() => false), confirmDiscard: vi.fn() };
     const overlayRef = {
-      attach: vi.fn().mockReturnValue({ instance: { closeViewer } }),
+      attach: vi.fn().mockReturnValue({ instance: { closeViewer, ...viewer } }),
       dispose: vi.fn(),
       backdropClick: (): Observable<MouseEvent> => backdrop.asObservable(),
     };
@@ -90,7 +92,13 @@ describe('FileViewerService media URLs', () => {
       scrollStrategies: { block: vi.fn() },
       position: () => position,
     });
-    return { service: TestBed.inject(FileViewerService), overlayRef, closeViewer, backdrop };
+    return {
+      service: TestBed.inject(FileViewerService),
+      overlayRef,
+      closeViewer,
+      backdrop,
+      viewer,
+    };
   }
 
   it('closes the viewer through the navigation layer used by Android Back', async () => {
@@ -125,7 +133,9 @@ describe('FileViewerService media URLs', () => {
     const replacement = {
       ...overlayRef,
       dispose: vi.fn(),
-      attach: vi.fn().mockReturnValue({ instance: { closeViewer: new EventEmitter<void>() } }),
+      attach: vi.fn().mockReturnValue({
+        instance: { closeViewer: new EventEmitter<void>(), hasUnsavedEdits: () => false },
+      }),
       backdropClick: (): Observable<MouseEvent> => new Subject<MouseEvent>(),
     };
     Object.assign(TestBed.inject(Overlay), { create: () => replacement });
@@ -151,6 +161,39 @@ describe('FileViewerService media URLs', () => {
     closeViewer.emit();
     expect(overlayRef.dispose).toHaveBeenCalledOnce();
     expect(releaseHistory).toHaveBeenCalledTimes(1);
+  });
+
+  describe('with an unsaved edit', () => {
+    it('keeps the viewer when the user keeps editing', async () => {
+      const { service, closeViewer, backdrop, overlayRef, viewer } = setupViewer();
+      viewer.hasUnsavedEdits.mockReturnValue(true);
+      viewer.confirmDiscard.mockResolvedValue(false);
+      await service.openDirectUrl('https://example.com/a.txt');
+      closeViewer.emit();
+      backdrop.next(new MouseEvent('click'));
+      await Promise.resolve();
+      expect(viewer.confirmDiscard).toHaveBeenCalledTimes(2);
+      expect(overlayRef.dispose).not.toHaveBeenCalled();
+    });
+
+    it('closes the viewer when the user discards the edit', async () => {
+      const { service, closeViewer, overlayRef, viewer } = setupViewer();
+      viewer.hasUnsavedEdits.mockReturnValue(true);
+      viewer.confirmDiscard.mockResolvedValue(true);
+      await service.openDirectUrl('https://example.com/a.txt');
+      closeViewer.emit();
+      await vi.waitFor(() => expect(overlayRef.dispose).toHaveBeenCalledOnce());
+    });
+
+    it('brings the Back layer back when Back is answered with keep editing', async () => {
+      const { service, overlayRef, viewer } = setupViewer();
+      viewer.hasUnsavedEdits.mockReturnValue(true);
+      viewer.confirmDiscard.mockResolvedValue(false);
+      await service.openDirectUrl('https://example.com/a.txt');
+      openLayer.mock.calls[0][0]();
+      await vi.waitFor(() => expect(openLayer).toHaveBeenCalledTimes(2));
+      expect(overlayRef.dispose).not.toHaveBeenCalled();
+    });
   });
 
   it('does not attach a late viewer component after Back closes its loading overlay', async () => {

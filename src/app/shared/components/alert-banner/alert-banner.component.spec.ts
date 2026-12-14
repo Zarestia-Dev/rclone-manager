@@ -118,6 +118,19 @@ describe('AlertBannerComponent', () => {
     expect(el.querySelector('.alert-content .inline')).not.toBeNull();
   });
 
+  it('renders its own action button and emits action when an actionLabel is set', () => {
+    componentRef.setInput('actionLabel', 'Do it');
+    componentRef.setInput('actionIcon', 'pen');
+    fixture.detectChanges();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.alert-actions button'
+    );
+    expect(button?.textContent).toContain('Do it');
+    const emitSpy = vi.spyOn(component.action, 'emit');
+    button?.click();
+    expect(emitSpy).toHaveBeenCalledTimes(1);
+  });
+
   it('leaves the actions slot empty, so it takes no room, when there is no action', () => {
     fixture.detectChanges();
     const actions = (fixture.nativeElement as HTMLElement).querySelector('.alert-actions');

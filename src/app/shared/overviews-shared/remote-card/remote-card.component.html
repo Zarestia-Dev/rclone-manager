@@ -41,6 +41,19 @@
   </div>
 
   <div class="card-status-indicators">
+    @if (sharedClientId(); as notice) {
+      @let label = 'banners.sharedClientId.title' | translate;
+      <div
+        appPill
+        size="sm"
+        role="img"
+        [tone]="SEVERITY_TONE[notice.severity]"
+        [attr.title]="label"
+        [attr.aria-label]="label"
+      >
+        <mat-icon [svgIcon]="notice.severity === 'warning' ? 'warning' : 'circle-info'"></mat-icon>
+      </div>
+    }
     @for (vm of statusIndicatorViewModels(); track vm.op) {
       @let label = (vm.meta.ariaKey | translate) + (vm.profiles ? ' (' + vm.profiles + ')' : '');
       <div

@@ -3,7 +3,7 @@ use crate::utils::types::starter::Starter;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
 
@@ -296,6 +296,17 @@ pub struct JobCache {
     pub(crate) own_jobs: parking_lot::Mutex<HashMap<u64, OwnJobCancellation>>,
     /// Woken whenever a job changes, so that waiting for a job to finish need not poll.
     pub(crate) changed: tokio::sync::Notify,
+    /// Which of rclone's running jobs the cache has not explained yet, see
+    /// [`JobCache::adoption_candidates`].
+    pub(crate) adoption: parking_lot::Mutex<Adoption>,
+}
+
+/// The running job ids of rclone that no job of the cache explains: the ones the last look found
+/// (`seen`) and the ones already examined (`examined`).
+#[derive(Debug, Default)]
+pub(crate) struct Adoption {
+    pub(crate) seen: HashSet<u64>,
+    pub(crate) examined: HashSet<u64>,
 }
 
 /// What running jobs have transferred, summed over them: the progress the Android notification

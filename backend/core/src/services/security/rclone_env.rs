@@ -3,7 +3,6 @@
 use crate::services::settings::AppSettingsManager;
 use crate::utils::constants::LOCAL_BACKEND_NAME;
 use log::{debug, info};
-use std::collections::HashMap;
 
 pub const CONFIG_PASS_VAR: &str = "RCLONE_CONFIG_PASS";
 
@@ -42,30 +41,7 @@ pub fn clear_config_password() {
     }
 }
 
-/// Every `RCLONE_*` variable rclone should inherit.
-pub fn vars() -> HashMap<String, String> {
-    std::env::vars()
-        .filter(|(key, _)| key.starts_with("RCLONE_"))
-        .collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    #[allow(clippy::disallowed_methods)]
-    fn only_rclone_variables_are_passed_on() {
-        // A name no other test or process uses, so parallel tests cannot interfere.
-        unsafe {
-            std::env::set_var("RCLONE_ENV_TEST_ONLY_VAR", "x");
-            std::env::set_var("NOT_RCLONE_ENV_TEST_ONLY_VAR", "y");
-        }
-        let vars = vars();
-        assert_eq!(
-            vars.get("RCLONE_ENV_TEST_ONLY_VAR").map(String::as_str),
-            Some("x")
-        );
-        assert!(!vars.contains_key("NOT_RCLONE_ENV_TEST_ONLY_VAR"));
-    }
+/// The config password this process holds for rclone, if any.
+pub fn config_password() -> Option<String> {
+    std::env::var(CONFIG_PASS_VAR).ok()
 }

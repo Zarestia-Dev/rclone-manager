@@ -5,10 +5,11 @@ import { signal } from '@angular/core';
 import { of } from 'rxjs';
 import { MatIconRegistry } from '@angular/material/icon';
 import { NautilusViewPaneComponent } from './nautilus-view-pane.component';
-import { FileBrowserItem } from '@app/types';
+import { FileBrowserItem, fileBrowserItemKey } from '@app/types';
 import { NautilusService } from 'src/app/services/ui/nautilus.service';
 import { NautilusDragDropService } from 'src/app/services/ui/nautilus-drag-drop.service';
 import { IconService } from 'src/app/services/ui/icon.service';
+import { PathService } from 'src/app/services/infrastructure/platform/path.service';
 
 function createMockItem(name: string, path = name): FileBrowserItem {
   return {
@@ -72,6 +73,13 @@ describe('NautilusViewPaneComponent (SRC-UX-003)', () => {
         { provide: NautilusDragDropService, useValue: mockDragDrop },
         { provide: IconService, useValue: mockIconService },
         {
+          provide: PathService,
+          useValue: {
+            getFullDisplayPath: (remote: { name: string }, path: string): string =>
+              `${remote.name}:${path}`,
+          },
+        },
+        {
           provide: MatIconRegistry,
           useValue: {
             getNamedSvgIcon: vi.fn(() =>
@@ -120,8 +128,7 @@ describe('NautilusViewPaneComponent (SRC-UX-003)', () => {
       fixture.componentRef.setInput('files', generateItems(650));
       fixture.detectChanges();
 
-      const container = (layout === 'grid' ? component.gridContainer() : component.listContainer())
-        ?.nativeElement;
+      const container = component.container()?.nativeElement;
       if (!container) throw new Error('Missing pane container');
       const selector = layout === 'grid' ? '.grid-item' : 'tr.mat-mdc-row';
       const frames = new Map<number, FrameRequestCallback>();
@@ -195,7 +202,7 @@ describe('NautilusViewPaneComponent (SRC-UX-003)', () => {
     frames: Map<number, FrameRequestCallback>;
     flush: () => void;
   } {
-    const container = component.gridContainer()?.nativeElement;
+    const container = component.container()?.nativeElement;
     if (!container) throw new Error('Missing grid');
     const frames = new Map<number, FrameRequestCallback>();
     let id = 0;
@@ -455,6 +462,107 @@ describe('NautilusViewPaneComponent (SRC-UX-003)', () => {
     component['onContainerClick'](clickEvent);
 
     expect(clearedPane).toBe(0);
+  });
+
+  describe('long press on a phone', () => {
+    interface Pressed {
+      key: string;
+      index: number;
+      modifiers: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean };
+    }
+    let pressed: Pressed[];
+
+    beforeEach(() => {
+      pressed = [];
+      component.itemSelect.subscribe(({ item, index, modifiers }) =>
+        pressed.push({ key: item.entry.Name, index, modifiers })
+      );
+      fixture.componentRef.setInput('isMobile', true);
+      fixture.detectChanges();
+    });
+
+    function longPress(index: number): MouseEvent {
+      const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      fixture.nativeElement.querySelectorAll('.grid-item')[index].dispatchEvent(event);
+      return event;
+    }
+
+    it('does not open an item on a double tap, which only toggles its selection', () => {
+      const opened = vi.fn();
+      component.navigateTo.subscribe(opened);
+      const item = fixture.nativeElement.querySelectorAll('.grid-item')[0];
+      item.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      expect(opened).not.toHaveBeenCalled();
+
+      fixture.componentRef.setInput('isMobile', false);
+      fixture.detectChanges();
+      item.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      expect(opened).toHaveBeenCalledTimes(1);
+    });
+
+    it('selects the item instead of opening its menu', () => {
+      const event = longPress(2);
+      expect(pressed).toEqual([
+        {
+          key: 'file-2.txt',
+          index: 2,
+          modifiers: { shiftKey: false, ctrlKey: true, metaKey: false },
+        },
+      ]);
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('keeps the press from reaching the menu of the empty space', () => {
+      const reached = vi.fn();
+      fixture.nativeElement
+        .querySelector('.nautilus-grid')
+        .addEventListener('contextmenu', reached);
+      longPress(0);
+      expect(reached).not.toHaveBeenCalled();
+    });
+
+    it('extends the selection up to the item while something is selected', () => {
+      fixture.componentRef.setInput(
+        'selection',
+        new Set([fileBrowserItemKey(generateItems(1)[0])])
+      );
+      longPress(3);
+      expect(pressed[0].modifiers).toEqual({ shiftKey: true, ctrlKey: true, metaKey: false });
+    });
+
+    it('swallows the click that follows the press, until the next touch', () => {
+      const clicked = vi.fn();
+      component.itemClick.subscribe(clicked);
+      const item = fixture.nativeElement.querySelectorAll('.grid-item')[1] as HTMLElement;
+      longPress(1);
+      item.click();
+      expect(clicked).not.toHaveBeenCalled();
+      item.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+      item.click();
+      expect(clicked).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the item menu to the pointer on a wide window', () => {
+      fixture.componentRef.setInput('isMobile', false);
+      const event = new MouseEvent('contextmenu', { cancelable: true });
+      component['onItemContextMenu'](event, component.files()[0], 0);
+      expect(pressed).toEqual([]);
+      expect(event.defaultPrevented).toBe(false);
+    });
+
+    it('shows a check circle on every item only in selection mode', () => {
+      expect(fixture.nativeElement.querySelector('.select-check')).toBeNull();
+      fixture.componentRef.setInput('selectionMode', true);
+      fixture.componentRef.setInput(
+        'selection',
+        new Set([fileBrowserItemKey(generateItems(1)[0])])
+      );
+      fixture.detectChanges();
+      const checks = fixture.nativeElement.querySelectorAll('.select-check');
+      expect(checks.length).toBe(200);
+      expect(checks[0].classList.contains('checked')).toBe(true);
+      expect(checks[1].classList.contains('checked')).toBe(false);
+    });
   });
 
   describe('from the keyboard (one tab stop, arrows inside)', () => {
@@ -729,6 +837,111 @@ describe('NautilusViewPaneComponent (SRC-UX-003)', () => {
       fixture.componentRef.setInput('directoryKey', 'local:other');
       fixture.detectChanges();
       expect(items()[0].getAttribute('tabindex')).toBe('0');
+    });
+  });
+
+  describe('columns and captions', () => {
+    const headers = (): string[] =>
+      Array.from(fixture.nativeElement.querySelectorAll('th')).map(th =>
+        (th as HTMLElement).textContent.trim()
+      );
+    const cells = (row = 0): string[] =>
+      Array.from(
+        fixture.nativeElement.querySelectorAll('tr.mat-mdc-row')[row].querySelectorAll('td')
+      ).map(td => (td as HTMLElement).textContent.trim());
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('files', [createMockItem('a.txt', 'docs/a.txt')]);
+      fixture.componentRef.setInput('layout', 'list');
+    });
+
+    it('shows the size and the date after the name by default', () => {
+      fixture.detectChanges();
+      expect(headers()).toEqual([
+        'nautilus.columns.name',
+        'nautilus.columns.size',
+        'nautilus.columns.modified',
+      ]);
+    });
+
+    it('shows the chosen columns in the chosen order', () => {
+      fixture.componentRef.setInput('columns', ['location', 'type', 'size']);
+      fixture.detectChanges();
+      expect(headers()).toEqual([
+        'nautilus.columns.name',
+        'fileBrowser.properties.location',
+        'nautilus.columns.type',
+        'nautilus.columns.size',
+      ]);
+      expect(cells().slice(1)).toEqual(['local:docs', 'text/plain', '1.00 KB']);
+    });
+
+    it('names a folder or a type-less file by its kind', () => {
+      const folder = createMockItem('pics');
+      folder.entry.IsDir = true;
+      const bare = createMockItem('README');
+      bare.entry.MimeType = '';
+      fixture.componentRef.setInput('files', [folder, bare]);
+      fixture.componentRef.setInput('columns', ['type']);
+      fixture.detectChanges();
+      expect(cells(0)[1]).toBe('fileBrowser.properties.directory');
+      expect(cells(1)[1]).toBe('fileBrowser.properties.file');
+    });
+
+    it('sorts by the header of a column that has an order, and not by the location', () => {
+      const sorted: string[] = [];
+      component.toggleSort.subscribe(column => sorted.push(column));
+      fixture.componentRef.setInput('columns', ['type', 'location']);
+      fixture.detectChanges();
+      const [, type, location] = Array.from(
+        fixture.nativeElement.querySelectorAll('th')
+      ) as HTMLElement[];
+      type.click();
+      location.click();
+      expect(sorted).toEqual(['type']);
+    });
+
+    it('keeps the star column last in starred mode', () => {
+      fixture.componentRef.setInput('columns', ['type']);
+      fixture.componentRef.setInput('starredMode', true);
+      fixture.detectChanges();
+      expect(headers()).toEqual([
+        'nautilus.columns.name',
+        'nautilus.columns.type',
+        'nautilus.titles.starred',
+      ]);
+    });
+
+    it.each([
+      [48, 1],
+      [64, 2],
+      [96, 3],
+      [256, 3],
+    ])('shows as many grid captions as an icon of %i px has room for: %i', (size, lines) => {
+      fixture.componentRef.setInput('layout', 'grid');
+      fixture.componentRef.setInput('iconSize', size);
+      fixture.componentRef.setInput('captions', ['size', 'type', 'modified']);
+      fixture.detectChanges();
+      const captions = Array.from(
+        fixture.nativeElement.querySelectorAll('.grid-item .folder-caption')
+      ).map(caption => (caption as HTMLElement).textContent.trim());
+      expect(captions).toHaveLength(lines);
+      expect(captions.slice(0, 2)).toEqual(['1.00 KB', 'text/plain'].slice(0, Math.min(lines, 2)));
+    });
+
+    it('leaves out a caption an entry has nothing for', () => {
+      const folder = createMockItem('pics');
+      folder.entry.IsDir = true;
+      folder.entry.ModTime = '';
+      fixture.componentRef.setInput('files', [folder]);
+      fixture.componentRef.setInput('layout', 'grid');
+      fixture.componentRef.setInput('iconSize', 160);
+      fixture.componentRef.setInput('captions', ['size', 'modified', 'type']);
+      fixture.detectChanges();
+      const captions = Array.from(fixture.nativeElement.querySelectorAll('.folder-caption')).map(
+        caption => (caption as HTMLElement).textContent.trim()
+      );
+      expect(captions).toEqual(['fileBrowser.properties.directory']);
     });
   });
 });

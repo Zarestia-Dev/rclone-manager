@@ -176,24 +176,28 @@ export class PropertiesModalComponent implements OnInit {
     const stat = this.loadStat();
     void this.loadSize(stat);
     void this.loadDiskUsage();
-    void this.loadRemoteFeatures(stat);
+    void this.loadRemoteFeatures();
   }
 
   private async loadSize(stat: Promise<void>): Promise<void> {
+    if (!this.item()) await stat;
+    const item = this.item();
+    if (!item || this.destroyRef.destroyed) return;
+    if (!item.IsDir) {
+      this.size.set({ count: 1, bytes: item.Size });
+      return;
+    }
+    // A folder of a remote is walked entry by entry, which takes requests and quota: it is asked for.
+    if (this.data.isLocal) await this.calculateSize();
+  }
+
+  async calculateSize(): Promise<void> {
+    if (this.loadingSize()) return;
     this.loadingSize.set(true);
     try {
-      if (!this.item()) await stat;
-      const item = this.item();
-      if (!item || this.destroyRef.destroyed) return;
-      const size = !item.IsDir
-        ? { count: 1, bytes: item.Size }
-        : await this.remoteOps.getSize(
-            this.fsRemote,
-            this.hashPath,
-            'filemanager',
-            this.readJobGroup
-          );
-      this.size.set(size);
+      this.size.set(
+        await this.remoteOps.getSize(this.fsRemote, this.hashPath, 'filemanager', this.readJobGroup)
+      );
     } catch (err) {
       console.error('Failed to load size', err);
     } finally {
@@ -252,7 +256,7 @@ export class PropertiesModalComponent implements OnInit {
     }
   }
 
-  private async loadRemoteFeatures(stat: Promise<void>): Promise<void> {
+  private async loadRemoteFeatures(): Promise<void> {
     const { remoteName } = this.data;
 
     this.loadingHashes.set(true);
@@ -275,12 +279,6 @@ export class PropertiesModalComponent implements OnInit {
       this.supportedHashes.set(hashes);
 
       this.supportsPublicLink.set(!!features?.PublicLink);
-
-      await stat;
-      // Auto-calculate only the first hash (usually md5) for single files
-      if (!this.destroyRef.destroyed && hashes.length > 0 && this.isFile()) {
-        await this.calculateHash(hashes[0]);
-      }
     } catch (err) {
       console.error('Failed to load remote features:', err);
       this.hashError.set(this.translate.instant('fileBrowser.properties.failLoadHashes'));

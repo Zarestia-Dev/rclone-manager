@@ -143,6 +143,8 @@ pub struct RemoteCache {
     pub configs: RwLock<serde_json::Value>,
     pub mounted: RwLock<Vec<MountedRemote>>,
     pub serves: RwLock<Vec<ServeInstance>>,
+    /// What the app wrote down about the mounts and serves of this backend's rclone process.
+    pub(crate) started: parking_lot::Mutex<crate::rclone::state::started::StartedState>,
 }
 
 #[derive(Debug, Deserialize)]

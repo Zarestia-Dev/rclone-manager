@@ -722,6 +722,23 @@ describe('RemoteFacadeService', () => {
     expect(service.actionInProgress()).toEqual({});
   });
 
+  it('unmounts a mount that no profile started when no profile is given', async () => {
+    const mountService = TestBed.inject(MountManagementService);
+    (mountService.mountedRemotes as WritableSignal<import('@app/types').MountedRemote[]>).set([
+      { fs: 'drive:', mount_point: 'saf://drive' },
+    ]);
+    await service.stopJob('drive', 'mount', undefined, undefined);
+    expect(mountService.unmountRemote).toHaveBeenCalledWith('saf://drive', 'drive');
+  });
+
+  it('does not stop a job type without a profile', async () => {
+    const jobs = TestBed.inject(JobManagementService);
+    await expect(service.stopJob('drive', 'sync', undefined, undefined)).rejects.toThrow(
+      'no profile specified'
+    );
+    expect(jobs.stopJobsByGroup).not.toHaveBeenCalled();
+  });
+
   it('loads the new backend without waiting for old settings that never resolve', async () => {
     await service.refreshAll();
     mockAppSettingsService.getRemoteSettings

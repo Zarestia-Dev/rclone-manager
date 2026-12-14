@@ -28,6 +28,7 @@ import {
   ACTION_ANIMATION_CLASS,
   isOperationActionInProgress,
   isFolderOpeningAction,
+  sharedClientIdNotice,
 } from '@app/types';
 import { IconService } from 'src/app/services/ui/icon.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
@@ -47,6 +48,7 @@ import { RemoteCardActionsComponent } from './remote-card-actions.component';
 import { RemoteCardProfileDetailsComponent } from './remote-card-profile-details.component';
 
 import { PillDirective } from '../../directives/pill.directive';
+import { SEVERITY_TONE } from '../../components/alert-banner/alert-banner.component';
 @Component({
   selector: 'app-remote-card',
   standalone: true,
@@ -74,6 +76,7 @@ export class RemoteCardComponent {
   readonly iconService = inject(IconService);
   readonly pathService = inject(PathService);
   readonly ACTION_ANIMATION_CLASS = ACTION_ANIMATION_CLASS;
+  readonly SEVERITY_TONE = SEVERITY_TONE;
 
   readonly remote = input.required<Remote>();
   readonly mode = input<AppTab>('general');
@@ -124,6 +127,11 @@ export class RemoteCardComponent {
         return [];
     }
   });
+
+  /** Set on the General tab for a remote that uses rclone's shared client ID. */
+  readonly sharedClientId = computed(() =>
+    this.mode() === 'general' ? sharedClientIdNotice(this.remote().config) : undefined
+  );
 
   readonly statusIndicatorViewModels = computed<StatusIndicatorViewModel[]>(() => {
     const shown = new Set(this.actionButtons().map(btn => btn.id));
@@ -290,8 +298,10 @@ export class RemoteCardComponent {
   /** The card button of an operation: stops it when running, starts its only profile otherwise. */
   onActionButtonClick(type: PrimaryActionType): void {
     if (this.isOpActive(type)) {
-      const profileName = this.getFirstActiveProfile(type);
-      if (profileName) this.stopJob.emit({ type, remoteName: this.remote().name, profileName });
+      // Something no profile started (a mount that came back through the file manager) is
+      // stopped too: the facade unmounts or stops the remote's first mount or serve.
+      const profileName = this.getFirstActiveProfile(type) || undefined;
+      this.stopJob.emit({ type, remoteName: this.remote().name, profileName });
       return;
     }
 

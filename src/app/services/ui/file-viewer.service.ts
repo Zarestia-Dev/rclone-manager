@@ -5,7 +5,6 @@ import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { ComponentPortal } from '@angular/cdk/portal';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { Entry } from '@app/types';
-import { take } from 'rxjs/operators';
 import { VaultService } from '../security/vault.service';
 import { PathService } from '../infrastructure/platform/path.service';
 import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
@@ -115,8 +114,22 @@ export class FileViewerService extends TauriBaseService {
       positionStrategy: this.overlay.position().global().centerHorizontally().centerVertically(),
     });
     this.overlayRef = overlayRef;
+    // Closing asks first when an edit is not saved. Until the component is attached there is
+    // nothing to ask about.
+    let viewer: { hasUnsavedEdits(): boolean; confirmDiscard(): Promise<boolean> } | null = null;
+    const requestClose = async (): Promise<boolean> => {
+      if (viewer?.hasUnsavedEdits() && !(await viewer.confirmDiscard())) return false;
+      if (this.overlayRef === overlayRef) this.close();
+      return true;
+    };
+    // Back has already left the layer: when the user keeps the edit, the layer comes back.
+    const closeFromBack = async (): Promise<void> => {
+      if (!(await requestClose()) && this.overlayRef === overlayRef) {
+        this.releaseHistory = this.navigationHistory.openLayer(() => void closeFromBack());
+      }
+    };
     // Register before the lazy import so Back also closes a viewer still loading.
-    this.releaseHistory = this.navigationHistory.openLayer(() => this.close());
+    this.releaseHistory = this.navigationHistory.openLayer(() => void closeFromBack());
 
     try {
       const { FileViewerModalComponent } =
@@ -124,12 +137,10 @@ export class FileViewerService extends TauriBaseService {
       if (!this.vault.isAccessible() || this.overlayRef !== overlayRef) return;
       const componentRef = overlayRef.attach(new ComponentPortal(FileViewerModalComponent));
       componentRef.instance.data = data;
+      viewer = componentRef.instance;
 
-      const closeOverlay = (): void => {
-        if (this.overlayRef === overlayRef) this.close();
-      };
-      outputToObservable(componentRef.instance.closeViewer).pipe(take(1)).subscribe(closeOverlay);
-      overlayRef.backdropClick().pipe(take(1)).subscribe(closeOverlay);
+      outputToObservable(componentRef.instance.closeViewer).subscribe(() => void requestClose());
+      overlayRef.backdropClick().subscribe(() => void requestClose());
     } catch (error) {
       if (this.overlayRef === overlayRef) this.close();
       throw error;

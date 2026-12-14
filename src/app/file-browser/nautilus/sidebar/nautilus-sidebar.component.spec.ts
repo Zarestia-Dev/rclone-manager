@@ -36,8 +36,10 @@ describe('NautilusSidebarComponent', () => {
   const home = root('Home', true);
   const drive = root('gdrive');
   const docs = bookmark('gdrive', 'Documents');
+  const getFeatures = vi.fn().mockResolvedValue({});
 
   beforeEach(async () => {
+    getFeatures.mockClear();
     await TestBed.configureTestingModule({
       imports: [NautilusSidebarComponent],
       providers: [
@@ -52,6 +54,7 @@ describe('NautilusSidebarComponent', () => {
           provide: RemoteManagementService,
           useValue: {
             getFeaturesSignal: (): Signal<object> => signal({}),
+            getFeatures: getFeatures,
             hasFeature: (): boolean => false,
           },
         },
@@ -122,6 +125,14 @@ describe('NautilusSidebarComponent', () => {
     fixture.componentRef.setInput('isSearchMode', true);
     fixture.detectChanges();
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('asks a remote for its features only when its menu opens', async () => {
+    expect(getFeatures).not.toHaveBeenCalled();
+    (
+      fixture.componentInstance as unknown as { onRemoteMenuOpened(r: ExplorerRoot): void }
+    ).onRemoteMenuOpened(drive);
+    expect(getFeatures).toHaveBeenCalledExactlyOnceWith(drive.name);
   });
 
   it('has no axe violations', async () => {

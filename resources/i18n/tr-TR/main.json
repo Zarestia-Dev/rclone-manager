@@ -714,6 +714,13 @@
       "install": "Sürücüyü Yükle",
       "dismissTooltip": "Bir daha gösterme"
     },
+    "sharedClientId": {
+      "title": "rclone'un paylaşılan istemci kimliği kullanılıyor",
+      "warning": "Tüm rclone kullanıcıları bunu paylaşır ve sağlayıcı istek sayısını sınırlar; bu yüzden klasörlere göz atmak ve klasör oluşturmak yavaş olabilir ya da başarısız olabilir. rclone bu kimliği kullanımdan kaldırıyor.",
+      "info": "Tüm rclone kullanıcıları bunu paylaştığı için çok kişi kullandığında istekler yavaşlayabilir. Kendi istemci kimliğinizi oluşturmak isteğe bağlıdır, ancak önerilir.",
+      "guide": "Kendi istemci kimliğinizi oluşturma",
+      "add": "İstemci kimliği ekle"
+    },
     "battery": {
       "title": "Arka planda çalışmaya izin ver",
       "subtitle": "Android, ekran kapalıyken ağ erişimini durdurabilir. Aktarımların ve zamanlamaların sürmesi için RClone Manager'ı pil optimizasyonundan muaf tutun.",
@@ -1609,6 +1616,27 @@
       "mountDriveLettersUnavailable": "Sürücü harfleri doğrulanamadı. Tekrar deneyin.",
       "mountFolderLocalDrive": "Yerel bir sürücüdeki klasörü seçin.",
       "mountFolderAlreadyExists": "Bağlama klasörü zaten var. Yeni bir ad kullanın.",
+      "deleteMode": {
+        "files": {
+          "title": "Dosyaları sil",
+          "description": "Filtrelere uyan dosyaları siler. Klasörler kalır."
+        },
+        "filesAndEmptyFolders": {
+          "title": "Dosyaları ve boş klasörleri sil",
+          "description": "Filtrelere uyan dosyaları siler, ardından boş kalan tüm klasörleri kaldırır. Seçilen klasörün kendisi kalır.",
+          "note": "Hangi dosyaların silineceğini filtreler belirler. Boş klasörler sonradan filtreler uygulanmadan kaldırılır; bu yüzden bir filtre kuralının hariç tuttuğu klasör de boşsa kaldırılır. Hiçbir dosya silinmediği için deneme çalıştırması yalnızca zaten boş olan klasörleri listeler."
+        },
+        "purge": {
+          "title": "Klasörü bütünüyle sil",
+          "description": "Filtrelerin hariç tuttuğu dosyalar dahil, klasörün kendisini ve içindeki her şeyi siler.",
+          "note": "Klasörü bütünüyle silme filtreleri yok sayar: klasör, filtrelerin hariç tuttuğu dosyalar dahil içindeki her şeyle birlikte silinir."
+        },
+        "emptyFolders": {
+          "title": "Boş klasörleri kaldır",
+          "description": "İçinde dosya bulunmayan klasörleri kaldırır. Hiçbir dosyaya dokunulmaz ve seçilen klasörün kendisi kalır.",
+          "note": "Boş klasörleri kaldırma filtreleri yok sayar ve hiçbir dosyaya dokunmaz."
+        }
+      },
       "multiSourceOneWayInfo": "Birden fazla kaynak yol algılandı. Rclone'un her bir kaynağı hedefle doğrulamasını sağlamak için tek yönlü kontrol otomatik olarak etkinleştirildi.",
       "multiSourceSyncInfo": "Kaynaklar tek bir klasör gibi senkronize edilir: hedefte, kaynaklardan en az birinde bulunan her dosya kalır. Aynı yol birden fazla kaynakta varsa listede önce gelen kaynağın dosyası kullanılır; “Hızlı Liste” açıkken bu garanti edilmez. Bir kaynak ile hedef aynı uzak bağlantıda olsa bile sunucu tarafı kopyalama kullanılmaz.",
       "multiSourceCopyInfo": "Kaynaklar listedeki sonuncudan başlayarak sırayla kopyalanır. Aynı yol birden fazla kaynakta varsa hedefte listede önce gelen kaynağın dosyası kalır. Bir kaynak başarısız olursa sırası gelmemiş kaynaklar kopyalanmaz.",
@@ -1910,6 +1938,7 @@
       "size": "Boyut",
       "contentStats": "İçerik İstatistikleri",
       "calculating": "Klasör boyutu hesaplanıyor...",
+      "calculateSize": "Boyutu hesapla",
       "containedFiles": "İçerilen Dosyalar",
       "totalSize": "Toplam Boyut",
       "storage": "Depolama",
@@ -2025,6 +2054,7 @@
       "edit": "Düzenle",
       "cancel": "İptal",
       "saveError": "Dosya kaydedilemedi",
+      "discardConfirm": "Bu dosyada kaydedilmemiş değişiklikler var. Atılsın mı?",
       "archiveContents": "Arşiv İçeriği",
       "shortcutTargets": "Kısayol Hedefleri",
       "extract": "Çıkart",
@@ -3437,12 +3467,17 @@
       "firstModified": "İlk Değiştirilme",
       "sizeLargest": "Boyut (En Büyük)",
       "sizeSmallest": "Boyut (En Küçük)",
-      "label": "Sırala"
+      "label": "Sırala",
+      "typeAz": "Tür (A-Z)",
+      "typeZa": "Tür (Z-A)"
     },
     "columns": {
       "name": "Ad",
       "size": "Boyut",
-      "modified": "Değiştirilme"
+      "modified": "Değiştirilme",
+      "type": "Tür",
+      "visibleColumns": "Görünen Sütunlar",
+      "visibleColumnsDescription": "Sıralarını değiştirmek için sütunları sürükleyin veya listede gizlemek/göstermek için göz simgesini kullanın."
     },
     "empty": {
       "noStarred": "Yıldızlı Dosya Yok",
@@ -3509,7 +3544,9 @@
         "templateMode": "Şablon kullanarak yeniden adlandır",
         "replaceMode": "Metni bul ve değiştir",
         "templateInput": "Şablon",
-        "addPlaceholder": "Ekle",
+        "previewTitle": "Önizleme",
+        "optionsTitle": "Seçenekler",
+        "addText": "Metin ekle",
         "findLabel": "Aranan metin",
         "replaceLabel": "Yeni değer",
         "caseSensitive": "Büyük\/küçük harf duyarlı",
@@ -3518,7 +3555,6 @@
         "counterPadding": "Basamaklar (dolgu)",
         "rename": "Yeniden Adlandır",
         "original": "Orijinal ad",
-        "newName": "Yeni ad",
         "counter": "Sayaç",
         "date": "Tarih",
         "modDate": "Değiştirilme tarihi",
@@ -3596,6 +3632,7 @@
       "rmdirsFailed": "\"{{name}}\" içinde boş klasörler kaldırılamadı: {{error}}",
       "createFolderFailed": "\"{{name}}\" klasörü oluşturulamadı: {{error}}",
       "renameFailed": "'{{name}}' yeniden adlandırılamadı: {{error}}",
+      "renameManyFailed": "Seçili öğeler yeniden adlandırılamadı: {{error}}",
       "emptyTrashFailed": "{{remote}} üzerindeki çöp kutusu boşaltılamadı: {{error}}",
       "openFileFailed": "Dosya açılamıyor: uzak sunucu bağlamı eksik",
       "minSelection": {
@@ -3814,6 +3851,19 @@
         "keep": "Oradakini tut",
         "replace": "Gelenle değiştir"
       }
+    },
+    "captions": {
+      "title": "Izgara Alt Yazıları",
+      "description": "Izgarada adların altında nelerin gösterileceğini seçin. Simgeler büyüdükçe daha fazla satır görünür.",
+      "first": "Birinci satır",
+      "second": "İkinci satır",
+      "third": "Üçüncü satır",
+      "none": "Yok",
+      "notShown": "Bu simge boyutunda gösterilmez."
+    },
+    "slowListing": {
+      "message": "Bu depolamada “Değiştirilme” ve “Tür” sütunları ile alt yazıları her dosya için ayrı bir istek gerektirir, bu yüzden büyük klasörler yavaş açılır.",
+      "hide": "“Değiştirilme” ve “Tür” bilgilerini gizle"
     }
   },
   "home": {

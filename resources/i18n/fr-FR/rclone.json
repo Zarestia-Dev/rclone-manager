@@ -1235,9 +1235,9 @@
     "title": "Nom de fichier automatique",
     "help": "Obtenir le nom du fichier depuis l'URL ou les en-têtes si la destination est un répertoire."
   },
-  "rmdirs": {
-    "title": "Supprimer les répertoires vides",
-    "help": "Supprimer les répertoires vides après avoir effacé des fichiers."
+  "delete_mode": {
+    "title": "Mode de suppression",
+    "help": "Ce que la suppression retire du dossier choisi."
   },
   "format": {
     "title": "Format d'archive",

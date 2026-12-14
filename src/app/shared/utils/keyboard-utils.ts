@@ -69,8 +69,9 @@ export function findKeyboardShortcutTarget(
  */
 export function parseCombos(keysString: string): string[][] {
   if (!keysString) return [];
+  // The separator has spaces around it, so that the slash key itself ('Ctrl + /') survives.
   return keysString
-    .split('/')
+    .split(/\s+\/\s+/)
     .map(combo =>
       combo
         .split('+')

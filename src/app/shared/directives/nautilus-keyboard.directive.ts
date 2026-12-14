@@ -2,32 +2,24 @@ import { Directive, ElementRef, HostListener, inject, WritableSignal, Signal } f
 import { NautilusService } from 'src/app/services/ui/nautilus.service';
 import { NautilusTabService } from 'src/app/services/ui/nautilus-tab.service';
 import { NautilusFileOperationsService } from 'src/app/services/ui/nautilus-file-operations.service';
+import { NautilusActionsService } from 'src/app/services/ui/nautilus-actions.service';
+import { NautilusSelectionService } from 'src/app/services/ui/nautilus-selection.service';
+import { NautilusSettingsService } from 'src/app/services/ui/nautilus-settings.service';
 import { FileBrowserItem } from '@app/types';
 import { isInputFocused, isKeyboardEventInScope, matchesShortcut } from '../utils/keyboard-utils';
 
+/** What only the file browser itself can do: the files it lists and the state of its toolbar. */
 export interface KeyboardCallbacks {
   navigateTo: (item: FileBrowserItem) => void;
   goBack: () => void;
   goForward: () => void;
   getSelectedItems: () => FileBrowserItem[];
   setContextItem: (item: FileBrowserItem | null) => void;
-  openInNewTab: () => void;
-  openInNewWindow: () => void;
-  openRename: () => Promise<void>;
-  openNewFolder: () => Promise<void>;
-  openProperties: () => void;
-  deleteSelected: () => Promise<void>;
   selectAll: () => void;
-  clearSelection: () => void;
-  clearClipboard: () => void;
   pasteItems: () => Promise<void>;
-  refresh: () => void;
-  toggleSplit: () => void;
   toggleSearch: () => void;
-  toggleShowHidden: (v: boolean) => void;
   isEditingPath: WritableSignal<boolean>;
   pathSegments: Signal<{ name: string; path: string }[]>;
-  showHidden: Signal<boolean>;
   isPickerMode: Signal<boolean>;
   isSearchMode?: Signal<boolean>;
   navigateToSegment: (index: number) => void;
@@ -41,6 +33,9 @@ export class NautilusKeyboardDirective {
   private readonly nautilusService: NautilusService = inject(NautilusService);
   private readonly tabSvc: NautilusTabService = inject(NautilusTabService);
   private readonly fileOps: NautilusFileOperationsService = inject(NautilusFileOperationsService);
+  private readonly actions = inject(NautilusActionsService);
+  private readonly selectionSvc = inject(NautilusSelectionService);
+  private readonly settings = inject(NautilusSettingsService);
 
   private callbacks!: KeyboardCallbacks;
 
@@ -82,11 +77,11 @@ export class NautilusKeyboardDirective {
     event.stopPropagation();
     this.callbacks.setContextItem(item);
     if (event.altKey) {
-      this.callbacks.openProperties();
+      this.actions.openPropertiesDialog('contextMenu');
     } else if (event.ctrlKey || event.metaKey) {
-      this.callbacks.openInNewTab();
+      this.actions.openContextMenuOpenInNewTab();
     } else if (event.shiftKey) {
-      this.callbacks.openInNewWindow();
+      this.actions.openContextMenuOpenInNewWindow();
     } else {
       this.callbacks.navigateTo(item);
     }
@@ -255,7 +250,7 @@ export class NautilusKeyboardDirective {
         return true;
       }
       if (this.tabSvc.activeSelection().size > 0) {
-        this.callbacks.clearSelection();
+        this.selectionSvc.clearSelection();
       } else {
         this.fileOps.clearClipboard();
       }
@@ -271,32 +266,32 @@ export class NautilusKeyboardDirective {
       if (selected.length === 1) {
         event.preventDefault();
         this.callbacks.setContextItem(selected[0]);
-        void this.callbacks.openRename();
+        void this.actions.openRename();
         return true;
       }
     }
 
     if (matchesShortcut('Delete', event)) {
       event.preventDefault();
-      void this.callbacks.deleteSelected();
+      void this.actions.deleteSelectedItems();
       return true;
     }
 
     if (matchesShortcut('F5 / Ctrl + R', event)) {
       event.preventDefault();
-      this.callbacks.refresh();
+      this.tabSvc.refresh(this.tabSvc.activePaneIndex());
       return true;
     }
 
     if (matchesShortcut('Ctrl + Shift + N', event)) {
       event.preventDefault();
-      void this.callbacks.openNewFolder();
+      void this.actions.openNewFolder();
       return true;
     }
 
     if (matchesShortcut('Alt + Enter', event)) {
       event.preventDefault();
-      this.callbacks.openProperties();
+      this.actions.openPropertiesDialog('contextMenu');
       return true;
     }
 
@@ -314,7 +309,7 @@ export class NautilusKeyboardDirective {
 
     if (matchesShortcut('Ctrl + H', event)) {
       event.preventDefault();
-      this.callbacks.toggleShowHidden(!this.callbacks.showHidden());
+      this.settings.toggleShowHidden(!this.settings.showHidden());
       return true;
     }
 

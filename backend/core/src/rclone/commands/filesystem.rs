@@ -491,6 +491,70 @@ pub async fn delete(
     .await
 }
 
+/// Every filter option set to "no filter", under the names a request takes them by.
+fn no_filter() -> serde_json::Map<String, Value> {
+    const LISTS: [&str; 16] = [
+        "filter",
+        "filter_from",
+        "exclude",
+        "exclude_from",
+        "include",
+        "include_from",
+        "exclude_if_present",
+        "files_from",
+        "files_from_raw",
+        "files_from0",
+        "metadata_filter",
+        "metadata_filter_from",
+        "metadata_exclude",
+        "metadata_exclude_from",
+        "metadata_include",
+        "metadata_include_from",
+    ];
+    const LIMITS: [&str; 4] = ["min_age", "max_age", "min_size", "max_size"];
+    let mut options = serde_json::Map::new();
+    for name in LISTS {
+        options.insert(name.into(), json!([]));
+    }
+    for name in LIMITS {
+        options.insert(name.into(), json!("off"));
+    }
+    options.insert("hash_filter".into(), json!(""));
+    options
+}
+
+/// One move per item. A folder is moved with `sync/move`, which leaves out whatever the global
+/// filter excludes and then cannot remove the old folder: the folder would end up in two places.
+/// So a folder is moved without any filter.
+fn rename_inputs(items: &[RenameItem]) -> Vec<Value> {
+    items
+        .iter()
+        .map(|item| {
+            let src_full = build_full_path(&item.remote, &item.src_path);
+            let dst_full = build_full_path(&item.remote, &item.dst_path);
+            if item.is_dir {
+                let mut input = no_filter();
+                input.extend([
+                    ("_path".to_string(), json!(sync::MOVE)),
+                    ("srcFs".to_string(), json!(src_full)),
+                    ("dstFs".to_string(), json!(dst_full)),
+                    ("createEmptySrcDirs".to_string(), json!(true)),
+                    ("deleteEmptySrcDirs".to_string(), json!(true)),
+                ]);
+                Value::Object(input)
+            } else {
+                json!({
+                    "_path": operations::MOVEFILE,
+                    "srcFs": item.remote,
+                    "srcRemote": item.src_path,
+                    "dstFs": item.remote,
+                    "dstRemote": item.dst_path,
+                })
+            }
+        })
+        .collect()
+}
+
 pub async fn rename(
     app: AppHandle,
     items: Vec<RenameItem>,
@@ -499,29 +563,7 @@ pub async fn rename(
 ) -> Result<u64, String> {
     debug!("rename: {} items", items.len());
 
-    let mut inputs = Vec::new();
-    for item in &items {
-        let src_full = build_full_path(&item.remote, &item.src_path);
-        let dst_full = build_full_path(&item.remote, &item.dst_path);
-
-        if item.is_dir {
-            inputs.push(json!({
-                "_path": sync::MOVE,
-                "srcFs": src_full,
-                "dstFs": dst_full,
-                "createEmptySrcDirs": true,
-                "deleteEmptySrcDirs": true,
-            }));
-        } else {
-            inputs.push(json!({
-                "_path": operations::MOVEFILE,
-                "srcFs": item.remote,
-                "srcRemote": item.src_path,
-                "dstFs": item.remote,
-                "dstRemote": item.dst_path,
-            }));
-        }
-    }
+    let inputs = rename_inputs(&items);
 
     let remote_name = items_remote(items.iter().map(|item| item.remote.as_str()))?;
     let source = items
@@ -547,8 +589,8 @@ pub async fn rename(
 #[cfg(test)]
 mod tests {
     use super::{
-        ExistingFiles, FsItem, TransferMode, TransferOptions, refuse_transfer_into_itself,
-        transfer_inputs,
+        ExistingFiles, FsItem, RenameItem, TransferMode, TransferOptions,
+        refuse_transfer_into_itself, rename_inputs, transfer_inputs,
     };
     use serde_json::{Value, json};
 
@@ -560,6 +602,56 @@ mod tests {
             is_dir,
             existing_files: ExistingFiles::Replace,
         }
+    }
+
+    #[test]
+    fn a_folder_is_renamed_without_any_filter_and_a_file_is_just_moved() {
+        let renames = [
+            RenameItem {
+                remote: "src:".into(),
+                src_path: "docs".into(),
+                dst_path: "papers".into(),
+                is_dir: true,
+            },
+            RenameItem {
+                remote: "src:".into(),
+                src_path: "a.txt".into(),
+                dst_path: "b.txt".into(),
+                is_dir: false,
+            },
+        ];
+        let inputs = rename_inputs(&renames);
+        assert_eq!(
+            inputs[1],
+            json!({
+                "_path": "operations/movefile",
+                "srcFs": "src:",
+                "srcRemote": "a.txt",
+                "dstFs": "src:",
+                "dstRemote": "b.txt",
+            })
+        );
+
+        let folder = inputs[0].as_object().unwrap();
+        assert_eq!(folder["_path"], "sync/move");
+        assert_eq!(folder["srcFs"], "src:docs");
+        assert_eq!(folder["dstFs"], "src:papers");
+        assert_eq!(folder["deleteEmptySrcDirs"], true);
+        // Each way of excluding a file is switched off, for the whole folder to move.
+        for list in [
+            "filter",
+            "exclude",
+            "include",
+            "exclude_if_present",
+            "files_from",
+            "metadata_exclude",
+        ] {
+            assert_eq!(folder[list], json!([]), "{list}");
+        }
+        for limit in ["min_age", "max_age", "min_size", "max_size"] {
+            assert_eq!(folder[limit], "off", "{limit}");
+        }
+        assert_eq!(folder["hash_filter"], "");
     }
 
     #[test]

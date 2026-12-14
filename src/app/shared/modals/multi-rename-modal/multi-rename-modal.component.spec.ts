@@ -85,6 +85,7 @@ describe('MultiRenameModalComponent', () => {
   const mockData: MultiRenameData = {
     items: mockItems,
     remote: mockRemote,
+    existingNames: [],
   };
 
   beforeEach(async () => {
@@ -109,7 +110,10 @@ describe('MultiRenameModalComponent', () => {
       providers: [
         provideTranslateService(),
         { provide: MatDialogRef, useValue: dialogRefSpy },
-        { provide: MAT_DIALOG_DATA, useValue: mockData },
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: { ...mockData, items: structuredClone(mockItems), existingNames: [] },
+        },
         { provide: PathService, useValue: pathServiceSpy },
         { provide: RemoteFileOperationsService, useValue: remoteOpsSpy },
         { provide: NotificationService, useValue: notificationServiceSpy },
@@ -336,5 +340,132 @@ describe('MultiRenameModalComponent', () => {
     expect(notificationServiceSpy.showError).toHaveBeenCalled();
     expect(component.isSaving()).toBe(false);
     expect(dialogRefSpy.close).not.toHaveBeenCalled();
+  });
+
+  it('should flip a switch from the row text', () => {
+    expect(component.form.controls.useRegex.value).toBe(false);
+    component.flip('useRegex');
+    expect(component.form.controls.useRegex.value).toBe(true);
+    component.flip('useRegex');
+    expect(component.form.controls.useRegex.value).toBe(false);
+    component.flip('preserveExtension');
+    expect(component.form.controls.preserveExtension.value).toBe(false);
+  });
+
+  it('should start with the options folded and offer every template placeholder the preview knows', () => {
+    expect(component.optionsOpen()).toBe(false);
+    const tokens = component.placeholders.map(p => p.token);
+    expect(tokens).toEqual([
+      '[Original file name]',
+      '[Counter]',
+      '[Date]',
+      '[ModDate]',
+      '[Extension]',
+    ]);
+    component.form.patchValue({ template: '[Counter]' });
+    expect(component.showCounterConfig()).toBe(true);
+  });
+
+  it('should cut the template at the placeholders so the field can mark them', () => {
+    component.form.patchValue({ template: 'Trip - [Counter][Extension] [Unknown]' });
+    expect(component.templateSegments()).toEqual([
+      { text: 'Trip - ', token: false },
+      { text: '[Counter]', token: true },
+      { text: '[Extension]', token: true },
+      { text: ' ', token: false },
+      { text: '[Unknown]', token: false },
+    ]);
+    expect([...component.usedTokens()]).toEqual(['[Counter]', '[Extension]']);
+
+    component.form.patchValue({ template: '' });
+    expect(component.templateSegments()).toEqual([]);
+    expect(component.showCounterConfig()).toBe(false);
+  });
+
+  describe('names that are already taken', () => {
+    const file = (name: string): FileBrowserItem => ({
+      entry: {
+        ID: name,
+        Path: `photos/${name}`,
+        Name: name,
+        Size: 1,
+        MimeType: '',
+        ModTime: '',
+        IsDir: false,
+      },
+      meta: { remote: 'my-remote', isLocal: false },
+    });
+    const select = (...names: string[]): void => {
+      component.data.items.splice(0, component.data.items.length, ...names.map(file));
+      component.form.patchValue({ template: '[Original file name]' });
+    };
+    const counter = (counterStart: number, counterStep = 1): void =>
+      component.form.patchValue({ template: '[Counter]', counterStart, counterStep });
+
+    it('refuses a name that an unselected entry already has, whatever its case', () => {
+      component.data.existingNames.splice(0, 1, 'Taken.jpg');
+      component.form.patchValue({ template: 'taken', preserveExtension: true });
+      const [first, second] = component.previewItems();
+      expect(first.hasError).toBe(true);
+      expect(second.hasError).toBe(false);
+      expect(component.hasErrors()).toBe(true);
+    });
+
+    it('refuses a name that another selected entry keeps', () => {
+      select('a.txt', 'b.txt');
+      component.setMode('replace');
+      // a.txt would become b.txt, which the second file keeps.
+      component.form.patchValue({ findText: 'a', replaceWith: 'b' });
+      expect(component.previewItems().map(p => p.hasError)).toEqual([true, true]);
+    });
+
+    it('runs a shift of names from the end, so no rename replaces a name still in use', async () => {
+      select('1.txt', '2.txt', '3.txt');
+      counter(2);
+      component.form.patchValue({ counterPadding: 1 });
+      expect(component.previewItems().map(p => p.newName)).toEqual(['2.txt', '3.txt', '4.txt']);
+      expect(component.hasErrors()).toBe(false);
+
+      await component.onConfirm();
+      const sent = remoteOpsSpy.renameBatch.mock.calls[0][0];
+      expect(sent.map((r: { srcPath: string }) => r.srcPath)).toEqual([
+        'photos/3.txt',
+        'photos/2.txt',
+        'photos/1.txt',
+      ]);
+    });
+
+    it('refuses a swap, which no order of moves can do', () => {
+      select('1.txt', '2.txt');
+      counter(2, -1);
+      component.form.patchValue({ counterPadding: 1 });
+      expect(component.previewItems().map(p => p.newName)).toEqual(['2.txt', '1.txt']);
+      expect(component.previewItems().every(p => p.hasError)).toBe(true);
+      expect(component.hasErrors()).toBe(true);
+    });
+  });
+
+  describe('names', () => {
+    it('capitalises each word, also after letters that are not ASCII', () => {
+      component.form.patchValue({ template: 'çay saati', caseTransform: 'titlecase' });
+      expect(component.previewItems()[0].newName).toBe('Çay Saati.jpg');
+      component.form.patchValue({ template: "it's öğle", caseTransform: 'titlecase' });
+      expect(component.previewItems()[0].newName).toBe("It's Öğle.jpg");
+    });
+
+    it('inserts a replacement text as typed unless it is a pattern', () => {
+      component.setMode('replace');
+      component.form.patchValue({ findText: 'photo', replaceWith: '$&-$1', useRegex: false });
+      expect(component.previewItems()[0].newName).toBe('$&-$11.jpg');
+      component.form.patchValue({ findText: '(photo)', replaceWith: '$1-x', useRegex: true });
+      expect(component.previewItems()[0].newName).toBe('photo-x1.jpg');
+    });
+
+    it('resolves placeholders in one pass and leaves other brackets alone', () => {
+      component.data.items[0].entry.Name = '[Counter].jpg';
+      component.form.patchValue({ template: '[Original file name] [Other] [Date]' });
+      const name = component.previewItems()[0].newName;
+      expect(name).toMatch(/^\[Counter\] \[Other\] \d{4}-\d{2}-\d{2}\.jpg$/);
+    });
   });
 });

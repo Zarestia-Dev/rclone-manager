@@ -707,6 +707,13 @@
       "install": "安裝驅動",
       "dismissTooltip": "不再顯示"
     },
+    "sharedClientId": {
+      "title": "正在使用 rclone 的共用用戶端 ID",
+      "warning": "所有 rclone 使用者共用此用戶端 ID，且服務供應商會限制其請求頻率，因此瀏覽與建立資料夾可能很慢或失敗。rclone 正在停用它。",
+      "info": "所有 rclone 使用者共用此用戶端 ID，使用人數多時請求可能變慢。使用自己的用戶端 ID 為選用，但建議這樣做。",
+      "guide": "如何建立自己的用戶端 ID",
+      "add": "新增用戶端 ID"
+    },
     "battery": {
       "title": "允許背景活動",
       "subtitle": "螢幕關閉時，Android 可能會暫停網路存取。請將 RClone Manager 從電池最佳化中排除，以維持傳輸與排程持續執行。",
@@ -1593,6 +1600,27 @@
       "mountDriveLettersUnavailable": "無法確認磁碟機代號。請重試。",
       "mountFolderLocalDrive": "請選擇本機磁碟機上的資料夾。",
       "mountFolderAlreadyExists": "掛載資料夾已存在，請使用新名稱。",
+      "deleteMode": {
+        "files": {
+          "title": "刪除檔案",
+          "description": "刪除符合過濾條件的檔案，資料夾保留。"
+        },
+        "filesAndEmptyFolders": {
+          "title": "刪除檔案和空資料夾",
+          "description": "刪除符合過濾條件的檔案，然後刪除所有變空的資料夾，所選資料夾本身保留。",
+          "note": "由過濾條件決定刪除哪些檔案。空資料夾隨後會在不使用過濾條件的情況下刪除，因此被過濾規則排除的資料夾，只要是空的也會被刪除。由於不會刪除任何檔案，模擬執行只列出本來就已為空的資料夾。"
+        },
+        "purge": {
+          "title": "清除整個資料夾",
+          "description": "連同被過濾條件排除的檔案在內，刪除資料夾本身及其中的所有內容。",
+          "note": "清除整個資料夾會忽略過濾條件：資料夾及其中所有內容（包括被過濾條件排除的檔案）都會被刪除。"
+        },
+        "emptyFolders": {
+          "title": "刪除空資料夾",
+          "description": "刪除不含任何檔案的資料夾。不會更動任何檔案，所選資料夾本身保留。",
+          "note": "刪除空資料夾會忽略過濾條件，也不會更動任何檔案。"
+        }
+      },
       "multiSourceOneWayInfo": "檢測到多個源路徑。已自動啟用單向檢查，以確保 rclone 對比每個源與目標。",
       "multiSourceSyncInfo": "這些源會作為一個資料夾同步：目標中會保留至少存在於其中一個源中的所有檔案。如果同一路徑存在於多個源中，將使用清單中靠前的源的檔案；開啟「快速列表」時無法保證這一點。即使源和目標位於同一遠端連線，也不會使用服務端複製。",
       "multiSourceCopyInfo": "這些源會從清單中的最後一個開始依次複製。如果同一路徑存在於多個源中，目標中保留的是清單中靠前的源的檔案。如果某個源失敗，尚未輪到的源將不會被複製。",
@@ -1892,6 +1920,7 @@
       "size": "大小",
       "contentStats": "內容統計",
       "calculating": "正在計算資料夾大小...",
+      "calculateSize": "計算大小",
       "containedFiles": "包含檔案",
       "totalSize": "總大小",
       "storage": "儲存",
@@ -2002,6 +2031,7 @@
       "edit": "編輯",
       "cancel": "取消",
       "saveError": "檔案儲存失敗",
+      "discardConfirm": "此檔案有未儲存的更改。要捨棄嗎？",
       "archiveContents": "封存內容",
       "shortcutTargets": "捷徑目標",
       "extract": "解壓",
@@ -3398,12 +3428,17 @@
       "firstModified": "最早修改",
       "sizeLargest": "按大小（從大到小）",
       "sizeSmallest": "按大小（從小到大）",
-      "label": "排序"
+      "label": "排序",
+      "typeAz": "按類型升序",
+      "typeZa": "按類型降序"
     },
     "columns": {
       "name": "名稱",
       "size": "大小",
-      "modified": "修改時間"
+      "modified": "修改時間",
+      "type": "類型",
+      "visibleColumns": "可見欄位",
+      "visibleColumnsDescription": "拖動欄位以重新排序，或使用眼睛圖示在清單中隱藏或顯示它們。"
     },
     "empty": {
       "noStarred": "暫無收藏檔案",
@@ -3466,7 +3501,9 @@
         "templateMode": "使用模板重新命名",
         "replaceMode": "查詢和替換文字",
         "templateInput": "模板",
-        "addPlaceholder": "新增",
+        "previewTitle": "預覽",
+        "optionsTitle": "選項",
+        "addText": "新增文字",
         "findLabel": "查詢文字",
         "replaceLabel": "替換為",
         "caseSensitive": "區分大小寫",
@@ -3475,7 +3512,6 @@
         "counterPadding": "位數 (填充)",
         "rename": "重新命名",
         "original": "原名稱",
-        "newName": "新名稱",
         "counter": "計數器",
         "date": "日期",
         "modDate": "修改日期",
@@ -3547,6 +3583,7 @@
       "rmdirsFailed": "刪除 \"{{name}}\" 空資料夾失敗：{{error}}",
       "createFolderFailed": "建立資料夾 \"{{name}}\" 失敗：{{error}}",
       "renameFailed": "重新命名 '{{name}}' 失敗：{{error}}",
+      "renameManyFailed": "重新命名所選項目失敗：{{error}}",
       "emptyTrashFailed": "清除 {{remote}} 回收站失敗：{{error}}",
       "openFileFailed": "無法開啟檔案：缺少遠端伺服器上下文",
       "minSelection": {
@@ -3747,6 +3784,19 @@
         "keep": "保留已有的",
         "replace": "以傳入的取代"
       }
+    },
+    "captions": {
+      "title": "格狀說明文字",
+      "description": "選擇在格狀檢視中名稱下方顯示的內容。圖示越大，顯示的行數越多。",
+      "first": "第一行",
+      "second": "第二行",
+      "third": "第三行",
+      "none": "無",
+      "notShown": "目前圖示大小下不顯示。"
+    },
+    "slowListing": {
+      "message": "在此儲存空間上，「修改時間」和「類型」欄位及說明文字需要為每個檔案單獨發出請求，因此大型資料夾開啟較慢。",
+      "hide": "隱藏「修改時間」和「類型」"
     }
   },
   "home": {

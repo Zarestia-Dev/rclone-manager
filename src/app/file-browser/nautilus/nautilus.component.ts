@@ -1,6 +1,6 @@
+// Nautilus file manager – handles tabs, split-view, rich file operations.
 import * as pathUtils from 'src/app/shared/utils/path.utils';
 import { NavigationHistoryService } from '../../services/ui/navigation-history.service';
-// Nautilus file manager – handles tabs, split-view, rich file operations.
 import {
   Component,
   computed,
@@ -23,22 +23,31 @@ import { map, startWith } from 'rxjs/operators';
 
 import { MatIconModule } from '@angular/material/icon';
 import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
+import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
+import { MatDialog } from '@angular/material/dialog';
 import { CdkMenuModule } from '@angular/cdk/menu';
 
 import { NautilusService } from 'src/app/services/ui/nautilus.service';
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
+import { RemoteManagementService } from 'src/app/services/remote/remote-management.service';
 import { isServerMode } from 'src/app/services/infrastructure/platform/api-client.service';
 import {
   fileBrowserItemKey,
+  captionLineCount,
+  DEFAULT_LIST_COLUMNS,
   Entry,
   ExplorerRoot,
+  FILE_COLUMN_LABELS,
+  FILE_COLUMNS,
   FileBrowserItem,
+  FileColumn,
   FilePickerConfig,
   DEFAULT_PICKER_OPTIONS,
+  STANDARD_MODAL_SIZE,
 } from '@app/types';
 import { FormatFileSizePipe } from '@app/pipes';
 import { deepEqual } from 'src/app/shared/utils';
@@ -62,10 +71,21 @@ import {
   SelectionModifiers,
 } from './view-pane/nautilus-view-pane.component';
 import { NautilusBottomBarComponent } from './bottom-bar/nautilus-bottom-bar.component';
+import { NautilusCaptionsModalComponent } from './captions-modal/nautilus-captions-modal.component';
+import {
+  ItemOrderVisibilityModalComponent,
+  ItemOrderVisibilityResult,
+} from 'src/app/features/modals/item-order-visibility-modal/item-order-visibility-modal.component';
 import { AndroidShareService } from 'src/app/services/ui/android-share.service';
 import { NautilusContextMenuComponent } from './context-menu/nautilus-context-menu.component';
 
 let nextLeftPaneId = 0;
+
+/** A tap on a phone while something is selected is a Ctrl+click. */
+const TOGGLE_SELECTION: SelectionModifiers = { shiftKey: false, ctrlKey: true, metaKey: false };
+
+/** One collator for every name sort: `localeCompare` with options builds a new one per comparison. */
+const NAME_COLLATOR = new Intl.Collator(undefined, { numeric: true });
 
 @Component({
   selector: 'app-nautilus',
@@ -85,6 +105,7 @@ let nextLeftPaneId = 0;
     MatDividerModule,
     CdkMenuModule,
     NautilusContextMenuComponent,
+    AlertBannerComponent,
   ],
   providers: [
     FormatFileSizePipe,
@@ -108,6 +129,8 @@ export class NautilusComponent implements OnInit {
   private readonly formatFileSizePipe = inject(FormatFileSizePipe);
   private readonly keyboard = inject(NautilusKeyboardDirective);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly dialog = inject(MatDialog);
+  private readonly remoteMetadata = inject(RemoteManagementService);
 
   protected readonly nautilusService = inject(NautilusService);
   private readonly uiStateService = inject(UiStateService);
@@ -140,7 +163,7 @@ export class NautilusComponent implements OnInit {
   );
 
   protected readonly isMobile = computed(() => this._windowWidth() < 680);
-  protected readonly isSidenavOpen = signal(!this.isMobile());
+  protected readonly isSidenavOpen = linkedSignal(() => !this.isMobile());
   protected readonly sidenavMode = computed(() => (this.isMobile() ? 'over' : 'side'));
 
   // ── Picker state ─────────────────────────────────────────────────────────────
@@ -158,6 +181,13 @@ export class NautilusComponent implements OnInit {
   });
   protected readonly pickerOptions = computed(
     (): FilePickerConfig => this.filePickerState().options ?? DEFAULT_PICKER_OPTIONS
+  );
+  protected readonly isMultiSelect = computed(
+    () => !this.isPickerMode() || !!this.pickerOptions().multi
+  );
+  /** On a phone, a selection turns taps into toggles until it is empty again. */
+  protected readonly isSelecting = computed(
+    () => this.isMobile() && this.isMultiSelect() && this.tabSvc.activeSelection().size > 0
   );
   protected readonly isConfirmDisabled = computed(() => {
     if (!this.isPickerMode()) return false;
@@ -185,6 +215,7 @@ export class NautilusComponent implements OnInit {
   private readonly initialLocationApplied = signal(false);
   protected readonly navigationHistory = inject(NavigationHistoryService);
   private releaseSearchHistory?: () => void;
+  private releaseSelectionHistory?: () => void;
   private readonly navigationReady = signal(false);
   private readonly _langChange = toSignal(this.translate.onLangChange.pipe(startWith(null)));
 
@@ -209,17 +240,7 @@ export class NautilusComponent implements OnInit {
   protected readonly filteredBookmarks = computed(() => {
     const marks = this.nautilusService.bookmarks();
     if (!this.isPickerMode()) return marks;
-    const cfg = this.pickerOptions();
-    return marks.filter(b => {
-      if (cfg.mode === 'local' && !b.meta.isLocal) return false;
-      if (cfg.mode === 'remote' && b.meta.isLocal) return false;
-      if (cfg.allowedRemotes?.length && !b.meta.isLocal) {
-        return cfg.allowedRemotes.includes(
-          this.pathService.normalizeRemoteName(b.meta.remote ?? '')
-        );
-      }
-      return true;
-    });
+    return marks.filter(b => this._isInPickerScope(b));
   });
 
   protected readonly localDrives = computed<ExplorerRoot[]>(() => {
@@ -251,6 +272,8 @@ export class NautilusComponent implements OnInit {
     { key: 'modified-asc', label: 'nautilus.sort.firstModified' },
     { key: 'size-desc', label: 'nautilus.sort.sizeLargest' },
     { key: 'size-asc', label: 'nautilus.sort.sizeSmallest' },
+    { key: 'type-asc', label: 'nautilus.sort.typeAz' },
+    { key: 'type-desc', label: 'nautilus.sort.typeZa' },
   ];
 
   // ── File lists (filtered + sorted) ──────────────────────────────────────────
@@ -322,7 +345,7 @@ export class NautilusComponent implements OnInit {
     if (count === 0) return null;
 
     const allFiles = this.tabSvc.activePaneIndex() === 0 ? this.files() : this.filesRight();
-    const selected = allFiles.filter(item => selectedPaths.has(this.getItemKey(item)));
+    const selected = allFiles.filter(item => selectedPaths.has(fileBrowserItemKey(item)));
 
     if (count === 1) {
       const item = selected[0];
@@ -377,6 +400,7 @@ export class NautilusComponent implements OnInit {
       this._splitDragCleanup?.();
       this.nautilusService.setWindowTitle('RClone Manager');
       this.releaseSearchHistory?.();
+      this.releaseSelectionHistory?.();
       this.uiStateService.unregisterMobileSidebar('nautilus');
     });
   }
@@ -406,21 +430,41 @@ export class NautilusComponent implements OnInit {
   // ---------------------------------------------------------------------------
 
   private _setupEffects(): void {
-    // Sync sidenav open state with screen size.
+    // Back ends the selection before it leaves the folder.
     effect(() => {
-      this.isSidenavOpen.set(!this.isMobile());
+      const selecting = this.isSelecting();
+      untracked(() => {
+        if (selecting) {
+          this.releaseSelectionHistory ??= this.navigationHistory.openLayer(
+            () => this.selectionSvc.clearSelection(),
+            { preserveNavigationOnClose: true }
+          );
+        } else {
+          this.releaseSelectionHistory?.();
+          this.releaseSelectionHistory = undefined;
+        }
+      });
+    });
+
+    // What a search, the hidden-files switch or a reload took out of view is no longer selected.
+    effect(() => {
+      for (const pane of this.visiblePanes()) {
+        untracked(() => this.selectionSvc.keepListed(pane.index, pane.files));
+      }
     });
 
     // Check SendTo registration status
-    effect(() => {
+    effect(onCleanup => {
       const remote = this.tabSvc.activeRemote();
       const path = this.tabSvc.activePath();
+      let stale = false;
+      onCleanup(() => (stale = true));
 
       if (remote && !remote.isLocal) {
         this.nautilusService
           .isSendToRegistered(remote.name, path)
           .then(registered => {
-            this.isCurrentPathRegistered.set(registered);
+            if (!stale) this.isCurrentPathRegistered.set(registered);
           })
           .catch(err => {
             console.error('Failed to check SendTo registration:', err);
@@ -475,7 +519,7 @@ export class NautilusComponent implements OnInit {
             this.pathService.enginePathStyle()
           );
           if (parsed && this.tabSvc.tabs().length > 0) {
-            this.navigate(parsed.remote, parsed.path, true);
+            this.tabSvc.navigate(parsed.remote, parsed.path);
             this.nautilusService.targetPath.set(null);
           }
         });
@@ -542,23 +586,11 @@ export class NautilusComponent implements OnInit {
       navigateTo: item => this.navigateTo(item),
       getSelectedItems: () => this.selectionSvc.getSelectedItemsList(this.getActivePaneFiles()),
       setContextItem: item => this.setContextItem(item),
-      openInNewTab: () => this.actions.openContextMenuOpenInNewTab(),
-      openInNewWindow: () => this.actions.openContextMenuOpenInNewWindow(),
-      openRename: () => this.actions.openRename(),
-      openNewFolder: () => this.actions.openNewFolder(),
-      openProperties: () => this.actions.openPropertiesDialog('contextMenu'),
-      deleteSelected: () => this.actions.deleteSelectedItems(),
       selectAll: () => this.selectAll(),
-      clearSelection: () => this.selectionSvc.clearSelection(),
-      clearClipboard: () => this.fileOps.clearClipboard(),
       pasteItems: () => this.pasteItems(),
-      refresh: () => this.tabSvc.refresh(this.tabSvc.activePaneIndex()),
-      toggleSplit: () => this.tabSvc.toggleSplit(),
       toggleSearch: () => this.toggleSearchMode(),
-      toggleShowHidden: v => this.settings.toggleShowHidden(v),
       isEditingPath: this.isEditingPath,
       pathSegments: this.pathSegments,
-      showHidden: this.settings.showHidden,
       isPickerMode: this.isPickerMode,
       isSearchMode: this.isSearchMode,
       navigateToSegment: index => this.navigateToSegment(index),
@@ -571,8 +603,8 @@ export class NautilusComponent implements OnInit {
         activeRemote: this.tabSvc.activeRemote(),
         activePath: this.tabSvc.activePath(),
         panes: [
-          { remote: this.tabSvc.getPaneRef(0).remote(), path: this.tabSvc.getPaneRef(0).path() },
-          { remote: this.tabSvc.getPaneRef(1).remote(), path: this.tabSvc.getPaneRef(1).path() },
+          { remote: this.tabSvc.nautilusRemote(), path: this.tabSvc.currentPath() },
+          { remote: this.tabSvc.nautilusRemoteRight(), path: this.tabSvc.currentPathRight() },
         ],
         files: this.files(),
         filesRight: this.filesRight(),
@@ -612,11 +644,11 @@ export class NautilusComponent implements OnInit {
 
   selectRemote(remote: ExplorerRoot | null): void {
     if (!remote) return;
-    this.navigate(remote, '', true);
+    this.tabSvc.openFolder(remote, '');
   }
 
   updatePath(newPath: string): void {
-    this.navigate(this.tabSvc.activeRemote(), newPath, true);
+    this.tabSvc.openFolder(this.tabSvc.activeRemote(), newPath);
   }
 
   navigateToSegment(index: number): void {
@@ -637,13 +669,16 @@ export class NautilusComponent implements OnInit {
       this.pathService.enginePathStyle()
     );
     if (parsed) {
-      this.navigate(parsed.remote, parsed.path, true);
+      this.tabSvc.navigate(parsed.remote, parsed.path);
       return;
     }
 
     const normalized = pathUtils.normalizePath(rawInput);
     const currentPath = this.tabSvc.activePath();
-    this.updatePath(currentPath ? `${currentPath}/${normalized}` : normalized);
+    this.tabSvc.navigate(
+      this.tabSvc.activeRemote(),
+      currentPath ? `${currentPath}/${normalized}` : normalized
+    );
   }
 
   protected async onPopOutToWindow(): Promise<void> {
@@ -673,7 +708,7 @@ export class NautilusComponent implements OnInit {
         return;
       }
       if (!isNewTab) {
-        this.navigate(remote, item.entry.Path, true);
+        this.tabSvc.openFolder(remote, item.entry.Path);
       } else {
         this.tabSvc.createTab(remote, item.entry.Path);
       }
@@ -688,12 +723,8 @@ export class NautilusComponent implements OnInit {
         return;
       }
       const files = this.getActivePaneFiles();
-      void this.actions.openFilePreview(item, files);
+      this.actions.openFilePreview(item, files);
     }
-  }
-
-  protected navigate(remote: ExplorerRoot | null, path: string, newHistory = true): void {
-    this.tabSvc.navigate(remote, path, newHistory);
   }
 
   openBookmark(bookmark: FileBrowserItem): void {
@@ -708,12 +739,11 @@ export class NautilusComponent implements OnInit {
     }
     this.selectRemote(remoteDetails);
     this.updatePath(bookmark.entry.Path);
-    if (this.isMobile()) this.sidenav()?.close();
   }
 
   selectStarred(): void {
     if (this.tabSvc.activeStarredMode()) return;
-    this.navigate(null, '', true);
+    this.tabSvc.openFolder(null, '');
   }
 
   // ---------------------------------------------------------------------------
@@ -825,14 +855,29 @@ export class NautilusComponent implements OnInit {
 
   onItemClick(item: FileBrowserItem, event: Event, index: number, paneIndex: 0 | 1): void {
     const files = this.getActivePaneFiles(paneIndex);
-    this.selectionSvc.handleItemClick(item, event as MouseEvent, index, paneIndex, files);
+    // While a selection is open a tap toggles, except on a folder of a picker that cannot pick
+    // folders: it can't be selected, so the tap opens it.
+    const folderIsNotPickable =
+      this.isPickerMode() && item.entry.IsDir && this.pickerOptions().selection === 'files';
+    const toggling = this.isSelecting() && !folderIsNotPickable;
+    const modifiers = toggling ? TOGGLE_SELECTION : (event as MouseEvent);
+    this.selectionSvc.handleItemClick(item, modifiers, index, paneIndex, files);
 
-    // On mobile, single tap navigates/opens immediately.
-    if (this.isMobile() && !(event as MouseEvent).ctrlKey && !(event as MouseEvent).shiftKey) {
+    // On mobile, a tap outside a selection navigates/opens immediately.
+    if (this.isMobile() && !modifiers.ctrlKey && !modifiers.shiftKey) {
       if (item.entry.IsDir || !this.isPickerMode() || !this.pickerOptions().multi) {
         this.navigateTo(item);
       }
     }
+  }
+
+  /**
+   * A click beside the items ends the selection. Not while the phone's selection bar is up: a
+   * tap there is easily an accident, and the bar's close button and Back end the selection.
+   */
+  protected onBackgroundTap(paneIndex: 0 | 1): void {
+    if (this.isSelecting()) return;
+    this.selectionSvc.clearSelection(paneIndex);
   }
 
   onItemKeydown(item: FileBrowserItem, event: KeyboardEvent, paneIndex: 0 | 1): void {
@@ -868,12 +913,24 @@ export class NautilusComponent implements OnInit {
     this.selectionSvc.selectAll(this.tabSvc.activePaneIndex(), files);
   }
 
-  protected readonly getItemKey = fileBrowserItemKey;
+  /** The selection bar's Copy and Cut: the clipboard holds the items, so the selection ends. */
+  protected copyOrCutSelected(mode: 'copy' | 'cut'): void {
+    const items = this.selectionSvc.getSelectedItemsList(this.getActivePaneFiles());
+    if (mode === 'copy') this.fileOps.copyItems(items);
+    else this.fileOps.cutItems(items);
+    this.selectionSvc.clearSelection();
+  }
+
+  /** The selection bar's More menu is the item menu, for the first selected item. */
+  protected openSelectionMenu(): void {
+    const [first] = this.selectionSvc.getSelectedItemsList(this.getActivePaneFiles());
+    this.setContextItem(first ?? null);
+  }
 
   isItemSelectable = (item: Entry): boolean => this.selectionSvc.isItemSelectable(item);
 
   // ---------------------------------------------------------------------------
-  // Clipboard & file ops (thin wrappers over NautilusFileOperationsService)
+  // Clipboard & file ops
   // ---------------------------------------------------------------------------
 
   protected async pasteItems(targetFolder?: FileBrowserItem): Promise<void> {
@@ -896,12 +953,6 @@ export class NautilusComponent implements OnInit {
   }
 
   // ── Misc ─────────────────────────────────────────────────────────────────────
-  cancelLoad(paneIndex: 0 | 1 = 0): void {
-    const pane = this.tabSvc.getPaneRef(paneIndex);
-    pane.loading.set(false);
-    void this.tabSvc.stopListReadGroup(this.tabSvc.listReadGroups[paneIndex]);
-  }
-
   private restorePrimaryLocation(
     location: NonNullable<ReturnType<NautilusTabService['navigationSnapshot']>>
   ): void {
@@ -916,7 +967,7 @@ export class NautilusComponent implements OnInit {
     if (this.isSearchMode()) {
       this.closeSearchMode();
     } else if (this.isPrimaryRoutedView()) {
-      this.navigationHistory.back();
+      if (this.navigationHistory.canGoBackInView()) this.navigationHistory.back();
     } else if (this.tabSvc.canGoBack()) {
       this.tabSvc.goBack();
     }
@@ -936,7 +987,7 @@ export class NautilusComponent implements OnInit {
     this.releaseSearchHistory = this.navigationHistory.openLayer(() => this.closeSearchMode());
   }
 
-  private closeSearchMode(): void {
+  protected closeSearchMode(): void {
     this.releaseSearchHistory?.();
     this.releaseSearchHistory = undefined;
     this.isSearchMode.set(false);
@@ -959,16 +1010,10 @@ export class NautilusComponent implements OnInit {
    * Desktop: opens native file picker (Tauri IPC path).
    * Web:     triggers the hidden <input type="file"> (HTTP streaming path).
    */
-  async uploadFiles(): Promise<void> {
-    if (isServerMode()) {
-      this.fileUploadInput()?.nativeElement.click();
-      return;
-    }
-    const remote = this.tabSvc.activeRemote();
-    if (!remote) return;
-    const destination = this.tabSvc.activePath();
-    await this.fileOps.uploadExternalFiles(remote, destination);
-    this.tabSvc.refreshPath(remote.name, destination);
+  uploadFiles(): Promise<void> {
+    return this.uploadFromDevice(this.fileUploadInput(), (remote, destination) =>
+      this.fileOps.uploadExternalFiles(remote, destination)
+    );
   }
 
   /**
@@ -976,15 +1021,25 @@ export class NautilusComponent implements OnInit {
    * Desktop: opens native folder picker (Tauri IPC path).
    * Web:     triggers the hidden <input webkitdirectory> (HTTP streaming path).
    */
-  async uploadFolder(): Promise<void> {
+  uploadFolder(): Promise<void> {
+    return this.uploadFromDevice(this.folderUploadInput(), (remote, destination) =>
+      this.fileOps.uploadExternalFolder(remote, destination)
+    );
+  }
+
+  /** In the app `pick` opens the native dialog; in a browser the hidden `input` does. */
+  private async uploadFromDevice(
+    input: ElementRef<HTMLInputElement> | undefined,
+    pick: (remote: ExplorerRoot, destination: string) => Promise<unknown>
+  ): Promise<void> {
     if (isServerMode()) {
-      this.folderUploadInput()?.nativeElement.click();
+      input?.nativeElement.click();
       return;
     }
     const remote = this.tabSvc.activeRemote();
     if (!remote) return;
     const destination = this.tabSvc.activePath();
-    await this.fileOps.uploadExternalFolder(remote, destination);
+    await pick(remote, destination);
     this.tabSvc.refreshPath(remote.name, destination);
   }
 
@@ -1013,17 +1068,8 @@ export class NautilusComponent implements OnInit {
     this.androidShare.cancelPendingShare();
   }
 
-  /** Handler for the hidden file <input> — server mode only. */
-  async onWebUploadFiles(event: Event): Promise<void> {
-    await this._handleWebUpload(event);
-  }
-
-  /** Handler for the hidden folder <input> — server mode only. */
-  async onWebUploadFolder(event: Event): Promise<void> {
-    await this._handleWebUpload(event);
-  }
-
-  private async _handleWebUpload(event: Event): Promise<void> {
+  /** Handler for the hidden file and folder inputs — server mode only. */
+  protected async onWebUpload(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     if (!input.files || input.files.length === 0) return;
     const remote = this.tabSvc.activeRemote();
@@ -1033,51 +1079,6 @@ export class NautilusComponent implements OnInit {
       this.tabSvc.refreshPath(remote.name, destination);
     }
     input.value = '';
-  }
-
-  // ---------------------------------------------------------------------------
-  // Drag/drop passthrough (delegates to NautilusDragDropService)
-  // ---------------------------------------------------------------------------
-
-  onDragStarted(event: DragEvent, item: FileBrowserItem): void {
-    const currentSelected = this.tabSvc.activeSelection();
-    const items = currentSelected.has(this.getItemKey(item))
-      ? (this.tabSvc.activePaneIndex() === 0 ? this.files() : this.filesRight()).filter(f =>
-          currentSelected.has(this.getItemKey(f))
-        )
-      : [item];
-    this.dragDrop.startDrag(event, items, this.tabSvc.activePaneIndex());
-  }
-
-  onDragEnded(): void {
-    this.dragDrop.endDrag();
-  }
-  onDragOver(event: DragEvent): void {
-    this.dragDrop.onDragOver(event);
-  }
-  onContainerDragEnter(event: DragEvent): void {
-    this.dragDrop.onContainerDragEnter(event);
-  }
-  onContainerDragLeave(event: DragEvent): void {
-    this.dragDrop.onContainerDragLeave(event);
-  }
-  onContainerDrop(event: DragEvent): void {
-    this.dragDrop.onContainerDrop(event);
-  }
-  onDropToStarred(event: DragEvent): void {
-    this.dragDrop.dropToStarred(event);
-  }
-  async onDropToBookmark(e: DragEvent, bm: FileBrowserItem): Promise<void> {
-    await this.dragDrop.dropToBookmark(e, bm);
-  }
-  async onDropToRemote(e: DragEvent, remote: ExplorerRoot): Promise<void> {
-    await this.dragDrop.dropToRemote(e, remote);
-  }
-  async onDropToCurrentDirectory(e: DragEvent, paneIndex: number): Promise<void> {
-    await this.dragDrop.dropToCurrentDirectory(e, paneIndex);
-  }
-  async onDropToSegment(e: DragEvent, segIdx: number): Promise<void> {
-    await this.dragDrop.dropToSegment(e, segIdx);
   }
 
   // ---------------------------------------------------------------------------
@@ -1141,6 +1142,19 @@ export class NautilusComponent implements OnInit {
   // Private helpers
   // ---------------------------------------------------------------------------
 
+  /** Whether a picker's `mode` and `allowedRemotes` let the item's remote show. */
+  private _isInPickerScope(item: FileBrowserItem): boolean {
+    const cfg = this.pickerOptions();
+    if (cfg.mode === 'local' && !item.meta.isLocal) return false;
+    if (cfg.mode === 'remote' && item.meta.isLocal) return false;
+    if (cfg.allowedRemotes?.length && !item.meta.isLocal) {
+      return cfg.allowedRemotes.includes(
+        this.pathService.normalizeRemoteName(item.meta.remote ?? '')
+      );
+    }
+    return true;
+  }
+
   private _getPaneFiles(paneIndex: number): FileBrowserItem[] {
     const isStarred = paneIndex === 0 ? this.tabSvc.starredMode() : this.tabSvc.starredModeRight();
     const rawFiles = paneIndex === 0 ? this.tabSvc.rawFiles() : this.tabSvc.rawFilesRight();
@@ -1151,31 +1165,14 @@ export class NautilusComponent implements OnInit {
 
     if (isStarred) {
       files = this.nautilusService.starredItems();
-      if (isPicker) {
-        files = files.filter(i => {
-          if (cfg.mode === 'local' && !i.meta.isLocal) return false;
-          if (cfg.mode === 'remote' && i.meta.isLocal) return false;
-          if (cfg.allowedRemotes?.length && !i.meta.isLocal) {
-            return cfg.allowedRemotes.includes(
-              this.pathService.normalizeRemoteName(i.meta.remote ?? '')
-            );
-          }
-          return true;
-        });
-      }
+      if (isPicker) files = files.filter(i => this._isInPickerScope(i));
     } else {
       files = rawFiles;
     }
 
-    if (isPicker) {
-      if (cfg.selection === 'folders') {
-        files = files.filter(f => f.entry.IsDir);
-      } else if (cfg.selection === 'files') {
-        // In 'files' mode, we usually still show folders for navigation,
-        // but we've already handled their selectability in selection.service.
-        // If the user wants to HIDE them, we could filter here, but usually
-        // folders are kept for navigation.
-      }
+    // Files pickers still list folders, to navigate; the selection service makes them unselectable.
+    if (isPicker && cfg.selection === 'folders') {
+      files = files.filter(f => f.entry.IsDir);
     }
 
     if (!this.settings.showHidden() && !isStarred) {
@@ -1191,27 +1188,17 @@ export class NautilusComponent implements OnInit {
   }
 
   private _sortFiles(files: FileBrowserItem[]): FileBrowserItem[] {
-    const list = [...files];
     const sort = this.settings.sortColumn();
     const multiplier = this.settings.sortAscending() ? 1 : -1;
-
+    const times = new Map<string, number>();
     if (sort === 'modified') {
-      const timeMap = new Map<string, number>();
-      for (const item of list) {
-        timeMap.set(this.getItemKey(item), Date.parse(item.entry.ModTime) || 0);
+      for (const item of files) {
+        times.set(fileBrowserItemKey(item), Date.parse(item.entry.ModTime) || 0);
       }
-      return list.sort((a, b) => {
-        if (a.entry.IsDir !== b.entry.IsDir) return a.entry.IsDir ? -1 : 1;
-        const aHidden = a.entry.Name.startsWith('.');
-        const bHidden = b.entry.Name.startsWith('.');
-        if (aHidden !== bHidden) return aHidden ? 1 : -1;
-        const aTime = timeMap.get(this.getItemKey(a)) ?? 0;
-        const bTime = timeMap.get(this.getItemKey(b)) ?? 0;
-        return (aTime - bTime) * multiplier;
-      });
     }
 
-    return list.sort((a, b) => {
+    // Folders come first and hidden items last, whatever the column.
+    return [...files].sort((a, b) => {
       if (a.entry.IsDir !== b.entry.IsDir) return a.entry.IsDir ? -1 : 1;
       const aHidden = a.entry.Name.startsWith('.');
       const bHidden = b.entry.Name.startsWith('.');
@@ -1219,15 +1206,103 @@ export class NautilusComponent implements OnInit {
 
       switch (sort) {
         case 'name':
-          return (
-            a.entry.Name.localeCompare(b.entry.Name, undefined, { numeric: true }) * multiplier
-          );
+          return NAME_COLLATOR.compare(a.entry.Name, b.entry.Name) * multiplier;
         case 'size':
           return (a.entry.Size - b.entry.Size) * multiplier;
+        case 'type':
+          return NAME_COLLATOR.compare(a.entry.MimeType ?? '', b.entry.MimeType ?? '') * multiplier;
+        case 'modified':
+          return (
+            ((times.get(fileBrowserItemKey(a)) ?? 0) - (times.get(fileBrowserItemKey(b)) ?? 0)) *
+            multiplier
+          );
         default:
           return 0;
       }
     });
+  }
+
+  // ── Columns, captions and the cost of showing them ───────────────────────────
+
+  protected openColumnsDialog(): void {
+    const chosen = this.settings.listColumns();
+    const item = (id: FileColumn): { id: string; label: string; isVisible: boolean } => ({
+      id,
+      label: FILE_COLUMN_LABELS[id],
+      isVisible: chosen.includes(id),
+    });
+    const order = [...chosen, ...FILE_COLUMNS.filter(id => !chosen.includes(id))];
+    this.dialog
+      .open(ItemOrderVisibilityModalComponent, {
+        ...STANDARD_MODAL_SIZE,
+        disableClose: true,
+        data: {
+          title: 'nautilus.columns.visibleColumns',
+          description: 'nautilus.columns.visibleColumnsDescription',
+          mode: 'visibility',
+          iconHeader: 'tune',
+          items: order.map(item),
+          defaultItems: FILE_COLUMNS.map(id => ({
+            ...item(id),
+            isVisible: DEFAULT_LIST_COLUMNS.includes(id),
+          })),
+        },
+        panelClass: 'mobile-sheet-dialog',
+      })
+      .afterClosed()
+      .subscribe((result: ItemOrderVisibilityResult | undefined) => {
+        if (result) this.settings.setListColumns(result.orderedVisibleIds as FileColumn[]);
+      });
+  }
+
+  protected openCaptionsDialog(): void {
+    this.dialog
+      .open(NautilusCaptionsModalComponent, {
+        ...STANDARD_MODAL_SIZE,
+        height: 'auto',
+        disableClose: true,
+        data: {
+          captions: this.settings.gridCaptions(),
+          lines: captionLineCount(this.settings.iconSize()),
+        },
+        panelClass: 'mobile-sheet-dialog',
+      })
+      .afterClosed()
+      .subscribe((captions: FileColumn[] | undefined) => {
+        if (captions) this.settings.setGridCaptions(captions);
+      });
+  }
+
+  private readonly slowListingDismissed = signal<ReadonlySet<string>>(new Set());
+
+  /**
+   * On storage that reads a file's modification time or type with a request of its own, a
+   * column or caption that shows one makes every listing take a request per file. The shown
+   * costly columns, or none when the storage is not slow, the user closed the notice for it, or
+   * nothing costly is shown.
+   */
+  protected readonly slowListingColumns = computed((): FileColumn[] => {
+    const remote = this.tabSvc.activeRemote();
+    if (!remote || remote.isLocal || this.tabSvc.starredMode()) return [];
+    if (this.slowListingDismissed().has(remote.name)) return [];
+    if (!this.remoteMetadata.hasFeature(remote.name, 'SlowModTime')) return [];
+    return this.settings
+      .shownColumns()
+      .filter(column => column === 'modified' || column === 'type');
+  });
+
+  protected hideSlowColumns(): void {
+    const costly = this.slowListingColumns();
+    if (this.settings.layout() === 'list') {
+      this.settings.setListColumns(this.settings.listColumns().filter(c => !costly.includes(c)));
+    } else {
+      this.settings.setGridCaptions(this.settings.gridCaptions().filter(c => !costly.includes(c)));
+    }
+  }
+
+  protected dismissSlowListing(): void {
+    const remote = this.tabSvc.activeRemote();
+    if (remote) this.slowListingDismissed.update(names => new Set(names).add(remote.name));
   }
 
   protected async toggleSendToRegistration(): Promise<void> {

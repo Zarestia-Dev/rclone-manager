@@ -173,4 +173,58 @@ describe('FlagConfigStepComponent search', () => {
     expect(fixture.componentInstance.dynamicFieldBindings()).toEqual([]);
     expect(control.value).toBe(true);
   });
+  it('explains what the chosen delete mode does with the filters, and says nothing for a plain delete', () => {
+    TestBed.configureTestingModule({
+      imports: [FlagConfigStepComponent],
+      providers: [
+        provideTranslateService(),
+        { provide: UiStateService, useValue: { showJsonMode: signal(false) } },
+        { provide: IconService, useValue: {} },
+      ],
+    }).overrideComponent(FlagConfigStepComponent, { set: { template: '', imports: [] } });
+    const fixture = TestBed.createComponent(FlagConfigStepComponent);
+    const mode = new FormControl<string | null>(null);
+    fixture.componentRef.setInput(
+      'form',
+      new FormGroup({
+        deleteConfig: new FormGroup({ options: new FormGroup({ deleteMode: mode }) }),
+      })
+    );
+    fixture.componentRef.setInput('flagType', 'delete');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.deleteModeNote()).toBeNull();
+    for (const [value, note] of [
+      ['files', null],
+      ['purge', 'wizards.appOperation.deleteMode.purge.note'],
+      ['emptyFolders', 'wizards.appOperation.deleteMode.emptyFolders.note'],
+      ['filesAndEmptyFolders', 'wizards.appOperation.deleteMode.filesAndEmptyFolders.note'],
+      ['something else', null],
+    ] as const) {
+      mode.setValue(value);
+      expect(fixture.componentInstance.deleteModeNote(), value).toBe(note);
+    }
+  });
+
+  it('keeps the delete note to the delete step', () => {
+    TestBed.configureTestingModule({
+      imports: [FlagConfigStepComponent],
+      providers: [
+        provideTranslateService(),
+        { provide: UiStateService, useValue: { showJsonMode: signal(false) } },
+        { provide: IconService, useValue: {} },
+      ],
+    }).overrideComponent(FlagConfigStepComponent, { set: { template: '', imports: [] } });
+    const fixture = TestBed.createComponent(FlagConfigStepComponent);
+    fixture.componentRef.setInput(
+      'form',
+      new FormGroup({
+        copyConfig: new FormGroup({
+          options: new FormGroup({ deleteMode: new FormControl('purge') }),
+        }),
+      })
+    );
+    fixture.componentRef.setInput('flagType', 'copy');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.deleteModeNote()).toBeNull();
+  });
 });

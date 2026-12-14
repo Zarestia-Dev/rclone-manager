@@ -78,7 +78,7 @@ export class NautilusToolbarComponent {
   public readonly closeOverlay = output<void>();
   public readonly popOutToWindow = output<void>();
   public readonly searchFilterChange = output<string>();
-  public readonly isSearchModeChange = output<boolean>();
+  public readonly searchClosed = output<void>();
   public readonly isEditingPathChange = output<boolean>();
   public readonly droppedOnSegment = output<{ event: DragEvent; segmentIndex: number }>();
 
@@ -132,7 +132,7 @@ export class NautilusToolbarComponent {
             this.isEditingPathChange.emit(false);
           }
           if (this.isSearchMode() && !this.searchFilter().trim()) {
-            this.isSearchModeChange.emit(false);
+            this.searchClosed.emit();
           }
         }
       };
@@ -146,14 +146,13 @@ export class NautilusToolbarComponent {
 
   protected onSearchEscape(inputElement: HTMLInputElement, event: Event): void {
     event.stopPropagation();
-    this.searchFilterChange.emit('');
-    this.isSearchModeChange.emit(false);
+    this.searchClosed.emit();
     inputElement.blur();
   }
 
   protected onSearchBlur(): void {
     if (!this.searchFilter().trim()) {
-      this.isSearchModeChange.emit(false);
+      this.searchClosed.emit();
     }
   }
 
@@ -166,6 +165,6 @@ export class NautilusToolbarComponent {
   protected onPathContainerEscape(event: Event): void {
     if (event.target !== event.currentTarget) return;
     this.isEditingPathChange.emit(false);
-    this.isSearchModeChange.emit(false);
+    this.searchClosed.emit();
   }
 }

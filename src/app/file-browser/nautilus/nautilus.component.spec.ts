@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { signal } from '@angular/core';
+import { signal, WritableSignal } from '@angular/core';
 import { ExplorerRoot, FileBrowserItem } from '@app/types';
 import { NautilusComponent } from './nautilus.component';
 
@@ -16,11 +16,11 @@ describe('Nautilus folder navigation', () => {
     activePaneIndex: vi.fn(() => 0),
     tabs: (): { left: typeof pane; right: typeof pane }[] => [{ left: pane, right: pane }],
     createTab: vi.fn(),
+    openFolder: vi.fn(),
   };
   const context = {
     tabSvc,
     nautilusService: { lookupRemoteByName: vi.fn() },
-    navigate: vi.fn(),
     notificationService: { showError: vi.fn() },
     translate: { instant: vi.fn((key: string) => key) },
   };
@@ -60,13 +60,13 @@ describe('Nautilus folder navigation', () => {
       it.each([0, 1])(`opens starred ${root.name}:${path} in pane %s`, paneIndex => {
         tabSvc.activePaneIndex.mockReturnValue(paneIndex);
         open(folder(root, path));
-        expect(context.navigate).toHaveBeenCalledExactlyOnceWith(root, path, true);
+        expect(tabSvc.openFolder).toHaveBeenCalledExactlyOnceWith(root, path);
       });
 
       it(`opens starred ${root.name}:${path} in a new tab`, () => {
         open(folder(root, path), true);
         expect(tabSvc.createTab).toHaveBeenCalledExactlyOnceWith(root, path);
-        expect(context.navigate).not.toHaveBeenCalled();
+        expect(tabSvc.openFolder).not.toHaveBeenCalled();
       });
     }
   }
@@ -74,13 +74,13 @@ describe('Nautilus folder navigation', () => {
   it('preserves the root when navigating an ordinary folder', () => {
     pane.remote = roots[0];
     open(folder(roots[0], 'Users/Test'));
-    expect(context.navigate).toHaveBeenCalledExactlyOnceWith(roots[0], 'Users/Test', true);
+    expect(tabSvc.openFolder).toHaveBeenCalledExactlyOnceWith(roots[0], 'Users/Test');
   });
 
   it.each([false, true])('reports an unavailable starred root (new tab: %s)', newTab => {
     open(folder({ ...roots[3], name: 'removed' }, 'folder'), newTab);
     expect(context.notificationService.showError).toHaveBeenCalledOnce();
-    expect(context.navigate).not.toHaveBeenCalled();
+    expect(tabSvc.openFolder).not.toHaveBeenCalled();
     expect(tabSvc.createTab).not.toHaveBeenCalled();
   });
 });
@@ -432,5 +432,260 @@ describe('Nautilus keyboard selection in a pane', () => {
       files
     );
     expect(context.navigateTo).not.toHaveBeenCalled();
+  });
+});
+
+describe('Nautilus tap on a phone', () => {
+  const folder = { entry: { Path: 'dir', IsDir: true } } as FileBrowserItem;
+  const file = { entry: { Path: 'a.txt', IsDir: false } } as FileBrowserItem;
+  const ctrl = { shiftKey: false, ctrlKey: true, metaKey: false };
+
+  function tap(
+    item: FileBrowserItem,
+    state: {
+      isSelecting: boolean;
+      isPickerMode?: boolean;
+      isMobile?: boolean;
+      selection?: 'files' | 'folders' | 'both';
+    }
+  ): { handleItemClick: ReturnType<typeof vi.fn>; navigateTo: ReturnType<typeof vi.fn> } {
+    const context = {
+      getActivePaneFiles: vi.fn(() => [item]),
+      selectionSvc: { handleItemClick: vi.fn() },
+      isMobile: (): boolean => state.isMobile ?? true,
+      isSelecting: (): boolean => state.isSelecting,
+      isPickerMode: (): boolean => state.isPickerMode ?? false,
+      pickerOptions: (): { multi: boolean; selection?: string } => ({
+        multi: true,
+        selection: state.selection,
+      }),
+      navigateTo: vi.fn(),
+    };
+    NautilusComponent.prototype.onItemClick.call(
+      context as unknown as NautilusComponent,
+      item,
+      new MouseEvent('click'),
+      0,
+      0
+    );
+    return {
+      handleItemClick: context.selectionSvc.handleItemClick,
+      navigateTo: context.navigateTo,
+    };
+  }
+
+  it('opens the item when nothing is selected', () => {
+    const { handleItemClick, navigateTo } = tap(file, { isSelecting: false });
+    expect(handleItemClick.mock.calls[0][1]).toBeInstanceOf(MouseEvent);
+    expect(navigateTo).toHaveBeenCalledWith(file);
+  });
+
+  it('toggles the item without opening it while something is selected', () => {
+    const { handleItemClick, navigateTo } = tap(folder, { isSelecting: true });
+    expect(handleItemClick.mock.calls[0][1]).toEqual(ctrl);
+    expect(navigateTo).not.toHaveBeenCalled();
+  });
+
+  it('opens a folder of a files-only picker while files are selected', () => {
+    const { handleItemClick, navigateTo } = tap(folder, {
+      isSelecting: true,
+      isPickerMode: true,
+      selection: 'files',
+    });
+    expect(handleItemClick.mock.calls[0][1]).toBeInstanceOf(MouseEvent);
+    expect(navigateTo).toHaveBeenCalledWith(folder);
+  });
+
+  it.each(['folders', 'both'] as const)(
+    'toggles a folder of a picker that selects %s',
+    selection => {
+      const { handleItemClick, navigateTo } = tap(folder, {
+        isSelecting: true,
+        isPickerMode: true,
+        selection,
+      });
+      expect(handleItemClick.mock.calls[0][1]).toEqual(ctrl);
+      expect(navigateTo).not.toHaveBeenCalled();
+    }
+  );
+
+  it('toggles a file of a multi picker', () => {
+    const { handleItemClick, navigateTo } = tap(file, { isSelecting: true, isPickerMode: true });
+    expect(handleItemClick.mock.calls[0][1]).toEqual(ctrl);
+    expect(navigateTo).not.toHaveBeenCalled();
+  });
+
+  it('does not navigate on a click in a wide window', () => {
+    const { navigateTo } = tap(file, { isSelecting: false, isMobile: false });
+    expect(navigateTo).not.toHaveBeenCalled();
+  });
+});
+
+describe('Nautilus tap beside the items', () => {
+  function tapBeside(isSelecting: boolean): ReturnType<typeof vi.fn> {
+    const clearSelection = vi.fn();
+    NautilusComponent.prototype['onBackgroundTap'].call(
+      { isSelecting: () => isSelecting, selectionSvc: { clearSelection } },
+      1
+    );
+    return clearSelection;
+  }
+
+  it('ends the selection', () => {
+    expect(tapBeside(false)).toHaveBeenCalledWith(1);
+  });
+
+  it('keeps the selection while the selection bar is up', () => {
+    expect(tapBeside(true)).not.toHaveBeenCalled();
+  });
+});
+
+describe('Nautilus sorting', () => {
+  const item = (name: string, size: number, modified: string, isDir = false): FileBrowserItem => ({
+    entry: {
+      ID: '',
+      Name: name,
+      Path: name,
+      IsDir: isDir,
+      Size: size,
+      ModTime: modified,
+      MimeType: '',
+    },
+    meta: { remote: 'drive', isLocal: false },
+  });
+  const files = [
+    item('b10.txt', 5, '2026-01-02T00:00:00Z'),
+    item('.hidden', 1, '2026-01-09T00:00:00Z'),
+    item('b2.txt', 9, '2026-01-01T00:00:00Z'),
+    item('Zdir', -1, '2026-01-05T00:00:00Z', true),
+    item('.hiddendir', -1, '2026-01-06T00:00:00Z', true),
+  ];
+
+  function sort(column: string, ascending: boolean): string[] {
+    const context = {
+      settings: { sortColumn: (): string => column, sortAscending: (): boolean => ascending },
+      getItemKey: (entry: FileBrowserItem): string => entry.entry.Path,
+    };
+    return NautilusComponent.prototype['_sortFiles']
+      .call(context as unknown as NautilusComponent, files)
+      .map(entry => entry.entry.Name);
+  }
+
+  it('puts folders first and hidden items last, comparing numbers inside names', () => {
+    expect(sort('name', true)).toEqual(['Zdir', '.hiddendir', 'b2.txt', 'b10.txt', '.hidden']);
+    expect(sort('name', false)).toEqual(['Zdir', '.hiddendir', 'b10.txt', 'b2.txt', '.hidden']);
+  });
+
+  it('sorts by size and by modification time', () => {
+    expect(sort('size', true).slice(2)).toEqual(['b10.txt', 'b2.txt', '.hidden']);
+    expect(sort('modified', true)).toEqual(['Zdir', '.hiddendir', 'b2.txt', 'b10.txt', '.hidden']);
+    expect(sort('modified', false).slice(2)).toEqual(['b10.txt', 'b2.txt', '.hidden']);
+  });
+
+  it('sorts by type', () => {
+    const mimes: Record<string, string | undefined> = {
+      'b10.txt': 'text/plain',
+      'b2.txt': 'image/png',
+      '.hidden': 'application/json',
+    };
+    const typed = files.map(file => ({
+      ...file,
+      entry: { ...file.entry, MimeType: mimes[file.entry.Name] as string },
+    }));
+    const context = {
+      settings: { sortColumn: (): string => 'type', sortAscending: (): boolean => true },
+    };
+    const order = (ascending: boolean): string[] => {
+      context.settings.sortAscending = (): boolean => ascending;
+      return NautilusComponent.prototype['_sortFiles']
+        .call(context as unknown as NautilusComponent, typed)
+        .map(entry => entry.entry.Name);
+    };
+    expect(order(true)).toEqual(['Zdir', '.hiddendir', 'b2.txt', 'b10.txt', '.hidden']);
+    expect(order(false)).toEqual(['Zdir', '.hiddendir', 'b10.txt', 'b2.txt', '.hidden']);
+  });
+
+  it('leaves the order alone for an unknown column', () => {
+    expect(sort('other', true)).toEqual(['Zdir', '.hiddendir', 'b10.txt', 'b2.txt', '.hidden']);
+  });
+});
+
+describe('Nautilus search mode', () => {
+  function searchContext(): {
+    self: NautilusComponent;
+    isSearchMode: WritableSignal<boolean>;
+    searchFilter: WritableSignal<string>;
+    openLayer: ReturnType<typeof vi.fn>;
+    release: ReturnType<typeof vi.fn>;
+  } {
+    const release = vi.fn();
+    const openLayer = vi.fn(() => release);
+    const isSearchMode = signal(false);
+    const searchFilter = signal('');
+    const context = {
+      isSearchMode,
+      searchFilter,
+      navigationHistory: { openLayer },
+      closeSearchMode: NautilusComponent.prototype['closeSearchMode'],
+    };
+    return {
+      self: context as unknown as NautilusComponent,
+      isSearchMode,
+      searchFilter,
+      openLayer,
+      release,
+    };
+  }
+
+  it('gives back its history layer when the search closes', () => {
+    const { self, isSearchMode, searchFilter, release } = searchContext();
+    NautilusComponent.prototype.toggleSearchMode.call(self);
+    searchFilter.set('report');
+    expect(isSearchMode()).toBe(true);
+
+    NautilusComponent.prototype['closeSearchMode'].call(self);
+
+    expect(release).toHaveBeenCalledOnce();
+    expect(isSearchMode()).toBe(false);
+    expect(searchFilter()).toBe('');
+  });
+
+  it('holds one layer per search however often it is toggled', () => {
+    const { self, openLayer, release } = searchContext();
+    for (let i = 0; i < 4; i++) NautilusComponent.prototype.toggleSearchMode.call(self);
+
+    expect(openLayer).toHaveBeenCalledTimes(2);
+    expect(release).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Nautilus slow listings', () => {
+  const hide = (layout: 'list' | 'grid'): ReturnType<typeof vi.fn>[] => {
+    const setListColumns = vi.fn();
+    const setGridCaptions = vi.fn();
+    const context = {
+      slowListingColumns: (): string[] => ['modified', 'type'],
+      settings: {
+        layout: (): string => layout,
+        listColumns: (): string[] => ['type', 'size', 'modified', 'location'],
+        gridCaptions: (): string[] => ['modified', 'size'],
+        setListColumns,
+        setGridCaptions,
+      },
+    };
+    NautilusComponent.prototype['hideSlowColumns'].call(context as unknown as NautilusComponent);
+    return [setListColumns, setGridCaptions];
+  };
+
+  it('hides the costly columns of the list and keeps the others in order', () => {
+    const [columns, captions] = hide('list');
+    expect(columns).toHaveBeenCalledExactlyOnceWith(['size', 'location']);
+    expect(captions).not.toHaveBeenCalled();
+  });
+
+  it('hides the costly captions of the grid', () => {
+    const [columns, captions] = hide('grid');
+    expect(captions).toHaveBeenCalledExactlyOnceWith(['size']);
+    expect(columns).not.toHaveBeenCalled();
   });
 });

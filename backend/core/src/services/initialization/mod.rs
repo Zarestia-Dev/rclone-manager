@@ -86,16 +86,16 @@ fn restorable_mounts(
 /// it would also send to the provider on the next mount change.
 #[cfg(target_os = "android")]
 async fn restore_saf_mounts(app: &AppHandle) {
-    let cache = app
-        .state::<BackendManager>()
-        .remote_cache_for(crate::utils::constants::LOCAL_BACKEND_NAME);
+    let backend_manager = app.state::<BackendManager>();
+    let cache = backend_manager.remote_cache_for(crate::utils::constants::LOCAL_BACKEND_NAME);
     if !cache.get_mounted_remotes().await.is_empty() {
         return;
     }
     let stored = restorable_mounts(crate::rclone::backend::saf_bridge::stored_mounted_remotes());
     if !stored.is_empty() {
         info!("Restoring {} documents provider mount(s)", stored.len());
-        cache.update_mounts_if_changed(stored).await;
+        let backend = backend_manager.get_local().await;
+        cache.update_mounts_from_engine(app, &backend, stored).await;
     }
 }
 

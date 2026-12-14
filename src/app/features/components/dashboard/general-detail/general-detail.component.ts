@@ -35,6 +35,7 @@ import {
   availableOverviewOrigins,
   matchesOriginFilter,
   isEnvironmentRemote,
+  sharedClientIdNotice,
 } from '@app/types';
 import { DiskUsagePanelComponent } from '../../../../shared/detail-shared/disk-usage-panel/disk-usage-panel.component';
 import { JobsPanelComponent } from '../../../../shared/detail-shared/jobs-panel/jobs-panel.component';
@@ -60,6 +61,7 @@ import { QuickRun } from '@app/types';
 import { STATUS_INDICATOR_META } from 'src/app/shared/overviews-shared/remote-card/remote-card.types';
 
 import { PillDirective } from '../../../../shared/directives/pill.directive';
+import { AlertBannerComponent } from '../../../../shared/components/alert-banner/alert-banner.component';
 @Component({
   selector: 'app-general-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -77,6 +79,7 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
     OriginFilterBarComponent,
     QuickRunCardComponent,
     PillDirective,
+    AlertBannerComponent,
   ],
   templateUrl: './general-detail.component.html',
   styleUrl: './general-detail.component.scss',
@@ -102,6 +105,10 @@ export class GeneralDetailComponent {
     if (!remote) throw new Error('[GeneralDetail] Selected remote is required');
     return remote;
   });
+
+  protected readonly sharedClientId = computed(() =>
+    sharedClientIdNotice(this.selectedRemote().config)
+  );
 
   readonly openRemoteConfigModal = output<{
     editTarget?: string;

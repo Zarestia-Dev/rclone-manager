@@ -441,6 +441,8 @@ export const REMOTE_NAME_REGEX = /^[A-Za-z0-9_\-.+@ ]+$/;
 export interface RcConfigExample {
   Value: string;
   Help: string;
+  /** A translation key: a second line under the label in a list of choices. */
+  Description?: string;
   Provider?: string;
 }
 

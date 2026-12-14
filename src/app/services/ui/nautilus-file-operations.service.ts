@@ -443,7 +443,6 @@ export class NautilusFileOperationsService {
       this.notifications.showError(
         this.translate.instant('nautilus.errors.deleteFailed', {
           count: items.length,
-          total: items.length,
         })
       );
       return false;
@@ -822,11 +821,12 @@ export class NautilusFileOperationsService {
     return outcome === 'finished' || outcome === 'running';
   }
 
+  /** Asks for a name and creates the folder; resolves to its path, or null when none was made. */
   async openNewFolderDialog(
     remote: ExplorerRoot,
     currentPath: string,
     existingNames: string[]
-  ): Promise<boolean> {
+  ): Promise<string | null> {
     const normalizedRemote = this.pathService.normalizeExplorerRoot(remote);
 
     const ref = await this.notifications.openInput<string>({
@@ -840,11 +840,11 @@ export class NautilusFileOperationsService {
     let folderName: string | undefined;
     try {
       folderName = await firstValueFrom(ref.afterClosed());
-      if (!folderName) return false;
+      if (!folderName) return null;
 
       const newPath = pathUtils.joinPath(currentPath, folderName);
       await this.remoteOps.makeDirectory(normalizedRemote, newPath, 'filemanager');
-      return true;
+      return newPath;
     } catch (err) {
       console.error('[NautilusFileOps] Failed to create folder:', err);
       const errMsg = (err as Error)?.message || String(err);
@@ -854,7 +854,7 @@ export class NautilusFileOperationsService {
           error: errMsg,
         })
       );
-      return false;
+      return null;
     }
   }
 

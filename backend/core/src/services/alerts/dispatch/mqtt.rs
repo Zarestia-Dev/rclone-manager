@@ -122,8 +122,13 @@ fn build_mqtt_options(action: &MqttAction) -> MqttOptions {
                         log::warn!("Failed to add a native cert to MQTT root store: {e}");
                     }
                 }
+                // reqwest builds on aws-lc-rs and the server on ring, so rustls cannot pick
+                // a process default and `ClientConfig::builder()` would panic.
+                let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
                 std::sync::Arc::new(
-                    rustls::ClientConfig::builder()
+                    rustls::ClientConfig::builder_with_provider(provider)
+                        .with_safe_default_protocol_versions()
+                        .expect("ring supports rustls' default protocol versions")
                         .with_root_certificates(root_store)
                         .with_no_client_auth(),
                 )
@@ -214,6 +219,13 @@ mod tests {
             timeout_secs: 5,
             retry_count: 0,
         }
+    }
+
+    #[test]
+    fn tls_options_build_without_a_process_crypto_provider() {
+        let mut tls = action(1883, 0);
+        tls.use_tls = true;
+        build_mqtt_options(&tls);
     }
 
     fn context() -> TemplateContext {

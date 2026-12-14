@@ -51,6 +51,19 @@
 </div>
 
 <div class="detail-content">
+  @if (sharedClientId(); as notice) {
+    <app-alert-banner
+      [severity]="notice.severity"
+      [title]="'banners.sharedClientId.title' | translate"
+      [description]="'banners.sharedClientId.' + notice.severity | translate"
+      [linkUrl]="notice.docsUrl"
+      [linkText]="'banners.sharedClientId.guide' | translate"
+      [actionLabel]="'banners.sharedClientId.add' | translate"
+      actionIcon="pen"
+      (action)="onEditRemoteConfiguration()"
+    />
+  }
+
   <app-disk-usage-panel
     [config]="diskUsageConfig()"
     (retry)="retryDiskUsage.emit()"

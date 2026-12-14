@@ -54,6 +54,7 @@ import {
   ApplyTemplateEvent,
 } from 'src/app/shared/remote-config/preset-template-bar/preset-template-bar.component';
 import { getConfigCategories } from 'src/app/services/remote/utils/config-metadata.utils';
+import { deleteModeTakesFilters } from 'src/app/services/remote/flag-definitions';
 import { ConfigResourceState } from 'src/app/services/remote/utils/config-resource-state';
 import { ConfigEditorTools } from 'src/app/shared/remote-config/config-editor-tools';
 import { FlagConfigService } from 'src/app/services/remote/flag-config.service';
@@ -246,12 +247,19 @@ export class QuickRunEditorComponent implements OnInit {
         filter: 'flow.quickRun.editor.tabFilter',
         backend: 'flow.quickRun.editor.tabBackend',
       };
+      this.formVersion();
+      // A delete that ignores the filters has no use for the filter tab.
+      const hideFilter =
+        op === 'delete' &&
+        !deleteModeTakesFilters(this.form.get('deleteConfig.options.deleteMode')?.value);
       const tabs: { key: FlagType | 'runtimeRemote'; label: string; icon: string }[] =
-        getConfigCategories(op).map(category => ({
-          key: category as FlagType,
-          label: labels[category as FlagType] ?? this.getOperationLabel(category),
-          icon: PROFILE_ICONS[category as FlagType],
-        }));
+        getConfigCategories(op)
+          .filter(category => !(hideFilter && category === 'filter'))
+          .map(category => ({
+            key: category as FlagType,
+            label: labels[category as FlagType] ?? this.getOperationLabel(category),
+            icon: PROFILE_ICONS[category as FlagType],
+          }));
       tabs.push({
         key: 'runtimeRemote',
         label: 'flow.quickRun.editor.tabRuntimeRemote',

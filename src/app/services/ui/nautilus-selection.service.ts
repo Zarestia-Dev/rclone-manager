@@ -121,6 +121,15 @@ export class NautilusSelectionService {
     }
   }
 
+  /** Unselects what the pane no longer lists: a search or a reload took it out of view. */
+  keepListed(paneIndex: 0 | 1, files: FileBrowserItem[]): void {
+    const selection =
+      paneIndex === 0 ? this.tabSvc.selectedItems() : this.tabSvc.selectedItemsRight();
+    const listed = new Set(files.map(fileBrowserItemKey));
+    const kept = [...selection].filter(key => listed.has(key));
+    if (kept.length !== selection.size) this.tabSvc.syncSelection(new Set(kept), paneIndex);
+  }
+
   clearSelection(paneIndex?: 0 | 1): void {
     this.tabSvc.syncSelection(new Set(), paneIndex);
     if (paneIndex !== undefined) {
@@ -147,9 +156,7 @@ export class NautilusSelectionService {
   selectAll(paneIndex: 0 | 1, currentFiles: FileBrowserItem[]): void {
     const picker = this.nautilusService.filePickerState();
     if (picker.isOpen && !picker.options?.multi) return;
-    const isFileOnlyPicker =
-      this.nautilusService.filePickerState().isOpen &&
-      this.nautilusService.filePickerState().options?.selection === 'files';
+    const isFileOnlyPicker = picker.isOpen && picker.options?.selection === 'files';
 
     const selectableFiles = currentFiles.filter(
       f => this.isItemSelectable(f.entry) && (!isFileOnlyPicker || !f.entry.IsDir)

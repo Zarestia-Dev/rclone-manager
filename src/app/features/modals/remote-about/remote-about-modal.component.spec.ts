@@ -158,7 +158,7 @@ describe('RemoteAboutModalComponent', () => {
     remoteOpsSpy.getSize.mockClear();
     recreate();
     await fixture.whenStable();
-    await vi.waitFor(() => expect(component.loadingSize()).toBe(false));
+    await component.calculateSize();
 
     expect(remoteOpsSpy.getSize).toHaveBeenCalledWith(
       fs,
@@ -170,13 +170,20 @@ describe('RemoteAboutModalComponent', () => {
     expect(component.loadingSize()).toBe(false);
   });
 
+  it('walks the remote only when the size is asked for', async () => {
+    await fixture.whenStable();
+    expect(remoteOpsSpy.getSize).not.toHaveBeenCalled();
+    expect(component.loadingSize()).toBe(false);
+    expect(component.sizeInfo()).toBeNull();
+  });
+
   it('finishes loading when the size request fails', async () => {
     await fixture.whenStable();
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     remoteOpsSpy.getSize.mockRejectedValueOnce(new Error('backendErrors.remote.notFound'));
     recreate();
     await fixture.whenStable();
-    await vi.waitFor(() => expect(component.loadingSize()).toBe(false));
+    await component.calculateSize();
 
     expect(component.sizeInfo()).toBeNull();
     expect(component.loadingSize()).toBe(false);

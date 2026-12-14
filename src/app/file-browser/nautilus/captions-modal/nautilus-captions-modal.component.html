@@ -1,0 +1,61 @@
+<header data-tauri-drag-region>
+  <button aria-hidden="true">
+    <mat-icon svgIcon="tune"></mat-icon>
+  </button>
+  <p data-tauri-drag-region>{{ 'nautilus.captions.title' | translate }}</p>
+  <button
+    type="button"
+    matIconButton
+    (click)="cancel()"
+    [attr.aria-label]="'common.close' | translate"
+    [attr.title]="'common.close' | translate"
+  >
+    <mat-icon svgIcon="close"></mat-icon>
+  </button>
+</header>
+
+<p class="modal-description">{{ 'nautilus.captions.description' | translate }}</p>
+
+<main>
+  <app-setting-group>
+    @for (label of lineLabels; track label; let line = $index) {
+      <app-setting-row
+        layout="compact"
+        [title]="label | translate"
+        [subtitle]="
+          choices()[line] !== null && line >= data.lines
+            ? ('nautilus.captions.notShown' | translate)
+            : ''
+        "
+        [modified]="choices()[line] !== null"
+        (valueReset)="choose(line, null)"
+      >
+        <mat-form-field class="no-subscript" subscriptSizing="dynamic">
+          <mat-select
+            [value]="choices()[line]"
+            [disabled]="line > 0 && choices()[line - 1] === null"
+            [placeholder]="'nautilus.captions.none' | translate"
+            [aria-label]="label | translate"
+            (selectionChange)="choose(line, $event.value)"
+          >
+            <mat-option [value]="null">{{ 'nautilus.captions.none' | translate }}</mat-option>
+            @for (column of columns; track column) {
+              <mat-option [value]="column" [disabled]="isTaken(line, column)">
+                {{ columnLabels[column] | translate }}
+              </mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </app-setting-row>
+    }
+  </app-setting-group>
+</main>
+
+<footer>
+  <button type="button" matButton="text" (click)="cancel()">
+    {{ 'common.cancel' | translate }}
+  </button>
+  <button type="button" matButton="filled" [disabled]="!hasChanges()" (click)="save()">
+    {{ 'common.save' | translate }}
+  </button>
+</footer>

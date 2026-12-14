@@ -714,6 +714,13 @@
       "install": "Instalar controlador",
       "dismissTooltip": "No volver a mostrar"
     },
+    "sharedClientId": {
+      "title": "Se usa el ID de cliente compartido de rclone",
+      "warning": "Lo comparten todos los usuarios de rclone y el proveedor limita su tasa de solicitudes, por lo que explorar y crear carpetas puede ser lento o fallar. rclone lo está retirando.",
+      "info": "Lo comparten todos los usuarios de rclone, así que las solicitudes pueden ir más lentas cuando mucha gente lo usa. Tu propio ID de cliente es opcional, pero recomendable.",
+      "guide": "Cómo crear tu propio ID de cliente",
+      "add": "Añadir ID de cliente"
+    },
     "battery": {
       "title": "Permitir actividad en segundo plano",
       "subtitle": "Android puede suspender el acceso a la red con la pantalla apagada. Excluye RClone Manager de la optimización de batería para mantener activas las transferencias y programaciones.",
@@ -1609,6 +1616,27 @@
       "mountDriveLettersUnavailable": "No se pudieron verificar las letras de unidad. Inténtalo de nuevo.",
       "mountFolderLocalDrive": "Elige una carpeta en una unidad local.",
       "mountFolderAlreadyExists": "La carpeta de montaje ya existe. Usa un nombre nuevo.",
+      "deleteMode": {
+        "files": {
+          "title": "Eliminar archivos",
+          "description": "Elimina los archivos que cumplen los filtros. Las carpetas se conservan."
+        },
+        "filesAndEmptyFolders": {
+          "title": "Eliminar archivos y carpetas vacías",
+          "description": "Elimina los archivos que cumplen los filtros y, después, todas las carpetas que queden vacías. La carpeta elegida se conserva.",
+          "note": "Los filtros deciden qué archivos se eliminan. Las carpetas vacías se eliminan después, sin los filtros: una carpeta que una regla de filtro excluye también se elimina si está vacía. Una simulación solo muestra las carpetas que ya están vacías, porque no se elimina ningún archivo."
+        },
+        "purge": {
+          "title": "Purgar",
+          "description": "Elimina la propia carpeta con todo su contenido, incluso los archivos que los filtros excluyen.",
+          "note": "Purgar ignora los filtros: la carpeta se elimina con todo su contenido, también los archivos que los filtros excluyen."
+        },
+        "emptyFolders": {
+          "title": "Eliminar carpetas vacías",
+          "description": "Elimina las carpetas que no contienen archivos. No se toca ningún archivo y la carpeta elegida se conserva.",
+          "note": "Eliminar carpetas vacías ignora los filtros y no toca ningún archivo."
+        }
+      },
       "multiSourceOneWayInfo": "Se detectaron múltiples rutas de origen. La verificación unidireccional se ha habilitado automáticamente para garantizar que rclone verifique cada origen contra el destino.",
       "multiSourceSyncInfo": "Los orígenes se sincronizan como una sola carpeta: el destino conserva todos los archivos que están en al menos uno de ellos. Si la misma ruta está en más de un origen, se usa el archivo del primer origen de la lista; con «Listado rápido» activado, esto no está garantizado. No se usa la copia del lado del servidor, aunque un origen y el destino estén en el mismo remoto.",
       "multiSourceCopyInfo": "Los orígenes se copian uno tras otro, empezando por el último de la lista. Si la misma ruta está en más de un origen, en el destino queda el archivo del primer origen de la lista. Si un origen falla, los que aún esperan no se copian.",
@@ -1910,6 +1938,7 @@
       "size": "Tamaño",
       "contentStats": "Estadísticas de contenido",
       "calculating": "Calculando el tamaño de la carpeta...",
+      "calculateSize": "Calcular tamaño",
       "containedFiles": "Archivos contenidos",
       "totalSize": "Tamaño total",
       "storage": "Almacenamiento",
@@ -2025,6 +2054,7 @@
       "edit": "Editar",
       "cancel": "Cancelar",
       "saveError": "Error al guardar el archivo",
+      "discardConfirm": "Este archivo tiene cambios sin guardar. ¿Descartarlos?",
       "archiveContents": "Contenido del archivo",
       "shortcutTargets": "Objetivos del acceso directo",
       "extract": "Extraer",
@@ -3437,12 +3467,17 @@
       "firstModified": "Primera modificación",
       "sizeLargest": "Tamaño (de mayor a menor)",
       "sizeSmallest": "Tamaño (de menor a mayor)",
-      "label": "Ordenar"
+      "label": "Ordenar",
+      "typeAz": "Tipo (A-Z)",
+      "typeZa": "Tipo (Z-A)"
     },
     "columns": {
       "name": "Nombre",
       "size": "Tamaño",
-      "modified": "Modificado"
+      "modified": "Modificado",
+      "type": "Tipo",
+      "visibleColumns": "Columnas visibles",
+      "visibleColumnsDescription": "Arrastre las columnas para reordenarlas o use el icono de ojo para ocultarlas o mostrarlas en la lista."
     },
     "empty": {
       "noStarred": "No hay archivos favoritos",
@@ -3509,7 +3544,9 @@
         "templateMode": "Renombrar usando una plantilla",
         "replaceMode": "Buscar y reemplazar texto",
         "templateInput": "Plantilla",
-        "addPlaceholder": "Añadir",
+        "previewTitle": "Vista previa",
+        "optionsTitle": "Opciones",
+        "addText": "Añadir texto",
         "findLabel": "Buscar texto",
         "replaceLabel": "Reemplazar con",
         "caseSensitive": "Sensible a mayúsculas",
@@ -3518,7 +3555,6 @@
         "counterPadding": "Dígitos (relleno)",
         "rename": "Renombrar",
         "original": "Nombre original",
-        "newName": "Nuevo nombre",
         "counter": "Contador",
         "date": "Fecha",
         "modDate": "Fecha de modificación",
@@ -3596,6 +3632,7 @@
       "rmdirsFailed": "Error al eliminar carpetas vacías en \"{{name}}\": {{error}}",
       "createFolderFailed": "Error al crear la carpeta \"{{name}}\": {{error}}",
       "renameFailed": "Error al renombrar '{{name}}': {{error}}",
+      "renameManyFailed": "Error al renombrar los elementos seleccionados: {{error}}",
       "emptyTrashFailed": "Error al vaciar la papelera en {{remote}}: {{error}}",
       "openFileFailed": "No se puede abrir el archivo: falta contexto remoto",
       "minSelection": {
@@ -3814,6 +3851,19 @@
         "keep": "Conservar el que ya está",
         "replace": "Reemplazar con el entrante"
       }
+    },
+    "captions": {
+      "title": "Subtítulos de la cuadrícula",
+      "description": "Elija qué se muestra bajo los nombres en la cuadrícula. Aparecen más líneas cuando los iconos son más grandes.",
+      "first": "Primera línea",
+      "second": "Segunda línea",
+      "third": "Tercera línea",
+      "none": "Ninguna",
+      "notShown": "No se muestra con este tamaño de icono."
+    },
+    "slowListing": {
+      "message": "En este almacenamiento, las columnas y los subtítulos «Modificado» y «Tipo» requieren una solicitud por cada archivo, por lo que las carpetas grandes se abren con lentitud.",
+      "hide": "Ocultar «Modificado» y «Tipo»"
     }
   },
   "home": {

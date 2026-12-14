@@ -22,6 +22,13 @@ jobs:
             rust_target: "x86_64-unknown-linux-gnu"
             file_arch: "x64"
             nfpm_arch: "amd64"
+          # Built on the x86_64 runner with the 32-bit toolchain (gcc-multilib).
+          - platform: "ubuntu-22.04"
+            os: "linux"
+            arch: "i686"
+            rust_target: "i686-unknown-linux-gnu"
+            file_arch: "x86"
+            nfpm_arch: "386"
           - platform: "ubuntu-22.04-arm"
             os: "linux"
             arch: "aarch64"
@@ -57,7 +64,7 @@ jobs:
       TARGET: ${{ matrix.rust_target }}
       UPDATE_OS: ${{ matrix.os }}
       UPDATE_ARCH: ${{ matrix.arch }}
-      # Release files are named rclone-manager-server-<version>-<os>-<x64|arm64>.
+      # Release files are named rclone-manager-server-<version>-<os>-<x64|arm64|x86>.
       FILE_ARCH: ${{ matrix.file_arch }}
       # nfpm.yaml reads its architecture from ARCH.
       ARCH: ${{ matrix.nfpm_arch }}
@@ -77,6 +84,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y pkg-config libdbus-1-dev libssl-dev zip
+          if [ "$UPDATE_ARCH" = i686 ]; then sudo apt-get install -y gcc-multilib; fi
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -134,7 +142,8 @@ jobs:
           NFPM: "2.49.0"
         run: |
           case "$UPDATE_OS-$UPDATE_ARCH" in
-            linux-x86_64) asset=Linux_x86_64.tar.gz ;;
+            # nfpm itself runs on the x86_64 runner, whatever it packages.
+            linux-x86_64 | linux-i686) asset=Linux_x86_64.tar.gz ;;
             linux-aarch64) asset=Linux_arm64.tar.gz ;;
             windows-x86_64) asset=Windows_x86_64.zip ;;
             windows-aarch64) asset=Windows_arm64.zip ;;
@@ -143,7 +152,8 @@ jobs:
           gh release download "v$NFPM" -R goreleaser/nfpm -p "nfpm_${NFPM}_$asset" -p checksums.txt -D "$dir"
           (cd "$dir" && sha256sum --check --ignore-missing checksums.txt)
           case "$asset" in
-            *.zip) unzip -o "$dir/nfpm_${NFPM}_$asset" -d "$dir" ;;
+            # The Windows runners' Git Bash no longer ships unzip.
+            *.zip) pwsh -NoProfile -Command "Expand-Archive -Force -Path '$dir/nfpm_${NFPM}_$asset' -DestinationPath '$dir'" ;;
             *) tar -xzf "$dir/nfpm_${NFPM}_$asset" -C "$dir" nfpm ;;
           esac
           echo "$dir" >> "$GITHUB_PATH"

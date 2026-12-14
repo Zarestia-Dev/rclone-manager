@@ -19,6 +19,58 @@ export function isEnvironmentRemote(config: RemoteConfig | null | undefined): bo
   return config?.['source'] === 'environment';
 }
 
+/** What rclone's own documentation says about a remote type's shared OAuth client ID. */
+export interface SharedClientIdNotice {
+  /** `warning`: rclone is retiring the shared ID; `info`: its documentation recommends your own. */
+  severity: 'warning' | 'info';
+  docsUrl: string;
+  /** Settings that skip OAuth, so the remote never uses the shared client ID. */
+  skipWhen?: readonly string[];
+}
+
+const GOOGLE_NO_OAUTH = ['service_account_file', 'service_account_credentials', 'env_auth'];
+
+/** The one place that says which remote types warn about the shared client ID, keyed by type. */
+export const SHARED_CLIENT_ID_NOTICES: Readonly<Record<string, SharedClientIdNotice>> = {
+  drive: {
+    severity: 'warning',
+    docsUrl: 'https://rclone.org/drive/#making-your-own-client-id',
+    skipWhen: GOOGLE_NO_OAUTH,
+  },
+  'google photos': {
+    severity: 'warning',
+    docsUrl: 'https://rclone.org/googlephotos/#making-your-own-client-id',
+  },
+  // Shares Google Drive's client ID, but rclone only documents how to make one for Drive.
+  'google cloud storage': {
+    severity: 'info',
+    docsUrl: 'https://rclone.org/drive/#making-your-own-client-id',
+    skipWhen: [...GOOGLE_NO_OAUTH, 'anonymous'],
+  },
+  onedrive: {
+    severity: 'info',
+    docsUrl: 'https://rclone.org/onedrive/#getting-your-own-client-id-and-key',
+  },
+  huaweidrive: {
+    severity: 'info',
+    docsUrl: 'https://rclone.org/huaweidrive/#getting-your-own-client-id-and-secret',
+  },
+  zoho: {
+    severity: 'info',
+    docsUrl: 'https://rclone.org/zoho/#setting-up-your-own-client-id',
+  },
+};
+
+/** The notice for a remote that has no client ID of its own and signs in through OAuth. */
+export function sharedClientIdNotice(
+  config: RemoteConfig | null | undefined
+): SharedClientIdNotice | undefined {
+  const notice = config && SHARED_CLIENT_ID_NOTICES[config.type];
+  if (!notice || config['client_id'] || isEnvironmentRemote(config)) return undefined;
+  const skipped = notice.skipWhen?.some(key => !!config[key] && config[key] !== 'false');
+  return skipped ? undefined : notice;
+}
+
 export interface RemoteProvider {
   name: string;
   description: string;

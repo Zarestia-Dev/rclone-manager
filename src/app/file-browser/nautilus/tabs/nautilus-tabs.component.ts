@@ -429,7 +429,7 @@ export class NautilusTabsComponent implements OnDestroy {
       whiteSpace: 'nowrap',
       fontFamily: 'Inter, system-ui, sans-serif',
     });
-    ghost.textContent = this.translate.instant(tab.title) || tab.title;
+    ghost.textContent = tab.title;
     return ghost;
   }
 }

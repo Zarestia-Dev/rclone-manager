@@ -120,6 +120,18 @@
                     state.isAuthInProgress() || state.isPopulatingForm() || state.loadFailed()
                   "
                 >
+                  @if (state.sharedClientId(); as notice) {
+                    <app-alert-banner
+                      [severity]="notice.severity"
+                      [title]="'banners.sharedClientId.title' | translate"
+                      [description]="'banners.sharedClientId.' + notice.severity | translate"
+                      [linkUrl]="notice.docsUrl"
+                      [linkText]="'banners.sharedClientId.guide' | translate"
+                      [actionLabel]="'banners.sharedClientId.add' | translate"
+                      actionIcon="pen"
+                      (action)="focusClientId()"
+                    />
+                  }
                   <app-remote-config-step
                     class="step"
                     [form]="state.remoteForm"

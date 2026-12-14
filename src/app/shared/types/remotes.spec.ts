@@ -4,6 +4,7 @@ import {
   createDefaultRemoteOperationState,
   createDefaultRemoteFeatures,
   isEnvironmentRemote,
+  sharedClientIdNotice,
 } from './remotes';
 import { OPERATION_REGISTRY } from './operation-registry';
 
@@ -65,5 +66,50 @@ describe('isEnvironmentRemote', () => {
     expect(isEnvironmentRemote({ name: 'a', type: 's3' })).toBe(false);
     expect(isEnvironmentRemote(null)).toBe(false);
     expect(isEnvironmentRemote(undefined)).toBe(false);
+  });
+});
+
+describe('sharedClientIdNotice', () => {
+  it('warns about a Google Drive remote without its own client ID', () => {
+    const notice = sharedClientIdNotice({ name: 'a', type: 'drive' });
+    expect(notice?.severity).toBe('warning');
+    expect(notice?.docsUrl).toContain('rclone.org/drive');
+  });
+
+  it('only recommends an own client ID where rclone does not retire the shared one', () => {
+    expect(sharedClientIdNotice({ name: 'a', type: 'onedrive' })?.severity).toBe('info');
+    expect(sharedClientIdNotice({ name: 'a', type: 'google cloud storage' })?.severity).toBe(
+      'info'
+    );
+  });
+
+  it('is silent once the remote has a client ID', () => {
+    expect(sharedClientIdNotice({ name: 'a', type: 'drive', client_id: 'x.apps' })).toBeUndefined();
+  });
+
+  it('is silent for a type without a notice, a missing config and an empty type', () => {
+    expect(sharedClientIdNotice({ name: 'a', type: 's3' })).toBeUndefined();
+    expect(sharedClientIdNotice(null)).toBeUndefined();
+    expect(sharedClientIdNotice(undefined)).toBeUndefined();
+    expect(sharedClientIdNotice({ name: 'a', type: '' })).toBeUndefined();
+  });
+
+  it('is silent when the remote signs in without OAuth', () => {
+    const drive = { name: 'a', type: 'drive' };
+    expect(sharedClientIdNotice({ ...drive, service_account_file: '/k.json' })).toBeUndefined();
+    expect(sharedClientIdNotice({ ...drive, service_account_credentials: '{}' })).toBeUndefined();
+    expect(sharedClientIdNotice({ ...drive, env_auth: 'true' })).toBeUndefined();
+    expect(sharedClientIdNotice({ ...drive, env_auth: true })).toBeUndefined();
+    expect(sharedClientIdNotice({ ...drive, env_auth: 'false' })?.severity).toBe('warning');
+    expect(sharedClientIdNotice({ ...drive, env_auth: false })?.severity).toBe('warning');
+    expect(
+      sharedClientIdNotice({ name: 'a', type: 'google cloud storage', anonymous: 'true' })
+    ).toBeUndefined();
+  });
+
+  it('is silent for a remote defined by environment variables', () => {
+    expect(
+      sharedClientIdNotice({ name: 'a', type: 'drive', source: 'environment' })
+    ).toBeUndefined();
   });
 });

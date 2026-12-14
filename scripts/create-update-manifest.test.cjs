@@ -29,6 +29,20 @@ test('manifest binds the signed artifact to product, version, size and hash', ()
   assert.equal(manifest.version, '1.2.3');
 });
 
+test('signs the 32-bit Linux server files under their own target', () => {
+  for (const [kind, asset] of [
+    ['deb', 'rclone-manager-server-1.2.3-linux-x86.deb'],
+    ['rpm', 'rclone-manager-server-1.2.3-linux-x86.rpm'],
+    ['pacman', 'rclone-manager-server-1.2.3-linux-x86.pkg.tar.zst'],
+  ]) {
+    const manifest = createManifest({ ...input, kind, target: 'linux-i686', asset });
+    assert.equal(manifest.target, 'linux-i686');
+    assert.equal(manifest.asset, asset);
+    // The same file under a Windows target is refused.
+    assert.throws(() => createManifest({ ...input, kind, target: 'windows-i686', asset }));
+  }
+});
+
 test('rejects unsafe names, unsupported platforms, empty payloads and missing signatures', () => {
   for (const override of [
     { asset: '../app' },

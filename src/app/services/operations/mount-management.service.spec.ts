@@ -88,4 +88,21 @@ describe('MountManagementService', () => {
     expect(service.mountedRemotes()).toEqual([]);
     error.mockRestore();
   });
+
+  it('sends the unmount command with the mount point and remote', async () => {
+    const service = create([mount('drive:', 'saf://drive')]);
+    await flush();
+
+    invoke.mockImplementation((command: string) =>
+      command === 'get_cached_mounted_remotes'
+        ? Promise.resolve([mount('drive:', 'saf://drive')])
+        : Promise.resolve(undefined)
+    );
+    await service.unmountRemote('saf://drive', 'drive');
+
+    expect(invoke).toHaveBeenCalledWith('unmount_remote', {
+      mountPoint: 'saf://drive',
+      remoteName: 'drive',
+    });
+  });
 });

@@ -89,7 +89,7 @@ export class RemoteAboutModalComponent implements OnInit {
   readonly provider = signal<RemoteProvider | null>(null);
   readonly sizeInfo = signal<{ count: number; bytes: number } | null>(null);
   readonly loadingAbout = signal(true);
-  readonly loadingSize = signal(true);
+  readonly loadingSize = signal(false);
   readonly errorAbout = signal<string | null>(null);
 
   // Facade signals — direct reference, no unnecessary computed wrapper
@@ -207,7 +207,6 @@ export class RemoteAboutModalComponent implements OnInit {
 
   async loadData(): Promise<void> {
     this.loadingAbout.set(true);
-    this.loadingSize.set(true);
 
     // 1. Fetch FsInfo (fast) - allows the modal content to appear
     try {
@@ -232,12 +231,14 @@ export class RemoteAboutModalComponent implements OnInit {
       }
     }
 
-    // 2. Fetch both Disk Usage and Size in parallel background tasks
+    // 2. The usage comes from the remote's own report. The object count walks the whole remote,
+    // which takes requests and quota on a large one: it is asked for.
     this.fetchDiskUsage();
-    this.loadSizeInBackground();
   }
 
-  private async loadSizeInBackground(): Promise<void> {
+  async calculateSize(): Promise<void> {
+    if (this.loadingSize()) return;
+    this.loadingSize.set(true);
     try {
       const sizeData = await this.remoteOps.getSize(
         this.paths.normalizeRemoteForRclone(this.normalizedName),

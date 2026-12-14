@@ -122,12 +122,12 @@ describe('Nautilus action refresh destination', () => {
   it.each(['openNewFolder', 'openCopyUrlDialog'] as const)(
     '%s refreshes the original location after navigation changes',
     async action => {
-      let resolve!: (result: boolean) => void;
+      let resolve!: (result: boolean | string) => void;
       const operation =
         action === 'openNewFolder' ? fileOps.openNewFolderDialog : fileOps.openCopyUrlDialog;
       operation.mockImplementationOnce(
         () =>
-          new Promise<boolean>(done => {
+          new Promise<boolean | string>(done => {
             resolve = done;
           })
       );
@@ -146,7 +146,7 @@ describe('Nautilus action refresh destination', () => {
   });
 
   it('does not refresh a cancelled operation', async () => {
-    fileOps.openNewFolderDialog.mockResolvedValueOnce(false);
+    fileOps.openNewFolderDialog.mockResolvedValueOnce(null);
     await service.openNewFolder();
     expect(tab.refreshPath).not.toHaveBeenCalled();
   });

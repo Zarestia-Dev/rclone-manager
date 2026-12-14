@@ -721,6 +721,13 @@
       "install": "Nainštalovať ovládač",
       "dismissTooltip": "Už nezobrazovať"
     },
+    "sharedClientId": {
+      "title": "Používa sa zdieľané ID klienta rclone",
+      "warning": "Zdieľajú ho všetci používatelia rclone a poskytovateľ obmedzuje počet jeho požiadaviek, preto môže byť prehliadanie a vytváranie priečinkov pomalé alebo zlyhávať. rclone ho vyraďuje z používania.",
+      "info": "Zdieľajú ho všetci používatelia rclone, preto sa požiadavky môžu spomaliť, keď ho používa veľa ľudí. Vlastné ID klienta je voliteľné, ale odporúča sa.",
+      "guide": "Ako vytvoriť vlastné ID klienta",
+      "add": "Pridať ID klienta"
+    },
     "battery": {
       "title": "Povoliť aktivitu na pozadí",
       "subtitle": "Android môže pri vypnutej obrazovke pozastaviť prístup k sieti. Vyňatím RClone Managera z optimalizácie batérie zabezpečíte, že prenosy a plány budú pokračovať.",
@@ -1625,6 +1632,27 @@
       "mountDriveLettersUnavailable": "Písmená jednotiek sa nepodarilo overiť. Skús znova.",
       "mountFolderLocalDrive": "Vyber priečinok na lokálnom disku.",
       "mountFolderAlreadyExists": "Priečinok pripojenia už existuje. Použi nový názov.",
+      "deleteMode": {
+        "files": {
+          "title": "Odstrániť súbory",
+          "description": "Odstráni súbory, ktoré zodpovedajú filtrom. Priečinky zostanú."
+        },
+        "filesAndEmptyFolders": {
+          "title": "Odstrániť súbory a prázdne priečinky",
+          "description": "Odstráni súbory, ktoré zodpovedajú filtrom, a potom všetky priečinky, ktoré zostali prázdne. Samotný vybraný priečinok zostane.",
+          "note": "Filtre určujú, ktoré súbory sa odstránia. Prázdne priečinky sa odstránia potom, už bez filtrov: priečinok, ktorý vylučuje pravidlo filtra, sa odstráni tiež, ak je prázdny. Skúšobný beh zobrazí iba priečinky, ktoré sú prázdne už teraz, pretože sa neodstráni žiadny súbor."
+        },
+        "purge": {
+          "title": "Odstrániť celý priečinok",
+          "description": "Odstráni samotný priečinok so všetkým, čo obsahuje, aj so súbormi, ktoré filtre vylučujú.",
+          "note": "Odstránenie celého priečinka ignoruje filtre: priečinok sa odstráni so všetkým obsahom, aj so súbormi, ktoré filtre vylučujú."
+        },
+        "emptyFolders": {
+          "title": "Odstrániť prázdne priečinky",
+          "description": "Odstráni priečinky, v ktorých nie sú žiadne súbory. Žiadny súbor sa nezmení a samotný vybraný priečinok zostane.",
+          "note": "Odstránenie prázdnych priečinkov ignoruje filtre a nezmení žiadny súbor."
+        }
+      },
       "multiSourceOneWayInfo": "Zistilo sa viacero zdrojových ciest. Automaticky sa zapla jednosmerná kontrola, aby rclone overil každý zdroj voči cieľu.",
       "multiSourceSyncInfo": "Zdroje sa synchronizujú ako jeden priečinok: v cieli zostane každý súbor, ktorý je aspoň v jednom z nich. Ak je rovnaká cesta vo viacerých zdrojoch, použije sa súbor zo zdroja, ktorý je v zozname prvý; ak je zapnutý „Rýchly výpis“, nie je to zaručené. Kopírovanie na strane servera sa nepoužije, ani keď sú zdroj a cieľ na tom istom vzdialenom úložisku.",
       "multiSourceCopyInfo": "Zdroje sa kopírujú jeden po druhom, počnúc posledným v zozname. Ak je rovnaká cesta vo viacerých zdrojoch, v cieli zostane súbor zo zdroja, ktorý je v zozname prvý. Ak niektorý zdroj zlyhá, zdroje, ktoré ešte čakajú, sa neskopírujú.",
@@ -1928,6 +1956,7 @@
       "size": "Veľkosť",
       "contentStats": "Štatistiky obsahu",
       "calculating": "Počíta sa veľkosť priečinka...",
+      "calculateSize": "Vypočítať veľkosť",
       "containedFiles": "Obsiahnuté súbory",
       "totalSize": "Celková veľkosť",
       "storage": "Úložisko",
@@ -2048,6 +2077,7 @@
       "edit": "Upraviť",
       "cancel": "Zrušiť",
       "saveError": "Uloženie súboru zlyhalo",
+      "discardConfirm": "Tento súbor má neuložené zmeny. Zahodiť ich?",
       "archiveContents": "Obsah archívu",
       "shortcutTargets": "Ciele odkazov",
       "extract": "Rozbaliť",
@@ -3476,12 +3506,17 @@
       "firstModified": "Najskôr upravené",
       "sizeLargest": "Veľkosť (od najväčšieho)",
       "sizeSmallest": "Veľkosť (od najmenšieho)",
-      "label": "Zoradiť"
+      "label": "Zoradiť",
+      "typeAz": "Typ (A – Z)",
+      "typeZa": "Typ (Z – A)"
     },
     "columns": {
       "name": "Názov",
       "size": "Veľkosť",
-      "modified": "Upravené"
+      "modified": "Upravené",
+      "type": "Typ",
+      "visibleColumns": "Viditeľné stĺpce",
+      "visibleColumnsDescription": "Presúvaním stĺpcov zmeníte ich poradie; ikonou oka ich skryjete alebo zobrazíte v zozname."
     },
     "empty": {
       "noStarred": "Žiadne súbory s hviezdičkou",
@@ -3552,7 +3587,6 @@
         "templateMode": "Premenovať pomocou šablóny",
         "replaceMode": "Nájsť a nahradiť text",
         "templateInput": "Šablóna",
-        "addPlaceholder": "Pridať",
         "findLabel": "Hľadaný text",
         "replaceLabel": "Nahradiť textom",
         "caseSensitive": "Rozlišovať veľké a malé písmená",
@@ -3561,7 +3595,6 @@
         "counterPadding": "Počet číslic (doplnenie)",
         "rename": "Premenovať",
         "original": "Pôvodný názov",
-        "newName": "Nový názov",
         "counter": "Počítadlo",
         "date": "Dátum",
         "modDate": "Dátum úpravy",
@@ -3587,7 +3620,10 @@
           "one": "{{count}} konflikt",
           "few": "{{count}} konflikty",
           "other": "{{count}} konfliktov"
-        }
+        },
+        "previewTitle": "Náhľad",
+        "optionsTitle": "Možnosti",
+        "addText": "Pridať text"
       },
       "index": {
         "title": "Generovať výpisy priečinkov",
@@ -3645,6 +3681,7 @@
       "rmdirsFailed": "Odstránenie prázdnych priečinkov v „{{name}}“ zlyhalo: {{error}}",
       "createFolderFailed": "Vytvorenie priečinka „{{name}}“ zlyhalo: {{error}}",
       "renameFailed": "Premenovanie '{{name}}' zlyhalo: {{error}}",
+      "renameManyFailed": "Premenovanie vybraných položiek zlyhalo: {{error}}",
       "emptyTrashFailed": "Vyprázdnenie koša v {{remote}} zlyhalo: {{error}}",
       "openFileFailed": "Súbor nie je možné otvoriť: chýba kontext vzdialeného servera",
       "minSelection": {
@@ -3882,6 +3919,19 @@
         "keep": "Ponechať ten, ktorý tam je",
         "replace": "Nahradiť prichádzajúcim"
       }
+    },
+    "captions": {
+      "title": "Popisky v mriežke",
+      "description": "Vyberte, čo sa zobrazí pod názvami v mriežke. Pri väčších ikonách sa zobrazí viac riadkov.",
+      "first": "Prvý riadok",
+      "second": "Druhý riadok",
+      "third": "Tretí riadok",
+      "none": "Žiadny",
+      "notShown": "Pri tejto veľkosti ikon sa nezobrazuje."
+    },
+    "slowListing": {
+      "message": "V tomto úložisku si stĺpce a popisky „Upravené“ a „Typ“ vyžadujú samostatnú požiadavku pre každý súbor, preto sa veľké priečinky otvárajú pomaly.",
+      "hide": "Skryť „Upravené“ a „Typ“"
     }
   },
   "home": {

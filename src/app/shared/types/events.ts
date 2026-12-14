@@ -6,6 +6,8 @@ import { WorkflowNodeExecutionState } from '../../flow/workflow/types/workflow.t
 export const RCLONE_ENGINE_STATUS_CHANGED = 'rclone_engine_status_changed' as const;
 export const BACKEND_SWITCHED = 'backend_switched' as const;
 export const REMOTE_CACHE_CHANGED = 'remote_cache_changed' as const;
+/** Payload of `REMOTE_CACHE_CHANGED` once the backend's cache holds the change (other payloads announce it). */
+export const CACHE_UPDATED = 'cache_updated' as const;
 export const RCLONE_OAUTH_URL = 'rclone_oauth_url' as const;
 export const ALERT_FIRED = 'alert_fired' as const;
 export const ALERTS_CACHE_CHANGED = 'alerts_cache_changed' as const;

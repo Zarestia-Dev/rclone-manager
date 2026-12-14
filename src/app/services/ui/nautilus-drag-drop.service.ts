@@ -8,13 +8,6 @@ import { NautilusFileOperationsService } from 'src/app/services/ui/nautilus-file
 import { NautilusService } from 'src/app/services/ui/nautilus.service';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
-const NAUTILUS_DRAG_MIME_TYPE = 'application/nautilus-files';
-
-interface NautilusDragPayload {
-  items: FileBrowserItem[];
-  sourcePaneIndex: 0 | 1;
-}
-
 export interface DragDropContext {
   activeRemote: ExplorerRoot | null;
   activePath: string;
@@ -56,13 +49,6 @@ interface HitResult {
   paneIndex: number | null;
 }
 
-interface InternalPointerDragState {
-  items: FileBrowserItem[];
-  paneIndex: 0 | 1;
-  startPoint: { x: number; y: number };
-  lastPoint: { x: number; y: number };
-}
-
 const HOVER_OPEN_DELAY_MS = 1000;
 const GHOST_CARD_W = 240;
 const GHOST_CARD_H = 44;
@@ -102,14 +88,13 @@ export class NautilusDragDropService {
   readonly hoveredTabIndex = signal<number | null>(null);
   readonly hoveredSidebarItem = signal<string | null>(null);
 
-  private _items: FileBrowserItem[] = [];
   private _counter = 0;
   private _lastHitKey = '';
   private _hoverTimer: ReturnType<typeof setTimeout> | null = null;
   private _hoverKey = '';
-  private _internalPointerDrag: InternalPointerDragState | null = null;
+  /** What a pointer drag from the file list carries; null when none is under way. */
+  private _draggedItems: FileBrowserItem[] | null = null;
   private _dragGhostEl: HTMLElement | null = null;
-  private _dragGhostHost: HTMLElement | null = null;
   private _cb!: DragDropCallbacks;
 
   register(cb: DragDropCallbacks): void {
@@ -154,17 +139,8 @@ export class NautilusDragDropService {
     }
   }
 
-  startDrag(event: DragEvent, items: FileBrowserItem[], paneIndex: 0 | 1): void {
-    if (event.dataTransfer) {
-      const payload: NautilusDragPayload = { items, sourcePaneIndex: paneIndex };
-      event.dataTransfer.effectAllowed = 'copyMove';
-      event.dataTransfer.setData(NAUTILUS_DRAG_MIME_TYPE, JSON.stringify(payload));
-    }
-  }
-
   beginInternalPointerDrag(
     items: FileBrowserItem[],
-    paneIndex: 0 | 1,
     point: { x: number; y: number },
     svgIcon: SVGElement | null = null
   ): void {
@@ -173,18 +149,11 @@ export class NautilusDragDropService {
     this._isOverSidebar.set(false);
     this._isExternalDragging.set(false);
     this._lastHitKey = '';
-    this._items = items;
-    this._internalPointerDrag = {
-      items,
-      paneIndex,
-      startPoint: point,
-      lastPoint: point,
-    };
+    this._draggedItems = items;
 
     this._dragGhostEl?.remove();
-    this._dragGhostHost = document.documentElement;
     this._dragGhostEl = this._createDragGhost(items, svgIcon);
-    this._dragGhostHost.appendChild(this._dragGhostEl);
+    document.documentElement.appendChild(this._dragGhostEl);
     if ('popover' in this._dragGhostEl) {
       try {
         const el = this._dragGhostEl as HTMLElement & {
@@ -215,8 +184,7 @@ export class NautilusDragDropService {
   }
 
   updateInternalPointerDrag(point: { x: number; y: number }): void {
-    if (!this._internalPointerDrag) return;
-    this._internalPointerDrag.lastPoint = point;
+    if (!this._draggedItems) return;
     this._updateDragGhostPosition(point.x + 12, point.y + 12);
     this._scheduleMove(point);
   }
@@ -267,8 +235,6 @@ export class NautilusDragDropService {
       const clone = svgIcon.cloneNode(true) as SVGElement;
       clone.style.cssText = `width: var(--icon-size-sm); height: var(--icon-size-sm); display: block; color: ${items[0]?.entry.IsDir ? 'var(--accent-color)' : 'var(--dim-color)'};`;
       iconWrapper.appendChild(clone);
-    } else {
-      iconWrapper.textContent = items[0]?.entry.IsDir ? '📁' : '📄';
     }
     front.appendChild(iconWrapper);
 
@@ -294,13 +260,14 @@ export class NautilusDragDropService {
   }
 
   async commitInternalPointerDrag(point: { x: number; y: number }): Promise<void> {
-    if (!this._internalPointerDrag) return;
+    if (!this._draggedItems) return;
+    const items = this._draggedItems;
 
     const ctx = this._cb.getContext();
     const resolved = this._resolveDropHit(point, ctx);
 
     if (resolved.sidebarItem === 'starred') {
-      this._internalPointerDrag.items.forEach(item => {
+      items.forEach(item => {
         if (!this._cb.isStarred(item)) this._cb.toggleStar(item);
       });
       this.cancelInternalPointerDrag();
@@ -308,9 +275,7 @@ export class NautilusDragDropService {
     }
 
     if (resolved.sidebarItem === 'bookmarks-header') {
-      this._internalPointerDrag.items.forEach(item => {
-        this._addBookmark(item);
-      });
+      items.forEach(item => this._addBookmark(item));
       this.cancelInternalPointerDrag();
       return;
     }
@@ -323,15 +288,14 @@ export class NautilusDragDropService {
     }
 
     try {
-      await this._processInternalItemsDrop(this._internalPointerDrag.items, target);
+      await this._processInternalItemsDrop(items, target);
     } finally {
       this.cancelInternalPointerDrag();
     }
   }
 
   cancelInternalPointerDrag(): void {
-    if (!this._internalPointerDrag) return;
-    this._internalPointerDrag = null;
+    if (!this._draggedItems) return;
     this.endDrag();
   }
 
@@ -347,11 +311,9 @@ export class NautilusDragDropService {
     this._isExternalDragging.set(false);
     this._counter = 0;
     this._lastHitKey = '';
-    this._items = [];
-    this._internalPointerDrag = null;
+    this._draggedItems = null;
     this._dragGhostEl?.remove();
     this._dragGhostEl = null;
-    this._dragGhostHost = null;
     this._clearHoverTimer();
     this.hoveredFolder.set(null);
     this.hoveredFolderPaneIndex.set(null);
@@ -361,58 +323,28 @@ export class NautilusDragDropService {
   }
 
   onDragOver(event: DragEvent): void {
-    if (event.dataTransfer?.types.includes('application/x-nautilus-tab')) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
     this._scheduleMove({ x: event.clientX, y: event.clientY });
   }
 
   onContainerDragEnter(_event: DragEvent): void {
-    this._counter++;
-    if (this._counter === 1 && this._items.length > 0) {
-      this._isInternalDragging.set(true);
-    } else if (this._counter === 1) {
-      this._isExternalDragging.set(true);
-    }
+    if (++this._counter === 1) this._isExternalDragging.set(true);
   }
 
   onContainerDragLeave(_event: DragEvent): void {
     this._counter--;
     if (this._counter <= 0) {
       this._counter = 0;
-      if (this._items.length === 0) {
-        this._isExternalDragging.set(false);
-      } else {
-        this._isInternalDragging.set(false);
-      }
+      this._isExternalDragging.set(false);
     }
   }
 
   onContainerDrop(event: DragEvent): void {
     event.preventDefault();
     const ctx = this._cb.getContext();
-
-    if (isServerMode() && ctx.activeRemote && event.dataTransfer && this._hasExternalFiles(event)) {
-      const fsEntries = this._snapshotEntries(event.dataTransfer.items);
-      void this._processExternalDrop(
-        event,
-        { remote: ctx.activeRemote, path: ctx.activePath },
-        fsEntries
-      );
-    }
-
-    this._counter = 0;
-    if (this._items.length === 0) this.endDrag();
-  }
-
-  dropToStarred(event: DragEvent): void {
-    event.stopPropagation();
-    const data = event.dataTransfer?.getData(NAUTILUS_DRAG_MIME_TYPE);
-    if (!data) return;
-    const { items } = JSON.parse(data) as NautilusDragPayload;
-    items.forEach(item => {
-      if (!this._cb.isStarred(item)) this._cb.toggleStar(item);
-    });
+    void this._processExternalDrop(event, { remote: ctx.activeRemote, path: ctx.activePath });
+    this.endDrag();
   }
 
   private _addBookmark(item: FileBrowserItem): void {
@@ -427,14 +359,12 @@ export class NautilusDragDropService {
   async dropToBookmark(event: DragEvent, bookmark: FileBrowserItem): Promise<void> {
     event.stopPropagation();
     const targetRemote = this.nautilusService.lookupRemoteByName(bookmark.meta.remote);
-    const fsEntries = event.dataTransfer ? this._snapshotEntries(event.dataTransfer.items) : [];
-    await this._processDrop(event, { remote: targetRemote, path: bookmark.entry.Path }, fsEntries);
+    await this._processExternalDrop(event, { remote: targetRemote, path: bookmark.entry.Path });
   }
 
   async dropToRemote(event: DragEvent, targetRemote: ExplorerRoot): Promise<void> {
     event.stopPropagation();
-    const fsEntries = event.dataTransfer ? this._snapshotEntries(event.dataTransfer.items) : [];
-    await this._processDrop(event, { remote: targetRemote, path: '' }, fsEntries);
+    await this._processExternalDrop(event, { remote: targetRemote, path: '' });
   }
 
   async dropToCurrentDirectory(event: DragEvent, paneIndex: number): Promise<void> {
@@ -445,12 +375,11 @@ export class NautilusDragDropService {
     const folder = resolved.folder ?? this.hoveredFolder();
     const segIdx = resolved.segmentIndex ?? this.hoveredSegmentIndex();
     const tabIdx = resolved.tabIndex ?? this.hoveredTabIndex();
-    const fsEntries = event.dataTransfer ? this._snapshotEntries(event.dataTransfer.items) : [];
 
     if (tabIdx !== null) {
       const tab = ctx.tabs[tabIdx];
       if (tab?.left.remote) {
-        await this._processDrop(event, { remote: tab.left.remote, path: tab.left.path }, fsEntries);
+        await this._processExternalDrop(event, { remote: tab.left.remote, path: tab.left.path });
       }
       return;
     }
@@ -468,7 +397,7 @@ export class NautilusDragDropService {
           : (ctx.pathSegments[segIdx]?.path ?? '')
         : ctx.panes[pIdx].path;
 
-    await this._processDrop(event, { remote: targetRemote, path: targetPath }, fsEntries);
+    await this._processExternalDrop(event, { remote: targetRemote, path: targetPath });
   }
 
   async dropToSegment(event: DragEvent, segIdx: number): Promise<void> {
@@ -481,8 +410,7 @@ export class NautilusDragDropService {
     const targetPath = segIdx < 0 ? '' : (ctx.pathSegments[segIdx]?.path ?? '');
     if (targetPath === ctx.panes[pIdx].path) return;
 
-    const fsEntries = event.dataTransfer ? this._snapshotEntries(event.dataTransfer.items) : [];
-    await this._processDrop(event, { remote: targetRemote, path: targetPath }, fsEntries);
+    await this._processExternalDrop(event, { remote: targetRemote, path: targetPath });
   }
 
   private _onMove(point: { x: number; y: number }): void {
@@ -520,7 +448,11 @@ export class NautilusDragDropService {
 
       const hitFolder = hit.folder;
       if (hitFolder?.entry.IsDir) {
-        if (!this._items.some(item => fileBrowserItemKey(item) === fileBrowserItemKey(hitFolder))) {
+        if (
+          !this._draggedItems?.some(
+            item => fileBrowserItemKey(item) === fileBrowserItemKey(hitFolder)
+          )
+        ) {
           this._cb.navigateTo(hitFolder);
         }
         return;
@@ -564,25 +496,6 @@ export class NautilusDragDropService {
     this._hoverKey = '';
   }
 
-  private async _processDrop(
-    event: DragEvent,
-    target: { remote: ExplorerRoot | null; path: string },
-    providedFsEntries?: FileSystemEntry[]
-  ): Promise<void> {
-    event.preventDefault();
-
-    if (target.remote && this._hasExternalFiles(event) && isServerMode()) {
-      await this._processExternalDrop(event, target, providedFsEntries);
-      return;
-    }
-
-    const data = event.dataTransfer?.getData(NAUTILUS_DRAG_MIME_TYPE);
-    if (!data || !target.remote) return;
-
-    const payload: NautilusDragPayload = JSON.parse(data);
-    await this._processInternalItemsDrop(payload.items, target);
-  }
-
   private async _processInternalItemsDrop(
     items: FileBrowserItem[],
     target: { remote: ExplorerRoot | null; path: string }
@@ -618,27 +531,20 @@ export class NautilusDragDropService {
       target.path,
       isSameRemote ? 'move' : 'copy'
     );
-    this._cb.refresh(target.remote.name, target.path);
-    if (isSameRemote) {
-      for (const item of items) {
-        this._cb.refresh(
-          item.meta.remote ?? target.remote.name,
-          this.pathService.getParentPath(item.entry.Path)
-        );
-      }
-    }
+    // The transfer is a job: both folders reload when it ends.
   }
 
+  /** Uploads what a browser drop brings in from the computer: only a browser can drop files here. */
   private async _processExternalDrop(
     event: DragEvent,
-    target: { remote: ExplorerRoot | null; path: string },
-    providedFsEntries?: FileSystemEntry[]
+    target: { remote: ExplorerRoot | null; path: string }
   ): Promise<void> {
-    if (!target.remote) return;
+    event.preventDefault();
     const dt = event.dataTransfer;
-    if (!dt) return;
+    if (!target.remote || !dt || !isServerMode() || !this._hasExternalFiles(event)) return;
 
-    const fsEntries = providedFsEntries ?? this._snapshotEntries(dt.items);
+    // Read before the first await: the browser empties the drop's items afterwards.
+    const fsEntries = this._snapshotEntries(dt.items);
 
     const seen = new Set<string>();
     const files: { file: File; relativePath: string }[] = [];

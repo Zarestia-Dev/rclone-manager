@@ -125,4 +125,68 @@ describe('NautilusSettingsService', () => {
     expect(service.showHidden()).toBe(true);
     expect(console.warn).toHaveBeenCalledOnce();
   });
+
+  it('shows the size and the date until the columns load, then the chosen ones', () => {
+    TestBed.tick();
+    expect(service.listColumns()).toEqual(['size', 'modified']);
+    expect(service.gridCaptions()).toEqual([]);
+    load({
+      'nautilus.list_columns': ['location', 'type', 'type', 'owner'],
+      'nautilus.grid_captions': ['modified', 'size'],
+    });
+    // Only the known ids stay, each once.
+    expect(service.listColumns()).toEqual(['location', 'type']);
+    expect(service.gridCaptions()).toEqual(['modified', 'size']);
+    service.setListColumns(['size']);
+    service.setGridCaptions([]);
+    expect(saveSetting.mock.calls).toEqual([
+      ['nautilus', 'list_columns', ['size']],
+      ['nautilus', 'grid_captions', []],
+    ]);
+  });
+
+  it('asks rclone only for what the view shows or sorts by', () => {
+    load({
+      'nautilus.layout': 'grid',
+      'nautilus.sort': 'name-asc',
+      'nautilus.list_columns': ['size', 'modified'],
+      'nautilus.grid_captions': [],
+    });
+    expect(service.listedFields()).toEqual({ modTime: false, mimeType: false });
+    change('nautilus.grid_captions', ['type']);
+    expect(service.listedFields()).toEqual({ modTime: false, mimeType: true });
+    change('nautilus.layout', 'list');
+    expect(service.listedFields()).toEqual({ modTime: true, mimeType: false });
+    change('nautilus.list_columns', ['size']);
+    expect(service.listedFields()).toEqual({ modTime: false, mimeType: false });
+    // A sort by a field needs it whether or not its column is shown.
+    change('nautilus.sort', 'modified-desc');
+    expect(service.listedFields()).toEqual({ modTime: true, mimeType: false });
+    change('nautilus.sort', 'type-asc');
+    expect(service.listedFields()).toEqual({ modTime: false, mimeType: true });
+  });
+
+  it('asks for the captions of a grid only as far as its icons have room for lines', () => {
+    load({
+      'nautilus.layout': 'grid',
+      'nautilus.sort': 'name-asc',
+      'nautilus.grid_icon_size': 48,
+      'nautilus.grid_captions': ['size', 'type', 'modified'],
+    });
+    change('nautilus.grid_icon_size', 48);
+    expect(service.shownColumns()).toEqual(['size']);
+    expect(service.listedFields()).toEqual({ modTime: false, mimeType: false });
+    change('nautilus.grid_icon_size', 64);
+    expect(service.shownColumns()).toEqual(['size', 'type']);
+    expect(service.listedFields()).toEqual({ modTime: false, mimeType: true });
+    change('nautilus.grid_icon_size', 96);
+    expect(service.listedFields()).toEqual({ modTime: true, mimeType: true });
+  });
+
+  it('sorts a type from A to Z first and a size or a date from the largest', () => {
+    service.toggleSort('type');
+    expect(service.sortKey()).toBe('type-asc');
+    service.toggleSort('modified');
+    expect(service.sortKey()).toBe('modified-desc');
+  });
 });

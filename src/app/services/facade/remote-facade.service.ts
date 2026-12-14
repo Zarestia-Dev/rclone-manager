@@ -625,7 +625,9 @@ export class RemoteFacadeService {
     serveId: string | undefined,
     profileName: string | undefined
   ): Promise<void> {
-    if (!profileName && !serveId) {
+    // A mount or serve that no profile started (one that came back through the file manager) is
+    // stopped without a name; a job type without a profile would stop every group of it.
+    if (!profileName && !serveId && type !== 'mount' && type !== 'serve') {
       throw new Error(
         `Cannot stop ${type} on ${remoteName}: no profile specified. Pick a profile first.`
       );

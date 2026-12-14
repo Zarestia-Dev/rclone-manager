@@ -8,3 +8,4 @@ pub mod job_stats;
 pub mod log;
 pub mod options;
 pub mod remote_refresh;
+pub mod started;

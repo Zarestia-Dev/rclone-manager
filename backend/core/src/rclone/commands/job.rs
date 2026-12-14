@@ -36,6 +36,36 @@ const JOB_FIRST_POLLS_MS: [u64; 4] = [50, 100, 200, 350];
 /// faster than this either. Each poll also fetches the transfer history, so this spares the CPU.
 const JOB_HIDDEN_POLL_INTERVAL_MS: u64 = 2000;
 const MAX_CONSECUTIVE_ERRORS: u8 = 3;
+/// The start of the stats group of every job this app lists, see [`JobMetadata::from_group`].
+const GROUP_PREFIX: &str = "rcm";
+const QUERY_GROUP_PREFIX: &str = "rcm-query";
+
+fn encode(part: &str) -> String {
+    urlencoding::encode(part).into_owned()
+}
+
+fn decode(part: &str) -> Option<String> {
+    urlencoding::decode(part).ok().map(|part| part.into_owned())
+}
+
+/// `<workflow id>:<workflow name>:<node id>`, encoded.
+fn workflow_part(run: &starter::WorkflowRun) -> String {
+    [&run.workflow_id, &run.workflow_name, &run.node_id]
+        .map(|part| encode(part))
+        .join(":")
+}
+
+fn parse_workflow_part(parts: &[&str]) -> Option<starter::WorkflowRun> {
+    let [id, name, node] = parts else {
+        return None;
+    };
+    Some(starter::WorkflowRun::new(
+        decode(id)?,
+        decode(name)?,
+        decode(node)?,
+        Vec::new(),
+    ))
+}
 
 /// The wait after the `poll`th successful poll of a job (counting from 0).
 fn poll_delay(poll: usize, visible: bool) -> Duration {
@@ -79,6 +109,11 @@ pub struct JobMetadata {
     /// as the file browser's default.
     #[serde(default)]
     pub transfer_options: Option<String>,
+    /// A job another session or client started, taken over from rclone ([`adopt_unknown_jobs`]).
+    /// It did not start now, so nothing announces it: a second app on the same rclone would
+    /// send every alert twice.
+    #[serde(skip)]
+    pub(crate) adopted: bool,
     /// The live snapshot stays in the monitor, outside serialized job metadata.
     #[serde(skip)]
     pub(crate) vss_session: Option<Arc<crate::services::backup::vss::Session>>,
@@ -107,6 +142,7 @@ impl JobMetadata {
             parent_job_id: None,
             execute_id: None,
             transfer_options: None,
+            adopted: false,
             vss_session: None,
             vss_chain_continues: false,
         }
@@ -144,7 +180,7 @@ impl JobMetadata {
 
     /// A simulated workflow run is visible on its workflow result, not as job alerts.
     fn should_announce(&self) -> bool {
-        !(self.dry_run && starter::workflow_run(self.starter.as_ref()).is_some())
+        !self.adopted && !(self.dry_run && starter::workflow_run(self.starter.as_ref()).is_some())
     }
 
     #[must_use]
@@ -203,15 +239,80 @@ impl JobMetadata {
         starter::profile_name(self.starter.as_ref())
     }
 
+    /// The stats group of the job: the one given, else one that names the job, see
+    /// [`Self::from_group`].
     pub fn group_name(&self) -> String {
-        if let Some(group) = &self.group {
-            return group.clone();
-        }
-        let remote = self.remote_name.trim_end_matches(':').trim_end_matches('/');
-        match self.profile_name() {
-            Some(profile) => format!("{}/{}/{}", self.job_type, remote, profile),
-            None => format!("{}/{}", self.job_type, remote),
-        }
+        self.group.clone().unwrap_or_else(|| self.named_group())
+    }
+
+    /// `rcm/<type>/<origin>/<remote>/<starter>/<execute id>`, each part percent-encoded (`-`
+    /// for none). The group is the only thing of ours rclone keeps with a job, so it carries
+    /// what the app needs to recognise the job again after a restart or on another computer.
+    /// Jobs that are never listed (`no_cache`) are `rcm-query` and are not taken over.
+    fn named_group(&self) -> String {
+        let prefix = if self.no_cache {
+            QUERY_GROUP_PREFIX
+        } else {
+            GROUP_PREFIX
+        };
+        let starter = match &self.starter {
+            None => "-".to_owned(),
+            Some(Starter::Profile { name }) => format!("p:{}", encode(name)),
+            Some(Starter::QuickRun { id, name, workflow }) => {
+                let mut part = format!("q:{}:{}", encode(id), encode(name));
+                if let Some(run) = workflow {
+                    part.push(':');
+                    part.push_str(&workflow_part(run));
+                }
+                part
+            }
+            Some(Starter::Workflow(run)) => format!("w:{}", workflow_part(run)),
+        };
+        format!(
+            "{prefix}/{}/{}/{}/{starter}/{}",
+            encode(&self.job_type.to_string()),
+            self.origin.as_ref().map_or("-", Origin::as_str),
+            encode(&self.remote_name),
+            self.execute_id.as_deref().map_or("-".into(), encode),
+        )
+    }
+
+    /// What a group made by [`Self::named_group`] says about its job, or `None` for any other
+    /// group: a job of another client, an upload, a file browser's listing, or one of an older
+    /// version. The source and destination are not in the group. Workflows that led to the
+    /// job are not either, so a job taken over starts a lineage of its own.
+    pub(crate) fn from_group(group: &str) -> Option<Self> {
+        let parts: Vec<&str> = group.split('/').collect();
+        let [GROUP_PREFIX, job_type, origin, remote, starter, execute_id] = parts.as_slice() else {
+            return None;
+        };
+        let job_type = serde_json::from_value(Value::String(decode(job_type)?)).ok()?;
+        let origin = match *origin {
+            "-" => None,
+            origin => Some(serde_json::from_value(Value::String(origin.to_owned())).ok()?),
+        };
+        let starter = match starter.split(':').collect::<Vec<_>>().as_slice() {
+            ["-"] => None,
+            ["p", name] => Some(Starter::profile(decode(name)?)),
+            ["q", id, name] => Some(Starter::quick_run(decode(id)?, decode(name)?, None)),
+            ["q", id, name, run @ ..] => Some(Starter::quick_run(
+                decode(id)?,
+                decode(name)?,
+                Some(parse_workflow_part(run)?),
+            )),
+            ["w", run @ ..] => Some(Starter::Workflow(parse_workflow_part(run)?)),
+            _ => return None,
+        };
+        let mut metadata = Self::new(decode(remote)?, job_type, Vec::new(), "")
+            .with_origin(origin)
+            .with_starter(starter)
+            .with_group(Some(group.to_owned()))
+            .with_execute_id(match *execute_id {
+                "-" => None,
+                id => Some(decode(id)?),
+            });
+        metadata.adopted = true;
+        Some(metadata)
     }
 
     /// A stats group belongs to one execution unless the caller explicitly shares it.
@@ -220,11 +321,7 @@ impl JobMetadata {
             self.execute_id = Some(uuid::Uuid::new_v4().to_string());
         }
         if self.group.is_none() {
-            self.group = Some(format!(
-                "{}_{}",
-                self.group_name(),
-                uuid::Uuid::new_v4().simple()
-            ));
+            self.group = Some(self.named_group());
         }
     }
 
@@ -496,6 +593,77 @@ async fn send_job_request(
     Ok(jobid)
 }
 
+/// What a running job of rclone says about itself when its group is one this app made.
+fn adoptable_job(status: &Value) -> Option<(u64, JobMetadata, chrono::DateTime<chrono::Utc>)> {
+    if status.get("finished").and_then(Value::as_bool) != Some(false) {
+        return None;
+    }
+    let metadata = JobMetadata::from_group(status.get("group")?.as_str()?)?;
+    let started = status
+        .get("startTime")
+        .and_then(Value::as_str)
+        .and_then(|time| chrono::DateTime::parse_from_rfc3339(time).ok())
+        .map_or_else(chrono::Utc::now, |time| time.with_timezone(&chrono::Utc));
+    Some((status.get("id")?.as_u64()?, metadata, started))
+}
+
+/// Lists and follows the jobs of the backend's rclone that this app started in an earlier
+/// session or that another app started, given the ids `job/list` reports as running.
+///
+/// rclone keeps no more of a job than its group, so only a job whose group this app made is
+/// taken over (see [`JobMetadata::from_group`]). Every rc call is a job of rclone, so the others
+/// are the app's own polls and listings, or another client's, and cannot be told apart.
+pub(crate) async fn adopt_unknown_jobs(app: &AppHandle, backend: &Backend, running: &[u64]) {
+    let context = JobContext::for_backend(app, backend.clone());
+    let candidates = context.cache.adoption_candidates(running).await;
+    if candidates.is_empty() {
+        return;
+    }
+    let inputs: Vec<Value> = candidates
+        .iter()
+        .map(|id| json!({ "_path": job::STATUS, "jobid": id }))
+        .collect();
+    let response = match context
+        .transport
+        .rpc(job::BATCH, Some(&json!({ "inputs": inputs })))
+        .await
+    {
+        Ok(response) => response,
+        Err(error) => {
+            warn!("Could not read the jobs of '{}': {error}", backend.name);
+            return;
+        }
+    };
+    // The job that started a batch has a lower id than the calls it runs.
+    let mut found: Vec<_> = response["results"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(adoptable_job)
+        .collect();
+    found.sort_by_key(|(jobid, ..)| *jobid);
+    for (jobid, metadata, started) in found {
+        let job = JobCache::running_job(
+            jobid,
+            metadata.clone(),
+            context.backend_name.clone(),
+            None,
+            started,
+        );
+        if context.cache.adopt_job(job).await {
+            info!(
+                "Following {} job {jobid} of '{}' that the app did not start in this session",
+                metadata.job_type, backend.name
+            );
+            let context = JobContext::for_backend(app, backend.clone());
+            let app = app.clone();
+            crate::utils::spawn(async move {
+                let _ = monitor_job(context, metadata, jobid, app).await;
+            });
+        }
+    }
+}
+
 /// Runs a job and waits for it to end: the output rclone returned, or why the job failed.
 pub async fn run_job(
     app: AppHandle,
@@ -518,13 +686,13 @@ pub async fn run_job(
     Ok(submission.output.unwrap_or_else(|| json!({})))
 }
 
+/// The jobs of the selected backend.
+async fn selected_jobs(app: &AppHandle) -> Arc<JobCache> {
+    app.state::<BackendManager>().job_cache().await
+}
+
 pub async fn get_jobs(app: AppHandle) -> Result<Vec<JobInfo>, String> {
-    Ok(app
-        .state::<BackendManager>()
-        .job_cache()
-        .await
-        .get_jobs()
-        .await)
+    Ok(selected_jobs(&app).await.get_jobs().await)
 }
 
 /// A job's stats with the file rows the job lists leave out of a finished job, or `None` when
@@ -534,9 +702,7 @@ pub async fn get_job_stats(
     jobid: u64,
     execute_id: Option<String>,
 ) -> Result<Option<Value>, String> {
-    Ok(app
-        .state::<BackendManager>()
-        .job_cache()
+    Ok(selected_jobs(&app)
         .await
         .job_stats(jobid, execute_id.as_deref())
         .await)
@@ -544,9 +710,7 @@ pub async fn get_job_stats(
 
 /// The file reports a finished sync, copy or move job kept, or `None` when it kept none.
 pub async fn get_job_report(app: AppHandle, jobid: u64) -> Result<Option<Value>, String> {
-    Ok(app
-        .state::<BackendManager>()
-        .job_cache()
+    Ok(selected_jobs(&app)
         .await
         .get_job_report(jobid)
         .await
@@ -555,8 +719,7 @@ pub async fn get_job_report(app: AppHandle, jobid: u64) -> Result<Option<Value>,
 
 pub async fn delete_job(app: AppHandle, jobid: u64) -> Result<(), String> {
     info!("Deleting job with ID: {jobid}");
-    app.state::<BackendManager>()
-        .job_cache()
+    selected_jobs(&app)
         .await
         .delete_job(jobid, Some(&app))
         .await
@@ -565,9 +728,7 @@ pub async fn delete_job(app: AppHandle, jobid: u64) -> Result<(), String> {
 /// Runs a failed or stopped job of this session again, as a new job; returns its ID. A batch
 /// that partly failed sends only its failed inputs again.
 pub async fn retry_job(app: AppHandle, jobid: u64) -> Result<u64, String> {
-    let job = app
-        .state::<BackendManager>()
-        .job_cache()
+    let job = selected_jobs(&app)
         .await
         .get_job(jobid)
         .await
@@ -714,15 +875,7 @@ async fn monitor_job(
 
             if status.is_none_or(|status| status == JobStatus::Stopped) {
                 info!("Monitoring for job {jobid} stopped: execution removed or marked Stopped.");
-                return handle_job_completion(
-                    &context,
-                    jobid,
-                    &metadata,
-                    json!({"finished": true, "success": false, "stopped": true}),
-                    &app,
-                    None,
-                )
-                .await;
+                return end_unfinished(&context, jobid, &metadata, &app, None).await;
             }
         }
 
@@ -739,7 +892,7 @@ async fn monitor_job(
                 if let Some(run) = status.get("executeId").and_then(Value::as_str) {
                     let first = engine_run.get_or_insert_with(|| run.to_owned());
                     if first != run {
-                        return finish_lost_job(&context, jobid, &metadata, &app).await;
+                        return lost_job(&context, jobid, &metadata, &app).await;
                     }
                 }
                 let finished = status["finished"] == true;
@@ -759,15 +912,7 @@ async fn monitor_job(
                         warn!("Could not stop VSS job {jobid} after losing its lease: {error}");
                     }
                     let message = crate::localized_error!("backendErrors.backup.vssLeaseLost");
-                    return handle_job_completion(
-                        &context,
-                        jobid,
-                        &metadata,
-                        json!({"finished": true, "success": false, "error": message}),
-                        &app,
-                        None,
-                    )
-                    .await;
+                    return end_unfinished(&context, jobid, &metadata, &app, Some(message)).await;
                 }
                 let mut last_stats = None;
                 if let Some(stats) = stats {
@@ -782,15 +927,7 @@ async fn monitor_job(
                         .await
                         .is_err()
                     {
-                        return handle_job_completion(
-                            &context,
-                            jobid,
-                            &metadata,
-                            json!({"finished": true, "success": false, "stopped": true}),
-                            &app,
-                            None,
-                        )
-                        .await;
+                        return end_unfinished(&context, jobid, &metadata, &app, None).await;
                     }
                 }
                 if finished {
@@ -802,7 +939,7 @@ async fn monitor_job(
             }
             Err(error) if job_is_gone(&error) => {
                 warn!("Job {jobid} is no longer known to rclone: {error}");
-                return finish_lost_job(&context, jobid, &metadata, &app).await;
+                return lost_job(&context, jobid, &metadata, &app).await;
             }
             Err(error) => {
                 // A failing poll is retried at the regular pace: three quick failures in a row
@@ -835,15 +972,7 @@ async fn monitor_job(
                             .await;
                     }
                     let message = crate::localized_error!("backendErrors.job.monitoringFailed", "error" => error);
-                    return handle_job_completion(
-                        &context,
-                        jobid,
-                        &metadata,
-                        json!({"finished": true, "success": false, "error": message}),
-                        &app,
-                        None,
-                    )
-                    .await;
+                    return end_unfinished(&context, jobid, &metadata, &app, Some(message)).await;
                 }
             }
         }
@@ -853,22 +982,30 @@ async fn monitor_job(
     }
 }
 
-async fn finish_lost_job(
+async fn lost_job(
     context: &JobContext,
     jobid: u64,
     metadata: &JobMetadata,
     app: &AppHandle,
 ) -> Result<Value, String> {
     let error = crate::localized_error!("backendErrors.job.lost");
-    handle_job_completion(
-        context,
-        jobid,
-        metadata,
-        json!({"finished": true, "success": false, "error": error}),
-        app,
-        None,
-    )
-    .await
+    end_unfinished(context, jobid, metadata, app, Some(error)).await
+}
+
+/// Ends a job that rclone did not report as finished: stopped by the user when there is no
+/// error, failed with it otherwise.
+async fn end_unfinished(
+    context: &JobContext,
+    jobid: u64,
+    metadata: &JobMetadata,
+    app: &AppHandle,
+    error: Option<String>,
+) -> Result<Value, String> {
+    let status = match error {
+        Some(error) => json!({"finished": true, "success": false, "error": error}),
+        None => json!({"finished": true, "success": false, "stopped": true}),
+    };
+    handle_job_completion(context, jobid, metadata, status, app, None).await
 }
 
 async fn handle_job_completion(
@@ -1010,6 +1147,13 @@ fn dispatch_job_completion_effects(
     job_status: &Value,
     announced_by_automation: bool,
 ) {
+    if outcome.stopped {
+        info!("{} Job {jobid} stopped by user.", metadata.job_type);
+    }
+    // A call that keeps no cache entry is not an operation of the user: no log, no notification.
+    if metadata.no_cache {
+        return;
+    }
     let send = |run| {
         if metadata.should_announce() {
             notify(
@@ -1018,43 +1162,32 @@ fn dispatch_job_completion_effects(
             )
         }
     };
-    if outcome.stopped {
-        info!("{} Job {jobid} stopped by user.", metadata.job_type);
-        if !metadata.no_cache {
-            send(Run::Stopped);
-        }
-        return;
-    }
-
-    if let Some(raw_err) = failure_message(outcome) {
-        let error_for_notify = crate::rclone::engine::error_mapper::map_rclone_error(&raw_err)
-            .unwrap_or_else(|| raw_err.clone());
-        if !metadata.no_cache {
-            log_operation(
-                LogLevel::Error,
-                Some(metadata.remote_name.clone()),
-                Some(metadata.job_type.to_string()),
-                format!("{} Job {jobid} failed: {raw_err}", metadata.job_type),
-                Some(redact_value(
-                    &json!({"jobid": jobid, "status": job_status}),
-                    app,
-                )),
-            );
-            send(Run::Failed(error_for_notify));
-        }
-        return;
-    }
-
-    if !metadata.no_cache {
+    let log = |level, message: String| {
         log_operation(
-            LogLevel::Info,
+            level,
             Some(metadata.remote_name.clone()),
             Some(metadata.job_type.to_string()),
-            format!("{} Job {jobid} completed successfully", metadata.job_type),
+            message,
             Some(redact_value(
                 &json!({"jobid": jobid, "status": job_status}),
                 app,
             )),
+        )
+    };
+    if outcome.stopped {
+        send(Run::Stopped);
+    } else if let Some(raw_err) = failure_message(outcome) {
+        log(
+            LogLevel::Error,
+            format!("{} Job {jobid} failed: {raw_err}", metadata.job_type),
+        );
+        let error =
+            crate::rclone::engine::error_mapper::map_rclone_error(&raw_err).unwrap_or(raw_err);
+        send(Run::Failed(error));
+    } else {
+        log(
+            LogLevel::Info,
+            format!("{} Job {jobid} completed successfully", metadata.job_type),
         );
         if metadata.job_type != JobType::Mount {
             send(Run::Completed);
@@ -1403,7 +1536,7 @@ mod tests {
     #[test]
     fn automatic_stats_groups_are_isolated_and_explicit_groups_are_preserved() {
         let copy_url = JobMetadata::new("drive:", JobType::CopyUrl, vec![], "dst:");
-        assert_eq!(copy_url.group_name(), "copyurl/drive");
+        assert_eq!(copy_url.group_name(), "rcm/copyurl/-/drive%3A/-/-");
         let mut first = JobMetadata::new("drive", JobType::Sync, vec!["src:".into()], "dst:")
             .with_starter(Some(Starter::profile("daily")));
         let mut second = first.clone();
@@ -1411,21 +1544,121 @@ mod tests {
         second.prepare_execution();
         assert_ne!(first.group_name(), second.group_name());
         assert_ne!(first.execute_id, second.execute_id);
-        assert!(first.group_name().starts_with("sync/drive/daily_"));
+        assert!(first.group_name().starts_with("rcm/sync/-/drive/p:daily/"));
         let prepared = first.group_name();
         first.prepare_execution();
         assert_eq!(first.group_name(), prepared);
-
-        let quick_run = JobMetadata::new("drive:", JobType::Sync, vec![], "dst:")
-            .with_starter(Some(Starter::quick_run("qr-1", "daily", None)));
-        assert_eq!(quick_run.profile_name(), None);
-        assert_eq!(quick_run.group_name(), "sync/drive");
 
         let mut explicit = second.with_group(Some("shared".into()));
         let execution = explicit.execute_id.clone();
         explicit.prepare_execution();
         assert_eq!(explicit.group_name(), "shared");
         assert_eq!(explicit.execute_id, execution);
+    }
+
+    fn run_of(id: &str, name: &str, node: &str) -> starter::WorkflowRun {
+        starter::WorkflowRun::new(id, name, node, vec![])
+    }
+
+    #[test]
+    fn a_group_names_the_job_it_belongs_to() {
+        let starters = [
+            None,
+            Some(Starter::profile("Günlük / yedek: 100%_a")),
+            Some(Starter::quick_run("qr-1", "Nightly: a/b", None)),
+            Some(Starter::quick_run(
+                "qr-1",
+                "Nightly",
+                Some(run_of("wf-1", "Flow: 1", "n/1")),
+            )),
+            Some(Starter::Workflow(run_of("wf-1", "Flow: 1", "n/1"))),
+        ];
+        for starter in starters {
+            for origin in [None, Some(Origin::FileManager), Some(Origin::Workflow)] {
+                let mut job =
+                    JobMetadata::new("my_drive:/x", JobType::ArchiveCreate, vec![], "dst:")
+                        .with_starter(starter.clone())
+                        .with_origin(origin.clone());
+                job.prepare_execution();
+                let group = job.group_name();
+                assert_eq!(group.matches('/').count(), 5, "{group}");
+
+                let read = JobMetadata::from_group(&group).expect(&group);
+                assert_eq!(read.remote_name, "my_drive:/x");
+                assert_eq!(read.job_type, JobType::ArchiveCreate);
+                assert_eq!(read.origin, origin);
+                assert_eq!(read.execute_id, job.execute_id);
+                assert_eq!(read.group.as_deref(), Some(group.as_str()));
+                assert_eq!(read.starter, starter);
+                assert!(read.adopted);
+            }
+        }
+    }
+
+    #[test]
+    fn the_workflows_that_led_to_a_job_are_not_in_its_group() {
+        let mut job = JobMetadata::new("drive", JobType::Sync, vec![], "").with_starter(Some(
+            Starter::Workflow(starter::WorkflowRun::new("b", "B", "n", vec!["a".into()])),
+        ));
+        job.prepare_execution();
+        let read = JobMetadata::from_group(&job.group_name()).unwrap();
+        assert_eq!(read.starter, Some(Starter::Workflow(run_of("b", "B", "n"))));
+    }
+
+    #[test]
+    fn only_a_group_this_app_made_is_read() {
+        let mut job = JobMetadata::new("drive", JobType::Sync, vec![], "");
+        job.prepare_execution();
+        let group = job.group_name();
+        assert!(JobMetadata::from_group(&group).is_some());
+
+        for other in [
+            "job/12",
+            "sync/drive/daily_0123456789abcdef0123456789abcdef",
+            "upload-group",
+            "filemanager/properties-1",
+            "",
+            "rcm",
+            "rcm/sync/-/drive/-",
+            &format!("{group}/more"),
+            "rcm/nonsense/-/drive/-/-",
+            "rcm/sync/nonsense/drive/-/-",
+            "rcm/sync/-/drive/x:1/-",
+            "rcm/sync/-/drive/w:a:b/-",
+            "rcm/sync/-/drive/p:%FF/-",
+        ] {
+            assert!(JobMetadata::from_group(other).is_none(), "{other}");
+        }
+        // A query is never listed, so it is never taken over.
+        let query = JobMetadata::for_query("drive", "drive:", JobType::Size, None, None);
+        assert!(query.group_name().starts_with("rcm-query/"));
+        assert!(JobMetadata::from_group(&query.group_name()).is_none());
+    }
+
+    #[test]
+    fn a_running_job_of_this_app_is_adoptable_and_nothing_else_is() {
+        let mut job = JobMetadata::new("drive", JobType::Copy, vec![], "")
+            .with_starter(Some(Starter::profile("daily")));
+        job.prepare_execution();
+        let group = job.group_name();
+        let status = |finished: bool, group: &str| {
+            json!({
+                "id": 7, "finished": finished, "group": group,
+                "startTime": "2026-12-13T10:00:00.5+01:00",
+            })
+        };
+
+        let (id, metadata, started) = adoptable_job(&status(false, &group)).unwrap();
+        assert_eq!(id, 7);
+        assert_eq!(metadata.profile_name(), Some("daily"));
+        assert_eq!(started.to_rfc3339(), "2026-12-13T09:00:00.500+00:00");
+        // Nothing announces a job the app did not start now.
+        assert!(!metadata.should_announce());
+        assert!(job.should_announce());
+
+        assert!(adoptable_job(&status(true, &group)).is_none());
+        assert!(adoptable_job(&status(false, "job/7")).is_none());
+        assert!(adoptable_job(&json!({"error": "job not found", "status": 500})).is_none());
     }
 
     #[test]
@@ -1449,6 +1682,174 @@ mod tests {
                 assert!(shown.contains(value), "{shown}");
             }
         }
+    }
+
+    /// An app whose backend `NAS` is an rclone at `port`; each call is a separate app, as a
+    /// restarted app or another computer would be.
+    async fn app_for_rclone(port: u16, directory: &std::path::Path) -> (AppHandle, Backend) {
+        use crate::services::settings::{AppSettingsManager, schema::AppSettings};
+        use crate::utils::types::state::RcloneState;
+
+        let settings: AppSettingsManager = rcman::SettingsManager::builder("job-test", "1.0.0")
+            .with_config_dir(directory)
+            .with_schema::<AppSettings>()
+            .with_sub_settings(rcman::SubSettingsConfig::new("remotes").with_profiles())
+            .build()
+            .unwrap();
+        let backend = Backend::new_remote("NAS", "127.0.0.1", port);
+        let app = AppHandle::default();
+        app.manage(BackendManager::new());
+        app.manage(settings);
+        app.manage(AutomationsCache::new());
+        app.manage(RcloneState::new(
+            reqwest::Client::new(),
+            Arc::new(RoutingTransport::new(app.clone())),
+        ));
+        (app, backend)
+    }
+
+    /// Starts a real `rclone rcd`. Run with `cargo test -p rclone-manager-core --lib -- --ignored real_rclone`.
+    async fn real_rclone(directory: &std::path::Path) -> (tokio::process::Child, u16) {
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let child = tokio::process::Command::new("rclone")
+            .args([
+                "rcd",
+                "--rc-no-auth",
+                "--rc-addr",
+                &format!("127.0.0.1:{port}"),
+            ])
+            .env("RCLONE_CONFIG", directory.join("rclone.conf"))
+            .kill_on_drop(true)
+            .spawn()
+            .expect("rclone must be on PATH");
+        for _ in 0..100 {
+            if tokio::net::TcpStream::connect(("127.0.0.1", port))
+                .await
+                .is_ok()
+            {
+                return (child, port);
+            }
+            sleep(Duration::from_millis(100)).await;
+        }
+        panic!("rclone did not start");
+    }
+
+    #[tokio::test]
+    #[ignore = "starts a real rclone"]
+    async fn real_rclone_a_restarted_app_follows_the_jobs_it_started_and_only_those() {
+        let directory = tempfile::tempdir().unwrap();
+        let (_rclone, port) = real_rclone(directory.path()).await;
+        let source = directory.path().join("src");
+        std::fs::create_dir_all(&source).unwrap();
+        std::fs::write(source.join("big.bin"), vec![7u8; 4_000_000]).unwrap();
+        let slow = |destination: &str| {
+            json!({
+                "srcFs": source, "dstFs": directory.path().join(destination),
+            })
+        };
+        // The limit is global to the rclone, not a setting of a call.
+        reqwest::Client::new()
+            .post(format!("http://127.0.0.1:{port}/core/bwlimit"))
+            .json(&json!({"rate": "200k"}))
+            .send()
+            .await
+            .unwrap();
+
+        // The first app starts a job as a profile; another client starts one without our group.
+        let (first, backend) = app_for_rclone(port, &directory.path().join("first")).await;
+        let metadata = JobMetadata::new("NAS", JobType::Copy, vec![], "")
+            .with_starter(Some(Starter::profile("nightly: a/b")))
+            .with_origin(Some(Origin::Dashboard));
+        let submission = submit_job_with_options(
+            first.clone(),
+            job::BATCH,
+            {
+                let mut call = slow("ours");
+                call["_path"] = json!("sync/copy");
+                json!({ "inputs": [call] })
+            },
+            metadata,
+            SubmitJobOptions {
+                backend: Some(backend.clone()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        let foreign = reqwest::Client::new()
+            .post(format!("http://127.0.0.1:{port}/sync/copy"))
+            .json(&{
+                let mut call = slow("foreign");
+                call["_async"] = json!(true);
+                call
+            })
+            .send()
+            .await
+            .unwrap()
+            .json::<Value>()
+            .await
+            .unwrap()["jobid"]
+            .as_u64()
+            .unwrap();
+
+        // The app restarts: a new one knows nothing. It lists rclone's running jobs.
+        let (second, _) = app_for_rclone(port, &directory.path().join("second")).await;
+        let cache = second.state::<BackendManager>().job_cache_for("NAS");
+        let transport = RoutingTransport::for_backend(second.clone(), backend.clone());
+        let mut adopted = None;
+        for _ in 0..4 {
+            let list = transport.rpc(job::LIST, None).await.unwrap();
+            let running: Vec<u64> = serde_json::from_value(list["runningIds"].clone()).unwrap();
+            adopt_unknown_jobs(&second, &backend, &running).await;
+            adopted = cache.get_job(submission.job_id).await;
+            if adopted.is_some() {
+                break;
+            }
+            sleep(Duration::from_millis(600)).await;
+        }
+        let adopted = adopted.expect("the job of the first app is followed");
+        assert_eq!(adopted.status, JobStatus::Running);
+        assert_eq!(adopted.job_type, JobType::Copy);
+        assert_eq!(adopted.remote_name, "NAS");
+        assert_eq!(adopted.starter, Some(Starter::profile("nightly: a/b")));
+        assert_eq!(adopted.origin, Some(Origin::Dashboard));
+        assert!(
+            adopted.group.starts_with("rcm/copy/dashboard/NAS/p:"),
+            "{}",
+            adopted.group
+        );
+        assert!(
+            cache.get_job(foreign).await.is_none(),
+            "another client's job is not listed"
+        );
+        // The call the batch runs is a job of rclone too, but it is the same work.
+        assert_eq!(cache.get_jobs().await.len(), 1);
+
+        // It is followed: its progress arrives and a stop ends it.
+        sleep(Duration::from_secs(2)).await;
+        assert!(
+            cache
+                .get_job(submission.job_id)
+                .await
+                .unwrap()
+                .stats
+                .is_some()
+        );
+        stop_job_on_backend(second.clone(), backend.clone(), submission.job_id)
+            .await
+            .unwrap();
+        assert_eq!(
+            cache.get_job(submission.job_id).await.unwrap().status,
+            JobStatus::Stopped
+        );
+        transport
+            .rpc(job::STOP, Some(&json!({"jobid": foreign})))
+            .await
+            .unwrap();
     }
 
     async fn run_backend_switch_during_submission(batch: bool, success: bool) {

@@ -213,6 +213,71 @@ func TestVfsMountUnmount(t *testing.T) {
 	}
 }
 
+func TestStreamHandlersReportCreatedVFSOnce(t *testing.T) {
+	tmpDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(tmpDir, "a.txt"), []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	unmount := func() {
+		if _, err := rcVfsUnmount(ctx, rc.Params{"fs": tmpDir}); err != nil {
+			t.Fatalf("rcVfsUnmount failed: %v", err)
+		}
+	}
+	defer unmount()
+
+	v, err := getOrCreateVFS(tmpDir)
+	if err != nil {
+		t.Fatalf("getOrCreateVFS failed: %v", err)
+	}
+	again, err := getOrCreateVFS(tmpDir)
+	if err != nil || again != v {
+		t.Fatalf("second getOrCreateVFS should return the same instance, got %v, %v", again, err)
+	}
+
+	// A call that fails after the instance was created must not use up the report.
+	if _, err := rcVfsStat(ctx, rc.Params{"fs": tmpDir, "remote": "missing.txt"}); err == nil {
+		t.Fatal("stat of a missing file should fail")
+	}
+	res, err := rcVfsStat(ctx, rc.Params{"fs": tmpDir, "remote": "a.txt"})
+	if err != nil {
+		t.Fatalf("rcVfsStat failed: %v", err)
+	}
+	if res["created_vfs"] != true {
+		t.Errorf("first successful answer should report created_vfs=true, got %v", res["created_vfs"])
+	}
+	res, err = rcVfsList(ctx, rc.Params{"fs": tmpDir, "remote": ""})
+	if err != nil {
+		t.Fatalf("rcVfsList failed: %v", err)
+	}
+	if res["created_vfs"] != false {
+		t.Errorf("later answers should report created_vfs=false, got %v", res["created_vfs"])
+	}
+
+	// An instance made again after an unmount is reported again, by whichever handler answers.
+	unmount()
+	res, err = rcVfsList(ctx, rc.Params{"fs": tmpDir, "remote": ""})
+	if err != nil {
+		t.Fatalf("rcVfsList after unmount failed: %v", err)
+	}
+	if res["created_vfs"] != true {
+		t.Errorf("list after unmount should report created_vfs=true, got %v", res["created_vfs"])
+	}
+
+	// An unmount drops a report nobody received.
+	unmount()
+	if _, err := rcVfsStat(ctx, rc.Params{"fs": tmpDir, "remote": "missing.txt"}); err == nil {
+		t.Fatal("stat of a missing file should fail")
+	}
+	unmount()
+	vfsMutex.Lock()
+	pending := len(vfsUnannounced)
+	vfsMutex.Unlock()
+	if pending != 0 {
+		t.Errorf("unmount should forget unreported instances, %d left", pending)
+	}
+}
+
 func TestSetCacheDirAndWildcardUnmount(t *testing.T) {
 	tmpDir := t.TempDir()
 	cacheDir := t.TempDir()

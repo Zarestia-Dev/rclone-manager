@@ -80,4 +80,8 @@
       </div>
     }
   }
+
+  @if (deleteModeNote(); as note) {
+    <app-alert-banner severity="info" [description]="note | translate" />
+  }
 </form>

@@ -234,8 +234,8 @@ pub async fn start_serve(
     );
 
     // Pre-seed metadata so the reconciliation attaches the starter atomically
-    backend_manager
-        .remote_cache_for(&backend.name)
+    let cache = backend_manager.remote_cache_for(&backend.name);
+    cache
         .preseed_serve_metadata(crate::utils::types::remotes::ServeInstance {
             id: serve_id,
             addr: addr.clone(),
@@ -246,6 +246,9 @@ pub async fn start_serve(
         })
         .await;
     refresh_serves_quietly(&app, &backend).await;
+    // The refresh finds nothing to change (the preseeded entry is what rclone lists), so it
+    // writes nothing: record the starter here.
+    cache.save_started(&app, &backend).await;
     info!(
         "✅ Serve {} started: ID={}, Address={}",
         params.remote_name, serve_response.id, serve_response.addr

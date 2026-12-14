@@ -13,6 +13,7 @@ use rclone_manager_core::{
 };
 use serde::Deserialize;
 use serde_json::Value;
+use tower_http::compression::CompressionLayer;
 
 #[derive(Deserialize)]
 struct InvokeBody {
@@ -20,8 +21,12 @@ struct InvokeBody {
     args: Value,
 }
 
+/// Only the command answers are compressed: a folder listing is mostly repeated field names and
+/// shrinks to a twentieth. File streams and the event stream have routes of their own.
 pub fn generate_bridge_router() -> Router<WebServerState> {
-    Router::new().route("/invoke", post(invoke))
+    Router::new()
+        .route("/invoke", post(invoke))
+        .layer(CompressionLayer::new())
 }
 
 async fn invoke(State(state): State<WebServerState>, Json(body): Json<InvokeBody>) -> Response {
@@ -123,5 +128,35 @@ mod tests {
         .await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
         assert_eq!(body_of(response).await["success"], false);
+    }
+
+    #[tokio::test]
+    async fn command_answers_are_compressed_for_clients_that_accept_it() {
+        use tower::ServiceExt;
+        let state = WebServerState::new(
+            AppHandle::default(),
+            std::sync::Arc::new(rclone_manager_core::services::bridge::EventBridge::new(
+                1, None,
+            )),
+            None,
+            false,
+        );
+        let request = |encoding: Option<&str>| {
+            let mut builder =
+                axum::http::Request::post("/invoke").header("content-type", "application/json");
+            if let Some(encoding) = encoding {
+                builder = builder.header("accept-encoding", encoding);
+            }
+            builder
+                .body(axum::body::Body::from(
+                    r#"{"command":"no_such_command_with_a_long_enough_name","args":{}}"#,
+                ))
+                .unwrap()
+        };
+        let router = generate_bridge_router().with_state(state);
+        let plain = router.clone().oneshot(request(None)).await.unwrap();
+        assert!(plain.headers().get("content-encoding").is_none());
+        let gzip = router.oneshot(request(Some("gzip"))).await.unwrap();
+        assert_eq!(gzip.headers()["content-encoding"], "gzip");
     }
 }

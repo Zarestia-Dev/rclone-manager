@@ -1,6 +1,6 @@
 <div class="file-viewer-header" data-tauri-drag-region>
   <div class="header-left">
-    <span class="file-name">{{ fileName() }}</span>
+    <span class="file-name truncate">{{ fileName() }}</span>
     <div class="file-info">
       <span class="file-counter">{{ currentIndex() + 1 }} / {{ data.items.length }}</span>
       @if (fileSize()) {
@@ -19,7 +19,7 @@
     }
   </div>
   <div class="header-actions">
-    @if (!data.isDirectUrl && canPreviewText() && currentFileType() === 'text') {
+    @if (!data.isDirectUrl && canPreviewText() && currentFileType() === 'text' && !isPaged()) {
       <button
         matIconButton
         [attr.title]="
@@ -44,7 +44,7 @@
     }
 
     <!-- Edit Actions -->
-    @if (!data.isDirectUrl && currentFileType() === 'text') {
+    @if (!data.isDirectUrl && currentFileType() === 'text' && !isPaged()) {
       @if (isEditing()) {
         <button
           matIconButton
@@ -285,7 +285,7 @@
           ></mat-icon>
           <h3 class="pdf-card-title">{{ fileName() }}</h3>
           @if (fileSize()) {
-            <p class="unsupported-subtext">{{ fileSize() | formatFileSize }}</p>
+            <p class="unsupported-subtext truncate">{{ fileSize() | formatFileSize }}</p>
           }
           <button
             matButton="filled"
@@ -307,10 +307,10 @@
             <div class="icon-wrapper">
               <mat-icon svgIcon="application-pdf" aria-hidden="true"></mat-icon>
             </div>
-            <p class="unsupported-text">
+            <p class="unsupported-text truncate">
               {{ 'fileBrowser.fileViewer.previewNotAvailable' | translate }}
             </p>
-            <p class="unsupported-subtext">{{ fileName() }}</p>
+            <p class="unsupported-subtext truncate">{{ fileName() }}</p>
             <button
               matButton="outlined"
               data-tone="accent"
@@ -401,21 +401,21 @@
           ></mat-icon>
         </div>
         @if (folderSize()) {
-          <p class="unsupported-text">{{ fileName() }}</p>
-          <p class="unsupported-subtext">
+          <p class="unsupported-text truncate">{{ fileName() }}</p>
+          <p class="unsupported-subtext truncate">
             {{
               'fileBrowser.fileViewer.containsFiles'
                 | translate: { count: folderSize()?.count ?? 0 }
             }}
           </p>
-          <p class="unsupported-subtext">
+          <p class="unsupported-subtext truncate">
             {{
               'fileBrowser.fileViewer.totalSize'
                 | translate: { size: (folderSize()?.bytes ?? 0 | formatFileSize) }
             }}
           </p>
         } @else {
-          <p class="unsupported-text">
+          <p class="unsupported-text truncate">
             {{ 'fileBrowser.fileViewer.calculatingFolderSize' | translate }}
           </p>
         }
@@ -428,7 +428,7 @@
         </div>
         <p class="unsupported-text error">{{ 'common.error' | translate }}</p>
         <p class="error-detail">{{ errorMessage() }}</p>
-        <p class="unsupported-subtext">{{ fileName() }}</p>
+        <p class="unsupported-subtext truncate">{{ fileName() }}</p>
         @if (isNativeOpenVisible()) {
           <button
             matButton="filled"
@@ -458,14 +458,14 @@
             aria-hidden="true"
           ></mat-icon>
         </div>
-        <p class="unsupported-text">
+        <p class="unsupported-text truncate">
           @if (detectedSignature(); as sig) {
             {{ sig.label }}
           } @else {
             {{ 'fileBrowser.fileViewer.binaryFile' | translate }}
           }
         </p>
-        <p class="unsupported-subtext">{{ fileName() }}</p>
+        <p class="unsupported-subtext truncate">{{ fileName() }}</p>
 
         @if (hexDumpRows().length > 0) {
           <div class="hex-dump-container">
@@ -488,10 +488,10 @@
             aria-hidden="true"
           ></mat-icon>
         </div>
-        <p class="unsupported-text">
+        <p class="unsupported-text truncate">
           {{ 'fileBrowser.fileViewer.previewNotAvailable' | translate }}
         </p>
-        <p class="unsupported-subtext">{{ fileName() }}</p>
+        <p class="unsupported-subtext truncate">{{ fileName() }}</p>
       </div>
     }
   }

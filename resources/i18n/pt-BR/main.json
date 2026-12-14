@@ -714,6 +714,13 @@
       "install": "Instalar driver",
       "dismissTooltip": "Não mostrar novamente"
     },
+    "sharedClientId": {
+      "title": "Usando o ID do cliente compartilhado do rclone",
+      "warning": "Todos os usuários do rclone o compartilham e o provedor limita a taxa de requisições, então navegar e criar pastas pode ficar lento ou falhar. O rclone está descontinuando esse ID.",
+      "info": "Todos os usuários do rclone o compartilham, então as requisições podem ficar mais lentas quando muita gente o usa. Ter seu próprio ID do cliente é opcional, mas recomendado.",
+      "guide": "Como criar seu próprio ID do cliente",
+      "add": "Adicionar ID do cliente"
+    },
     "battery": {
       "title": "Permitir atividade em segundo plano",
       "subtitle": "O Android pode pausar o acesso à rede com a tela desligada. Isente o RClone Manager da otimização de bateria para manter transferências e agendamentos em execução.",
@@ -1609,6 +1616,27 @@
       "mountDriveLettersUnavailable": "Não foi possível verificar as letras de unidade. Tente novamente.",
       "mountFolderLocalDrive": "Escolha uma pasta em uma unidade local.",
       "mountFolderAlreadyExists": "A pasta de montagem já existe. Use um novo nome.",
+      "deleteMode": {
+        "files": {
+          "title": "Excluir arquivos",
+          "description": "Exclui os arquivos que correspondem aos filtros. Os diretórios permanecem."
+        },
+        "filesAndEmptyFolders": {
+          "title": "Excluir arquivos e diretórios vazios",
+          "description": "Exclui os arquivos que correspondem aos filtros e, depois, todos os diretórios que ficarem vazios. O diretório escolhido permanece.",
+          "note": "Os filtros decidem quais arquivos são excluídos. Os diretórios vazios são removidos depois, sem os filtros: um diretório que uma regra de filtro exclui também é removido se estiver vazio. Uma simulação lista apenas os diretórios que já estão vazios, porque nenhum arquivo é excluído."
+        },
+        "purge": {
+          "title": "Purgar",
+          "description": "Remove o próprio diretório com tudo o que há nele, inclusive os arquivos que os filtros excluem.",
+          "note": "Purgar ignora os filtros: o diretório é removido com tudo o que há nele, também os arquivos que os filtros excluem."
+        },
+        "emptyFolders": {
+          "title": "Remover diretórios vazios",
+          "description": "Remove os diretórios que não contêm arquivos. Nenhum arquivo é tocado, e o diretório escolhido permanece.",
+          "note": "Remover diretórios vazios ignora os filtros e não toca em nenhum arquivo."
+        }
+      },
       "multiSourceOneWayInfo": "Múltiplos caminhos de origem detectados. O verificação uma-por-uma foi ativada automaticamente para garantir que o RClone verifique cada fonte contra a destino.",
       "multiSourceSyncInfo": "As origens são sincronizadas como uma única pasta: o destino mantém todos os arquivos que estão em pelo menos uma delas. Se o mesmo caminho estiver em mais de uma origem, é usado o arquivo da primeira origem da lista; com “Lista Rápida” ativada, isso não é garantido. A cópia do lado do servidor não é usada, mesmo quando uma origem e o destino estão no mesmo remoto.",
       "multiSourceCopyInfo": "As origens são copiadas uma após a outra, começando pela última da lista. Se o mesmo caminho estiver em mais de uma origem, fica no destino o arquivo da primeira origem da lista. Se uma origem falhar, as que ainda aguardam não são copiadas.",
@@ -1910,6 +1938,7 @@
       "size": "Tamanho",
       "contentStats": "Estatísticas de Conteúdo",
       "calculating": "Calculando o tamanho do diretório...",
+      "calculateSize": "Calcular tamanho",
       "containedFiles": "Arquivos Contidos",
       "totalSize": "Tamanho Total",
       "storage": "Armazenamento",
@@ -2025,6 +2054,7 @@
       "edit": "Editar",
       "cancel": "Cancelar",
       "saveError": "Falha ao salvar arquivo",
+      "discardConfirm": "Este arquivo tem alterações não salvas. Descartá-las?",
       "archiveContents": "Conteúdo do Arquivo",
       "shortcutTargets": "Alvos de Atalho",
       "extract": "Extrair",
@@ -3437,12 +3467,17 @@
       "firstModified": "Primeira Modificação",
       "sizeLargest": "Tamanho (Maior Primeiro)",
       "sizeSmallest": "Tamanho (Menor Primeiro)",
-      "label": "Ordenar"
+      "label": "Ordenar",
+      "typeAz": "Tipo (A-Z)",
+      "typeZa": "Tipo (Z-A)"
     },
     "columns": {
       "name": "Nome",
       "size": "Tamanho",
-      "modified": "Modificado"
+      "modified": "Modificado",
+      "type": "Tipo",
+      "visibleColumns": "Colunas Visíveis",
+      "visibleColumnsDescription": "Arraste as colunas para reorganizá-las ou clique no ícone de olho para escondê-las ou mostrá-las na lista."
     },
     "empty": {
       "noStarred": "Arquivos Sem Estrela",
@@ -3509,7 +3544,9 @@
         "templateMode": "Renomear usando um modelo",
         "replaceMode": "Encontre e substitua o texto",
         "templateInput": "Modelo",
-        "addPlaceholder": "Adicionar",
+        "previewTitle": "Prévia",
+        "optionsTitle": "Opções",
+        "addText": "Adicionar texto",
         "findLabel": "Encontre o texto",
         "replaceLabel": "Substitua por",
         "caseSensitive": "Sensível ao caso (maiúsculas e minúsculas)",
@@ -3518,7 +3555,6 @@
         "counterPadding": "Dígitos (preenchimento)",
         "rename": "Renomear",
         "original": "Nome original",
-        "newName": "Novo nome",
         "counter": "Contador",
         "date": "Data",
         "modDate": "Data de modificação",
@@ -3596,6 +3632,7 @@
       "rmdirsFailed": "Falha ao remover pastas vazias em \"{{name}}\": {{error}}",
       "createFolderFailed": "Falha ao criar pasta \"{{name}}\": {{error}}",
       "renameFailed": "Falha ao renomear '{{name}}': {{error}}",
+      "renameManyFailed": "Falha ao renomear os itens selecionados: {{error}}",
       "emptyTrashFailed": "Falha em esvaziar lixo em {{remote}}: {{error}}",
       "openFileFailed": "Não é possível abrir o arquivo: falta contexto de servidor remoto",
       "minSelection": {
@@ -3814,6 +3851,19 @@
         "keep": "Manter o que já está lá",
         "replace": "Substituir pelo recebido"
       }
+    },
+    "captions": {
+      "title": "Legendas da Grade",
+      "description": "Escolha o que aparece abaixo dos nomes na grade. Mais linhas aparecem quando os ícones são maiores.",
+      "first": "Primeira linha",
+      "second": "Segunda linha",
+      "third": "Terceira linha",
+      "none": "Nenhuma",
+      "notShown": "Não aparece neste tamanho de ícone."
+    },
+    "slowListing": {
+      "message": "Neste armazenamento, as colunas e legendas “Modificado” e “Tipo” exigem uma requisição por arquivo, então pastas grandes abrem devagar.",
+      "hide": "Ocultar “Modificado” e “Tipo”"
     }
   },
   "home": {

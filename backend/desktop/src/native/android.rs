@@ -183,3 +183,61 @@ pub unsafe extern "C" fn Java_com_rclone_manager_RcloneSafBridge_nativeStopAllJo
         );
     }
 }
+
+fn saf_mount_point(fs: &str) -> Option<String> {
+    let remote = fs.split(':').next()?.trim();
+    if remote.is_empty() || !fs.contains(':') {
+        return None;
+    }
+    Some(format!("saf://{remote}"))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn Java_com_rclone_manager_RcloneSafBridge_nativeNotifyVfsCreated<'local>(
+    mut env_unowned: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    fs: jstring,
+) {
+    let _ = env_unowned.with_env(|env| {
+        let fs = read_string(env, fs);
+        let Some(mount_point) = saf_mount_point(&fs) else {
+            return Ok::<(), jni::errors::Error>(());
+        };
+        if let Some(core) = running() {
+            crate::utils::spawn(async move {
+                let backend_manager =
+                    core.state::<rclone_manager_core::rclone::backend::BackendManager>();
+                let backend = backend_manager.get_local().await;
+                let mut mounted =
+                    rclone_manager_core::utils::types::remotes::MountedRemote::new(fs, mount_point);
+                mounted.mount_type = Some("saf".to_string());
+                backend_manager
+                    .remote_cache_for(rclone_manager_core::utils::constants::LOCAL_BACKEND_NAME)
+                    .add_mount_from_engine(&core, &backend, mounted)
+                    .await;
+            });
+        }
+        Ok::<(), jni::errors::Error>(())
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::saf_mount_point;
+
+    #[test]
+    fn derives_saf_mount_point_from_remote() {
+        assert_eq!(saf_mount_point("drive:").as_deref(), Some("saf://drive"));
+        assert_eq!(
+            saf_mount_point("drive:sub/path").as_deref(),
+            Some("saf://drive")
+        );
+    }
+
+    #[test]
+    fn rejects_fs_without_remote_name() {
+        assert_eq!(saf_mount_point(""), None);
+        assert_eq!(saf_mount_point(":"), None);
+        assert_eq!(saf_mount_point("/tmp/dir"), None);
+    }
+}
