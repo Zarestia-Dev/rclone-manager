@@ -152,7 +152,8 @@ jobs:
           gh release download "v$NFPM" -R goreleaser/nfpm -p "nfpm_${NFPM}_$asset" -p checksums.txt -D "$dir"
           (cd "$dir" && sha256sum --check --ignore-missing checksums.txt)
           case "$asset" in
-            *.zip) unzip -o "$dir/nfpm_${NFPM}_$asset" -d "$dir" ;;
+            # The Windows runners' Git Bash no longer ships unzip.
+            *.zip) pwsh -NoProfile -Command "Expand-Archive -Force -Path '$dir/nfpm_${NFPM}_$asset' -DestinationPath '$dir'" ;;
             *) tar -xzf "$dir/nfpm_${NFPM}_$asset" -C "$dir" nfpm ;;
           esac
           echo "$dir" >> "$GITHUB_PATH"

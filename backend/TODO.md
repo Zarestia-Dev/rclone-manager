@@ -51,16 +51,20 @@ upstream release targets; a Rust target alone is not evidence of application sup
 - [x] Rclone download mapping in `core/src/rclone/binaries/util.rs` (`get_arch`):
       `x86` → `386`, and 32-bit ARM → `arm-v7` / `arm-v6` / `arm` from the target
       features (Rust reports every one as `arm`).
-- [ ] Add Linux ARMv7 and x86 build jobs. Needs cross C toolchains (`ring` and
-      `aws-lc-sys` compile C; `aws-lc-sys` comes from rustls' default provider through
-      `axum-server`, `reqwest` and `lettre`, although the workspace asks for `ring`),
-      the nfpm architectures (`386`, `arm7`) and the file names (`x86`, `armv7`, which
-      AGENTS.md Rule 17 and the website parser do not have yet). Locally,
-      `cargo zigbuild --target i686-unknown-linux-gnu.2.31` and
-      `armv7-unknown-linux-gnueabihf.2.31` both build the server (zig needs a writable
-      `ZIG_LIB_DIR` copy for ARM); the i686 binary starts and reports `x86`. The ARMv7
-      binary is untested: it needs an armhf glibc, a device or a VM.
-- [ ] Evaluate Windows x86 and Linux ARMv5/ARMv6, MIPS/MIPSLE from Rclone's matrix.
+- [ ] Confirm the Linux x86 job (`i686`, built with `gcc-multilib`) on CI, then check
+      the downloads page parses its files.
+- [ ] Add a Linux ARMv7 build job: a cross C toolchain (`gcc-arm-linux-gnueabihf`), nfpm
+      architecture `arm7` and the file name `armv7` (AGENTS.md Rule 17 and the website
+      parser only know `x86` so far). Locally, `cargo zigbuild --target
+      armv7-unknown-linux-gnueabihf.2.31` builds the server (zig needs a writable
+      `ZIG_LIB_DIR` copy); the binary is untested, it needs an ARMv7 device or VM.
+- [x] `aws-lc-sys` (rustls' default provider through `reqwest`, `axum-server` and
+      `rumqttc`) stays next to `ring`: it built for x86 and ARMv7 without trouble, and
+      `reqwest`'s `rustls-no-provider` needs a provider installed before every client
+      and loses the post-quantum key exchange. MQTT builds its own `ring` config
+      because rustls cannot pick a process default with both compiled in.
+- [ ] Evaluate Linux ARMv5/ARMv6 and MIPS/MIPSLE from Rclone's matrix. Windows x86 is
+      dropped: Windows 11 is 64-bit only and Windows 10 is out of support.
       Check Rust target availability, TLS dependencies, C toolchains, minimum OS/libc,
       and native credential storage before adding a build job.
 - [ ] Evaluate FreeBSD, NetBSD, OpenBSD, Solaris, AIX, and Plan 9 individually.
