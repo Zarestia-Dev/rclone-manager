@@ -1587,6 +1587,27 @@
       "mountDriveLettersUnavailable": "No se pudieron verificar las letras de unidad. Inténtalo de nuevo.",
       "mountFolderLocalDrive": "Elige una carpeta en una unidad local.",
       "mountFolderAlreadyExists": "La carpeta de montaje ya existe. Usa un nombre nuevo.",
+      "deleteMode": {
+        "files": {
+          "title": "Eliminar archivos",
+          "description": "Elimina los archivos que cumplen los filtros. Las carpetas se conservan."
+        },
+        "filesAndEmptyFolders": {
+          "title": "Eliminar archivos y carpetas vacías",
+          "description": "Elimina los archivos que cumplen los filtros y, después, todas las carpetas que queden vacías. La carpeta elegida se conserva.",
+          "note": "Los filtros deciden qué archivos se eliminan. Las carpetas vacías se eliminan después, sin los filtros: una carpeta que una regla de filtro excluye también se elimina si está vacía. Una simulación solo muestra las carpetas que ya están vacías, porque no se elimina ningún archivo."
+        },
+        "purge": {
+          "title": "Purgar",
+          "description": "Elimina la propia carpeta con todo su contenido, incluso los archivos que los filtros excluyen.",
+          "note": "Purgar ignora los filtros: la carpeta se elimina con todo su contenido, también los archivos que los filtros excluyen."
+        },
+        "emptyFolders": {
+          "title": "Eliminar carpetas vacías",
+          "description": "Elimina las carpetas que no contienen archivos. No se toca ningún archivo y la carpeta elegida se conserva.",
+          "note": "Eliminar carpetas vacías ignora los filtros y no toca ningún archivo."
+        }
+      },
       "multiSourceOneWayInfo": "Se detectaron múltiples rutas de origen. La verificación unidireccional se ha habilitado automáticamente para garantizar que rclone verifique cada origen contra el destino.",
       "multiSourceSyncInfo": "Los orígenes se sincronizan como una sola carpeta: el destino conserva todos los archivos que están en al menos uno de ellos. Si la misma ruta está en más de un origen, se usa el archivo del primer origen de la lista; con «Listado rápido» activado, esto no está garantizado. No se usa la copia del lado del servidor, aunque un origen y el destino estén en el mismo remoto.",
       "multiSourceCopyInfo": "Los orígenes se copian uno tras otro, empezando por el último de la lista. Si la misma ruta está en más de un origen, en el destino queda el archivo del primer origen de la lista. Si un origen falla, los que aún esperan no se copian.",
