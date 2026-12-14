@@ -344,6 +344,23 @@ describe('QuickRunEditorComponent', () => {
     });
   });
 
+  it('drops the filter tab of a delete whose mode ignores the filters', () => {
+    component.currentOpType.set('delete');
+    const options = component.form.get('deleteConfig.options') as FormGroup;
+    options.addControl('deleteMode', new FormControl('files'));
+    const tabs = (): string[] => component.flagTabs().map(tab => tab.key);
+    expect(tabs()).toContain('filter');
+    for (const mode of ['purge', 'emptyFolders']) {
+      options.get('deleteMode')?.setValue(mode);
+      expect(tabs(), mode).not.toContain('filter');
+    }
+    options.get('deleteMode')?.setValue('filesAndEmptyFolders');
+    expect(tabs()).toContain('filter');
+    component.currentOpType.set('copy');
+    options.get('deleteMode')?.setValue('purge');
+    expect(tabs()).toContain('filter');
+  });
+
   it('should initialize subtype controls (mountType and type) with default values', () => {
     const mountOpts = component.form.get('mountConfig.options');
     const serveOpts = component.form.get('serveConfig.options');

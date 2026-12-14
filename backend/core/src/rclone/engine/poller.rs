@@ -315,6 +315,8 @@ async fn perform_batch_poll(
     if lists_mounts {
         inputs.push(json!({ "_path": crate::rclone::endpoints::mount::LISTMOUNTS }));
     }
+    // The jobs rclone runs, to follow the ones this app did not start in this session.
+    inputs.push(json!({ "_path": job::LIST }));
     let min_results = inputs.len();
     let batch_payload = json!({ "inputs": inputs });
 
@@ -343,12 +345,25 @@ async fn perform_batch_poll(
         .cloned()
         .unwrap_or(serde_json::Value::Null);
 
+    let job_list = get_batch_result(&results[min_results - 1], "job list");
+    if let Some(run) = job_list.and_then(|list| list["executeId"].as_str()) {
+        cache.attach_run(app, backend, run).await;
+    }
+
     if let Some(serve_result) = get_batch_result(&results[2], "serves") {
         update_serve_cache(app, backend, &cache, serve_result).await;
     }
 
     if lists_mounts && let Some(mount_result) = get_batch_result(&results[3], "mounts") {
         update_mount_cache(app, backend, &cache, mount_result).await;
+    }
+
+    if let Some(running) = job_list.and_then(|list| list["runningIds"].as_array()) {
+        let running: Vec<u64> = running
+            .iter()
+            .filter_map(serde_json::Value::as_u64)
+            .collect();
+        crate::rclone::commands::job::adopt_unknown_jobs(app, backend, &running).await;
     }
 
     let runtime = backend_manager.get_runtime_info(&backend.name).await;

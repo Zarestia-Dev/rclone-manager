@@ -189,6 +189,38 @@ describe('RemoteConfigStateService', () => {
     });
   });
 
+  describe('the filter profile of a delete', () => {
+    const filterSelectOffered = (): boolean =>
+      service.linkedProfileSelectFields().some(select => select.type === 'filter');
+    const setMode = (mode: string): void => {
+      const options = service.remoteConfigForm.get('deleteConfig.options') as FormGroup;
+      options.addControl('deleteMode', new FormControl('files'), { emitEvent: false });
+      options.get('deleteMode')?.setValue(mode);
+    };
+
+    it('is offered for the delete modes that obey the filters and for any other operation', () => {
+      service.currentStep.set(service.stepConfigs().findIndex(s => s.type === 'delete') + 1);
+      expect(filterSelectOffered()).toBe(true);
+      for (const mode of ['files', 'filesAndEmptyFolders']) {
+        setMode(mode);
+        expect(filterSelectOffered(), mode).toBe(true);
+      }
+      service.currentStep.set(service.stepConfigs().findIndex(s => s.type === 'copy') + 1);
+      setMode('purge');
+      expect(filterSelectOffered()).toBe(true);
+    });
+
+    it('is not offered when the mode ignores the filters', () => {
+      service.currentStep.set(service.stepConfigs().findIndex(s => s.type === 'delete') + 1);
+      for (const mode of ['purge', 'emptyFolders']) {
+        setMode(mode);
+        expect(filterSelectOffered(), mode).toBe(false);
+      }
+      setMode('files');
+      expect(filterSelectOffered()).toBe(true);
+    });
+  });
+
   describe('profile persistence', () => {
     // The backend turns a saved `X:/` into `X:` when it mounts, so the form keeps what was entered.
     it.each(['X:', 'X:\\', 'X:/'])(

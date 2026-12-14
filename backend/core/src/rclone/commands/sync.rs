@@ -70,6 +70,38 @@ fn relative_to_remote(fs: &str, remote: String) -> String {
     }
 }
 
+/// What a Delete removes, saved as `deleteMode` in the operation's options. Without it a
+/// Delete removes the files and keeps the folders, as it always did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DeleteMode {
+    /// `operations/delete`: the files, obeying the filters.
+    Files,
+    /// `operations/delete`, then `operations/rmdirs`: the files, then every folder left empty.
+    FilesAndEmptyFolders,
+    /// `operations/purge`: the folder with everything in it, whatever the filters say.
+    Purge,
+    /// `operations/rmdirs`: the empty folders only.
+    EmptyFolders,
+}
+
+impl DeleteMode {
+    fn from_config(config: &Value) -> Result<Self, String> {
+        match config.get("deleteMode").and_then(Value::as_str) {
+            None | Some("" | "files") => Ok(Self::Files),
+            Some("filesAndEmptyFolders") => Ok(Self::FilesAndEmptyFolders),
+            Some("purge") => Ok(Self::Purge),
+            Some("emptyFolders") => Ok(Self::EmptyFolders),
+            Some(_) => Err(invalid_option("deleteMode")),
+        }
+    }
+
+    /// `rmdirs` counts a folder that holds only files the filters exclude as empty and then
+    /// fails to remove it, and `purge` ignores them: neither is given the filters.
+    fn takes_filters(self) -> bool {
+        matches!(self, Self::Files | Self::FilesAndEmptyFolders)
+    }
+}
+
 /// Unified parameter structure for all transfer operations
 #[derive(Debug, Clone)]
 pub struct GenericTransferParams {
@@ -122,12 +154,39 @@ impl GenericTransferParams {
             builder.insert("dry_run", json!(is_dry_run));
         }
 
+        let delete_mode = if self.transfer_type == OperationType::Delete {
+            builder.as_map_mut().remove("deleteMode");
+            DeleteMode::from_config(&self.rclone_config)?
+        } else {
+            DeleteMode::Files
+        };
+
         match self.transfer_type {
             OperationType::Delete if self.is_dir => {
-                // Delete takes the complete filesystem root, not a separate remote path.
-                // Unlike purge it obeys filters and leaves directories in place.
                 builder.insert("fs", self.source.clone());
-                builder.insert("_path", operations::DELETE);
+                match delete_mode {
+                    // Delete takes the complete filesystem root, not a separate remote path.
+                    // Unlike purge it obeys filters and leaves directories in place.
+                    DeleteMode::Files | DeleteMode::FilesAndEmptyFolders => {
+                        builder.insert("_path", operations::DELETE);
+                    }
+                    DeleteMode::Purge => {
+                        builder.insert("remote", "");
+                        builder.insert("_path", operations::PURGE);
+                    }
+                    DeleteMode::EmptyFolders => {
+                        builder.insert("remote", "");
+                        builder.insert("leaveRoot", true);
+                        builder.insert("_path", operations::RMDIRS);
+                    }
+                }
+            }
+            OperationType::Delete if delete_mode == DeleteMode::EmptyFolders => {
+                return Err(crate::localized_error!(
+                    "backendErrors.operations.directoriesOnly",
+                    "operation" => "Delete",
+                    "source" => &self.source
+                ));
             }
             OperationType::Delete => {
                 let Some((fs, remote)) = split_file_path(&self.source, windows) else {
@@ -201,9 +260,12 @@ impl GenericTransferParams {
             _ => self.build_directory_transfer_body(builder.as_map_mut())?,
         }
 
-        builder
-            .with_filter_options(self.filter_options.as_ref())
-            .with_backend_options(backend_opts.as_ref());
+        if delete_mode.takes_filters() || !self.is_dir {
+            builder.with_filter_options(self.filter_options.as_ref());
+        } else {
+            builder.as_map_mut().remove("_filter");
+        }
+        builder.with_backend_options(backend_opts.as_ref());
         builder.with_runtime_remote_options(self.runtime_remote_options.as_ref())?;
         Ok(builder.build())
     }
@@ -633,6 +695,19 @@ fn constrain_vss_payload(payload: &mut Value) -> Result<(), String> {
     Ok(())
 }
 
+/// The `operations/rmdirs` call that follows a delete of the same folder. It gets none of the
+/// filters: `rmdirs` counts a folder that holds only files the filters exclude as empty and then
+/// fails to remove it. The folder it was given stays.
+fn rmdirs_after(delete: &Value) -> Value {
+    let mut payload = delete.clone();
+    if let Some(body) = payload.as_object_mut() {
+        body.remove("_filter");
+        body.insert("remote".to_string(), json!(""));
+        body.insert("leaveRoot".to_string(), json!(true));
+    }
+    payload
+}
+
 async fn submit_transfer_batch_inner(
     app: AppHandle,
     backend: Backend,
@@ -643,6 +718,11 @@ async fn submit_transfer_batch_inner(
     metadata: JobMetadata,
 ) -> Result<u64, String> {
     let dry_run = metadata.dry_run;
+    let delete_mode = if transfer_type == OperationType::Delete {
+        DeleteMode::from_config(&common.rclone_config)?
+    } else {
+        DeleteMode::Files
+    };
     if target_pairs.is_empty()
         || target_pairs
             .iter()
@@ -754,6 +834,10 @@ async fn submit_transfer_batch_inner(
             .enumerate()
             .any(|(i, (_, dest))| target_pairs[..i].iter().any(|(_, other)| other == dest));
 
+    // The empty folders can only be removed once the files are gone, and the calls of one
+    // batch run at the same time: every delete then its rmdirs is a chain.
+    let then_rmdirs = delete_mode == DeleteMode::FilesAndEmptyFolders;
+
     let mut inputs = Vec::new();
     let mut chain_jobs = Vec::new();
 
@@ -800,7 +884,7 @@ async fn submit_transfer_batch_inner(
             let (endpoint, payload) =
                 build_special_transfer_payload(&app, &backend, &params).await?;
             (endpoint.to_string(), payload)
-        } else if one_by_one {
+        } else if one_by_one || then_rmdirs {
             let mut payload = params.to_rclone_body(windows)?;
             if metadata.vss_session.is_some() {
                 constrain_vss_payload(&mut payload)?;
@@ -826,11 +910,19 @@ async fn submit_transfer_batch_inner(
             vec![source]
         };
         job_metadata.destination = dest;
+        // Only folders hold empty folders; a file source is deleted as a file.
+        // They stay Delete jobs: a profile's running state and its Stop button go by job type.
+        let rmdirs = (then_rmdirs && is_dir).then(|| ChainJob {
+            endpoint: operations::RMDIRS.to_string(),
+            payload: rmdirs_after(&payload),
+            metadata: job_metadata.clone(),
+        });
         chain_jobs.push(ChainJob {
             endpoint,
             payload,
             metadata: job_metadata,
         });
+        chain_jobs.extend(rmdirs);
     }
     if one_by_one {
         chain_jobs.reverse();
@@ -1294,6 +1386,25 @@ mod batch_tests {
             &json!({}),
         )
         .unwrap()
+    }
+
+    #[tokio::test]
+    async fn delete_and_empty_folders_start_with_the_delete_of_the_first_source() {
+        let mut runner =
+            BatchBackend::new(vec![("old", Ok(true)), ("older", Ok(true))], true).await;
+        let mut common = common_config();
+        common.source = vec!["drive:old".into(), "drive:older".into()];
+        common.dest = String::new();
+        common.rclone_config = json!({"deleteMode": "filesAndEmptyFolders"});
+        let error = runner
+            .submit(OperationType::Delete, &common)
+            .await
+            .unwrap_err();
+        assert!(error.contains("batch captured"), "{error}");
+        let requests = runner.requests().await;
+        // One job at a time, not a job/batch: the rmdirs must wait for the delete.
+        assert_eq!(requests[2].0, "/operations/delete");
+        assert!(requests[2].1["fs"].as_str().unwrap().ends_with(":old"));
     }
 
     #[tokio::test]
@@ -2173,9 +2284,6 @@ mod tests {
             )]));
             let mut body = params.to_rclone_body(false).unwrap();
             let endpoint = body.as_object_mut().unwrap().remove("_path").unwrap();
-            // These compatibility aliases are redundant with _config.DryRun.
-            body.as_object_mut().unwrap().remove("dryRun");
-            body.as_object_mut().unwrap().remove("dry_run");
             let output = std::process::Command::new("rclone")
                 .arg("--config")
                 .arg(&config)
@@ -2199,6 +2307,249 @@ mod tests {
             assert!(selected.join("keep.txt").exists());
             assert!(selected.join("nested/keep.txt").exists());
             assert!(outside.exists());
+        }
+    }
+
+    fn delete_params(mode: Option<&str>, is_dir: bool) -> GenericTransferParams {
+        let mut params = special_params(OperationType::Delete, false);
+        params.source = if is_dir {
+            "drive:old"
+        } else {
+            "drive:old/a.txt"
+        }
+        .into();
+        params.rclone_config = match mode {
+            Some(mode) => json!({"deleteMode": mode}),
+            None => json!({}),
+        };
+        params.backend_options = None;
+        params.runtime_remote_options = None;
+        params.is_dir = is_dir;
+        params
+    }
+
+    #[test]
+    fn delete_mode_picks_the_endpoint_and_defaults_to_delete() {
+        for (mode, endpoint) in [
+            (None, operations::DELETE),
+            (Some(""), operations::DELETE),
+            (Some("files"), operations::DELETE),
+            (Some("filesAndEmptyFolders"), operations::DELETE),
+            (Some("purge"), operations::PURGE),
+            (Some("emptyFolders"), operations::RMDIRS),
+        ] {
+            let body = delete_params(mode, true).to_rclone_body(false).unwrap();
+            assert_eq!(body["_path"], endpoint, "{mode:?}");
+            assert_eq!(body["fs"], "drive:old", "{mode:?}");
+            // The mode is the app's, not an rclone parameter.
+            assert!(body.get("deleteMode").is_none(), "{mode:?}");
+        }
+        let error = delete_params(Some("everything"), true)
+            .to_rclone_body(false)
+            .unwrap_err();
+        assert!(error.contains("deleteMode"), "{error}");
+    }
+
+    #[test]
+    fn only_the_delete_modes_that_obey_filters_are_given_them() {
+        for (mode, filtered) in [
+            (None, true),
+            (Some("files"), true),
+            (Some("filesAndEmptyFolders"), true),
+            (Some("purge"), false),
+            (Some("emptyFolders"), false),
+        ] {
+            let body = delete_params(mode, true).to_rclone_body(false).unwrap();
+            assert_eq!(body.get("_filter").is_some(), filtered, "{mode:?}");
+        }
+    }
+
+    #[test]
+    fn purge_and_empty_folders_take_the_folder_as_fs_with_an_empty_remote() {
+        let purge = delete_params(Some("purge"), true)
+            .to_rclone_body(false)
+            .unwrap();
+        assert_eq!(purge["remote"], "");
+        assert!(purge.get("leaveRoot").is_none());
+        let empty = delete_params(Some("emptyFolders"), true)
+            .to_rclone_body(false)
+            .unwrap();
+        assert_eq!(empty["remote"], "");
+        assert_eq!(empty["leaveRoot"], true);
+        for body in [&purge, &empty] {
+            assert_eq!(body["dry_run"], false);
+        }
+    }
+
+    #[test]
+    fn a_file_is_deleted_as_a_file_except_by_the_modes_that_need_a_folder() {
+        for mode in [
+            None,
+            Some("files"),
+            Some("filesAndEmptyFolders"),
+            Some("purge"),
+        ] {
+            let body = delete_params(mode, false).to_rclone_body(false).unwrap();
+            assert_eq!(body["_path"], operations::DELETEFILE, "{mode:?}");
+            assert_eq!(body["fs"], "drive:");
+            assert_eq!(body["remote"], "old/a.txt");
+        }
+        let error = delete_params(Some("emptyFolders"), false)
+            .to_rclone_body(false)
+            .unwrap_err();
+        assert!(
+            error.contains("backendErrors.operations.directoriesOnly"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn rmdirs_after_a_delete_keeps_the_folder_and_drops_the_filters() {
+        let delete = delete_params(Some("filesAndEmptyFolders"), true)
+            .to_rclone_body(false)
+            .unwrap();
+        assert!(delete.get("_filter").is_some());
+        let rmdirs = rmdirs_after(&delete);
+        assert_eq!(rmdirs["fs"], "drive:old");
+        assert_eq!(rmdirs["remote"], "");
+        assert_eq!(rmdirs["leaveRoot"], true);
+        assert_eq!(rmdirs["dry_run"], delete["dry_run"]);
+        assert!(rmdirs.get("_filter").is_none());
+        // The delete it follows is untouched.
+        assert!(delete.get("_filter").is_some());
+    }
+
+    #[test]
+    #[ignore = "requires the rclone executable with RC support"]
+    fn every_delete_mode_does_what_it_says_on_a_real_tree() {
+        let directory = tempfile::tempdir().unwrap();
+        let config = directory.path().join("rclone.conf");
+        std::fs::write(&config, b"").unwrap();
+        let build = |name: &str| {
+            let root = directory.path().join(name);
+            for folder in ["empty/inner", "mixed/inner", "only logs"] {
+                std::fs::create_dir_all(root.join(folder)).unwrap();
+            }
+            for file in [
+                "a.txt",
+                "a.log",
+                "mixed/b.txt",
+                "mixed/inner/c.log",
+                "only logs/d.log",
+            ] {
+                std::fs::write(root.join(file), b"test").unwrap();
+            }
+            root
+        };
+        let call = |params: &GenericTransferParams, rmdirs_after_delete: bool| {
+            let mut body = params.to_rclone_body(false).unwrap();
+            let endpoint = body.as_object_mut().unwrap().remove("_path").unwrap();
+            let mut calls = vec![(endpoint.as_str().unwrap().to_string(), body.clone())];
+            if rmdirs_after_delete {
+                let mut rmdirs = rmdirs_after(&body);
+                rmdirs.as_object_mut().unwrap().remove("_path");
+                calls.push((operations::RMDIRS.to_string(), rmdirs));
+            }
+            for (endpoint, body) in calls {
+                let output = std::process::Command::new("rclone")
+                    .arg("--config")
+                    .arg(&config)
+                    .args(["rc", "--loopback", &endpoint, "--json", &body.to_string()])
+                    .output()
+                    .unwrap();
+                assert!(
+                    output.status.success(),
+                    "{endpoint}: {}",
+                    String::from_utf8_lossy(&output.stderr)
+                );
+            }
+        };
+        let listing = |root: &std::path::Path| {
+            let mut entries = Vec::new();
+            let mut stack = vec![root.to_path_buf()];
+            if !root.exists() {
+                stack.clear();
+            }
+            while let Some(path) = stack.pop() {
+                for entry in std::fs::read_dir(&path).unwrap() {
+                    let path = entry.unwrap().path();
+                    let relative = path
+                        .strip_prefix(root)
+                        .unwrap()
+                        .to_str()
+                        .unwrap()
+                        .to_string();
+                    entries.push(if path.is_dir() {
+                        format!("{relative}/")
+                    } else {
+                        relative
+                    });
+                    if path.is_dir() {
+                        stack.push(path);
+                    }
+                }
+            }
+            entries.sort();
+            entries
+        };
+        // Files that are not `*.log` go; the filter keeps the logs, so the folders that
+        // hold them must stay and the run must not fail on them.
+        let filter = Some(HashMap::from([(
+            "ExcludeRule".to_string(),
+            json!(["*.log"]),
+        )]));
+        let cases: [(&str, bool, Vec<&str>); 4] = [
+            (
+                "files",
+                false,
+                vec![
+                    "a.log",
+                    "empty/",
+                    "empty/inner/",
+                    "mixed/",
+                    "mixed/inner/",
+                    "mixed/inner/c.log",
+                    "only logs/",
+                    "only logs/d.log",
+                ],
+            ),
+            (
+                "filesAndEmptyFolders",
+                true,
+                vec![
+                    "a.log",
+                    "mixed/",
+                    "mixed/inner/",
+                    "mixed/inner/c.log",
+                    "only logs/",
+                    "only logs/d.log",
+                ],
+            ),
+            ("purge", false, vec![]),
+            (
+                "emptyFolders",
+                false,
+                vec![
+                    "a.log",
+                    "a.txt",
+                    "mixed/",
+                    "mixed/b.txt",
+                    "mixed/inner/",
+                    "mixed/inner/c.log",
+                    "only logs/",
+                    "only logs/d.log",
+                ],
+            ),
+        ];
+        for (mode, then_rmdirs, expected) in cases {
+            let root = build(mode);
+            let mut params = delete_params(Some(mode), true);
+            params.source = root.to_str().unwrap().into();
+            params.filter_options.clone_from(&filter);
+            call(&params, then_rmdirs);
+            assert_eq!(listing(&root), expected, "{mode}");
+            // Everything but a purge keeps the folder itself.
+            assert_eq!(root.exists(), mode != "purge", "{mode}");
         }
     }
 

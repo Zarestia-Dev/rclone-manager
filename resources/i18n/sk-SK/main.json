@@ -1603,6 +1603,27 @@
       "mountDriveLettersUnavailable": "Písmená jednotiek sa nepodarilo overiť. Skús znova.",
       "mountFolderLocalDrive": "Vyber priečinok na lokálnom disku.",
       "mountFolderAlreadyExists": "Priečinok pripojenia už existuje. Použi nový názov.",
+      "deleteMode": {
+        "files": {
+          "title": "Odstrániť súbory",
+          "description": "Odstráni súbory, ktoré zodpovedajú filtrom. Priečinky zostanú."
+        },
+        "filesAndEmptyFolders": {
+          "title": "Odstrániť súbory a prázdne priečinky",
+          "description": "Odstráni súbory, ktoré zodpovedajú filtrom, a potom všetky priečinky, ktoré zostali prázdne. Samotný vybraný priečinok zostane.",
+          "note": "Filtre určujú, ktoré súbory sa odstránia. Prázdne priečinky sa odstránia potom, už bez filtrov: priečinok, ktorý vylučuje pravidlo filtra, sa odstráni tiež, ak je prázdny. Skúšobný beh zobrazí iba priečinky, ktoré sú prázdne už teraz, pretože sa neodstráni žiadny súbor."
+        },
+        "purge": {
+          "title": "Odstrániť celý priečinok",
+          "description": "Odstráni samotný priečinok so všetkým, čo obsahuje, aj so súbormi, ktoré filtre vylučujú.",
+          "note": "Odstránenie celého priečinka ignoruje filtre: priečinok sa odstráni so všetkým obsahom, aj so súbormi, ktoré filtre vylučujú."
+        },
+        "emptyFolders": {
+          "title": "Odstrániť prázdne priečinky",
+          "description": "Odstráni priečinky, v ktorých nie sú žiadne súbory. Žiadny súbor sa nezmení a samotný vybraný priečinok zostane.",
+          "note": "Odstránenie prázdnych priečinkov ignoruje filtre a nezmení žiadny súbor."
+        }
+      },
       "multiSourceOneWayInfo": "Zistilo sa viacero zdrojových ciest. Automaticky sa zapla jednosmerná kontrola, aby rclone overil každý zdroj voči cieľu.",
       "multiSourceSyncInfo": "Zdroje sa synchronizujú ako jeden priečinok: v cieli zostane každý súbor, ktorý je aspoň v jednom z nich. Ak je rovnaká cesta vo viacerých zdrojoch, použije sa súbor zo zdroja, ktorý je v zozname prvý; ak je zapnutý „Rýchly výpis“, nie je to zaručené. Kopírovanie na strane servera sa nepoužije, ani keď sú zdroj a cieľ na tom istom vzdialenom úložisku.",
       "multiSourceCopyInfo": "Zdroje sa kopírujú jeden po druhom, počnúc posledným v zozname. Ak je rovnaká cesta vo viacerých zdrojoch, v cieli zostane súbor zo zdroja, ktorý je v zozname prvý. Ak niektorý zdroj zlyhá, zdroje, ktoré ešte čakajú, sa neskopírujú.",

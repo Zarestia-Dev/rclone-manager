@@ -63,6 +63,7 @@ impl JobCache {
             jobs: RwLock::new(HashMap::new()),
             own_jobs: parking_lot::Mutex::new(HashMap::new()),
             changed: tokio::sync::Notify::new(),
+            adoption: parking_lot::Mutex::default(),
         }
     }
 
@@ -93,19 +94,37 @@ impl JobCache {
         backend_name: String,
         request: Option<Arc<crate::rclone::commands::job::JobRequest>>,
     ) {
+        self.add_job(Self::running_job(
+            jobid,
+            metadata,
+            backend_name,
+            request,
+            chrono::Utc::now(),
+        ))
+        .await;
+    }
+
+    /// A job rclone runs, started at `start_time`, as the cache lists it until it ends.
+    pub(crate) fn running_job(
+        jobid: u64,
+        metadata: crate::rclone::commands::job::JobMetadata,
+        backend_name: String,
+        request: Option<Arc<crate::rclone::commands::job::JobRequest>>,
+        start_time: chrono::DateTime<chrono::Utc>,
+    ) -> JobInfo {
         let group = metadata.group_name();
         let exec_id = metadata
             .execute_id
             .clone()
             .or_else(|| Some(uuid::Uuid::new_v4().to_string()));
-        let job = JobInfo {
+        JobInfo {
             stats_revision: 0,
             jobid,
             job_type: metadata.job_type,
             remote_name: metadata.remote_name,
             source: metadata.source,
             destination: metadata.destination,
-            start_time: chrono::Utc::now(),
+            start_time,
             end_time: None,
             status: JobStatus::Running,
             error: None,
@@ -123,9 +142,59 @@ impl JobCache {
             report_counts: None,
             request,
             failed_files: None,
-        };
+        }
+    }
 
-        self.add_job(job).await;
+    /// The ids among rclone's `running` jobs that deserve a look because no job of the cache
+    /// explains them.
+    ///
+    /// Every rc call is a job of rclone, also the polls of this app, so a running id alone says
+    /// nothing. An id counts only when it was unexplained at the call before as well: a call
+    /// lasts less than a poll, and a job the app has just started is in the cache by then (its
+    /// id is known to rclone a moment before the cache). An id is returned once.
+    pub(crate) async fn adoption_candidates(&self, running: &[u64]) -> Vec<u64> {
+        let explained: HashSet<u64> = self
+            .jobs
+            .read()
+            .await
+            .iter()
+            .filter(|(_, job)| job.status.is_running())
+            .map(|(id, _)| *id)
+            .collect();
+        let mut adoption = self.adoption.lock();
+        adoption.examined.retain(|id| running.contains(id));
+        let unexplained: HashSet<u64> = running
+            .iter()
+            .copied()
+            .filter(|id| !explained.contains(id) && !adoption.examined.contains(id))
+            .collect();
+        let due: Vec<u64> = unexplained.intersection(&adoption.seen).copied().collect();
+        adoption.examined.extend(&due);
+        adoption.seen = unexplained;
+        due
+    }
+
+    /// Lists a job another session or client started, unless the cache already has it: a job
+    /// that runs under this id, or one of this group. A group names one job of the cache, and the
+    /// calls of a batch run in its group as jobs of rclone of their own, so they are the job
+    /// that started them. The check and the insertion are one step, so a job the app registers
+    /// meanwhile is not listed twice. Returns whether it was added.
+    pub(crate) async fn adopt_job(&self, job: JobInfo) -> bool {
+        let jobid = job.jobid;
+        let event = JobChangeEvent::changed(&job, false);
+        {
+            let mut jobs = self.jobs.write().await;
+            if jobs
+                .get(&jobid)
+                .is_some_and(|known| known.status.is_running())
+                || jobs.values().any(|known| known.group == job.group)
+            {
+                return false;
+            }
+            jobs.insert(jobid, job);
+        }
+        crate::services::bridge::emit(JOB_CACHE_CHANGED, event);
+        true
     }
 
     pub async fn add_job(&self, job: JobInfo) {
@@ -183,8 +252,6 @@ impl JobCache {
             .collect();
         let relinked = relink_parents(&mut jobs, &removed_jobs);
 
-        let remaining_groups: HashSet<String> = jobs.values().map(|j| j.group.clone()).collect();
-
         drop(jobs);
 
         if removed_jobs.is_empty() {
@@ -192,8 +259,7 @@ impl JobCache {
             return Err(crate::localized_error!("backendErrors.job.notFound"));
         }
 
-        self.announce_removed(removed_jobs, relinked, &remaining_groups, app)
-            .await;
+        self.announce_removed(removed_jobs, relinked, app).await;
         Ok(())
     }
 
@@ -573,12 +639,9 @@ impl JobCache {
         }
 
         let relinked = relink_parents(&mut jobs, &removed_jobs);
-        let remaining_groups: HashSet<String> = jobs.values().map(|j| j.group.clone()).collect();
-
         drop(jobs);
 
-        self.announce_removed(removed_jobs, relinked, &remaining_groups, app)
-            .await;
+        self.announce_removed(removed_jobs, relinked, app).await;
     }
 
     /// Drops the oldest finished jobs beyond [`MAX_FINISHED_JOBS`]. A job with children in
@@ -601,11 +664,9 @@ impl JobCache {
             .take(finished - MAX_FINISHED_JOBS)
             .filter_map(|(_, id)| jobs.remove(&id))
             .collect();
-        let remaining_groups: HashSet<String> = jobs.values().map(|j| j.group.clone()).collect();
         drop(jobs);
         // Only jobs without children go, so no remaining job links to one of them.
-        self.announce_removed(removed, Vec::new(), &remaining_groups, app)
-            .await;
+        self.announce_removed(removed, Vec::new(), app).await;
     }
 
     /// Drops rclone's stats of the groups no remaining job uses, then announces the removals and
@@ -614,10 +675,16 @@ impl JobCache {
         &self,
         removed_jobs: Vec<JobInfo>,
         relinked: Vec<JobChangeEvent>,
-        remaining_groups: &HashSet<String>,
         app: Option<&AppHandle>,
     ) {
         if let Some(app) = app {
+            let remaining_groups: HashSet<String> = self
+                .jobs
+                .read()
+                .await
+                .values()
+                .map(|j| j.group.clone())
+                .collect();
             for job in &removed_jobs {
                 if !job.group.is_empty() && !remaining_groups.contains(&job.group) {
                     cleanup_job_stats(app, job).await;
@@ -937,6 +1004,122 @@ mod tests {
                 .get("resolveJobId")
                 .is_none()
         );
+    }
+
+    fn running_ids(ids: &[u64]) -> Vec<u64> {
+        ids.to_vec()
+    }
+
+    #[tokio::test]
+    async fn a_running_job_is_looked_at_only_when_it_stays_unexplained() {
+        let cache = JobCache::new();
+        // Every rc call is a job of rclone: the ones of one poll are gone by the next.
+        assert!(
+            cache
+                .adoption_candidates(&running_ids(&[4, 5, 6]))
+                .await
+                .is_empty()
+        );
+        assert!(
+            cache
+                .adoption_candidates(&running_ids(&[7, 8]))
+                .await
+                .is_empty()
+        );
+
+        // 9 stays; it is looked at once.
+        assert!(
+            cache
+                .adoption_candidates(&running_ids(&[9, 10]))
+                .await
+                .is_empty()
+        );
+        assert_eq!(cache.adoption_candidates(&running_ids(&[9, 11])).await, [9]);
+        assert!(
+            cache
+                .adoption_candidates(&running_ids(&[9, 12]))
+                .await
+                .is_empty()
+        );
+        assert!(
+            cache
+                .adoption_candidates(&running_ids(&[9]))
+                .await
+                .is_empty()
+        );
+        // Once rclone no longer runs it, the id is forgotten as well.
+        assert!(
+            cache
+                .adoption_candidates(&running_ids(&[]))
+                .await
+                .is_empty()
+        );
+        assert!(
+            cache
+                .adoption_candidates(&running_ids(&[9]))
+                .await
+                .is_empty()
+        );
+        assert_eq!(cache.adoption_candidates(&running_ids(&[9])).await, [9]);
+    }
+
+    #[tokio::test]
+    async fn a_job_the_app_is_starting_is_never_taken_over() {
+        let cache = JobCache::new();
+        // rclone has the job and answers with its id; the cache gets it a moment later. A look at
+        // rclone in between finds it unexplained once...
+        assert!(
+            cache
+                .adoption_candidates(&running_ids(&[3]))
+                .await
+                .is_empty()
+        );
+        cache
+            .add_job(JobInfo {
+                jobid: 3,
+                ..JobInfo::for_test()
+            })
+            .await;
+        // ...but never again: the cache runs it.
+        assert!(
+            cache
+                .adoption_candidates(&running_ids(&[3]))
+                .await
+                .is_empty()
+        );
+        assert!(
+            cache
+                .adoption_candidates(&running_ids(&[3]))
+                .await
+                .is_empty()
+        );
+    }
+
+    #[tokio::test]
+    async fn a_job_is_taken_over_only_when_nothing_in_the_cache_is_that_job() {
+        let cache = JobCache::new();
+        let job = |jobid, group: &str, status| JobInfo {
+            jobid,
+            group: group.into(),
+            status,
+            ..JobInfo::for_test()
+        };
+
+        assert!(cache.adopt_job(job(1, "rcm/a", JobStatus::Running)).await);
+        // The app registered job 1 meanwhile (or follows it already).
+        assert!(!cache.adopt_job(job(1, "rcm/b", JobStatus::Running)).await);
+        assert_eq!(cache.get_job(1).await.unwrap().group, "rcm/a");
+
+        // A stopped job rclone is still ending is not a new job...
+        cache.stop_job(1).await.unwrap();
+        assert!(!cache.adopt_job(job(1, "rcm/a", JobStatus::Running)).await);
+        assert_eq!(cache.get_job(1).await.unwrap().status, JobStatus::Stopped);
+        // ...nor is a call of the batch that started it, which rclone runs as a job of its own...
+        assert!(!cache.adopt_job(job(2, "rcm/a", JobStatus::Running)).await);
+        assert!(cache.get_job(2).await.is_none());
+        // ...but the same id with another group is: rclone restarted and numbers from 1 again.
+        assert!(cache.adopt_job(job(1, "rcm/c", JobStatus::Running)).await);
+        assert_eq!(cache.get_job(1).await.unwrap().group, "rcm/c");
     }
 
     #[tokio::test]

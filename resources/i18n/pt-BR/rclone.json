@@ -1235,9 +1235,9 @@
     "title": "Nome do arquivo automático",
     "help": "Obtenha o nome do arquivo da URL ou dos cabeçalhos se o destino for uma pasta."
   },
-  "rmdirs": {
-    "title": "Remover Diretórios Vazios",
-    "help": "Remova diretórios vazios após excluir arquivos."
+  "delete_mode": {
+    "title": "Modo de exclusão",
+    "help": "O que a exclusão remove do diretório escolhido."
   },
   "format": {
     "title": "Formato de Arquivo",

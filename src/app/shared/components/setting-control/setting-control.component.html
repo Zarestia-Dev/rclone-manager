@@ -230,7 +230,9 @@
 <ng-template #optionLabel let-item="item">
   <div class="option-content">
     <span class="option-label">{{ item.Help || item.Value | translate }}</span>
-    @if (item.Help && item.Help !== item.Value) {
+    @if (item.Description) {
+      <span class="option-description">{{ item.Description | translate }}</span>
+    } @else if (item.Help && item.Help !== item.Value) {
       <small class="option-value-badge">{{ item.Value }}</small>
     }
   </div>

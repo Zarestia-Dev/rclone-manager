@@ -329,19 +329,21 @@ export class SettingControlComponent implements ControlValueAccessor, Validator 
     return this.translate.instant('shared.settingControl.errors.invalidValue');
   });
 
-  readonly controlOptionsList = computed<{ Value: string; Help?: string }[]>(() => {
-    const opt = this.mergedOption();
-    if (!opt) return [];
-    const examples = resolveOptionExamples(opt);
-    if (examples.length) return examples;
-    const names =
-      opt.Type === 'Encoding'
-        ? ENCODING_FLAGS
-        : opt.Type === 'DumpFlags'
-          ? DUMP_FLAGS_FALLBACK
-          : [];
-    return names.map(Value => ({ Value }));
-  });
+  readonly controlOptionsList = computed<{ Value: string; Help?: string; Description?: string }[]>(
+    () => {
+      const opt = this.mergedOption();
+      if (!opt) return [];
+      const examples = resolveOptionExamples(opt);
+      if (examples.length) return examples;
+      const names =
+        opt.Type === 'Encoding'
+          ? ENCODING_FLAGS
+          : opt.Type === 'DumpFlags'
+            ? DUMP_FLAGS_FALLBACK
+            : [];
+      return names.map(Value => ({ Value }));
+    }
+  );
 
   readonly controlType = computed<
     | 'numeric'

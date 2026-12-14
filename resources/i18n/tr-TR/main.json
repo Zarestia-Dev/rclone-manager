@@ -1587,6 +1587,27 @@
       "mountDriveLettersUnavailable": "Sürücü harfleri doğrulanamadı. Tekrar deneyin.",
       "mountFolderLocalDrive": "Yerel bir sürücüdeki klasörü seçin.",
       "mountFolderAlreadyExists": "Bağlama klasörü zaten var. Yeni bir ad kullanın.",
+      "deleteMode": {
+        "files": {
+          "title": "Dosyaları sil",
+          "description": "Filtrelere uyan dosyaları siler. Klasörler kalır."
+        },
+        "filesAndEmptyFolders": {
+          "title": "Dosyaları ve boş klasörleri sil",
+          "description": "Filtrelere uyan dosyaları siler, ardından boş kalan tüm klasörleri kaldırır. Seçilen klasörün kendisi kalır.",
+          "note": "Hangi dosyaların silineceğini filtreler belirler. Boş klasörler sonradan filtreler uygulanmadan kaldırılır; bu yüzden bir filtre kuralının hariç tuttuğu klasör de boşsa kaldırılır. Hiçbir dosya silinmediği için deneme çalıştırması yalnızca zaten boş olan klasörleri listeler."
+        },
+        "purge": {
+          "title": "Klasörü bütünüyle sil",
+          "description": "Filtrelerin hariç tuttuğu dosyalar dahil, klasörün kendisini ve içindeki her şeyi siler.",
+          "note": "Klasörü bütünüyle silme filtreleri yok sayar: klasör, filtrelerin hariç tuttuğu dosyalar dahil içindeki her şeyle birlikte silinir."
+        },
+        "emptyFolders": {
+          "title": "Boş klasörleri kaldır",
+          "description": "İçinde dosya bulunmayan klasörleri kaldırır. Hiçbir dosyaya dokunulmaz ve seçilen klasörün kendisi kalır.",
+          "note": "Boş klasörleri kaldırma filtreleri yok sayar ve hiçbir dosyaya dokunmaz."
+        }
+      },
       "multiSourceOneWayInfo": "Birden fazla kaynak yol algılandı. Rclone'un her bir kaynağı hedefle doğrulamasını sağlamak için tek yönlü kontrol otomatik olarak etkinleştirildi.",
       "multiSourceSyncInfo": "Kaynaklar tek bir klasör gibi senkronize edilir: hedefte, kaynaklardan en az birinde bulunan her dosya kalır. Aynı yol birden fazla kaynakta varsa listede önce gelen kaynağın dosyası kullanılır; “Hızlı Liste” açıkken bu garanti edilmez. Bir kaynak ile hedef aynı uzak bağlantıda olsa bile sunucu tarafı kopyalama kullanılmaz.",
       "multiSourceCopyInfo": "Kaynaklar listedeki sonuncudan başlayarak sırayla kopyalanır. Aynı yol birden fazla kaynakta varsa hedefte listede önce gelen kaynağın dosyası kalır. Bir kaynak başarısız olursa sırası gelmemiş kaynaklar kopyalanmaz.",

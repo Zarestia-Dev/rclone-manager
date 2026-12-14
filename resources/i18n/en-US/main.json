@@ -1587,6 +1587,27 @@
       "mountDriveLettersUnavailable": "Could not verify drive letters. Try again.",
       "mountFolderLocalDrive": "Choose a folder on a local drive.",
       "mountFolderAlreadyExists": "The mount folder already exists. Use a new folder name.",
+      "deleteMode": {
+        "files": {
+          "title": "Delete files",
+          "description": "Removes the files that match the filters. The folders stay."
+        },
+        "filesAndEmptyFolders": {
+          "title": "Delete files and empty folders",
+          "description": "Removes the files that match the filters, then every folder left empty. The chosen folder itself stays.",
+          "note": "The filters decide which files are deleted. The empty folders are removed afterwards without the filters, so a folder that a filter rule excludes is removed too if it is empty. A dry run lists only the folders that are empty already, because no file is deleted."
+        },
+        "purge": {
+          "title": "Purge",
+          "description": "Removes the folder itself with everything in it, even the files the filters exclude.",
+          "note": "Purge ignores the filters: the folder is removed with everything in it, also the files the filters exclude."
+        },
+        "emptyFolders": {
+          "title": "Remove empty folders",
+          "description": "Removes the folders that hold no files. No file is touched, and the chosen folder itself stays.",
+          "note": "Removing empty folders ignores the filters and touches no file."
+        }
+      },
       "multiSourceOneWayInfo": "Multiple source paths detected. One-way checking has been automatically enabled to ensure rclone verifies each source against the destination.",
       "multiSourceSyncInfo": "The sources are synced as one folder: the destination keeps every file that is in at least one of them. If the same path is in more than one source, the file from the first source in the list is used; with “Fast List” turned on, this is not guaranteed. Server-side copy is not used, even when a source and the destination are on the same remote.",
       "multiSourceCopyInfo": "The sources are copied one after another, starting with the last one in the list. If the same path is in more than one source, the file from the first source in the list ends up in the destination. If a source fails, the sources still waiting are not copied.",

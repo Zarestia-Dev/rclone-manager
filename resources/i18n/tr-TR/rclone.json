@@ -1235,9 +1235,9 @@
     "title": "Otomatik Dosya Adı",
     "help": "Hedef bir dizinse, dosya adını URL veya başlıklardan (headers) al."
   },
-  "rmdirs": {
-    "title": "Boş Dizinleri Sil",
-    "help": "Dosyaları sildikten sonra boş dizinleri kaldır."
+  "delete_mode": {
+    "title": "Silme modu",
+    "help": "Silmenin seçilen klasörden neyi kaldıracağı."
   },
   "format": {
     "title": "Arşiv Formatı",

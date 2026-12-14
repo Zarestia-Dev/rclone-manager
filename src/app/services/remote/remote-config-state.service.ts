@@ -1,4 +1,5 @@
 import { optionKey } from './utils/remote-config.utils';
+import { deleteModeTakesFilters } from './flag-definitions';
 import { BackendService } from '../infrastructure/system/backend.service';
 import { Injectable, Signal, computed, signal, inject, DestroyRef, effect } from '@angular/core';
 import { FormGroup, Validators, FormControl, FormBuilder } from '@angular/forms';
@@ -158,6 +159,12 @@ export class RemoteConfigStateService {
 
   readonly remoteFormStatus = toSignal(
     this.remoteForm.statusChanges.pipe(startWith(this.remoteForm.status))
+  );
+  private readonly deleteMode = toSignal(
+    this.remoteConfigForm.valueChanges.pipe(
+      map(() => this.remoteConfigForm.get('deleteConfig.options.deleteMode')?.value),
+      distinctUntilChanged()
+    )
   );
   readonly remoteConfigFormStatus = toSignal(
     this.remoteConfigForm.statusChanges.pipe(startWith(this.remoteConfigForm.status))
@@ -519,7 +526,11 @@ export class RemoteConfigStateService {
         profileKey: 'runtimeRemoteProfile',
       },
     ];
-    return showVfs ? all : all.slice(1);
+    const fields = showVfs ? all : all.slice(1);
+    // A delete that ignores the filters has no use for the filter profile.
+    return t === 'delete' && !deleteModeTakesFilters(this.deleteMode())
+      ? fields.filter(field => field.type !== 'filter')
+      : fields;
   });
 
   isStepClickable(step: number): boolean {

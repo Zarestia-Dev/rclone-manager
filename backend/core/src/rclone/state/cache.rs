@@ -31,6 +31,7 @@ impl RemoteCache {
             configs: RwLock::new(json!({})),
             mounted: RwLock::new(Vec::new()),
             serves: RwLock::new(Vec::new()),
+            started: parking_lot::Mutex::default(),
         }
     }
 
@@ -160,8 +161,9 @@ impl RemoteCache {
     }
 
     /// Update the mounts from the backend's rclone. A mount new to the cache that the app did not
-    /// start gets the saved profile or Quick Run it matches (see [`guess_mount_starter`]); the
-    /// settings are read only then, not on every poll.
+    /// start in this session gets what the app wrote down of it (see `started.rs`), else the
+    /// saved profile or Quick Run it matches (see [`guess_mount_starter`]); the settings are
+    /// read only then, not on every poll.
     pub async fn update_mounts_from_engine(
         &self,
         app: &AppHandle,
@@ -180,13 +182,21 @@ impl RemoteCache {
                 })
                 .collect()
         };
+        let unknown: Vec<usize> = unknown
+            .into_iter()
+            .filter(|&i| !self.restore_mount(&mut mounts[i]))
+            .collect();
         if !unknown.is_empty() && is_active(app, backend).await {
             let saved = saved_starters(app, OperationType::Mount);
             for i in unknown {
                 mounts[i].starter = guess_mount_starter(&saved, &mounts[i]);
             }
         }
-        self.update_mounts_if_changed(mounts).await
+        let changed = self.update_mounts_if_changed(mounts).await;
+        if changed {
+            self.save_started(app, backend).await;
+        }
+        changed
     }
 
     /// Adds one mount the backend's rclone started on its own (the Android documents provider
@@ -238,13 +248,21 @@ impl RemoteCache {
                 })
                 .collect()
         };
+        let unknown: Vec<usize> = unknown
+            .into_iter()
+            .filter(|&i| !self.restore_serve(&mut serves[i]))
+            .collect();
         if !unknown.is_empty() && is_active(app, backend).await {
             let saved = saved_starters(app, OperationType::Serve);
             for i in unknown {
                 serves[i].starter = guess_serve_starter(&saved, &serves[i]);
             }
         }
-        self.update_serves_if_changed(serves).await
+        let changed = self.update_serves_if_changed(serves).await;
+        if changed {
+            self.save_started(app, backend).await;
+        }
+        changed
     }
 
     /// Refresh mounted remotes from rclone API and update cache.
@@ -286,6 +304,7 @@ impl RemoteCache {
     /// Remote config loading is required for a usable backend; mount/serve
     /// discovery may fail when those capabilities are unavailable.
     pub async fn refresh_all(&self, app: AppHandle, backend: &Backend) -> Result<(), String> {
+        self.attach_current_run(&app, backend).await;
         let (remotes, _mounts, _serves) = tokio::join!(
             self.refresh_remotes_and_configs(app.clone(), backend),
             self.refresh_mounted_remotes(app.clone(), backend),

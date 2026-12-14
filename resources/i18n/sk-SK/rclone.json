@@ -1235,9 +1235,9 @@
     "title": "Automatický názov súboru",
     "help": "Ak je cieľom priečinok, získať názov súboru z URL alebo hlavičiek."
   },
-  "rmdirs": {
-    "title": "Odstrániť prázdne priečinky",
-    "help": "Po odstránení súborov odstrániť prázdne priečinky."
+  "delete_mode": {
+    "title": "Režim odstránenia",
+    "help": "Čo sa z vybraného priečinka odstráni."
   },
   "format": {
     "title": "Formát archívu",

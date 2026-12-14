@@ -607,17 +607,17 @@ pub mod job {
     /// ```
     pub const BATCH: &str = "job/batch";
 
-    // /// Lists the IDs of the running jobs
-    // ///
-    // /// Parameters: None.
-    // ///
-    // /// Results:
-    // ///
-    // /// - executeId - string id of rclone executing (change after restart)
-    // /// - jobids - array of integer job ids (starting at 1 on each restart)
-    // /// - runningIds - array of integer job ids that are running
-    // /// - finishedIds - array of integer job ids that are finished
-    // pub const LIST: &str = "job/list";
+    /// Lists the IDs of the running jobs
+    ///
+    /// Parameters: None.
+    ///
+    /// Results:
+    ///
+    /// - executeId - string id of rclone executing (change after restart)
+    /// - jobids - array of integer job ids (starting at 1 on each restart)
+    /// - runningIds - array of integer job ids that are running
+    /// - finishedIds - array of integer job ids that are finished
+    pub const LIST: &str = "job/list";
 
     /// Reads the status of the job ID
     ///
