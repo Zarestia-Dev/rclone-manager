@@ -51,33 +51,49 @@ upstream release targets; a Rust target alone is not evidence of application sup
 - [x] Rclone download mapping in `core/src/rclone/binaries/util.rs` (`get_arch`):
       `x86` → `386`, and 32-bit ARM → `arm-v7` / `arm-v6` / `arm` from the target
       features (Rust reports every one as `arm`).
-- [ ] Confirm the Linux x86 job (`i686`, built with `gcc-multilib`) on CI, then check
-      the downloads page parses its files.
-- [ ] Add a Linux ARMv7 build job: a cross C toolchain (`gcc-arm-linux-gnueabihf`), nfpm
-      architecture `arm7` and the file name `armv7` (AGENTS.md Rule 17 and the website
-      parser only know `x86` so far). Locally, `cargo zigbuild --target
-      armv7-unknown-linux-gnueabihf.2.31` builds the server (zig needs a writable
-      `ZIG_LIB_DIR` copy); the binary is untested, it needs an ARMv7 device or VM.
+- [ ] Confirm the Linux x86 (`i686`, built with `gcc-multilib`), ARMv7 and ARMv6 jobs on CI
+      (including their DEB, RPM and Arch packages), then check the downloads page parses
+      their files.
+- [x] Linux ARMv7 build job in `release-server.yml` (`armv7-unknown-linux-gnueabihf`,
+      cross-built on the x86_64 runner with `gcc-arm-linux-gnueabihf`, nfpm architecture
+      `arm7`, file name `armv7`, update target `linux-armv7`); AGENTS.md Rule 17, UPDATER.md
+      and the website parser and docs know the name. Checked locally with `cargo zigbuild
+      --target armv7-unknown-linux-gnueabihf.2.35` (zig needs a writable `ZIG_LIB_DIR` copy)
+      and run under `qemu-arm` with Debian's armhf glibc: `--version`, startup, HTTP, SSE and
+      the rclone engine work. Not tried: the CI job itself (the gcc cross toolchain), the
+      packages (nfpm `arm7` for DEB, RPM and Arch) and a real ARMv7 device (mounting,
+      transfers, signals).
 - [x] `aws-lc-sys` (rustls' default provider through `reqwest`, `axum-server` and
       `rumqttc`) stays next to `ring`: it built for x86 and ARMv7 without trouble, and
       `reqwest`'s `rustls-no-provider` needs a provider installed before every client
       and loses the post-quantum key exchange. MQTT builds its own `ring` config
       because rustls cannot pick a process default with both compiled in.
-- [ ] Evaluate Linux ARMv5/ARMv6 and MIPS/MIPSLE from Rclone's matrix. Windows x86 is
-      dropped: Windows 11 is 64-bit only and Windows 10 is out of support.
-      Check Rust target availability, TLS dependencies, C toolchains, minimum OS/libc,
-      and native credential storage before adding a build job.
-- [ ] Evaluate FreeBSD, NetBSD, OpenBSD, Solaris, AIX, and Plan 9 individually.
-      `core/src/rclone/binaries/provision.rs` currently accepts Linux/macOS/Windows only;
-      `netstat2` and other platform integrations also limit support. Replace or gate
-      unsupported integrations and document unavailable features before advertising
-      these platforms. Some may remain unsupported by Rust or required dependencies.
-- [ ] For every added target, verify build/linking, Rclone provisioning and
-      startup, HTTP/SSE, transfers, credential storage, signals/service shutdown,
-      and mounting where supported on a real machine or suitable VM.
-- [ ] Extend archive naming, website download parsing, and installation docs
-      together when a target is ready. Keep unsupported targets out of the download
-      list; document exact runtime requirements for each released archive.
+- [x] Linux ARMv6 build job in `release-server.yml` (`arm-unknown-linux-gnueabihf`, nfpm
+      `arm6`, file name `armv6`, update target `linux-armv6`; `target()` in `manifest.rs` tells
+      it from ARMv7 by the target features). It is built with `cargo zigbuild` (pinned
+      `cargo-zigbuild` and `ziglang` from pip, glibc 2.35), not with the cross gcc: the Ubuntu
+      `gcc-arm-linux-gnueabihf` and the start-up files of its C library are ARMv7 Thumb-2
+      code. Checked locally: `Tag_CPU_arch: v6`, and the server starts and answers HTTP under
+      `qemu-arm -cpu arm1176` with Raspbian's ARMv6 glibc 2.36. Not tried: the CI job, the
+      packages (nfpm `arm6`; the DEB is `armhf` like ARMv7's) and a real Raspberry Pi.
+      The server catalog grows to 28 entries, about 48 KiB at the 1.7 KiB per entry of 0.3.8
+      (27 KiB for 16 entries); versions up to 0.3.7 refuse more than 64 KiB, so one more
+      target of four files still fits (about 54 KiB), two more come close (about 61 KiB).
+
+**Not planned** (evaluated 2026-12-14 with `cargo zigbuild --release` of the server; keep
+these out of the download list unless a real user and a test machine turn up):
+
+- **Linux ARMv5 and MIPS/MIPSLE:** do not build. The CPUs have no 64-bit atomics and `ksni`,
+  `tower-http` and `rcman` (`storage/mod.rs:145`, `NEXT_TEMP_ID`) use `AtomicU64`, so fixing
+  rcman alone changes nothing. `ring` has no MIPS assembly, and MIPS devices are mostly
+  OpenWrt routers on musl while the server is a glibc build.
+- **FreeBSD, NetBSD:** `ring` and `aws-lc-sys` compile. `netstat2` (Linux, Android, macOS, iOS
+  and Windows only; `find_pids_on_port`) fails first; with it gated, `rclone-manager-core`
+  has no `monitor_network_changes` (`utils/io/network.rs`) and no `AutoLaunch` outside
+  Linux, macOS, Windows and Android, and `provision.rs` rejects the OS. FreeBSD is the only
+  realistic one (Rust tier 2, rclone builds it); it needs those three gates and a VM.
+- **OpenBSD, AIX, Plan 9, Solaris:** Rust tier 3 or unsupported, and zig cannot cross-compile
+  C for Solaris, so CI could not build them like the other targets.
 
 Android stays in the mobile release workflow. WebAssembly is not a standalone
 server target and is disabled in the inspected Rclone release matrix.

@@ -64,8 +64,8 @@ Do not alter previously published releases.
 
 Every release file is named `rclone-manager[-portable|-server]-<version>-<os>-<arch>`
 followed by its type's ending, with `<os>` one of `linux`, `windows`, `macos`,
-`android` and `<arch>` `x64` or `arm64` (the Linux server also `x86`, its update target
-`linux-i686`; Android also `armv7` and `x86`). The workflows
+`android` and `<arch>` `x64` or `arm64` (the Linux server also `x86`, `armv7` and `armv6`, their
+update targets `linux-i686`, `linux-armv7` and `linux-armv6`; Android also `armv7` and `x86`). The workflows
 give the files these names and `create-update-manifest.cjs` signs each under the name
 it has. Releases up to 0.3.7 used other names; installed versions find their file
 through the manifest's `asset`, so the names can change between releases.

@@ -42,7 +42,7 @@ function validateIdentity({ kind, target, version, asset }) {
     throw new Error('Invalid update kind');
   if (
     typeof target !== 'string' ||
-    !/^(linux|windows|macos|android)-(x86_64|aarch64|armv7|i686)$/.test(target)
+    !/^(linux|windows|macos|android)-(x86_64|aarch64|armv7|armv6|i686)$/.test(target)
   )
     throw new Error('Invalid update target');
   if (typeof version !== 'string' || !VERSION.test(version)) throw new Error('Invalid version');

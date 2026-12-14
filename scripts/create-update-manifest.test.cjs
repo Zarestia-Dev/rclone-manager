@@ -30,16 +30,25 @@ test('manifest binds the signed artifact to product, version, size and hash', ()
 });
 
 test('signs the 32-bit Linux server files under their own target', () => {
-  for (const [kind, asset] of [
-    ['deb', 'rclone-manager-server-1.2.3-linux-x86.deb'],
-    ['rpm', 'rclone-manager-server-1.2.3-linux-x86.rpm'],
-    ['pacman', 'rclone-manager-server-1.2.3-linux-x86.pkg.tar.zst'],
+  for (const [target, file] of [
+    ['linux-i686', 'x86'],
+    ['linux-armv7', 'armv7'],
+    ['linux-armv6', 'armv6'],
   ]) {
-    const manifest = createManifest({ ...input, kind, target: 'linux-i686', asset });
-    assert.equal(manifest.target, 'linux-i686');
-    assert.equal(manifest.asset, asset);
-    // The same file under a Windows target is refused.
-    assert.throws(() => createManifest({ ...input, kind, target: 'windows-i686', asset }));
+    for (const [kind, ending] of [
+      ['deb', '.deb'],
+      ['rpm', '.rpm'],
+      ['pacman', '.pkg.tar.zst'],
+    ]) {
+      const asset = `rclone-manager-server-1.2.3-linux-${file}${ending}`;
+      const manifest = createManifest({ ...input, kind, target, asset });
+      assert.equal(manifest.target, target);
+      assert.equal(manifest.asset, asset);
+      // The same file under a Windows target is refused.
+      assert.throws(() =>
+        createManifest({ ...input, kind, target: target.replace('linux', 'windows'), asset })
+      );
+    }
   }
 });
 

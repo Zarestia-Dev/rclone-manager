@@ -270,13 +270,25 @@ fn sha256(bytes: &[u8]) -> String {
         .collect()
 }
 
+/// The update target of this build, `<os>-<arch>`. Rust reports every 32-bit ARM as
+/// `arm`; the release files tell ARMv7 and ARMv6 apart, so the target features do.
 pub(super) fn target() -> String {
-    let arch = match std::env::consts::ARCH {
-        "arm" => "armv7",
+    let arch = arch_name(
+        std::env::consts::ARCH,
+        cfg!(target_feature = "v7"),
+        cfg!(target_feature = "v6"),
+    );
+    format!("{}-{arch}", std::env::consts::OS)
+}
+
+fn arch_name(arch: &str, v7: bool, v6: bool) -> &str {
+    match arch {
+        // ARMv7 implies ARMv6, so it is tested first.
+        "arm" if v7 => "armv7",
+        "arm" if v6 => "armv6",
         "x86" => "i686",
         other => other,
-    };
-    format!("{}-{arch}", std::env::consts::OS)
+    }
 }
 
 fn verify_signature(bytes: &[u8], signature: &str, key: &str) -> Result<(), String> {
@@ -311,6 +323,17 @@ pub(super) fn test_portable_manifest(target: &str) -> Manifest {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn targets_follow_the_release_files() {
+        assert_eq!(arch_name("x86_64", false, false), "x86_64");
+        assert_eq!(arch_name("aarch64", false, false), "aarch64");
+        assert_eq!(arch_name("x86", false, false), "i686");
+        assert_eq!(arch_name("arm", true, true), "armv7");
+        assert_eq!(arch_name("arm", false, true), "armv6");
+        // ARMv5 has no release file, so it reports no target of ours.
+        assert_eq!(arch_name("arm", false, false), "arm");
+    }
 
     #[test]
     fn legacy_payload_preparation_preserves_verified_binary_bytes() {
