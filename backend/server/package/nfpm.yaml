@@ -1,7 +1,7 @@
 # The server's DEB, RPM, Arch package and MSI. release-server.yml copies the
 # release build (and, for Arch, the systemd unit pointing at /usr/bin) to
 # backend/target/package/ and runs, from the repository root:
-#   VERSION=<version> ARCH=<amd64|arm64> nfpm package -f backend/server/package/nfpm.yaml -p <deb|rpm|archlinux|msi>
+#   VERSION=<version> ARCH=<amd64|arm64|386> nfpm package -f backend/server/package/nfpm.yaml -p <deb|rpm|archlinux|msi>
 # pacman versions have no "-": the Arch package gets 0.3.7beta.3 for 0.3.7-beta.3
 # (nfpm 2.49 drops the pre-release of an Arch version without an epoch).
 name: rclone-manager-server

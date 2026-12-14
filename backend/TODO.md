@@ -48,9 +48,18 @@ Only add targets supported by both Rclone and this application's dependencies.
 Rclone's `bin/cross-compile.go` (`osarches` and `archFlags`) is the reference for
 upstream release targets; a Rust target alone is not evidence of application support.
 
-- [ ] Add Linux ARMv7 and x86 first, after correcting Rclone download mappings in
-      `core/src/rclone/binaries/util.rs`. Rust reports `x86`, not `i686`; ARM needs an
-      explicit version/ABI mapping to Rclone's `arm-v7` archive name.
+- [x] Rclone download mapping in `core/src/rclone/binaries/util.rs` (`get_arch`):
+      `x86` → `386`, and 32-bit ARM → `arm-v7` / `arm-v6` / `arm` from the target
+      features (Rust reports every one as `arm`).
+- [ ] Add Linux ARMv7 and x86 build jobs. Needs cross C toolchains (`ring` and
+      `aws-lc-sys` compile C; `aws-lc-sys` comes from rustls' default provider through
+      `axum-server`, `reqwest` and `lettre`, although the workspace asks for `ring`),
+      the nfpm architectures (`386`, `arm7`) and the file names (`x86`, `armv7`, which
+      AGENTS.md Rule 17 and the website parser do not have yet). Locally,
+      `cargo zigbuild --target i686-unknown-linux-gnu.2.31` and
+      `armv7-unknown-linux-gnueabihf.2.31` both build the server (zig needs a writable
+      `ZIG_LIB_DIR` copy for ARM); the i686 binary starts and reports `x86`. The ARMv7
+      binary is untested: it needs an armhf glibc, a device or a VM.
 - [ ] Evaluate Windows x86 and Linux ARMv5/ARMv6, MIPS/MIPSLE from Rclone's matrix.
       Check Rust target availability, TLS dependencies, C toolchains, minimum OS/libc,
       and native credential storage before adding a build job.

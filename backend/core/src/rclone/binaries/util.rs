@@ -9,14 +9,31 @@ pub const RCLONE_EXECUTABLE: &str = "rclone.exe";
 #[cfg(not(windows))]
 pub const RCLONE_EXECUTABLE: &str = "rclone";
 
+/// The architecture as rclone names it in its release files. Rust reports every
+/// 32-bit ARM as `arm`; rclone builds `arm` (GOARM=5), `arm-v6` and `arm-v7`
+/// (`osarches` in its `bin/cross-compile.go`), so the target features decide.
 #[must_use]
 pub fn get_arch() -> String {
-    match std::env::consts::ARCH {
-        "x86_64" => "amd64".into(),
-        "aarch64" => "arm64".into(),
-        "i686" => "386".into(),
-        _ => "unknown".into(),
+    arch_name(
+        std::env::consts::ARCH,
+        cfg!(target_feature = "v7"),
+        cfg!(target_feature = "v6"),
+    )
+}
+
+fn arch_name(arch: &str, v7: bool, v6: bool) -> String {
+    match arch {
+        "x86_64" => "amd64",
+        "aarch64" => "arm64",
+        // Rust's `x86` is i586/i686; there is no `i686` architecture name.
+        "x86" => "386",
+        // ARMv7 implies ARMv6, so it is tested first.
+        "arm" if v7 => "arm-v7",
+        "arm" if v6 => "arm-v6",
+        "arm" => "arm",
+        _ => "unknown",
     }
+    .into()
 }
 
 pub fn safe_copy_rclone(from: &Path, to: &Path, binary_name: &str) -> Result<(), String> {
@@ -163,6 +180,20 @@ mod tests {
             "Unexpected arch: {}",
             arch
         );
+    }
+
+    #[test]
+    fn arch_names_follow_rclones_release_files() {
+        assert_eq!(arch_name("x86_64", false, false), "amd64");
+        assert_eq!(arch_name("aarch64", false, false), "arm64");
+        assert_eq!(arch_name("x86", false, false), "386");
+        assert_eq!(arch_name("arm", true, true), "arm-v7");
+        assert_eq!(arch_name("arm", false, true), "arm-v6");
+        assert_eq!(arch_name("arm", false, false), "arm");
+        // `i686` is never what Rust reports; riscv64 and the like have no rclone build.
+        assert_eq!(arch_name("i686", false, false), "unknown");
+        assert_eq!(arch_name("riscv64", false, false), "unknown");
+        assert_eq!(arch_name("", false, false), "unknown");
     }
 
     #[test]
