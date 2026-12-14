@@ -1235,9 +1235,9 @@
     "title": "Auto Filename",
     "help": "Get the filename from the URL or headers if destination is a directory."
   },
-  "rmdirs": {
-    "title": "Remove Empty Dirs",
-    "help": "Remove empty directories after deleting files."
+  "delete_mode": {
+    "title": "Delete mode",
+    "help": "What the delete removes from the chosen folder."
   },
   "format": {
     "title": "Archive Format",
