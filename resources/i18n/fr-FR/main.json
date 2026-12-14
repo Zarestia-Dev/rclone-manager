@@ -1587,6 +1587,27 @@
       "mountDriveLettersUnavailable": "Impossible de vérifier les lettres de lecteur. Réessayez.",
       "mountFolderLocalDrive": "Choisissez un dossier sur un lecteur local.",
       "mountFolderAlreadyExists": "Le dossier de montage existe déjà. Utilisez un nouveau nom.",
+      "deleteMode": {
+        "files": {
+          "title": "Supprimer les fichiers",
+          "description": "Supprime les fichiers qui correspondent aux filtres. Les dossiers sont conservés."
+        },
+        "filesAndEmptyFolders": {
+          "title": "Supprimer les fichiers et les dossiers vides",
+          "description": "Supprime les fichiers qui correspondent aux filtres, puis tous les dossiers devenus vides. Le dossier choisi est conservé.",
+          "note": "Les filtres déterminent quels fichiers sont supprimés. Les dossiers vides sont supprimés ensuite, sans les filtres : un dossier qu’une règle de filtre exclut est donc supprimé lui aussi s’il est vide. Une simulation n’énumère que les dossiers déjà vides, car aucun fichier n’est supprimé."
+        },
+        "purge": {
+          "title": "Purger",
+          "description": "Supprime le dossier lui-même avec tout son contenu, même les fichiers que les filtres excluent.",
+          "note": "La purge ignore les filtres : le dossier est supprimé avec tout son contenu, y compris les fichiers que les filtres excluent."
+        },
+        "emptyFolders": {
+          "title": "Supprimer les dossiers vides",
+          "description": "Supprime les dossiers qui ne contiennent aucun fichier. Aucun fichier n’est touché et le dossier choisi est conservé.",
+          "note": "La suppression des dossiers vides ignore les filtres et ne touche aucun fichier."
+        }
+      },
       "multiSourceOneWayInfo": "Plusieurs chemins source détectés. La vérification unidirectionnelle a été automatiquement activée pour s'assurer que rclone vérifie chaque source par rapport à la destination.",
       "multiSourceSyncInfo": "Les sources sont synchronisées comme un seul dossier : la destination conserve chaque fichier présent dans au moins l'une d'elles. Si le même chemin existe dans plusieurs sources, le fichier de la première source de la liste est utilisé ; avec « Listage rapide » activé, ce n'est pas garanti. La copie côté serveur n'est pas utilisée, même si une source et la destination se trouvent sur le même dépôt distant.",
       "multiSourceCopyInfo": "Les sources sont copiées l'une après l'autre, en commençant par la dernière de la liste. Si le même chemin existe dans plusieurs sources, c'est le fichier de la première source de la liste qui reste dans la destination. Si une source échoue, celles qui attendent encore ne sont pas copiées.",
