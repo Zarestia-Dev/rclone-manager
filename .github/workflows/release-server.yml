@@ -29,6 +29,21 @@ jobs:
             rust_target: "i686-unknown-linux-gnu"
             file_arch: "x86"
             nfpm_arch: "386"
+          # Cross-built on the x86_64 runner with gcc-arm-linux-gnueabihf.
+          - platform: "ubuntu-22.04"
+            os: "linux"
+            arch: "armv7"
+            rust_target: "armv7-unknown-linux-gnueabihf"
+            file_arch: "armv7"
+            nfpm_arch: "arm7"
+          # Built with zig: the Ubuntu cross gcc and the C library start-up files it links
+          # are ARMv7 code, which an ARMv6 CPU (Raspberry Pi 1 and Zero) cannot run.
+          - platform: "ubuntu-22.04"
+            os: "linux"
+            arch: "armv6"
+            rust_target: "arm-unknown-linux-gnueabihf"
+            file_arch: "armv6"
+            nfpm_arch: "arm6"
           - platform: "ubuntu-22.04-arm"
             os: "linux"
             arch: "aarch64"
@@ -64,7 +79,7 @@ jobs:
       TARGET: ${{ matrix.rust_target }}
       UPDATE_OS: ${{ matrix.os }}
       UPDATE_ARCH: ${{ matrix.arch }}
-      # Release files are named rclone-manager-server-<version>-<os>-<x64|arm64|x86>.
+      # Release files are named rclone-manager-server-<version>-<os>-<x64|arm64|x86|armv7|armv6>.
       FILE_ARCH: ${{ matrix.file_arch }}
       # nfpm.yaml reads its architecture from ARCH.
       ARCH: ${{ matrix.nfpm_arch }}
@@ -85,6 +100,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y pkg-config libdbus-1-dev libssl-dev zip
           if [ "$UPDATE_ARCH" = i686 ]; then sudo apt-get install -y gcc-multilib; fi
+          if [ "$UPDATE_ARCH" = armv7 ]; then
+            sudo apt-get install -y gcc-arm-linux-gnueabihf
+            echo CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER=arm-linux-gnueabihf-gcc >> "$GITHUB_ENV"
+          fi
+          if [ "$UPDATE_ARCH" = armv6 ]; then
+            python3 -m pip install --user cargo-zigbuild==0.24.1 ziglang==0.17.1
+            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          fi
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -108,7 +131,13 @@ jobs:
         run: npm run build
 
       - name: Build standalone server
-        run: cargo build --locked --release --manifest-path backend/Cargo.toml -p rclone-manager-server --target "$TARGET"
+        run: |
+          if [ "$UPDATE_ARCH" = armv6 ]; then
+            # The glibc of Ubuntu 22.04, like the other Linux builds.
+            cargo zigbuild --locked --release --manifest-path backend/Cargo.toml -p rclone-manager-server --target "$TARGET.2.35"
+          else
+            cargo build --locked --release --manifest-path backend/Cargo.toml -p rclone-manager-server --target "$TARGET"
+          fi
         shell: bash
 
       - name: Package and sign server archive
@@ -143,7 +172,7 @@ jobs:
         run: |
           case "$UPDATE_OS-$UPDATE_ARCH" in
             # nfpm itself runs on the x86_64 runner, whatever it packages.
-            linux-x86_64 | linux-i686) asset=Linux_x86_64.tar.gz ;;
+            linux-x86_64 | linux-i686 | linux-armv7 | linux-armv6) asset=Linux_x86_64.tar.gz ;;
             linux-aarch64) asset=Linux_arm64.tar.gz ;;
             windows-x86_64) asset=Windows_x86_64.zip ;;
             windows-aarch64) asset=Windows_arm64.zip ;;
