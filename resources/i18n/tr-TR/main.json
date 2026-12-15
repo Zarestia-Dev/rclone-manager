@@ -1409,7 +1409,13 @@
       "taskArguments": "Bağımsız değişkenler",
       "taskPrivileges": "Standart hesabı en düşük ayrıcalıklarla ve parola ile oturum açarak kullanın. Windows parola istemezse içe aktarmayı iptal edin.",
       "taskMissing": "Başlangıç görevi henüz içe aktarılmadı veya kaldırıldı. Etkinse, uygulama açılırken normal eşitleme yine çalışabilir.",
-      "taskMismatch": "Kayıtlı görevin hesabı, ayrıcalıkları veya eylemi farklı. Yöneticiye görevi devre dışı bırakmasını ve ayarlarını denetlemesini söyleyin.",
+      "taskMismatch": "Kayıtlı görevin hesabı, yetkileri, eylemi, tetikleyicisi veya çalıştırma ayarları farklı. Yöneticiden görevi devre dışı bırakmasını ve ayarları kontrol etmesini isteyin.",
+      "approvalCurrent": "Onay güncel.",
+      "approvalInvalid": "Onay geçersiz. Görevi kaldırıp yeniden hazırlayın.",
+      "lastRun": "Son çalıştırma",
+      "approvalRejected": "Çalıştırıcı, kaydedilen profili veya rclone yürütülebilir dosyasını reddetti.",
+      "taskPolicy": "{{seconds}} saniye gecikmeli tek bir başlangıç tetikleyicisi olduğunu, yeni örneklerin yok sayıldığını ve süre sınırının 12 saat olduğunu doğrulayın.",
+      "verifyRemoteTargets": "Ayrı yapılandırmadaki her uzak bağlantının doğru depolamayı gösterdiğini doğrulayın. Aynı ad başka bir konumu gösterebilir ve eşitleme hedefteki dosyaları silebilir.",
       "taskDisabled": "Zamanlanmış görev Windows’ta devre dışı.",
       "taskUnavailable": "Zamanlanmış görev doğrulanamadı.",
       "reapprove": "Kayıtlı eşitlemeyi yeniden onayla"
@@ -4036,6 +4042,7 @@
     "bootSync": {
       "unsupported": "Bu profil veya motor, Windows oturumu açılmadan eşitleme yapamaz.",
       "configPasswordInvalid": "Ayrı rclone yapılandırması bu parolayla açılamadı.",
+      "configRemotesMissing": "Ayrı rclone yapılandırmasında şu uzak bağlantılar eksik: {{remotes}}.",
       "setupFailed": "Başlangıç eşitlemesi ayarlanamadı.",
       "removeTaskFirst": "Onayı temizlemeden önce zamanlanmış görevi kaldırın.",
       "vssRequired": "Profil VSS gerektirir ve oturum açılmadan çalışamaz.",

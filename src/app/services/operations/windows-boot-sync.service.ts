@@ -14,7 +14,13 @@ export interface BootSyncStatus {
   taskPath: string | null;
   taskResult: number | null;
   taskState: 'missing' | 'matching' | 'mismatch' | 'disabled' | 'unavailable' | null;
-  taskDetails: { accountSid: string; command: string; arguments: string } | null;
+  taskDetails: {
+    accountSid: string;
+    command: string;
+    arguments: string;
+    bootDelaySecs: number;
+  } | null;
+  approvalState: 'current' | 'reapprovalRequired' | 'invalid' | null;
 }
 
 @Injectable({ providedIn: 'root' })

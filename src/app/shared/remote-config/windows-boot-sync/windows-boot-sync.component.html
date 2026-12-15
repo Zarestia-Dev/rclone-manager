@@ -22,18 +22,29 @@
             <input matInput readonly [value]="task.arguments" [title]="task.arguments" />
           </mat-form-field>
           <p>{{ 'wizards.bootSync.taskPrivileges' | translate }}</p>
+          <p>{{ 'wizards.bootSync.taskPolicy' | translate: { seconds: task.bootDelaySecs } }}</p>
+        }
+        @if (approvalMessage(); as message) {
+          <p role="status">{{ message | translate }}</p>
+        }
+        @if (taskMessage(); as message) {
+          <p role="status">{{ message | translate }}</p>
         }
         @if (resultMessage(); as message) {
-          <p role="status">{{ message | translate }}</p>
+          <p role="status">
+            <strong>{{ 'wizards.bootSync.lastRun' | translate }}</strong>
+            {{ message | translate }}
+          </p>
         }
         <button matButton type="button" (click)="refresh()">
           {{ 'wizards.bootSync.refresh' | translate }}
         </button>
         @if (boot.canConfigure) {
           @if (
-            current.taskState === 'matching' ||
-            current.taskState === 'missing' ||
-            current.taskState === 'disabled'
+            current.approvalState !== 'invalid' &&
+            (current.taskState === 'matching' ||
+              current.taskState === 'missing' ||
+              current.taskState === 'disabled')
           ) {
             <button matButton type="button" [disabled]="pending()" (click)="reapprove()">
               {{ 'wizards.bootSync.reapprove' | translate }}
@@ -46,6 +57,7 @@
       } @else if (boot.canConfigure) {
         @if (configuring()) {
           <p>{{ 'wizards.bootSync.consent' | translate }}</p>
+          <p>{{ 'wizards.bootSync.verifyRemoteTargets' | translate }}</p>
           <mat-form-field>
             <mat-label>{{ 'wizards.bootSync.configPath' | translate }}</mat-label>
             <input matInput [formControl]="configPath" />

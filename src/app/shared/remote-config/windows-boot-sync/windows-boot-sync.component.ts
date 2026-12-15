@@ -7,11 +7,14 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe } from '@ngx-translate/core';
+import { filter, merge } from 'rxjs';
+import { EventListenersService } from 'src/app/services/infrastructure/system/event-listeners.service';
 import {
   BootSyncStatus,
   WindowsBootSyncService,
@@ -45,9 +48,21 @@ export class WindowsBootSyncComponent {
   }));
   private readGeneration = 0;
 
-  protected readonly resultMessage = computed(() => {
-    const status = this.status();
-    switch (status?.taskState) {
+  protected readonly approvalMessage = computed(() => {
+    switch (this.status()?.approvalState) {
+      case 'current':
+        return 'wizards.bootSync.approvalCurrent';
+      case 'reapprovalRequired':
+        return 'wizards.bootSync.needsApproval';
+      case 'invalid':
+        return 'wizards.bootSync.approvalInvalid';
+      default:
+        return null;
+    }
+  });
+
+  protected readonly taskMessage = computed(() => {
+    switch (this.status()?.taskState) {
       case 'missing':
         return 'wizards.bootSync.taskMissing';
       case 'mismatch':
@@ -56,8 +71,13 @@ export class WindowsBootSyncComponent {
         return 'wizards.bootSync.taskDisabled';
       case 'unavailable':
         return 'wizards.bootSync.taskUnavailable';
+      default:
+        return null;
     }
-    const result = status?.taskResult;
+  });
+
+  protected readonly resultMessage = computed(() => {
+    const result = this.status()?.taskResult;
     if (result === null || result === undefined) return null;
     switch (result >>> 0) {
       case 0:
@@ -77,7 +97,7 @@ export class WindowsBootSyncComponent {
         return 'backendErrors.bootSync.standardAccountRequired';
       case 43:
       case 44:
-        return 'wizards.bootSync.needsApproval';
+        return 'wizards.bootSync.approvalRejected';
       case 45:
         return 'wizards.bootSync.configUnavailable';
       default:
@@ -86,6 +106,18 @@ export class WindowsBootSyncComponent {
   });
 
   constructor() {
+    const events = inject(EventListenersService);
+    merge(
+      events
+        .listenToEngineStatus()
+        .pipe(filter(event => event.status === 'ready' || event.status === 'restarted')),
+      events.listenToRemoteSettingsChanged().pipe(filter(remote => remote === this.remote()))
+    )
+      .pipe(
+        takeUntilDestroyed(),
+        filter(() => this.status()?.prepared === true)
+      )
+      .subscribe(() => void this.refresh());
     effect(() => {
       this.selection();
       this.configuring.set(false);

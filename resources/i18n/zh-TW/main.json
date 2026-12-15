@@ -1394,7 +1394,13 @@
       "taskArguments": "引數",
       "taskPrivileges": "使用標準帳戶與最低權限，並以密碼登入。如果 Windows 未要求輸入密碼，請取消匯入。",
       "taskMissing": "啟動工作尚未匯入或已移除。如果已啟用應用程式啟動時的常規同步，它仍可執行。",
-      "taskMismatch": "已註冊工作的帳戶、權限或動作不同。請管理員停用該工作並檢查設定。",
+      "taskMismatch": "已註冊工作的帳戶、權限、動作、觸發程序或執行設定不同。請讓系統管理員停用該工作並檢查設定。",
+      "approvalCurrent": "核准仍有效。",
+      "approvalInvalid": "核准無效。請移除工作並重新準備。",
+      "lastRun": "上次執行",
+      "approvalRejected": "執行程式拒絕了已儲存的設定檔或 rclone 執行檔。",
+      "taskPolicy": "請確認只有一個開機觸發程序，延遲為 {{seconds}} 秒，忽略新執行個體，執行時間上限為 12 小時。",
+      "verifyRemoteTargets": "請確認專用設定中的每個遠端連線都指向預期的儲存位置。同名連線可能指向其他位置，同步可能會刪除目的地的檔案。",
       "taskDisabled": "排程工作已在 Windows 中停用。",
       "taskUnavailable": "無法驗證排程工作。",
       "reapprove": "重新核准已儲存的同步"
@@ -3965,6 +3971,7 @@
     "bootSync": {
       "unsupported": "這個設定檔或引擎無法在登入 Windows 前同步。",
       "configPasswordInvalid": "無法以這個密碼開啟專用的 rclone 設定。",
+      "configRemotesMissing": "專用 rclone 設定缺少下列遠端連線：{{remotes}}。",
       "setupFailed": "無法完成開機同步設定。",
       "removeTaskFirst": "請先移除排程工作，再清除核准。",
       "vssRequired": "設定檔需要 VSS，因此無法在登入前執行。",

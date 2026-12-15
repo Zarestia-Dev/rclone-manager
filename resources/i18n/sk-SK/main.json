@@ -1424,7 +1424,13 @@
       "taskArguments": "Argumenty",
       "taskPrivileges": "Použi bežný účet s najnižšími oprávneniami a prihlásením pomocou hesla. Ak si Windows heslo nevyžiada, import zruš.",
       "taskMissing": "Úloha ešte nebola importovaná alebo bola odstránená. Ak je zapnuté bežné spustenie Sync pri štarte aplikácie, stále môže prebehnúť.",
-      "taskMismatch": "Registrovaná úloha má iný účet, oprávnenia alebo akciu. Požiadaj správcu, aby ju deaktivoval a skontroloval jej nastavenia.",
+      "taskMismatch": "Registrovaná úloha má iný účet, oprávnenia, akciu, spúšťač alebo nastavenia behu. Požiadaj správcu, aby ju deaktivoval a skontroloval jej nastavenia.",
+      "approvalCurrent": "Schválenie je aktuálne.",
+      "approvalInvalid": "Schválenie je neplatné. Odstráň úlohu a priprav ju znova.",
+      "lastRun": "Posledný beh",
+      "approvalRejected": "Pri tomto behu aplikácia odmietla uložený profil alebo program rclone.",
+      "taskPolicy": "Skontroluj jediný spúšťač pri štarte s odstupom {{seconds}} s, nastavenie nespúšťať novú inštanciu a časový limit 12 hodín.",
+      "verifyRemoteTargets": "Over, že každé vzdialené úložisko v samostatnej konfigurácii smeruje na správne miesto. Rovnaký názov môže smerovať inam a synchronizácia môže v cieli odstrániť súbory.",
       "taskDisabled": "Naplánovaná úloha je vo Windows deaktivovaná.",
       "taskUnavailable": "Naplánovanú úlohu sa nepodarilo overiť.",
       "reapprove": "Znova schváliť uložený Sync"
@@ -4108,6 +4114,7 @@
     "bootSync": {
       "unsupported": "Tento profil alebo jadro rclone nepodporuje synchronizáciu pred prihlásením do Windows.",
       "configPasswordInvalid": "Samostatnú konfiguráciu rclone sa s týmto heslom nepodarilo otvoriť.",
+      "configRemotesMissing": "V samostatnej konfigurácii rclone chýbajú tieto vzdialené úložiská: {{remotes}}.",
       "setupFailed": "Nastavenie synchronizácie pri štarte sa nepodarilo dokončiť.",
       "removeTaskFirst": "Pred zrušením schválenia odstráň naplánovanú úlohu.",
       "vssRequired": "Profil vyžaduje VSS a pred prihlásením sa nemôže spustiť.",

@@ -1,7 +1,9 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
+import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { EventListenersService } from 'src/app/services/infrastructure/system/event-listeners.service';
 import { WindowsBootSyncService } from 'src/app/services/operations/windows-boot-sync.service';
 import { WindowsBootSyncComponent } from './windows-boot-sync.component';
 
@@ -11,14 +13,25 @@ describe(WindowsBootSyncComponent.name, () => {
   const forget = vi.fn();
   const reapprove = vi.fn();
   const backendName = signal('Local');
+  let engineStatus: Subject<{ status: string }>;
+  let remoteSettings: Subject<string>;
 
   beforeEach(() => {
     vi.resetAllMocks();
     backendName.set('Local');
+    engineStatus = new Subject();
+    remoteSettings = new Subject();
     TestBed.configureTestingModule({
       imports: [WindowsBootSyncComponent],
       providers: [
         provideTranslateService(),
+        {
+          provide: EventListenersService,
+          useValue: {
+            listenToEngineStatus: () => engineStatus,
+            listenToRemoteSettingsChanged: () => remoteSettings,
+          },
+        },
         {
           provide: WindowsBootSyncService,
           useValue: { status, prepare, forget, reapprove, backendName, canConfigure: true },
@@ -63,7 +76,7 @@ describe(WindowsBootSyncComponent.name, () => {
       taskResult: -2147023511,
     });
     const fixture = await render();
-    expect(fixture.nativeElement.querySelector('[role=status]')?.textContent.trim()).toBe(
+    expect(fixture.nativeElement.querySelector('[role=status]')?.textContent).toContain(
       'wizards.bootSync.batchLogonDenied'
     );
     expect(prepare).not.toHaveBeenCalled();
@@ -79,6 +92,7 @@ describe(WindowsBootSyncComponent.name, () => {
         accountSid: 'S-1-5-21-1-2-3-1000',
         command: 'C:\\Trusted Install\\app.exe',
         arguments: '--run-windows-boot-sync "C:\\Fixture"',
+        bootDelaySecs: 60,
       },
     });
     const fixture = await render();
@@ -92,6 +106,7 @@ describe(WindowsBootSyncComponent.name, () => {
     expect(host.querySelector('[role=status]')?.textContent?.trim()).toBe(
       'wizards.bootSync.taskMismatch'
     );
+    expect(host.textContent).toContain('wizards.bootSync.taskPolicy');
     expect(host.textContent).not.toContain('wizards.bootSync.reapprove');
   });
 
@@ -109,6 +124,7 @@ describe(WindowsBootSyncComponent.name, () => {
     };
     button('wizards.bootSync.configure').click();
     fixture.detectChanges();
+    expect(host.textContent).toContain('wizards.bootSync.verifyRemoteTargets');
     const [path, password] = host.querySelectorAll('input');
     for (const [input, value] of [
       [path, 'C:\\Fixture\\rclone.conf'],
@@ -126,5 +142,31 @@ describe(WindowsBootSyncComponent.name, () => {
     fixture.detectChanges();
     expect(host.querySelector('input[type=password]')).toBeNull();
     expect(prepare).toHaveBeenCalledTimes(2);
+  });
+
+  it('updates current approval on rclone readiness or profile changes while keeping the last result', async () => {
+    const result = {
+      supported: true,
+      prepared: true,
+      taskState: 'matching',
+      taskResult: 0,
+    };
+    status
+      .mockResolvedValueOnce({ ...result, approvalState: 'current' })
+      .mockResolvedValue({ ...result, approvalState: 'reapprovalRequired' });
+    const fixture = await render();
+    const host: HTMLElement = fixture.nativeElement;
+    expect(host.textContent).toContain('wizards.bootSync.approvalCurrent');
+    remoteSettings.next('Another remote');
+    expect(status).toHaveBeenCalledTimes(1);
+    engineStatus.next({ status: 'ready' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(host.textContent).toContain('wizards.bootSync.needsApproval');
+    expect(host.textContent).toContain('wizards.bootSync.lastRun');
+    expect(host.textContent).toContain('wizards.bootSync.completed');
+    remoteSettings.next('Archive');
+    expect(status).toHaveBeenCalledTimes(3);
+    expect(reapprove).not.toHaveBeenCalled();
   });
 });

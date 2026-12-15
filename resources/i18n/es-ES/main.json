@@ -1409,7 +1409,13 @@
       "taskArguments": "Argumentos",
       "taskPrivileges": "Usa la cuenta estándar con privilegios mínimos e inicio de sesión con contraseña. Si Windows no pide su contraseña, cancela la importación.",
       "taskMissing": "La tarea de arranque aún no se ha importado o se ha eliminado. La sincronización al abrir la aplicación puede ejecutarse si está habilitada.",
-      "taskMismatch": "La cuenta, los privilegios o la acción de la tarea registrada son distintos. Pide al administrador que la deshabilite y revise su configuración.",
+      "taskMismatch": "La tarea registrada usa otra cuenta, permisos, acción, desencadenador o ajustes de ejecución. Pide al administrador que la deshabilite y revise su configuración.",
+      "approvalCurrent": "La aprobación está vigente.",
+      "approvalInvalid": "La aprobación no es válida. Elimina la tarea y prepárala de nuevo.",
+      "lastRun": "Última ejecución",
+      "approvalRejected": "El ejecutor rechazó el perfil guardado o el ejecutable de rclone.",
+      "taskPolicy": "Comprueba que haya un único desencadenador de inicio con un retraso de {{seconds}} segundos, que no se inicie otra instancia y que el límite sea de 12 horas.",
+      "verifyRemoteTargets": "Comprueba que cada remoto de la configuración dedicada apunte al almacenamiento previsto. Un mismo nombre puede apuntar a otro lugar y la sincronización puede borrar archivos del destino.",
       "taskDisabled": "La tarea programada está deshabilitada en Windows.",
       "taskUnavailable": "No se pudo verificar la tarea programada.",
       "reapprove": "Volver a aprobar la sincronización guardada"
@@ -4036,6 +4042,7 @@
     "bootSync": {
       "unsupported": "Este perfil o motor no puede sincronizar antes de iniciar sesión en Windows.",
       "configPasswordInvalid": "No se pudo abrir la configuración dedicada de rclone con esta contraseña.",
+      "configRemotesMissing": "En la configuración dedicada de rclone faltan estos remotos: {{remotes}}.",
       "setupFailed": "No se pudo completar la configuración de la sincronización al arrancar.",
       "removeTaskFirst": "Elimina la tarea programada antes de borrar esta aprobación.",
       "vssRequired": "El perfil requiere VSS y no se puede ejecutar antes de iniciar sesión.",

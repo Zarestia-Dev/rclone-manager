@@ -1409,7 +1409,13 @@
       "taskArguments": "Arguments",
       "taskPrivileges": "Use the standard account with least privilege and password-based logon. If Windows does not ask for its password, cancel the import.",
       "taskMissing": "The boot task has not been imported or was removed. Normal Sync at app startup can still run when enabled.",
-      "taskMismatch": "The registered task uses different account, privileges, or action settings. Ask the administrator to disable it and verify its settings.",
+      "taskMismatch": "The registered task uses different account, privileges, action, trigger, or run settings. Ask the administrator to disable it and verify its settings.",
+      "approvalCurrent": "Approval is current.",
+      "approvalInvalid": "The approval is invalid. Remove the task and prepare it again.",
+      "lastRun": "Last run",
+      "approvalRejected": "The runner rejected the saved profile or rclone executable.",
+      "taskPolicy": "Check a single startup trigger with a delay of {{seconds}} seconds, Ignore new instances, and a 12-hour time limit.",
+      "verifyRemoteTargets": "Verify that every remote in the dedicated configuration points to the intended storage. The same name can point elsewhere, and Sync can delete files at the destination.",
       "taskDisabled": "The scheduled task is disabled in Windows.",
       "taskUnavailable": "The scheduled task could not be verified.",
       "reapprove": "Reapprove saved Sync"
@@ -4036,6 +4042,7 @@
     "bootSync": {
       "unsupported": "This profile or backend cannot run Sync before Windows sign-in.",
       "configPasswordInvalid": "The dedicated rclone configuration could not be opened with this password.",
+      "configRemotesMissing": "The dedicated rclone configuration is missing these remotes: {{remotes}}.",
       "setupFailed": "The boot Sync setup could not be completed.",
       "removeTaskFirst": "Remove the scheduled task before clearing this approval.",
       "vssRequired": "The profile requires VSS and cannot run before sign-in.",

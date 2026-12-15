@@ -1,21 +1,19 @@
 use std::os::windows::fs::MetadataExt;
 use std::path::Path;
-use std::ptr::{null, null_mut};
+use std::ptr::null_mut;
 
-use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, VARIANT_TRUE};
+use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, VARIANT_FALSE, VARIANT_TRUE};
 use windows::Win32::System::TaskScheduler::{
-    IExecAction, IRegisteredTask, TASK_LOGON_PASSWORD, TASK_RUNLEVEL_LUA, TASK_STATE_RUNNING,
+    IBootTrigger, IExecAction, IRegisteredTask, ITaskDefinition, ITrigger,
+    TASK_INSTANCES_IGNORE_NEW, TASK_LOGON_PASSWORD, TASK_RUNLEVEL_LUA, TASK_STATE_RUNNING,
+    TASK_TRIGGER_BOOT,
 };
-use windows::Win32::System::Variant::VariantTimeToSystemTime;
 use windows::core::{BSTR, Interface};
-use windows_sys::Win32::Foundation::{FILETIME, SYSTEMTIME};
-use windows_sys::Win32::System::{
-    EventLog::*,
-    Time::{SystemTimeToFileTime, TzSpecificLocalTimeToSystemTimeEx},
-};
+use windows_sys::Win32::System::EventLog::*;
 use windows_sys::core::w;
 
 use super::super::{BootSyncTaskDetails, BootSyncTaskState};
+use super::TASK_EXECUTION_LIMIT;
 use crate::utils::app::{windows_scheduler::connect_local, windows_token::account_sid};
 
 /// Call the reader while all COM objects and their apartment are still alive.
@@ -72,14 +70,105 @@ pub(super) fn matches_details(
         action.WorkingDirectory(&mut working_directory)?;
         Ok(path.to_string().eq_ignore_ascii_case(&expected.command)
             && arguments == expected.arguments
-            && working_directory.is_empty())
+            && working_directory.is_empty()
+            && matches_schedule(&definition, expected.boot_delay_secs)?)
     }
+}
+
+fn matches_schedule(
+    definition: &ITaskDefinition,
+    expected_delay: u64,
+) -> windows::core::Result<bool> {
+    unsafe {
+        let triggers = definition.Triggers()?;
+        let mut count = 0;
+        triggers.Count(&mut count)?;
+        if count != 1 || !matches_boot_trigger(&triggers.get_Item(1)?, expected_delay)? {
+            return Ok(false);
+        }
+
+        let settings = definition.Settings()?;
+        let mut instances = Default::default();
+        let mut limit = BSTR::new();
+        let mut start_on_battery = VARIANT_TRUE;
+        let mut stop_on_battery = VARIANT_TRUE;
+        let mut idle_only = VARIANT_TRUE;
+        let mut network_only = VARIANT_TRUE;
+        let mut restarts = 0;
+        settings.MultipleInstances(&mut instances)?;
+        settings.ExecutionTimeLimit(&mut limit)?;
+        settings.DisallowStartIfOnBatteries(&mut start_on_battery)?;
+        settings.StopIfGoingOnBatteries(&mut stop_on_battery)?;
+        settings.RunOnlyIfIdle(&mut idle_only)?;
+        settings.RunOnlyIfNetworkAvailable(&mut network_only)?;
+        settings.RestartCount(&mut restarts)?;
+        Ok(instances == TASK_INSTANCES_IGNORE_NEW
+            && duration_seconds(&limit.to_string()) == duration_seconds(TASK_EXECUTION_LIMIT)
+            && [start_on_battery, stop_on_battery, idle_only, network_only]
+                .into_iter()
+                .all(|flag| flag == VARIANT_FALSE)
+            && restarts == 0)
+    }
+}
+
+fn matches_boot_trigger(trigger: &ITrigger, expected_delay: u64) -> windows::core::Result<bool> {
+    unsafe {
+        let mut kind = Default::default();
+        trigger.Type(&mut kind)?;
+        if kind != TASK_TRIGGER_BOOT {
+            return Ok(false);
+        }
+        let mut enabled = VARIANT_FALSE;
+        let (mut delay, mut start, mut end, mut repeat_interval, mut limit) = Default::default();
+        trigger.Enabled(&mut enabled)?;
+        trigger.StartBoundary(&mut start)?;
+        trigger.EndBoundary(&mut end)?;
+        trigger.Repetition()?.Interval(&mut repeat_interval)?;
+        trigger.ExecutionTimeLimit(&mut limit)?;
+        trigger.cast::<IBootTrigger>()?.Delay(&mut delay)?;
+        Ok(enabled == VARIANT_TRUE
+            && start.is_empty()
+            && end.is_empty()
+            && repeat_interval.is_empty()
+            // Windows can return the schema default when the trigger has no explicit limit.
+            && (limit.is_empty() || duration_seconds(&limit.to_string()) == Some(72 * 3600))
+            && duration_seconds(&delay.to_string()) == Some(expected_delay))
+    }
+}
+
+// Task Scheduler may serialize PT90S as PT1M30S. Compare the elapsed time.
+fn duration_seconds(value: &str) -> Option<u64> {
+    let value = value.strip_prefix('P')?;
+    let (mut seconds, remainder) = match value.split_once('D') {
+        Some((days, rest)) if days.bytes().all(|byte| byte.is_ascii_digit()) => {
+            (days.parse::<u64>().ok()?.checked_mul(86_400)?, rest)
+        }
+        Some(_) => return None,
+        None => (0, value),
+    };
+    if remainder.is_empty() && value.ends_with('D') {
+        return Some(seconds);
+    }
+    let mut time = remainder.strip_prefix('T')?;
+    if time.is_empty() {
+        return None;
+    }
+    for (unit, multiplier) in [('H', 3600), ('M', 60), ('S', 1)] {
+        if let Some((number, remainder)) = time.split_once(unit) {
+            if !number.bytes().all(|byte| byte.is_ascii_digit()) {
+                return None;
+            }
+            seconds = seconds.checked_add(number.parse::<u64>().ok()?.checked_mul(multiplier)?)?;
+            time = remainder;
+        }
+    }
+    time.is_empty().then_some(seconds)
 }
 
 pub(super) fn status(
     name: &str,
     expected: &BootSyncTaskDetails,
-    approval_file: &Path,
+    task_file: &Path,
 ) -> windows::core::Result<(BootSyncTaskState, Option<i32>)> {
     with_registered(name, |task| {
         let Some(task) = task else {
@@ -96,34 +185,17 @@ pub(super) fn status(
                 return Ok((BootSyncTaskState::Disabled, None));
             }
             let last_result = task.LastTaskResult()?;
-            let result = approval_file.metadata().ok().and_then(|meta| {
-                let approved = meta.last_write_time();
-                logon_failure(name, approved).or_else(|| {
-                    let last_run = local_date_as_file_time(task.LastRunTime().ok()?)?;
-                    (last_run < approved).then_some(0x41303)
-                })
-            });
+            // Reapproval replaces only the approval, so keep the task's actual run history.
+            let result = task_file
+                .metadata()
+                .ok()
+                .and_then(|meta| logon_failure(name, meta.last_write_time()));
             Ok((
                 BootSyncTaskState::Matching,
                 Some(result.unwrap_or(last_result)),
             ))
         }
     })
-}
-
-fn local_date_as_file_time(date: f64) -> Option<u64> {
-    let mut local = windows::Win32::Foundation::SYSTEMTIME::default();
-    let mut utc = SYSTEMTIME::default();
-    let mut file = FILETIME::default();
-    unsafe {
-        if VariantTimeToSystemTime(date, &mut local) == 0
-            || TzSpecificLocalTimeToSystemTimeEx(null(), (&raw const local).cast(), &mut utc) == 0
-            || SystemTimeToFileTime(&utc, &mut file) == 0
-        {
-            return None;
-        }
-    }
-    Some(u64::from(file.dwHighDateTime) << 32 | u64::from(file.dwLowDateTime))
 }
 
 struct EventHandle(EVT_HANDLE);
@@ -143,7 +215,7 @@ impl Drop for EventHandle {
 // Windows can reject the logon before it updates the task's last run fields.
 // Read the latest relevant record, including successful starts and registration
 // changes. Its order in the log avoids comparing timestamps from two Windows APIs.
-fn logon_failure(name: &str, prepared: u64) -> Option<i32> {
+fn logon_failure(name: &str, task_created: u64) -> Option<i32> {
     let query = format!(
         "*[System[(EventID=100 or EventID=101 or EventID=102 or EventID=104 or EventID=106 or EventID=140)] and EventData[Data[@Name='TaskName']='\\{name}']]"
     );
@@ -205,7 +277,7 @@ fn logon_failure(name: &str, prepared: u64) -> Option<i32> {
         if id.Type != EvtVarTypeUInt16 as u32
             || !matches!(id.Anonymous.UInt16Val, 101 | 104)
             || time.Type != EvtVarTypeFileTime as u32
-            || time.Anonymous.FileTimeVal < prepared
+            || time.Anonymous.FileTimeVal < task_created
         {
             return None;
         }
@@ -221,6 +293,31 @@ fn logon_failure(name: &str, prepared: u64) -> Option<i32> {
                     .map(|code| code as i32)
             }
             _ => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn compares_scheduler_durations_in_seconds() {
+        assert_eq!(duration_seconds("PT90S"), duration_seconds("PT1M30S"));
+        assert_eq!(duration_seconds("PT12H"), Some(43_200));
+        assert_eq!(duration_seconds("P3D"), duration_seconds("PT72H"));
+        assert_eq!(duration_seconds("P1DT12H"), duration_seconds("PT36H"));
+        assert_eq!(duration_seconds("PT0S"), Some(0));
+        for invalid in [
+            "",
+            "PT",
+            "PT1S1M",
+            "PT+12H",
+            "P+1D",
+            "PT1.5S",
+            "PT18446744073709551615H",
+        ] {
+            assert_eq!(duration_seconds(invalid), None, "{invalid}");
         }
     }
 }

@@ -1409,7 +1409,13 @@
       "taskArguments": "Argumentos",
       "taskPrivileges": "Use a conta padrão com privilégios mínimos e logon por senha. Se o Windows não solicitar a senha, cancele a importação.",
       "taskMissing": "A tarefa de inicialização ainda não foi importada ou foi removida. A sincronização ao iniciar o aplicativo ainda pode ser executada se estiver ativada.",
-      "taskMismatch": "A conta, os privilégios ou a ação da tarefa registrada são diferentes. Peça ao administrador para desativá-la e conferir suas configurações.",
+      "taskMismatch": "A tarefa registrada usa outra conta, permissões, ação, gatilho ou configurações de execução. Peça ao administrador para desativá-la e conferir as configurações.",
+      "approvalCurrent": "A aprovação está atualizada.",
+      "approvalInvalid": "A aprovação é inválida. Remova a tarefa e prepare-a novamente.",
+      "lastRun": "Última execução",
+      "approvalRejected": "O executor rejeitou o perfil salvo ou o executável do rclone.",
+      "taskPolicy": "Verifique se há um único gatilho de inicialização com atraso de {{seconds}} segundos, se novas instâncias são ignoradas e se o limite é de 12 horas.",
+      "verifyRemoteTargets": "Verifique se cada remoto na configuração dedicada aponta para o armazenamento pretendido. O mesmo nome pode apontar para outro local, e a sincronização pode excluir arquivos no destino.",
       "taskDisabled": "A tarefa agendada está desativada no Windows.",
       "taskUnavailable": "Não foi possível verificar a tarefa agendada.",
       "reapprove": "Reaprovar sincronização salva"
@@ -4036,6 +4042,7 @@
     "bootSync": {
       "unsupported": "Este perfil ou mecanismo não pode sincronizar antes do login no Windows.",
       "configPasswordInvalid": "Não foi possível abrir a configuração dedicada do rclone com esta senha.",
+      "configRemotesMissing": "Estes remotos estão ausentes na configuração dedicada do rclone: {{remotes}}.",
       "setupFailed": "Não foi possível concluir a configuração da sincronização na inicialização.",
       "removeTaskFirst": "Remova a tarefa agendada antes de limpar a aprovação.",
       "vssRequired": "O perfil requer VSS e não pode ser executado antes do login.",

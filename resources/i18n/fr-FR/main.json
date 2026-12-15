@@ -1409,7 +1409,13 @@
       "taskArguments": "Arguments",
       "taskPrivileges": "Utilisez le compte standard avec les privilèges minimaux et une connexion par mot de passe. Si Windows ne demande pas le mot de passe, annulez l’importation.",
       "taskMissing": "La tâche de démarrage n’a pas été importée ou a été supprimée. La synchronisation au lancement de l’application peut encore s’exécuter si elle est activée.",
-      "taskMismatch": "Le compte, les privilèges ou l’action de la tâche enregistrée diffèrent. Demandez à l’administrateur de la désactiver et de vérifier ses paramètres.",
+      "taskMismatch": "La tâche enregistrée utilise un compte, des privilèges, une action, un déclencheur ou des paramètres d’exécution différents. Demandez à l’administrateur de la désactiver et de vérifier ses paramètres.",
+      "approvalCurrent": "L’approbation est à jour.",
+      "approvalInvalid": "L’approbation est invalide. Supprimez la tâche et préparez-la à nouveau.",
+      "lastRun": "Dernière exécution",
+      "approvalRejected": "Le programme d’exécution a refusé le profil enregistré ou l’exécutable rclone.",
+      "taskPolicy": "Vérifiez qu’il y a un seul déclencheur au démarrage, avec un délai de {{seconds}} secondes, que les nouvelles instances sont ignorées et que la durée est limitée à 12 heures.",
+      "verifyRemoteTargets": "Vérifiez que chaque stockage distant de la configuration dédiée pointe vers le bon emplacement. Un même nom peut désigner un autre stockage et la synchronisation peut supprimer des fichiers dans la destination.",
       "taskDisabled": "La tâche planifiée est désactivée dans Windows.",
       "taskUnavailable": "Impossible de vérifier la tâche planifiée.",
       "reapprove": "Approuver de nouveau la synchronisation enregistrée"
@@ -4036,6 +4042,7 @@
     "bootSync": {
       "unsupported": "Ce profil ou ce moteur ne peut pas effectuer de synchronisation avant la connexion à Windows.",
       "configPasswordInvalid": "Impossible d’ouvrir la configuration rclone dédiée avec ce mot de passe.",
+      "configRemotesMissing": "Il manque ces stockages distants dans la configuration rclone dédiée : {{remotes}}.",
       "setupFailed": "Impossible de terminer la configuration de la synchronisation au démarrage.",
       "removeTaskFirst": "Supprimez la tâche planifiée avant d’effacer cette approbation.",
       "vssRequired": "Le profil nécessite VSS et ne peut pas être exécuté avant la connexion.",

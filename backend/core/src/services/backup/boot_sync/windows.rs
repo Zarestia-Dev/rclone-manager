@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::{
-    BootSyncRequest, BootSyncStatus, BootSyncTaskDetails, BootSyncTaskState,
+    BootSyncApprovalState, BootSyncRequest, BootSyncStatus, BootSyncTaskDetails, BootSyncTaskState,
     plan::{PlanError, SyncPlan},
 };
 use crate::context::AppHandle;
@@ -28,6 +28,7 @@ const KEY_FILE: &str = "config.dpapi";
 const MAX_CONFIG: u64 = 8 * 1024 * 1024;
 const MAX_PLAN: u64 = 128 * 1024;
 const BOOT_DELAY_STEP_SECS: u64 = 30;
+const TASK_EXECUTION_LIMIT: &str = "PT12H";
 const BOOT_SYNC_RETRIES: u8 = 2;
 const BOOT_SYNC_RETRY_DELAY: Duration = Duration::from_secs(60);
 
@@ -82,11 +83,13 @@ pub async fn status(
         task_result: None,
         task_state: None,
         task_details: None,
+        approval_state: None,
     };
     if !supported {
         return Ok(status);
     }
     let root = profile_dir(app, remote, profile)?;
+    let engine = crate::services::check_binaries::read_rclone_binary(app);
     crate::utils::spawn_blocking(move || {
         if !root.join(PLAN_FILE).is_file() {
             return Ok(status);
@@ -94,24 +97,34 @@ pub async fn status(
         // Show the actual running program and Windows identity independently
         // of the two editable files the standard user controls.
         let exe = std::env::current_exe().map_err(|_| setup_failed())?;
-        let expected = task_details(&root, &exe, &standard_user_sid()?)?;
+        let sid = standard_user_sid()?;
         let task_path = task_file(&root)?;
-        let approval_matches = read_approval(&root).is_ok_and(|approval| {
+        let approval = read_approval(&root).ok();
+        let delay = approval
+            .as_ref()
+            .map_or_else(initial_boot_delay, |a| a.boot_delay_secs);
+        let expected = task_details(&root, &exe, &sid, delay)?;
+        let matching_identity = approval.as_ref().filter(|approval| {
             approval
                 .task_details(&root)
                 .is_ok_and(|saved| saved == expected)
         });
-        let (state, result) = if approval_matches {
-            task::status(&task_name(&root)?, &expected, &root.join(PLAN_FILE))
+        let (state, result) = if matching_identity.is_some() {
+            task::status(&task_name(&root)?, &expected, &task_path)
                 .unwrap_or((BootSyncTaskState::Unavailable, None))
         } else {
             (BootSyncTaskState::Mismatch, None)
         };
         status.prepared = true;
         status.task_path = Some(task_path);
-        status.task_details = Some(expected);
+        status.task_details = approval.as_ref().map(|_| expected);
         status.task_result = result;
         status.task_state = Some(state);
+        status.approval_state = Some(
+            matching_identity.map_or(BootSyncApprovalState::Invalid, |approval| {
+                approval.validity(&engine)
+            }),
+        );
         Ok(status)
     })
     .await
@@ -124,7 +137,17 @@ impl Approval {
             Some(path) => path.clone(),
             None => std::env::current_exe().map_err(|_| setup_failed())?,
         };
-        task_details(root, &executable, &self.owner_sid)
+        task_details(root, &executable, &self.owner_sid, self.boot_delay_secs)
+    }
+
+    fn validity(&self, engine: &Path) -> BootSyncApprovalState {
+        if self.plan.validate().is_err() {
+            BootSyncApprovalState::Invalid
+        } else if engine != self.engine.path || !self.profile.matches() || !self.engine.matches() {
+            BootSyncApprovalState::ReapprovalRequired
+        } else {
+            BootSyncApprovalState::Current
+        }
     }
 }
 
@@ -259,14 +282,32 @@ pub async fn reapprove(
                 "backendErrors.bootSync.taskDefinitionChanged"
             ));
         }
-        if !saved_profile.matches() || !engine.is_absolute() {
+        if !engine.is_absolute() {
+            return Err(crate::localized_error!(
+                "backendErrors.bootSync.approvalChanged"
+            ));
+        }
+        let new_engine = CheckedFile::new(engine).map_err(|_| setup_failed())?;
+        let key = read_limited(&root.join(KEY_FILE), MAX_PLAN)
+            .and_then(|bytes| dpapi::unprotect(&bytes))
+            .map_err(|_| crate::localized_error!("backendErrors.bootSync.configPasswordInvalid"))?;
+        let key = std::str::from_utf8(&key)
+            .map_err(|_| crate::localized_error!("backendErrors.bootSync.configPasswordInvalid"))?;
+        let config = root.join(CONFIG_FILE);
+        if !read_limited(&config, MAX_CONFIG).is_ok_and(|content| is_encrypted_config(&content)) {
+            return Err(crate::localized_error!(
+                "backendErrors.bootSync.encryptedConfigRequired"
+            ));
+        }
+        check_config_remotes(&new_engine.path, &root, &config, key, &plan)?;
+        if !saved_profile.matches() || !new_engine.matches() {
             return Err(crate::localized_error!(
                 "backendErrors.bootSync.approvalChanged"
             ));
         }
         approval.profile = saved_profile;
         approval.plan = plan;
-        approval.engine = CheckedFile::new(engine).map_err(|_| setup_failed())?;
+        approval.engine = new_engine;
         approval.executable = Some(current);
         replace_approval(&root, &approval).map_err(|_| setup_failed())
     })
@@ -396,14 +437,16 @@ fn prepare_files(
         let failed = || crate::localized_error!("backendErrors.bootSync.setupFailed");
         let boot_config = root.join(CONFIG_FILE);
         write_new(&boot_config, &config).map_err(|_| failed())?;
-        // listremotes reads the config without connecting to any of its remote endpoints.
-        if !rclone_command(&approval.engine.path, &root, &boot_config, &config_password)
-            .arg("listremotes")
-            .status()
-            .is_ok_and(|status| status.success())
-        {
+        check_config_remotes(
+            &approval.engine.path,
+            &root,
+            &boot_config,
+            &config_password,
+            &approval.plan,
+        )?;
+        if !approval.profile.matches() || !approval.engine.matches() {
             return Err(crate::localized_error!(
-                "backendErrors.bootSync.configPasswordInvalid"
+                "backendErrors.bootSync.approvalChanged"
             ));
         }
         write_new(&root.join(KEY_FILE), &key).map_err(|_| failed())?;
@@ -416,6 +459,35 @@ fn prepare_files(
         return Err(error);
     }
     Ok(task_path)
+}
+
+fn check_config_remotes(
+    engine: &Path,
+    root: &Path,
+    config: &Path,
+    key: &str,
+    plan: &SyncPlan,
+) -> Result<(), String> {
+    // listremotes reads the config without contacting its storage endpoints.
+    let invalid_password =
+        || crate::localized_error!("backendErrors.bootSync.configPasswordInvalid");
+    let output = rclone_command(engine, root, config, key)
+        .arg("listremotes")
+        .stdout(Stdio::piped())
+        .output()
+        .map_err(|_| invalid_password())?;
+    if !output.status.success() {
+        return Err(invalid_password());
+    }
+    let list = std::str::from_utf8(&output.stdout).map_err(|_| setup_failed())?;
+    let missing = plan.missing_remotes(list);
+    if !missing.is_empty() {
+        return Err(crate::localized_error!(
+            "backendErrors.bootSync.configRemotesMissing",
+            "remotes" => missing.join(", ")
+        ));
+    }
+    Ok(())
 }
 
 fn initial_boot_delay() -> u64 {
@@ -645,17 +717,23 @@ fn task_file(root: &Path) -> Result<PathBuf, String> {
     Ok(root.join(format!("{}.xml", task_name(root)?)))
 }
 
-fn task_details(root: &Path, exe: &Path, sid: &str) -> Result<BootSyncTaskDetails, String> {
+fn task_details(
+    root: &Path,
+    exe: &Path,
+    sid: &str,
+    boot_delay_secs: u64,
+) -> Result<BootSyncTaskDetails, String> {
     Ok(BootSyncTaskDetails {
         account_sid: sid.to_owned(),
         command: exe.to_str().ok_or_else(setup_failed)?.to_owned(),
         arguments: format!(r#"{RUN_ARG} "{root}""#, root = root.display()),
+        boot_delay_secs,
     })
 }
 
 fn task_xml(root: &Path, exe: &Path, sid: &str, delay: u64) -> Result<String, String> {
     let task = task_name(root)?;
-    let details = task_details(root, exe, sid)?;
+    let details = task_details(root, exe, sid, delay)?;
     let command = xml_escape(&details.command);
     let args = xml_escape(&details.arguments);
     Ok(format!(
@@ -669,7 +747,7 @@ fn task_xml(root: &Path, exe: &Path, sid: &str, delay: u64) -> Result<String, St
     <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
     <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
     <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
-    <ExecutionTimeLimit>PT12H</ExecutionTimeLimit>
+    <ExecutionTimeLimit>{TASK_EXECUTION_LIMIT}</ExecutionTimeLimit>
   </Settings>
   <Actions Context="runner"><Exec><Command>{command}</Command><Arguments>{args}</Arguments></Exec></Actions>
 </Task>"#
@@ -951,12 +1029,43 @@ mod tests {
     #[test]
     fn approval_detects_a_changed_profile_or_executable() {
         let root = tempfile::tempdir().unwrap();
-        let file = root.path().join("approved");
-        fs::write(&file, b"saved").unwrap();
-        let check = CheckedFile::new(file.clone()).unwrap();
-        assert!(check.matches());
-        fs::write(&file, b"changed").unwrap();
-        assert!(!check.matches());
+        let profile = root.path().join("profile.json");
+        let engine = root.path().join("rclone.exe");
+        fs::write(&profile, b"saved").unwrap();
+        fs::write(&engine, b"original executable").unwrap();
+        let approval = Approval {
+            owner_sid: String::new(),
+            profile: CheckedFile::new(profile.clone()).unwrap(),
+            engine: CheckedFile::new(engine.clone()).unwrap(),
+            _legacy_config_hash: None,
+            executable: None,
+            plan: serde_json::from_value(serde_json::json!({
+                "source": "C:/Source", "destination": "nas:Mirror", "flags": []
+            }))
+            .unwrap(),
+            boot_delay_secs: initial_boot_delay(),
+        };
+        assert_eq!(approval.validity(&engine), BootSyncApprovalState::Current);
+        assert_eq!(
+            approval.validity(&root.path().join("another.exe")),
+            BootSyncApprovalState::ReapprovalRequired
+        );
+        fs::write(&profile, b"changed").unwrap();
+        assert_eq!(
+            approval.validity(&engine),
+            BootSyncApprovalState::ReapprovalRequired
+        );
+        fs::write(&profile, b"saved").unwrap();
+        fs::write(&engine, b"updated executable").unwrap();
+        assert_eq!(
+            approval.validity(&engine),
+            BootSyncApprovalState::ReapprovalRequired
+        );
+        fs::remove_file(&engine).unwrap();
+        assert_eq!(
+            approval.validity(&engine),
+            BootSyncApprovalState::ReapprovalRequired
+        );
     }
 
     /// Run under the disposable standard account. The test driver imports the

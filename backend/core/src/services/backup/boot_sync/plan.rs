@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::BTreeSet;
 
 use crate::rclone::commands::{
     common::{CommonConfigParams, parse_fs},
@@ -84,6 +85,25 @@ impl SyncPlan {
             .chain(self.flags.iter().map(String::as_str))
             .chain(["--", self.source.as_str(), self.destination.as_str()])
     }
+
+    pub(super) fn missing_remotes<'a>(&'a self, list: &str) -> Vec<&'a str> {
+        let available: BTreeSet<_> = list
+            .lines()
+            .filter_map(|line| line.strip_suffix(':'))
+            .collect();
+        [self.source.as_str(), self.destination.as_str()]
+            .into_iter()
+            .chain(
+                self.flags
+                    .iter()
+                    .filter_map(|flag| flag.strip_prefix("--backup-dir=")),
+            )
+            .filter_map(remote_name)
+            .filter(|name| !available.contains(name))
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect()
+    }
 }
 
 fn valid_path(path: &str) -> bool {
@@ -93,12 +113,17 @@ fn valid_path(path: &str) -> bool {
     if matches!(path.as_bytes(), [drive, b':', b'\\' | b'/', ..] if drive.is_ascii_alphabetic()) {
         return true;
     }
-    // A named config remote is allowed. Inline remotes can contain credentials and are refused.
-    parse_fs(path, true).is_some_and(|(remote, _)| {
-        remote
-            .strip_suffix(':')
-            .is_some_and(|name| !name.is_empty() && !name.contains([',', ':', '/', '\\']))
-    }) && !path.starts_with('-')
+    remote_name(path).is_some()
+}
+
+fn remote_name(path: &str) -> Option<&str> {
+    // Use the same Windows path parser as the Sync planner. Reject inline remotes.
+    let (remote, _) = parse_fs(path, true)?;
+    let name = remote.strip_suffix(':')?;
+    if name.is_empty() || name.contains([',', ':', '/', '\\']) || name.starts_with('-') {
+        return None;
+    }
+    path.get(..name.len())
 }
 
 fn valid_flag(flag: &str) -> bool {
@@ -229,5 +254,34 @@ mod tests {
         ] {
             assert!(!valid_path(source), "{source}");
         }
+    }
+
+    #[test]
+    fn checks_exact_remote_names_for_source_destination_and_backup_directory() {
+        let plan = SyncPlan {
+            source: "Source with spaces:folder".into(),
+            destination: "nas:Mirror".into(),
+            flags: vec!["--backup-dir=Archive:versions".into()],
+        };
+        assert_eq!(
+            plan.missing_remotes("Source with spaces:\r\nNAS:\r\nArchive2:\r\n"),
+            ["Archive", "nas"]
+        );
+        assert!(
+            plan.missing_remotes("Source with spaces:\nnas:\nArchive:\n")
+                .is_empty()
+        );
+        let plan = SyncPlan {
+            source: "C:\\Source".into(),
+            destination: "D:/Mirror".into(),
+            flags: vec!["--backup-dir=D:/Archive".into()],
+        };
+        assert!(plan.missing_remotes("").is_empty());
+        let plan = SyncPlan {
+            source: "nas:Source".into(),
+            destination: "nas:Mirror".into(),
+            flags: vec!["--backup-dir=nas:Archive".into()],
+        };
+        assert_eq!(plan.missing_remotes(""), ["nas"]);
     }
 }

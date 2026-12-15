@@ -30,6 +30,7 @@ pub struct BootSyncStatus {
     task_result: Option<i32>,
     task_state: Option<BootSyncTaskState>,
     task_details: Option<BootSyncTaskDetails>,
+    approval_state: Option<BootSyncApprovalState>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -38,6 +39,18 @@ struct BootSyncTaskDetails {
     account_sid: String,
     command: String,
     arguments: String,
+    boot_delay_secs: u64,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum BootSyncApprovalState {
+    #[cfg(all(windows, target_arch = "x86_64", not(feature = "librclone")))]
+    Current,
+    #[cfg(all(windows, target_arch = "x86_64", not(feature = "librclone")))]
+    ReapprovalRequired,
+    #[cfg(all(windows, target_arch = "x86_64", not(feature = "librclone")))]
+    Invalid,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -74,6 +87,7 @@ pub async fn get_status(
             task_result: None,
             task_state: None,
             task_details: None,
+            approval_state: None,
         })
     }
 }
