@@ -3,6 +3,13 @@
     windows_subsystem = "windows"
 )]
 fn main() {
+    #[cfg(all(
+        windows,
+        target_arch = "x86_64",
+        feature = "desktop",
+        not(feature = "librclone")
+    ))]
+    rclone_manager_core::services::backup::boot_sync::handle_startup_args();
     #[cfg(all(windows, feature = "desktop"))]
     rclone_manager_core::services::backup::vss::run_helper_command_if_requested();
 

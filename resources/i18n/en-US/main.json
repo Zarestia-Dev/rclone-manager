@@ -1385,6 +1385,41 @@
     }
   },
   "wizards": {
+    "bootSync": {
+      "title": "Sync before Windows sign-in",
+      "importTask": "The XML is writable by the task account. In Task Scheduler, compare these values with the imported task and confirm the executable belongs to your installation before saving.",
+      "taskFile": "Task XML file",
+      "completed": "The boot Sync completed.",
+      "running": "The boot Sync is running.",
+      "notRun": "The task has not run yet. If it should have run, check the batch logon right and the Windows password in Task Scheduler.",
+      "batchLogonDenied": "Windows denied batch logon. Ask the administrator to check the Log on as a batch job right.",
+      "checkCredentials": "Check the Windows account and update its password in Task Scheduler.",
+      "needsApproval": "The saved profile or rclone executable changed. Reapprove the saved Sync.",
+      "configUnavailable": "The dedicated rclone configuration is unavailable or could not be unlocked.",
+      "failed": "The boot Sync failed. Check Last Run Result in Task Scheduler.",
+      "consent": "Approve the saved profile and a separate encrypted rclone configuration. This task can access that configuration while the app vault is locked. The app will not copy secrets from the vault.",
+      "configPath": "Path to the dedicated rclone configuration",
+      "configPassword": "Dedicated configuration password",
+      "approve": "Approve and prepare task",
+      "configure": "Set up boot Sync",
+      "refresh": "Refresh status",
+      "clearApproval": "Clear approval",
+      "accountSid": "Windows account SID",
+      "taskCommand": "Program",
+      "taskArguments": "Arguments",
+      "taskPrivileges": "Use the standard account with least privilege and password-based logon. If Windows does not ask for its password, cancel the import.",
+      "taskMissing": "The boot task has not been imported or was removed. Normal Sync at app startup can still run when enabled.",
+      "taskMismatch": "The registered task uses different account, privileges, action, trigger, or run settings. Ask the administrator to disable it and verify its settings.",
+      "approvalCurrent": "Approval is current.",
+      "approvalInvalid": "The approval is invalid. Remove the task and prepare it again.",
+      "lastRun": "Last run",
+      "approvalRejected": "The runner rejected the saved profile or rclone executable.",
+      "taskPolicy": "Check a single startup trigger with a delay of {{seconds}} seconds, Ignore new instances, and a 12-hour time limit.",
+      "verifyRemoteTargets": "Verify that every remote in the dedicated configuration points to the intended storage. The same name can point elsewhere, and Sync can delete files at the destination.",
+      "taskDisabled": "The scheduled task is disabled in Windows.",
+      "taskUnavailable": "The scheduled task could not be verified.",
+      "reapprove": "Reapprove saved Sync"
+    },
     "cliImport": {
       "title": "Import from CLI",
       "description": "Paste your rclone command line string below. We will parse it and configure your profile options.",
@@ -4004,6 +4039,19 @@
     }
   },
   "backendErrors": {
+    "bootSync": {
+      "unsupported": "This profile or backend cannot run Sync before Windows sign-in.",
+      "configPasswordInvalid": "The dedicated rclone configuration could not be opened with this password.",
+      "configRemotesMissing": "The dedicated rclone configuration is missing these remotes: {{remotes}}.",
+      "setupFailed": "The boot Sync setup could not be completed.",
+      "removeTaskFirst": "Remove the scheduled task before clearing this approval.",
+      "vssRequired": "The profile requires VSS and cannot run before sign-in.",
+      "approvalChanged": "The saved profile changed during setup. Save it and approve it again.",
+      "encryptedConfigRequired": "Choose a separately encrypted rclone configuration.",
+      "standardAccountRequired": "Set up boot Sync under the standard Windows account that will run it.",
+      "secureConnectionRequired": "Use HTTPS with server authentication to change boot Sync settings.",
+      "taskDefinitionChanged": "The Windows account or task action changed. Verify and remove the task, then clear the approval and set it up again."
+    },
     "workflow": {
       "stopDefaultMessage": "Workflow stopped by node",
       "auditDefaultMessage": "Audit log entry",

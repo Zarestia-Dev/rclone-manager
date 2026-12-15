@@ -225,6 +225,18 @@
                         />
                       }
 
+                      @if (
+                        flagType === 'sync' &&
+                          state.editTarget() &&
+                          state.selectedProfileName()[flagType];
+                        as profile
+                      ) {
+                        <app-windows-boot-sync
+                          [remote]="state.currentRemoteName()"
+                          [profile]="profile"
+                        />
+                      }
+
                       <app-flag-config-step
                         class="step"
                         [flagType]="flagType"

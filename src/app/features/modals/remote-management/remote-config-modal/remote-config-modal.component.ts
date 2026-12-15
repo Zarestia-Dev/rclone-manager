@@ -19,6 +19,7 @@ import { MatSidenavModule, MatDrawerMode } from '@angular/material/sidenav';
 import { RemoteConfigStepComponent } from '../../../../shared/remote-config/remote-config-step/remote-config-step.component';
 import { FlagConfigStepComponent } from '../../../../shared/remote-config/flag-config-step/flag-config-step.component';
 import { OperationConfigComponent } from '../../../../shared/remote-config/app-operation-config/app-operation-config.component';
+import { WindowsBootSyncComponent } from '../../../../shared/remote-config/windows-boot-sync/windows-boot-sync.component';
 import { ObscureToolComponent } from '../../../../shared/remote-config/obscure-tool/obscure-tool.component';
 import { CliImportComponent } from '../../../../shared/remote-config/cli-import/cli-import.component';
 import { AlertBannerComponent } from '../../../../shared/components/alert-banner/alert-banner.component';
@@ -71,6 +72,7 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
     RemoteConfigStepComponent,
     FlagConfigStepComponent,
     OperationConfigComponent,
+    WindowsBootSyncComponent,
     ObscureToolComponent,
     CliImportComponent,
     AlertBannerComponent,
