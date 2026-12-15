@@ -28,8 +28,8 @@ describe(WindowsBootSyncComponent.name, () => {
         {
           provide: EventListenersService,
           useValue: {
-            listenToEngineStatus: () => engineStatus,
-            listenToRemoteSettingsChanged: () => remoteSettings,
+            listenToEngineStatus: (): Subject<{ status: string }> => engineStatus,
+            listenToRemoteSettingsChanged: (): Subject<string> => remoteSettings,
           },
         },
         {
