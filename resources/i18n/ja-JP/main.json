@@ -3444,7 +3444,7 @@
       "modified": "更新日時",
       "type": "種類",
       "visibleColumns": "表示する列",
-      "visibleColumnsDescription": "ドラッグして列を並べ替えたり、目のアイコンでリストの列の表示/非表示を切り替えたりできます。"
+      "visibleColumnsDescription": "ドラッグして列を並べ替えたり、目のアイコンでリストの列の表示\/非表示を切り替えたりできます。"
     },
     "empty": {
       "noStarred": "スター付きファイルはありません",
