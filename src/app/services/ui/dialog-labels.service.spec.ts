@@ -11,7 +11,7 @@ import { DIALOG_DEFAULT_OPTIONS } from 'src/app/app.config';
 @Component({
   template: `<header>
       <button type="button" aria-label="Close">x</button>
-      <p>Quick Add Remote</p>
+      <p>Add New Remote</p>
     </header>
     <main><p>Body text</p></main>`,
 })
@@ -57,7 +57,7 @@ describe('DialogLabelsService', () => {
     const container = await openAndSettle(dialog.open(TitledDialogComponent));
     const id = container.getAttribute('aria-labelledby');
     expect(id).toBeTruthy();
-    expect(document.getElementById(id as string)?.textContent?.trim()).toBe('Quick Add Remote');
+    expect(document.getElementById(id as string)?.textContent?.trim()).toBe('Add New Remote');
   });
 
   it('names a dialog without a header after its first heading', async () => {
@@ -85,7 +85,7 @@ describe('DialogLabelsService', () => {
 
     it('announces the header title, not the close button, when the dialog opens', async () => {
       await openAndSettle(dialog.open(TitledDialogComponent));
-      expect(await virtual.lastSpokenPhrase()).toBe('dialog, Quick Add Remote, not modal');
+      expect(await virtual.lastSpokenPhrase()).toBe('dialog, Add New Remote, not modal');
     });
 
     it('announces the question of a confirm dialog', async () => {

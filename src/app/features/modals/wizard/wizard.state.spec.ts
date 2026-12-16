@@ -62,7 +62,6 @@ describe('WizardState', () => {
   const openRemoteInFiles = vi.fn();
   const openQuickRunEditor = vi.fn();
   const openRemoteConfig = vi.fn();
-  const openQuickAddRemote = vi.fn();
   const openJobDetail = vi.fn();
   let standalone = false;
   const confirmModal = vi.fn();
@@ -97,7 +96,6 @@ describe('WizardState', () => {
           useValue: {
             openQuickRunEditor,
             openRemoteConfig,
-            openQuickAddRemote,
             openJobDetail,
             isDialogStandalone: (): boolean => standalone,
           },
@@ -152,7 +150,6 @@ describe('WizardState', () => {
     openRemoteInFiles.mockReset();
     openQuickRunEditor.mockReset();
     openRemoteConfig.mockReset();
-    openQuickAddRemote.mockReset();
     openJobDetail.mockReset();
     standalone = false;
     layers = [];
@@ -1701,24 +1698,26 @@ describe('WizardState', () => {
   });
 
   describe('adding a cloud on the way', () => {
-    it('hands its choices to the quick add dialog', async () => {
+    it('hands its choices to the remote config dialog', async () => {
       const component = await create();
       component.chooseGoal('migrate');
       component.answer('keep');
       await settle();
       component.addRemote();
       expect(close).toHaveBeenCalled();
-      expect(openQuickAddRemote).toHaveBeenCalledWith({
-        remoteName: 'drive',
-        goal: 'migrate',
-        answers: { keepOld: 'keep' },
+      expect(openRemoteConfig).toHaveBeenCalledWith({
+        wizardResume: {
+          remoteName: 'drive',
+          goal: 'migrate',
+          answers: { keepOld: 'keep' },
+        },
       });
     });
 
     it('hands over nothing before a goal is chosen', async () => {
       const component = await create();
       component.addRemote();
-      expect(openQuickAddRemote).toHaveBeenCalledWith(undefined);
+      expect(openRemoteConfig).toHaveBeenCalledWith({ wizardResume: undefined });
     });
 
     it('carries on at the folders step with the new cloud as the target', async () => {
@@ -1756,6 +1755,6 @@ describe('WizardState', () => {
     const component = await create();
     expect(component.remoteName()).toBe('');
     component.addRemote();
-    expect(openQuickAddRemote).toHaveBeenCalled();
+    expect(openRemoteConfig).toHaveBeenCalled();
   });
 });

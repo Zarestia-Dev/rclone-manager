@@ -805,8 +805,6 @@
       "flowWorkspace": "Akış Çalışma Alanı",
       "shortcuts": "Klavye Kısayolları",
       "about": "RClone Yöneticisi Hakkında",
-      "quickRemote": "Hızlı Uzak Bağlantı",
-      "detailedRemote": "Detaylı Uzak Bağlantı",
       "wizard": "Sihirbaz",
       "templateManager": "Şablon Yöneticisi"
     }
@@ -2205,8 +2203,6 @@
       "openVault": "Kasayı Aç",
       "forceCheck": "Bağlantıları Zorla Kontrol Et",
       "forceCheckServes": "Sunulan Uzak Bağlantıları Zorla Kontrol Et",
-      "newRemoteDetailed": "Yeni Uzak Sunucu Oluştur (Detaylı)",
-      "newRemoteQuick": "Yeni Uzak Sunucu Oluştur (Hızlı)",
       "loadConfig": "Yapılandırmayı Yükle",
       "exportConfig": "Yapılandırmayı Dışa Aktar",
       "toggleBrowser": "Dosya Tarayıcısını Aç\/Kapat",
@@ -2675,47 +2671,6 @@
         "protectCredentials": "Kimlik bilgilerinizi bir parola ile koruyun",
         "passwordStoredInKeyring": "Parola sistem anahtarlığında saklanıyor",
         "passwordsMismatch": "Parolalar eşleşmiyor"
-      }
-    },
-    "quickAdd": {
-      "title": "Hızlı Uzak Sunucu Ekle",
-      "interactive": {
-        "followSteps": "Uzak sunucuyu yapılandırmak için lütfen adımları izleyin.",
-        "cancelling": "İşlem iptal ediliyor...",
-        "browserOpen": "Kimlik doğrulama için bir tarayıcı penceresi açılabilir."
-      },
-      "operations": {
-        "title": "İşlem Seçenekleri (İsteğe Bağlı)",
-        "description": "Uzak sunucu oluşturulduktan sonra otomatik olarak çalışacak işlemleri yapılandırın.",
-        "mount": {
-          "label": "Bağla",
-          "description": "Bu uzak sunucuyu otomatik olarak bir sürücü olarak bağla."
-        },
-        "sync": {
-          "label": "Senkronizasyon",
-          "description": "Bu uzak sunucuyu yerel bir klasörle senkronize et."
-        },
-        "copy": {
-          "label": "Kopyala",
-          "description": "İçeriği yerel bir klasöre kopyala."
-        },
-        "bisync": {
-          "label": "İki Yönlü Senk.",
-          "description": "Yerel bir klasörle iki yönlü senkronizasyon."
-        },
-        "move": {
-          "label": "Taşı",
-          "description": "İçeriği yerel bir klasöre taşı."
-        },
-        "serve": {
-          "label": "Sun",
-          "description": "Dosyaları paylaşmak için bir arka plan sunucusu çalıştırın."
-        }
-      },
-      "buttons": {
-        "create": "Uzak Sunucu Ekle",
-        "creating": "Uzak Sunucu Ekleniyor...",
-        "processing": "İşleniyor..."
       }
     },
     "oauth": {
@@ -3875,9 +3830,7 @@
   "home": {
     "emptyState": {
       "title": "RClone Yöneticisi",
-      "description": "Uzak bağlantılarınızı kolayca yönetin. Eğer yeniyseniz, hızlı bir kurulum için \"Hızlı Uzak Sunucu Ekle\" seçeneğini kullanın.",
-      "addQuickRemote": "Hızlı Uzak Sunucu Ekle",
-      "addDetailedRemote": "Detaylı Uzak Sunucu Ekle"
+      "description": "Uzak bağlantılarınızı kolayca yönetin."
     },
     "options": {
       "showInTray": "Tepsi Menüsünde Göster",

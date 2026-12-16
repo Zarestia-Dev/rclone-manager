@@ -277,7 +277,10 @@ describe('RemoteCreationOrchestrator', () => {
     it('opens the setup wizard when the setting cannot be read', async () => {
       getSettingValue.mockRejectedValue(new Error('no settings'));
       expect(await service.createRemote(remote, config, stepwise)).toBe(true);
-      expect(openWizard).toHaveBeenCalledExactlyOnceWith({ remoteName: remote.name });
+      expect(openWizard).toHaveBeenCalledExactlyOnceWith({
+        remoteName: remote.name,
+        resume: undefined,
+      });
     });
 
     it('completes a remote without questions and saves settings once', async () => {
@@ -285,7 +288,10 @@ describe('RemoteCreationOrchestrator', () => {
       expect(remoteService.updateRemote).not.toHaveBeenCalled();
       expect(saveSettings).toHaveBeenCalledExactlyOnceWith(remote.name, config, 'Local');
       expect(notifySuccess).toHaveBeenCalledOnce();
-      expect(openWizard).toHaveBeenCalledExactlyOnceWith({ remoteName: remote.name });
+      expect(openWizard).toHaveBeenCalledExactlyOnceWith({
+        remoteName: remote.name,
+        resume: undefined,
+      });
       expect(auth.resetAuthState).toHaveBeenCalledOnce();
       expect(service.interactiveFlowState().isActive).toBe(false);
     });
@@ -530,23 +536,49 @@ describe('RemoteCreationOrchestrator', () => {
       expect(saveSettings).toHaveBeenCalledWith(remote.name, config, 'Local');
     });
 
+    it('continues the wizard with its earlier choices after the last question', async () => {
+      const resume = {
+        remoteName: 'old-drive',
+        goal: 'migrate',
+        answers: { keepOld: 'keep' },
+      } as const;
+      remoteService.createRemote.mockResolvedValueOnce(username);
+
+      expect(await service.createRemote(remote, config, stepwise, resume)).toBe(false);
+      expect(openWizard).not.toHaveBeenCalled();
+      expect(await service.submitInteractiveAnswer('a@b.c')).toBe(true);
+      expect(openWizard).toHaveBeenCalledExactlyOnceWith({ remoteName: remote.name, resume });
+    });
+
     it('does not report completion without an active flow', async () => {
       expect(await service.submitInteractiveAnswer(null)).toBe(false);
       expect(saveSettings).not.toHaveBeenCalled();
     });
 
     it('ignores the answer to a cancelled flow', async () => {
-      remoteService.createRemote.mockResolvedValue(username);
+      remoteService.createRemote.mockResolvedValueOnce(username);
       let resolve!: (value: RcConfigQuestionResponse) => void;
       remoteService.updateRemote.mockReturnValue(
         new Promise<RcConfigQuestionResponse>(r => (resolve = r))
       );
-      await service.createRemote(remote, config, stepwise);
+      await service.createRemote(remote, config, stepwise, {
+        remoteName: 'old-drive',
+        goal: 'migrate',
+        answers: { keepOld: 'keep' },
+      });
       const answer = service.submitInteractiveAnswer('a@b.c');
       await service.cancelAuth();
       resolve(done);
       expect(await answer).toBe(false);
       expect(saveSettings).not.toHaveBeenCalled();
+      expect(openWizard).not.toHaveBeenCalled();
+
+      auth.isAuthInProgress.set(false);
+      expect(await service.createRemote(remote, config, stepwise)).toBe(true);
+      expect(openWizard).toHaveBeenCalledExactlyOnceWith({
+        remoteName: remote.name,
+        resume: undefined,
+      });
     });
   });
 

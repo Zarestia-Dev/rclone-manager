@@ -798,8 +798,6 @@
       "flowWorkspace": "Flow 工作區",
       "shortcuts": "鍵盤快速鍵",
       "about": "關於 RClone Manager",
-      "quickRemote": "快速新增遠端連線",
-      "detailedRemote": "詳細新增遠端連線",
       "wizard": "精靈",
       "templateManager": "模板管理員"
     }
@@ -2181,8 +2179,6 @@
       "openVault": "開啟保存庫",
       "forceCheck": "強制檢查掛載",
       "forceCheckServes": "強制檢查已服務遠端",
-      "newRemoteDetailed": "新增遠端連線（詳細）",
-      "newRemoteQuick": "新增遠端連線（快速）",
       "loadConfig": "載入設定",
       "exportConfig": "匯出設定",
       "toggleBrowser": "顯示\/隱藏檔案瀏覽器",
@@ -2651,47 +2647,6 @@
         "protectCredentials": "使用密碼保護憑證",
         "passwordStoredInKeyring": "密碼已儲存到系統金鑰環",
         "passwordsMismatch": "兩次密碼不一致"
-      }
-    },
-    "quickAdd": {
-      "title": "快速新增遠端連線",
-      "interactive": {
-        "followSteps": "請按步驟完成遠端連線設定。",
-        "cancelling": "正在取消操作...",
-        "browserOpen": "可能會開啟瀏覽器進行授權登入。"
-      },
-      "operations": {
-        "title": "操作選項（可選）",
-        "description": "設定遠端連線建立後自動執行的操作。",
-        "mount": {
-          "label": "掛載",
-          "description": "自動將此遠端連線掛載為磁碟。"
-        },
-        "sync": {
-          "label": "同步",
-          "description": "將此遠端連線同步到本機資料夾。"
-        },
-        "copy": {
-          "label": "複製",
-          "description": "將內容複製到本機資料夾。"
-        },
-        "bisync": {
-          "label": "雙向同步 (Bisync)",
-          "description": "與本機資料夾進行雙向同步 (Bisync)。"
-        },
-        "move": {
-          "label": "移動",
-          "description": "將內容移動到本機資料夾。"
-        },
-        "serve": {
-          "label": "服務",
-          "description": "在背景執行服務以共享檔案。"
-        }
-      },
-      "buttons": {
-        "create": "建立遠端連線",
-        "creating": "正在新增遠端連線...",
-        "processing": "處理中..."
       }
     },
     "oauth": {
@@ -3808,9 +3763,7 @@
   "home": {
     "emptyState": {
       "title": "RClone Manager",
-      "description": "輕鬆管理你的 Rclone 遠端連線。如果你是 Rclone 新手，使用「快速新增遠端」可快速簡單完成設定。",
-      "addQuickRemote": "快速新增遠端連線",
-      "addDetailedRemote": "詳細新增遠端連線"
+      "description": "輕鬆管理你的 Rclone 遠端連線。"
     },
     "options": {
       "showInTray": "在系統匣選單顯示",

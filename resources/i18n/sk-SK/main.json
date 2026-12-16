@@ -812,8 +812,6 @@
       "flowWorkspace": "Pracovný priestor Flow",
       "shortcuts": "Klávesové skratky",
       "about": "O aplikácii RClone Manager",
-      "quickRemote": "Rýchle vzdialené úložisko",
-      "detailedRemote": "Podrobné vzdialené úložisko",
       "wizard": "Sprievodca",
       "templateManager": "Správca šablón"
     }
@@ -2229,8 +2227,6 @@
       "openVault": "Otvoriť trezor",
       "forceCheck": "Vynútiť kontrolu pripojení",
       "forceCheckServes": "Vynútiť kontrolu sprístupnených úložísk",
-      "newRemoteDetailed": "Vytvoriť nové vzdialené úložisko (podrobne)",
-      "newRemoteQuick": "Vytvoriť nové vzdialené úložisko (rýchlo)",
       "loadConfig": "Načítať konfiguráciu",
       "exportConfig": "Exportovať konfiguráciu",
       "toggleBrowser": "Prepnúť prehliadač súborov",
@@ -2699,47 +2695,6 @@
         "protectCredentials": "Chráňte svoje prihlasovacie údaje heslom",
         "passwordStoredInKeyring": "Heslo je uložené v systémovej kľúčenke",
         "passwordsMismatch": "Heslá sa nezhodujú"
-      }
-    },
-    "quickAdd": {
-      "title": "Rýchlo pridať vzdialené úložisko",
-      "interactive": {
-        "followSteps": "Postupujte podľa krokov a nakonfigurujte vzdialené úložisko.",
-        "cancelling": "Operácia sa ruší...",
-        "browserOpen": "Na overenie sa môže otvoriť okno prehliadača."
-      },
-      "operations": {
-        "title": "Možnosti operácií (voliteľné)",
-        "description": "Nakonfigurujte operácie, ktoré sa automaticky spustia po vytvorení vzdialeného úložiska.",
-        "mount": {
-          "label": "Pripojenie",
-          "description": "Automaticky pripojiť toto vzdialené úložisko ako jednotku."
-        },
-        "sync": {
-          "label": "Synchronizácia",
-          "description": "Synchronizovať toto vzdialené úložisko s lokálnym priečinkom."
-        },
-        "copy": {
-          "label": "Kopírovanie",
-          "description": "Kopírovať obsah do lokálneho priečinka."
-        },
-        "bisync": {
-          "label": "Bisync",
-          "description": "Obojsmerná synchronizácia s lokálnym priečinkom."
-        },
-        "move": {
-          "label": "Presun",
-          "description": "Presunúť obsah do lokálneho priečinka."
-        },
-        "serve": {
-          "label": "Server",
-          "description": "Spustiť server na pozadí na zdieľanie súborov."
-        }
-      },
-      "buttons": {
-        "create": "Vytvoriť vzdialené úložisko",
-        "creating": "Pridáva sa vzdialené úložisko...",
-        "processing": "Spracúva sa..."
       }
     },
     "oauth": {
@@ -3943,9 +3898,7 @@
   "home": {
     "emptyState": {
       "title": "RClone Manager",
-      "description": "Jednoducho spravujte svoje vzdialené úložiská rclone. Ak s rclone začínate, použite „Pridať rýchle úložisko“ na rýchle a jednoduché nastavenie.",
-      "addQuickRemote": "Pridať rýchle úložisko",
-      "addDetailedRemote": "Pridať podrobné úložisko"
+      "description": "Jednoducho spravujte svoje vzdialené úložiská rclone."
     },
     "options": {
       "showInTray": "Zobraziť v ponuke systémovej lišty",

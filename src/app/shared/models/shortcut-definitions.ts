@@ -69,15 +69,9 @@ export const MAIN_SHORTCUTS: ShortcutDefinition[] = [
     categoryKey: 'shortcuts.categories.remoteManagement',
   },
   {
-    actionId: 'app.createNewRemoteDetailed',
+    actionId: 'app.createNewRemote',
     keys: 'Ctrl + N',
-    descriptionKey: 'shortcuts.actions.newRemoteDetailed',
-    categoryKey: 'shortcuts.categories.remoteManagement',
-  },
-  {
-    actionId: 'app.createNewRemoteQuick',
-    keys: 'Ctrl + R',
-    descriptionKey: 'shortcuts.actions.newRemoteQuick',
+    descriptionKey: 'modals.remoteConfig.title.add',
     categoryKey: 'shortcuts.categories.remoteManagement',
   },
   {

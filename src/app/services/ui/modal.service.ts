@@ -55,6 +55,8 @@ export interface RemoteConfigModalOptions {
   cloneFrom?: string;
   /** A profile made elsewhere and not saved yet; it opens filled in, as a new profile. */
   initialProfile?: PendingProfile;
+  /** Choices to restore in the wizard after this remote is created. */
+  wizardResume?: WizardResume;
 }
 
 /** What a wizard that was closed to add a cloud has chosen so far, so it can carry on afterwards. */
@@ -193,8 +195,6 @@ export class StandaloneWindowRef<R = unknown> implements DialogRefLike<R> {
 @Injectable({ providedIn: 'root' })
 export class ModalService extends TauriBaseService {
   private readonly vault = inject(VaultService);
-  /** Set while the wizard is closed for the quick add dialog; the next wizard may carry on. */
-  private wizardResume: WizardResume | null = null;
   private readonly dialog = inject(MatDialog);
   private readonly navigationHistory = inject(NavigationHistoryService);
   private readonly appSettings = inject(AppSettingsService);
@@ -241,10 +241,6 @@ export class ModalService extends TauriBaseService {
   }
 
   private readonly loaders: Record<string, () => Promise<Type<unknown>>> = {
-    'quick-add-remote': () =>
-      import('../../features/modals/remote-management/quick-add-remote/quick-add-remote.component').then(
-        m => m.QuickAddRemoteComponent
-      ),
     wizard: () =>
       import('../../features/modals/wizard/wizard-modal.component').then(
         m => m.WizardModalComponent
@@ -586,18 +582,23 @@ export class ModalService extends TauriBaseService {
       autoAddProfile: options.autoAddProfile,
       cloneFrom: options.cloneFrom,
       initialProfile: options.initialProfile,
+      wizardResume: options.wizardResume,
     };
     return this.openModal(
       'remote-config',
       { ...CONFIG_MODAL_SIZE, disableClose: true, data },
       {
-        title: this.translate.instant('titlebar.menu.detailedRemote'),
+        title: this.translate.instant(
+          options.remoteName
+            ? 'dashboard.generalDetail.remoteConfiguration'
+            : 'modals.remoteConfig.title.add'
+        ),
         width: 1024,
         height: 768,
         suffix:
           [options.remoteName, options.targetProfile, options.editTarget]
             .filter(Boolean)
-            .join('-') || 'new',
+            .join('-') || (options.wizardResume ? 'wizard' : 'new'),
       }
     );
   }
@@ -678,34 +679,19 @@ export class ModalService extends TauriBaseService {
 
   openWizard<TResult = unknown>(options: WizardModalOptions = {}): DialogRefLike<TResult> {
     // A wizard that was closed to add a cloud continues only with the cloud that was added.
-    const resume = this.wizardResume;
-    this.wizardResume = null;
-    const carriesOn = !!resume && !!options.remoteName && options.remoteName !== resume.remoteName;
+    const { remoteName, resume } = options;
+    const carriesOn = !!resume && !!remoteName && remoteName !== resume.remoteName;
     return this.openModal(
       'wizard',
       {
         ...CONFIG_MODAL_SIZE,
         disableClose: true,
-        data: { remoteName: options.remoteName, resume: carriesOn ? resume : undefined },
+        data: { remoteName, resume: carriesOn ? resume : undefined },
       },
       {
         title: this.translate.instant('modals.wizard.title'),
         width: 1024,
         height: 768,
-      }
-    );
-  }
-
-  /** Opens the quick add dialog; the wizard it was opened from can carry on with the new remote. */
-  openQuickAddRemote<TResult = unknown>(resumeWizard?: WizardResume): DialogRefLike<TResult> {
-    this.wizardResume = resumeWizard ?? null;
-    return this.openModal(
-      'quick-add-remote',
-      { ...STANDARD_MODAL_SIZE, disableClose: true },
-      {
-        title: this.translate.instant('titlebar.menu.quickRemote'),
-        width: 680,
-        height: 600,
       }
     );
   }

@@ -805,8 +805,6 @@
       "flowWorkspace": "Espacio de trabajo Flow",
       "shortcuts": "Atajos de teclado",
       "about": "Acerca de RClone Manager",
-      "quickRemote": "Remoto rápido",
-      "detailedRemote": "Remoto detallado",
       "wizard": "Asistente",
       "templateManager": "Administrador de plantillas"
     }
@@ -2205,8 +2203,6 @@
       "openVault": "Abrir bóveda",
       "forceCheck": "Forzar comprobación de montajes",
       "forceCheckServes": "Forzar comprobación de remotos servidos",
-      "newRemoteDetailed": "Crear nuevo remoto (detallado)",
-      "newRemoteQuick": "Crear nuevo remoto (rápido)",
       "loadConfig": "Cargar configuración",
       "exportConfig": "Exportar configuración",
       "toggleBrowser": "Alternar explorador de archivos",
@@ -2675,47 +2671,6 @@
         "protectCredentials": "Proteja sus credenciales con una contraseña",
         "passwordStoredInKeyring": "Contraseña almacenada en el llavero del sistema",
         "passwordsMismatch": "Las contraseñas no coinciden"
-      }
-    },
-    "quickAdd": {
-      "title": "Añadir remoto rápido",
-      "interactive": {
-        "followSteps": "Siga los pasos para configurar su remoto.",
-        "cancelling": "Cancelando operación...",
-        "browserOpen": "Puede que se abra una ventana del navegador para la autenticación."
-      },
-      "operations": {
-        "title": "Opciones de operación (opcional)",
-        "description": "Configure las operaciones para que se ejecuten automáticamente después de crear el remoto.",
-        "mount": {
-          "label": "Montar",
-          "description": "Montar automáticamente este remoto como una unidad."
-        },
-        "sync": {
-          "label": "Sincronizar",
-          "description": "Sincronizar este remoto con una carpeta local."
-        },
-        "copy": {
-          "label": "Copiar",
-          "description": "Copiar el contenido a una carpeta local."
-        },
-        "bisync": {
-          "label": "Bisincronizar",
-          "description": "Sincronización bidireccional con una carpeta local."
-        },
-        "move": {
-          "label": "Mover",
-          "description": "Mover el contenido a una carpeta local."
-        },
-        "serve": {
-          "label": "Servir",
-          "description": "Ejecutar un servidor en segundo plano para compartir archivos."
-        }
-      },
-      "buttons": {
-        "create": "Crear remoto",
-        "creating": "Añadiendo remoto...",
-        "processing": "Procesando..."
       }
     },
     "oauth": {
@@ -3875,9 +3830,7 @@
   "home": {
     "emptyState": {
       "title": "RClone Manager",
-      "description": "Administre fácilmente sus remotos Rclone. Si es nuevo en Rclone, use \"Agregar remoto rápido\" para una configuración rápida y sencilla.",
-      "addQuickRemote": "Agregar remoto rápido",
-      "addDetailedRemote": "Agregar remoto detallado"
+      "description": "Administre fácilmente sus remotos Rclone."
     },
     "options": {
       "showInTray": "Mostrar en el menú de la bandeja",

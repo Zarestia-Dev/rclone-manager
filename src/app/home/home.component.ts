@@ -304,12 +304,6 @@ export class HomeComponent {
 
   // --- Modals ---
 
-  openQuickAddRemoteModal(): void {
-    // Note: Remote creation emits REMOTE_CACHE_CHANGED, automatically updating
-    // RemoteFacadeService.orderedRemotes without requiring manual refreshAll().
-    this.modalService.openQuickAddRemote();
-  }
-
   openRemoteConfigModal(
     editTarget?: string,
     initialSection?: string,

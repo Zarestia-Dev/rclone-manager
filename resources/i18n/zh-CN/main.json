@@ -798,8 +798,6 @@
       "flowWorkspace": "Flow 工作区",
       "shortcuts": "快捷键",
       "about": "关于 RClone Manager",
-      "quickRemote": "快速远程存储",
-      "detailedRemote": "详细远程存储",
       "wizard": "向导",
       "templateManager": "模板管理器"
     }
@@ -2181,8 +2179,6 @@
       "openVault": "打开保管库",
       "forceCheck": "强制检查挂载",
       "forceCheckServes": "强制检查已服务远程",
-      "newRemoteDetailed": "新建远程存储（详细）",
-      "newRemoteQuick": "新建远程存储（快速）",
       "loadConfig": "加载配置",
       "exportConfig": "导出配置",
       "toggleBrowser": "显示\/隐藏文件浏览器",
@@ -2651,47 +2647,6 @@
         "protectCredentials": "使用密码保护凭据",
         "passwordStoredInKeyring": "密码已保存到系统密钥环",
         "passwordsMismatch": "两次密码不一致"
-      }
-    },
-    "quickAdd": {
-      "title": "快速添加远程存储",
-      "interactive": {
-        "followSteps": "请按步骤完成远程存储配置。",
-        "cancelling": "正在取消操作...",
-        "browserOpen": "可能会打开浏览器进行授权登录。"
-      },
-      "operations": {
-        "title": "操作选项（可选）",
-        "description": "配置远程存储创建后自动执行的操作。",
-        "mount": {
-          "label": "挂载",
-          "description": "自动将此远程存储挂载为磁盘。"
-        },
-        "sync": {
-          "label": "同步",
-          "description": "将此远程存储同步到本地文件夹。"
-        },
-        "copy": {
-          "label": "复制",
-          "description": "将内容复制到本地文件夹。"
-        },
-        "bisync": {
-          "label": "双向同步",
-          "description": "与本地文件夹进行双向同步。"
-        },
-        "move": {
-          "label": "移动",
-          "description": "将内容移动到本地文件夹。"
-        },
-        "serve": {
-          "label": "服务",
-          "description": "在后台运行服务以共享文件。"
-        }
-      },
-      "buttons": {
-        "create": "创建远程存储",
-        "creating": "正在添加远程存储...",
-        "processing": "处理中..."
       }
     },
     "oauth": {
@@ -3808,9 +3763,7 @@
   "home": {
     "emptyState": {
       "title": "RClone Manager",
-      "description": "轻松管理你的 Rclone 远程存储。如果你是 Rclone 新手，使用「快速添加远程」可快速简单完成配置。",
-      "addQuickRemote": "快速添加远程存储",
-      "addDetailedRemote": "详细添加远程存储"
+      "description": "轻松管理你的 Rclone 远程存储。"
     },
     "options": {
       "showInTray": "在托盘菜单显示",

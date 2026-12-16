@@ -65,13 +65,9 @@
             {{ 'home.emptyState.description' | translate }}
           </p>
           <div class="no-remotes-actions">
-            <button matButton="filled" data-tone="primary" (click)="openQuickAddRemoteModal()">
+            <button matButton="filled" data-tone="primary" (click)="openRemoteConfigModal()">
               <mat-icon svgIcon="plus"></mat-icon>
-              {{ 'home.emptyState.addQuickRemote' | translate }}
-            </button>
-            <button matButton="filled" data-tone="accent" (click)="openRemoteConfigModal()">
-              <mat-icon svgIcon="plus"></mat-icon>
-              {{ 'home.emptyState.addDetailedRemote' | translate }}
+              {{ 'modals.remoteConfig.title.add' | translate }}
             </button>
           </div>
         </div>

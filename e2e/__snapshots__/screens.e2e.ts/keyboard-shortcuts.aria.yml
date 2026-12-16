@@ -40,12 +40,9 @@
                 - row "Ctrl Shift S Force Check Served Remotes":
                     - cell "Ctrl Shift S"
                     - cell "Force Check Served Remotes"
-                - row "Ctrl N Create New Remote (Detailed)":
+                - row "Ctrl N Add New Remote":
                     - cell "Ctrl N"
-                    - cell "Create New Remote (Detailed)"
-                - row "Ctrl R Create New Remote (Quick)":
-                    - cell "Ctrl R"
-                    - cell "Create New Remote (Quick)"
+                    - cell "Add New Remote"
                 - row "Ctrl I Load Configuration":
                     - cell "Ctrl I"
                     - cell "Load Configuration"

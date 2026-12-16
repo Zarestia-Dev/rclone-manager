@@ -805,8 +805,6 @@
       "flowWorkspace": "Espace de travail Flow",
       "shortcuts": "Raccourcis clavier",
       "about": "À propos de rclone Manager",
-      "quickRemote": "Dépôt distant rapide",
-      "detailedRemote": "Vue détaillée du dépôt distant",
       "wizard": "Assistant",
       "templateManager": "Gestionnaire de modèles"
     }
@@ -2205,8 +2203,6 @@
       "openVault": "Ouvrir le coffre-fort",
       "forceCheck": "Forcer le contrôle des montages",
       "forceCheckServes": "Forcer la vérification des dépôts distants",
-      "newRemoteDetailed": "Créer un nouveau dépôt distant (détaillé)",
-      "newRemoteQuick": "Créer un nouveau dépôt distant (rapide)",
       "loadConfig": "Charger la configuration",
       "exportConfig": "Exporter la configuration",
       "toggleBrowser": "Activer\/désactiver Le navigateur de fichiers",
@@ -2675,47 +2671,6 @@
         "protectCredentials": "Protégez vos informations d'identification avec un mot de passe",
         "passwordStoredInKeyring": "Mot de passe enregistré dans le trousseau système",
         "passwordsMismatch": "Les mots de passe ne correspondent pas"
-      }
-    },
-    "quickAdd": {
-      "title": "Ajout rapide d'un dépôt distant",
-      "interactive": {
-        "followSteps": "Veuillez suivre les étapes pour configurer votre dépôt distant.",
-        "cancelling": "Annulation de l'opération...",
-        "browserOpen": "Une fenêtre de navigateur peut s'ouvrir à l'authentification."
-      },
-      "operations": {
-        "title": "Options d'opération (facultatif)",
-        "description": "Configurer les opérations à exécuter automatiquement après la création du dépôt distant.",
-        "mount": {
-          "label": "Monter",
-          "description": "Monter automatiquement ce dépôt distant en tant que lecteur."
-        },
-        "sync": {
-          "label": "Synchronisation",
-          "description": "Synchroniser ce dépôt distant vers un dossier local."
-        },
-        "copy": {
-          "label": "Copier",
-          "description": "Copier le contenu dans un dossier local."
-        },
-        "bisync": {
-          "label": "Bysync",
-          "description": "Synchronisation bidirectionnelle avec un dossier local."
-        },
-        "move": {
-          "label": "Déplacer",
-          "description": "Déplacer le contenu vers un dossier local."
-        },
-        "serve": {
-          "label": "Service de partage",
-          "description": "Exécutez un serveur en arrière-plan pour partager des fichiers."
-        }
-      },
-      "buttons": {
-        "create": "Créer un dépôt distant",
-        "creating": "Ajout un dépôt distant...",
-        "processing": "Traitement en cours..."
       }
     },
     "oauth": {
@@ -3875,9 +3830,7 @@
   "home": {
     "emptyState": {
       "title": "RClone Manager",
-      "description": "Gérez facilement vos dépôts distants. Si vous débutez avec rclone, utilisez \"Ajouter un dépôt rapide\" pour une configuration simple et guidée.",
-      "addQuickRemote": "Ajouter un dépôt distant rapide",
-      "addDetailedRemote": "Ajouter un dépôt distant détaillé"
+      "description": "Gérez facilement vos dépôts distants."
     },
     "options": {
       "showInTray": "Afficher dans le menu déroulant",

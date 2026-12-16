@@ -35,34 +35,32 @@ describe('ModalService intent wizard', () => {
     (service as unknown as { openModal: unknown }).openModal = openModal;
   });
 
+  it('passes the choices to the remote config dialog, including its standalone data', () => {
+    service.openRemoteConfig({ wizardResume: resume });
+    expect(openModal).toHaveBeenCalledExactlyOnceWith(
+      'remote-config',
+      expect.objectContaining({ data: expect.objectContaining({ wizardResume: resume }) }),
+      expect.objectContaining({ suffix: 'wizard' })
+    );
+  });
+
   it('carries on with the choices when the added remote opens the wizard', () => {
-    service.openQuickAddRemote(resume);
-    service.openWizard({ remoteName: 'onedrive' });
+    service.openWizard({ remoteName: 'onedrive', resume });
     expect(wizardData()).toEqual({ remoteName: 'onedrive', resume });
   });
 
   it('starts fresh when the wizard opens without a new remote', () => {
-    service.openQuickAddRemote(resume);
-    service.openWizard();
+    service.openWizard({ resume });
     expect(wizardData()).toEqual({ remoteName: undefined, resume: undefined });
   });
 
   it('does not carry on with a remote that was already in use', () => {
-    service.openQuickAddRemote(resume);
-    service.openWizard({ remoteName: 'drive' });
+    service.openWizard({ remoteName: 'drive', resume });
     expect(wizardData()).toEqual({ remoteName: 'drive', resume: undefined });
   });
 
-  it('carries on only once', () => {
-    service.openQuickAddRemote(resume);
-    service.openWizard({ remoteName: 'onedrive' });
-    service.openWizard({ remoteName: 'box' });
-    expect(wizardData()).toEqual({ remoteName: 'box', resume: undefined });
-  });
-
-  it('forgets an old choice when quick add opens without one', () => {
-    service.openQuickAddRemote(resume);
-    service.openQuickAddRemote();
+  it('starts an independent wizard without choices from a remote config dialog', () => {
+    service.openRemoteConfig({ wizardResume: resume });
     service.openWizard({ remoteName: 'onedrive' });
     expect(wizardData()).toEqual({ remoteName: 'onedrive', resume: undefined });
   });

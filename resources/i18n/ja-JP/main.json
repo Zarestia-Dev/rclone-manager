@@ -798,8 +798,6 @@
       "flowWorkspace": "Flow ワークスペース",
       "shortcuts": "キーボードショートカット",
       "about": "RClone Manager について",
-      "quickRemote": "クイックリモート作成",
-      "detailedRemote": "詳細リモート作成",
       "wizard": "ウィザード",
       "templateManager": "テンプレート管理"
     }
@@ -2181,8 +2179,6 @@
       "openVault": "ボルトを開く",
       "forceCheck": "マウントを強制チェック",
       "forceCheckServes": "公開中リモートを強制チェック",
-      "newRemoteDetailed": "新規リモート作成 (詳細)",
-      "newRemoteQuick": "新規リモート作成 (クイック)",
       "loadConfig": "設定を読み込み",
       "exportConfig": "設定をエクスポート",
       "toggleBrowser": "ファイルブラウザの切り替え",
@@ -2651,47 +2647,6 @@
         "protectCredentials": "パスワードで資格情報を保護します",
         "passwordStoredInKeyring": "パスワードをシステムキーリングに保存しました",
         "passwordsMismatch": "パスワードが一致しません"
-      }
-    },
-    "quickAdd": {
-      "title": "リモートのクイック追加",
-      "interactive": {
-        "followSteps": "手順に従ってリモートを設定してください。",
-        "cancelling": "操作をキャンセル中...",
-        "browserOpen": "認証のためにブラウザウィンドウが開く場合があります。"
-      },
-      "operations": {
-        "title": "操作オプション (任意)",
-        "description": "リモート作成後に自動実行する操作を設定します。",
-        "mount": {
-          "label": "マウント",
-          "description": "このリモートをドライブとして自動マウントします。"
-        },
-        "sync": {
-          "label": "同期",
-          "description": "このリモートをローカルフォルダと同期します。"
-        },
-        "copy": {
-          "label": "コピー",
-          "description": "コンテンツをローカルフォルダにコピーします。"
-        },
-        "bisync": {
-          "label": "双方向同期",
-          "description": "ローカルフォルダと双方向同期します。"
-        },
-        "move": {
-          "label": "移動",
-          "description": "コンテンツをローカルフォルダに移動します。"
-        },
-        "serve": {
-          "label": "公開サーバー",
-          "description": "ファイルを共有するためのバックグラウンドサーバーを実行します。"
-        }
-      },
-      "buttons": {
-        "create": "リモートを作成",
-        "creating": "リモートを追加中...",
-        "processing": "処理中..."
       }
     },
     "oauth": {
@@ -3808,9 +3763,7 @@
   "home": {
     "emptyState": {
       "title": "RClone Manager",
-      "description": "Rcloneリモートを簡単に管理できます。初めてRcloneをご利用の場合は「クイックリモート作成」で手軽にセットアップできます。",
-      "addQuickRemote": "クイックリモート作成",
-      "addDetailedRemote": "詳細リモート作成"
+      "description": "Rcloneリモートを簡単に管理できます。"
     },
     "options": {
       "showInTray": "トレイメニューに表示",

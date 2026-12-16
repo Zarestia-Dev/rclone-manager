@@ -28,11 +28,19 @@ test('Keyboard Shortcuts', async ({ page }) => {
   await expect(dialog).toMatchAriaSnapshot({ name: 'keyboard-shortcuts.aria.yml' });
 });
 
-test('Quick Add Remote', async ({ page }) => {
+test('Add New Remote', async ({ page }) => {
   await page.getByRole('button', { name: 'Add remote menu' }).click();
-  await page.getByRole('menuitem', { name: 'Quick Remote' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Quick Add Remote' });
-  await expect(dialog).toMatchAriaSnapshot({ name: 'quick-add-remote.aria.yml' });
+  const menu = page.getByRole('menu');
+  await expect(menu.getByRole('menuitem')).toHaveCount(2);
+  await menu.getByRole('menuitem', { name: 'Add New Remote' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add New Remote' });
+  await expect(dialog.getByRole('combobox', { name: 'Remote Type' })).toBeVisible();
+  await expect(dialog).toMatchAriaSnapshot({ name: 'add-new-remote.aria.yml' });
+
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await page.keyboard.press('Control+n');
+  await expect(dialog).toBeVisible();
 });
 
 test('file browser', async ({ page }) => {

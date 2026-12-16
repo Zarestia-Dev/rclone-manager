@@ -84,7 +84,6 @@
   display: flex;
   width: 100%;
   justify-content: center;
-  gap: var(--space-md);
 }
 
 @media (max-width: 500px), (max-height: 500px) {
@@ -110,6 +109,5 @@
 
   .no-remotes-actions {
     flex-direction: column;
-    gap: var(--space-sm);
   }
 }

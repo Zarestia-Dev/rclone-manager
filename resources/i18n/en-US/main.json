@@ -805,8 +805,6 @@
       "flowWorkspace": "Flow Workspace",
       "shortcuts": "Keyboard Shortcuts",
       "about": "About RClone Manager",
-      "quickRemote": "Quick Remote",
-      "detailedRemote": "Detailed Remote",
       "wizard": "Wizard",
       "templateManager": "Template Manager"
     }
@@ -2205,8 +2203,6 @@
       "openVault": "Open Vault",
       "forceCheck": "Force Check Mounts",
       "forceCheckServes": "Force Check Served Remotes",
-      "newRemoteDetailed": "Create New Remote (Detailed)",
-      "newRemoteQuick": "Create New Remote (Quick)",
       "loadConfig": "Load Configuration",
       "exportConfig": "Export Configuration",
       "toggleBrowser": "Toggle File Browser",
@@ -2675,47 +2671,6 @@
         "protectCredentials": "Protect your credentials with a password",
         "passwordStoredInKeyring": "Password stored in system keyring",
         "passwordsMismatch": "Passwords do not match"
-      }
-    },
-    "quickAdd": {
-      "title": "Quick Add Remote",
-      "interactive": {
-        "followSteps": "Please follow the steps to configure your remote.",
-        "cancelling": "Cancelling operation...",
-        "browserOpen": "A browser window may open for authentication."
-      },
-      "operations": {
-        "title": "Operation Options (Optional)",
-        "description": "Configure operations to run automatically after the remote is created.",
-        "mount": {
-          "label": "Mount",
-          "description": "Automatically mount this remote as a drive."
-        },
-        "sync": {
-          "label": "Sync",
-          "description": "Sync this remote to a local folder."
-        },
-        "copy": {
-          "label": "Copy",
-          "description": "Copy contents to a local folder."
-        },
-        "bisync": {
-          "label": "Bisync",
-          "description": "Bidirectional sync with a local folder."
-        },
-        "move": {
-          "label": "Move",
-          "description": "Move contents to a local folder."
-        },
-        "serve": {
-          "label": "Serve",
-          "description": "Run a background server to share files."
-        }
-      },
-      "buttons": {
-        "create": "Create Remote",
-        "creating": "Adding Remote...",
-        "processing": "Processing..."
       }
     },
     "oauth": {
@@ -3875,9 +3830,7 @@
   "home": {
     "emptyState": {
       "title": "RClone Manager",
-      "description": "Easily manage your Rclone remotes. If you're new to Rclone, use \"Add Quick Remote\" for a fast and simple setup.",
-      "addQuickRemote": "Add Quick Remote",
-      "addDetailedRemote": "Add Detailed Remote"
+      "description": "Easily manage your Rclone remotes."
     },
     "options": {
       "showInTray": "Show in Tray Menu",

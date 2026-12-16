@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ElementRef, signal, WritableSignal } from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
-import { MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideTranslateService } from '@ngx-translate/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditTarget } from '@app/types';
@@ -20,8 +20,11 @@ describe('RemoteConfigModalComponent', () => {
   let remoteForm: FormGroup;
   let configForm: FormGroup;
   let activeStep: WritableSignal<EditTarget>;
+  let isSaveDisabled: WritableSignal<boolean>;
   let close: ReturnType<typeof vi.fn>;
+  let createRemote: ReturnType<typeof vi.fn>;
   let submitAnswer: ReturnType<typeof vi.fn>;
+  const wizardResume = { remoteName: 'old-drive', goal: 'migrate', answers: { keepOld: 'keep' } };
 
   beforeEach(() => {
     remoteForm = new FormGroup({
@@ -35,13 +38,16 @@ describe('RemoteConfigModalComponent', () => {
       }),
     });
     activeStep = signal<EditTarget>('vfs');
+    isSaveDisabled = signal(true);
     close = vi.fn();
+    createRemote = vi.fn().mockResolvedValue(true);
     submitAnswer = vi.fn().mockResolvedValue(false);
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
         RcloneValueMapperService,
         { provide: MatDialogRef, useValue: { close } },
+        { provide: MAT_DIALOG_DATA, useValue: { wizardResume } },
         { provide: ElementRef, useValue: { nativeElement: host } },
         {
           provide: RemoteConfigStateService,
@@ -58,12 +64,20 @@ describe('RemoteConfigModalComponent', () => {
             init: vi.fn().mockResolvedValue(undefined),
             isInitializing: signal(true),
             loadFailed: signal(false),
-            isSaveDisabled: signal(true),
+            isSaveDisabled,
+            isEditingExisting: signal(false),
+            isAuthCancelled: signal(false),
+            editTarget: signal(null),
+            currentStep: signal(1),
+            stepConfigs: signal([]),
+            profiles: signal({}),
+            cloneTarget: signal(false),
           },
         },
         {
           provide: RemoteCreationOrchestrator,
           useValue: {
+            createRemote,
             submitInteractiveAnswer: submitAnswer,
             cancelAuth: vi.fn().mockResolvedValue(undefined),
           },
@@ -114,6 +128,19 @@ describe('RemoteConfigModalComponent', () => {
     component.onInteractiveContinue(null);
     await Promise.resolve();
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it('hands the wizard choices to the remote creation flow', async () => {
+    isSaveDisabled.set(false);
+    await component.onSubmit();
+
+    expect(createRemote).toHaveBeenCalledExactlyOnceWith(
+      remoteForm.getRawValue(),
+      expect.objectContaining({ showOnTray: true }),
+      [],
+      wizardResume
+    );
+    expect(close).toHaveBeenCalledOnce();
   });
 
   it('closes only when answer submission explicitly succeeds', async () => {

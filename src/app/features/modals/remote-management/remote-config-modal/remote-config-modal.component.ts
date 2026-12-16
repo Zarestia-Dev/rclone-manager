@@ -32,6 +32,7 @@ import {
   DialogData,
 } from '../../../../services/remote/remote-config-state.service';
 import { RemoteCreationOrchestrator } from '../../../../services/remote/remote-creation-orchestrator.service';
+import type { WizardResume } from '../../../../services/ui/modal.service';
 import { retargetProfilesRemote } from '../../../../services/remote/utils/profile-mapper.utils';
 import {
   RemoteConfigSections,
@@ -97,7 +98,7 @@ export class RemoteConfigModalComponent {
   private readonly hostEl = inject(ElementRef<HTMLElement>);
   private readonly authStateService = inject(AuthStateService);
   private readonly dialogData = (inject(MAT_DIALOG_DATA, { optional: true }) ?? undefined) as
-    DialogData | undefined;
+    (DialogData & { wizardResume?: WizardResume }) | undefined;
   private readonly notificationService = inject(NotificationService);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
@@ -211,7 +212,8 @@ export class RemoteConfigModalComponent {
     return this.orchestrator.createRemote(
       remoteData,
       this.buildFinalConfig(),
-      this.state.commandOptions()
+      this.state.commandOptions(),
+      this.dialogData?.wizardResume
     );
   }
 

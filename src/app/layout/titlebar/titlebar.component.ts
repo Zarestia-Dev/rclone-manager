@@ -79,12 +79,7 @@ export class TitlebarComponent implements OnInit {
   readonly addRemoteMenuItems: readonly { label: string; shortcut?: string; action: () => void }[] =
     [
       {
-        label: 'titlebar.menu.quickRemote',
-        shortcut: 'Ctrl + R',
-        action: (): void => this.openQuickAddRemoteModal(),
-      },
-      {
-        label: 'titlebar.menu.detailedRemote',
+        label: 'modals.remoteConfig.title.add',
         shortcut: 'Ctrl + N',
         action: (): void => this.openRemoteConfigModal(),
       },
@@ -128,10 +123,6 @@ export class TitlebarComponent implements OnInit {
   }
 
   // Modal Methods
-  openQuickAddRemoteModal(): void {
-    this.modalService.openQuickAddRemote();
-  }
-
   openRemoteConfigModal(): void {
     this.modalService.openRemoteConfig();
   }

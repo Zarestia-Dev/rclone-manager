@@ -47,8 +47,9 @@ export class ShortcutHandlerDirective {
     'app.showShortcuts': () => this.showKeyboardShortcuts(),
     'app.forceRefreshMountedRemotes': () => this.forceRefreshMountedRemotes(),
     'app.forceRefreshServes': () => this.forceRefreshServes(),
-    'app.createNewRemoteDetailed': () => this.createNewRemoteDetailed(),
-    'app.createNewRemoteQuick': () => this.createNewRemoteQuick(),
+    'app.createNewRemote': () => {
+      this.modalService.openRemoteConfig();
+    },
     'app.loadConfiguration': () => this.loadConfiguration(),
     'app.exportConfiguration': () => this.exportConfiguration(),
     'app.openPreferences': () => this.openPreferences(),
@@ -185,14 +186,6 @@ export class ShortcutHandlerDirective {
     } else {
       this.modalService.openKeyboardShortcuts({ context: 'main' });
     }
-  }
-
-  private createNewRemoteDetailed(): void {
-    this.modalService.openRemoteConfig();
-  }
-
-  private createNewRemoteQuick(): void {
-    this.modalService.openQuickAddRemote();
   }
 
   private loadConfiguration(): void {

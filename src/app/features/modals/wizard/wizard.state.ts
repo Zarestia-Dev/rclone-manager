@@ -1323,7 +1323,7 @@ export class WizardState {
         ? { remoteName: this.remoteName(), goal, answers: this.answers() }
         : undefined;
     this.close();
-    this.modalService.openQuickAddRemote(resume);
+    this.modalService.openRemoteConfig({ wizardResume: resume });
   }
 
   installMountPlugin(): void {

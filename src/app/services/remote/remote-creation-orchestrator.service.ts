@@ -19,7 +19,7 @@ import { AppSettingsService } from '../settings/app-settings.service';
 import { MountManagementService } from '../operations/mount-management.service';
 import { ServeManagementService } from '../operations/serve-management.service';
 import { JobManagementService } from '../operations/job-management.service';
-import { ModalService } from '../ui/modal.service';
+import { ModalService, type WizardResume } from '../ui/modal.service';
 import { NotificationService } from '../ui/notification.service';
 import { TranslateService } from '@ngx-translate/core';
 import { BackendService } from '../infrastructure/system/backend.service';
@@ -45,6 +45,7 @@ interface PendingConfig {
   opt: Record<string, unknown>;
   /** Present for a new remote: the settings saved beside rclone's config. */
   finalConfig?: RemoteConfigSections;
+  wizardResume?: WizardResume;
   /** Present when an existing remote is edited: saves what the app keeps beside rclone's config. */
   save?: () => Promise<boolean>;
 }
@@ -109,12 +110,13 @@ export class RemoteCreationOrchestrator {
   async createRemote(
     remoteData: PendingRemoteData,
     finalConfig: RemoteConfigSections,
-    commandOptions: CommandOption[]
+    commandOptions: CommandOption[],
+    wizardResume?: WizardResume
   ): Promise<boolean> {
     if (this.authStateService.isAuthInProgress()) return false;
     const { name, type, parameters } = splitRemoteData(remoteData);
     const opt = this.remoteManagementService.buildOpt(commandOptions);
-    return this.runFlow({ remoteData, parameters, opt, finalConfig }, false, () =>
+    return this.runFlow({ remoteData, parameters, opt, finalConfig, wizardResume }, false, () =>
       this.remoteManagementService.createRemote(name, type, parameters, opt, this.backendName)
     );
   }
@@ -173,7 +175,7 @@ export class RemoteCreationOrchestrator {
   }
 
   /** Saves the app's settings for the new remote. False when the flow was cancelled meanwhile. */
-  async finalizeCreation(): Promise<boolean> {
+  private async finalizeCreation(): Promise<boolean> {
     const pending = this.pendingConfig;
     if (!pending?.finalConfig) return false;
     const { remoteData, finalConfig } = pending;
@@ -298,7 +300,10 @@ export class RemoteCreationOrchestrator {
       )
     );
     if (!pending.save && (await this.showsWizardAfterRemote())) {
-      this.modalService.openWizard({ remoteName: pending.remoteData.name });
+      this.modalService.openWizard({
+        remoteName: pending.remoteData.name,
+        resume: pending.wizardResume,
+      });
     }
     return true;
   }

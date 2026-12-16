@@ -21,7 +21,7 @@ That server uses your own settings, so start it with an empty profile when the s
 
 ## What they check
 
-- **`screens.e2e.ts`**: an accessibility snapshot of the main view, Preferences, Keyboard Shortcuts, Quick Add Remote and the file browser. Snapshots are in `__snapshots__/` as YAML: roles, names and states.
+- **`screens.e2e.ts`**: an accessibility snapshot of the main view, Preferences, Keyboard Shortcuts, Add New Remote and the file browser. Snapshots are in `__snapshots__/` as YAML: roles, names and states.
 - **`keyboard.e2e.ts`**: what has focus after every key in four flows: opening and closing Preferences (from the app menu and with Ctrl+,), moving between the app menu's pages, and going through onboarding with Next and Back.
 
 ## When a snapshot fails
@@ -32,6 +32,6 @@ The failure shows a diff of the tree. If the change was intended, accept it and 
 npm run test:e2e -- --update-snapshots
 ```
 
-Snapshots match by containment: a control that was renamed, removed or given another role fails the test, but a new control doesn't. Lines whose content changes from run to run are left out of the files on purpose (for example Quick Add Remote's provider suggestions, which depend on the rclone version); keep them out when you update a snapshot.
+Snapshots match by containment: a control that was renamed, removed or given another role fails the test, but a new control doesn't. Lines whose content changes from run to run are left out of the files on purpose (for example Add New Remote's provider suggestions, which depend on the rclone version); keep them out when you update a snapshot.
 
 Playwright's snapshot doesn't skip `inert` content, which browsers hide from screen readers. That's why the onboarding test snapshots the active slide only.
