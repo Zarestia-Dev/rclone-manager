@@ -302,9 +302,9 @@ export class RemoteManagementService extends TauriBaseService {
     await this.invokeCommand('delete_remote', { name, ...(backendName && { backendName }) });
   }
 
-  /** Cancels an in-progress OAuth flow on the backend. */
-  async quitOAuth(): Promise<void> {
-    return this.invokeCommand('cancel_oauth');
+  /** Cancels an in-progress OAuth flow on the backend the remote is configured on. */
+  async quitOAuth(backendName: string): Promise<void> {
+    return this.invokeCommand('cancel_oauth', { backendName });
   }
 
   /** Hands rclone the address a provider sent the browser to once the person approved access. */

@@ -1,6 +1,18 @@
 @let flow = state.interactiveFlowState();
 
 <footer class="button-container">
+  @let firstStep = state.currentStep() === 1;
+  @if (firstStep && !state.editTarget() && !flow.isActive && !state.isAuthInProgress()) {
+    <button
+      matButton
+      class="profiles"
+      (click)="nextStep.emit()"
+      [disabled]="state.isNextDisabled()"
+    >
+      <mat-icon svgIcon="gear" />
+      {{ 'wizards.remoteConfig.configureProfiles' | translate }}
+    </button>
+  }
   @if (state.currentStep() > 1 && !state.editTarget() && !flow.isActive) {
     <button
       matButton="filled"
@@ -20,9 +32,8 @@
 
   @if ((state.isAuthInProgress() && !state.isAuthCancelled()) || flow.isActive) {
     <button
-      matButton="filled"
+      matButton="tonal"
       class="cancel-btn"
-      data-tone="warn"
       animate.enter="fade-in-out-enter"
       animate.leave="fade-in-out-leave"
       (click)="cancelAuth.emit()"
@@ -62,8 +73,12 @@
 
   @if (flow.isActive) {
     @let continueLabel =
-      (flow.isProcessing ? 'modals.remoteConfig.buttons.processing' : 'common.continue')
-        | translate;
+      (flow.isProcessing
+        ? 'modals.remoteConfig.buttons.processing'
+        : !flow.question?.Option
+          ? 'common.retry'
+          : 'common.continue'
+      ) | translate;
     <button
       matButton="filled"
       (click)="interactiveContinue.emit(flow.answer)"
@@ -82,7 +97,12 @@
     </button>
   }
 
-  @if (state.currentStep() < state.stepConfigs().length && !state.editTarget() && !flow.isActive) {
+  @if (
+    !firstStep &&
+    state.currentStep() < state.stepConfigs().length &&
+    !state.editTarget() &&
+    !flow.isActive
+  ) {
     <button
       matButton="filled"
       class="next-btn"

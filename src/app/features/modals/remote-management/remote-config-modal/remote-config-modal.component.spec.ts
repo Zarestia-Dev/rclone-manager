@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ElementRef, signal, WritableSignal } from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { provideTranslateService } from '@ngx-translate/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditTarget } from '@app/types';
@@ -12,7 +12,22 @@ import { RcloneValueMapperService } from '../../../../services/remote/rclone-val
 import { AuthStateService } from '../../../../services/security/auth-state.service';
 import { RemoteManagementService } from '../../../../services/remote/remote-management.service';
 import { NotificationService } from '../../../../services/ui/notification.service';
+import { ModalService } from '../../../../services/ui/modal.service';
 import { createInitialInteractiveFlowState } from '../../../../services/remote/utils/interactive-flow.utils';
+
+const tauriWindow = vi.hoisted(() => ({
+  setSize: vi.fn().mockResolvedValue(undefined),
+  center: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock('@tauri-apps/api/window', () => ({
+  getCurrentWindow: (): typeof tauriWindow => tauriWindow,
+  LogicalSize: class {
+    constructor(
+      readonly width: number,
+      readonly height: number
+    ) {}
+  },
+}));
 
 describe('RemoteConfigModalComponent', () => {
   let component: RemoteConfigModalComponent;
@@ -24,6 +39,10 @@ describe('RemoteConfigModalComponent', () => {
   let close: ReturnType<typeof vi.fn>;
   let createRemote: ReturnType<typeof vi.fn>;
   let submitAnswer: ReturnType<typeof vi.fn>;
+  let standalone: boolean;
+  let confirmModal: ReturnType<typeof vi.fn>;
+  let openDialogs: unknown[];
+  let remoteType: WritableSignal<string>;
   const wizardResume = { remoteName: 'old-drive', goal: 'migrate', answers: { keepOld: 'keep' } };
 
   beforeEach(() => {
@@ -42,11 +61,18 @@ describe('RemoteConfigModalComponent', () => {
     close = vi.fn();
     createRemote = vi.fn().mockResolvedValue(true);
     submitAnswer = vi.fn().mockResolvedValue(false);
+    standalone = false;
+    confirmModal = vi.fn().mockResolvedValue(false);
+    openDialogs = [];
+    remoteType = signal('');
+    tauriWindow.setSize.mockClear();
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
         RcloneValueMapperService,
-        { provide: MatDialogRef, useValue: { close } },
+        { provide: MatDialogRef, useValue: { close, updateSize: vi.fn() } },
+        { provide: MatDialog, useValue: { openDialogs } },
+        { provide: ModalService, useValue: { isDialogStandalone: (): boolean => standalone } },
         { provide: MAT_DIALOG_DATA, useValue: { wizardResume } },
         { provide: ElementRef, useValue: { nativeElement: host } },
         {
@@ -72,6 +98,7 @@ describe('RemoteConfigModalComponent', () => {
             stepConfigs: signal([]),
             profiles: signal({}),
             cloneTarget: signal(false),
+            remoteTypeSignal: remoteType,
           },
         },
         {
@@ -87,10 +114,25 @@ describe('RemoteConfigModalComponent', () => {
           useValue: { cancelAuth: vi.fn().mockResolvedValue(undefined) },
         },
         { provide: RemoteManagementService, useValue: {} },
-        { provide: NotificationService, useValue: {} },
+        { provide: NotificationService, useValue: { confirmModal } },
       ],
     });
     component = TestBed.runInInjectionContext(() => new RemoteConfigModalComponent());
+  });
+
+  it('grows a standalone window once, when the type of the new remote is chosen', async () => {
+    standalone = true;
+    TestBed.runInInjectionContext(() => new RemoteConfigModalComponent());
+    TestBed.tick();
+    expect(tauriWindow.setSize).not.toHaveBeenCalled();
+
+    remoteType.set('drive');
+    TestBed.tick();
+    remoteType.set('');
+    TestBed.tick();
+    await Promise.resolve();
+    expect(tauriWindow.setSize).toHaveBeenCalledExactlyOnceWith({ width: 1024, height: 768 });
+    expect(tauriWindow.center).toHaveBeenCalled();
   });
 
   it('updates template values when an operation form changes', () => {
@@ -111,17 +153,6 @@ describe('RemoteConfigModalComponent', () => {
     activeStep.set('remote');
     expect(component.applicableCategories()).toEqual([]);
     expect(component.currentValues()).toEqual({});
-  });
-
-  it('takes the user to the client ID field from the banner', () => {
-    document.body.append(host);
-    host.innerHTML = '<app-setting-control data-option="client_id"><input /></app-setting-control>';
-    const input = host.querySelector('input') as HTMLInputElement;
-    input.scrollIntoView = vi.fn();
-    component.focusClientId();
-    expect(input.scrollIntoView).toHaveBeenCalled();
-    expect(document.activeElement).toBe(input);
-    host.remove();
   });
 
   it('does not close after an unsuccessful answer submission', async () => {
@@ -148,5 +179,37 @@ describe('RemoteConfigModalComponent', () => {
     component.onInteractiveContinue('yes');
     await Promise.resolve();
     expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('closes without asking while nothing was entered', async () => {
+    await component.close();
+    expect(confirmModal).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('asks before entered settings are thrown away, and stays open when kept', async () => {
+    remoteForm.markAsDirty();
+    await component.close();
+    expect(confirmModal).toHaveBeenCalledOnce();
+    expect(close).not.toHaveBeenCalled();
+
+    confirmModal.mockResolvedValue(true);
+    await component.close();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('closes a finished save without asking', async () => {
+    configForm.markAsDirty();
+    isSaveDisabled.set(false);
+    await component.onSubmit();
+    expect(confirmModal).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('leaves Escape to a question open on top of it', async () => {
+    openDialogs.push({});
+    component.onEscape(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await Promise.resolve();
+    expect(close).not.toHaveBeenCalled();
   });
 });

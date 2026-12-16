@@ -22,6 +22,8 @@ import {
   RemoteFeatures,
   STANDARD_MODAL_SIZE,
   CONFIG_MODAL_SIZE,
+  CONFIG_WINDOW_SIZE,
+  TYPE_PICKER_WINDOW_SIZE,
   ABOUT_MODAL_SIZE,
   BackupAnalysis,
   JobInfo,
@@ -55,8 +57,8 @@ export interface RemoteConfigModalOptions {
   cloneFrom?: string;
   /** A profile made elsewhere and not saved yet; it opens filled in, as a new profile. */
   initialProfile?: PendingProfile;
-  /** Choices to restore in the wizard after this remote is created. */
-  wizardResume?: WizardResume;
+  /** Return to the wizard after creation, at the start or with its earlier choices. */
+  wizardResume?: WizardResume | 'start';
 }
 
 /** What a wizard that was closed to add a cloud has chosen so far, so it can carry on afterwards. */
@@ -214,6 +216,7 @@ export class ModalService extends TauriBaseService {
     this.dialog.afterOpened.pipe(takeUntilDestroyed()).subscribe(dialogRef => {
       const release = this.navigationHistory.openLayer(() => dialogRef.close());
       dialogRef.beforeClosed().pipe(take(1)).subscribe(release);
+      this.easeResizes(dialogRef);
       if (!isMobile()) return;
 
       const originalClose = dialogRef.close.bind(dialogRef);
@@ -238,6 +241,48 @@ export class ModalService extends TauriBaseService {
         }
       };
     });
+  }
+
+  /**
+   * Eases a dialog from its old size to its new one, as a libadwaita dialog does, when its content
+   * or `updateSize` changes it. A window resize and reduced motion still change it at once.
+   */
+  private easeResizes(dialogRef: MatDialogRef<unknown>): void {
+    // The container's id is bound on the first change detection, after this; the content is there.
+    const content = dialogRef.componentRef?.location.nativeElement as HTMLElement | undefined;
+    const pane = content?.closest<HTMLElement>('.cdk-overlay-pane');
+    if (!pane || typeof ResizeObserver === 'undefined' || !pane.animate) return;
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const viewport = (): string => `${window.innerWidth}x${window.innerHeight}`;
+    let last = pane.getBoundingClientRect();
+    let lastViewport = viewport();
+    let running: Animation | null = null;
+    const observer = new ResizeObserver(() => {
+      if (running) return;
+      const from = last;
+      const to = pane.getBoundingClientRect();
+      const windowResized = lastViewport !== viewport();
+      last = to;
+      lastViewport = viewport();
+      if (windowResized || reducedMotion?.matches) return;
+      if (Math.abs(from.width - to.width) < 1 && Math.abs(from.height - to.height) < 1) return;
+      running = pane.animate(
+        [
+          { width: `${from.width}px`, height: `${from.height}px` },
+          { width: `${to.width}px`, height: `${to.height}px` },
+        ],
+        { duration: 250, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' } // libadwaita's ease-out-cubic
+      );
+      // `last` stays at `to`: content that changed meanwhile eases on from there, not jumps.
+      running.onfinish = running.oncancel = (): void => {
+        running = null;
+      };
+    });
+    observer.observe(pane);
+    dialogRef
+      .afterClosed()
+      .pipe(take(1))
+      .subscribe(() => observer.disconnect());
   }
 
   private readonly loaders: Record<string, () => Promise<Type<unknown>>> = {
@@ -584,6 +629,7 @@ export class ModalService extends TauriBaseService {
       initialProfile: options.initialProfile,
       wizardResume: options.wizardResume,
     };
+    const picksType = !options.remoteName && !options.cloneFrom && !options.remoteType;
     return this.openModal(
       'remote-config',
       { ...CONFIG_MODAL_SIZE, disableClose: true, data },
@@ -593,8 +639,7 @@ export class ModalService extends TauriBaseService {
             ? 'dashboard.generalDetail.remoteConfiguration'
             : 'modals.remoteConfig.title.add'
         ),
-        width: 1024,
-        height: 768,
+        ...(picksType ? TYPE_PICKER_WINDOW_SIZE : CONFIG_WINDOW_SIZE),
         suffix:
           [options.remoteName, options.targetProfile, options.editTarget]
             .filter(Boolean)

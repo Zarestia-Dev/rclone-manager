@@ -1318,10 +1318,10 @@ export class WizardState {
 
   addRemote(): void {
     const goal = this.goalId();
-    const resume: WizardResume | undefined =
+    const resume: WizardResume | 'start' =
       goal && this.remotes().length
         ? { remoteName: this.remoteName(), goal, answers: this.answers() }
-        : undefined;
+        : 'start';
     this.close();
     this.modalService.openRemoteConfig({ wizardResume: resume });
   }

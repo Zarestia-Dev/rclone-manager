@@ -44,7 +44,6 @@ import {
   operationHas,
   type OperationFlag,
 } from '@app/types';
-import { isMobile } from 'src/app/services/infrastructure/platform/api-client.service';
 import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
@@ -310,7 +309,6 @@ export class OperationConfigComponent {
         ]
       )
   );
-  private readonly isMobilePlatform = isMobile();
   readonly selectedMountType = computed(() => {
     this.formVersion();
     const fg = this.opFormGroup();
@@ -319,17 +317,11 @@ export class OperationConfigComponent {
     const destPath = String(fg.get('dest.path')?.value ?? '');
     return destPath.startsWith('saf://') ? 'saf' : 'mount';
   });
-  readonly isLocalMobileSafMount = computed(
-    () =>
-      this.isMobilePlatform &&
-      this.backendService.isLocalBackend() &&
-      this.selectedMountType() === 'saf'
+  readonly isAndroidSafMount = computed(
+    () => this.backendService.isAndroid() && this.selectedMountType() === 'saf'
   );
-  readonly isLocalMobileNonSafMount = computed(
-    () =>
-      this.isMobilePlatform &&
-      this.backendService.isLocalBackend() &&
-      this.selectedMountType() !== 'saf'
+  readonly isAndroidNonSafMount = computed(
+    () => this.backendService.isAndroid() && this.selectedMountType() !== 'saf'
   );
   readonly showWatchSection = computed(() => this.isWatchSupported() && this.showCronSection());
   readonly showSourcePath = computed(() =>
@@ -342,7 +334,7 @@ export class OperationConfigComponent {
     () =>
       this.operationType() !== 'serve' &&
       !isSourceOnlyOperation(this.operationType() as string) &&
-      !(this.isMount() && this.isLocalMobileSafMount()) &&
+      !(this.isMount() && this.isAndroidSafMount()) &&
       (this.matchesSearch(
         ['dest', 'destination', 'path', 'output', 'target'],
         ['wizards.appOperation.destinationPath']
@@ -388,7 +380,7 @@ export class OperationConfigComponent {
     if (this.isNewRemote()) {
       banners.push('wizards.appOperation.completionNote');
     }
-    if (this.isMount() && this.isLocalMobileNonSafMount()) {
+    if (this.isMount() && this.isAndroidNonSafMount()) {
       banners.push('mount.androidRootWarning');
     }
     if (this.showWatchSection() && !this.isWatchPossible()) {
@@ -403,7 +395,7 @@ export class OperationConfigComponent {
 
   readonly infoBanners = computed(() => {
     const banners: string[] = [];
-    if (this.isMount() && this.isLocalMobileSafMount()) {
+    if (this.isMount() && this.isAndroidSafMount()) {
       banners.push('wizards.appOperation.mobileSafMountNote');
     }
     if (this.isCoreCommandOp()) {
@@ -457,7 +449,7 @@ export class OperationConfigComponent {
       onCleanup(() => sub.unsubscribe());
     });
     effect(() => {
-      if (this.isMount() && this.isLocalMobileSafMount()) {
+      if (this.isMount() && this.isAndroidSafMount()) {
         const dest = this.destItem();
         if (dest && (!dest.pathControl.value || dest.pathControl.value === '')) {
           dest.pathControl.setValue(`saf://${this.currentRemoteName()}`, { emitEvent: false });
@@ -481,7 +473,7 @@ export class OperationConfigComponent {
         return;
       }
 
-      const isMobileSaf = type === 'mount' && untracked(() => this.isLocalMobileSafMount());
+      const isMobileSaf = type === 'mount' && untracked(() => this.isAndroidSafMount());
       if (isMobileSaf) {
         return;
       }

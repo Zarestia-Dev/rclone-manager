@@ -1714,10 +1714,10 @@ describe('WizardState', () => {
       });
     });
 
-    it('hands over nothing before a goal is chosen', async () => {
+    it('returns to the start when no goal has been chosen', async () => {
       const component = await create();
       component.addRemote();
-      expect(openRemoteConfig).toHaveBeenCalledWith({ wizardResume: undefined });
+      expect(openRemoteConfig).toHaveBeenCalledWith({ wizardResume: 'start' });
     });
 
     it('carries on at the folders step with the new cloud as the target', async () => {
@@ -1755,6 +1755,6 @@ describe('WizardState', () => {
     const component = await create();
     expect(component.remoteName()).toBe('');
     component.addRemote();
-    expect(openRemoteConfig).toHaveBeenCalled();
+    expect(openRemoteConfig).toHaveBeenCalledWith({ wizardResume: 'start' });
   });
 });

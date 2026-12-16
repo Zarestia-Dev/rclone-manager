@@ -38,6 +38,7 @@ describe('OperationConfigComponent', () => {
   let backendServiceMock: {
     isLocalBackend: ReturnType<typeof vi.fn>;
     isWindows: ReturnType<typeof vi.fn>;
+    isAndroid: ReturnType<typeof vi.fn>;
     activeBackend: () => string;
   };
   let pathServiceMock: {
@@ -113,6 +114,7 @@ describe('OperationConfigComponent', () => {
     backendServiceMock = {
       isLocalBackend: vi.fn().mockReturnValue(true),
       isWindows: vi.fn().mockReturnValue(false),
+      isAndroid: vi.fn().mockReturnValue(false),
       activeBackend: (): string => 'Local',
     };
 
@@ -298,6 +300,15 @@ describe('OperationConfigComponent', () => {
       ).toBe(canEnable);
     }
   );
+
+  it('warns that a non-SAF mount needs root only when rclone itself runs on Android', () => {
+    setupComponent('mount', 'example', false);
+    expect(component.warningBanners()).not.toContain('mount.androidRootWarning');
+
+    backendServiceMock.isAndroid.mockReturnValue(true);
+    setupComponent('mount', 'example', false);
+    expect(component.warningBanners()).toContain('mount.androidRootWarning');
+  });
 
   it('keeps occupied and reserved letters selectable with a hint, keeps the current drive and offers folder mode', async () => {
     backendServiceMock.isWindows.mockReturnValue(true);

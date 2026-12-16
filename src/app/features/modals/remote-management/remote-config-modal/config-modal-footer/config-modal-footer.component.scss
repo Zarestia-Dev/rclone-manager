@@ -11,6 +11,7 @@
   gap: var(--space-md);
   background: var(--window-bg-color);
 
+  .profiles,
   .back-btn {
     margin-right: auto;
   }
@@ -55,6 +56,9 @@
         order: -2;
       }
 
+      &.profiles {
+        order: 0;
+      }
       &.back-btn {
         grid-column: span 1;
         order: 1;

@@ -3,12 +3,22 @@
 // =============================================
 // MAIN / MODAL BODY (Sidebar + Content Area)
 // =============================================
+// Let short forms fit their contents without growing past the viewport.
+@media (width > 450px) {
+  :host(.mat-mdc-dialog-component-host) {
+    max-height: 90vh;
+  }
+}
+
 main {
   overflow: hidden !important;
 }
 
 .modal-sidenav-container {
+  display: flex;
+  flex-direction: column;
   flex: 1;
+  min-height: 0;
   width: 100%;
   height: 100%;
   background: var(--window-bg-color);
@@ -25,7 +35,9 @@ main {
   position: relative;
   container-type: inline-size;
   min-width: 0;
-  flex: 1;
+  min-height: 0;
+  height: auto;
+  flex: 1 1 auto;
   overflow-y: auto;
   display: flex;
   flex-direction: column;

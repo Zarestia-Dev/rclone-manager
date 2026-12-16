@@ -1,5 +1,10 @@
 import {
   Component,
+  afterNextRender,
+  ElementRef,
+  Injector,
+  model,
+  viewChild,
   effect,
   input,
   output,
@@ -9,28 +14,24 @@ import {
   inject,
   ChangeDetectionStrategy,
 } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { startWith } from 'rxjs';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { TranslatePipe } from '@ngx-translate/core';
+import { RcloneOptionTranslatePipe } from '@app/pipes';
+import { translate, TranslatePipe } from '@ngx-translate/core';
 import { RcConfigOption, RemoteType, RemoteConfigStepVisibility, CommandOption } from '@app/types';
 import { IconService } from 'src/app/services/ui/icon.service';
 import { ConfigSearchService } from 'src/app/services/remote/config-search.service';
-import { RemoteManagementService } from 'src/app/services/remote/remote-management.service';
 import { JsonEditorComponent } from 'src/app/shared/components/json-editor/json-editor.component';
 import { SettingControlComponent } from 'src/app/shared/components/setting-control/setting-control.component';
 import { SettingGroupComponent } from 'src/app/shared/components/setting-group/setting-group.component';
-import {
-  INITIAL_COMMAND_OPTIONS,
-  syncNonInteractiveOption,
-} from 'src/app/services/remote/utils/command-options.util';
+import { INITIAL_COMMAND_OPTIONS } from 'src/app/services/remote/utils/command-options.util';
 import { findUniqueName } from 'src/app/services/remote/utils/unique-name.util';
-import { optionKey } from 'src/app/services/remote/utils/remote-config.utils';
+import { optionKey, scoreSearch } from 'src/app/services/remote/utils/remote-config.utils';
 
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 
@@ -45,11 +46,15 @@ import { generatePrefixedId } from 'src/app/shared/utils';
 import { MatDivider } from '@angular/material/divider';
 import {
   getProviderTier,
+  providerTitle,
   PROVIDER_SUMMARY_FEATURES,
   REMOTE_FEATURE_LABEL_KEYS,
 } from 'src/app/services/remote/utils/provider-metadata.utils';
 
 import { PillDirective } from '../../directives/pill.directive';
+
+const COMMON_TYPES = ['drive', 'onedrive', 'dropbox', 'local'];
+
 @Component({
   selector: 'app-remote-config-step',
   imports: [
@@ -64,6 +69,7 @@ import { PillDirective } from '../../directives/pill.directive';
     SettingGroupComponent,
     JsonEditorComponent,
     TranslatePipe,
+    RcloneOptionTranslatePipe,
     MatIcon,
     MatDivider,
     PillDirective,
@@ -73,9 +79,12 @@ import { PillDirective } from '../../directives/pill.directive';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RemoteConfigStepComponent {
-  private readonly remoteManagementService = inject(RemoteManagementService);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+  private readonly localDisk = translate('nautilus.titles.localDisk');
   private readonly iconService = inject(IconService);
-  private readonly uiStateService = inject(UiStateService);
+  protected readonly uiStateService = inject(UiStateService);
   private readonly configSearch = inject(ConfigSearchService);
 
   // ── Inputs ─────────────────
@@ -88,17 +97,16 @@ export class RemoteConfigStepComponent {
   readonly isNameLocked = input(false);
   readonly remoteTypes = input<RemoteType[]>([]);
   readonly visibility = input<RemoteConfigStepVisibility>({});
-  readonly showAdvancedOptions = input<boolean>(false);
+  readonly showAdvancedOptions = model(false);
   readonly disabled = input(false);
   readonly searchQuery = input<string>('');
-  readonly initialCommandOptions = input<CommandOption[]>(INITIAL_COMMAND_OPTIONS);
+  readonly commandOptions = model<CommandOption[]>(INITIAL_COMMAND_OPTIONS);
+  readonly changingType = model(false);
 
   // ── Outputs ───────────────────────────────────────────────────────────────
 
   readonly remoteTypeChanged = output<void>();
-  readonly advancedOptionsToggled = output<boolean>();
   readonly fieldChanged = output<{ fieldName: string; isChanged: boolean }>();
-  readonly commandOptionsChanged = output<CommandOption[]>();
 
   // ── Visibility ────────────────────────────────────────────────────────────
 
@@ -109,33 +117,32 @@ export class RemoteConfigStepComponent {
 
   // ── Local form controls ───────────────────────────────────────────────────
 
-  readonly remoteSearchCtrl = new FormControl('');
-  readonly providerSearchCtrl = new FormControl('');
-
+  readonly typeQuery = signal('');
+  readonly showOtherTypes = signal(false);
+  readonly providerQuery = signal('');
   readonly remoteTypeValue = signal('');
-
-  private readonly remoteSearchTerm = toSignal(this.remoteSearchCtrl.valueChanges, {
-    initialValue: this.remoteSearchCtrl.value ?? '',
-  });
-
-  private readonly providerSearchTerm = toSignal(this.providerSearchCtrl.valueChanges, {
-    initialValue: this.providerSearchCtrl.value ?? '',
-  });
-
-  // ── Signals ───────────────────────────────────────────────────────────────
+  readonly pickingType = computed(
+    () =>
+      this.showTypeField() &&
+      !this.isTypeLocked() &&
+      (!this.remoteTypeValue() || this.changingType())
+  );
+  readonly showConnectionOptions = signal(false);
+  readonly canCollapseOptions = computed(
+    () =>
+      this.showNameField() &&
+      !this.isTypeLocked() &&
+      !this.searchQuery().trim() &&
+      // An OAuth remote signs in on creation, so nothing has to be filled in first.
+      this.remoteFields().some(f => f.Name === 'token') &&
+      !this.basicFields().some(f => f.Required)
+  );
 
   readonly selectedProvider = signal<string | undefined>(undefined);
   readonly showJsonMode = this.uiStateService.showJsonMode;
   readonly showCommandOptions = signal(false);
   readonly showProviderOverview = signal(false);
   readonly providerOverviewId = generatePrefixedId('provider-overview');
-  readonly commandOptions = signal<CommandOption[]>(INITIAL_COMMAND_OPTIONS);
-  readonly randomIcon = signal('cloud');
-  readonly animTrigger = signal(0);
-  readonly suggestedRemotes = signal<{ label: string; value: string; icon: string }[]>([]);
-
-  // ── Computed View Models ──────────────────────────────────────────────────
-
   readonly remoteTypeIcon = computed(() =>
     this.iconService.getIconName(this.remoteTypeValue() || 'hard-drive')
   );
@@ -143,22 +150,45 @@ export class RemoteConfigStepComponent {
     this.iconService.getIconName(this.selectedProvider(), this.remoteTypeIcon())
   );
 
-  readonly remoteTypesWithIcons = computed(() =>
-    this.remoteTypes().map(r => ({ ...r, icon: this.iconService.getIconName(r.value) }))
-  );
-
-  readonly filteredRemotes = computed(() => {
-    const term = (this.remoteSearchTerm() ?? '').toLowerCase();
-    return this.remoteTypesWithIcons().filter(
-      r => r.label.toLowerCase().includes(term) || r.value.toLowerCase().includes(term)
-    );
+  readonly typeChoices = computed(() => {
+    const query = this.typeQuery().trim();
+    const types = this.remoteTypes()
+      .map(type => {
+        const title = this.typeTitle(type);
+        return {
+          ...type,
+          title,
+          icon: this.iconService.getIconName(type.value),
+          score: scoreSearch(query, { names: [type.value, title], others: [type.label] }),
+        };
+      })
+      .filter(type => type.score)
+      .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
+    if (query) return { types, common: false, more: false };
+    const common = COMMON_TYPES.flatMap(value => types.filter(type => type.value === value));
+    if (!common.length) return { types, common: false, more: false };
+    if (this.showOtherTypes()) {
+      return {
+        types: types.filter(type => !COMMON_TYPES.includes(type.value)),
+        common: false,
+        more: false,
+      };
+    }
+    return { types: common, common: true, more: common.length < types.length };
   });
+
+  readonly otherExamples = computed(() =>
+    ['S3', 'SFTP', 'WebDAV']
+      .filter(name => this.remoteTypes().some(type => type.value === name.toLowerCase()))
+      .join(' · ')
+  );
 
   readonly providerField = computed(() => resolveProviderField(this.remoteFields()));
 
-  readonly providerOverview = computed(
-    () => this.remoteTypes().find(type => type.value === this.remoteTypeValue())?.overview
+  readonly selectedType = computed(() =>
+    this.remoteTypes().find(type => type.value === this.remoteTypeValue())
   );
+  readonly providerOverview = computed(() => this.selectedType()?.overview);
 
   readonly providerTier = computed(() => getProviderTier(this.providerOverview()?.Tier));
 
@@ -174,7 +204,7 @@ export class RemoteConfigStepComponent {
   readonly filteredProvidersView = computed(() => {
     const field = this.providerField();
     if (!field?.Examples) return [];
-    const term = (this.providerSearchTerm() ?? '').toLowerCase();
+    const term = this.providerQuery().trim().toLowerCase();
     return field.Examples.filter(
       o => o.Value?.toLowerCase().includes(term) || o.Help?.toLowerCase().includes(term)
     ).map(o => ({
@@ -187,6 +217,18 @@ export class RemoteConfigStepComponent {
   readonly advancedFields = computed(() => this.getFieldsByAdvanced(true));
   readonly advancedOptionsVisible = computed(
     () => this.showAdvancedOptions() || !!this.searchQuery().trim()
+  );
+
+  readonly optionsCollapsed = computed(
+    () => this.canCollapseOptions() && !this.showConnectionOptions() && !this.showJsonMode()
+  );
+  readonly fieldGroups = computed(() =>
+    this.optionsCollapsed()
+      ? []
+      : [
+          { advanced: false, fields: this.basicFields() },
+          { advanced: true, fields: this.advancedOptionsVisible() ? this.advancedFields() : [] },
+        ].filter(group => group.fields.length)
   );
 
   readonly providerReady = computed(() =>
@@ -224,27 +266,10 @@ export class RemoteConfigStepComponent {
       const updateType = (value: string): void => {
         if (untracked(this.remoteTypeValue) !== (value || '')) this.showProviderOverview.set(false);
         this.remoteTypeValue.set(value || '');
-        this.remoteSearchCtrl.setValue(this.displayRemote(value), { emitEvent: false });
       };
       updateType(typeCtrl.value);
       const sub = typeCtrl.valueChanges.subscribe(updateType);
       onCleanup(() => sub.unsubscribe());
-    });
-
-    // Emit command options changes (skip initial)
-    let isFirstCommandOptionsRun = true;
-    effect(() => {
-      const opts = this.commandOptions();
-      if (isFirstCommandOptionsRun) {
-        isFirstCommandOptionsRun = false;
-        return;
-      }
-      this.commandOptionsChanged.emit(opts);
-    });
-
-    effect(() => {
-      const initial = this.initialCommandOptions();
-      untracked(() => this.commandOptions.set(initial));
     });
 
     effect(onCleanup => {
@@ -264,24 +289,11 @@ export class RemoteConfigStepComponent {
         untracked(() => {
           this.selectedProvider.set(val);
           if (prev) this.clearProviderDependentFields(this.remoteFields(), this.form(), val);
-
-          const display = this.displayProvider(val);
-          if (display !== this.providerSearchCtrl.value) {
-            this.providerSearchCtrl.setValue(display, { emitEvent: false });
-          }
+          this.providerQuery.set('');
         });
       });
 
       onCleanup(() => sub.unsubscribe());
-    });
-
-    effect(() => {
-      const opts = { emitEvent: false } as const;
-      if (this.isTypeLocked() || this.disabled()) {
-        this.remoteSearchCtrl.disable(opts);
-      } else {
-        this.remoteSearchCtrl.enable(opts);
-      }
     });
 
     effect(() => {
@@ -315,41 +327,8 @@ export class RemoteConfigStepComponent {
     });
 
     effect(() => {
-      const types = this.remoteTypesWithIcons();
-      if (types.length > 0 && untracked(this.suggestedRemotes).length === 0) {
-        this.suggestedRemotes.set(this.shuffleSample(types));
-      }
-    });
-
-    effect(() => {
-      if (!this.showCommandField()) return;
-      const isInteractive = this.remoteManagementService.isInteractiveRemote(
-        this.remoteTypeValue()
-      );
-
-      untracked(() => {
-        const current = this.commandOptions();
-        const next = syncNonInteractiveOption(current, isInteractive);
-        if (next !== current) this.commandOptions.set(next);
-      });
-    });
-
-    effect(onCleanup => {
-      if (!this.showTypeField() || this.remoteTypeValue() || this.isLoading()) {
-        this.randomIcon.set('cloud');
-        this.animTrigger.set(0);
-        return;
-      }
-      const types = this.remoteTypesWithIcons();
-      if (!types.length) return;
-
-      const timer = setInterval(() => {
-        const alternatives = types.filter(type => type.icon !== this.randomIcon());
-        const candidates = alternatives.length ? alternatives : types;
-        this.randomIcon.set(candidates[Math.floor(Math.random() * candidates.length)].icon);
-        this.animTrigger.update(value => value + 1);
-      }, 3000);
-      onCleanup(() => clearInterval(timer));
+      const search = this.searchInput();
+      if (search && !window.matchMedia?.('(pointer: coarse)').matches) search.nativeElement.focus();
     });
   }
 
@@ -404,38 +383,45 @@ export class RemoteConfigStepComponent {
     return !(match && !matchesProviderRule(match.Provider, provider));
   }
 
-  private shuffleSample<T>(list: T[], count = 5): T[] {
-    const copy = [...list];
-    for (let i = copy.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [copy[i], copy[j]] = [copy[j], copy[i]];
-    }
-    return copy.slice(0, count);
+  // Search still reads the whole description, S3's vendor list included.
+  typeTitle(type: RemoteType): string {
+    return type.value === 'local' ? String(this.localDisk()) : providerTitle(type);
   }
-
-  // ── Template bindings ─────────────────────────────────────────────────────
-
-  readonly displayRemote = (value: string): string =>
-    this.remoteTypes().find(t => t.value === value)?.label ?? value ?? '';
 
   readonly displayProvider = (value: string): string =>
-    this.providerField()?.Examples?.find(o => o.Value === value)?.Help ?? value;
+    this.providerField()?.Examples?.find(o => o.Value === value)?.Help || value || '';
+
+  selectFirstMatch(event: Event): void {
+    event.preventDefault();
+    const first = this.typeChoices().types[0];
+    if (this.typeQuery().trim() && first) this.onTypeSelected(first.value);
+  }
 
   onTypeSelected(value: string): void {
-    this.form().get('type')?.setValue(value);
-    this.generateRemoteName(value);
-    this.remoteTypeChanged.emit();
+    this.changingType.set(false);
+    this.typeQuery.set('');
+    this.showOtherTypes.set(false);
+    if (value !== this.remoteTypeValue()) {
+      this.showConnectionOptions.set(false);
+      this.showCommandOptions.set(false);
+      this.providerQuery.set('');
+      this.form().get('type')?.setValue(value);
+      this.generateRemoteName(value);
+      this.remoteTypeChanged.emit();
+    }
+    this.focusAfterRender('.selected-type');
   }
 
-  clearType(): void {
-    this.form().get('type')?.setValue('');
-    this.remoteSearchCtrl.setValue('');
-    this.remoteTypeChanged.emit();
+  focusClientId(): void {
+    this.uiStateService.setShowJsonMode(false);
+    this.showConnectionOptions.set(true);
+    this.focusAfterRender('[data-option="client_id"] input');
   }
 
-  stopAndClearType(event: MouseEvent): void {
-    event.stopPropagation();
-    this.clearType();
+  private focusAfterRender(selector: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
+      injector: this.injector,
+    });
   }
 
   private generateRemoteName(remoteType: string): void {
@@ -445,34 +431,7 @@ export class RemoteConfigStepComponent {
     const base = remoteType.replace(/\s+/g, '');
     const name = findUniqueName(base, this.existingRemotes());
 
-    nameControl.setValue(name, { emitEvent: true });
-    nameControl.updateValueAndValidity({ emitEvent: false });
+    nameControl.setValue(name);
     if (nameControl.invalid) nameControl.markAsTouched();
-  }
-
-  toggleJsonMode(): void {
-    this.uiStateService.toggleShowJsonMode();
-  }
-
-  toggleAdvancedOptions(): void {
-    const nextVal = !this.showAdvancedOptions();
-    this.advancedOptionsToggled.emit(nextVal);
-  }
-
-  toggleCommandOptions(): void {
-    this.showCommandOptions.update(v => !v);
-  }
-
-  onProviderSelected(value: string): void {
-    const field = this.providerField();
-    if (field) this.form().get(field.Name)?.setValue(value);
-  }
-
-  onFieldChanged(fieldName: string, isChanged: boolean): void {
-    this.fieldChanged.emit({ fieldName, isChanged });
-  }
-
-  reshuffleSuggestions(): void {
-    this.suggestedRemotes.set(this.shuffleSample(this.remoteTypesWithIcons()));
   }
 }

@@ -14,7 +14,6 @@ import {
   SyncOperationType,
 } from '@app/types';
 import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
-import { isAndroid } from '../infrastructure/platform/api-client.service';
 import { PathService } from '../infrastructure/platform/path.service';
 import { RemoteFacadeService } from '../facade/remote-facade.service';
 import { PathInspectionService } from '../infrastructure/platform/path-inspection.service';
@@ -65,6 +64,7 @@ export interface WizardEnvironment {
   readonly homeFree?: number;
   /** The files live on another machine: the server web UI or a remote rclone backend. */
   readonly isRemoteHost: boolean;
+  /** rclone runs on Android, so a mount goes to the Files app. */
   readonly isAndroid: boolean;
   /** A mount can go to a drive letter (Windows with a local rclone). */
   readonly canUseDriveLetter: boolean;
@@ -163,14 +163,13 @@ export class WizardService extends TauriBaseService {
     }));
     const homeDrive = drives.find(d => d.label === HOME_LABEL) ?? drives[0];
     const home = homeDrive?.name || undefined;
-    const android = isAndroid();
     return {
       remotes,
       home,
       // The drive list leaves the space of a folder that is not a mount point at 0; rclone knows.
       homeFree: home ? await this.localFree(home) : undefined,
       isRemoteHost: !this.isTauri || !this.backend.isLocalBackend(),
-      isAndroid: android,
+      isAndroid: this.backend.isAndroid(),
       canUseDriveLetter: this.fileSystem.canSelectDriveLetter(),
       canStartOnLogin: startOnLogin !== undefined,
       startsOnLogin: startOnLogin === true,

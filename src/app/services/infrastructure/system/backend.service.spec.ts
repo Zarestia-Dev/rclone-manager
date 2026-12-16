@@ -91,6 +91,28 @@ describe('BackendService resource loading', () => {
     expect(service.backends()).toEqual([]);
   });
 
+  it('knows rclone runs on Android only from the active engine, not from the browser', async () => {
+    const nas: BackendInfo = { ...localBackend, name: 'NAS', isLocal: false, isActive: false };
+    invoke.mockResolvedValue([
+      { ...localBackend, os: 'android' },
+      { ...nas, os: 'linux' },
+    ]);
+    const service = TestBed.inject(BackendService);
+    TestBed.tick();
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(service.isAndroid()).toBe(true);
+
+    service.activeBackend.set('NAS');
+    expect(service.isAndroid()).toBe(false);
+
+    invoke.mockResolvedValue([localBackend]);
+    service.backendData.reload();
+    service.activeBackend.set('Local');
+    TestBed.tick();
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(service.isAndroid()).toBe(false);
+  });
+
   it('ends loading when the resource reports an error', async () => {
     const error = new Error('backend unavailable');
     invoke.mockRejectedValue(error);

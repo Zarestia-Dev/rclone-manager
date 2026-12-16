@@ -5,6 +5,11 @@ export function toRemoteType(provider: RemoteProvider): RemoteType {
   return { value: provider.name, label: provider.description, overview: provider.overview };
 }
 
+/** A type's name for a heading: rclone appends S3's whole vendor list to its description. */
+export function providerTitle(type: RemoteType): string {
+  return type.label.split(' including ')[0] || type.value;
+}
+
 const TIER_TONES = {
   'Tier 1': 'primary',
   'Tier 2': 'yellow',

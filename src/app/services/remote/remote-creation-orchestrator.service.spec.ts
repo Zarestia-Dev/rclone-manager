@@ -169,6 +169,11 @@ describe('RemoteCreationOrchestrator', () => {
     service = TestBed.inject(RemoteCreationOrchestrator);
   });
 
+  it('does not stop OAuth when closing an idle provider picker', async () => {
+    await service.cancelAuth();
+    expect(auth.cancelAuth).not.toHaveBeenCalled();
+  });
+
   describe('creating a remote without nonInteractive', () => {
     it('sends the name and type on their own, never as config parameters', async () => {
       await service.createRemote({ ...remote, host: 'h' }, config, [
@@ -191,7 +196,7 @@ describe('RemoteCreationOrchestrator', () => {
       expect(service.interactiveFlowState().isActive).toBe(false);
       expect(saveSettings).toHaveBeenCalledExactlyOnceWith(remote.name, config, 'Local');
       expect(notifySuccess).toHaveBeenCalledOnce();
-      expect(auth.startAuth).toHaveBeenCalledWith(remote.name, false);
+      expect(auth.startAuth).toHaveBeenCalledWith(remote.name, false, 'Local');
       expect(auth.resetAuthState).toHaveBeenCalledOnce();
     });
 
@@ -272,6 +277,33 @@ describe('RemoteCreationOrchestrator', () => {
       expect(await service.createRemote(remote, config, stepwise)).toBe(true);
       expect(getSettingValue).toHaveBeenCalledWith('wizard.after_remote');
       expect(openWizard).not.toHaveBeenCalled();
+    });
+
+    it('returns to an explicitly opened wizard even when automatic opening is off', async () => {
+      getSettingValue.mockResolvedValue(false);
+      expect(await service.createRemote(remote, config, [], 'start')).toBe(true);
+      expect(openWizard).toHaveBeenCalledExactlyOnceWith({
+        remoteName: remote.name,
+        resume: undefined,
+      });
+      expect(getSettingValue).not.toHaveBeenCalled();
+    });
+
+    it('prevents a second save while persisting a remote with no further questions', async () => {
+      let finish!: () => void;
+      saveSettings.mockImplementationOnce(
+        () =>
+          new Promise<void>(resolve => {
+            finish = resolve;
+          })
+      );
+      const creating = service.createRemote(remote, config, stepwise);
+      await vi.waitFor(() => expect(saveSettings).toHaveBeenCalledOnce());
+      expect(service.isInteractiveContinueDisabled()).toBe(true);
+      expect(await service.submitInteractiveAnswer(null)).toBe(false);
+      finish();
+      expect(await creating).toBe(true);
+      expect(saveSettings).toHaveBeenCalledOnce();
     });
 
     it('opens the setup wizard when the setting cannot be read', async () => {
@@ -537,6 +569,7 @@ describe('RemoteCreationOrchestrator', () => {
     });
 
     it('continues the wizard with its earlier choices after the last question', async () => {
+      getSettingValue.mockResolvedValue(false);
       const resume = {
         remoteName: 'old-drive',
         goal: 'migrate',
@@ -588,7 +621,7 @@ describe('RemoteCreationOrchestrator', () => {
     it('updates the remote without wiping keys, with no command options and no name or type', async () => {
       const save = vi.fn().mockResolvedValue(true);
       expect(await service.editRemote(edited, save, [{ key: 'obscure', value: true }])).toBe(true);
-      expect(auth.startAuth).toHaveBeenCalledWith('my-drive', true);
+      expect(auth.startAuth).toHaveBeenCalledWith('my-drive', true, 'Local');
       expect(remoteService.createRemote).not.toHaveBeenCalled();
       expect(remoteService.updateRemote).toHaveBeenCalledExactlyOnceWith(
         'my-drive',

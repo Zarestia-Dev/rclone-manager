@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { getProviderTier, getRemoteFeatureLabelKey, toRemoteType } from './provider-metadata.utils';
+import {
+  getProviderTier,
+  getRemoteFeatureLabelKey,
+  providerTitle,
+  toRemoteType,
+} from './provider-metadata.utils';
 import type { RemoteProvider } from '@app/types';
 
 describe('provider metadata', () => {
@@ -47,5 +52,16 @@ describe('provider metadata', () => {
       label: 'Amazon S3',
       overview: null,
     });
+  });
+
+  it('titles a type without the vendor list rclone appends to S3', () => {
+    expect(
+      providerTitle({
+        value: 's3',
+        label: 'Amazon S3 Compliant Storage Providers including AWS, Minio',
+      })
+    ).toBe('Amazon S3 Compliant Storage Providers');
+    expect(providerTitle({ value: 'drive', label: 'Google Drive' })).toBe('Google Drive');
+    expect(providerTitle({ value: 'x', label: '' })).toBe('x');
   });
 });

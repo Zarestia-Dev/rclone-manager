@@ -78,6 +78,10 @@ export class BackendService extends TauriBaseService {
   readonly isWindows = computed(
     () => this.active()?.os?.toLowerCase().includes('windows') ?? false
   );
+  /** rclone runs on Android: the app's own engine, not a browser that has the server open on a phone. */
+  readonly isAndroid = computed(
+    () => this.active()?.os?.toLowerCase().includes('android') ?? false
+  );
 
   async loadBackends(): Promise<void> {
     this.backendData.reload();

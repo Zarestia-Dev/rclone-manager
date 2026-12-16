@@ -78,6 +78,7 @@ describe('WizardService', () => {
   const startServeProfile = vi.fn();
   const invoke = vi.fn();
   const isLocalBackend = signal(true);
+  const isAndroid = signal(false);
   const backends = signal<{ name: string; host: string }[]>([]);
   const activeBackend = signal('Local');
   const getDiskUsage = vi.fn();
@@ -92,6 +93,7 @@ describe('WizardService', () => {
     TestBed.resetTestingModule();
     jobs.set([]);
     isLocalBackend.set(true);
+    isAndroid.set(false);
     backends.set([]);
     activeBackend.set('Local');
     for (const fn of [
@@ -178,7 +180,10 @@ describe('WizardService', () => {
             showRepairSheet: vi.fn(),
           },
         },
-        { provide: BackendService, useValue: { isLocalBackend, backends, activeBackend } },
+        {
+          provide: BackendService,
+          useValue: { isLocalBackend, isAndroid, backends, activeBackend },
+        },
         {
           provide: AppSettingsService,
           useValue: {
@@ -256,6 +261,13 @@ describe('WizardService', () => {
     it('treats a build without the setting as unable to start on login', async () => {
       getSettingValue.mockResolvedValue(undefined);
       expect((await service.loadEnvironment()).canStartOnLogin).toBe(false);
+    });
+
+    it('takes Android from the engine rclone runs on, not from the browser', async () => {
+      getSettingValue.mockResolvedValue(false);
+      expect((await service.loadEnvironment()).isAndroid).toBe(false);
+      isAndroid.set(true);
+      expect((await service.loadEnvironment()).isAndroid).toBe(true);
     });
 
     it('survives unknown drives', async () => {

@@ -3,13 +3,16 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
+  HostListener,
   inject,
   signal,
 } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { LogicalSize, getCurrentWindow } from '@tauri-apps/api/window';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSelectModule } from '@angular/material/select';
@@ -32,9 +35,12 @@ import {
   DialogData,
 } from '../../../../services/remote/remote-config-state.service';
 import { RemoteCreationOrchestrator } from '../../../../services/remote/remote-creation-orchestrator.service';
-import type { WizardResume } from '../../../../services/ui/modal.service';
+import { ModalService } from '../../../../services/ui/modal.service';
 import { retargetProfilesRemote } from '../../../../services/remote/utils/profile-mapper.utils';
+import { providerTitle } from '../../../../services/remote/utils/provider-metadata.utils';
 import {
+  CONFIG_MODAL_SIZE,
+  CONFIG_WINDOW_SIZE,
   RemoteConfigSections,
   REMOTE_CONFIG_KEYS,
   LINKED_PROFILE_TYPES,
@@ -46,7 +52,6 @@ import { OauthHelperComponent } from '../../../../shared/components/oauth-helper
 import { ProfileSwitcherComponent } from './profile-switcher/profile-switcher.component';
 import { ConfigModalSidebarComponent } from './config-modal-sidebar/config-modal-sidebar.component';
 import { ConfigModalFooterComponent } from './config-modal-footer/config-modal-footer.component';
-import { EscapeCloseDirective } from '../../../../shared/directives/escape-close.directive';
 import { ApplyTemplateEvent } from '../../../../shared/remote-config/preset-template-bar/preset-template-bar.component';
 import {
   getConfigCategories,
@@ -59,7 +64,6 @@ import { ConfigFormSkeletonComponent } from 'src/app/shared/remote-config/config
 import { PillDirective } from '../../../../shared/directives/pill.directive';
 @Component({
   selector: 'app-remote-config-modal',
-  hostDirectives: [EscapeCloseDirective],
   imports: [
     ConfigFormSkeletonComponent,
     ReactiveFormsModule,
@@ -95,22 +99,39 @@ export class RemoteConfigModalComponent {
   readonly state = inject(RemoteConfigStateService);
 
   private readonly dialogRef = inject(MatDialogRef<RemoteConfigModalComponent>);
+  private readonly dialog = inject(MatDialog);
   private readonly hostEl = inject(ElementRef<HTMLElement>);
   private readonly authStateService = inject(AuthStateService);
   private readonly dialogData = (inject(MAT_DIALOG_DATA, { optional: true }) ?? undefined) as
-    (DialogData & { wizardResume?: WizardResume }) | undefined;
+    DialogData | undefined;
   private readonly notificationService = inject(NotificationService);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly orchestrator = inject(RemoteCreationOrchestrator);
+  private readonly modalService = inject(ModalService);
 
   readonly LINKED_PROFILE_TYPES = LINKED_PROFILE_TYPES;
 
   readonly PROFILE_ICONS = PROFILE_ICONS;
 
   readonly hasInitialized = signal(false);
-  readonly isSidebarOpen = signal(true);
+  readonly changingType = signal(false);
+  /** A new remote starts small and grows once its profiles are opened. */
+  private readonly createsNew = !this.dialogData?.name && !this.dialogData?.cloneFrom;
+  readonly isSidebarOpen = signal(!this.createsNew);
+  readonly pickingType = computed(
+    () =>
+      this.state.currentStep() === 1 &&
+      !this.state.isEditingExisting() &&
+      !this.state.cloneTarget() &&
+      (!this.state.remoteTypeSignal() || this.changingType())
+  );
   readonly sidebarMode = signal<MatDrawerMode>('side');
+  readonly remoteTypeTitle = computed(() => {
+    const value = this.state.remoteTypeSignal();
+    const type = this.state.remoteTypes().find(t => t.value === value);
+    return type ? providerTitle(type) : (value ?? '');
+  });
 
   readonly remoteEditCategories = [
     { id: 'section-general', label: 'modals.remoteConfig.editMode.sections.general', icon: 'gear' },
@@ -128,12 +149,40 @@ export class RemoteConfigModalComponent {
     this.destroyRef.onDestroy(() => {
       void this.orchestrator.cancelAuth();
     });
+    // A standalone window keeps its own size; only an embedded dialog follows the form.
+    const compact = this.createsNew && !this.modalService.isDialogStandalone();
+    if (compact) {
+      effect(() => {
+        if (this.pickingType()) {
+          this.dialogRef.updateSize('min(95vw, 38rem)', 'min(90vh, 26rem)');
+        } else if (
+          this.state.interactiveFlowState().isActive ||
+          (this.state.currentStep() === 1 && !this.isSidebarOpen())
+        ) {
+          this.dialogRef.updateSize('min(95vw, 38rem)', 'auto');
+        } else {
+          this.dialogRef.updateSize(CONFIG_MODAL_SIZE.width, CONFIG_MODAL_SIZE.height);
+        }
+      });
+    } else if (this.createsNew) {
+      // The window opens at the picker's size (`openRemoteConfig`) and grows once, when a type
+      // is chosen; after that the size is the user's.
+      const grow = effect(() => {
+        if (this.pickingType()) return;
+        grow.destroy();
+        const win = getCurrentWindow();
+        win
+          .setSize(new LogicalSize(CONFIG_WINDOW_SIZE.width, CONFIG_WINDOW_SIZE.height))
+          .then(() => win.center())
+          .catch(console.error);
+      });
+    }
     syncResponsiveSidebar(
       768,
       this.sidebarMode,
       this.isSidebarOpen,
       this.destroyRef,
-      this.hostEl.nativeElement
+      compact ? undefined : this.hostEl.nativeElement
     );
     this.initializeState();
   }
@@ -162,6 +211,9 @@ export class RemoteConfigModalComponent {
   goToStep(step: number): void {
     if (!this.state.isStepClickable(step)) return;
     this.saveCurrentStepProfile();
+    if (this.state.currentStep() === 1 && step > 1 && this.sidebarMode() === 'side') {
+      this.isSidebarOpen.set(true);
+    }
     this.state.currentStep.set(step);
     void this.state.loadActiveProfile();
     this.scrollToTop();
@@ -192,7 +244,7 @@ export class RemoteConfigModalComponent {
       const saved = this.state.isEditingExisting()
         ? await this.handleEditMode()
         : await this.handleCreateMode();
-      if (saved && !this.state.isAuthCancelled()) this.close();
+      if (saved && !this.state.isAuthCancelled()) this.dialogRef.close();
     } catch (error) {
       console.error('Submission error:', error);
       this.notificationService.showError(error);
@@ -230,7 +282,7 @@ export class RemoteConfigModalComponent {
       );
     }
 
-    await this.authStateService.startAuth(remoteName, true);
+    await this.authStateService.startAuth(remoteName, true, this.orchestrator.backendName);
     return this.state.saveRemoteProfiles(remoteName, target);
   }
 
@@ -269,7 +321,7 @@ export class RemoteConfigModalComponent {
 
   onInteractiveContinue(answer: string | number | boolean | null): void {
     void this.orchestrator.submitInteractiveAnswer(answer).then(completed => {
-      if (completed) this.close();
+      if (completed) this.dialogRef.close();
     });
   }
 
@@ -277,14 +329,6 @@ export class RemoteConfigModalComponent {
     this.hostEl.nativeElement
       .querySelector('#' + CSS.escape(sectionId))
       ?.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'nearest' });
-  }
-
-  focusClientId(): void {
-    const input = (this.hostEl.nativeElement as HTMLElement).querySelector<HTMLElement>(
-      '[data-option="client_id"] input'
-    );
-    input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    input?.focus({ preventScroll: true });
   }
 
   toggleSidebar(): void {
@@ -354,7 +398,35 @@ export class RemoteConfigModalComponent {
     this.state.applyTemplate(event.values, this.state.activeStepType());
   }
 
-  close(): void {
+  protected trackClientIdFocus(event: FocusEvent): void {
+    this.state.clientIdFocused.set(
+      event.type === 'focusin' && !!(event.target as Element).closest('[data-option="client_id"]')
+    );
+  }
+
+  /** Escape closes like the close button, unless a control handled it or a question is open. */
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscape(event: Event): void {
+    const top = this.dialog.openDialogs.at(-1);
+    if (event.defaultPrevented || (top && top !== this.dialogRef)) return;
+    void this.close();
+  }
+
+  /** Asks before settings the user entered are thrown away; a finished save closes directly. */
+  async close(): Promise<void> {
+    const entered = this.state.remoteForm.dirty || this.state.remoteConfigForm.dirty;
+    if (
+      entered &&
+      !(await this.notificationService.confirmModal(
+        'flow.workflow.unsavedChanges',
+        this.translate.instant('modals.remoteConfig.discardConfirm'),
+        'flow.workflow.discard',
+        'common.cancel',
+        { icon: 'warning', color: 'warn' }
+      ))
+    ) {
+      return;
+    }
     this.dialogRef.close();
   }
 }

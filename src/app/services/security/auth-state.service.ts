@@ -13,6 +13,8 @@ export class AuthStateService {
   private readonly _currentRemoteName = signal<string | null>(null);
   private readonly _isAuthCancelled = signal<boolean>(false);
   private readonly _isEditMode = signal<boolean>(false);
+  /** The backend the remote is configured on: cancelling cleans up there, even after a switch. */
+  private readonly _backendName = signal<string | null>(null);
   private readonly _cleanupInProgress = signal<boolean>(false);
   private readonly _oauthUrl = signal<string | null>(null);
 
@@ -32,13 +34,14 @@ export class AuthStateService {
       });
   }
 
-  async startAuth(remoteName: string, isEditMode: boolean): Promise<void> {
+  async startAuth(remoteName: string, isEditMode: boolean, backendName: string): Promise<void> {
     if (this._cleanupInProgress()) return;
 
     this._isAuthInProgress.set(true);
     this._currentRemoteName.set(remoteName);
     this._isAuthCancelled.set(false);
     this._isEditMode.set(isEditMode);
+    this._backendName.set(backendName);
     this._oauthUrl.set(null);
 
     console.debug('Starting auth for remote:', remoteName, 'in edit mode:', isEditMode);
@@ -56,20 +59,22 @@ export class AuthStateService {
       this._isAuthCancelled.set(true);
       const remoteName = this._currentRemoteName();
       const isEditMode = this._isEditMode();
+      const backendName = this._backendName();
 
       console.debug('Cancelling auth for remote:', remoteName, 'in edit mode:', isEditMode);
 
       try {
-        await this.remoteManagementService.quitOAuth();
+        if (backendName) await this.remoteManagementService.quitOAuth(backendName);
       } catch (error) {
         console.warn('Error quitting OAuth process:', error);
       }
 
-      // Delete remote if it's not in edit mode
-      if (remoteName && !isEditMode) {
+      // Delete remote if it's not in edit mode. The backend refuses when the selection has
+      // changed, so a remote of the same name elsewhere is never touched.
+      if (remoteName && backendName && !isEditMode) {
         console.debug('Deleting remote:', remoteName);
         try {
-          await this.remoteManagementService.deleteRemote(remoteName);
+          await this.remoteManagementService.deleteRemote(remoteName, backendName);
         } catch (error) {
           console.error('Error deleting remote:', error);
         }
@@ -90,6 +95,7 @@ export class AuthStateService {
     this._currentRemoteName.set(null);
     this._isAuthCancelled.set(false);
     this._isEditMode.set(false);
+    this._backendName.set(null);
     this._oauthUrl.set(null);
     console.debug('Auth state reset');
   }

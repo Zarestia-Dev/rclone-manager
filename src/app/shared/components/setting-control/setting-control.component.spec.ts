@@ -160,6 +160,25 @@ describe('SettingControlComponent', () => {
     expect(obscureButton()).toBeNull();
   });
 
+  it('always masks a password, and other secrets only while values are restricted', () => {
+    const input = (): HTMLInputElement => fixture.nativeElement.querySelector('input');
+    const base = { FieldName: 'F', Help: '', Type: 'string', DefaultStr: '' } as const;
+
+    componentRef.setInput('option', { ...base, Name: 'host', Sensitive: true });
+    component.restrictMode.set(false);
+    fixture.detectChanges();
+    expect(input().type).toBe('text');
+
+    component.restrictMode.set(true);
+    fixture.detectChanges();
+    expect(input().type).toBe('password');
+
+    componentRef.setInput('option', { ...base, Name: 'pass', IsPassword: true });
+    component.restrictMode.set(false);
+    fixture.detectChanges();
+    expect(input().type).toBe('password');
+  });
+
   describe('an option that holds a path or a program', () => {
     const keyFile: RcConfigOption = {
       Name: 'key_file',

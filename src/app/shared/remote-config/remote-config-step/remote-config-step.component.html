@@ -1,258 +1,113 @@
 <form [formGroup]="form()" [attr.aria-busy]="isLoading()">
-  <div class="main-fields-container">
-    @let remoteType = remoteTypeValue();
-    @if (showTypeField()) {
-      <mat-form-field class="remote-type-field anim-field">
-        <mat-label>{{ 'wizards.remoteConfig.remoteType' | translate }}</mat-label>
-        <mat-icon matPrefix [svgIcon]="remoteTypeIcon()" class="field-icon"></mat-icon>
-        <input
-          type="text"
-          matInput
-          [formControl]="remoteSearchCtrl"
-          [matAutocomplete]="auto"
-          [matAutocompleteDisabled]="isTypeLocked()"
-          [readonly]="isTypeLocked()"
-          [placeholder]="'wizards.remoteConfig.remoteTypePlaceholder' | translate"
-        />
-        @if (remoteType && !isTypeLocked()) {
-          <button
-            type="button"
-            matIconButton
-            matSuffix
-            (click)="stopAndClearType($event)"
-            [attr.title]="'common.clear' | translate"
-          >
-            <mat-icon svgIcon="close" />
-          </button>
-        }
-        <mat-autocomplete
-          #auto="matAutocomplete"
-          [displayWith]="displayRemote"
-          (optionSelected)="onTypeSelected($event.option.value)"
+  @let remoteType = remoteTypeValue();
+  @if (pickingType()) {
+    <div class="type-search">
+      @if (remoteType || showOtherTypes()) {
+        <button
+          type="button"
+          class="action-button"
+          [attr.aria-label]="'common.back' | translate"
+          [title]="'common.back' | translate"
+          (click)="showOtherTypes() ? showOtherTypes.set(false) : onTypeSelected(remoteType)"
         >
-          @for (remote of filteredRemotes(); track remote.value) {
-            <mat-option [value]="remote.value">
-              <mat-icon class="field-icon" [svgIcon]="remote.icon"></mat-icon>
-              <div class="option-content">
-                <span class="option-label">{{ remote.label }}</span>
-                <small class="option-description">{{ remote.value }}</small>
-              </div>
-            </mat-option>
-          } @empty {
-            <mat-option disabled>{{
-              'wizards.remoteConfig.noMatchingTypes' | translate
-            }}</mat-option>
-          }
-        </mat-autocomplete>
+          <mat-icon svgIcon="chevron-left" />
+        </button>
+      }
+      <mat-form-field subscriptSizing="dynamic">
+        <mat-icon matPrefix svgIcon="search" />
+        <input
+          #searchInput
+          matInput
+          type="search"
+          autocomplete="off"
+          [value]="typeQuery()"
+          (input)="typeQuery.set(searchInput.value)"
+          [attr.aria-label]="'wizards.remoteConfig.remoteTypePlaceholder' | translate"
+          [placeholder]="'wizards.remoteConfig.remoteTypePlaceholder' | translate"
+          (keydown.enter)="selectFirstMatch($event)"
+        />
       </mat-form-field>
-    }
+    </div>
+    @let choices = typeChoices();
 
-    @if (showTypeField() && !remoteType && !isLoading()) {
-      <div class="empty-state">
-        <div class="empty-state-icon-ring">
-          <mat-icon
-            [svgIcon]="randomIcon()"
-            [class.anim-icon-fade-a]="animTrigger() % 2 === 0"
-            [class.anim-icon-fade-b]="animTrigger() % 2 === 1"
-          ></mat-icon>
-        </div>
-        <div class="empty-state-body">
-          <h3>
-            {{ 'wizards.remoteConfig.emptyStateTitle' | translate }}
-          </h3>
-          <p>
-            {{ 'wizards.remoteConfig.emptyStateDesc' | translate }}
-          </p>
-        </div>
-        @if (remoteTypes().length > 0) {
-          <div class="empty-state-pills">
-            @for (remote of suggestedRemotes(); track remote.value) {
-              <button appPill [attr.title]="remote.label" (click)="onTypeSelected(remote.value)">
-                <mat-icon [svgIcon]="remote.icon"></mat-icon>
-                <span>{{ remote.label }}</span>
+    <div class="type-list">
+      @for (remote of choices.types; track remote.value) {
+        <button
+          type="button"
+          [title]="remote.label"
+          (click)="onTypeSelected(remote.value)"
+          [disabled]="disabled()"
+          [attr.aria-current]="remote.value === remoteType ? 'true' : null"
+        >
+          <mat-icon [svgIcon]="remote.icon" />
+          <span class="truncate">{{ remote.title }}</span>
+          @if (!choices.common && remote.title.toLowerCase() !== remote.value) {
+            <small class="truncate">{{ remote.value }}</small>
+          }
+          <mat-icon svgIcon="chevron-right" />
+        </button>
+      } @empty {
+        @if (!isLoading()) {
+          <div class="empty-state" role="status">
+            <span>{{ 'wizards.remoteConfig.noMatchingTypes' | translate }}</span>
+            @if (typeQuery()) {
+              <button type="button" matButton (click)="typeQuery.set(''); searchInput.focus()">
+                {{ 'shared.search.action' | translate }}
               </button>
             }
-            <button
-              type="button"
-              class="action-button reshuffle-btn"
-              (click)="reshuffleSuggestions()"
-              [attr.title]="'wizards.remoteConfig.shuffleSuggestions' | translate"
-            >
-              <mat-icon svgIcon="refresh"></mat-icon>
-            </button>
           </div>
         }
-      </div>
-    }
-
-    @if (showNameField() && !!remoteType) {
-      @let nameCtrl = form().get('name');
-      <mat-form-field id="section-general" class="anim-field">
-        <mat-label>{{ 'wizards.remoteConfig.remoteName' | translate }}</mat-label>
-        <mat-icon matPrefix svgIcon="cloud" class="field-icon"></mat-icon>
-        <input
-          matInput
-          formControlName="name"
-          id="remoteName"
-          [readonly]="isNameLocked()"
-          [placeholder]="'wizards.remoteConfig.remoteNamePlaceholder' | translate"
-        />
-        @if (nameCtrl?.hasError('required')) {
-          <mat-error>{{ 'wizards.remoteConfig.remoteNameRequired' | translate }}</mat-error>
-        }
-        @if (nameCtrl?.hasError('invalidChars')) {
-          <mat-error>{{ 'wizards.remoteConfig.invalidChars' | translate }}</mat-error>
-        }
-        @if (nameCtrl?.hasError('invalidStart')) {
-          <mat-error>{{ 'wizards.remoteConfig.invalidStart' | translate }}</mat-error>
-        }
-        @if (nameCtrl?.hasError('invalidEnd')) {
-          <mat-error>{{ 'wizards.remoteConfig.invalidEnd' | translate }}</mat-error>
-        }
-        @if (nameCtrl?.hasError('nameTaken')) {
-          <mat-error>{{ 'wizards.remoteConfig.nameTaken' | translate }}</mat-error>
-        }
-      </mat-form-field>
-    }
-
-    @if (providerField(); as pField) {
-      @let pCtrl = form().get(pField.Name);
-      <mat-form-field id="section-auth" class="anim-field">
-        <mat-label>{{
-          pField.Help || ('wizards.remoteConfig.authenticationMethod' | translate)
-        }}</mat-label>
-        <mat-icon matPrefix [svgIcon]="currentProviderIcon()" class="field-icon"></mat-icon>
-        <input
-          type="text"
-          matInput
-          [formControl]="providerSearchCtrl"
-          [matAutocomplete]="providerAuto"
-          [placeholder]="pField.DefaultStr || ''"
-        />
-        <mat-autocomplete
-          #providerAuto="matAutocomplete"
-          [displayWith]="displayProvider"
-          (optionSelected)="onProviderSelected($event.option.value)"
-        >
-          @for (option of filteredProvidersView(); track option.Value) {
-            <mat-option [value]="option.Value">
-              <mat-icon [svgIcon]="option.icon"></mat-icon>
-              <div class="option-content">
-                <span class="option-label">{{ option.Help }}</span>
-                <small class="option-description">{{ option.Value }}</small>
-              </div>
-            </mat-option>
-          }
-        </mat-autocomplete>
-        @if (pCtrl?.hasError('required')) {
-          <mat-error>{{ 'wizards.remoteConfig.providerRequired' | translate }}</mat-error>
-        }
-      </mat-form-field>
-    }
-
-    @if (providerReady()) {
-      @let basicLen = basicFields().length;
-      @let advLen = advancedFields().length;
-      @let showAdvOpts = showAdvancedOptions();
-      @let showJson = showJsonMode();
-
-      @let showAdv = (advancedOptionsVisible() || showJson) && advLen > 0;
-
-      <div class="fields-mode-header anim-fade">
-        <div class="fields-count">
-          @if (basicLen > 0) {
-            <span class="count-value" data-tone="primary">{{ basicLen }}</span>
-          }
-          @if (basicLen > 0 && showAdv) {
-            <span>+</span>
-          }
-          @if (showAdv) {
-            <span class="count-value" data-tone="purple">{{ advLen }}</span>
-          }
-          @if (basicLen > 0 || showAdv) {
-            <span>{{ 'wizards.remoteConfig.fields' | translate }}</span>
+      }
+      @if (choices.more) {
+        <button type="button" (click)="showOtherTypes.set(true); searchInput.focus()">
+          <mat-icon svgIcon="grid" />
+          <span>{{ 'wizards.remoteConfig.otherTypes' | translate }}</span>
+          <small class="truncate">{{ otherExamples() }}</small>
+          <mat-icon svgIcon="chevron-right" />
+        </button>
+      }
+    </div>
+  } @else {
+    @if (showTypeField()) {
+      <div class="selected-type" tabindex="-1">
+        <mat-icon [svgIcon]="remoteTypeIcon()" />
+        @let selected = selectedType();
+        <div class="names">
+          <h2 class="truncate" [title]="selected?.label || remoteType">
+            {{ selected ? typeTitle(selected) : remoteType }}
+          </h2>
+          @if (providerTier(); as tier) {
+            <span
+              appPill
+              size="xs"
+              [tone]="tier.tone"
+              [attr.title]="'wizards.remoteConfig.providerOverview.supportTier' | translate"
+              >{{ tier.label }}</span
+            >
           }
         </div>
-        @if (providerTier(); as tier) {
-          <span
-            appPill
-            [tone]="tier.tone"
-            [attr.title]="'wizards.remoteConfig.providerOverview.supportTier' | translate"
-            >{{ tier.label }}</span
-          >
-        }
-        <div class="mode-actions">
-          @if (providerOverview()) {
-            <button
-              type="button"
-              class="action-button"
-              (click)="showProviderOverview.set(!showProviderOverview())"
-              [attr.title]="'wizards.remoteConfig.providerOverview.title' | translate"
-              [attr.aria-label]="'wizards.remoteConfig.providerOverview.title' | translate"
-              [attr.aria-expanded]="showProviderOverview()"
-              [attr.aria-pressed]="showProviderOverview()"
-              [attr.aria-controls]="showProviderOverview() ? providerOverviewId : null"
-            >
-              <mat-icon svgIcon="info" />
-            </button>
-          }
-          <div
-            class="contextual-action-wrapper"
-            [class.visible]="showAdvancedToggle() && !showJson"
-          >
-            @let advLabel =
-              (showAdvOpts
-                ? 'wizards.remoteConfig.hideAdvanced'
-                : 'wizards.remoteConfig.showAdvanced'
-              ) | translate;
-            <button
-              type="button"
-              class="action-button"
-              (click)="toggleAdvancedOptions()"
-              [attr.title]="advLabel"
-              [attr.aria-label]="advLabel"
-              [attr.aria-pressed]="showAdvOpts"
-            >
-              <mat-icon svgIcon="tune" />
-            </button>
-          </div>
-          @if (showCommandField()) {
-            @let showCmdOpts = showCommandOptions();
-            @let cmdLabel =
-              (showCmdOpts
-                ? 'wizards.remoteConfig.hideCommandOptions'
-                : 'wizards.remoteConfig.showCommandOptions'
-              ) | translate;
-            <button
-              type="button"
-              class="action-button"
-              (click)="toggleCommandOptions()"
-              [attr.title]="cmdLabel"
-              [attr.aria-label]="cmdLabel"
-              [attr.aria-pressed]="showCmdOpts"
-            >
-              <mat-icon svgIcon="gear" />
-            </button>
-          }
-
-          @let jsonLabel =
-            (showJson ? 'wizards.remoteConfig.switchToForm' : 'wizards.remoteConfig.switchToJson')
-              | translate;
+        @if (providerOverview()) {
           <button
             type="button"
             class="action-button"
-            (click)="toggleJsonMode()"
-            [attr.title]="jsonLabel"
-            [attr.aria-label]="jsonLabel"
-            [attr.aria-pressed]="showJson"
+            (click)="showProviderOverview.set(!showProviderOverview())"
+            [attr.title]="'wizards.remoteConfig.providerOverview.title' | translate"
+            [attr.aria-label]="'wizards.remoteConfig.providerOverview.title' | translate"
+            [attr.aria-expanded]="showProviderOverview()"
+            [attr.aria-controls]="showProviderOverview() ? providerOverviewId : null"
           >
-            <mat-icon svgIcon="code" />
+            <mat-icon svgIcon="info" />
           </button>
-        </div>
+        }
+        @if (!isTypeLocked()) {
+          <button matButton type="button" [disabled]="disabled()" (click)="changingType.set(true)">
+            {{ 'wizards.remoteConfig.changeType' | translate }}
+          </button>
+        }
       </div>
       @if (showProviderOverview()) {
         @if (providerOverview(); as overview) {
-          <section class="provider-overview detail-section anim-panel" [id]="providerOverviewId">
+          <section class="provider-overview detail-section" [id]="providerOverviewId">
             <h3 class="section-title">
               {{ 'wizards.remoteConfig.providerOverview.title' | translate }}
             </h3>
@@ -264,8 +119,6 @@
                 ) | translate
               }}
             </p>
-            <mat-divider></mat-divider>
-
             @if (!overview.Virtual) {
               <div class="detail-section">
                 <span class="section-title">{{
@@ -306,80 +159,196 @@
         }
       }
     }
-  </div>
-
-  @if (isLoading() && !remoteFields().length) {
-    <app-config-form-skeleton />
-  }
-
-  @if (providerReady()) {
-    <div class="provider-fields" [inert]="isLoading() || disabled()">
-      @if (showCommandOptions()) {
-        <app-config-command-options
-          [options]="commandOptions()"
-          (optionsChange)="commandOptions.set($event)"
+    @if (canCollapseOptions() && !showJsonMode()) {
+      <p class="signin-hint">{{ 'wizards.remoteConfig.signInHint' | translate }}</p>
+    }
+    @if (showNameField() && !!remoteType) {
+      @let nameCtrl = form().get('name');
+      <mat-form-field id="section-general" subscriptSizing="dynamic">
+        <mat-label>{{ 'wizards.remoteConfig.remoteName' | translate }}</mat-label>
+        <mat-icon matPrefix svgIcon="cloud" class="field-icon"></mat-icon>
+        <input
+          matInput
+          formControlName="name"
+          id="remoteName"
+          [readonly]="isNameLocked()"
+          [placeholder]="'wizards.remoteConfig.remoteNamePlaceholder' | translate"
         />
-      }
-
-      @if (showJsonMode()) {
-        <div class="anim-panel">
-          <app-json-editor
-            [formGroup]="form()"
-            [fieldDefs]="remoteFields()"
-            [provider]="remoteType"
-            [searchQuery]="searchQuery()"
-            [excludeKeys]="jsonExcludeKeys()"
-          />
-        </div>
-      } @else if (
-        searchQuery().trim() && !isLoading() && !basicFields().length && !advancedFields().length
-      ) {
-        <div class="empty-state">
-          <mat-icon svgIcon="search" />
-          <span>{{ 'shared.search.title' | translate }}</span>
-          <p>{{ 'shared.search.description' | translate }}</p>
-        </div>
-      } @else {
-        @if (basicFields().length) {
-          <app-setting-group>
-            @for (item of basicFields(); track item.Name; let i = $index) {
-              <app-setting-control
-                class="anim-setting-control"
-                [style.--field-index]="i"
-                [attr.data-option]="item.Name"
-                [option]="item"
-                [highlight]="searchQuery()"
-                [showObscureButton]="showObscureButton()"
-                [formControlName]="item.Name"
-                [provider]="remoteType"
-                (valueChanged)="onFieldChanged(item.Name, $event)"
-              ></app-setting-control>
-            }
-          </app-setting-group>
+        @if (nameCtrl?.hasError('required')) {
+          <mat-error>{{ 'wizards.remoteConfig.remoteNameRequired' | translate }}</mat-error>
         }
+        @if (nameCtrl?.hasError('invalidChars')) {
+          <mat-error>{{ 'wizards.remoteConfig.invalidChars' | translate }}</mat-error>
+        }
+        @if (nameCtrl?.hasError('invalidStart')) {
+          <mat-error>{{ 'wizards.remoteConfig.invalidStart' | translate }}</mat-error>
+        }
+        @if (nameCtrl?.hasError('invalidEnd')) {
+          <mat-error>{{ 'wizards.remoteConfig.invalidEnd' | translate }}</mat-error>
+        }
+        @if (nameCtrl?.hasError('nameTaken')) {
+          <mat-error>{{ 'wizards.remoteConfig.nameTaken' | translate }}</mat-error>
+        }
+      </mat-form-field>
+    }
 
-        @if (advancedOptionsVisible() && advancedFields().length > 0) {
-          <app-setting-group
-            class="anim-panel"
-            id="section-advanced"
-            [title]="'wizards.remoteConfig.advancedOptions' | translate"
+    <ng-content />
+    @if (!isLoading() && providerField(); as pField) {
+      @let pCtrl = form().get(pField.Name);
+      <mat-form-field id="section-auth" subscriptSizing="dynamic">
+        <mat-label>{{
+          pField.Name
+            | rcloneOptionTranslate
+              : 'help'
+              : pField.Help || ('wizards.remoteConfig.authenticationMethod' | translate)
+              : remoteType
+        }}</mat-label>
+        <mat-icon matPrefix [svgIcon]="currentProviderIcon()" class="field-icon"></mat-icon>
+        <input
+          type="text"
+          matInput
+          #providerInput
+          [formControlName]="pField.Name"
+          [required]="!!pField.Required || (showNameField() && !isNameLocked())"
+          (input)="providerQuery.set(providerInput.value)"
+          [matAutocomplete]="providerAuto"
+          [placeholder]="pField.DefaultStr || ''"
+        />
+        <mat-autocomplete
+          #providerAuto="matAutocomplete"
+          [displayWith]="displayProvider"
+          requireSelection
+          (closed)="providerQuery.set('')"
+        >
+          @for (option of filteredProvidersView(); track option.Value) {
+            <mat-option [value]="option.Value">
+              <mat-icon [svgIcon]="option.icon"></mat-icon>
+              <div class="option-content">
+                <span class="option-label">{{ option.Help }}</span>
+                <small class="option-description">{{ option.Value }}</small>
+              </div>
+            </mat-option>
+          } @empty {
+            <mat-option disabled>{{
+              'wizards.remoteConfig.noMatchingTypes' | translate
+            }}</mat-option>
+          }
+        </mat-autocomplete>
+        @if (pCtrl?.hasError('required')) {
+          <mat-error>{{ 'wizards.remoteConfig.providerRequired' | translate }}</mat-error>
+        }
+      </mat-form-field>
+    }
+
+    @if (providerReady() && !isLoading()) {
+      @let showJson = showJsonMode();
+      <div class="fields-mode-header">
+        @if (canCollapseOptions() && !showJson) {
+          <button
+            type="button"
+            matButton
+            (click)="showConnectionOptions.set(!showConnectionOptions())"
+            [attr.aria-expanded]="showConnectionOptions()"
           >
-            @for (item of advancedFields(); track item.Name; let i = $index) {
-              <app-setting-control
-                class="anim-setting-control"
-                [style.--field-index]="i"
-                [attr.data-option]="item.Name"
-                [option]="item"
-                [highlight]="searchQuery()"
-                [showObscureButton]="showObscureButton()"
-                [formControlName]="item.Name"
-                [provider]="remoteType"
-                (valueChanged)="onFieldChanged(item.Name, $event)"
-              ></app-setting-control>
-            }
-          </app-setting-group>
+            <mat-icon [svgIcon]="showConnectionOptions() ? 'chevron-up' : 'chevron-down'" />
+            {{ 'wizards.remoteConfig.connectionOptions' | translate }}
+          </button>
         }
+        @if (!optionsCollapsed()) {
+          @if (
+            showAdvancedToggle() && advancedFields().length && !showJson && !searchQuery().trim()
+          ) {
+            <button
+              type="button"
+              matButton
+              (click)="showAdvancedOptions.set(!showAdvancedOptions())"
+              [attr.aria-expanded]="showAdvancedOptions()"
+            >
+              <mat-icon [svgIcon]="showAdvancedOptions() ? 'chevron-up' : 'chevron-down'" />
+              {{ 'wizards.remoteConfig.advancedOptions' | translate }}
+            </button>
+          }
+          <div class="mode-actions ml-auto">
+            @if (showCommandField()) {
+              @let showCmdOpts = showCommandOptions();
+              @let cmdLabel =
+                (showCmdOpts
+                  ? 'wizards.remoteConfig.hideCommandOptions'
+                  : 'wizards.remoteConfig.showCommandOptions'
+                ) | translate;
+              <button
+                type="button"
+                class="action-button"
+                (click)="showCommandOptions.set(!showCmdOpts)"
+                [attr.title]="cmdLabel"
+                [attr.aria-label]="cmdLabel"
+                [attr.aria-pressed]="showCmdOpts"
+              >
+                <mat-icon svgIcon="gear" />
+              </button>
+            }
+
+            @let jsonLabel =
+              (showJson ? 'wizards.remoteConfig.switchToForm' : 'wizards.remoteConfig.switchToJson')
+                | translate;
+            <button
+              type="button"
+              class="action-button"
+              (click)="uiStateService.toggleShowJsonMode()"
+              [attr.title]="jsonLabel"
+              [attr.aria-label]="jsonLabel"
+              [attr.aria-pressed]="showJson"
+            >
+              <mat-icon svgIcon="code" />
+            </button>
+          </div>
+        }
+      </div>
+      @if (!optionsCollapsed()) {
+        <div class="provider-fields" [inert]="disabled()">
+          @if (showCommandOptions()) {
+            <app-config-command-options [(options)]="commandOptions" />
+          }
+
+          @if (showJsonMode()) {
+            <app-json-editor
+              [formGroup]="form()"
+              [fieldDefs]="remoteFields()"
+              [provider]="remoteType"
+              [searchQuery]="searchQuery()"
+              [excludeKeys]="jsonExcludeKeys()"
+            />
+          } @else if (searchQuery().trim() && !fieldGroups().length) {
+            <div class="empty-state">
+              <mat-icon svgIcon="search" />
+              <span>{{ 'shared.search.title' | translate }}</span>
+              <p>{{ 'shared.search.description' | translate }}</p>
+            </div>
+          } @else {
+            @for (group of fieldGroups(); track group.advanced) {
+              <app-setting-group
+                [id]="group.advanced ? 'section-advanced' : null"
+                [title]="group.advanced ? ('wizards.remoteConfig.advancedOptions' | translate) : ''"
+              >
+                @for (item of group.fields; track item.Name) {
+                  <app-setting-control
+                    [attr.data-option]="item.Name"
+                    [option]="item"
+                    [highlight]="searchQuery()"
+                    [showObscureButton]="showObscureButton()"
+                    [formControlName]="item.Name"
+                    [provider]="remoteType"
+                    (valueChanged)="fieldChanged.emit({ fieldName: item.Name, isChanged: $event })"
+                  />
+                }
+              </app-setting-group>
+            }
+          }
+        </div>
       }
-    </div>
+    }
+  }
+  @if (isLoading()) {
+    <app-config-form-skeleton />
   }
 </form>

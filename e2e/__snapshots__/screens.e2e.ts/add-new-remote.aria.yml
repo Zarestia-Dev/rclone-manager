@@ -1,35 +1,11 @@
 - dialog "Add New Remote":
     - banner:
-        - button "Toggle Sidebar"
         - paragraph: Add New Remote
         - button "Close"
     - main:
-        - complementary:
-            - navigation "Configuration Steps":
-                - button "Remote Config"
-                - button "Mount" [disabled]
-                - button "Sync" [disabled]
-                - button "Copy" [disabled]
-                - button "Move" [disabled]
-                - button "Bisync" [disabled]
-                - button "Serve" [disabled]
-                - button "Check" [disabled]
-                - button "Delete" [disabled]
-                - button "Copy URL" [disabled]
-                - button "Archive" [disabled]
-                - button "Crypt Check" [disabled]
-                - button "Directory Listings" [disabled]
-                - button "Filter" [disabled]
-                - button "VFS" [disabled]
-                - button "Backend" [disabled]
-                - button "Runtime Remote" [disabled]
-            - navigation:
-                - button "Toggle Search"
-        - text: Remote Type
-        - combobox "Remote Type"
-        - heading "What's your next cloud adventure?" [level=3]
-        - paragraph: Pick a provider to start configuring your new remote connection.
-        - button "Shuffle suggestions"
-    - contentinfo:
-        - button "Create" [disabled]
-        - button "Next" [disabled]
+        - searchbox "Search by service or protocol"
+        - button "Google Drive"
+        - button "Microsoft OneDrive"
+        - button "Dropbox"
+        - button "Local Disk"
+        - button /Other connections.*/

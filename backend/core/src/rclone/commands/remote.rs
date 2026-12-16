@@ -228,6 +228,13 @@ fn config_body(
     body
 }
 
+fn config_complete(response: &Value) -> bool {
+    response
+        .get("State")
+        .and_then(Value::as_str)
+        .is_none_or(str::is_empty)
+}
+
 /// Runs `config/create` (when `rclone_type` is set) or `config/update` and returns rclone's answer.
 ///
 /// `opt` is rclone's own option block, so the caller decides how the call behaves. With
@@ -282,13 +289,16 @@ async fn configure_remote(
             config_error(error)
         })?;
 
-    if let Err(e) = transport
-        .rpc(crate::rclone::endpoints::fscache::CLEAR, None)
-        .await
-    {
-        warn!("Failed to clear fscache after remote config: {e}");
+    // A refresh probes the filesystem, which may still be waiting for credentials.
+    if config_complete(&value) {
+        if let Err(e) = transport
+            .rpc(crate::rclone::endpoints::fscache::CLEAR, None)
+            .await
+        {
+            warn!("Failed to clear fscache after remote config: {e}");
+        }
+        crate::services::bridge::emit(REMOTE_CACHE_CHANGED, &name);
     }
-    crate::services::bridge::emit(REMOTE_CACHE_CHANGED, &name);
 
     log_operation(
         LogLevel::Info,
@@ -390,6 +400,19 @@ pub async fn delete_remote(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn refresh_only_after_the_last_config_step() {
+        assert!(config_complete(&json!({})));
+        assert!(config_complete(&json!({"State": ""})));
+        assert!(config_complete(&json!({"State": null})));
+        assert!(!config_complete(
+            &json!({"State": "auth", "Option": {"Name": "config_is_local"}})
+        ));
+        assert!(!config_complete(
+            &json!({"State": "retry", "Error": "Invalid answer"})
+        ));
+    }
 
     #[test]
     fn config_body_passes_rclones_option_block_through() {

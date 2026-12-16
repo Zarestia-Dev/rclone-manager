@@ -19,7 +19,7 @@ import { AppSettingsService } from '../settings/app-settings.service';
 import { MountManagementService } from '../operations/mount-management.service';
 import { ServeManagementService } from '../operations/serve-management.service';
 import { JobManagementService } from '../operations/job-management.service';
-import { ModalService, type WizardResume } from '../ui/modal.service';
+import { ModalService, type RemoteConfigModalOptions } from '../ui/modal.service';
 import { NotificationService } from '../ui/notification.service';
 import { TranslateService } from '@ngx-translate/core';
 import { BackendService } from '../infrastructure/system/backend.service';
@@ -45,7 +45,7 @@ interface PendingConfig {
   opt: Record<string, unknown>;
   /** Present for a new remote: the settings saved beside rclone's config. */
   finalConfig?: RemoteConfigSections;
-  wizardResume?: WizardResume;
+  wizardResume?: RemoteConfigModalOptions['wizardResume'];
   /** Present when an existing remote is edited: saves what the app keeps beside rclone's config. */
   save?: () => Promise<boolean>;
 }
@@ -111,7 +111,7 @@ export class RemoteCreationOrchestrator {
     remoteData: PendingRemoteData,
     finalConfig: RemoteConfigSections,
     commandOptions: CommandOption[],
-    wizardResume?: WizardResume
+    wizardResume?: RemoteConfigModalOptions['wizardResume']
   ): Promise<boolean> {
     if (this.authStateService.isAuthInProgress()) return false;
     const { name, type, parameters } = splitRemoteData(remoteData);
@@ -196,7 +196,7 @@ export class RemoteCreationOrchestrator {
 
   async cancelAuth(): Promise<void> {
     this.pendingConfig = null;
-    await this.authStateService.cancelAuth();
+    if (this.authStateService.isAuthInProgress()) await this.authStateService.cancelAuth();
     this.resetInteractiveFlow();
   }
 
@@ -219,7 +219,7 @@ export class RemoteCreationOrchestrator {
     this.resetInteractiveFlow();
     this.pendingConfig = pending;
     try {
-      await this.authStateService.startAuth(pending.remoteData.name, isEdit);
+      await this.authStateService.startAuth(pending.remoteData.name, isEdit, this.backendName);
       let response: RcConfigQuestionResponse;
       try {
         response = await start();
@@ -263,11 +263,17 @@ export class RemoteCreationOrchestrator {
 
     this.interactiveFlowState.set({
       isActive: true,
-      isProcessing: false,
+      isProcessing: question.State === '',
       question,
       answer: getDefaultAnswerFromQuestion(question),
     });
-    return question.State === '' ? this.complete(pending) : false;
+    if (question.State !== '') return false;
+    try {
+      return await this.complete(pending);
+    } finally {
+      if (this.pendingConfig === pending)
+        this.interactiveFlowState.update(s => ({ ...s, isProcessing: false }));
+    }
   }
 
   private answerQuestion(
@@ -299,10 +305,10 @@ export class RemoteCreationOrchestrator {
         { name: pending.remoteData.name }
       )
     );
-    if (!pending.save && (await this.showsWizardAfterRemote())) {
+    if (!pending.save && (pending.wizardResume || (await this.showsWizardAfterRemote()))) {
       this.modalService.openWizard({
         remoteName: pending.remoteData.name,
-        resume: pending.wizardResume,
+        resume: pending.wizardResume === 'start' ? undefined : pending.wizardResume,
       });
     }
     return true;

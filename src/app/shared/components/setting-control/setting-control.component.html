@@ -140,7 +140,7 @@
         <mat-form-field class="no-subscript" subscriptSizing="dynamic">
           <input
             matInput
-            [type]="isPasswordField() ? 'password' : 'text'"
+            [type]="opt.IsPassword || isSensitiveField() ? 'password' : 'text'"
             [formControl]="$any(control())"
             [attr.aria-label]="title()"
             [placeholder]="opt.DefaultStr || ''"

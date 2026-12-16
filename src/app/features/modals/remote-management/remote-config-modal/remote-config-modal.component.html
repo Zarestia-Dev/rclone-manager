@@ -1,15 +1,20 @@
 @let flow = state.interactiveFlowState();
+@let showSidebar = !flow.isActive && !pickingType();
 
 <header data-tauri-drag-region>
-  <button
-    matIconButton
-    (click)="toggleSidebar()"
-    [attr.title]="'sidebar.toggleSidebar' | translate"
-    [attr.aria-label]="'sidebar.toggleSidebar' | translate"
-    type="button"
-  >
-    <mat-icon [svgIcon]="isSidebarOpen() ? 'left-panel-close' : 'left-panel-open'"></mat-icon>
-  </button>
+  @if (showSidebar) {
+    <button
+      matIconButton
+      (click)="toggleSidebar()"
+      [attr.title]="'sidebar.toggleSidebar' | translate"
+      [attr.aria-label]="'sidebar.toggleSidebar' | translate"
+      type="button"
+    >
+      <mat-icon [svgIcon]="isSidebarOpen() ? 'left-panel-close' : 'left-panel-open'"></mat-icon>
+    </button>
+  } @else {
+    <span class="ghost-header-spacer" aria-hidden="true"></span>
+  }
   <p data-tauri-drag-region>
     @let stepKey = state.editTargetStepKey();
     {{
@@ -30,7 +35,7 @@
 
 <main class="dull">
   <mat-sidenav-container class="modal-sidenav-container">
-    @if (!flow.isActive) {
+    @if (showSidebar) {
       <mat-sidenav
         #sidenav
         [opened]="isSidebarOpen()"
@@ -76,36 +81,40 @@
           <button matButton (click)="retryLoading()">{{ 'common.retry' | translate }}</button>
         }
         @if (hasInitialized()) {
-          <app-search-container
-            [visible]="state.isSearchVisible()"
-            (searchToggle)="state.tools.toggle('search')"
-            [searchText]="state.searchQuery()"
-            (searchTextChange)="state.searchQuery.set($event)"
-            [placeholder]="'shared.search.placeholder'"
-            [ariaLabel]="'shared.search.ariaLabel'"
-          ></app-search-container>
+          @if (showSidebar) {
+            <app-search-container
+              [visible]="state.isSearchVisible()"
+              (searchToggle)="state.tools.toggle('search')"
+              [searchText]="state.searchQuery()"
+              (searchTextChange)="state.searchQuery.set($event)"
+              [placeholder]="'shared.search.placeholder'"
+              [ariaLabel]="'shared.search.ariaLabel'"
+            ></app-search-container>
 
-          <app-cli-import
-            [visible]="state.showCliImport()"
-            [remoteType]="state.remoteTypeSignal()"
-            [existingProfiles]="state.profileNamesMap()"
-            [activeStep]="state.activeStepType()"
-            (apply)="state.applyImportResult($event)"
-          ></app-cli-import>
+            <app-cli-import
+              [visible]="state.showCliImport()"
+              [remoteType]="state.remoteTypeSignal()"
+              [existingProfiles]="state.profileNamesMap()"
+              [activeStep]="state.activeStepType()"
+              (apply)="state.applyImportResult($event)"
+            ></app-cli-import>
 
-          <app-obscure-tool
-            [visible]="state.showObscureTool()"
-            [sensitiveFields]="state.activeSensitiveFields()"
-            [provider]="state.remoteTypeSignal()"
-            (applyObscured)="state.applyObscuredValue($event.key, $event.value)"
-          ></app-obscure-tool>
-
+            <app-obscure-tool
+              [visible]="state.showObscureTool()"
+              [sensitiveFields]="state.activeSensitiveFields()"
+              [provider]="state.remoteTypeSignal()"
+              (applyObscured)="state.applyObscuredValue($event.key, $event.value)"
+            ></app-obscure-tool>
+          }
           @if (flow.isActive && flow.question) {
-            <section class="step-container interactive" aria-live="polite" aria-busy="true">
+            <section class="step-container interactive" [attr.aria-busy]="flow.isProcessing">
               <app-interactive-config-step
+                [remoteName]="state.currentRemoteName()"
+                [remoteType]="remoteTypeTitle()"
+                [remoteIcon]="state.stepConfigs()[0].icon"
                 [question]="flow.question"
-                [canceling]="state.isAuthCancelled()"
-                [processing]="flow.isProcessing"
+                [answer]="flow.answer"
+                [disabled]="state.isAuthCancelled() || flow.isProcessing"
                 (answerChange)="orchestrator.updateInteractiveAnswer($event)"
               />
             </section>
@@ -120,19 +129,9 @@
                     state.isAuthInProgress() || state.isPopulatingForm() || state.loadFailed()
                   "
                 >
-                  @if (state.sharedClientId(); as notice) {
-                    <app-alert-banner
-                      [severity]="notice.severity"
-                      [title]="'banners.sharedClientId.title' | translate"
-                      [description]="'banners.sharedClientId.' + notice.severity | translate"
-                      [linkUrl]="notice.docsUrl"
-                      [linkText]="'banners.sharedClientId.guide' | translate"
-                      [actionLabel]="'banners.sharedClientId.add' | translate"
-                      actionIcon="pen"
-                      (action)="focusClientId()"
-                    />
-                  }
                   <app-remote-config-step
+                    #step
+                    [(changingType)]="changingType"
                     class="step"
                     [form]="state.remoteForm"
                     [remoteFields]="state.dynamicRemoteFields()"
@@ -143,13 +142,26 @@
                     [isTypeLocked]="state.isEditingExisting() || !!state.cloneTarget()"
                     [isNameLocked]="state.isEditingExisting()"
                     [searchQuery]="state.searchQuery()"
-                    [showAdvancedOptions]="state.showAdvancedOptions()"
-                    [initialCommandOptions]="state.commandOptions()"
-                    (remoteTypeChanged)="state.onRemoteTypeChange()"
-                    (advancedOptionsToggled)="state.showAdvancedOptions.set($event)"
+                    [(showAdvancedOptions)]="state.showAdvancedOptions"
+                    [(commandOptions)]="state.commandOptions"
+                    (remoteTypeChanged)="state.tools.close(); state.onRemoteTypeChange()"
                     (fieldChanged)="state.onRemoteFieldChanged($event.fieldName, $event.isChanged)"
-                    (commandOptionsChanged)="state.commandOptions.set($event)"
-                  />
+                    (focusin)="trackClientIdFocus($event)"
+                    (focusout)="trackClientIdFocus($event)"
+                  >
+                    @if (state.sharedClientId(); as notice) {
+                      <app-alert-banner
+                        [severity]="notice.severity"
+                        [title]="'banners.sharedClientId.title' | translate"
+                        [description]="'banners.sharedClientId.' + notice.severity | translate"
+                        [linkUrl]="notice.docsUrl"
+                        [linkText]="'banners.sharedClientId.guide' | translate"
+                        [actionLabel]="'banners.sharedClientId.add' | translate"
+                        actionIcon="pen"
+                        (action)="state.tools.close(); step.focusClientId()"
+                      />
+                    }
+                  </app-remote-config-step>
                 </section>
               }
 
@@ -289,8 +301,7 @@
                         commands: false,
                       }"
                       [showAdvancedOptions]="true"
-                      [initialCommandOptions]="state.commandOptions()"
-                      (commandOptionsChanged)="state.commandOptions.set($event)"
+                      [(commandOptions)]="state.commandOptions"
                     />
                   </section>
                 }
@@ -303,14 +314,15 @@
   </mat-sidenav-container>
 </main>
 
-<app-config-modal-footer
-  (prevStep)="prevStep()"
-  (nextStep)="nextStep()"
-  (submitForm)="onSubmit()"
-  (cancelAuth)="orchestrator.cancelAuth()"
-  (interactiveContinue)="onInteractiveContinue($event)"
-/>
-
+@if (!pickingType()) {
+  <app-config-modal-footer
+    (prevStep)="prevStep()"
+    (nextStep)="nextStep()"
+    (submitForm)="onSubmit()"
+    (cancelAuth)="orchestrator.cancelAuth()"
+    (interactiveContinue)="onInteractiveContinue($event)"
+  />
+}
 @if (state.oauthHelperUrl(); as oauthUrl) {
   <app-oauth-helper [url]="oauthUrl" (cancelAuth)="orchestrator.cancelAuth()" />
 }

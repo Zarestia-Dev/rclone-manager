@@ -50,6 +50,7 @@ describe('RemoteConfigStateService', () => {
         {
           provide: RemoteManagementService,
           useValue: {
+            isInteractiveRemote: (type: string): boolean => type === 'onedrive',
             getRemotes: vi.fn().mockResolvedValue([]),
             refreshConfigs: vi.fn().mockResolvedValue(undefined),
             getRemoteConfigFields: vi.fn().mockResolvedValue([]),
@@ -168,6 +169,41 @@ describe('RemoteConfigStateService', () => {
     Help: '',
   });
 
+  it('requires a provider before creating or leaving step one even for an optional rclone field', () => {
+    service.isInitializing.set(false);
+    service.remoteForm.patchValue({ name: 'Store', type: 's3' });
+    service.dynamicRemoteFields.set([
+      { ...field('provider'), Examples: [{ Value: 'AWS', Help: 'Amazon' }] },
+    ]);
+    const provider = new FormControl('');
+    service.remoteForm.addControl('provider', provider);
+    expect(service.remoteForm.valid).toBe(true);
+    expect(service.isNextDisabled()).toBe(true);
+    expect(service.isSaveDisabled()).toBe(true);
+    expect(service.isStepClickable(2)).toBe(false);
+    provider.setValue('AWS');
+    expect(service.isNextDisabled()).toBe(false);
+    expect(service.isSaveDisabled()).toBe(false);
+    expect(service.isStepClickable(2)).toBe(true);
+    provider.setValue(null);
+    expect(service.isSaveDisabled()).toBe(true);
+  });
+
+  it('updates the question mode when the type changes and keeps unrelated options', async () => {
+    setDialogData({ remoteType: '', wizardResume: 'start' });
+    expect(service.saveButtonLabel()).toBe('wizards.remoteConfig.createAndContinue');
+    service.commandOptions.set([{ key: 'custom', value: 1 }]);
+    service.remoteForm.patchValue({ name: 'Store', type: 'onedrive' });
+    await service.onRemoteTypeChange();
+    expect(service.commandOptions()).toEqual([
+      { key: 'custom', value: 1 },
+      { key: 'nonInteractive', value: true },
+    ]);
+    service.remoteForm.get('type')?.setValue('local');
+    await service.onRemoteTypeChange();
+    expect(service.commandOptions()).toEqual([{ key: 'custom', value: 1 }]);
+  });
+
   describe('shared client ID notice', () => {
     const openDriveForm = (): void => {
       service.dynamicRemoteFields.set([field('client_id'), field('client_secret')]);
@@ -180,6 +216,17 @@ describe('RemoteConfigStateService', () => {
       expect(service.sharedClientId()?.severity).toBe('warning');
 
       service.remoteForm.controls['client_id'].setValue('x.apps.googleusercontent.com');
+      expect(service.sharedClientId()).toBeUndefined();
+    });
+
+    it('waits until the client ID field is left, so typing does not move the field', () => {
+      openDriveForm();
+      expect(service.sharedClientId()?.severity).toBe('warning');
+      service.clientIdFocused.set(true);
+      service.remoteForm.controls['client_id'].setValue('x');
+      expect(service.sharedClientId()?.severity).toBe('warning');
+
+      service.clientIdFocused.set(false);
       expect(service.sharedClientId()).toBeUndefined();
     });
 

@@ -8,7 +8,6 @@ import { Observable, of } from 'rxjs';
 import { RemoteProviderOverview } from '@app/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RemoteConfigStepComponent } from './remote-config-step.component';
-import { RemoteManagementService } from 'src/app/services/remote/remote-management.service';
 import { IconService } from 'src/app/services/ui/icon.service';
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
@@ -20,10 +19,6 @@ describe('RemoteConfigStepComponent field state', () => {
       imports: [RemoteConfigStepComponent],
       providers: [
         provideTranslateService(),
-        {
-          provide: RemoteManagementService,
-          useValue: { isInteractiveRemote: (): boolean => false },
-        },
         { provide: IconService, useValue: { getIconName: (): string => 'cloud' } },
         { provide: UiStateService, useValue: { showJsonMode: signal(false) } },
       ],
@@ -123,7 +118,7 @@ describe('RemoteConfigStepComponent field state', () => {
   it('accepts an explicitly empty command-options input', () => {
     const fixture = TestBed.createComponent(RemoteConfigStepComponent);
     fixture.componentRef.setInput('form', new FormGroup({ type: new FormControl('drive') }));
-    fixture.componentRef.setInput('initialCommandOptions', []);
+    fixture.componentRef.setInput('commandOptions', []);
     fixture.detectChanges();
     expect(fixture.componentInstance.commandOptions()).toEqual([]);
   });
@@ -131,7 +126,7 @@ describe('RemoteConfigStepComponent field state', () => {
   it('offers the obscure button only while noObscure is on', () => {
     const fixture = TestBed.createComponent(RemoteConfigStepComponent);
     fixture.componentRef.setInput('form', new FormGroup({ type: new FormControl('drive') }));
-    fixture.componentRef.setInput('initialCommandOptions', [{ key: 'obscure', value: true }]);
+    fixture.componentRef.setInput('commandOptions', [{ key: 'obscure', value: true }]);
     fixture.detectChanges();
     const component = fixture.componentInstance;
     expect(component.showObscureButton()).toBe(false);
@@ -146,52 +141,28 @@ describe('RemoteConfigStepComponent field state', () => {
     expect(component.showObscureButton()).toBe(true);
   });
 
-  it('populates decorative suggestions from the available remote types', () => {
+  it('groups available types once and ranks exact names above partial matches', () => {
     const fixture = TestBed.createComponent(RemoteConfigStepComponent);
     fixture.componentRef.setInput('form', new FormGroup({ type: new FormControl('') }));
-    fixture.detectChanges();
-
-    fixture.componentRef.setInput('remoteTypes', [{ value: 'a', label: 'A' }]);
-    fixture.detectChanges();
-    expect(fixture.componentInstance.suggestedRemotes()).toEqual([
-      { value: 'a', label: 'A', icon: 'cloud' },
-    ]);
-  });
-
-  it('cycles the empty-state icon and stops on selection and destruction', () => {
-    vi.useFakeTimers();
-    vi.spyOn(TestBed.inject(IconService), 'getIconName').mockImplementation(
-      name => name ?? 'cloud'
-    );
-    const fixture = TestBed.createComponent(RemoteConfigStepComponent);
-    const form = new FormGroup({ type: new FormControl('') });
-    fixture.componentRef.setInput('form', form);
+    const step = fixture.componentInstance;
+    expect(step.typeChoices().types).toEqual([]);
     fixture.componentRef.setInput('remoteTypes', [
-      { value: 'drive', label: 'Drive' },
-      { value: 's3', label: 'S3' },
+      { value: 'z', label: 'Z' },
+      { value: 'onedrive', label: 'Microsoft OneDrive' },
+      { value: 'drive', label: 'Google Drive' },
+      { value: 'a', label: 'A & B' },
     ]);
     fixture.detectChanges();
-
-    const component = fixture.componentInstance;
-    vi.advanceTimersByTime(3000);
-    expect(component.animTrigger()).toBe(1);
-    expect(['drive', 's3']).toContain(component.randomIcon());
-    const previousIcon = component.randomIcon();
-    vi.advanceTimersByTime(3000);
-    expect(component.randomIcon()).not.toBe(previousIcon);
-
-    form.controls.type.setValue('drive');
-    fixture.detectChanges();
-    vi.advanceTimersByTime(3000);
-    expect(component.animTrigger()).toBe(0);
-
-    form.controls.type.setValue('');
-    fixture.detectChanges();
-    vi.advanceTimersByTime(3000);
-    expect(component.animTrigger()).toBe(1);
-    fixture.destroy();
-    vi.advanceTimersByTime(3000);
-    expect(component.animTrigger()).toBe(1);
+    expect(step.typeChoices().types.map(t => t.value)).toEqual(['drive', 'onedrive']);
+    expect(step.typeChoices().more).toBe(true);
+    step.showOtherTypes.set(true);
+    expect(step.typeChoices().types.map(t => t.value)).toEqual(['a', 'z']);
+    step.typeQuery.set('  DRIVE ');
+    expect(step.typeChoices().types.map(t => t.value)).toEqual(['drive', 'onedrive']);
+    step.typeQuery.set('a & b');
+    expect(step.typeChoices().types.map(t => t.value)).toEqual(['a']);
+    fixture.componentRef.setInput('remoteTypes', [{ value: 'local', label: 'Local Disk' }]);
+    expect(step.typeChoices().types).toEqual([]);
   });
 });
 
@@ -207,12 +178,14 @@ describe('RemoteConfigStepComponent provider overview', () => {
       imports: [RemoteConfigStepComponent],
       providers: [
         provideTranslateService({ lang: 'en' }),
-        {
-          provide: RemoteManagementService,
-          useValue: { isInteractiveRemote: (): boolean => false },
-        },
         { provide: IconService, useValue: { getIconName: (): string => 'cloud' } },
-        { provide: UiStateService, useValue: { showJsonMode: jsonMode } },
+        {
+          provide: UiStateService,
+          useValue: {
+            showJsonMode: jsonMode,
+            setShowJsonMode: (value: boolean): void => jsonMode.set(value),
+          },
+        },
         {
           provide: AppSettingsService,
           useValue: { selectSetting: (): Observable<{ value: boolean }> => of({ value: false }) },
@@ -227,6 +200,7 @@ describe('RemoteConfigStepComponent provider overview', () => {
       ],
     }).overrideComponent(JsonEditorComponent, { set: { template: '', imports: [] } });
     TestBed.inject(TranslateService).setTranslation('en', {
+      nautilus: { titles: { localDisk: 'Yerel Disk' } },
       wizards: { remoteConfig: { providerOverview: { title: 'Provider features' } } },
     });
     fixture = TestBed.createComponent(RemoteConfigStepComponent);
@@ -244,6 +218,7 @@ describe('RemoteConfigStepComponent provider overview', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   function setOverview(overview?: RemoteProviderOverview | null): void {
+    fixture.componentRef.setInput('visibility', { name: false, commands: false, advanced: false });
     fixture.componentRef.setInput('remoteTypes', [{ value: 'drive', label: 'Drive', overview }]);
     fixture.detectChanges();
   }
@@ -257,6 +232,94 @@ describe('RemoteConfigStepComponent provider overview', () => {
     if (!found) throw new Error(`Missing element: ${selector}`);
     return found;
   }
+
+  it('searches local storage by its translated title and the rclone identifier', () => {
+    fixture.componentRef.setInput('remoteTypes', [{ value: 'local', label: 'Local Disk' }]);
+    const step = fixture.componentInstance;
+    for (const term of ['yerel', 'local']) {
+      step.typeQuery.set(term);
+      expect(step.typeChoices().types[0].title).toBe('Yerel Disk');
+    }
+  });
+
+  it('finds S3 by vendor without putting the vendor list in the heading', () => {
+    fixture.componentRef.setInput('visibility', { name: false });
+    fixture.componentRef.setInput('remoteTypes', [
+      { value: 's3', label: 'Amazon S3 including AWS, Minio' },
+    ]);
+    form.get('type')?.setValue('');
+    fixture.detectChanges();
+    fixture.componentInstance.typeQuery.set('minio');
+    fixture.detectChanges();
+    requiredElement<HTMLButtonElement>('.type-list button').click();
+    fixture.detectChanges();
+    expect(requiredElement('h2').textContent?.trim()).toBe('Amazon S3');
+  });
+
+  it('keeps edits when returning from the picker and only reloads a different type', () => {
+    fixture.componentRef.setInput('visibility', {});
+    fixture.componentRef.setInput('existingRemotes', ['drive', 'drive-1']);
+    form.addControl('name', new FormControl(''));
+    form.get('type')?.setValue('');
+    fixture.detectChanges();
+    const step = fixture.componentInstance;
+    const changed = vi.fn();
+    step.remoteTypeChanged.subscribe(changed);
+    step.onTypeSelected('drive');
+    fixture.detectChanges();
+    expect(form.get('name')?.value).toBe('drive-2');
+    form.get('name')?.setValue('Photos');
+    form.get('name')?.markAsDirty();
+    step.changingType.set(true);
+    fixture.detectChanges();
+    requiredElement<HTMLButtonElement>('.type-search button').click();
+    fixture.detectChanges();
+    expect(step.pickingType()).toBe(false);
+    expect(changed).toHaveBeenCalledOnce();
+    step.onTypeSelected('local');
+    expect(form.getRawValue()).toMatchObject({ type: 'local', name: 'Photos' });
+    expect(changed).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens the client ID field from JSON mode without hiding required fields', async () => {
+    fixture.componentRef.setInput('visibility', {});
+    form.addControl('name', new FormControl('drive'));
+    form.addControl('client_id', new FormControl(''));
+    const field = { Name: 'client_id', FieldName: '', Help: '', Type: 'string', DefaultStr: '' };
+    const token = { ...field, Name: 'token', Advanced: true };
+    fixture.componentRef.setInput('remoteFields', [field, token]);
+    fixture.detectChanges();
+    expect(element.querySelector('[data-option="client_id"]')).toBeNull();
+    jsonMode.set(true);
+    fixture.detectChanges();
+    fixture.componentInstance.focusClientId();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(jsonMode()).toBe(false);
+    expect(document.activeElement).toBe(requiredElement('[data-option="client_id"] input'));
+    fixture.componentRef.setInput('remoteFields', [{ ...field, Required: true }, token]);
+    fixture.componentInstance.showConnectionOptions.set(false);
+    fixture.detectChanges();
+    expect(element.querySelector('[data-option="client_id"]')).not.toBeNull();
+  });
+
+  it('collapses only OAuth options, and keeps them collapsible while a client ID is typed', () => {
+    fixture.componentRef.setInput('visibility', {});
+    form.addControl('name', new FormControl('box'));
+    form.addControl('client_id', new FormControl(''));
+    const field = { Name: 'client_id', FieldName: '', Help: '', Type: 'string', DefaultStr: '' };
+    fixture.componentRef.setInput('remoteFields', [field]);
+    fixture.detectChanges();
+    const step = fixture.componentInstance;
+    expect(step.canCollapseOptions()).toBe(false);
+    expect(element.querySelector('[data-option="client_id"]')).not.toBeNull();
+    fixture.componentRef.setInput('remoteFields', [
+      field,
+      { ...field, Name: 'token', Advanced: true },
+    ]);
+    form.get('client_id')?.setValue('typed');
+    expect(step.canCollapseOptions()).toBe(true);
+  });
 
   it('renders the searched advanced flag and restores its visibility after clearing search', () => {
     form.addControl('shared_with_me', new FormControl(false));
@@ -373,11 +436,9 @@ describe('RemoteConfigStepComponent provider overview', () => {
     const submit = vi.fn();
     element.querySelector('form')?.addEventListener('submit', submit);
     const button = requiredElement<HTMLButtonElement>('button[aria-label="Provider features"]');
-    expect(button.closest('.fields-mode-header')).not.toBeNull();
+    expect(button.closest('.selected-type')).not.toBeNull();
     expect(button.getAttribute('aria-expanded')).toBe('false');
-    expect(element.querySelector('.fields-mode-header [appPill]')?.textContent?.trim()).toBe(
-      'Tier 1'
-    );
+    expect(element.querySelector('.selected-type [appPill]')?.textContent?.trim()).toBe('Tier 1');
     expect(element.querySelector('.provider-overview')).toBeNull();
 
     button.click();
@@ -398,7 +459,7 @@ describe('RemoteConfigStepComponent provider overview', () => {
   it.each([undefined, null])('hides the controls when overview is %s', overview => {
     setOverview(overview);
     expect(infoButton()).toBeNull();
-    expect(element.querySelector('.fields-mode-header [appPill]')).toBeNull();
+    expect(element.querySelector('.selected-type [appPill]')).toBeNull();
   });
 
   it.each([
@@ -407,12 +468,12 @@ describe('RemoteConfigStepComponent provider overview', () => {
     ['Tier 3', 'orange'],
     ['Tier 4', 'warn'],
     ['Tier 5', 'warn'],
-  ])('places %s beside the field count with the %s theme colour', (tier, colour) => {
+  ])('places %s under the type name with the %s theme colour', (tier, colour) => {
     setOverview({ Tier: tier });
-    const pill = requiredElement('.fields-mode-header > [appPill]');
+    const pill = requiredElement('.selected-type [appPill]');
     expect(pill.textContent?.trim()).toBe(tier);
+    expect(pill.closest('.names')?.querySelector('h2')).not.toBeNull();
     expect(pill.dataset['tone']).toBe(colour);
-    expect(element.querySelector('.mode-actions [appPill]')).toBeNull();
   });
 
   it('shows only selected provider capabilities and closes when the type changes', () => {
@@ -436,7 +497,7 @@ describe('RemoteConfigStepComponent provider overview', () => {
     setOverview({ Tier: 'Unknown', Features: null, Hashes: null });
     infoButton()?.click();
     fixture.detectChanges();
-    expect(element.querySelector('.fields-mode-header [appPill]')).toBeNull();
+    expect(element.querySelector('.selected-type [appPill]')).toBeNull();
     const panel = requiredElement('.provider-overview');
     expect(panel.textContent).toContain('wizards.remoteConfig.providerOverview.noHashes');
     expect(panel.textContent).toContain('wizards.remoteConfig.providerOverview.noFeatures');

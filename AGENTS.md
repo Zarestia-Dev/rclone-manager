@@ -181,6 +181,26 @@ RClone Manager welcomes AI-assisted contributions, but the expectation is that y
     - Do not build for needs that do not exist yet: no configurable lists, generic parameters, builder types or one-variant enums for a single current use.
     - Do not add a dependency or a dependency feature only for a test that CI never runs.
 
+20. **Animation System (CRITICAL)**
+    - **One place for each kind of motion**:
+      - `src/animations.scss` holds every shared `@keyframes`, the enter/leave class pairs (`fade-in-out-*`, `slide-overlay-*`, `slide-overlay-left-*`, `zoom-overlay-*`, `loading-spinner-*`, `onboarding-entrance-*`, `expand-height-*`), the `.animate-*` utility classes and the global `prefers-reduced-motion` block. Elements enter and leave with Angular's `animate.enter="fade-in-out-enter" animate.leave="fade-in-out-leave"` and these classes; `@angular/animations` is not used.
+      - Before writing a `@keyframes` or an enter/leave class in a component, look in `src/animations.scss`. Motion more than one component can use goes there. A component file keeps only motion that belongs to its own drawing (the mascot, the vault lock screen, the wizard's flow diagram, workflow wires).
+      - Durations and easing come from the tokens `var(--transition-fast)`, `var(--transition-standard)` and `var(--transition-cubic)`. Size and layout changes follow libadwaita: 250ms ease-out-cubic, `cubic-bezier(0.33, 1, 0.68, 1)`.
+      - JavaScript motion (the Web Animations API) is only for what CSS cannot animate, such as a size that goes to `auto`. It lives in one service, not in components: today that is `easeResizes` in `src/app/services/ui/modal.service.ts`.
+    - **An interrupted animation goes on from where it is (do not break)**:
+      - A change that arrives while an animation runs (the content grows again, a panel is toggled back, a new size) continues from what is on screen now to the new target. It never jumps to the end and never starts again from the beginning.
+      - CSS transitions do this by themselves: an interrupted transition starts from the current value. A state that can change back while it moves (open/closed, expanded, selected, a width or a height) therefore uses `transition`, not `@keyframes`, because a keyframe animation starts again at 0% when its class is set again. Keyframes are for entering, leaving and loops.
+      - Web Animations must chain the same way. While an animation runs, new changes are only collected. When it finishes or is cancelled, the starting point of the next one is the value the animation ended at (`to`), **never** a new measurement in `onfinish`/`oncancel`: measuring there gives `from` the new size, so a change made during the animation shows with no motion. The next change then animates on from `to`. The resizing tests in `modal.service.spec.ts` cover this.
+    - **Reduced motion**: every new animation has an answer for `prefers-reduced-motion: reduce`.
+      - Shared classes go into the block at the end of `src/animations.scss`. Enter/leave classes there get `animation-duration: 0.01ms`, not `animation: none`, so Angular's `animationend` still fires and the element is removed.
+      - Component-local motion gets its own `@media (prefers-reduced-motion: reduce)` block, and JavaScript motion checks `matchMedia('(prefers-reduced-motion: reduce)')`.
+      - Loading and progress indicators stay visible without motion.
+    - **Dialog sizes**:
+      - `ModalService` subscribes to `MatDialog.afterOpened` and runs `easeResizes` on every dialog, also on dialogs not opened through it. When the content or `dialogRef.updateSize()` changes the `.cdk-overlay-pane`, a `ResizeObserver` eases it from the old size to the new one. A window resize and reduced motion change the size at once.
+      - To resize a dialog, call `dialogRef.updateSize()` or let its content grow. **DO NOT** add `transition: width/height`, keyframes or `element.animate` size motion of your own to a dialog or its pane; it fights `easeResizes`.
+      - The pane is found from `dialogRef.componentRef.location.nativeElement.closest('.cdk-overlay-pane')`, because the dialog container's `id` is not bound yet when `afterOpened` emits.
+      - A standalone dialog window (`isDialogStandalone()`) gets a `ChildWindowRef`, which has no `updateSize()`. Check `isDialogStandalone()` first and resize the window through the Tauri window API (`setSize` with a `LogicalSize`), as `RemoteConfigModalComponent` does once the type is picked.
+
 ---
 
 ## CI & Automated Workflows ([.github/workflows/](.github/workflows/))

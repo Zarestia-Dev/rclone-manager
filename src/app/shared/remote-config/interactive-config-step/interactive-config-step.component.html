@@ -1,238 +1,127 @@
-<div class="interactive-container">
-  <!-- Header -->
-  <div class="step-header">
-    <div class="header-content">
-      <div class="icon-container">
-        <mat-icon class="step-icon" svgIcon="gear"></mat-icon>
+@let q = question();
+@if (q.Option; as opt) {
+  @let signIn = browserSignIn();
+  <section class="detail-section" aria-live="polite">
+    <div class="remote-heading" [class.sign-in]="signIn">
+      <div class="provider-icon" data-tone="accent">
+        <mat-icon [svgIcon]="remoteIcon()" />
       </div>
-      <div class="header-text">
-        <h3 class="step-title">{{ 'wizards.remoteConfig.additionalConfig' | translate }}</h3>
-        <p class="step-subtitle">{{ 'wizards.remoteConfig.setupSubtitle' | translate }}</p>
+      <!-- Signing in names the service first; any other question names the remote first. -->
+      <div class="names">
+        <h2>
+          {{
+            signIn
+              ? ('modals.oauth.signInFor' | translate: { service: remoteType() })
+              : remoteName() || ('wizards.remoteConfig.additionalConfig' | translate)
+          }}
+        </h2>
+        <span>{{ signIn ? remoteName() : remoteType() }}</span>
       </div>
     </div>
-  </div>
-
-  <!-- Question Content -->
-  <div
-    class="question-content"
-    aria-live="polite"
-    role="region"
-    [attr.aria-label]="'wizards.remoteConfig.additionalConfig' | translate"
-  >
-    <!-- Error Alert Banner -->
-    @if (hasError()) {
-      <app-alert-banner severity="error" [title]="errorMessage()"></app-alert-banner>
-    }
-
-    <!-- Question Card -->
-    @if (question()?.Option; as opt) {
-      <div class="question-card">
-        <div class="question-header">
-          <mat-icon class="question-icon" svgIcon="question"></mat-icon>
-          <div class="question-title-section">
-            <h4 class="question-title">
-              {{ opt.Name || ('wizards.remoteConfig.configRequired' | translate) }}
-              @if (isFieldRequired()) {
-                <span class="required-badge">{{
-                  'wizards.remoteConfig.requiredBadge' | translate
-                }}</span>
-              }
-            </h4>
-          </div>
-        </div>
-        <div class="question-text">
-          <p
-            class="help-text"
-            [innerHTML]="
-              (opt.Help | linebreaks) || ('wizards.remoteConfig.nextQuestionHelp' | translate)
-            "
-          ></p>
-          @if (opt.DefaultStr) {
-            <div class="default-info">
-              <mat-icon class="info-icon" svgIcon="circle-info"></mat-icon>
-              <span>
-                {{ 'wizards.remoteConfig.defaultValue' | translate }}
-                <strong>{{ opt.DefaultStr }}</strong>
-              </span>
-            </div>
-          }
-        </div>
-      </div>
-    }
-
-    <!-- Input Section -->
-    @if (question(); as q) {
-      @if (q.Option; as opt) {
-        <div class="input-section">
-          @switch (opt.Type) {
-            @case ('bool') {
-              <div class="input-card bool-input">
-                <div class="toggle-container">
-                  <mat-slide-toggle
-                    [ngModel]="answer()"
-                    (ngModelChange)="onAnswerChange($event)"
-                    [ngModelOptions]="{ standalone: true }"
-                    [disabled]="canceling()"
-                    class="toggle-input"
-                    data-tone="primary"
-                    [attr.aria-label]="opt.Name || 'Toggle option'"
-                  >
-                    <span class="toggle-label">{{
-                      answer()
-                        ? ('wizards.remoteConfig.yes' | translate)
-                        : ('wizards.remoteConfig.no' | translate)
-                    }}</span>
-                  </mat-slide-toggle>
-                </div>
-              </div>
-            }
-            @default {
-              @if (opt.Examples?.length) {
-                <div class="example-inputs">
-                  <div class="input-card select-input">
-                    <mat-form-field>
-                      <mat-label>{{
-                        opt.Name || ('wizards.remoteConfig.chooseOption' | translate)
-                      }}</mat-label>
-                      <mat-select
-                        [ngModel]="selectedIndex()"
-                        (ngModelChange)="onSelectionChange($event)"
-                        [ngModelOptions]="{ standalone: true }"
-                        [disabled]="canceling()"
-                        [attr.aria-label]="
-                          opt.Name || ('wizards.remoteConfig.selectOption' | translate)
-                        "
-                      >
-                        <mat-select-trigger>
-                          @if (selectedIndex() !== null) {
-                            {{ selectedDisplayValue() }}
-                          } @else if (answer()) {
-                            <span class="custom-value-trigger">
-                              {{ 'wizards.remoteConfig.customValueActive' | translate }}:
-                              {{ answer() }}
-                            </span>
-                          } @else {
-                            {{ 'wizards.remoteConfig.selectOption' | translate }}
-                          }
-                        </mat-select-trigger>
-                        @for (ex of opt.Examples; track $index; let index = $index) {
-                          <mat-option [value]="index">
-                            <div class="option-content">
-                              <span class="option-label">{{ ex.Help || ex.Value }}</span>
-                              @if (ex.Help && ex.Help !== ex.Value) {
-                                <span class="option-secondary">{{ ex.Value }}</span>
-                              }
-                            </div>
-                          </mat-option>
-                        }
-                      </mat-select>
-                      @if (allowsCustomValue() && selectedIndex() !== null) {
-                        <mat-hint>
-                          {{ 'wizards.remoteConfig.selectedFromListHint' | translate }}
-                        </mat-hint>
+    @let isBool = opt.Type === 'bool';
+    @let title =
+      signIn ? ('modals.oauth.useBrowser' | translate) : help().summary || opt.Name || '';
+    @let hint =
+      signIn
+        ? ((answer() ? 'modals.oauth.browserOn' : 'modals.oauth.browserOff') | translate)
+        : help().rest;
+    <app-setting-group>
+      <app-setting-row
+        [layout]="isBool ? 'inline' : 'field'"
+        [title]="title"
+        [subtitle]="hint"
+        [required]="!!opt.Required"
+        [error]="q.Error"
+        [modified]="modified()"
+        [disabled]="disabled()"
+        [activatable]="isBool && !disabled()"
+        (activate)="answerChange.emit(!answer())"
+        (valueReset)="answerChange.emit(defaultAnswer())"
+      >
+        @if (isBool) {
+          <mat-slide-toggle
+            [aria-label]="title"
+            [checked]="answer() === true"
+            [disabled]="disabled()"
+            (change)="answerChange.emit($event.checked)"
+          />
+        } @else {
+          <mat-form-field class="no-subscript" subscriptSizing="dynamic">
+            @if (opt.Exclusive && choices().length) {
+              <mat-select
+                [aria-label]="title"
+                [value]="answer()"
+                (selectionChange)="answerChange.emit($event.value)"
+                [required]="!!opt.Required"
+                [disabled]="disabled()"
+              >
+                <mat-select-trigger>{{ selectedLabel() }}</mat-select-trigger>
+                <!-- An example's help is a first line and, at times, an example below it. -->
+                @for (choice of choices(); track $index) {
+                  <mat-option [value]="choice.value">
+                    <div class="option-content">
+                      <span class="option-label">{{ choice.label }}</span>
+                      @if (choice.detail) {
+                        <small class="option-description">{{ choice.detail }}</small>
                       }
-                    </mat-form-field>
-                  </div>
-
-                  @if (allowsCustomValue()) {
-                    <div class="divider">
-                      <span>{{ 'wizards.remoteConfig.orEnterCustom' | translate }}</span>
                     </div>
-
-                    <div class="input-card custom-input">
-                      <mat-form-field>
-                        <mat-label>{{
-                          opt.Name || ('wizards.remoteConfig.enterValue' | translate)
-                        }}</mat-label>
-                        <input
-                          matInput
-                          [type]="isPassword() && !showPassword() ? 'password' : 'text'"
-                          [ngModel]="answer()"
-                          (ngModelChange)="onAnswerChange($event)"
-                          [ngModelOptions]="{ standalone: true }"
-                          [disabled]="canceling()"
-                          [placeholder]="inputPlaceholder()"
-                          [attr.aria-label]="
-                            opt.Name || ('wizards.remoteConfig.inputField' | translate)
-                          "
-                        />
-                        @if (isPassword()) {
-                          <button
-                            mat-icon-button
-                            matSuffix
-                            type="button"
-                            (click)="togglePasswordVisibility()"
-                            [attr.aria-label]="'Toggle password visibility'"
-                          >
-                            <mat-icon [svgIcon]="showPassword() ? 'eye-slash' : 'eye'"></mat-icon>
-                          </button>
-                        }
-                        @if (selectedIndex() === null && answer()) {
-                          <mat-hint>
-                            {{ 'wizards.remoteConfig.customValueHint' | translate }}
-                          </mat-hint>
-                        }
-                      </mat-form-field>
+                  </mat-option>
+                }
+              </mat-select>
+            } @else {
+              <input
+                matInput
+                [attr.aria-label]="title"
+                [type]="isPassword() && !showPassword() ? 'password' : 'text'"
+                [ngModel]="answer()"
+                (ngModelChange)="answerChange.emit($event)"
+                [disabled]="disabled()"
+                [required]="!!opt.Required"
+                [matAutocomplete]="examples"
+                [matAutocompleteDisabled]="!choices().length || isPassword()"
+                autocomplete="off"
+              />
+              <mat-autocomplete #examples="matAutocomplete">
+                @for (choice of choices(); track $index) {
+                  <mat-option [value]="choice.value">
+                    <div class="option-content">
+                      <span class="option-label">{{ choice.label }}</span>
+                      @if (choice.detail) {
+                        <small class="option-description">{{ choice.detail }}</small>
+                      }
                     </div>
-                  }
-                </div>
-              } @else {
-                <div class="input-card text-input">
-                  <mat-form-field>
-                    <mat-label>{{
-                      opt.Name || ('wizards.remoteConfig.enterValue' | translate)
-                    }}</mat-label>
-                    <input
-                      matInput
-                      [type]="isPassword() && !showPassword() ? 'password' : 'text'"
-                      [ngModel]="answer()"
-                      (ngModelChange)="onAnswerChange($event)"
-                      [ngModelOptions]="{ standalone: true }"
-                      [disabled]="canceling()"
-                      [placeholder]="inputPlaceholder()"
-                      [attr.aria-label]="
-                        opt.Name || ('wizards.remoteConfig.inputField' | translate)
-                      "
-                    />
-                    @if (isPassword()) {
-                      <button
-                        mat-icon-button
-                        matSuffix
-                        type="button"
-                        (click)="togglePasswordVisibility()"
-                        [attr.aria-label]="'Toggle password visibility'"
-                      >
-                        <mat-icon [svgIcon]="showPassword() ? 'eye-slash' : 'eye'"></mat-icon>
-                      </button>
-                    }
-                    @if (isFieldRequired() && !answer()) {
-                      <mat-error>{{ 'wizards.remoteConfig.fieldRequired' | translate }}</mat-error>
-                    }
-                  </mat-form-field>
-                </div>
+                  </mat-option>
+                }
+              </mat-autocomplete>
+              @if (isPassword()) {
+                @let toggleLabel =
+                  (showPassword() ? 'backup.restore.hidePassword' : 'backup.restore.showPassword')
+                    | translate;
+                <button
+                  class="action-button"
+                  matSuffix
+                  type="button"
+                  [disabled]="disabled()"
+                  (click)="showPassword.set(!showPassword())"
+                  [attr.aria-label]="toggleLabel"
+                  [title]="toggleLabel"
+                >
+                  <mat-icon [svgIcon]="showPassword() ? 'eye-slash' : 'eye'" />
+                </button>
               }
             }
-          }
-        </div>
-      }
-    }
-
-    @if (isFieldRequired()) {
-      <div class="validation-status">
-        <mat-icon
-          class="validation-icon"
-          [svgIcon]="isValidAnswer() ? 'check-circle' : 'info'"
-          [class.valid]="isValidAnswer()"
-          [class.invalid]="!isValidAnswer()"
-        ></mat-icon>
-        <span class="validation-text">
-          {{
-            isValidAnswer()
-              ? ('wizards.remoteConfig.readyToContinue' | translate)
-              : ('wizards.remoteConfig.provideValue' | translate)
-          }}
-        </span>
-      </div>
-    }
-  </div>
-</div>
+          </mat-form-field>
+        }
+      </app-setting-row>
+    </app-setting-group>
+  </section>
+} @else if (q.Error) {
+  <app-alert-banner severity="error" [title]="q.Error" />
+} @else {
+  <p role="status">
+    {{
+      (disabled() ? 'modals.remoteConfig.buttons.processing' : 'wizards.remoteConfig.retrySave')
+        | translate
+    }}
+  </p>
+}

@@ -68,12 +68,19 @@ pub async fn quit_rclone_engine(app: AppHandle) -> Result<(), String> {
 
 /// Cancel an in-progress OAuth flow.
 ///
-/// Sends `config/oauthstop` over the active transport. Works for both
+/// Sends `config/oauthstop` to the rclone of `backend_name`. Works for both
 /// desktop (rcd) and mobile (librclone) — rclone runs the OAuth server
 /// in-process and exposes this endpoint to stop it.
-pub async fn cancel_oauth(app: AppHandle) -> Result<(), String> {
-    info!("Cancelling in-progress OAuth flow");
-    let transport = app.state::<RcloneState>().transport.clone();
+pub async fn cancel_oauth(app: AppHandle, backend_name: String) -> Result<(), String> {
+    info!("Cancelling in-progress OAuth flow on {backend_name}");
+    // The remote's backend may no longer be the active one; a removed backend took its sign-in with it.
+    let Some(backend) = app.state::<BackendManager>().get(&backend_name).await else {
+        return Ok(());
+    };
+    let transport = crate::rclone::backend::routing_transport::RoutingTransport::for_backend(
+        app.clone(),
+        backend,
+    );
     match transport.rpc(config::OAUTHSTOP, None).await {
         Ok(_) => Ok(()),
         Err(e) => {

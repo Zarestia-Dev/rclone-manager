@@ -1,369 +1,72 @@
-@use "../../../styles/mixins" as *;
-
-// =============================================
-// INTERACTIVE CONFIG STEP COMPONENT
-// =============================================
-
-// Main Container
-.interactive-container {
+:host {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xl);
+  gap: var(--space-md);
+  max-width: 40rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
 }
 
-// =============================================
-// ENHANCED HEADER SECTION
-// =============================================
-.step-header {
-  position: relative;
-  background: linear-gradient(
-    135deg,
-    rgba(var(--primary-color-rgb), 0.08) 0%,
-    rgba(var(--accent-color-rgb), 0.05) 100%
-  );
-  border-radius: var(--card-border-radius);
-  padding: var(--space-lg);
-  box-shadow: var(--shadow-gnome);
-}
-
-.header-content {
-  display: flex;
-  align-items: center;
+.detail-section {
   gap: var(--space-md);
 }
 
-.icon-container {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  background: linear-gradient(
-    135deg,
-    var(--primary-color) 0%,
-    rgba(var(--accent-color-rgb), 0.9) 100%
-  );
-  border-radius: var(--radius-lg);
-  transition: var(--transition-standard);
-
-  .step-icon {
-    color: white;
-    font-size: 28px;
-    width: 28px;
-    height: 28px;
-  }
-}
-
-.header-text {
-  flex: 1;
-  min-width: 0;
-}
-
-.step-title {
-  margin: 0 0 var(--space-xs) 0;
-  font-size: var(--font-size-xl);
-  font-weight: 700;
-  color: var(--window-fg-color);
-  letter-spacing: -0.5px;
-  line-height: 1.3;
-}
-
-.step-subtitle {
+h2,
+p {
   margin: 0;
-  font-size: var(--font-size-sm);
-  color: var(--dim-color);
-  opacity: 0.85;
-  font-weight: 500;
 }
 
-// =============================================
-// MAIN CONTENT AREA
-// =============================================
-.question-content {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-lg);
+p {
+  line-height: 1.5;
+  user-select: text;
 }
 
-// =============================================
-// QUESTION CARD
-// =============================================
-.question-card {
-  background: var(--view-bg-color);
-  border-radius: var(--card-border-radius);
-  padding: var(--space-lg);
-  box-shadow: var(--shadow-gnome);
-  transition: var(--transition-standard);
-  position: relative;
-  overflow: hidden;
-
-  &::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 4px;
-    height: 100%;
-    background: linear-gradient(180deg, var(--primary-color) 0%, var(--accent-color) 100%);
-  }
-}
-
-.question-header {
+.remote-heading {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  margin-bottom: var(--space-md);
 
-  .question-icon {
-    color: var(--primary-color);
-    font-size: 20px;
-    width: 20px;
-    height: 20px;
-  }
-
-  .question-title {
-    margin: 0;
-    font-size: var(--font-size-md);
-    font-weight: 600;
-    color: var(--window-fg-color);
-  }
-}
-
-.question-text {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-
-  .help-text {
-    line-height: 1.6;
-    white-space: pre-wrap;
-    color: var(--window-fg-color);
-    font-size: var(--font-size-base);
-    word-wrap: break-word;
-  }
-
-  .default-info {
+  .names {
     display: flex;
-    align-items: center;
-    gap: var(--space-xs);
-    padding: var(--space-sm);
-    border-radius: var(--radius-sm);
-    font-size: var(--font-size-sm);
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  h2 {
+    font-size: var(--font-size-xl);
+  }
+
+  span {
     color: var(--dim-color);
-    background: rgba(var(--accent-color-rgb), 0.1);
-    border-left-color: var(--primary-color);
-
-    .info-icon {
-      color: var(--accent-color);
-    }
-  }
-}
-
-// =============================================
-// INPUT SECTION
-// =============================================
-.input-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
-
-.example-inputs {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
-
-.divider {
-  @include labeled-divider;
-  margin: var(--space-xs) 0;
-  font-size: var(--font-size-sm);
-}
-
-.input-card {
-  background: var(--view-bg-color);
-  border-radius: var(--card-border-radius);
-  padding: var(--space-lg);
-  box-shadow: var(--shadow-gnome);
-}
-
-.custom-value-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
-  color: var(--accent-color);
-  font-weight: 500;
-}
-
-mat-hint {
-  display: inline-flex;
-  align-items: center;
-  font-size: var(--font-size-sm);
-}
-
-// =============================================
-// INPUT TYPES
-// =============================================
-
-// Boolean Toggle
-.bool-input {
-  .toggle-container {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: var(--space-sm) 0;
   }
 
-  .toggle-input {
-    font-size: var(--font-size-base);
-  }
-
-  .toggle-label {
-    font-weight: 600;
-    margin-left: var(--space-sm);
-    color: var(--window-fg-color);
-    transition: var(--transition-fast);
-  }
-}
-
-// Select Options
-.option-content {
-  gap: var(--space-xxs);
-  padding: var(--space-xs) 0;
-
-  .option-secondary {
-    font-size: var(--font-size-xs);
-    color: var(--dim-color);
-    opacity: 0.7;
-  }
-}
-
-.validation-status {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-md);
-  background: rgba(var(--dim-color-rgb), 0.05);
-  border-radius: var(--radius-md);
-  transition: var(--transition-standard);
-
-  .validation-icon {
-    font-size: 20px;
-    width: 20px;
-    height: 20px;
-    transition: var(--transition-fast);
-
-    &.valid {
-      color: var(--primary-color);
-    }
-
-    &.invalid {
-      color: var(--warn-color);
-    }
-  }
-
-  .validation-text {
-    font-size: var(--font-size-sm);
-    font-weight: 500;
-
-    .valid & {
-      color: var(--primary-color);
-    }
-
-    .invalid & {
-      color: var(--warn-color);
-    }
-  }
-}
-
-// Apply animation to cards
-.question-card,
-.input-card {
-  animation: fadeInUp 0.5s ease-out;
-}
-
-.input-card:nth-child(2) {
-  animation-delay: 0.1s;
-}
-
-// =============================================
-// RESPONSIVE DESIGN
-// =============================================
-
-// Tablet (768px and below)
-@media (max-width: 768px) {
-  .interactive-container {
-    gap: var(--space-lg);
-  }
-
-  .step-header {
-    padding: var(--space-md);
-  }
-
-  .icon-container {
-    width: 48px;
-    height: 48px;
-
-    .step-icon {
-      font-size: 24px;
-      width: 24px;
-      height: 24px;
-    }
-  }
-
-  .step-title {
-    font-size: var(--font-size-lg);
-  }
-
-  .question-card,
-  .input-card {
-    padding: var(--space-md);
-  }
-
-  .validation-status {
-    padding: var(--space-sm);
-  }
-}
-
-// Mobile (480px and below)
-@media (max-width: 480px) {
-  .interactive-container {
+  // Signing in is a moment of its own: the service's icon large, the title centred below it.
+  &.sign-in {
+    flex-direction: column;
     gap: var(--space-md);
-  }
+    text-align: center;
 
-  .step-header {
-    padding: var(--space-sm);
-  }
+    .provider-icon {
+      width: var(--icon-size-2xl);
+      height: var(--icon-size-2xl);
+      border-radius: var(--radius-sm);
 
-  .header-content {
-    gap: var(--space-sm);
-  }
-
-  .icon-container {
-    width: 40px;
-    height: 40px;
-
-    .step-icon {
-      font-size: 20px;
-      width: 20px;
-      height: 20px;
+      mat-icon {
+        width: var(--icon-size-xl);
+        height: var(--icon-size-xl);
+      }
     }
   }
+}
 
-  .step-title {
-    font-size: var(--font-size-base);
-  }
-
-  .step-subtitle {
-    font-size: var(--font-size-xs);
-  }
-
-  .question-card,
-  .input-card {
-    padding: var(--space-sm);
-  }
-
-  .validation-status {
-    padding: var(--space-xs);
-  }
+.provider-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--icon-size-xl);
+  height: var(--icon-size-xl);
+  border-radius: var(--radius-xs);
+  color: var(--tone);
+  background: rgba(var(--tone-rgb), 0.12);
+  box-shadow: var(--ring-border);
 }

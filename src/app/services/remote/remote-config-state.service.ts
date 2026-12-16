@@ -1,7 +1,17 @@
+import type { RemoteConfigModalOptions } from '../ui/modal.service';
 import { optionKey } from './utils/remote-config.utils';
 import { deleteModeTakesFilters } from './flag-definitions';
 import { BackendService } from '../infrastructure/system/backend.service';
-import { Injectable, Signal, computed, signal, inject, DestroyRef, effect } from '@angular/core';
+import {
+  Injectable,
+  Signal,
+  computed,
+  signal,
+  inject,
+  DestroyRef,
+  effect,
+  linkedSignal,
+} from '@angular/core';
 import { FormGroup, Validators, FormControl, FormBuilder } from '@angular/forms';
 import { startWith, map, distinctUntilChanged } from 'rxjs';
 import {
@@ -19,6 +29,7 @@ import {
   PROFILE_ICONS,
   PendingRemoteData,
   sharedClientIdNotice,
+  SharedClientIdNotice,
   TemplateCategory,
   OPERATION_REGISTRY,
   DEFAULT_PROFILE_NAME,
@@ -41,7 +52,7 @@ import {
 import { ConfigResourceState } from './utils/config-resource-state';
 import { toRemoteType } from './utils/provider-metadata.utils';
 import { ConfigEditorTools } from '../../shared/remote-config/config-editor-tools';
-import { INITIAL_COMMAND_OPTIONS } from './utils/command-options.util';
+import { INITIAL_COMMAND_OPTIONS, syncNonInteractiveOption } from './utils/command-options.util';
 import { findCloneName, findUniqueName } from './utils/unique-name.util';
 import {
   buildProfileChanges,
@@ -90,6 +101,7 @@ export interface StepConfig {
   readonly type: EditTarget;
 }
 export interface DialogData {
+  wizardResume?: RemoteConfigModalOptions['wizardResume'];
   editTarget?: EditTarget;
   name?: string;
   remoteType: string;
@@ -324,12 +336,26 @@ export class RemoteConfigStateService {
     { initialValue: this.remoteForm.getRawValue() }
   );
 
-  /** Set while the remote form shows a `client_id` field that is empty on a type that warns. */
-  readonly sharedClientId = computed(() =>
-    this.dynamicRemoteFields().some(f => f.Name === 'client_id')
-      ? sharedClientIdNotice(this.remoteFormValue())
-      : undefined
-  );
+  /** Set while the `client_id` field has focus. */
+  readonly clientIdFocused = signal(false);
+
+  /**
+   * Set while the remote form shows a `client_id` field that is empty on a type that warns. It
+   * waits while the field has focus, so the first keystroke does not take the banner away and pull
+   * the field up under the cursor.
+   */
+  readonly sharedClientId = linkedSignal<
+    { notice: SharedClientIdNotice | undefined; focused: boolean },
+    SharedClientIdNotice | undefined
+  >({
+    source: () => ({
+      notice: this.dynamicRemoteFields().some(f => f.Name === 'client_id')
+        ? sharedClientIdNotice(this.remoteFormValue())
+        : undefined,
+      focused: this.clientIdFocused(),
+    }),
+    computation: ({ notice, focused }, previous) => (focused && previous ? previous.value : notice),
+  }).asReadonly();
 
   private readonly providerValue = toSignal(
     this.remoteForm.valueChanges.pipe(
@@ -484,6 +510,12 @@ export class RemoteConfigStateService {
     );
   });
 
+  private readonly remoteIncomplete = computed(
+    () =>
+      this.remoteFormStatus() === 'INVALID' ||
+      (!this.isEditingExisting() && !this.isProviderReady())
+  );
+
   readonly isStepNavigationLocked = computed(
     () =>
       this.isInitializing() ||
@@ -537,7 +569,7 @@ export class RemoteConfigStateService {
     if (this.isStepNavigationLocked()) return false;
     if (step > this.currentStep()) {
       if (this.isActiveStepInvalid()) return false;
-      if (!this.editTarget() && this.remoteFormStatus() === 'INVALID') return false;
+      if (!this.editTarget() && this.remoteIncomplete()) return false;
     }
     return true;
   }
@@ -545,7 +577,7 @@ export class RemoteConfigStateService {
   readonly oauthHelperUrl = this.orchestrator.oauthHelperUrl;
   readonly isNextDisabled = computed(() => {
     if (this.isStepNavigationLocked() || this.loadFailed()) return true;
-    if (this.currentStep() === 1) return this.remoteFormStatus() === 'INVALID';
+    if (this.currentStep() === 1) return this.remoteIncomplete();
     const type = this.stepConfigs()[this.currentStep() - 1]?.type;
     return type && type !== 'remote' ? this.isStepInvalid(type) : false;
   });
@@ -559,9 +591,8 @@ export class RemoteConfigStateService {
     )
       return true;
     const t = this.editTarget();
-    if (!t)
-      return this.remoteFormStatus() === 'INVALID' || this.remoteConfigFormStatus() === 'INVALID';
-    return t === 'remote' ? this.remoteFormStatus() === 'INVALID' : this.isStepInvalid(t);
+    if (!t) return this.remoteIncomplete() || this.remoteConfigFormStatus() === 'INVALID';
+    return t === 'remote' ? this.remoteIncomplete() : this.isStepInvalid(t);
   });
 
   readonly canSelectWindowsMountTarget = computed(() =>
@@ -571,7 +602,11 @@ export class RemoteConfigStateService {
   readonly isInteractiveContinueDisabled = this.orchestrator.isInteractiveContinueDisabled;
 
   readonly saveButtonLabel = computed(() =>
-    this.isEditingExisting() ? 'common.save' : 'common.create'
+    this.isEditingExisting()
+      ? 'common.save'
+      : this.dialogData().wizardResume
+        ? 'wizards.remoteConfig.createAndContinue'
+        : 'common.create'
   );
 
   isStepInvalid(stepType: string): boolean {
@@ -1343,6 +1378,10 @@ export class RemoteConfigStateService {
 
   async onRemoteTypeChange(): Promise<void> {
     const type = this.remoteForm.get('type')?.value as string;
+    this.commandOptions.update(options =>
+      syncNonInteractiveOption(options, this.remoteManagementService.isInteractiveRemote(type))
+    );
+    this.changedRemoteFields.clear();
     // Runtime overrides belong to the selected provider and are populated when opened.
     this.profileFormOwners.delete('runtimeRemote');
     this.metadata.clear('runtimeRemote');
