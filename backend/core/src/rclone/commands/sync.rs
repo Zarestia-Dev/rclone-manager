@@ -380,7 +380,7 @@ fn scalar_option(key: &str, value: &Value) -> Result<String, String> {
 
 /// Translate legacy RC field names using the target daemon's schema. Names such
 /// as BWLimit and IncludeRule cannot be reliably converted by changing case.
-fn command_flags(body: &Value, schema: &Value) -> Result<Vec<String>, String> {
+pub(crate) fn command_flags(body: &Value, schema: &Value) -> Result<Vec<String>, String> {
     let mut flags = std::collections::BTreeMap::new();
     let mut collect = |key: &str, value: &Value, block: Option<&str>| -> Result<(), String> {
         let name = if let Some(block) = block {

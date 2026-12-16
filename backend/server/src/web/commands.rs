@@ -30,6 +30,18 @@ pub fn generate_bridge_router() -> Router<WebServerState> {
 }
 
 async fn invoke(State(state): State<WebServerState>, Json(body): Json<InvokeBody>) -> Response {
+    if matches!(
+        body.command.as_str(),
+        "prepare_boot_sync" | "reapprove_boot_sync" | "forget_boot_sync"
+    ) && (!state.tls || state.basic_auth.is_none())
+    {
+        return failure(
+            StatusCode::FORBIDDEN,
+            rclone_manager_core::localized_error!(
+                "backendErrors.bootSync.secureConnectionRequired"
+            ),
+        );
+    }
     if !is_command(&body.command) {
         return failure(
             StatusCode::NOT_FOUND,
