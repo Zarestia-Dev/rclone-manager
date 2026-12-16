@@ -8,9 +8,6 @@ pub(super) fn install(path: &std::path::Path, payload: &[u8]) -> Result<InstallO
     let root = path
         .parent()
         .ok_or_else(|| crate::localized_error!("backendErrors.updater.invalidStagingDirectory"))?;
-    // Earlier versions kept the cache under another name and a second copy.
-    let _ = std::fs::remove_file(root.join("update.apk"));
-    let _ = std::fs::remove_file(path.with_extension("payload"));
     let cached = std::fs::metadata(path).is_ok_and(|m| m.len() == payload.len() as u64);
     if !cached {
         std::fs::create_dir_all(root).map_err(|e| e.to_string())?;

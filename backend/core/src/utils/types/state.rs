@@ -26,8 +26,6 @@ pub struct RcloneState {
     pub initialization_lock: tokio::sync::Mutex<()>,
     /// Prevents competing vault commands from rotating or removing keys concurrently.
     pub vault_operation_lock: tokio::sync::Mutex<()>,
-    /// Flag indicating if the auto-updater is running
-    pub updater_running: AtomicBool,
 }
 
 impl RcloneState {
@@ -43,7 +41,6 @@ impl RcloneState {
             initial_startup: AtomicBool::new(false),
             initialization_lock: tokio::sync::Mutex::new(()),
             vault_operation_lock: tokio::sync::Mutex::new(()),
-            updater_running: AtomicBool::new(false),
         }
     }
 

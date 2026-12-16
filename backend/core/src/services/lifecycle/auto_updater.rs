@@ -1,4 +1,4 @@
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use crate::context::AppHandle;
@@ -13,13 +13,12 @@ const UNAVAILABLE_RETRY_INTERVAL: Duration = Duration::from_secs(60);
 /// How soon to retry a check that failed, such as one at sign-in before the network is up.
 const FAILED_RETRY_INTERVAL: Duration = Duration::from_secs(10 * 60);
 
+/// Set once the background task runs; it ends with the application's shutdown token.
+static RUNNING: AtomicBool = AtomicBool::new(false);
+
 /// Starts the auto-update background task (no-op if already running).
 pub fn init_auto_updater(app: AppHandle) {
-    if app
-        .state::<crate::utils::types::state::RcloneState>()
-        .updater_running
-        .swap(true, Ordering::AcqRel)
-    {
+    if RUNNING.swap(true, Ordering::AcqRel) {
         warn!("Auto-updater is already running");
         return;
     }
@@ -33,21 +32,13 @@ pub fn init_auto_updater(app: AppHandle) {
         let state = app.state::<crate::utils::types::state::RcloneState>();
         loop {
             let next = run_update_checks(&app).await;
-            if !state.sleep_unless_shutdown(next).await
-                || !state.updater_running.load(Ordering::Acquire)
-            {
+            if !state.sleep_unless_shutdown(next).await {
                 break;
             }
         }
 
         info!("Auto-updater stopped.");
     });
-}
-
-/// Signals the background task to exit on its next iteration.
-pub fn stop_auto_updater(app: &AppHandle) {
-    let state = app.state::<crate::utils::types::state::RcloneState>();
-    state.updater_running.store(false, Ordering::Release);
 }
 
 /// Runs the checks the settings ask for and returns how long to wait for the next ones.

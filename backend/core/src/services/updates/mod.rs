@@ -6,6 +6,7 @@ pub mod install;
 mod manifest;
 mod package;
 pub use manifest::ArtifactKind;
+pub(crate) use signed::clean_cache;
 pub mod policy;
 mod signed;
 

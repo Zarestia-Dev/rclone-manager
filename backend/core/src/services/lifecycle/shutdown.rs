@@ -206,8 +206,6 @@ async fn shutdown(app_handle: AppHandle, verified_unmount: Option<Duration>) {
         power_state.release().await;
     }
 
-    crate::services::lifecycle::auto_updater::stop_auto_updater(&app_handle);
-
     match scheduler_state.stop().await {
         Ok(()) => info!("Cron scheduler stopped."),
         Err(e) => error!("Failed to stop cron scheduler: {e}"),

@@ -147,7 +147,6 @@ pub struct AppUpdaterData {
     pub failure_message: Option<String>,
     pub policy: Option<crate::services::updates::policy::UpdatePolicy>,
     pub pending_action: Option<PendingAppUpdate>,
-    pub downloaded_payload: Option<Vec<u8>>,
     pub last_metadata: Option<UpdateMetadata>,
     pub download_handle: Option<tokio::task::JoinHandle<()>>,
     pub last_checked_at: Option<String>,
@@ -285,19 +284,19 @@ impl AppUpdaterData {
     /// Drop a staged or interrupted download; the discovered release stays offered.
     fn discard_download(&mut self) {
         self.settle();
-        self.downloaded_payload = None;
         self.download_handle = None;
         self.downloaded_bytes = 0;
         self.total_bytes = 0;
         self.failure_message = None;
     }
 
-    pub fn take_staged_update(&mut self) -> Option<(PendingAppUpdate, Vec<u8>)> {
-        if self.state != UpdateState::ReadyToRestart || self.pending_action.is_none() {
+    /// The downloaded update, once it is ready to install. Its package is not held
+    /// here: `AppUpdate::download` reads it back from the verified cache.
+    pub fn take_staged_update(&mut self) -> Option<PendingAppUpdate> {
+        if self.state != UpdateState::ReadyToRestart {
             return None;
         }
-        let payload = self.downloaded_payload.take()?;
-        self.pending_action.take().map(|update| (update, payload))
+        self.pending_action.take()
     }
 
     pub fn snapshot(&self) -> UpdaterSnapshot {
@@ -445,16 +444,14 @@ mod tests {
         let mut data = AppUpdaterData {
             state: UpdateState::ReadyToRestart,
             pending_action: Some(update),
-            downloaded_payload: Some(payload),
             ..Default::default()
         };
-        let (update, payload) = data.take_staged_update().unwrap();
+        let update = data.take_staged_update().unwrap();
         assert_eq!(update.version(), "1.2.0");
         assert!(update.install(&[]).is_err());
         assert!(update.install(&payload).is_ok());
         assert!(data.take_staged_update().is_none());
         assert!(data.pending_action.is_none());
-        assert!(data.downloaded_payload.is_none());
     }
 
     fn metadata() -> UpdateMetadata {
@@ -492,12 +489,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn cancelling_discards_a_staged_payload_but_preserves_the_release_for_retry() {
+    async fn cancelling_discards_a_staged_update_but_preserves_the_release_for_retry() {
         let state = AppUpdaterState::default();
         {
             let mut data = state.data.lock();
             data.state = UpdateState::ReadyToRestart;
-            data.downloaded_payload = Some(vec![1, 2, 3]);
             data.last_metadata = Some(metadata());
             data.pending_action = Some(std::sync::Arc::new(StubUpdate));
             data.failure_message = Some("Permission denied".into());
@@ -507,7 +503,6 @@ mod tests {
         state.cancel_update().await;
         let data = state.data.lock();
         assert_eq!(data.state, UpdateState::Available);
-        assert!(data.downloaded_payload.is_none());
         assert!(data.pending_action.is_some());
         assert_eq!(data.info().unwrap().metadata.version, "1.2.0");
         assert!(data.download_status().is_none());
@@ -528,30 +523,26 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn discarding_an_orphaned_payload_returns_to_idle() {
+    async fn discarding_an_update_without_a_release_returns_to_idle() {
         let state = AppUpdaterState::default();
-        {
-            let mut data = state.data.lock();
-            data.state = UpdateState::ReadyToRestart;
-            data.downloaded_payload = Some(vec![1, 2, 3]);
-        }
+        state.data.lock().state = UpdateState::ReadyToRestart;
         state.cancel_update().await;
         assert_eq!(state.data.lock().state, UpdateState::Idle);
-        assert!(state.data.lock().downloaded_payload.is_none());
     }
 
     #[test]
-    fn incomplete_staged_updates_do_not_consume_the_payload() {
+    fn an_update_is_only_taken_once_it_is_ready_to_restart() {
         let mut data = AppUpdaterData {
             state: UpdateState::ReadyToRestart,
-            downloaded_payload: Some(vec![1, 2, 3]),
             ..Default::default()
         };
         assert!(data.take_staged_update().is_none());
-        assert_eq!(
-            data.downloaded_payload.as_deref(),
-            Some([1, 2, 3].as_slice())
-        );
+        data.pending_action = Some(std::sync::Arc::new(StubUpdate));
+        for state in [UpdateState::Downloading, UpdateState::Installing] {
+            data.state = state;
+            assert!(data.take_staged_update().is_none());
+            assert!(data.pending_action.is_some());
+        }
     }
 
     #[test]

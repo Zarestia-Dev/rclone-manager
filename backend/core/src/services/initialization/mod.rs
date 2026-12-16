@@ -174,6 +174,7 @@ async fn initialize_unlocked(app_handle: AppHandle) -> Result<(), String> {
         }
     };
 
+    crate::services::updates::clean_cache(&app_handle);
     crate::services::lifecycle::auto_updater::init_auto_updater(app_handle.clone());
 
     if !proceed()? {

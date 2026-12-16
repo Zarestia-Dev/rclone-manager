@@ -24,7 +24,7 @@ the server's releases get their own tag.
 - [ ] Keep the `headless-v0.3.7` release published: it is the last one the Headless
       app 0.3.6 and the 0.3.7 betas look for, and its `latest.json` moves those installs
       to the server. Delete the older `headless-v` releases that are no longer needed.
-- [ ] Once the first `server-v` release is published, drop the skip rule for the
+- [x] Once the first `server-v` release is published, drop the skip rule for the
       Headless-named 0.3.7 copies in the website's `downloads.utils.ts` and its spec,
       and its mention in AGENTS.md Rule 17: until then `headless-v0.3.7` is the newest
       server release the downloads page shows.
@@ -51,9 +51,11 @@ upstream release targets; a Rust target alone is not evidence of application sup
 - [x] Rclone download mapping in `core/src/rclone/binaries/util.rs` (`get_arch`):
       `x86` → `386`, and 32-bit ARM → `arm-v7` / `arm-v6` / `arm` from the target
       features (Rust reports every one as `arm`).
-- [ ] Confirm the Linux x86 (`i686`, built with `gcc-multilib`), ARMv7 and ARMv6 jobs on CI
-      (including their DEB, RPM and Arch packages), then check the downloads page parses
-      their files.
+- [x] The Linux x86, ARMv7 and ARMv6 jobs build on CI (Release Server run 49281624519,
+      2026-12-14): the ZIP, DEB, RPM and Arch package of each, signed under `linux-i686`,
+      `linux-armv7` and `linux-armv6` (DEB `armhf`, RPM `armv6hl`/`armv7hl`, Arch `armv6h`/
+      `armv7h`; the ARMv6 binary is `Tag_CPU_arch: v6`). Still open: the downloads page with
+      real release files, and installing the packages on a device.
 - [x] Linux ARMv7 build job in `release-server.yml` (`armv7-unknown-linux-gnueabihf`,
       cross-built on the x86_64 runner with `gcc-arm-linux-gnueabihf`, nfpm architecture
       `arm7`, file name `armv7`, update target `linux-armv7`); AGENTS.md Rule 17, UPDATER.md
@@ -61,7 +63,7 @@ upstream release targets; a Rust target alone is not evidence of application sup
       --target armv7-unknown-linux-gnueabihf.2.35` (zig needs a writable `ZIG_LIB_DIR` copy)
       and run under `qemu-arm` with Debian's armhf glibc: `--version`, startup, HTTP, SSE and
       the rclone engine work. Not tried: the CI job itself (the gcc cross toolchain), the
-      packages (nfpm `arm7` for DEB, RPM and Arch) and a real ARMv7 device (mounting,
+      a real ARMv7 device (mounting,
       transfers, signals).
 - [x] `aws-lc-sys` (rustls' default provider through `reqwest`, `axum-server` and
       `rumqttc`) stays next to `ring`: it built for x86 and ARMv7 without trouble, and
@@ -74,8 +76,8 @@ upstream release targets; a Rust target alone is not evidence of application sup
       `cargo-zigbuild` and `ziglang` from pip, glibc 2.35), not with the cross gcc: the Ubuntu
       `gcc-arm-linux-gnueabihf` and the start-up files of its C library are ARMv7 Thumb-2
       code. Checked locally: `Tag_CPU_arch: v6`, and the server starts and answers HTTP under
-      `qemu-arm -cpu arm1176` with Raspbian's ARMv6 glibc 2.36. Not tried: the CI job, the
-      packages (nfpm `arm6`; the DEB is `armhf` like ARMv7's) and a real Raspberry Pi.
+      `qemu-arm -cpu arm1176` with Raspbian's ARMv6 glibc 2.36. Not tried: installing the
+      packages and a real Raspberry Pi.
       The server catalog grows to 28 entries, about 48 KiB at the 1.7 KiB per entry of 0.3.8
       (27 KiB for 16 entries); versions up to 0.3.7 refuse more than 64 KiB, so one more
       target of four files still fits (about 54 KiB), two more come close (about 61 KiB).
@@ -100,21 +102,10 @@ server target and is disabled in the inspected Rclone release matrix.
 
 # Application updater
 
-- [ ] Stream update downloads to disk. `download.rs` buffers the whole package in
-      memory (up to `MAX_ARTIFACT_SIZE`), and extraction, the staged payload and the
-      apply step each hold another copy. Hash and verify while streaming and pass file
-      paths through `AppUpdate` instead of `Vec<u8>`.
-- [ ] Clean the update cache after a committed update. `app-updates/*.payload` and the
-      Android `update.apk` are only overwritten by the next update, never removed.
-- [ ] Back up the configuration before the first launch of a new version. Rollback
-      restores only the executable, so a version that migrates settings and then fails
-      to start can leave data an older build cannot read.
-- [ ] Split `UpdaterError` and the shared state types between the application and the
-      Rclone engine updaters, and move `updater_running` out of `RcloneState`.
-- [ ] Give `update_found` and `download_progress` typed constants and payloads in
-      `utils/types/events.rs` instead of ad-hoc `APP_EVENT` JSON.
-- [ ] Consider dropping the consecutive-update handoff (`next.json`) from the
-      supervisor: it carries much of its complexity for a rare case.
+- [x] The downloaded package is no longer kept in memory until the user restarts: apply
+      reads the verified cache back through `AppUpdate::download` (downloaded again if the
+      cache is gone). Not done: streaming the download itself to disk, which changes
+      `AppUpdate`, the verification and the package installers together.
 
 # Android media range workaround
 
