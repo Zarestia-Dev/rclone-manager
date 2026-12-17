@@ -448,6 +448,7 @@ export class RemoteConfigStateService {
       remoteName: this.currentRemoteName(),
       existingRemotes: this.existingRemotes(),
       pathService: this.pathService,
+      defaultMountType: this.flagConfigService.defaultMountType(),
     });
     return structuredClone(values['options'] as Record<string, unknown>);
   }
@@ -1664,6 +1665,7 @@ export class RemoteConfigStateService {
         remoteName: rName,
         existingRemotes: this.existingRemotes(),
         pathService: this.pathService,
+        defaultMountType: this.flagConfigService.defaultMountType(),
       });
 
       this.patchProfileFields(group, vals);

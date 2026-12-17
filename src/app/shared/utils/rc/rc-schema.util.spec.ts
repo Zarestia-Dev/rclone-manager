@@ -16,6 +16,7 @@ describe('rc-schema.util', () => {
       expect(requiredParams('operations/getfile')).toEqual(['fs']);
       expect(requiredParams('operations/index')).toEqual(['fs']);
       expect(requiredParams('sync/copy')).toEqual(['srcFs', 'dstFs']);
+      expect(requiredParams('config/usefile')).toEqual(['path']);
       expect(requiredParams('vfs/refresh')).toEqual([]);
       expect(requiredParams('made/up')).toEqual([]);
     });

@@ -458,7 +458,7 @@ impl Backend {
 pub struct BackendInfo {
     pub name: String,
     pub is_local: bool,
-    /// Runs inside the app through librclone: it has no address, API login or config path.
+    /// Runs inside the app through librclone: it has no address or API login, only a config path.
     pub is_in_process: bool,
     pub is_auth_generated: bool,
     pub host: String,

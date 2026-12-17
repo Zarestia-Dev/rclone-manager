@@ -234,6 +234,8 @@ export interface ConfigToFormContext {
     ): PathGroup;
     getParentPath(path: string): string;
   };
+  /** The method a mount profile that names neither a method nor a mount point gets (SAF on Android). */
+  defaultMountType?: string;
 }
 
 function mapCopyUrlToForm(
@@ -363,9 +365,16 @@ export function mapConfigToFormProfile(
 
   if (type === 'mount') {
     const rawMountType = rcloneConfig[MOUNT_TYPE_KEY];
-    const mountPoint = legacyMountPoint(rcloneConfig);
+    // The destination the form shows (`dest`, `dstFs` and `path2` too), not only `mountPoint`.
+    const mountPoint =
+      legacyMountPoint(rcloneConfig) || String(extractProfileDest(rcloneConfig) ?? '');
     incomingOptions[MOUNT_TYPE_KEY] =
-      rawMountType || (mountPoint.startsWith('saf://') ? 'saf' : 'mount');
+      rawMountType ||
+      (mountPoint.startsWith('saf://')
+        ? 'saf'
+        : mountPoint
+          ? 'mount'
+          : (ctx.defaultMountType ?? 'mount'));
   } else if (type === 'serve') {
     incomingOptions[SERVE_TYPE_KEY] = rcloneConfig[SERVE_TYPE_KEY] || 'http';
   }

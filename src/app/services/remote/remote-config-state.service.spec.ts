@@ -82,6 +82,7 @@ describe('RemoteConfigStateService', () => {
             loadAllFlagFields: vi.fn().mockResolvedValue({}),
             loadConfigFields: vi.fn().mockResolvedValue({}),
             loadServeFlagFields: vi.fn().mockResolvedValue([]),
+            defaultMountType: signal(undefined),
           },
         },
         {

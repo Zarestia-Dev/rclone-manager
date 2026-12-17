@@ -46,6 +46,7 @@ const REQUIRED_PARAMS: Readonly<Record<string, readonly string[]>> = {
   'config/password': ['name', 'parameters'],
   'config/unset': ['name', 'keys'],
   'config/setpath': ['path'],
+  'config/usefile': ['path'],
   'mount/mount': ['fs', 'mountPoint'],
   'mount/unmount': ['mountPoint'],
   'job/status': ['jobid'],

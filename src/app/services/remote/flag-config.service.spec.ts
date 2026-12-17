@@ -48,6 +48,17 @@ describe('FlagConfigService cache scope', () => {
     service = TestBed.inject(FlagConfigService);
   });
 
+  it('gives a profile without a method SAF only where the backend offers it', async () => {
+    expect(service.defaultMountType()).toBeUndefined();
+    await service.loadConfigFields(['mount']);
+    expect(service.defaultMountType()).toBeUndefined();
+
+    switched.next();
+    getMountTypes.mockResolvedValue(['saf', 'mount']);
+    await service.loadConfigFields(['mount']);
+    expect(service.defaultMountType()).toBe('saf');
+  });
+
   it('loads lazily and invalidates all backend-specific flag caches', async () => {
     expect(invoke).not.toHaveBeenCalled();
     const firstFields = await service.loadAllFlagFields();

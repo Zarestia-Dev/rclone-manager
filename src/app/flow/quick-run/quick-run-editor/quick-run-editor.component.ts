@@ -398,7 +398,12 @@ export class QuickRunEditorComponent implements OnInit {
       ...Object.fromEntries(
         FLAG_TYPES.map(type => [
           `${type}Config`,
-          createConfigFormGroup(this.fb, type, this.destroyRef),
+          createConfigFormGroup(
+            this.fb,
+            type,
+            this.destroyRef,
+            type === 'mount' ? { options: { mountType: '' } } : undefined
+          ),
         ])
       ),
     });
@@ -418,6 +423,7 @@ export class QuickRunEditorComponent implements OnInit {
         remoteName: this.currentRemoteName(),
         existingRemotes: this.existingRemoteNames(),
         pathService: this.pathService,
+        defaultMountType: this.flagConfigService.defaultMountType() ?? '',
       }
     );
     return createConfigFormGroup(this.fb, opType, this.destroyRef, values);
@@ -557,11 +563,16 @@ export class QuickRunEditorComponent implements OnInit {
         () => this.flagConfigService.loadConfigFields(types),
         fields => {
           for (const [type, definitions] of Object.entries(fields)) {
+            const options = this.getOpFormGroup(type).get('options') as FormGroup;
+            if (type === 'mount') {
+              // An empty method belongs to a new or methodless profile awaiting backend metadata.
+              const method = options.get('mountType');
+              if (method && !method.value) {
+                method.setValue(this.flagConfigService.defaultMountType() ?? 'mount');
+              }
+            }
             if (this.dynamicFlagFields()[type] === definitions) continue;
-            reconcileDynamicControls(
-              this.getOpFormGroup(type).get('options') as FormGroup,
-              definitions
-            );
+            reconcileDynamicControls(options, definitions);
           }
           this.dynamicFlagFields.update(current => ({ ...current, ...fields }));
         }
@@ -713,10 +724,12 @@ export class QuickRunEditorComponent implements OnInit {
     type: PrimaryActionType,
     config: Record<string, unknown>
   ): Promise<void> {
+    const group = this.getOpFormGroup(type);
     const values = mapConfigToFormProfile(type, config, {
       remoteName: this.currentRemoteName(),
       existingRemotes: this.existingRemoteNames(),
       pathService: this.pathService,
+      defaultMountType: group.get('options.mountType')?.value as string | undefined,
     });
     if (type === 'serve') {
       await this.onServeTypeChange(
@@ -724,7 +737,6 @@ export class QuickRunEditorComponent implements OnInit {
       );
       if (this.flagLoadFailed()) return;
     }
-    const group = this.getOpFormGroup(type);
     patchConfigPaths(group, values);
     patchConfigOptions(
       group.get('options') as FormGroup,

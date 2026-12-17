@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Signal, signal } from '@angular/core';
+import { Signal, WritableSignal, signal } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { QuickRunEditorModalOptions } from 'src/app/services/ui/modal.service';
@@ -124,6 +124,7 @@ describe('QuickRunEditorComponent', () => {
   let serveServiceMock: { getServeTypes: ReturnType<typeof vi.fn> };
   let flagConfigServiceMock: {
     mountTypes: Signal<string[]>;
+    defaultMountType: WritableSignal<string | undefined>;
     availableServeTypes: Signal<string[]>;
     loadConfigFields: ReturnType<typeof vi.fn>;
     loadServeFlagFields: ReturnType<typeof vi.fn>;
@@ -146,6 +147,7 @@ describe('QuickRunEditorComponent', () => {
 
     flagConfigServiceMock = {
       mountTypes: signal(['mount', 'cmount', 'saf']),
+      defaultMountType: signal(undefined),
       availableServeTypes: signal(['http', 'webdav', 'ftp', 'sftp']),
       loadConfigFields: vi
         .fn()
@@ -361,7 +363,9 @@ describe('QuickRunEditorComponent', () => {
     expect(tabs()).toContain('filter');
   });
 
-  it('should initialize subtype controls (mountType and type) with default values', () => {
+  it('uses the standard mount method when the backend has no SAF default', async () => {
+    component.selectOperation('mount');
+    await fixture.whenStable();
     const mountOpts = component.form.get('mountConfig.options');
     const serveOpts = component.form.get('serveConfig.options');
 
@@ -369,10 +373,57 @@ describe('QuickRunEditorComponent', () => {
     expect(serveOpts?.get('type')?.value).toBe('http');
   });
 
+  it.each([
+    { rclone: undefined, expected: 'saf' },
+    { rclone: { fs: 'test-remote:' }, expected: 'saf' },
+    { rclone: { fs: 'test-remote:', mountPoint: '/mnt/test' }, expected: 'mount' },
+    { rclone: { fs: 'test-remote:', mountType: 'cmount' }, expected: 'cmount' },
+  ])(
+    'uses late SAF metadata while preserving the configured method in $rclone',
+    async ({ rclone, expected }) => {
+      flagConfigServiceMock.loadConfigFields.mockImplementation(async (types: FlagType[]) => {
+        await Promise.resolve();
+        if (types.includes('mount')) flagConfigServiceMock.defaultMountType.set('saf');
+        return Object.fromEntries(types.map(type => [type, allFlagsMock[type] ?? []]));
+      });
+
+      const opened = TestBed.createComponent(QuickRunEditorComponent);
+      if (rclone) {
+        opened.componentRef.setInput('editTarget', {
+          id: 'saved',
+          name: 'Saved mount',
+          operationType: 'mount',
+          remoteName: 'test-remote',
+          config: { app: {}, rclone },
+        });
+      }
+      opened.detectChanges();
+      if (!rclone) opened.componentInstance.selectOperation('mount');
+      await (opened.componentInstance as unknown as { fieldsReady: Promise<void> }).fieldsReady;
+
+      expect(opened.componentInstance.form.get('mountConfig.options.mountType')?.value).toBe(
+        expected
+      );
+    }
+  );
+
   it('should expose mountTypes from flagConfigService', async () => {
     await fixture.whenStable();
 
     expect(component.mountTypes()).toEqual(['mount', 'cmount', 'saf']);
+  });
+
+  it('preserves the selected mount method when a template changes only flags', async () => {
+    flagConfigServiceMock.defaultMountType.set('saf');
+    component.selectOperation('mount');
+    await (component as unknown as { fieldsReady: Promise<void> }).fieldsReady;
+    const method = component.form.get('mountConfig.options.mountType');
+    expect(method?.value).toBe('saf');
+    method?.setValue('mount');
+
+    await component.onApplyTemplate({ sourceName: 'Test', values: { mount: { read_only: true } } });
+
+    expect(method?.value).toBe('mount');
   });
 
   it('should expose availableServeTypes from flagConfigService', async () => {

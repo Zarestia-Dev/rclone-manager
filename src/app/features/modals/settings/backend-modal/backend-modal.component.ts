@@ -156,7 +156,7 @@ export class BackendModalComponent implements OnInit {
   );
   readonly isActiveEditing = computed(() => this.editingBackend()?.isActive ?? false);
   readonly editingLocal = computed(() => this.editingBackend()?.isLocal ?? false);
-  /** Only the security settings apply to a backend that runs inside the app. */
+  /** Only the config file and the security settings apply to a backend that runs inside the app. */
   readonly editingInProcess = computed(() => this.editingBackend()?.isInProcess ?? false);
 
   /** Editing a backend that already has a custom password: an empty field keeps it. */

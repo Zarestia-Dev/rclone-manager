@@ -40,6 +40,7 @@ const DANGEROUS_COMMANDS = new Set([
   'config/unlock',
   'config/unset',
   'config/update',
+  'config/usefile',
   'core/command',
   'core/quit',
   'job/batch',

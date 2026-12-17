@@ -37,8 +37,8 @@ type vfsHandleEntry struct {
 }
 
 var (
-	vfsMutex       sync.Mutex
-	vfsInstances   = make(map[string]*vfs.VFS)
+	vfsMutex     sync.Mutex
+	vfsInstances = make(map[string]*vfs.VFS)
 	// vfsUnannounced holds the instances the documents provider created that the app has not
 	// been told about yet. See takeCreatedVFS.
 	vfsUnannounced = make(map[*vfs.VFS]bool)
@@ -639,6 +639,10 @@ func rcVfsClose(ctx context.Context, in rc.Params) (out rc.Params, err error) {
 // rcVfsBusy reports whether a SAF VFS still has data to write. A written file uploads after it
 // is closed (write-back), so the app keeps the device awake until no VFS is busy.
 func rcVfsBusy(ctx context.Context, in rc.Params) (out rc.Params, err error) {
+	return rc.Params{"busy": safVFSBusy()}, nil
+}
+
+func safVFSBusy() bool {
 	vfsMutex.Lock()
 	instances := make([]*vfs.VFS, 0, len(vfsInstances))
 	for _, instance := range vfsInstances {
@@ -649,10 +653,10 @@ func rcVfsBusy(ctx context.Context, in rc.Params) (out rc.Params, err error) {
 	// Busy can block while a directory is read, so it runs without the registry lock.
 	for _, instance := range instances {
 		if instance.Busy() {
-			return rc.Params{"busy": true}, nil
+			return true
 		}
 	}
-	return rc.Params{"busy": false}, nil
+	return false
 }
 
 func rcVfsForget(ctx context.Context, in rc.Params) (out rc.Params, err error) {

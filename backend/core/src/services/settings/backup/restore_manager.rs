@@ -6,9 +6,11 @@ use super::rclone_externals::{
 use crate::context::AppHandle;
 use crate::rclone::commands::remote::{create_remote, update_remote};
 use crate::services::settings::AppSettingsManager;
+use crate::utils::constants::LOCAL_BACKEND_NAME;
 use log::{debug, info};
 use serde_json::{Value, json};
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 pub async fn restore_settings(
     app: AppHandle,
@@ -41,13 +43,18 @@ pub async fn restore_settings(
         |e| crate::localized_error!("backendErrors.backup.restoreFailed", "error" => e.to_string()),
     )?;
     let external_ids = &analysis.manifest.contents.external_configs;
-    let mut config_path = None;
-    if external_ids.iter().any(|id| is_rclone_conf_id(id)) {
+    let device_config_path = app
+        .state::<crate::rclone::backend::BackendManager>()
+        .get_local()
+        .await
+        .config_path;
+    // The backup's rclone.conf replaces this device's config file.
+    let wrote_config = external_ids.iter().any(|id| is_rclone_conf_id(id));
+    if wrote_config {
         let path = crate::rclone::queries::get_rclone_config_file(app.clone()).await?;
-        for config in rclone_conf_targets(path.clone()) {
+        for config in rclone_conf_targets(path) {
             options = options.external(config);
         }
-        config_path = Some(path);
     }
     // Remote definitions go through rclone's async API after the restore.
     for id in external_ids.iter().filter(|id| remote_name(id).is_some()) {
@@ -68,16 +75,13 @@ pub async fn restore_settings(
 
     let outcome = match restored {
         Ok(result) => {
-            // Reload the active rclone config after the single rcman file replacement.
-            let reload = if let Some(path) = config_path {
-                state.transport.rpc(crate::rclone::endpoints::config::SETPATH, Some(&json!({ "path": path }))).await.map(|_| ())
-                    .map_err(|error| crate::localized_error!("backendErrors.backup.restoreIncomplete", "error" => error.to_string()))
-            } else {
-                Ok(())
-            };
-            match reload {
+            // The deferred remotes belong in this device's file, and in rclone's view of it.
+            match use_restored_config_file(manager.inner(), device_config_path, wrote_config).await
+            {
                 Ok(()) => import_deferred_remotes(&app, result).await,
-                Err(error) => Err(error),
+                Err(error) => Err(crate::localized_error!(
+                    "backendErrors.backup.restoreIncomplete", "error" => error
+                )),
             }
         }
         Err(error) => Err(error),
@@ -99,6 +103,72 @@ pub async fn restore_settings(
             "restoreError" => outcome.err().unwrap_or_default()
         )),
     }
+}
+
+/// The Local backend's config file after a restore. The backup names a file of the device that
+/// made it: this device's choice stays when the backup's rclone.conf was just written into this
+/// device's file, or when the backup's file is not on this device.
+fn local_config_path_after_restore(
+    device: Option<PathBuf>,
+    restored: Option<PathBuf>,
+    wrote_config: bool,
+) -> Option<PathBuf> {
+    match restored {
+        Some(path) if !wrote_config && path.is_file() => Some(path),
+        None if !wrote_config => None,
+        _ => device,
+    }
+}
+
+/// Keeps this device's config file choice and, when the restore replaced the file's contents,
+/// makes librclone read them again: rclone's change check (time and size) can miss them, and
+/// the filesystems and mounts opened from the old contents would go on with the old accounts.
+async fn use_restored_config_file(
+    manager: &AppSettingsManager,
+    device: Option<PathBuf>,
+    wrote_config: bool,
+) -> Result<(), String> {
+    keep_device_config_path(manager, device, wrote_config)?;
+    #[cfg(feature = "librclone")]
+    if wrote_config {
+        crate::utils::spawn_blocking(|| {
+            crate::rclone::backend::rclone_ffi::rpc(
+                &json!({"_path": "config/usefile", "reload": true}),
+            )
+        })
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())?;
+    }
+    Ok(())
+}
+
+/// Applies [`local_config_path_after_restore`] to the restored Local connection, before the
+/// backends are loaded again. A backup without one leaves the saved connection as it was.
+fn keep_device_config_path(
+    manager: &AppSettingsManager,
+    device: Option<PathBuf>,
+    wrote_config: bool,
+) -> Result<(), String> {
+    manager
+        .sub_settings("connections")
+        .and_then(|connections| {
+            connections.update(LOCAL_BACKEND_NAME, |current| {
+                let Some(Value::Object(mut local)) = current else {
+                    return current;
+                };
+                let restored = local
+                    .get("config_path")
+                    .and_then(Value::as_str)
+                    .map(PathBuf::from);
+                match local_config_path_after_restore(device, restored, wrote_config) {
+                    Some(path) => local.insert("config_path".into(), json!(path)),
+                    None => local.remove("config_path"),
+                };
+                Some(Value::Object(local))
+            })
+        })
+        .map_err(|error| error.to_string())
 }
 
 fn restore_failed(error: &dyn std::fmt::Display) -> String {
@@ -216,6 +286,59 @@ mod tests {
             id: id.into(),
             data: data.to_vec(),
         }
+    }
+
+    #[test]
+    fn a_restored_config_file_stays_only_when_it_is_on_this_device() {
+        let directory = tempfile::tempdir().unwrap();
+        let here = directory.path().join("here.conf");
+        std::fs::write(&here, "").unwrap();
+        let device = Some(PathBuf::from("/storage/emulated/0/rclone.conf"));
+        let elsewhere = Some(PathBuf::from("/home/someone/rclone.conf"));
+
+        let after = |restored: Option<PathBuf>, wrote| {
+            local_config_path_after_restore(device.clone(), restored, wrote)
+        };
+        assert_eq!(after(Some(here.clone()), false), Some(here.clone()));
+        assert_eq!(after(elsewhere.clone(), false), device);
+        assert_eq!(after(None, false), None);
+        // The backup's rclone.conf went into this device's file, so that file stays.
+        assert_eq!(after(Some(here), true), device);
+        assert_eq!(after(None, true), device);
+    }
+
+    #[test]
+    fn the_restored_local_connection_keeps_this_device_s_config_file() {
+        let directory = tempfile::tempdir().unwrap();
+        let settings: AppSettingsManager =
+            rcman::SettingsManager::builder("restore-config-path", "1.0.0")
+                .with_config_dir(directory.path())
+                .with_schema::<crate::services::settings::schema::AppSettings>()
+                .with_sub_settings(rcman::SubSettingsConfig::singlefile("connections"))
+                .build()
+                .unwrap();
+        let connections = settings.sub_settings("connections").unwrap();
+        connections
+            .set(
+                LOCAL_BACKEND_NAME,
+                &json!({"name": "Local", "port": 51900, "config_path": "/home/someone/rclone.conf"}),
+            )
+            .unwrap();
+        let device = PathBuf::from("/storage/emulated/0/rclone.conf");
+
+        keep_device_config_path(&settings, Some(device.clone()), false).unwrap();
+        let local = connections.get_value(LOCAL_BACKEND_NAME).unwrap();
+        assert_eq!(local["config_path"], json!(device));
+        assert_eq!(local["port"], 51900);
+
+        keep_device_config_path(&settings, None, true).unwrap();
+        let local = connections.get_value(LOCAL_BACKEND_NAME).unwrap();
+        assert!(local.get("config_path").is_none());
+
+        // Nothing restored for Local: nothing is written.
+        connections.delete(LOCAL_BACKEND_NAME).unwrap();
+        keep_device_config_path(&settings, Some(device), false).unwrap();
+        assert!(connections.get_value(LOCAL_BACKEND_NAME).is_err());
     }
 
     #[test]

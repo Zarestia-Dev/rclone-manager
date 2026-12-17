@@ -6,8 +6,16 @@ use serde_json::json;
 use crate::rclone::endpoints::config;
 use crate::rclone::endpoints::core;
 
+/// The rclone config file that backups read and restores write, a file on this device.
 pub async fn get_rclone_config_file(app: AppHandle) -> Result<PathBuf, String> {
-    let paths = crate::rclone::commands::common::transport(&app)
+    // A remote backend's rclone names a file of its own machine, so only the Local one answers.
+    let transport = crate::rclone::backend::routing_transport::RoutingTransport::for_backend(
+        app.clone(),
+        app.state::<crate::rclone::backend::BackendManager>()
+            .get_local()
+            .await,
+    );
+    let paths = transport
         .rpc(config::PATHS, Some(&json!({})))
         .await
         .map_err(|e| format!("Failed to execute API request: {e}"))?;

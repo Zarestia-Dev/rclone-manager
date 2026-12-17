@@ -310,6 +310,42 @@ describe('remote-config.utils', () => {
         });
       });
 
+      it('gives a profile without a method or mount point the platform default', () => {
+        const result = mapConfigToFormProfile('mount', {}, { ...ctx, defaultMountType: 'saf' });
+
+        expect((result['options'] as Record<string, unknown>)['mountType']).toBe('saf');
+      });
+
+      it('keeps "mount" for an empty profile when the platform has no default', () => {
+        const result = mapConfigToFormProfile('mount', {}, ctx);
+
+        expect((result['options'] as Record<string, unknown>)['mountType']).toBe('mount');
+      });
+
+      it('keeps "mount" for a saved local mount point even where SAF is the default', () => {
+        const config = { app: {}, rclone: { fs: 'myremote:', mountPoint: '/mnt/media' } };
+
+        const result = mapConfigToFormProfile('mount', config, { ...ctx, defaultMountType: 'saf' });
+
+        expect((result['options'] as Record<string, unknown>)['mountType']).toBe('mount');
+      });
+
+      it('keeps "mount" for a saved destination under another key where SAF is the default', () => {
+        const config = { app: {}, rclone: { fs: 'myremote:', dest: '/mnt/photos' } };
+
+        const result = mapConfigToFormProfile('mount', config, { ...ctx, defaultMountType: 'saf' });
+
+        expect((result['options'] as Record<string, unknown>)['mountType']).toBe('mount');
+      });
+
+      it('reads a saf:// destination under another key as SAF', () => {
+        const config = { app: {}, rclone: { fs: 'myremote:', dest: 'saf://myremote' } };
+
+        const result = mapConfigToFormProfile('mount', config, ctx);
+
+        expect((result['options'] as Record<string, unknown>)['mountType']).toBe('saf');
+      });
+
       it('should preserve explicit mountType "saf"', () => {
         const config = {
           app: {},

@@ -493,7 +493,6 @@ async fn start_librclone(engine: &mut RcApiEngine, app: &AppHandle) {
             super::post_start::run_post_start_setup(app).await;
         }
         Err(e) => {
-            error!("librclone transport not responsive: {e}");
             handle_start_failure(
                 engine,
                 app,
@@ -504,7 +503,7 @@ async fn start_librclone(engine: &mut RcApiEngine, app: &AppHandle) {
 }
 
 fn handle_start_failure(engine: &mut RcApiEngine, app: &AppHandle, e: String) {
-    error!("Failed to spawn Rclone process: {e}");
+    error!("Rclone engine failed to start: {e}");
 
     if !engine.phase.is_failed() {
         engine.mark_other_failed(e);

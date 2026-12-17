@@ -144,69 +144,69 @@
         [selectedIndex]="selectedTabIndex()"
         (selectedIndexChange)="selectedTabIndex.set($event)"
       >
-        <!-- Tab 1: Connection Settings -->
-        @if (!editingInProcess()) {
-          <mat-tab [label]="'modals.backend.connectionTab' | translate">
-            <form [formGroup]="backendForm" (ngSubmit)="saveBackend()" class="tab-content">
-              @if (!editingLocal()) {
-                @if (formMode() === 'add') {
-                  <div class="copy-options-section">
-                    <mat-expansion-panel>
-                      <mat-expansion-panel-header>
-                        <mat-panel-title>
-                          <mat-icon svgIcon="copy"></mat-icon>
-                          <span>{{ 'modals.backend.copyOptions.title' | translate }}</span>
-                        </mat-panel-title>
-                        <mat-panel-description>{{
-                          'modals.backend.copyOptions.description' | translate
-                        }}</mat-panel-description>
-                      </mat-expansion-panel-header>
+        <!-- Tab 1: Connection Settings (only the config file for an in-process backend) -->
+        <mat-tab [label]="'modals.backend.connectionTab' | translate">
+          <form [formGroup]="backendForm" (ngSubmit)="saveBackend()" class="tab-content">
+            @if (!editingLocal()) {
+              @if (formMode() === 'add') {
+                <div class="copy-options-section">
+                  <mat-expansion-panel>
+                    <mat-expansion-panel-header>
+                      <mat-panel-title>
+                        <mat-icon svgIcon="copy"></mat-icon>
+                        <span>{{ 'modals.backend.copyOptions.title' | translate }}</span>
+                      </mat-panel-title>
+                      <mat-panel-description>{{
+                        'modals.backend.copyOptions.description' | translate
+                      }}</mat-panel-description>
+                    </mat-expansion-panel-header>
 
-                      <div class="copy-panel-content">
-                        <div class="copy-selects">
-                          @for (field of copyFields; track field.key) {
-                            <mat-form-field subscriptSizing="dynamic">
-                              <mat-label>{{ field.labelKey | translate }}</mat-label>
-                              <mat-icon matPrefix [svgIcon]="field.icon"></mat-icon>
-                              <mat-select
-                                [value]="copySources()[field.key]"
-                                (selectionChange)="setCopySource(field.key, $event.value)"
-                              >
-                                <mat-option value="none">{{
-                                  'modals.backend.copyOptions.fromZero' | translate
-                                }}</mat-option>
-                                @for (backend of backends(); track backend.name) {
-                                  <mat-option [value]="backend.name">
-                                    {{ backend.name }}
-                                    @if (backend.isLocal) {
-                                      <span appPill tone="primary" size="xs">{{
-                                        'modals.backend.local' | translate
-                                      }}</span>
-                                    }
-                                  </mat-option>
-                                }
-                              </mat-select>
-                            </mat-form-field>
-                          }
-                        </div>
+                    <div class="copy-panel-content">
+                      <div class="copy-selects">
+                        @for (field of copyFields; track field.key) {
+                          <mat-form-field subscriptSizing="dynamic">
+                            <mat-label>{{ field.labelKey | translate }}</mat-label>
+                            <mat-icon matPrefix [svgIcon]="field.icon"></mat-icon>
+                            <mat-select
+                              [value]="copySources()[field.key]"
+                              (selectionChange)="setCopySource(field.key, $event.value)"
+                            >
+                              <mat-option value="none">{{
+                                'modals.backend.copyOptions.fromZero' | translate
+                              }}</mat-option>
+                              @for (backend of backends(); track backend.name) {
+                                <mat-option [value]="backend.name">
+                                  {{ backend.name }}
+                                  @if (backend.isLocal) {
+                                    <span appPill tone="primary" size="xs">{{
+                                      'modals.backend.local' | translate
+                                    }}</span>
+                                  }
+                                </mat-option>
+                              }
+                            </mat-select>
+                          </mat-form-field>
+                        }
                       </div>
-                    </mat-expansion-panel>
-                  </div>
-                }
-
-                <mat-form-field>
-                  <mat-label>{{ 'modals.backend.name' | translate }}</mat-label>
-                  <mat-icon matPrefix svgIcon="tag"></mat-icon>
-                  <input matInput formControlName="name" />
-                  @if (backendForm.get('name')?.hasError('required')) {
-                    <mat-error>{{ 'common.required' | translate }}</mat-error>
-                  }
-                  @if (backendForm.get('name')?.hasError('duplicateName')) {
-                    <mat-error>{{ 'modals.backend.nameExists' | translate }}</mat-error>
-                  }
-                </mat-form-field>
+                    </div>
+                  </mat-expansion-panel>
+                </div>
               }
 
+              <mat-form-field>
+                <mat-label>{{ 'modals.backend.name' | translate }}</mat-label>
+                <mat-icon matPrefix svgIcon="tag"></mat-icon>
+                <input matInput formControlName="name" />
+                @if (backendForm.get('name')?.hasError('required')) {
+                  <mat-error>{{ 'common.required' | translate }}</mat-error>
+                }
+                @if (backendForm.get('name')?.hasError('duplicateName')) {
+                  <mat-error>{{ 'modals.backend.nameExists' | translate }}</mat-error>
+                }
+              </mat-form-field>
+            }
+
+            @if (!editingInProcess()) {
               <!-- Connection Group -->
               <div class="form-row">
                 <div class="field-wrapper host-field">
@@ -361,51 +361,49 @@
                   {{ result.version }}
                 </app-alert-banner>
               }
+            }
 
-              <!-- Advanced Group (Config Path) -->
-              <div class="form-row">
-                <div class="field-wrapper">
-                  <mat-form-field>
-                    <mat-label>{{
-                      'modals.backend.fields.configPath.label' | translate
-                    }}</mat-label>
-                    <mat-icon
-                      matPrefix
-                      svgIcon="file-lines"
-                      [attr.data-tone]="editingBackendRuntimePath() ? 'primary' : null"
-                      [attr.title]="
-                        editingBackendRuntimePath()
-                          ? ('modals.backend.activeConfigPath' | translate) +
-                            ': ' +
-                            editingBackendRuntimePath()
-                          : ''
-                      "
-                    ></mat-icon>
-                    <input
-                      matInput
-                      formControlName="config_path"
-                      [placeholder]="'modals.backend.fields.configPath.placeholder' | translate"
-                    />
-                    <button
-                      matIconButton
-                      matSuffix
-                      (click)="selectConfigFile()"
-                      type="button"
-                      [disabled]="!isActiveEditing()"
-                      [attr.title]="
-                        isActiveEditing()
-                          ? ('modals.backend.selectConfigFile' | translate)
-                          : ('modals.backend.notifications.onlyActiveBackend' | translate)
-                      "
-                    >
-                      <mat-icon svgIcon="file"></mat-icon>
-                    </button>
-                  </mat-form-field>
-                </div>
+            <!-- Advanced Group (Config Path) -->
+            <div class="form-row">
+              <div class="field-wrapper">
+                <mat-form-field>
+                  <mat-label>{{ 'modals.backend.fields.configPath.label' | translate }}</mat-label>
+                  <mat-icon
+                    matPrefix
+                    svgIcon="file-lines"
+                    [attr.data-tone]="editingBackendRuntimePath() ? 'primary' : null"
+                    [attr.title]="
+                      editingBackendRuntimePath()
+                        ? ('modals.backend.activeConfigPath' | translate) +
+                          ': ' +
+                          editingBackendRuntimePath()
+                        : ''
+                    "
+                  ></mat-icon>
+                  <input
+                    matInput
+                    formControlName="config_path"
+                    [placeholder]="'modals.backend.fields.configPath.placeholder' | translate"
+                  />
+                  <button
+                    matIconButton
+                    matSuffix
+                    (click)="selectConfigFile()"
+                    type="button"
+                    [disabled]="!isActiveEditing()"
+                    [attr.title]="
+                      isActiveEditing()
+                        ? ('modals.backend.selectConfigFile' | translate)
+                        : ('modals.backend.notifications.onlyActiveBackend' | translate)
+                    "
+                  >
+                    <mat-icon svgIcon="file"></mat-icon>
+                  </button>
+                </mat-form-field>
               </div>
-            </form>
-          </mat-tab>
-        }
+            </div>
+          </form>
+        </mat-tab>
 
         <!-- Tab 2: Security -->
         <mat-tab [label]="'modals.backend.securityTab' | translate">
@@ -489,20 +487,18 @@
       </button>
     } @else {
       <button matButton="outlined" (click)="cancelEdit()">{{ 'common.cancel' | translate }}</button>
-      @if (!editingInProcess()) {
-        <button
-          matButton="filled"
-          data-tone="primary"
-          [disabled]="backendForm.invalid || isSaving()"
-          (click)="saveBackend()"
-        >
-          @if (isSaving()) {
-            <mat-icon svgIcon="spinner"></mat-icon>
-          } @else {
-            {{ 'modals.backend.save' | translate }}
-          }
-        </button>
-      }
+      <button
+        matButton="filled"
+        data-tone="primary"
+        [disabled]="backendForm.invalid || isSaving()"
+        (click)="saveBackend()"
+      >
+        @if (isSaving()) {
+          <mat-icon svgIcon="spinner"></mat-icon>
+        } @else {
+          {{ 'modals.backend.save' | translate }}
+        }
+      </button>
     }
   </footer>
 }

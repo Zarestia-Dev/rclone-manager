@@ -28,7 +28,7 @@ pub fn setup_context(
 
     #[cfg(feature = "librclone")]
     rclone::backend::rclone_ffi::configure_default_paths(
-        &app_paths.config_dir.join("rclone.conf"),
+        &rclone::backend::rclone_ffi::config_file(&app_paths.config_dir),
         &app_paths.cache_dir,
     )?;
 

@@ -47,6 +47,15 @@ impl RcApiEngine {
             EngineError::ConfigValidationFailed("BackendManager not in state".to_string())
         })?;
 
+        // Also while a remote is selected: the documents provider serves the Local remotes.
+        #[cfg(feature = "librclone")]
+        use_local_config_file(app).await.map_err(|error| {
+            EngineError::ConfigValidationFailed(crate::localized_error!(
+                "backendErrors.rclone.librcloneInitFailed",
+                "error" => error
+            ))
+        })?;
+
         if !backend_manager.is_active_local().await {
             info!("Active backend is remote, skipping configuration validation");
             return Ok(());
@@ -212,4 +221,32 @@ impl RcApiEngine {
             }
         }
     }
+}
+
+/// Points librclone at the Local backend's config file, or the app's own when none is chosen.
+#[cfg(feature = "librclone")]
+pub async fn use_local_config_file(app: &AppHandle) -> Result<(), String> {
+    let data_dir = crate::services::paths::AppPaths::from_app_handle(app)?.config_dir;
+    let backend_manager = app.state::<BackendManager>();
+    let chosen = backend_manager.get_local().await.config_path;
+    let switched = crate::utils::spawn_blocking(move || {
+        crate::rclone::backend::rclone_ffi::use_config_file(&data_dir, chosen.as_deref())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+    .map_err(|error| error.to_string())?;
+    // The documents provider's mounts are the old file's remotes: a remote of the new file,
+    // even one with the same name, is mounted again. The provider's own list goes first, so a
+    // start that switches files does not restore them (`restore_saf_mounts`).
+    #[cfg(target_os = "android")]
+    if switched {
+        crate::rclone::backend::saf_bridge::update_mounted_remotes(&[]);
+        backend_manager
+            .remote_cache_for(crate::utils::constants::LOCAL_BACKEND_NAME)
+            .update_mounts_if_changed(Vec::new())
+            .await;
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = switched;
+    Ok(())
 }

@@ -304,14 +304,21 @@ describe('RcConsoleModalComponent', () => {
   describe('dangerous calls', () => {
     beforeEach(() => component.readOnly.set(false));
 
-    it('ask for a second Enter', async () => {
-      component.onInput('operations/purge fs=drive:tmp');
+    it.each([
+      { command: 'operations/purge', arg: 'fs=drive:tmp', params: { fs: 'drive:tmp' } },
+      {
+        command: 'config/usefile',
+        arg: 'path=/tmp/other.conf',
+        params: { path: '/tmp/other.conf' },
+      },
+    ])('asks for a second Enter before $command', async ({ command, arg, params }) => {
+      component.onInput(`${command} ${arg}`);
       await component.run();
       expect(service.call).not.toHaveBeenCalled();
-      expect(component.confirmCommand()).toBe('operations/purge');
+      expect(component.confirmCommand()).toBe(command);
 
       await component.run();
-      expect(service.call).toHaveBeenCalledWith('operations/purge', { fs: 'drive:tmp' });
+      expect(service.call).toHaveBeenCalledWith(command, params);
     });
 
     it('are cancelled by Escape and by changing the line', async () => {

@@ -35,7 +35,9 @@
 
 use parking_lot::RwLock;
 use std::ffi::{CStr, CString};
+use std::io::{self, Write};
 use std::os::raw::{c_char, c_int};
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
@@ -90,19 +92,23 @@ impl LibraryState {
         unsafe { RcloneInitialize() };
         self.initialized = true;
     }
+
+    fn ready(&self) -> Result<(), BackendError> {
+        if self.initialized && self.paths_configured {
+            Ok(())
+        } else {
+            Err(BackendError::NotConnected(
+                "librclone startup is incomplete".into(),
+            ))
+        }
+    }
 }
 
 /// Initialize the library and set default paths once, shared by Tauri and SAF.
-/// Explicit config/setpath calls must survive later transport/SAF lookups.
-pub fn configure_default_paths(
-    config: &std::path::Path,
-    cache: &std::path::Path,
-) -> Result<(), BackendError> {
-    {
-        let state = LIBRARY.read();
-        if state.initialized && state.paths_configured {
-            return Ok(());
-        }
+/// A file chosen later with [`use_config_file`] survives later SAF lookups and restarts.
+pub fn configure_default_paths(config: &Path, cache: &Path) -> Result<(), BackendError> {
+    if is_configured() {
+        return Ok(());
     }
     let mut state = LIBRARY.write();
     state.initialize();
@@ -118,6 +124,120 @@ pub fn configure_default_paths(
         cache.display()
     );
     Ok(())
+}
+
+/// Holds the config file the Local backend chose instead of the app's own `rclone.conf`.
+/// The documents provider can start librclone while the app is closed, before the settings
+/// (perhaps in a locked vault) can be read, so the choice is also kept here in plain text.
+const CONFIG_CHOICE: &str = "rclone-config-path";
+/// The app's own config file, in the app data.
+const APP_CONFIG: &str = "rclone.conf";
+
+/// Whether librclone has its paths, so [`configure_default_paths`] has nothing left to do.
+#[must_use]
+pub fn is_configured() -> bool {
+    LIBRARY.read().ready().is_ok()
+}
+
+/// The config file the Local backend chose, which is not the app's own `rclone.conf`.
+#[must_use]
+pub fn config_choice(data_dir: &Path) -> Option<PathBuf> {
+    std::fs::read_to_string(data_dir.join(CONFIG_CHOICE))
+        .ok()
+        .filter(|chosen| !chosen.is_empty())
+        .map(PathBuf::from)
+}
+
+/// The config file librclone opens for the app data in `data_dir`: the Local backend's
+/// choice, or the app's own `rclone.conf` while the chosen one cannot be opened.
+#[must_use]
+pub fn config_file(data_dir: &Path) -> PathBuf {
+    let _state = LIBRARY.read();
+    let app_config = data_dir.join(APP_CONFIG);
+    let Some(chosen) = config_choice(data_dir) else {
+        return app_config;
+    };
+    match openable(&chosen) {
+        Ok(()) => chosen,
+        Err(error) => {
+            log::warn!("{error}; using {} instead", app_config.display());
+            app_config
+        }
+    }
+}
+
+/// Switches librclone to `chosen` (`None`: the app's own file) and keeps the choice for the
+/// next start, which reads it with [`config_file`]. The result says whether the live path changed.
+pub fn use_config_file(data_dir: &Path, chosen: Option<&Path>) -> Result<bool, BackendError> {
+    let path =
+        std::path::absolute(chosen.map_or_else(|| data_dir.join(APP_CONFIG), Path::to_path_buf))
+            .map_err(|error| BackendError::Other(error.to_string()))?;
+    openable(&path)?;
+    let state = LIBRARY.write();
+    state.ready()?;
+    let choice = data_dir.join(CONFIG_CHOICE);
+    let save_error =
+        |error| BackendError::Other(format!("Cannot save the config file choice: {error}"));
+    let previous = match std::fs::read(&choice) {
+        Ok(bytes) => Some(bytes),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => return Err(save_error(error)),
+    };
+    let selection = chosen.map(|_| path.to_string_lossy());
+    let selection = selection.as_deref().map(str::as_bytes);
+    let save_choice = previous.as_deref() != selection;
+    if save_choice {
+        write_config_choice(&choice, selection).map_err(save_error)?;
+    }
+    // Keep the previous choice if librclone refuses to switch (for example, a SAF write is busy).
+    match rpc_initialized(&serde_json::json!({"_path": "config/usefile", "path": path})) {
+        Ok(result) => {
+            let changed = result["changed"] == true;
+            if changed {
+                log::info!("librclone config file: {}", path.display());
+            }
+            Ok(changed)
+        }
+        Err(error) => {
+            if save_choice && let Err(rollback) = write_config_choice(&choice, previous.as_deref())
+            {
+                return Err(BackendError::Other(format!(
+                    "{error}; failed to restore the config file choice: {rollback}"
+                )));
+            }
+            Err(error)
+        }
+    }
+}
+
+fn write_config_choice(choice: &Path, contents: Option<&[u8]>) -> io::Result<()> {
+    if let Some(contents) = contents {
+        let mut file =
+            tempfile::NamedTempFile::new_in(choice.parent().expect("choice in data dir"))?;
+        file.write_all(contents)?;
+        file.persist(choice).map_err(|error| error.error)?;
+    } else if let Err(error) = std::fs::remove_file(choice)
+        && error.kind() != io::ErrorKind::NotFound
+    {
+        return Err(error);
+    }
+    Ok(())
+}
+
+/// A config file rclone can load: one it can open, or one that does not exist yet (it starts
+/// empty). rclone ends the whole process when its config file exists but cannot be read
+/// (`config.LoadedData` calls `fs.Fatalf`), which in librclone is the app itself.
+pub fn openable(path: &Path) -> Result<(), BackendError> {
+    let error = match std::fs::File::open(path).and_then(|file| file.metadata()) {
+        Ok(metadata) if metadata.is_dir() => "it is a folder".to_string(),
+        Ok(_) => return Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => error.to_string(),
+    };
+    Err(BackendError::Other(format!(
+        "Cannot open the config file {}: {error}",
+        path.display()
+    )))
 }
 
 /// Request Go garbage collection after application-owned jobs/services stop.
@@ -146,18 +266,12 @@ fn with_library<T>(
     method: &str,
     call: impl FnOnce() -> Result<T, BackendError>,
 ) -> Result<T, BackendError> {
-    let check = |state: &LibraryState| {
-        if state.initialized && state.paths_configured {
-            Ok(())
-        } else {
-            Err(BackendError::NotConnected(
-                "librclone startup is incomplete".into(),
-            ))
-        }
-    };
-    if matches!(method, "config/setpath" | "config/setcachedir") {
+    if matches!(
+        method,
+        "config/setpath" | "config/usefile" | "config/setcachedir"
+    ) {
         let state = LIBRARY.write();
-        check(&state)?;
+        state.ready()?;
         call()
     } else {
         // Cancellation must reach an active RPC even when a lifecycle writer is
@@ -171,7 +285,7 @@ fn with_library<T>(
         } else {
             LIBRARY.read()
         };
-        check(&state)?;
+        state.ready()?;
         call()
     }
 }
@@ -194,6 +308,11 @@ pub fn rpc(input: &Value) -> Result<Value, BackendError> {
         .get("_path")
         .and_then(Value::as_str)
         .unwrap_or("unknown");
+    if method == "config/usefile" && input.get("_async").is_some_and(|value| value != false) {
+        return Err(BackendError::Other(
+            "config/usefile must run synchronously".into(),
+        ));
+    }
     with_library(method, || rpc_initialized(input))
 }
 
@@ -349,7 +468,7 @@ mod tests {
         configure_default_paths(&original, &cache).unwrap();
 
         if mode == "paths" {
-            rpc(&serde_json::json!({"_path":"config/setpath", "path": selected})).unwrap();
+            use_config_file(directory.path(), Some(&selected)).unwrap();
             for _ in 0..5 {
                 configure_default_paths(&original, &cache).unwrap();
                 assert_eq!(
@@ -374,6 +493,75 @@ mod tests {
                 rpc(&serde_json::json!({"_path":"config/paths"})).unwrap()["config"],
                 selected.to_string_lossy().as_ref()
             );
+        } else if mode == "choice" {
+            let data = directory.path();
+            use_config_file(data, Some(&selected)).unwrap();
+            let config =
+                || rpc(&serde_json::json!({"_path":"config/paths"})).unwrap()["config"].clone();
+            assert_eq!(config(), selected.to_string_lossy().as_ref());
+            assert_eq!(config_file(data), selected);
+
+            assert!(
+                rpc(&serde_json::json!({
+                    "_path": "config/usefile", "path": original, "_async": true
+                }))
+                .is_err()
+            );
+            assert_eq!(config(), selected.to_string_lossy().as_ref());
+            let remotes = rpc(&serde_json::json!({"_path":"config/listremotes"})).unwrap();
+            assert_eq!(remotes["remotes"], serde_json::json!(["selected"]));
+
+            let choice = data.join(CONFIG_CHOICE);
+            std::fs::remove_file(&choice).unwrap();
+            assert!(!use_config_file(data, Some(&selected)).unwrap());
+            assert_eq!(config_file(data), selected);
+
+            // Go reserves this name for an in-memory config. A refusal restores the disk choice.
+            assert!(use_config_file(data, Some(&data.join("notfound"))).is_err());
+            assert_eq!(config(), selected.to_string_lossy().as_ref());
+            assert_eq!(config_file(data), selected);
+
+            std::fs::remove_file(&choice).unwrap();
+            std::fs::create_dir(&choice).unwrap();
+            assert!(use_config_file(data, None).is_err());
+            assert_eq!(config(), selected.to_string_lossy().as_ref());
+            std::fs::remove_dir(&choice).unwrap();
+
+            assert!(use_config_file(data, None).unwrap());
+            assert_eq!(config(), original.to_string_lossy().as_ref());
+            assert_eq!(config_file(data), original);
+            // Same size and time as the selected file: rclone's own check would keep its remotes.
+            let remotes = rpc(&serde_json::json!({"_path":"config/listremotes"})).unwrap();
+            assert_eq!(remotes["remotes"], serde_json::json!(["original"]));
+            // Going back twice finds no choice to remove, and changes nothing.
+            assert!(!use_config_file(data, None).unwrap());
+
+            // rclone would end the process loading a file it cannot read, so nothing changes.
+            let folder = data.join("folder.conf");
+            std::fs::create_dir(&folder).unwrap();
+            assert!(use_config_file(data, Some(&folder)).is_err());
+            assert_eq!(config(), original.to_string_lossy().as_ref());
+            assert_eq!(config_file(data), original);
+            // A file that does not exist yet starts empty.
+            let new = data.join("new.conf");
+            use_config_file(data, Some(&new)).unwrap();
+            assert_eq!(config(), new.to_string_lossy().as_ref());
+            let remotes = rpc(&serde_json::json!({"_path":"config/listremotes"})).unwrap();
+            assert_eq!(remotes["remotes"], serde_json::json!([]));
+            // A saved choice that became unreadable falls back to the app's own file.
+            std::fs::write(
+                data.join(CONFIG_CHOICE),
+                folder.to_string_lossy().as_bytes(),
+            )
+            .unwrap();
+            assert_eq!(config_file(data), original);
+
+            std::thread::scope(|scope| {
+                for path in [&selected, &new, &selected, &new] {
+                    scope.spawn(move || use_config_file(data, Some(path)).unwrap());
+                }
+            });
+            assert_eq!(config(), config_file(data).to_str().unwrap());
         } else if mode == "cancellation" {
             for method in ["operations/cancelread", "job/stop", "job/stopgroup"] {
                 let (entered, reading) = mpsc::channel();
@@ -483,6 +671,46 @@ mod tests {
     #[test]
     fn repeated_defaults_and_restart_preserve_the_selected_config() {
         run_fixture("paths");
+    }
+
+    #[test]
+    fn a_chosen_config_file_is_used_now_and_kept_for_the_next_start() {
+        run_fixture("choice");
+    }
+
+    #[test]
+    fn without_a_saved_choice_the_app_s_own_config_file_is_used() {
+        let directory = tempfile::tempdir().unwrap();
+        let data = directory.path();
+        assert_eq!(config_file(data), data.join("rclone.conf"));
+
+        std::fs::write(data.join(CONFIG_CHOICE), "").unwrap();
+        assert_eq!(config_file(data), data.join("rclone.conf"));
+
+        let chosen = "/storage/emulated/0/Sync files/my rclone.conf";
+        std::fs::write(data.join(CONFIG_CHOICE), chosen).unwrap();
+        assert_eq!(config_file(data), Path::new(chosen));
+    }
+
+    #[test]
+    fn only_a_config_file_rclone_can_read_or_create_is_openable() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("rclone.conf");
+        assert!(openable(&file).is_ok(), "a missing file starts empty");
+        std::fs::write(&file, "[a]\ntype = local\n").unwrap();
+        assert!(openable(&file).is_ok());
+        assert!(openable(directory.path()).is_err(), "a folder is refused");
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+            // Root opens any file; only an ordinary user sees the refusal.
+            if std::fs::File::open(&file).is_err() {
+                let error = openable(&file).unwrap_err().to_string();
+                assert!(error.contains("Cannot open the config file"), "{error}");
+            }
+        }
     }
 
     #[test]

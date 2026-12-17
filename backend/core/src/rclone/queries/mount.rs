@@ -62,6 +62,8 @@ pub async fn get_mount_types(app: AppHandle) -> Result<Vec<String>, String> {
         Err(_) => vec!["mount".to_string(), "cmount".to_string()],
     };
 
+    // SAF is this app's own method, offered only by the built-in rclone on Android. It needs no
+    // root, unlike the FUSE methods, so a mount profile that names no method gets it.
     #[cfg(target_os = "android")]
     let mount_types = {
         let mut mount_types = mount_types;

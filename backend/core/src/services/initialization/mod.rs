@@ -5,14 +5,12 @@ pub mod bootstrap;
 
 use crate::context::AppHandle;
 use crate::rclone::backend::BackendManager;
-#[cfg(not(feature = "librclone"))]
 use crate::rclone::backend::types::Backend;
 use crate::services::bridge;
 use crate::services::lifecycle::startup::autostart_profiles;
 use crate::services::security::rclone_env;
 use crate::services::settings::AppSettingsManager;
 use crate::utils::app::notification::{NotificationEvent, SystemStage, notify};
-#[cfg(not(feature = "librclone"))]
 use crate::utils::constants::LOCAL_BACKEND_NAME;
 use crate::utils::types::events::{
     ALERTS_CACHE_CHANGED, SYSTEM_SETTINGS_CHANGED, UPDATE_TRAY_MENU,
@@ -219,16 +217,18 @@ pub async fn refresh_system(app_handle: AppHandle) -> Result<(), String> {
     let settings = manager.get_all().map_err(|e| e.to_string())?;
 
     let backend_manager = app_handle.state::<BackendManager>();
-    #[cfg(not(feature = "librclone"))]
     let running_local = backend_manager.get(LOCAL_BACKEND_NAME).await;
     backend_manager
         .load_from_settings(manager.inner())
         .await
         .map_err(|e| format!("Failed to reload backends: {e}"))?;
 
+    // The engine below restarts with the restored config password, not the old one.
+    rclone_env::load_stored_config_password(manager.inner());
+
     // A restore can change where the local engine must listen. Its running
-    // process still uses the old address, so move it before refreshing caches.
-    #[cfg(not(feature = "librclone"))]
+    // process still uses the old address (librclone the old config file), so move it before
+    // refreshing caches.
     let restarted = match (running_local, backend_manager.get(LOCAL_BACKEND_NAME).await) {
         (Some(running), Some(saved)) if local_connection_changed(&running, &saved) => {
             crate::rclone::engine::lifecycle::restart_for_config_change_and_wait(
@@ -239,10 +239,6 @@ pub async fn refresh_system(app_handle: AppHandle) -> Result<(), String> {
         }
         _ => false,
     };
-    #[cfg(feature = "librclone")]
-    let restarted = false;
-
-    rclone_env::load_stored_config_password(manager.inner());
 
     // A restarted engine's post-start setup has already refreshed the remote caches and applied
     // the engine settings. A failed refresh must not leave the rest of the restore unapplied, so
@@ -278,7 +274,6 @@ pub async fn refresh_system(app_handle: AppHandle) -> Result<(), String> {
 }
 
 /// Whether the engine started with `running` must be restarted to match `saved`.
-#[cfg(not(feature = "librclone"))]
 fn local_connection_changed(running: &Backend, saved: &Backend) -> bool {
     running.host != saved.host
         || running.port != saved.port
@@ -442,7 +437,6 @@ mod tests {
         assert!(restorable_mounts(Vec::new()).is_empty());
     }
 
-    #[cfg(not(feature = "librclone"))]
     #[test]
     fn a_restored_local_address_or_credential_restarts_the_engine() {
         let running = Backend::new_local(LOCAL_BACKEND_NAME);

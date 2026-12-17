@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, inject } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { merge } from 'rxjs';
 import { EventListenersService } from '../infrastructure/system/event-listeners.service';
@@ -30,6 +30,10 @@ export class FlagConfigService extends TauriBaseService {
     this.mountManagementService.getMountTypes()
   );
   readonly mountTypes = this.mountTypesLoader.signal;
+  /** The method of a mount profile that names none: SAF where the backend offers it (Android's built-in rclone), which needs no root. */
+  readonly defaultMountType = computed(() =>
+    this.mountTypes()?.includes('saf') ? 'saf' : undefined
+  );
 
   private readonly serveTypesLoader: MemoizedLoader<string[]> = memoizedLoader(() =>
     this.serveManagementService.getServeTypes()

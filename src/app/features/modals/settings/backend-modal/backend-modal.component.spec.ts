@@ -196,15 +196,25 @@ describe('BackendModalComponent', () => {
       expect(component.backendForm.get('host')?.hasError('duplicateHost')).toBe(true);
     });
 
-    it('edits only the security settings', async () => {
-      component.startEdit(inProcess);
+    it('edits only its config file and the security settings', async () => {
+      component.startEdit({ ...inProcess, configPath: '/sdcard/rclone.conf' });
       fixture.detectChanges();
       await fixture.whenStable();
 
       expect(component.editingInProcess()).toBe(true);
-      expect(text()).not.toContain('modals.backend.connectionTab');
       expect(text()).toContain('modals.backend.securityTab');
-      expect(text()).not.toContain('modals.backend.save');
+      expect(text()).toContain('modals.backend.fields.configPath.label');
+      expect(text()).not.toContain('modals.backend.fields.host.label');
+      expect(text()).not.toContain('modals.backend.enableAuth');
+      expect(component.backendForm.get('config_path')?.value).toBe('/sdcard/rclone.conf');
+
+      component.backendForm.patchValue({ config_path: '/sdcard/Sync/rclone.conf' });
+      await component.saveBackend();
+      expect(service['mapFormToConfig']).toHaveBeenCalledWith(
+        expect.objectContaining({ config_path: '/sdcard/Sync/rclone.conf' }),
+        'Local'
+      );
+      expect(service['updateBackend']).toHaveBeenCalledWith({ mapped: true });
     });
   });
 

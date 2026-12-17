@@ -246,6 +246,14 @@ pub async fn update_backend(app: AppHandle, params: UpdateBackendParams) -> Resu
 
     let backend_manager = app.state::<BackendManager>();
     let settings_manager = app.state::<AppSettingsManager>();
+    #[cfg(feature = "librclone")]
+    let rclone_state = app.state::<RcloneState>();
+    #[cfg(feature = "librclone")]
+    let _operation = if Backend::is_local_name(&params.name) {
+        Some(rclone_state.vault_operation_lock.lock().await)
+    } else {
+        None
+    };
 
     let existing = backend_manager.get(&params.name).await.ok_or_else(
         || crate::localized_error!("backendErrors.backend.notFound", "name" => params.name),
@@ -281,17 +289,61 @@ pub async fn update_backend(app: AppHandle, params: UpdateBackendParams) -> Resu
         || existing.config_path != backend.config_path
         || existing.config_password != backend.config_password;
 
+    // Engine validation also applies the saved Local path. Keep it from reading a selection
+    // while this update is still applying or rolling it back.
+    #[cfg(feature = "librclone")]
+    let engine = (existing.is_local && existing.config_path != backend.config_path)
+        .then(|| app.state::<crate::utils::types::state::EngineState>());
+    #[cfg(feature = "librclone")]
+    let config_update = match &engine {
+        Some(engine) => Some(engine.lock().await),
+        None => None,
+    };
+
+    // A file librclone cannot read is refused before it is saved: the engine could not start
+    // with it, now or at the next launch.
+    #[cfg(feature = "librclone")]
+    if existing.is_local
+        && existing.config_path != backend.config_path
+        && let Some(path) = &backend.config_path
+    {
+        crate::rclone::backend::rclone_ffi::openable(path).map_err(|error| {
+            crate::localized_error!("backendErrors.rclone.configValidationFailed", "error" => error.to_string())
+        })?;
+    }
+
+    save_backend_to_settings(settings_manager.inner(), &backend)?;
+
     backend_manager
         .update(&params.name, backend.clone())
         .await?;
-
-    save_backend_to_settings(settings_manager.inner(), &backend)?;
 
     if address_changed {
         // The old address's version, OS and status no longer describe this backend.
         backend_manager.clear_runtime_info(&params.name).await;
     }
     if conn_changed && existing.is_local {
+        // Before the restart below, which runs later: what is asked next (is the new file
+        // encrypted?) must already be answered from the new file.
+        #[cfg(feature = "librclone")]
+        if existing.config_path != backend.config_path
+            && let Err(error) =
+                crate::rclone::engine::configuration::use_local_config_file(&app).await
+        {
+            let rollback = save_backend_to_settings(settings_manager.inner(), &existing);
+            backend_manager.update(&params.name, existing).await?;
+            let error = match rollback {
+                Ok(()) => error,
+                Err(rollback) => {
+                    format!("{error}; failed to restore the backend settings: {rollback}")
+                }
+            };
+            return Err(
+                crate::localized_error!("backendErrors.rclone.configValidationFailed", "error" => error),
+            );
+        }
+        #[cfg(feature = "librclone")]
+        drop(config_update);
         info!(
             "Restarting engine — connection or credentials of '{}' changed",
             params.name

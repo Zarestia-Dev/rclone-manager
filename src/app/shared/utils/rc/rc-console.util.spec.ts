@@ -223,6 +223,7 @@ describe('rc-console.util', () => {
         'sync/bisync',
         'operations/movefile',
         'config/update',
+        'config/usefile',
       ]) {
         expect(isDangerousCommand(command), command).toBe(true);
       }

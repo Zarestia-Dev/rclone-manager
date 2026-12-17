@@ -349,11 +349,22 @@ mod jni_impl {
                     .map(Into::into)
                     .unwrap_or_default();
                 let cache_path = std::path::PathBuf::from(&cache_str);
-                let conf_path = path.join("rclone.conf");
+                // The provider calls this before every operation.
+                if rclone_ffi::is_configured() {
+                    return Ok(());
+                }
+                // The Local backend's config file, also when the app has not started.
+                let conf_path = rclone_ffi::config_file(&path);
                 let _ = std::fs::create_dir_all(&cache_path);
 
                 if let Err(error) = rclone_ffi::configure_default_paths(&conf_path, &cache_path) {
                     log::error!("SAF librclone initialization failed: {error}");
+                }
+                // The chosen file cannot be opened, so the app's own file is in use: the
+                // stored roots belong to the chosen one, and a remote of the same name here is
+                // another account.
+                if rclone_ffi::config_choice(&path).is_some_and(|chosen| chosen != conf_path) {
+                    super::update_mounted_remotes(&[]);
                 }
 
                 Ok::<(), jni::errors::Error>(())
