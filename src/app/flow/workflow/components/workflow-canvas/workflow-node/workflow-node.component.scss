@@ -19,7 +19,8 @@ $badge-states: (
   box-shadow: var(--box-shadow);
   cursor: grab;
   box-sizing: border-box;
-  transition: box-shadow 0.2s ease;
+  transition: var(--transition-fast);
+  transition-property: box-shadow;
 
   *,
   *::before,
@@ -49,11 +50,8 @@ $badge-states: (
   // ── Execution States ─────────────────────────────────────────────────────
 
   &.status-running {
-    animation: pulseBlue 2s infinite ease-in-out;
-
-    @media (prefers-reduced-motion: reduce) {
-      animation: none;
-    }
+    --ring-spread: 8px;
+    animation: toneRing 2s infinite ease-in-out;
   }
 
   &.status-success {
@@ -104,10 +102,6 @@ $badge-states: (
           background-color: var(--success-bg-color);
           box-shadow: 0 0 6px var(--success-bg-color);
           animation: breathing 2s ease-in-out infinite;
-
-          @media (prefers-reduced-motion: reduce) {
-            animation: none;
-          }
         }
       }
     }
@@ -276,10 +270,8 @@ $badge-states: (
         cursor: crosshair;
         touch-action: none;
         z-index: 2;
-        transition:
-          transform 0.15s ease,
-          background-color 0.15s ease,
-          box-shadow 0.15s ease;
+        transition: var(--transition-fast);
+        transition-property: transform, background-color, box-shadow;
 
         // Expanded touch target for mobile/tablets
         &::before {

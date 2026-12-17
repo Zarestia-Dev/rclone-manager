@@ -7,6 +7,7 @@ import { TauriBaseService } from '../infrastructure/platform/tauri-base.service'
 import { VaultService } from '../security/vault.service';
 import { isMobile } from '../infrastructure/platform/api-client.service';
 import { CoveringOverlayService } from './covering-overlay.service';
+import { animationsFinished } from '../../shared/utils/animation.util';
 
 @Injectable()
 export abstract class BaseSlideOverlayService<T> extends TauriBaseService {
@@ -93,8 +94,9 @@ export abstract class BaseSlideOverlayService<T> extends TauriBaseService {
       overlayRefToDispose.dispose();
       return;
     }
-    componentRefToAnimate?.location.nativeElement.classList.add('slide-overlay-left-leave');
-    setTimeout(() => overlayRefToDispose.dispose(), 200);
+    const element = componentRefToAnimate?.location.nativeElement as HTMLElement | undefined;
+    element?.classList.add('slide-overlay-left-leave');
+    void animationsFinished(element).then(() => overlayRefToDispose.dispose());
   }
 
   toggleOverlay(): void {

@@ -156,10 +156,8 @@
     font-weight: 600;
     border: none;
     cursor: pointer;
-    transition:
-      color 0.2s ease,
-      background-color 0.15s ease,
-      box-shadow 0.15s ease;
+    transition: var(--transition-fast);
+    transition-property: color, background-color, box-shadow;
 
     span {
       display: block;
@@ -199,18 +197,13 @@
         border-radius: 50%;
         background: currentColor;
         transform: translateX(-50%);
-        transition:
-          opacity 0.3s ease,
-          background-color 0.3s ease;
+        transition: var(--transition-standard);
+        transition-property: opacity, background-color;
       }
 
       &:not(.is-selected)::after {
         background: var(--tone);
         animation: pulse 2s infinite;
-
-        @media (prefers-reduced-motion: reduce) {
-          animation: none;
-        }
       }
     }
 
@@ -220,7 +213,8 @@
       .more-chevron {
         width: 18px;
         height: 18px;
-        transition: transform 0.2s ease;
+        transition: var(--transition-fast);
+        transition-property: transform;
       }
 
       &[aria-expanded="true"] .more-chevron {

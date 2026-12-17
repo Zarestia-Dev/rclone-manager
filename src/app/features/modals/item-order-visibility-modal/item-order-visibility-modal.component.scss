@@ -142,9 +142,9 @@
 }
 
 .cdk-drag-animating {
-  transition: transform 0.2s cubic-bezier(0, 0, 0.2, 1);
+  transition: transform var(--transition-cubic);
 }
 
 .action-list.cdk-drop-list-dragging .action-item:not(.cdk-drag-placeholder) {
-  transition: transform 0.2s cubic-bezier(0, 0, 0.2, 1);
+  transition: transform var(--transition-cubic);
 }

@@ -4,14 +4,14 @@
   padding: 0;
   overflow: hidden;
   display: block;
-  transition: height 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: height var(--transition-cubic);
 }
 
 .menu-pages-track {
   display: flex;
   width: 200%;
   align-items: flex-start;
-  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform var(--transition-cubic);
   background: var(--popover-bg-color);
 
   &.show-submenu {
@@ -47,7 +47,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: background-color 0.2s;
+    transition: var(--transition-fast);
+    transition-property: background-color;
     color: var(--window-fg-color);
 
     &:hover {

@@ -25,7 +25,8 @@
   background-position: var(--pan-x) var(--pan-y);
 
   // Smooth interaction states
-  transition: background-color var(--transition-fast);
+  transition: var(--transition-fast);
+  transition-property: background-color;
 
   &.is-panning {
     cursor: grabbing;
@@ -66,11 +67,7 @@
         stroke-dasharray: 6 6;
         stroke-linecap: round;
         pointer-events: none;
-        animation: connectingWireDash 0.8s linear infinite;
-
-        @media (prefers-reduced-motion: reduce) {
-          animation: none;
-        }
+        animation: workflow-canvas-wire-dash 0.8s linear infinite;
       }
     }
 
@@ -165,11 +162,5 @@
         color: var(--accent-color);
       }
     }
-  }
-}
-
-@keyframes connectingWireDash {
-  to {
-    stroke-dashoffset: -12;
   }
 }

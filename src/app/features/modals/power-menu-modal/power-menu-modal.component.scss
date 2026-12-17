@@ -45,7 +45,7 @@
   grid-template-columns: repeat(2, 1fr);
   gap: var(--space-sm);
   width: 100%;
-  animation: onboardingEntranceIn 200ms var(--transition-fast) both;
+  animation: onboardingEntranceIn 200ms ease both;
 }
 
 .tile {
@@ -191,7 +191,7 @@
   gap: var(--space-md);
   z-index: 10;
   border-radius: inherit;
-  animation: fadeIn var(--transition-fast) both;
+  animation: fadeIn 0.2s ease both;
 
   .spinner-wrapper {
     width: 52px;

@@ -28,7 +28,8 @@
     inset: 0;
     border-radius: 50%;
     box-shadow: 0 0 0 2px var(--border-color);
-    transition: box-shadow 200ms ease-in-out;
+    transition: var(--transition-fast);
+    transition-property: box-shadow;
     z-index: 0;
   }
 

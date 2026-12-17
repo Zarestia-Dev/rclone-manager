@@ -66,11 +66,3 @@
     }
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .schedule-group,
-  .schedule-card .schedule-check,
-  .schedule-card .schedule-check mat-icon {
-    transition: none;
-  }
-}

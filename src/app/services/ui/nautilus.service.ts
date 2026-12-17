@@ -36,7 +36,7 @@ import {
 import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
 import { isMobile } from '../infrastructure/platform/api-client.service';
 import type { NautilusComponent } from 'src/app/file-browser/nautilus/nautilus.component';
-import { generatePrefixedId } from 'src/app/shared/utils';
+import { animationsFinished, generatePrefixedId } from 'src/app/shared/utils';
 import { CoveringOverlayService } from './covering-overlay.service';
 
 @Injectable({
@@ -643,6 +643,6 @@ export class NautilusService extends TauriBaseService {
     }
     const element = componentRef.location?.nativeElement as HTMLElement | undefined;
     element?.classList.add('slide-overlay-leave');
-    setTimeout(() => overlayRef.dispose(), 200);
+    void animationsFinished(element).then(() => overlayRef.dispose());
   }
 }

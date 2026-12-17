@@ -55,14 +55,16 @@
 
     &.clickable {
       cursor: pointer;
-      transition: background-color 0.2s;
+      transition: var(--transition-fast);
+      transition-property: background-color;
 
       &:hover {
         background: var(--card-shade-color);
       }
 
       mat-icon:first-child {
-        transition: transform 0.3s ease;
+        transition: var(--transition-standard);
+        transition-property: transform;
       }
     }
 
@@ -187,15 +189,6 @@
   gap: var(--space-xxs);
 }
 
-.uploading-icon {
-  color: var(--primary-color);
-  animation: pulseGreen 1.5s ease-in-out infinite;
-
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
-}
-
 .delay-slider-container {
   padding: var(--space-md);
 
@@ -290,7 +283,8 @@
         grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
         gap: var(--space-sm);
         padding: 10px var(--space-sm);
-        transition: background-color 0.2s;
+        transition: var(--transition-fast);
+        transition-property: background-color;
         background: var(--view-bg-color);
 
         &:hover {

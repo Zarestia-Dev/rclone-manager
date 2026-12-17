@@ -104,7 +104,8 @@
     font-size: var(--font-size-sm);
     font-weight: 500;
     text-decoration: none;
-    transition: opacity 0.2s ease;
+    transition: var(--transition-fast);
+    transition-property: opacity;
 
     &:hover {
       text-decoration: underline;

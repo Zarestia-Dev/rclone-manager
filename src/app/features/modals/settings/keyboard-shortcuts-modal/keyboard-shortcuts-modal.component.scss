@@ -15,7 +15,7 @@
     &.shortcut-hit {
       // Positioned only while it glows: positioned rows paint over the list's keyboard focus ring.
       position: relative;
-      animation: cloudGlow 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+      animation: keyboard-shortcuts-glow 0.85s cubic-bezier(0.16, 1, 0.3, 1);
       border-radius: var(--radius-sm);
       z-index: 2;
 
@@ -120,28 +120,6 @@
   margin: 0 var(--space-xs);
   font-size: var(--font-size-sm);
   color: var(--dim-color);
-}
-
-@keyframes cloudGlow {
-  0% {
-    background: rgba(var(--accent-color-rgb), 0.25);
-    box-shadow:
-      0 0 0 0 rgba(var(--accent-color-rgb), 0.7),
-      0 0 20px 4px rgba(var(--accent-color-rgb), 0.4);
-    transform: scale(1.01);
-  }
-  40% {
-    background: rgba(var(--accent-color-rgb), 0.14);
-    box-shadow:
-      0 0 35px 12px rgba(var(--accent-color-rgb), 0.25),
-      0 0 70px 24px rgba(var(--accent-color-rgb), 0.1);
-    transform: scale(1.015);
-  }
-  100% {
-    background: transparent;
-    box-shadow: 0 0 0 0 transparent;
-    transform: scale(1);
-  }
 }
 
 // Responsive

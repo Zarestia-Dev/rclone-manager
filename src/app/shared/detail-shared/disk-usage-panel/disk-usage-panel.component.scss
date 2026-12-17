@@ -52,7 +52,8 @@
   overflow: hidden;
   background: var(--hover-bg-color);
   margin-bottom: var(--space-md);
-  transition: background 0.3s ease;
+  transition: var(--transition-standard);
+  transition-property: background;
 
   &.loading {
     background: var(--bg-elevated-1);
@@ -62,7 +63,7 @@
 .progress-fill {
   height: 100%;
   border-radius: inherit;
-  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: width var(--transition-cubic);
   will-change: width;
 
   &.loading {

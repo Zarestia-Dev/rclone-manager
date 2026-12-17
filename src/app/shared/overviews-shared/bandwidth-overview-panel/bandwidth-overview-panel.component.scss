@@ -45,11 +45,6 @@
       border-radius: 50%;
       animation: breathing 3s ease-in-out infinite;
       will-change: transform, opacity;
-
-      @media (prefers-reduced-motion: reduce) {
-        animation: none;
-        will-change: auto;
-      }
     }
 
     .status-text {

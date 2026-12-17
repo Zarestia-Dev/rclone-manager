@@ -92,9 +92,8 @@
     font-size: 12px;
     font-weight: 500;
     color: var(--window-fg-color);
-    transition:
-      background 0.15s ease,
-      border-color 0.15s ease;
+    transition: var(--transition-fast);
+    transition-property: background, border-color;
 
     &.removable {
       padding-right: 5px;

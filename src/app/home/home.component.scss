@@ -24,7 +24,8 @@
   padding: var(--space-sm);
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: background 0.25s ease;
+  transition: var(--transition-standard);
+  transition-property: background;
 
   &:hover {
     background: var(--hover-bg-color);
@@ -47,9 +48,8 @@
   border-radius: 50%;
   border: 3px solid var(--window-bg-color);
   background-color: var(--dim-color);
-  transition:
-    background-color 0.25s ease,
-    box-shadow 0.25s ease;
+  transition: var(--transition-standard);
+  transition-property: background-color, box-shadow;
 
   &.connected {
     background-color: var(--primary-color);

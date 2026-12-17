@@ -94,7 +94,7 @@ $hex-cells-size: calc(var(--space-lg) * 2 + var(--space-xxs) / 2)
   }
 
   &.denied .vault-lock-card {
-    animation: hud-shake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    animation: vault-hud-shake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
   }
 }
 
@@ -125,7 +125,8 @@ $hex-cells-size: calc(var(--space-lg) * 2 + var(--space-xxs) / 2)
   inset: calc(var(--space-2xl) * -2);
   pointer-events: none;
   transform: translateZ(calc(var(--space-2xl) * -1)) scale(1.12);
-  transition: transform var(--transition-standard);
+  transition: var(--transition-standard);
+  transition-property: transform;
 }
 
 .hud-panel-plane {
@@ -155,13 +156,13 @@ $hex-cells-size: calc(var(--space-lg) * 2 + var(--space-xxs) / 2)
   }
 
   .hex-wave-top {
-    animation-name: cell-lift;
+    animation-name: vault-cell-lift;
   }
 
   .hex-wave-face {
     fill: color-mix(in srgb, currentColor 16%, var(--window-bg-color));
     opacity: 0;
-    animation-name: cell-face;
+    animation-name: vault-cell-face;
   }
 
   .hex-wave-trace {
@@ -172,7 +173,7 @@ $hex-cells-size: calc(var(--space-lg) * 2 + var(--space-xxs) / 2)
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
     opacity: 0;
-    animation-name: cell-trace;
+    animation-name: vault-cell-trace;
   }
 
   .hex-wave-wall {
@@ -180,7 +181,7 @@ $hex-cells-size: calc(var(--space-lg) * 2 + var(--space-xxs) / 2)
     stroke: color-mix(in srgb, currentColor 45%, transparent);
     stroke-width: 0.6;
     opacity: 0;
-    animation-name: cell-wall;
+    animation-name: vault-cell-wall;
   }
 }
 
@@ -319,7 +320,7 @@ $hex-cells-size: calc(var(--space-lg) * 2 + var(--space-xxs) / 2)
     margin-top: var(--space-xxs);
     background: currentColor;
     clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-    animation: blink 1.2s steps(1) infinite;
+    animation: vault-blink 1.2s steps(1) infinite;
   }
 
   &.status-error {
@@ -336,93 +337,6 @@ $hex-cells-size: calc(var(--space-lg) * 2 + var(--space-xxs) / 2)
 }
 
 // ── Animasyonlar ─────────────────────────────────────────────────────────────
-
-@keyframes cell-trace {
-  0%,
-  2% {
-    opacity: 0;
-    stroke-dashoffset: 1;
-  }
-  4% {
-    opacity: 0.85;
-    stroke-dashoffset: 1;
-  }
-  14%,
-  25% {
-    opacity: 0.85;
-    stroke-dashoffset: 0;
-  }
-  36%,
-  100% {
-    opacity: 0;
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes cell-lift {
-  0%,
-  14%,
-  38%,
-  100% {
-    transform: translateY(0);
-  }
-  20%,
-  27% {
-    transform: translateY(calc(var(--space-xs) * -1));
-  }
-}
-
-@keyframes cell-face {
-  0%,
-  14%,
-  38%,
-  100% {
-    opacity: 0;
-  }
-  20%,
-  27% {
-    opacity: 0.85;
-  }
-}
-
-@keyframes cell-wall {
-  0%,
-  16%,
-  36%,
-  100% {
-    opacity: 0;
-  }
-  20%,
-  27% {
-    opacity: 0.6;
-  }
-}
-
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
-}
-
-@keyframes hud-shake {
-  10%,
-  90% {
-    transform: translateX(calc(var(--space-xxs) / -2));
-  }
-  20%,
-  80% {
-    transform: translateX(var(--space-xxs));
-  }
-  30%,
-  50%,
-  70% {
-    transform: translateX(calc(var(--space-xxs) * -1.5));
-  }
-  40%,
-  60% {
-    transform: translateX(calc(var(--space-xxs) * 1.5));
-  }
-}
 
 .effects-paused {
   .hex-wave-top,

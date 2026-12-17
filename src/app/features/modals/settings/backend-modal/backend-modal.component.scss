@@ -68,7 +68,7 @@
     height: 6px;
     border-radius: 50%;
     background: var(--primary-color);
-    animation: pulse-dot 1.2s ease-in-out infinite;
+    animation: backend-pulse-dot 1.2s ease-in-out infinite;
 
     &:nth-child(2) {
       animation-delay: 0.2s;
@@ -78,7 +78,6 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      animation: none;
       opacity: 0.45;
 
       &:nth-child(2) {
@@ -88,19 +87,6 @@
         opacity: 1;
       }
     }
-  }
-}
-
-@keyframes pulse-dot {
-  0%,
-  80%,
-  100% {
-    opacity: 0.3;
-    transform: scale(0.8);
-  }
-  40% {
-    opacity: 1;
-    transform: scale(1.1);
   }
 }
 

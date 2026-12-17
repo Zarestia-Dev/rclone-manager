@@ -213,7 +213,7 @@ export const OPERATION_REGISTRY = [
     icon: 'serve',
     apiLabel: 'Serve',
     tone: 'accent',
-    animationClass: 'animate-pulse-blue',
+    animationClass: 'animate-ring',
     actionLabel: 'actions.serve',
     activeTooltip: 'serve.serving',
     inactiveTooltip: 'serve.toggleAction',

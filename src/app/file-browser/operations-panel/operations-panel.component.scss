@@ -46,24 +46,12 @@
   .ops-ring-value {
     stroke: var(--primary-color);
     stroke-linecap: round;
-    transition: stroke-dasharray var(--transition-standard);
+    transition: var(--transition-standard);
+    transition-property: stroke-dasharray;
   }
 
   &.indeterminate {
-    animation: ops-ring-spin 1.2s linear infinite;
-
-    @media (prefers-reduced-motion: reduce) {
-      animation: none;
-    }
-  }
-}
-
-@keyframes ops-ring-spin {
-  from {
-    transform: rotate(-90deg);
-  }
-  to {
-    transform: rotate(270deg);
+    animation: operations-panel-ring-spin 1.2s linear infinite;
   }
 }
 

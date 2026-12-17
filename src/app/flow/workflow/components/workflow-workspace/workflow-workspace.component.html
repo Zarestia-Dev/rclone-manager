@@ -93,7 +93,7 @@
           @if (stateService.hasUnsavedChanges()) {
             <div class="workflow-unsaved-banner" role="status" aria-live="polite">
               <div class="unsaved-status-group">
-                <span class="unsaved-indicator-dot" aria-hidden="true"></span>
+                <span class="unsaved-indicator-dot" data-tone="warn" aria-hidden="true"></span>
                 <span class="unsaved-label">{{ 'flow.workflow.unsavedChanges' | translate }}</span>
               </div>
 

@@ -37,11 +37,7 @@
     position: relative;
     cursor: pointer;
     touch-action: none;
-    transition:
-      var(--transition-fast),
-      transform 150ms ease,
-      flex 200ms ease,
-      min-width 200ms ease;
+    transition: var(--transition-fast);
 
     &::before {
       content: "";
@@ -52,7 +48,8 @@
       width: 1px;
       background-color: var(--dim-color);
       opacity: 0.3;
-      transition: opacity 0.15s ease;
+      transition: var(--transition-fast);
+      transition-property: opacity;
     }
 
     &:first-child::before {

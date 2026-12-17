@@ -60,9 +60,9 @@ mat-toolbar {
     min-height: 0;
     overflow: hidden;
     transition:
-      max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-      padding 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-      opacity 0.25s ease;
+      max-height var(--transition-cubic),
+      padding var(--transition-cubic),
+      opacity var(--transition-cubic);
 
     &.visible {
       min-height: calc(var(--titlebar-height) + var(--space-xxs));

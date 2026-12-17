@@ -48,7 +48,7 @@
     display: inline-flex;
     align-items: center;
     position: relative;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all var(--transition-cubic);
 
     .profile-name-text {
       display: inline-block;
@@ -68,7 +68,7 @@
       background: rgba(var(--tone-rgb), var(--active-opacity));
       color: var(--tone);
       cursor: pointer;
-      animation: applePopOut 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      animation: profile-details-pop-out 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
       transform-origin: left center;
 
       &::before {
@@ -93,20 +93,6 @@
         cursor: not-allowed;
         opacity: 0.6;
       }
-    }
-  }
-
-  @keyframes applePopOut {
-    0% {
-      opacity: 0;
-      transform: scale(0.4) translateX(-50px);
-    }
-    70% {
-      transform: scale(1.05) translateX(0);
-    }
-    100% {
-      opacity: 1;
-      transform: scale(1) translateX(0);
     }
   }
 }

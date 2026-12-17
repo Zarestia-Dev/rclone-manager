@@ -128,10 +128,10 @@ svg {
 
 .packet {
   opacity: 0;
-  animation-name: travel-right;
+  animation-name: flow-diagram-travel-right;
 
   &.left {
-    animation-name: travel-left;
+    animation-name: flow-diagram-travel-left;
   }
 
   &.late {
@@ -139,7 +139,7 @@ svg {
   }
 
   &.there-and-back {
-    animation-name: there-and-back;
+    animation-name: flow-diagram-there-and-back;
     animation-duration: 3.2s;
     opacity: 1;
   }
@@ -150,7 +150,7 @@ svg {
   transform-box: fill-box;
   transform-origin: center;
   opacity: 0;
-  animation-name: spread;
+  animation-name: flow-diagram-spread;
   animation-duration: 2.4s;
 
   &.late {
@@ -159,89 +159,10 @@ svg {
 }
 
 .pulse {
-  animation-name: breathe;
-}
-
-@keyframes travel-right {
-  0% {
-    opacity: 0;
-    transform: translateX(0);
-  }
-
-  15%,
-  80% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 0;
-    transform: translateX(274px);
-  }
-}
-
-@keyframes travel-left {
-  0% {
-    opacity: 0;
-    transform: translateX(0);
-  }
-
-  15%,
-  80% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 0;
-    transform: translateX(-274px);
-  }
-}
-
-@keyframes there-and-back {
-  0%,
-  12% {
-    transform: translateX(0);
-  }
-
-  50%,
-  62% {
-    transform: translateX(240px);
-  }
-
-  100% {
-    transform: translateX(0);
-  }
-}
-
-@keyframes spread {
-  0% {
-    opacity: 0.9;
-    transform: scale(0.2);
-  }
-
-  100% {
-    opacity: 0;
-    transform: scale(1);
-  }
-}
-
-@keyframes breathe {
-  0%,
-  100% {
-    opacity: 0.2;
-  }
-
-  50% {
-    opacity: 1;
-  }
+  animation-name: flow-diagram-breathe;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .packet,
-  .ring,
-  .pulse {
-    animation: none;
-  }
-
   // The line and its head say the direction alone.
   .packet:not(.there-and-back),
   .ring {

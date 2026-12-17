@@ -67,7 +67,7 @@
   background: var(--view-bg-color);
   border-bottom: thin solid var(--border-color);
   transition: var(--transition-fast);
-  animation: slideInFromBottomIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fadeInUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
   animation-delay: min(calc(var(--row-index) * 45ms), 200ms);
 
   &:last-child {

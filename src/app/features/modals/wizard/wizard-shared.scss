@@ -299,13 +299,6 @@
 
 // ── Motion ──────────────────────────────────────────────────────────────────
 
-@keyframes wizard-rise {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-}
-
 // ── Phones ──────────────────────────────────────────────────────────────────
 // 450px is where the dialog turns into a bottom sheet (`custom-theme.scss`).
 
@@ -340,17 +333,5 @@
       width: 48px;
       height: 48px;
     }
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .wizard-step {
-    animation: none;
-  }
-
-  .choice-card,
-  .choice-card .choice-tile,
-  .choice-card .choice-chevron {
-    transition: none;
   }
 }

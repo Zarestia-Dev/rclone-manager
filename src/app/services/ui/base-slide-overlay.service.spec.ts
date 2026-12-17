@@ -41,8 +41,11 @@ describe('BaseSlideOverlayService', () => {
     hostElement: document.createElement('div'),
   };
   const create = vi.fn(() => overlayRef);
+  // jsdom runs no CSS animations; a test that wants one gives the element its own.
+  const noAnimations = (): Animation[] => [];
 
   beforeEach(() => {
+    Element.prototype.getAnimations = noAnimations;
     vi.useFakeTimers();
     vi.clearAllMocks();
     create.mockReset().mockReturnValue(overlayRef);
@@ -78,6 +81,31 @@ describe('BaseSlideOverlayService', () => {
     vi.runAllTimers();
     vi.useRealTimers();
     TestBed.resetTestingModule();
+    delete (Element.prototype as Partial<Element>).getAnimations;
+  });
+
+  it('disposes a closed overlay once its leave animation has ended', async () => {
+    let end!: () => void;
+    const host = document.createElement('div');
+    host.getAnimations = (): Animation[] =>
+      host.classList.contains('slide-overlay-left-leave')
+        ? [
+            {
+              effect: { getComputedTiming: () => ({ endTime: 200 }) },
+              finished: new Promise<void>(resolve => (end = resolve)),
+            } as unknown as Animation,
+          ]
+        : [];
+    overlayRef.attach.mockReturnValueOnce({ location: { nativeElement: host } });
+    service.load.mockResolvedValue(OverlayContent);
+    await service.openOverlay();
+
+    service.closeOverlay();
+    await Promise.resolve();
+    expect(overlayRef.dispose).not.toHaveBeenCalled();
+
+    end();
+    await vi.waitFor(() => expect(overlayRef.dispose).toHaveBeenCalledOnce());
   });
 
   it('blocks opening while locked and disposes an open overlay on lock', async () => {

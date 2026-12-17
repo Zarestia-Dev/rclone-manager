@@ -62,14 +62,11 @@
 .report-options {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows var(--transition-standard);
+  transition: var(--transition-standard);
+  transition-property: grid-template-rows;
 
   &.open {
     grid-template-rows: 1fr;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
   }
 }
 

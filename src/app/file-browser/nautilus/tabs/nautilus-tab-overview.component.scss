@@ -57,7 +57,8 @@
     border-radius: var(--radius-md);
     border: 2px solid var(--border-color);
     background-color: var(--card-bg-color);
-    transition: border-color var(--transition-fast);
+    transition: var(--transition-fast);
+    transition-property: border-color;
   }
 
   &.active .card-preview,

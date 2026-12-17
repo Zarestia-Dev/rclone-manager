@@ -1178,9 +1178,9 @@ $contrast-line: color-mix(in srgb, var(--window-fg-color) 50%, transparent);
   align-items: center;
   overflow: hidden;
   transition:
-    max-width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-    opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    max-width var(--transition-cubic),
+    opacity var(--transition-cubic),
+    transform var(--transition-cubic);
 
   max-width: 0;
   opacity: 0;
@@ -1517,7 +1517,8 @@ mark {
     color: var(--window-fg-color);
 
     border-radius: var(--radius-xs);
-    transition: background-color 0.1s ease;
+    transition: var(--transition-fast);
+    transition-property: background-color;
 
     .menu-item-dot {
       width: 8px;
@@ -1525,15 +1526,12 @@ mark {
       border-radius: 50%;
       margin-left: auto;
       background-color: var(--dim-color);
-      transition: background-color 0.2s ease;
+      transition: var(--transition-fast);
+      transition-property: background-color;
     }
 
     &.is-running .menu-item-dot {
       animation: pulse 2s infinite;
-
-      @media (prefers-reduced-motion: reduce) {
-        animation: none;
-      }
     }
 
     &[data-tone] .menu-item-dot {
@@ -1633,10 +1631,6 @@ mark {
         &:nth-child(#{$i}) {
           animation-delay: #{$i * 25}ms;
         }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        animation: none;
       }
     }
   }

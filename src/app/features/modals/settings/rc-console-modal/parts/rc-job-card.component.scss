@@ -33,7 +33,8 @@
   .fill {
     height: 100%;
     background: var(--accent-color);
-    transition: width var(--transition-standard);
+    transition: var(--transition-standard);
+    transition-property: width;
   }
 }
 

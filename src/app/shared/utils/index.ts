@@ -13,3 +13,4 @@ export * from './cli-parser.util';
 export * from './job-report.util';
 export * from './window-button-layout.util';
 export * from './accent-color.util';
+export * from './animation.util';

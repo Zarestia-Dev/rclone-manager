@@ -11,7 +11,8 @@
     pointer-events: none;
     z-index: $z-index;
     opacity: 0;
-    transition: opacity 120ms ease;
+    transition: var(--transition-fast);
+    transition-property: opacity;
   }
 
   &::before {
@@ -131,9 +132,8 @@
 
 @mixin mode-toggle-button {
   color: var(--dim-color);
-  transition:
-    color 0.15s ease,
-    background-color 0.15s ease;
+  transition: var(--transition-fast);
+  transition-property: color, background-color;
 
   &:hover {
     color: var(--window-fg-color);
@@ -354,7 +354,8 @@
       border-radius: var(--radius-sm);
       margin-bottom: var(--space-xxs);
       max-height: 40px;
-      transition: background-color 0.2s ease;
+      transition: var(--transition-fast);
+      transition-property: background-color;
 
       &.mdc-list-item--activated {
         background: var(--selected-bg-color);
@@ -370,17 +371,15 @@
         width: var(--icon-size-sm);
         height: var(--icon-size-sm);
         color: var(--dim-color);
-        transition:
-          color 0.2s ease,
-          opacity 0.2s ease;
+        transition: var(--transition-fast);
+        transition-property: color, opacity;
       }
 
       .mat-mdc-list-item-title {
         font-size: var(--font-size-md);
         font-weight: 500;
-        transition:
-          color 0.2s ease,
-          opacity 0.2s ease;
+        transition: var(--transition-fast);
+        transition-property: color, opacity;
       }
     }
   }

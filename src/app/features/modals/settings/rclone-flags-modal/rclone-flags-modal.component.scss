@@ -70,7 +70,8 @@ mat-accordion {
   background: var(--window-bg-color);
   border-radius: var(--radius-md);
   box-shadow: var(--box-shadow);
-  transition: box-shadow 0.2s ease-in-out;
+  transition: var(--transition-fast);
+  transition-property: box-shadow;
   padding: var(--space-xs) var(--space-md);
   cursor: pointer;
 
@@ -159,9 +160,8 @@ mat-accordion {
 
 .json-toggle-btn {
   color: var(--dim-color);
-  transition:
-    color 0.15s ease,
-    background-color 0.15s ease;
+  transition: var(--transition-fast);
+  transition-property: color, background-color;
 
   &:hover {
     color: var(--window-fg-color);

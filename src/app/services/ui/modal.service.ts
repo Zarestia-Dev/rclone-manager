@@ -46,6 +46,7 @@ import { isMobile } from '../infrastructure/platform/api-client.service';
 import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
 import { VaultService } from '../security/vault.service';
 import { AppSettingsService } from '../settings/app-settings.service';
+import { animationsFinished } from '../../shared/utils/animation.util';
 
 export interface RemoteConfigModalOptions {
   remoteName?: string;
@@ -233,9 +234,9 @@ export class ModalService extends TauriBaseService {
           if (backdrop) {
             backdrop.classList.add('closing');
           }
-          setTimeout(() => {
-            originalClose(dialogResult);
-          }, 200);
+          void Promise.all([animationsFinished(container), animationsFinished(backdrop)]).then(() =>
+            originalClose(dialogResult)
+          );
         } else {
           originalClose(dialogResult);
         }
