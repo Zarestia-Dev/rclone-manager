@@ -1457,6 +1457,25 @@
         "other": "Successfully imported {{count}} options"
       }
     },
+    "confImport": {
+      "title": "Import from rclone.conf",
+      "hint": "Paste a remote section",
+      "description": "Paste one remote section from an rclone.conf file. It fills in the form, so you can check every value before you save.",
+      "label": "rclone.conf section",
+      "name": "Name",
+      "type": "Type",
+      "options": "Options",
+      "apply": "Fill in the form",
+      "nameTaken": "A remote named “{{name}}” already exists. Choose another name in the form before you save.",
+      "errors": {
+        "encrypted": "This config is encrypted with a password. Paste a section from the decrypted config instead.",
+        "noSection": "Start with the remote's [name] line.",
+        "multipleSections": "Paste only one [name] section.",
+        "invalidLine": "Line {{line}} is not in the form key = value.",
+        "noType": "The section has no type = line.",
+        "unknownType": "rclone has no remote type “{{type}}”."
+      }
+    },
     "obscure": {
       "title": "Obscure Password",
       "description": "Obscures a clear string using rclone's standard obscuring algorithm so it can be safely saved to configuration files or parameters.",

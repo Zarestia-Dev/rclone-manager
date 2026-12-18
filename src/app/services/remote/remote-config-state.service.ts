@@ -52,6 +52,7 @@ import {
 import { ConfigResourceState } from './utils/config-resource-state';
 import { toRemoteType } from './utils/provider-metadata.utils';
 import { ConfigEditorTools } from '../../shared/remote-config/config-editor-tools';
+import { RcloneConfRemote } from './utils/rclone-conf-import.util';
 import { INITIAL_COMMAND_OPTIONS, syncNonInteractiveOption } from './utils/command-options.util';
 import { findCloneName, findUniqueName } from './utils/unique-name.util';
 import {
@@ -144,6 +145,7 @@ export class RemoteConfigStateService {
   private readonly appSettingsService = inject(AppSettingsService);
   private initialConfig?: RemoteSettings | null;
   private pendingRemoteConfig: Record<string, unknown> | null = null;
+  private importingRemoteConf = false;
   private readonly backendService = inject(BackendService);
   private profileBackend = '';
   private profileBaseline: ProfileCollection = {};
@@ -862,7 +864,8 @@ export class RemoteConfigStateService {
     const { remote, ...profiles } = this.presetsService.resolvePresets(remoteType, vendor);
     this.applyTemplate(profiles, null);
     // A preset's remote options are the new remote's own; a template's are the runtime remote's.
-    if (remote) {
+    // An imported rclone.conf section already says which options the remote has.
+    if (remote && !this.importingRemoteConf) {
       this.remoteForm.patchValue(remote, { emitEvent: false });
       for (const key of Object.keys(remote)) this.onRemoteFieldChanged(key, true);
     }
@@ -1617,6 +1620,20 @@ export class RemoteConfigStateService {
         this.generateNewCloneName();
       }
     }
+  }
+
+  /** Fills the new-remote form from a pasted rclone.conf section; saving stays with the user. */
+  async importRemoteConf(remote: RcloneConfRemote): Promise<void> {
+    this.importingRemoteConf = true;
+    try {
+      await this.populateRemoteForm({ ...remote.options, name: remote.name, type: remote.type });
+    } finally {
+      this.importingRemoteConf = false;
+    }
+    const nameControl = this.remoteForm.get('name');
+    // The name came from the user, so a later type change must not replace it.
+    nameControl?.markAsDirty();
+    nameControl?.markAsTouched();
   }
 
   private async populateRemoteForm(config: Record<string, unknown>): Promise<void> {

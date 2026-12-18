@@ -52,6 +52,8 @@ import {
 } from 'src/app/services/remote/utils/provider-metadata.utils';
 
 import { PillDirective } from '../../directives/pill.directive';
+import { RcloneConfImportComponent } from '../rclone-conf-import/rclone-conf-import.component';
+import { RcloneConfRemote } from 'src/app/services/remote/utils/rclone-conf-import.util';
 
 const COMMON_TYPES = ['drive', 'onedrive', 'dropbox', 'local'];
 
@@ -73,6 +75,7 @@ const COMMON_TYPES = ['drive', 'onedrive', 'dropbox', 'local'];
     MatIcon,
     MatDivider,
     PillDirective,
+    RcloneConfImportComponent,
   ],
   templateUrl: './remote-config-step.component.html',
   styleUrl: './remote-config-step.component.scss',
@@ -102,11 +105,14 @@ export class RemoteConfigStepComponent {
   readonly searchQuery = input<string>('');
   readonly commandOptions = model<CommandOption[]>(INITIAL_COMMAND_OPTIONS);
   readonly changingType = model(false);
+  /** Offers "Import from rclone.conf" in the type picker; the parent handles `confImported`. */
+  readonly allowConfImport = input(false);
 
   // ── Outputs ───────────────────────────────────────────────────────────────
 
   readonly remoteTypeChanged = output<void>();
   readonly fieldChanged = output<{ fieldName: string; isChanged: boolean }>();
+  readonly confImported = output<RcloneConfRemote>();
 
   // ── Visibility ────────────────────────────────────────────────────────────
 
@@ -119,6 +125,7 @@ export class RemoteConfigStepComponent {
 
   readonly typeQuery = signal('');
   readonly showOtherTypes = signal(false);
+  readonly showConfImport = signal(false);
   readonly providerQuery = signal('');
   readonly remoteTypeValue = signal('');
   readonly pickingType = computed(
@@ -409,6 +416,28 @@ export class RemoteConfigStepComponent {
       this.generateRemoteName(value);
       this.remoteTypeChanged.emit();
     }
+    this.focusAfterRender('.selected-type');
+  }
+
+  openConfImport(): void {
+    this.showConfImport.set(true);
+    this.focusAfterRender('app-rclone-conf-import textarea');
+  }
+
+  closeConfImport(): void {
+    this.showConfImport.set(false);
+    this.focusAfterRender('input[type="search"]');
+  }
+
+  onConfImported(remote: RcloneConfRemote): void {
+    this.showConfImport.set(false);
+    this.changingType.set(false);
+    this.typeQuery.set('');
+    this.showOtherTypes.set(false);
+    this.showConnectionOptions.set(true);
+    this.showCommandOptions.set(false);
+    this.providerQuery.set('');
+    this.confImported.emit(remote);
     this.focusAfterRender('.selected-type');
   }
 

@@ -1,0 +1,38 @@
+@use "../../../styles/mixins" as *;
+
+.conf-import {
+  @include tool-input-section;
+
+  textarea {
+    font-family: var(--font-mono);
+  }
+}
+
+.preview {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-xs) var(--space-md);
+  align-items: baseline;
+  margin: 0;
+  padding: var(--space-sm);
+  background-color: var(--card-bg-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--ring-border);
+
+  dt {
+    font-size: var(--font-size-xs);
+    color: var(--dim-color);
+  }
+
+  dd {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .keys {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+  }
+}
