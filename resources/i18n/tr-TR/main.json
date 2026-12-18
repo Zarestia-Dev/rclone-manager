@@ -4267,6 +4267,14 @@
     "system": {
       "unlockFailed": "Kilit açma başarısız: {{error}}"
     },
+    "power": {
+      "unknownAction": "Bilinmeyen güç eylemi: {{action}}",
+      "unsupportedPlatform": "Sistem güç eylemleri bu platformda desteklenmiyor",
+      "shutdownFailed": "Cihaz kapatılamadı: {{error}}",
+      "sleepFailed": "Cihaz uyku moduna alınamadı: {{error}}",
+      "hibernateFailed": "Cihaz hazırda bekletme moduna alınamadı: {{error}}",
+      "lockFailed": "Ekran kilitlenemedi: {{error}}"
+    },
     "remote": {
       "oauthFailed": "OAuth kimlik doğrulaması başarısız oldu veya tamamlanmadı",
       "oauthPortInUse": "OAuth oturum açma bağlantı noktası zaten kullanımda",

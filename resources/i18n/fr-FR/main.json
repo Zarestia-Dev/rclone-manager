@@ -4267,6 +4267,14 @@
     "system": {
       "unlockFailed": "Échec du déblocage : {{error}}"
     },
+    "power": {
+      "unknownAction": "Action d'alimentation inconnue : {{action}}",
+      "unsupportedPlatform": "Les actions d'alimentation du système ne sont pas prises en charge sur cette plateforme",
+      "shutdownFailed": "Impossible d'éteindre l'ordinateur : {{error}}",
+      "sleepFailed": "Impossible de mettre l'ordinateur en veille : {{error}}",
+      "hibernateFailed": "Impossible de mettre l'ordinateur en veille prolongée : {{error}}",
+      "lockFailed": "Impossible de verrouiller la session : {{error}}"
+    },
     "remote": {
       "oauthFailed": "L'authentification OAuth a échoué ou n'a pas été terminée",
       "oauthPortInUse": "Le port de connexion OAuth est déjà utilisé",

@@ -4339,6 +4339,14 @@
     "system": {
       "unlockFailed": "Odomknutie zlyhalo: {{error}}"
     },
+    "power": {
+      "unknownAction": "Neznáma akcia napájania: {{action}}",
+      "unsupportedPlatform": "Systémové akcie napájania nie sú na tejto platforme podporované",
+      "shutdownFailed": "Systém sa nepodarilo vypnúť: {{error}}",
+      "sleepFailed": "Systém sa nepodarilo uspať: {{error}}",
+      "hibernateFailed": "Systém sa nepodarilo prepnúť do hibernácie: {{error}}",
+      "lockFailed": "Reláciu sa nepodarilo zamknúť: {{error}}"
+    },
     "remote": {
       "oauthFailed": "Overenie OAuth zlyhalo alebo nebolo dokončené",
       "oauthPortInUse": "Port na prihlásenie cez OAuth sa už používa",
