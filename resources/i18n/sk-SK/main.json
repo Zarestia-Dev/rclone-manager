@@ -4246,7 +4246,8 @@
       "startupTimeout": "Vypršal čas čakania na pripravenosť API rclone ({{seconds}} s)",
       "librcloneInitFailed": "Inicializácia librclone zlyhala: {{error}}",
       "encryptionCheckFailed": "Kontrola, či je konfigurácia zašifrovaná, zlyhala: {{error}}",
-      "configLoadFailed": "Načítanie konfiguračného súboru rclone zlyhalo: {{error}}"
+      "configLoadFailed": "Načítanie konfiguračného súboru rclone zlyhalo: {{error}}",
+      "latestVersionUnavailable": "Nepodarilo sa zistiť najnovšiu verziu rclone (GitHub: {{github}}; downloads.rclone.org: {{fallback}}). Nainštalujte rclone správcom balíkov systému alebo z rclone.org a potom ho vyberte na karte Existujúce."
     },
     "security": {
       "passwordEmpty": "Heslo nemôže byť prázdne",

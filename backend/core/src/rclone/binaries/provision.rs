@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use log::{error, info};
+use log::{error, info, warn};
 use tokio_util::sync::CancellationToken;
 
 use crate::rclone::binaries::downloader::stream_download_to_file;
@@ -50,10 +50,9 @@ pub async fn provision_rclone(
     std::fs::create_dir_all(&temp_dir)
         .map_err(|e| format!("Failed to create temp directory: {e}"))?;
 
-    let zip_file_name = format!("rclone-{version}-{os_name}-{arch}.zip");
+    let zip_file_name = rclone_zip_name(&version, os_name, &arch);
     let zip_file_path = temp_dir.join(&zip_file_name);
-    let download_url =
-        format!("https://downloads.rclone.org/{version}/rclone-{version}-{os_name}-{arch}.zip");
+    let download_url = rclone_zip_url(&version, &zip_file_name);
 
     let rclone_state = app_handle.state::<RcloneState>();
     if let Err(e) = stream_download_to_file(
@@ -207,11 +206,167 @@ pub fn get_provision_status(
     Ok(provision_state.get_status())
 }
 
-/// Get the latest rclone version from GitHub releases.
+fn rclone_zip_name(version: &str, os_name: &str, arch: &str) -> String {
+    format!("rclone-{version}-{os_name}-{arch}.zip")
+}
+
+fn rclone_zip_url(version: &str, zip_file_name: &str) -> String {
+    format!("https://downloads.rclone.org/{version}/{zip_file_name}")
+}
+
+/// rclone's own record of its latest stable release. It is served from the
+/// same host as the downloads and has no rate limit, unlike the GitHub API.
+const RCLONE_VERSION_URL: &str = "https://downloads.rclone.org/version.txt";
+
+/// Get the latest rclone version from GitHub releases, or from
+/// downloads.rclone.org when GitHub refuses (most often its unauthenticated
+/// rate limit of 60 requests per hour).
 pub async fn get_latest_rclone_version() -> Result<String, String> {
-    let release = github_client::get_latest_release("rclone", "rclone")
+    latest_version_with_fallback(
+        async {
+            github_client::get_latest_release("rclone", "rclone")
+                .await
+                .map(|release| release.tag_name)
+                .map_err(|e| e.to_string())
+        },
+        fetch_version_txt(),
+    )
+    .await
+}
+
+/// Takes the GitHub answer when there is one and asks downloads.rclone.org
+/// otherwise. When both fail, the error tells the user how to go on without
+/// the automatic install.
+async fn latest_version_with_fallback(
+    github: impl std::future::Future<Output = Result<String, String>>,
+    fallback: impl std::future::Future<Output = Result<String, String>>,
+) -> Result<String, String> {
+    let github_error = match github.await {
+        Ok(version) => return Ok(version),
+        Err(e) => e,
+    };
+    warn!(
+        "GitHub lookup of the latest rclone version failed ({github_error}); trying {RCLONE_VERSION_URL}"
+    );
+    fallback.await.map_err(|fallback_error| {
+        error!(
+            "Could not get the latest rclone version from {RCLONE_VERSION_URL}: {fallback_error}"
+        );
+        crate::localized_error!(
+            "backendErrors.rclone.latestVersionUnavailable",
+            "github" => github_error,
+            "fallback" => fallback_error
+        )
+    })
+}
+
+async fn fetch_version_txt() -> Result<String, String> {
+    let text = reqwest::get(RCLONE_VERSION_URL)
+        .await
+        .and_then(reqwest::Response::error_for_status)
+        .map_err(|e| e.to_string())?
+        .text()
         .await
         .map_err(|e| e.to_string())?;
+    parse_version_txt(&text).ok_or_else(|| format!("unexpected version.txt contents: {text:?}"))
+}
 
-    Ok(release.tag_name)
+/// `rclone v1.76.1` → `v1.76.1`. Only a plain `v`-prefixed version is accepted,
+/// because it becomes part of the download URL and file names.
+fn parse_version_txt(text: &str) -> Option<String> {
+    let mut parts = text.split_whitespace();
+    let (name, version) = (parts.next()?, parts.next()?);
+    let valid = name == "rclone"
+        && parts.next().is_none()
+        && version.strip_prefix('v').is_some_and(|rest| {
+            rest.starts_with(|c: char| c.is_ascii_digit())
+                && rest
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
+        });
+    valid.then(|| version.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn version_txt_gives_the_tag() {
+        assert_eq!(
+            parse_version_txt("rclone v1.76.1\n").as_deref(),
+            Some("v1.76.1")
+        );
+        assert_eq!(
+            parse_version_txt("rclone v1.70.0").as_deref(),
+            Some("v1.70.0")
+        );
+    }
+
+    #[test]
+    fn version_txt_rejects_anything_else() {
+        for text in [
+            "",
+            "rclone",
+            "v1.76.1",
+            "rclone 1.76.1",
+            "rclone v",
+            "rclone v1.76.1 extra",
+            "rclone v1.76.1/../x",
+            "<html>Not found</html>",
+            "other v1.76.1",
+        ] {
+            assert_eq!(parse_version_txt(text), None, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn download_url_uses_the_version_folder_on_downloads_rclone_org() {
+        let name = rclone_zip_name("v1.76.1", "linux", "amd64");
+        assert_eq!(name, "rclone-v1.76.1-linux-amd64.zip");
+        assert_eq!(
+            rclone_zip_url("v1.76.1", &name),
+            "https://downloads.rclone.org/v1.76.1/rclone-v1.76.1-linux-amd64.zip"
+        );
+        assert_eq!(
+            rclone_zip_name("v1.76.1", "osx", "arm64"),
+            "rclone-v1.76.1-osx-arm64.zip"
+        );
+    }
+
+    #[tokio::test]
+    async fn github_answer_is_used_without_asking_the_fallback() {
+        let version = latest_version_with_fallback(async { Ok("v1.76.1".to_owned()) }, async {
+            panic!("fallback must not run when GitHub answers")
+        })
+        .await;
+        assert_eq!(version.as_deref(), Ok("v1.76.1"));
+    }
+
+    #[tokio::test]
+    async fn rate_limited_github_falls_back_to_downloads_rclone_org() {
+        let version = latest_version_with_fallback(
+            async { Err(github_client::Error::RateLimitExceeded.to_string()) },
+            async { Ok("v1.76.1".to_owned()) },
+        )
+        .await;
+        assert_eq!(version.as_deref(), Ok("v1.76.1"));
+    }
+
+    #[tokio::test]
+    async fn both_sources_failing_gives_the_localized_guidance() {
+        let error = latest_version_with_fallback(
+            async { Err(github_client::Error::RateLimitExceeded.to_string()) },
+            async { Err("connection refused".to_owned()) },
+        )
+        .await
+        .unwrap_err();
+        let error: serde_json::Value = serde_json::from_str(&error).unwrap();
+        assert_eq!(
+            error["key"],
+            "backendErrors.rclone.latestVersionUnavailable"
+        );
+        assert_eq!(error["params"]["github"], "GitHub API rate limit exceeded");
+        assert_eq!(error["params"]["fallback"], "connection refused");
+    }
 }

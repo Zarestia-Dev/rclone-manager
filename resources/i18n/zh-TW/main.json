@@ -4103,7 +4103,8 @@
       "startupTimeout": "等待 rclone API 就緒逾時（{{seconds}} 秒）",
       "librcloneInitFailed": "librclone 初始化失敗：{{error}}",
       "encryptionCheckFailed": "無法檢查設定是否已加密：{{error}}",
-      "configLoadFailed": "無法載入 rclone 設定檔：{{error}}"
+      "configLoadFailed": "無法載入 rclone 設定檔：{{error}}",
+      "latestVersionUnavailable": "無法取得 rclone 的最新版本（GitHub：{{github}}；downloads.rclone.org：{{fallback}}）。請使用系統套件管理員或從 rclone.org 安裝 rclone，然後在「已存在」分頁中選取它。"
     },
     "security": {
       "passwordEmpty": "密碼不能為空",

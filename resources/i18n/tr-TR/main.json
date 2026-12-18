@@ -4174,7 +4174,8 @@
       "startupTimeout": "rclone API'sinin hazır olması beklenirken zaman aşımı oluştu ({{seconds}} sn)",
       "librcloneInitFailed": "librclone başlatılamadı: {{error}}",
       "encryptionCheckFailed": "Yapılandırmanın şifreli olup olmadığı denetlenemedi: {{error}}",
-      "configLoadFailed": "rclone yapılandırma dosyası yüklenemedi: {{error}}"
+      "configLoadFailed": "rclone yapılandırma dosyası yüklenemedi: {{error}}",
+      "latestVersionUnavailable": "rclone'un en son sürümü bulunamadı (GitHub: {{github}}; downloads.rclone.org: {{fallback}}). rclone'u sistem paket yöneticisiyle veya rclone.org'dan kurun, ardından Mevcut sekmesinde seçin."
     },
     "security": {
       "passwordEmpty": "Şifre boş olamaz",

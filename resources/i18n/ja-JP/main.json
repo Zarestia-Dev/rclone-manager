@@ -4103,7 +4103,8 @@
       "startupTimeout": "rclone API の準備完了を待機中にタイムアウトしました（{{seconds}} 秒）",
       "librcloneInitFailed": "librclone を初期化できませんでした: {{error}}",
       "encryptionCheckFailed": "設定が暗号化されているか確認できませんでした: {{error}}",
-      "configLoadFailed": "rclone 設定ファイルを読み込めませんでした: {{error}}"
+      "configLoadFailed": "rclone 設定ファイルを読み込めませんでした: {{error}}",
+      "latestVersionUnavailable": "rclone の最新バージョンを取得できませんでした (GitHub: {{github}}、downloads.rclone.org: {{fallback}})。システムのパッケージマネージャーまたは rclone.org から rclone をインストールし、[既存] タブで選択してください。"
     },
     "security": {
       "passwordEmpty": "パスワードを空欄にすることはできません",
