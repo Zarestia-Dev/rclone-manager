@@ -578,3 +578,75 @@ describe('Nautilus shared upload operations', () => {
     });
   });
 });
+
+describe('Nautilus operation errors', () => {
+  let service: NautilusFileOperationsService;
+  const copyUrl = vi.fn();
+  const makeDirectory = vi.fn();
+  const removeEmptyDirs = vi.fn();
+  const showError = vi.fn();
+  const openInput = vi.fn();
+  // A Tauri command rejects with the Rust error string itself, here a localized key.
+  const denied = JSON.stringify({ key: 'backendErrors.test.denied', params: { path: 'a' } });
+  const texts: Record<string, string> = {
+    'backendErrors.test.denied': 'Access to {{path}} denied',
+    'nautilus.errors.copyUrlFailed': 'Download failed: {{error}}',
+    'nautilus.errors.createFolderFailed': '{{name}} not created: {{error}}',
+    'nautilus.errors.rmdirsFailed': '{{name}} not cleaned: {{error}}',
+  };
+  const instant = (key: string, params?: Record<string, unknown>): string =>
+    (texts[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(params?.[name]));
+  const closesWith = (value: unknown): object => ({ afterClosed: () => of(value) });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    copyUrl.mockRejectedValue(denied);
+    makeDirectory.mockRejectedValue(denied);
+    // The web server's client wraps the same string in an Error.
+    removeEmptyDirs.mockRejectedValue(new Error(denied));
+    TestBed.configureTestingModule({
+      providers: [
+        NautilusFileOperationsService,
+        BackendTranslationService,
+        {
+          provide: RemoteFileOperationsService,
+          useValue: { copyUrl, makeDirectory, removeEmptyDirs },
+        },
+        {
+          provide: PathService,
+          useValue: {
+            normalizeExplorerRoot: (root: ExplorerRoot): string => `${root.name}:`,
+            normalizeRemoteForRclone: (name: string): string => `${name}:`,
+          },
+        },
+        { provide: FileSystemService, useValue: {} },
+        { provide: ModalService, useValue: {} },
+        { provide: AppSettingsService, useValue: {} },
+        { provide: RemoteManagementService, useValue: {} },
+        {
+          provide: NotificationService,
+          useValue: { showError, openInput, confirmModal: vi.fn().mockResolvedValue(true) },
+        },
+        { provide: TranslateService, useValue: { instant } },
+      ],
+    });
+    service = TestBed.inject(NautilusFileOperationsService);
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('shows the translated backend error a command rejected with', async () => {
+    openInput.mockResolvedValueOnce(closesWith({ url: 'https://example.com/f.zip' }));
+    expect(await service.openCopyUrlDialog(remote, '')).toBe(false);
+    openInput.mockResolvedValueOnce(closesWith('docs'));
+    expect(await service.openNewFolderDialog(remote, '', [])).toBeNull();
+    const folder = { entry: { Name: 'old', Path: 'old', IsDir: true } } as FileBrowserItem;
+    expect(await service.removeEmptyDirs(remote, folder)).toBe(false);
+    expect(showError.mock.calls).toEqual([
+      ['Download failed: Access to a denied'],
+      ['docs not created: Access to a denied'],
+      ['old not cleaned: Access to a denied'],
+    ]);
+  });
+});

@@ -485,7 +485,7 @@ export class NautilusFileOperationsService {
       this.notifications.showError(
         this.translate.instant('nautilus.errors.renameFailed', {
           name: item.entry.Name,
-          error: (e as Error).message || String(e),
+          error: this.backendTranslation.translateBackendMessage(e),
         })
       );
       return false;
@@ -512,7 +512,7 @@ export class NautilusFileOperationsService {
       this.notifications.showError(
         this.translate.instant('nautilus.errors.rmdirsFailed', {
           name: item.entry.Name,
-          error: (e as Error).message || String(e),
+          error: this.backendTranslation.translateBackendMessage(e),
         })
       );
       return false;
@@ -847,7 +847,7 @@ export class NautilusFileOperationsService {
       return newPath;
     } catch (err) {
       console.error('[NautilusFileOps] Failed to create folder:', err);
-      const errMsg = (err as Error)?.message || String(err);
+      const errMsg = this.backendTranslation.translateBackendMessage(err);
       this.notifications.showError(
         this.translate.instant('nautilus.errors.createFolderFailed', {
           name: folderName || '',
@@ -910,7 +910,7 @@ export class NautilusFileOperationsService {
     } catch (e) {
       this.notifications.showError(
         this.translate.instant('nautilus.errors.copyUrlFailed', {
-          error: (e as Error).message,
+          error: this.backendTranslation.translateBackendMessage(e),
         })
       );
       return false;
@@ -958,7 +958,7 @@ export class NautilusFileOperationsService {
     } catch (e) {
       this.notifications.showError(
         this.translate.instant('nautilus.errors.archiveCreateFailed', {
-          error: (e as Error).message,
+          error: this.backendTranslation.translateBackendMessage(e),
         })
       );
       return false;

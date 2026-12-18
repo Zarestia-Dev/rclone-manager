@@ -77,6 +77,7 @@ import {
   ItemOrderVisibilityResult,
 } from 'src/app/features/modals/item-order-visibility-modal/item-order-visibility-modal.component';
 import { AndroidShareService } from 'src/app/services/ui/android-share.service';
+import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 import { NautilusContextMenuComponent } from './context-menu/nautilus-context-menu.component';
 
 let nextLeftPaneId = 0;
@@ -125,6 +126,7 @@ export class NautilusComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly translate = inject(TranslateService);
   private readonly notificationService = inject(NotificationService);
+  private readonly backendTranslation = inject(BackendTranslationService);
   private readonly pathService = inject(PathService);
   private readonly formatFileSizePipe = inject(FormatFileSizePipe);
   private readonly keyboard = inject(NautilusKeyboardDirective);
@@ -1328,7 +1330,9 @@ export class NautilusComponent implements OnInit {
       );
     } catch (e) {
       this.notificationService.showError(
-        this.translate.instant('nautilus.errors.sendToFailed', { error: (e as Error).message })
+        this.translate.instant('nautilus.errors.sendToFailed', {
+          error: this.backendTranslation.translateBackendMessage(e),
+        })
       );
     }
   }
