@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  applyLegacyDeleteMode,
   findLegacyDefaultProfileKey,
   legacyGroupOptions,
   legacyMountPoint,
@@ -54,6 +55,22 @@ describe('legacy-config.utils', () => {
 
     it('finds nothing when no spelling of the default exists', () => {
       expect(findLegacyDefaultProfileKey({ Other: {} }, 'Default')).toBeUndefined();
+    });
+  });
+
+  describe('applyLegacyDeleteMode', () => {
+    it.each([
+      [{ rmdirs: true }, { deleteMode: 'filesAndEmptyFolders' }],
+      [{ rmdirs: true, deleteMode: '' }, { deleteMode: 'filesAndEmptyFolders' }],
+      [{ rmdirs: true, deleteMode: 'files' }, { deleteMode: 'files' }],
+      [{ rmdirs: true, deleteMode: 'purge' }, { deleteMode: 'purge' }],
+      [{ rmdirs: false }, {}],
+      [{}, {}],
+      [{ deleteMode: 'emptyFolders' }, { deleteMode: 'emptyFolders' }],
+    ])('maps %j to %j', (options, expected) => {
+      const copy: Record<string, unknown> = { ...options };
+      applyLegacyDeleteMode(copy);
+      expect(copy).toEqual(expected);
     });
   });
 });

@@ -71,7 +71,8 @@ fn relative_to_remote(fs: &str, remote: String) -> String {
 }
 
 /// What a Delete removes, saved as `deleteMode` in the operation's options. Without it a
-/// Delete removes the files and keeps the folders, as it always did.
+/// Delete removes the files and keeps the folders, as it always did, unless the profile still
+/// has the `rmdirs: true` that releases up to 0.3.8 saved for "remove empty directories".
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum DeleteMode {
     /// `operations/delete`: the files, obeying the filters.
@@ -87,6 +88,9 @@ enum DeleteMode {
 impl DeleteMode {
     fn from_config(config: &Value) -> Result<Self, String> {
         match config.get("deleteMode").and_then(Value::as_str) {
+            None | Some("") if config.get("rmdirs").and_then(Value::as_bool) == Some(true) => {
+                Ok(Self::FilesAndEmptyFolders)
+            }
             None | Some("" | "files") => Ok(Self::Files),
             Some("filesAndEmptyFolders") => Ok(Self::FilesAndEmptyFolders),
             Some("purge") => Ok(Self::Purge),
@@ -155,7 +159,9 @@ impl GenericTransferParams {
         }
 
         let delete_mode = if self.transfer_type == OperationType::Delete {
+            // Both are the app's, not rclone parameters.
             builder.as_map_mut().remove("deleteMode");
+            builder.as_map_mut().remove("rmdirs");
             DeleteMode::from_config(&self.rclone_config)?
         } else {
             DeleteMode::Files
@@ -2348,6 +2354,36 @@ mod tests {
             .to_rclone_body(false)
             .unwrap_err();
         assert!(error.contains("deleteMode"), "{error}");
+    }
+
+    #[test]
+    fn a_legacy_rmdirs_profile_deletes_files_and_empty_folders() {
+        for (config, mode) in [
+            (json!({"rmdirs": true}), DeleteMode::FilesAndEmptyFolders),
+            (
+                json!({"rmdirs": true, "deleteMode": ""}),
+                DeleteMode::FilesAndEmptyFolders,
+            ),
+            (
+                json!({"rmdirs": true, "deleteMode": "files"}),
+                DeleteMode::Files,
+            ),
+            (
+                json!({"rmdirs": true, "deleteMode": "purge"}),
+                DeleteMode::Purge,
+            ),
+            (json!({"rmdirs": false}), DeleteMode::Files),
+            (json!({}), DeleteMode::Files),
+        ] {
+            assert_eq!(DeleteMode::from_config(&config), Ok(mode), "{config}");
+        }
+
+        // The old key is not passed on to rclone.
+        let mut params = delete_params(None, true);
+        params.rclone_config = json!({"rmdirs": true});
+        let body = params.to_rclone_body(false).unwrap();
+        assert_eq!(body["_path"], operations::DELETE);
+        assert!(body.get("rmdirs").is_none(), "{body}");
     }
 
     #[test]
