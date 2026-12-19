@@ -1,4 +1,5 @@
-import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
+import { AbstractControl, FormControl, ValidationErrors, ValidatorFn } from '@angular/forms';
+import { ErrorStateMatcher } from '@angular/material/core';
 import { REMOTE_NAME_REGEX } from '@app/types';
 import { ValidationMessageResolver, resolveMessage } from './validator.types';
 
@@ -63,6 +64,18 @@ export function passwordMatchValidator(
     return null;
   };
 }
+
+/**
+ * Puts a `passwordMatchValidator` mismatch on the confirm field. The error lives on the
+ * group, and a mat-error only renders for its own control's errors, so the confirm field
+ * needs this matcher to show the message and its error state.
+ */
+export const passwordMismatchErrorStateMatcher: ErrorStateMatcher = {
+  isErrorState: (control: FormControl | null): boolean =>
+    !!control &&
+    (control.dirty || control.touched) &&
+    (control.invalid || control.parent?.hasError('passwordMismatch') === true),
+};
 
 export function uniqueNameValidator(config: {
   existingNames: readonly string[];
