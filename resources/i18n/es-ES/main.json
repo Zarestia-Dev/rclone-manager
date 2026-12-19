@@ -2294,6 +2294,11 @@
       "encryptedHint": "Este archivo de configuración está cifrado. Introduce su contraseña para abrirlo; al guardar se vuelve a cifrar con la misma contraseña.",
       "unlock": "Desbloquear",
       "openSecurity": "Abrir los ajustes de seguridad",
+      "copyIni": "Copiar como INI",
+      "copyName": "Copiar nombre remoto",
+      "pasteRemote": "Pegar desde el portapapeles",
+      "pasteInvalid": "El portapapeles no contiene ninguna sección de remoto para pegar. {{reason}}",
+      "clipboardUnreadable": "No se pudo leer el portapapeles. Pegue el texto directamente en el editor.",
       "warning": "Este es el archivo que usa rclone y contiene tokens y contraseñas. Un cambio lo sustituye solo después de que rclone haya leído la nueva versión.",
       "discardConfirm": "El archivo de configuración tiene cambios sin guardar. ¿Descartarlos?"
     },
