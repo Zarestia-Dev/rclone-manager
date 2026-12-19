@@ -418,4 +418,25 @@ describe('BackendService resource loading', () => {
     });
     expect(call?.[1].params.copyBackendFrom).toBeUndefined();
   });
+  it('reads and writes the config file with a null password when there is none', async () => {
+    invoke.mockResolvedValue('rev-2');
+    const service = TestBed.inject(BackendService);
+
+    await service.readConfigFile();
+    await service.readConfigFile('pässword');
+    await service.writeConfigFile('[a]\n', 'rev-1');
+    await service.writeConfigFile('[a]\n', 'rev-1', 'pässword');
+    await service.configEncryption('NAS');
+
+    const calls = invoke.mock.calls.filter(([command]) =>
+      /rclone_config_file$|config_encryption$/.test(command)
+    );
+    expect(calls.map(([command, args]) => [command, args.params ?? args])).toEqual([
+      ['read_rclone_config_file', { password: null }],
+      ['read_rclone_config_file', { password: 'pässword' }],
+      ['write_rclone_config_file', { content: '[a]\n', password: null, revision: 'rev-1' }],
+      ['write_rclone_config_file', { content: '[a]\n', password: 'pässword', revision: 'rev-1' }],
+      ['get_backend_config_encryption', { name: 'NAS' }],
+    ]);
+  });
 });

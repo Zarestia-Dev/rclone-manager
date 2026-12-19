@@ -550,6 +550,10 @@
         "description": "限制 Rclone 传输速度，格式：上传:下载",
         "placeholder": "例如 10M:5M 或 1G"
       },
+      "api_request_limit_mib": {
+        "label": "请求的最大大小 (MiB)",
+        "description": "网页界面可以向服务器发送的最大请求，例如在编辑器中保存非常大的 rclone 配置文件时。服务器会拒绝更大的请求，并在读取期间将每个请求保存在内存中。文件上传有单独的限制。"
+      },
       "completed_onboarding": {
         "label": "已完成引导",
         "description": "标记是否已完成初始化引导"
@@ -2236,6 +2240,20 @@
     }
   },
   "modals": {
+    "configEditor": {
+      "title": "rclone 配置文件",
+      "notInFile": "不在文件中",
+      "noRemotes": "此文件中还没有远程存储。",
+      "missingTitle": "正在使用的远程存储缺失",
+      "missing": "这些远程存储正在被使用（挂载、任务或已保存的项目），但已不在文件中：{{names}}。使用它们的内容将无法继续工作。",
+      "duplicateTitle": "远程存储名称重复",
+      "duplicate": "这些名称在文件中出现了多次：{{names}}。rclone 会把这些小节合并为一个远程存储，后面的值会覆盖前面的值。",
+      "encryptedHint": "此配置文件已加密。请输入密码以打开；保存时会用同一密码重新加密。",
+      "unlock": "解锁",
+      "openSecurity": "打开安全设置",
+      "warning": "这是 rclone 正在使用的文件，其中包含令牌和密码。只有在 rclone 读取新版本之后，更改才会替换该文件。",
+      "discardConfirm": "配置文件有未保存的更改。要放弃吗？"
+    },
     "actionSelection": {
       "title": "配置快捷操作",
       "description": "选择要显示在远程仪表板的按钮操作 {{name}}。最多可为 {{max}} 个操作添加星标，并通过拖拽更改它们的顺序。",
@@ -2564,6 +2582,7 @@
       "name": "名称",
       "enableAuth": "自定义身份验证",
       "selectConfigFile": "选择配置文件",
+      "editConfigFile": "编辑 rclone 配置文件",
       "activeConfigPath": "当前使用的配置路径",
       "connectionTab": "连接",
       "securityTab": "安全",
@@ -2577,7 +2596,16 @@
       "remoteSecurity": {
         "passwordStored": "已存储密码",
         "noPasswordStored": "未存储密码",
-        "limitation": "注意：Rclone 不支持通过 API 修改或验证远程配置密码。仅可通过此密码解锁远程配置。",
+        "encrypted": "配置文件已加密",
+        "notEncrypted": "配置文件未加密",
+        "passwordWorks": "已存储的密码有效",
+        "passwordWrong": "已存储的密码不正确",
+        "checking": "正在读取此后端的配置文件…",
+        "connectToCheck": "连接此后端后才能查看其配置文件是否已加密。",
+        "enterPassword": "请在上方输入密码并保存，以便应用解锁该文件。",
+        "passwordOpens": "此后端的配置文件已加密，已存储的密码可以打开它。",
+        "passwordFails": "此后端的配置文件已加密，但已存储的密码无法打开它。请在上方输入正确的密码并保存。",
+        "passwordUnused": "此后端不需要已存储的密码。",
         "removePassword": "移除已存储的密码"
       },
       "copyOptions": {
@@ -2820,6 +2848,7 @@
       "dangerous": "危险",
       "confirmDanger": "{{command}} 可能会删除数据或更改 rclone 的状态。再次按 Enter 运行，按 Esc 取消。",
       "suggestionsUnavailable": "建议不可用：无法从 rclone 读取命令列表。",
+      "configLocked": "此后端的配置文件已加密，但 rclone 没有拿到密码，因此读取配置的调用会失败。请在该后端的安全设置中输入密码。",
       "helpText": "运行任意 rclone 远程控制 (rc) 调用。\n\n  core\/version\n  operations\/list fs=drive: remote=Photos\n  operations\/list --json '{\"fs\":\"drive:\"}'\n  core\/command -a ls -a drive: -o max-depth=1\n\nkey=value 参数与 \"rclone rc\" 一样以字符串形式发送。\n-o name=value 填入 \"opt\"，-a value 填入 \"arg\"，--json 接受 JSON 对象。\n添加 _async=true 将调用作为任务运行，添加 _group=name 设置统计分组。\n\nTab 补全命令，↑\/↓ 浏览历史，Ctrl+L 或 \"clear\" 清空控制台。\nhelp <命令> 会打开某个调用的文档，左侧的 API 列表可浏览全部调用。",
       "errors": {
         "empty": "请先输入命令。",
@@ -3402,6 +3431,10 @@
       }
     },
     "modals": {
+      "configFile": {
+        "message": "这是 rclone 正在使用的配置文件。如果删除、重命名或移动它，rclone 下次启动时将丢失其中定义的远程存储。",
+        "messageFolder": "所选文件夹包含 rclone 正在使用的配置文件。如果删除、重命名或移动该文件夹，rclone 下次启动时将丢失该文件中定义的远程存储。"
+      },
       "delete": {
         "title": "删除项目",
         "messageSingle": "确定要删除 \"{{name}}\" 吗？",
@@ -3908,6 +3941,16 @@
     }
   },
   "backendErrors": {
+    "configEditor": {
+      "unsupportedEncryption": "此配置文件使用的加密版本，本应用无法打开。",
+      "corrupt": "加密的配置文件已损坏或不完整。",
+      "writeFailed": "无法写入配置文件：{{error}}",
+      "notText": "配置文件不是有效的 UTF-8 文本。",
+      "readFailed": "无法读取配置文件：{{error}}",
+      "rejected": "rclone 未接受新的配置文件，因此没有做任何更改：{{error}}",
+      "changedOnDisk": "配置文件在打开后发生了变化，例如 rclone 更新了令牌。请刷新后重新编辑。",
+      "notReloaded": "rclone 没有加载新的配置文件，因此已恢复原来的文件。"
+    },
     "bootSync": {
       "unsupported": "此配置文件或引擎无法在登录 Windows 前同步。",
       "configPasswordInvalid": "无法用此密码打开专用的 rclone 配置。",
@@ -4047,7 +4090,8 @@
       "profileNotRunning": "在 {{remote}} 上未找到配置文件 '{{profile}}' 正在运行的服务"
     },
     "request": {
-      "failed": "请求失败：{{error}}"
+      "failed": "请求失败：{{error}}",
+      "tooLarge": "请求超过了服务器 {{limit}} MiB 的上限。请在“偏好设置 › 核心”中调大“请求的最大大小 (MiB)”，然后重试。"
     },
     "file": {
       "driveRoot": "不能选择磁盘根目录（如 D:\\)作为挂载点，请选择或创建子文件夹。",

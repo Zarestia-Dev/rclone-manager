@@ -38,6 +38,7 @@ import {
   ExportType,
   ExportModalData,
   PendingProfile,
+  BackendModalData,
 } from '@app/types';
 import { ShortcutContext } from 'src/app/shared/models/shortcut-definitions';
 import type { CheckCompareData } from '../../shared/detail-shared/transfer-activity-panel/check-compare-dialog.component';
@@ -322,6 +323,10 @@ export class ModalService extends TauriBaseService {
     vault: () =>
       import('../../features/modals/settings/vault-modal/vault-modal.component').then(
         m => m.VaultModalComponent
+      ),
+    'config-editor': () =>
+      import('../../features/modals/settings/config-editor-modal/config-editor-modal.component').then(
+        m => m.ConfigEditorModalComponent
       ),
     'check-compare': () =>
       import('../../shared/detail-shared/transfer-activity-panel/check-compare-dialog.component').then(
@@ -742,10 +747,10 @@ export class ModalService extends TauriBaseService {
     );
   }
 
-  openBackend<TResult = unknown>(): DialogRefLike<TResult> {
+  openBackend<TResult = unknown>(data?: BackendModalData): DialogRefLike<TResult> {
     return this.openModal(
       'backend',
-      { ...STANDARD_MODAL_SIZE, disableClose: true },
+      { ...STANDARD_MODAL_SIZE, disableClose: true, data },
       {
         title: this.translate.instant('modals.backend.title'),
         width: 680,
@@ -810,6 +815,16 @@ export class ModalService extends TauriBaseService {
         height: 600,
       }
     );
+  }
+
+  openConfigEditor<TResult = boolean>(): DialogRefLike<TResult> {
+    return this.openModal('config-editor', {
+      ...STANDARD_MODAL_SIZE,
+      maxWidth: '1100px',
+      height: '85vh',
+      maxHeight: '900px',
+      disableClose: true,
+    });
   }
 
   openAlerts<TResult = unknown>(): DialogRefLike<TResult> {

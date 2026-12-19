@@ -223,11 +223,11 @@
   "sidebar": {
     "toggleSidebar": "Alternar barra lateral",
     "toggleSearch": "Alternar barra de pesquisa",
-    "remotes": "Controles remotos",
+    "remotes": "Remotos",
     "searchPlaceholder": "Busque os remotos...",
     "hiddenOnDashboard": "Oculto na Dashboard",
     "searchAriaLabel": "Procure remotos",
-    "noRemotesFound": "Nenhum controle remoto encontrado correspondente a \"{{term}}\".",
+    "noRemotesFound": "Nenhum remoto encontrado correspondente a \"{{term}}\".",
     "noRemotesConfigured": "Remotos não configurados",
     "aria": {
       "mountStatus": "Status de montagem",
@@ -556,6 +556,10 @@
         "label": "Limite de Largura de Banda",
         "description": "Limite o uso da largura de banda utilizada pelas transferências do Rclone. Formato: 'upload:download'",
         "placeholder": "por exemplo, 10M:5M ou 1G"
+      },
+      "api_request_limit_mib": {
+        "label": "Tamanho máximo da requisição (MiB)",
+        "description": "A maior requisição que a interface web pode enviar ao servidor, por exemplo ao salvar no editor um arquivo de configuração do rclone muito grande. O servidor recusa as requisições maiores e mantém cada uma na memória enquanto a lê. Os envios de arquivos têm um limite próprio."
       },
       "completed_onboarding": {
         "label": "Onboarding Concluído",
@@ -1483,7 +1487,7 @@
       "invalidChars": "O nome contém caracteres inválidos",
       "invalidStart": "O nome não pode começar com um traço ou espaço",
       "invalidEnd": "O nome não pode terminar com um espaço",
-      "nameTaken": "Um controle remoto com este nome já existe",
+      "nameTaken": "Um remoto com este nome já existe",
       "noMatchingTypes": "Nenhum tipo de remoto correspondente",
       "loadingOptions": "Carregando opções de configuração...",
       "advancedSettingsCount": "Configurações avançadas ({{count}})",
@@ -2260,6 +2264,20 @@
     }
   },
   "modals": {
+    "configEditor": {
+      "title": "Arquivo de configuração do rclone",
+      "notInFile": "Não está no arquivo",
+      "noRemotes": "Este arquivo ainda não tem remotos.",
+      "missingTitle": "Há remotos em uso ausentes",
+      "missing": "Estes remotos estão em uso (por uma montagem, uma tarefa ou um item salvo), mas não estão mais no arquivo: {{names}}. O que os usa deixará de funcionar.",
+      "duplicateTitle": "Nomes de remotos repetidos",
+      "duplicate": "Estes nomes aparecem mais de uma vez no arquivo: {{names}}. O rclone mescla as seções em um único remoto, e os valores posteriores substituem os anteriores.",
+      "encryptedHint": "Este arquivo de configuração está criptografado. Digite a senha para abri-lo; ao salvar, ele é criptografado de novo com a mesma senha.",
+      "unlock": "Desbloquear",
+      "openSecurity": "Abrir configurações de segurança",
+      "warning": "Este é o arquivo que o rclone usa e ele contém tokens e senhas. Uma alteração só o substitui depois que o rclone lê a nova versão.",
+      "discardConfirm": "O arquivo de configuração tem alterações não salvas. Descartá-las?"
+    },
     "actionSelection": {
       "title": "Configurar Ações Rápidas",
       "description": "Selecione quais ações exibir como botões na tela remota para {{name}}. Até {{max}} ações disponíveis; arraste-as para mudar sua ordem.",
@@ -2529,7 +2547,7 @@
           "description": "Detalhes de conexão remota salvos"
         },
         "remotes": {
-          "label": "Controles remotos",
+          "label": "Remotos",
           "description": "Configuração de dados de remoto do Rclone"
         },
         "alerts": {
@@ -2588,6 +2606,7 @@
       "name": "Nome",
       "enableAuth": "Personalizar Autenticação",
       "selectConfigFile": "Selecione o Arquivo de Configuração",
+      "editConfigFile": "Editar o arquivo de configuração do rclone",
       "activeConfigPath": "Caminho da Configuração Ativa",
       "connectionTab": "Conexão",
       "securityTab": "Segurança",
@@ -2601,7 +2620,16 @@
       "remoteSecurity": {
         "passwordStored": "Senha Armazenada",
         "noPasswordStored": "Nenhuma Senha Armazenada",
-        "limitation": "Nota: O rclone não suporta a alteração ou verificação de senhas de configuração remota através da API. Você pode apenas desbloquear a configuração remota por meio dessa senha.",
+        "encrypted": "Arquivo de Configuração Criptografado",
+        "notEncrypted": "Arquivo de Configuração Não Criptografado",
+        "passwordWorks": "A Senha Armazenada Funciona",
+        "passwordWrong": "A Senha Armazenada Está Incorreta",
+        "checking": "Lendo o arquivo de configuração deste backend…",
+        "connectToCheck": "Conecte-se a este backend para saber se o arquivo de configuração dele está criptografado.",
+        "enterPassword": "Digite a senha acima e salve para que o aplicativo possa desbloquear o arquivo.",
+        "passwordOpens": "O arquivo de configuração deste backend está criptografado e a senha armazenada o abre.",
+        "passwordFails": "O arquivo de configuração deste backend está criptografado e a senha armazenada não o abre. Digite a senha correta acima e salve.",
+        "passwordUnused": "Este backend não precisa da senha armazenada.",
         "removePassword": "Remover Senha Armazenada"
       },
       "copyOptions": {
@@ -2846,6 +2874,7 @@
       "dangerous": "Perigoso",
       "confirmDanger": "{{command}} pode excluir dados ou alterar o estado do rclone. Pressione Enter novamente para executar, Esc para cancelar.",
       "suggestionsUnavailable": "As sugestões não estão disponíveis: não foi possível ler a lista de comandos do rclone.",
+      "configLocked": "O arquivo de configuração deste backend está criptografado e o rclone não recebeu a senha dele, por isso as chamadas que leem a configuração falham. Digite a senha nas configurações de segurança do backend.",
       "helpText": "Execute qualquer chamada de controle remoto (rc) do rclone.\n\n  core\/version\n  operations\/list fs=drive: remote=Photos\n  operations\/list --json '{\"fs\":\"drive:\"}'\n  core\/command -a ls -a drive: -o max-depth=1\n\nOs pares chave=valor são enviados como strings, como em \"rclone rc\".\n-o nome=valor preenche \"opt\", -a valor preenche \"arg\" e --json aceita um objeto JSON.\nAdicione _async=true para executar a chamada como tarefa, _group=nome para definir um grupo de estatísticas.\n\nTab completa um comando, ↑\/↓ percorrem o histórico, Ctrl+L ou \"clear\" esvazia o console.\nhelp <comando> abre a documentação de uma chamada, e a lista de API à esquerda permite explorar todas elas.",
       "errors": {
         "empty": "Digite um comando primeiro.",
@@ -3443,6 +3472,10 @@
       }
     },
     "modals": {
+      "configFile": {
+        "message": "Este é o arquivo de configuração que o rclone usa. Se você excluí-lo, renomeá-lo ou movê-lo, o rclone perderá os remotos que ele define na próxima vez que iniciar.",
+        "messageFolder": "Uma pasta selecionada contém o arquivo de configuração que o rclone usa. Se você excluir, renomear ou mover a pasta, o rclone perderá os remotos que esse arquivo define na próxima vez que iniciar."
+      },
       "delete": {
         "title": "Excluir Itens",
         "messageSingle": "Você tem certeza de que deseja excluir \"{{name}}\"?",
@@ -3979,6 +4012,16 @@
     }
   },
   "backendErrors": {
+    "configEditor": {
+      "unsupportedEncryption": "Este arquivo de configuração usa uma versão de criptografia que o aplicativo não consegue abrir.",
+      "corrupt": "O arquivo de configuração criptografado está danificado ou incompleto.",
+      "writeFailed": "Não foi possível gravar o arquivo de configuração: {{error}}",
+      "notText": "O arquivo de configuração não é um texto UTF-8 válido.",
+      "readFailed": "Não foi possível ler o arquivo de configuração: {{error}}",
+      "rejected": "O rclone não aceitou o novo arquivo de configuração, então nada foi alterado: {{error}}",
+      "changedOnDisk": "O arquivo de configuração mudou depois de aberto, por exemplo quando o rclone renovou um token. Atualize-o e refaça suas edições.",
+      "notReloaded": "O rclone não carregou o novo arquivo de configuração, então o arquivo anterior foi restaurado."
+    },
     "bootSync": {
       "unsupported": "Este perfil ou mecanismo não pode sincronizar antes do login no Windows.",
       "configPasswordInvalid": "Não foi possível abrir a configuração dedicada do rclone com esta senha.",
@@ -4118,7 +4161,8 @@
       "profileNotRunning": "Nenhum servidor em execução encontrado para o perfil '{{profile}}' em {{remote}}"
     },
     "request": {
-      "failed": "Solicitação falhou: {{error}}"
+      "failed": "Solicitação falhou: {{error}}",
+      "tooLarge": "A requisição ultrapassa o limite de {{limit}} MiB do servidor. Aumente “Tamanho máximo da requisição (MiB)” em Preferências › Núcleo e tente novamente."
     },
     "file": {
       "driveRoot": "Não é possível selecionar uma raiz de drive (por exemplo, D:\\) como um ponto de montagem. Por favor, selecione ou crie uma subpastas.",

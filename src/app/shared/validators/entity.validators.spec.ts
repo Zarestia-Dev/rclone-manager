@@ -1,8 +1,9 @@
-import { FormControl, FormGroup } from '@angular/forms';
+import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { describe, it, expect } from 'vitest';
 import {
   remoteNameValidator,
   passwordMatchValidator,
+  passwordMismatchErrorStateMatcher,
   uniqueNameValidator,
   forbiddenCharsValidator,
   duplicateNameValidator,
@@ -46,6 +47,52 @@ describe('entity.validators', () => {
       expect(validator(group)).toEqual({
         passwordMismatch: { message: 'validators.passwordMismatch' },
       });
+    });
+  });
+
+  describe('passwordMismatchErrorStateMatcher', () => {
+    const mismatchGroup = (confirm: string): FormGroup =>
+      new FormGroup(
+        {
+          pwd: new FormControl('secret'),
+          confirm: new FormControl(confirm),
+        },
+        { validators: passwordMatchValidator('pwd', 'confirm') }
+      );
+
+    it('shows the confirm field as in error while the typed confirmation differs', () => {
+      const group = mismatchGroup('different');
+      const confirm = group.get('confirm') as FormControl;
+      confirm.markAsDirty();
+
+      expect(passwordMismatchErrorStateMatcher.isErrorState(confirm, null)).toBe(true);
+    });
+
+    it('does not show an error before the user has touched the confirm field', () => {
+      const confirm = mismatchGroup('different').get('confirm') as FormControl;
+
+      expect(passwordMismatchErrorStateMatcher.isErrorState(confirm, null)).toBe(false);
+    });
+
+    it('clears the error state when the confirmation matches', () => {
+      const group = mismatchGroup('different');
+      const confirm = group.get('confirm') as FormControl;
+      confirm.markAsDirty();
+      confirm.setValue('secret');
+
+      expect(passwordMismatchErrorStateMatcher.isErrorState(confirm, null)).toBe(false);
+    });
+
+    it('still reports the field own errors, such as required', () => {
+      const confirm = new FormControl('', [Validators.required]);
+      confirm.markAsDirty();
+      confirm.setValue('');
+
+      expect(passwordMismatchErrorStateMatcher.isErrorState(confirm, null)).toBe(true);
+    });
+
+    it('treats a missing control as no error', () => {
+      expect(passwordMismatchErrorStateMatcher.isErrorState(null, null)).toBe(false);
     });
   });
 

@@ -157,6 +157,12 @@ export class NautilusActionsService {
       return;
     }
 
+    // The active config file opens in its editor: the viewer would show the file raw.
+    if (this.fileOps.holdsConfigFile(item) && !item.entry.IsDir) {
+      this.modalService.openConfigEditor();
+      return;
+    }
+
     const isLocal = item.meta.isLocal;
     // The viewer has one root for its entire playlist. Starred items can span roots.
     const files = activePaneFiles.filter(
@@ -372,6 +378,8 @@ export class NautilusActionsService {
       .activeFiles()
       .map(f => f.entry.Name)
       .filter(name => !selected.has(name));
+
+    if (!(await this.fileOps.confirmConfigFile(items, 'common.continue'))) return;
 
     const ref = this.modalService.openMultiRename({ items, remote, existingNames });
 

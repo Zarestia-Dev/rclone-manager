@@ -550,6 +550,10 @@
         "description": "Rclone転送で使用する帯域幅を制限します。形式: '送信:受信'",
         "placeholder": "例: 10M:5M または 1G"
       },
+      "api_request_limit_mib": {
+        "label": "リクエストの最大サイズ (MiB)",
+        "description": "Web インターフェースがサーバーに送信できるリクエストの最大サイズです。たとえば、非常に大きな rclone 設定ファイルをエディターで保存するときに関係します。サーバーはこれより大きなリクエストを拒否し、読み込み中は各リクエストをメモリに保持します。ファイルのアップロードには別の上限があります。"
+      },
       "completed_onboarding": {
         "label": "オンボーディング完了フラグ",
         "description": "ユーザーがオンボーディングプロセスを完了したかどうか。"
@@ -2236,6 +2240,20 @@
     }
   },
   "modals": {
+    "configEditor": {
+      "title": "rclone設定ファイル",
+      "notInFile": "ファイルにありません",
+      "noRemotes": "このファイルにはまだリモートがありません。",
+      "missingTitle": "使用中のリモートが見つかりません",
+      "missing": "次のリモートは使用されています（マウント、ジョブ、または保存済みの項目）が、ファイルに存在しません: {{names}}。これらを使用しているものは動作しなくなります。",
+      "duplicateTitle": "リモート名が重複しています",
+      "duplicate": "次の名前がファイル内に複数回あります: {{names}}。rclone はこれらのセクションを 1 つのリモートに統合し、後の値が前の値を置き換えます。",
+      "encryptedHint": "この設定ファイルは暗号化されています。開くにはパスワードを入力してください。保存すると同じパスワードで再び暗号化されます。",
+      "unlock": "ロック解除",
+      "openSecurity": "セキュリティ設定を開く",
+      "warning": "これはrcloneが使用しているファイルで、トークンとパスワードが含まれています。変更は、rcloneが新しい内容を読み込めた後にのみファイルへ反映されます。",
+      "discardConfirm": "設定ファイルに未保存の変更があります。破棄しますか？"
+    },
     "actionSelection": {
       "title": "クイックアクションの設定",
       "description": "{{name}} のリモートダッシュボード上にボタンとして表示するアクションを選択します。最大 {{max}} 個のアクションにスターを付け、ドラッグして並べ替えることができます。",
@@ -2564,6 +2582,7 @@
       "name": "名前",
       "enableAuth": "認証のカスタマイズ",
       "selectConfigFile": "設定ファイルを選択",
+      "editConfigFile": "rclone設定ファイルを編集",
       "activeConfigPath": "アクティブな設定パス",
       "connectionTab": "接続",
       "securityTab": "セキュリティ",
@@ -2577,7 +2596,16 @@
       "remoteSecurity": {
         "passwordStored": "パスワード保存済み",
         "noPasswordStored": "パスワード未保存",
-        "limitation": "注記: RcloneはAPI経由でのリモート設定パスワードの変更や検証をサポートしていません。このパスワードでリモート設定のロック解除のみ行えます。",
+        "encrypted": "設定ファイルは暗号化済み",
+        "notEncrypted": "設定ファイルは暗号化されていません",
+        "passwordWorks": "保存済みパスワードは有効です",
+        "passwordWrong": "保存済みパスワードが正しくありません",
+        "checking": "このバックエンドの設定ファイルを読み込んでいます…",
+        "connectToCheck": "設定ファイルが暗号化されているか確認するには、このバックエンドに接続してください。",
+        "enterPassword": "アプリがファイルのロックを解除できるよう、上にパスワードを入力して保存してください。",
+        "passwordOpens": "このバックエンドの設定ファイルは暗号化されており、保存済みパスワードで開けます。",
+        "passwordFails": "このバックエンドの設定ファイルは暗号化されていますが、保存済みパスワードでは開けません。上に正しいパスワードを入力して保存してください。",
+        "passwordUnused": "このバックエンドには保存済みパスワードは不要です。",
         "removePassword": "保存済みパスワードを削除"
       },
       "copyOptions": {
@@ -2820,6 +2848,7 @@
       "dangerous": "危険",
       "confirmDanger": "{{command}} はデータを削除したり rclone の状態を変更したりする可能性があります。実行するにはもう一度 Enter、キャンセルするには Esc を押してください。",
       "suggestionsUnavailable": "候補を表示できません: rclone からコマンド一覧を取得できませんでした。",
+      "configLocked": "このバックエンドの設定ファイルは暗号化されていますが、rclone にパスワードが渡されていないため、設定を読み取る呼び出しは失敗します。バックエンドのセキュリティ設定でパスワードを入力してください。",
       "helpText": "rclone のリモートコントロール (rc) 呼び出しを実行します。\n\n  core\/version\n  operations\/list fs=drive: remote=Photos\n  operations\/list --json '{\"fs\":\"drive:\"}'\n  core\/command -a ls -a drive: -o max-depth=1\n\nkey=value は \"rclone rc\" と同じく文字列として送信されます。\n-o name=value は \"opt\"、-a value は \"arg\" に入り、--json は JSON オブジェクトを受け取ります。\n_async=true を付けるとジョブとして実行し、_group=name で統計グループを指定できます。\n\nTab でコマンドを補完、↑\/↓ で履歴を移動、Ctrl+L または \"clear\" でコンソールを消去します。\nhelp <コマンド> で呼び出しのドキュメントを開けます。左側の API 一覧からすべての呼び出しを閲覧できます。",
       "errors": {
         "empty": "先にコマンドを入力してください。",
@@ -3402,6 +3431,10 @@
       }
     },
     "modals": {
+      "configFile": {
+        "message": "これはrcloneが使用している設定ファイルです。削除、名前の変更、移動を行うと、次回rcloneを起動したときに、このファイルで定義されたリモートが失われます。",
+        "messageFolder": "選択したフォルダに、rclone が使用している設定ファイルが含まれています。フォルダを削除、名前変更、移動すると、次回 rclone を起動したときに、そのファイルで定義されたリモートが失われます。"
+      },
       "delete": {
         "title": "項目の削除",
         "messageSingle": "「{{name}}」を削除してもよろしいですか?",
@@ -3908,6 +3941,16 @@
     }
   },
   "backendErrors": {
+    "configEditor": {
+      "unsupportedEncryption": "この設定ファイルは、このアプリで開けない暗号化バージョンを使用しています。",
+      "corrupt": "暗号化された設定ファイルが破損しているか、不完全です。",
+      "writeFailed": "設定ファイルを書き込めませんでした: {{error}}",
+      "notText": "設定ファイルが有効なUTF-8テキストではありません。",
+      "readFailed": "設定ファイルを読み込めませんでした: {{error}}",
+      "rejected": "rcloneが新しい設定ファイルを受け付けなかったため、何も変更されていません: {{error}}",
+      "changedOnDisk": "設定ファイルを開いた後に内容が変わりました（たとえばrcloneがトークンを更新した場合）。更新してから、もう一度編集してください。",
+      "notReloaded": "rcloneが新しい設定ファイルを読み込めなかったため、元のファイルに戻しました。"
+    },
     "bootSync": {
       "unsupported": "このプロファイルまたはエンジンは Windows のサインイン前に同期できません。",
       "configPasswordInvalid": "このパスワードでは専用の rclone 構成を開けませんでした。",
@@ -4047,7 +4090,8 @@
       "profileNotRunning": "{{remote}} のプロファイル「{{profile}}」で実行中のサーバーが見つかりません"
     },
     "request": {
-      "failed": "リクエストに失敗しました: {{error}}"
+      "failed": "リクエストに失敗しました: {{error}}",
+      "tooLarge": "リクエストがサーバーの上限 {{limit}} MiB を超えています。[環境設定] › [コア] の「リクエストの最大サイズ (MiB)」を大きくして、もう一度お試しください。"
     },
     "file": {
       "driveRoot": "ドライブのルート（D:\\ など）をマウントポイントとして選択することはできません。サブフォルダを選択または作成してください。",

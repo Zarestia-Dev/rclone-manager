@@ -557,6 +557,10 @@
         "description": "Limitar el ancho de banda utilizado por las transferencias de Rclone. Formato: 'carga:descarga'",
         "placeholder": "p. ej., 10M:5M o 1G"
       },
+      "api_request_limit_mib": {
+        "label": "Tamaño máximo de solicitud (MiB)",
+        "description": "La solicitud más grande que la interfaz web puede enviar al servidor, por ejemplo al guardar en el editor un archivo de configuración de rclone muy grande. El servidor rechaza las solicitudes mayores y mantiene cada una en memoria mientras la lee. Las subidas de archivos tienen su propio límite."
+      },
       "completed_onboarding": {
         "label": "Incorporación completada",
         "description": "Indica si el proceso de incorporación se ha completado."
@@ -2260,6 +2264,20 @@
     }
   },
   "modals": {
+    "configEditor": {
+      "title": "Archivo de configuración de rclone",
+      "notInFile": "No está en el archivo",
+      "noRemotes": "Este archivo todavía no tiene remotos.",
+      "missingTitle": "Faltan remotos en uso",
+      "missing": "Algo usa estos remotos (un montaje, una tarea o un elemento guardado), pero ya no están en el archivo: {{names}}. Lo que los usa dejará de funcionar.",
+      "duplicateTitle": "Nombres de remotos repetidos",
+      "duplicate": "Estos nombres aparecen más de una vez en el archivo: {{names}}. rclone combina las secciones en un solo remoto y los valores posteriores reemplazan a los anteriores.",
+      "encryptedHint": "Este archivo de configuración está cifrado. Introduce su contraseña para abrirlo; al guardar se vuelve a cifrar con la misma contraseña.",
+      "unlock": "Desbloquear",
+      "openSecurity": "Abrir los ajustes de seguridad",
+      "warning": "Este es el archivo que usa rclone y contiene tokens y contraseñas. Un cambio lo sustituye solo después de que rclone haya leído la nueva versión.",
+      "discardConfirm": "El archivo de configuración tiene cambios sin guardar. ¿Descartarlos?"
+    },
     "actionSelection": {
       "title": "Configurar acciones rápidas",
       "description": "Elija qué acciones mostrar como botones en el panel remoto para {{name}}. Marque con una estrella hasta {{max}} acciones y arrástrelas para cambiar su orden.",
@@ -2588,6 +2606,7 @@
       "name": "Nombre",
       "enableAuth": "Personalizar autenticación",
       "selectConfigFile": "Seleccionar archivo de configuración",
+      "editConfigFile": "Editar el archivo de configuración de rclone",
       "activeConfigPath": "Ruta de configuración activa",
       "connectionTab": "Conexión",
       "securityTab": "Seguridad",
@@ -2601,7 +2620,16 @@
       "remoteSecurity": {
         "passwordStored": "Contraseña guardada",
         "noPasswordStored": "No hay contraseña guardada",
-        "limitation": "Nota: Rclone no admite cambiar o verificar contraseñas de configuración remota a través de la API. Solo puede desbloquear la configuración remota a través de esta contraseña.",
+        "encrypted": "Archivo de configuración cifrado",
+        "notEncrypted": "Archivo de configuración sin cifrar",
+        "passwordWorks": "La contraseña guardada funciona",
+        "passwordWrong": "La contraseña guardada no es correcta",
+        "checking": "Leyendo el archivo de configuración de este backend…",
+        "connectToCheck": "Conéctate a este backend para saber si su archivo de configuración está cifrado.",
+        "enterPassword": "Introduce su contraseña arriba y guarda para que la aplicación pueda desbloquear el archivo.",
+        "passwordOpens": "El archivo de configuración de este backend está cifrado y la contraseña guardada lo abre.",
+        "passwordFails": "El archivo de configuración de este backend está cifrado y la contraseña guardada no lo abre. Introduce la contraseña correcta arriba y guarda.",
+        "passwordUnused": "Este backend no necesita la contraseña guardada.",
         "removePassword": "Eliminar contraseña guardada"
       },
       "copyOptions": {
@@ -2846,6 +2874,7 @@
       "dangerous": "Peligroso",
       "confirmDanger": "{{command}} puede borrar datos o cambiar el estado de rclone. Pulsa Intro de nuevo para ejecutarlo, Esc para cancelar.",
       "suggestionsUnavailable": "Las sugerencias no están disponibles: no se pudo leer la lista de comandos de rclone.",
+      "configLocked": "El archivo de configuración de este backend está cifrado y rclone no tiene su contraseña, por lo que fallan las llamadas que leen la configuración. Introduce la contraseña en los ajustes de seguridad del backend.",
       "helpText": "Ejecuta cualquier llamada de control remoto (rc) de rclone.\n\n  core\/version\n  operations\/list fs=drive: remote=Photos\n  operations\/list --json '{\"fs\":\"drive:\"}'\n  core\/command -a ls -a drive: -o max-depth=1\n\nLos pares clave=valor se envían como cadenas, igual que \"rclone rc\".\n-o nombre=valor rellena \"opt\", -a valor rellena \"arg\" y --json acepta un objeto JSON.\nAñade _async=true para ejecutar la llamada como trabajo, _group=nombre para fijar un grupo de estadísticas.\n\nTab completa un comando, ↑\/↓ recorren el historial, Ctrl+L o \"clear\" vacían la consola.\nhelp <comando> abre la documentación de una llamada, y la lista de API de la izquierda permite explorarlas todas.",
       "errors": {
         "empty": "Escribe primero un comando.",
@@ -3443,6 +3472,10 @@
       }
     },
     "modals": {
+      "configFile": {
+        "message": "Este es el archivo de configuración que usa rclone. Si lo eliminas, renombras o mueves, rclone perderá los remotos que define la próxima vez que se inicie.",
+        "messageFolder": "Una carpeta seleccionada contiene el archivo de configuración que usa rclone. Si eliminas, renombras o mueves la carpeta, rclone perderá los remotos que define ese archivo la próxima vez que se inicie."
+      },
       "delete": {
         "title": "Eliminar Elementos",
         "messageSingle": "¿Está seguro de que desea eliminar \"{{name}}\"?",
@@ -3979,6 +4012,16 @@
     }
   },
   "backendErrors": {
+    "configEditor": {
+      "unsupportedEncryption": "Este archivo de configuración usa una versión de cifrado que esta aplicación no puede abrir.",
+      "corrupt": "El archivo de configuración cifrado está dañado o incompleto.",
+      "writeFailed": "No se pudo escribir el archivo de configuración: {{error}}",
+      "notText": "El archivo de configuración no es texto UTF-8 válido.",
+      "readFailed": "No se pudo leer el archivo de configuración: {{error}}",
+      "rejected": "rclone no aceptó el nuevo archivo de configuración, por lo que no se cambió nada: {{error}}",
+      "changedOnDisk": "El archivo de configuración cambió después de abrirlo, por ejemplo porque rclone renovó un token. Actualízalo y vuelve a hacer tus cambios.",
+      "notReloaded": "rclone no cargó el nuevo archivo de configuración, así que se restauró el archivo anterior."
+    },
     "bootSync": {
       "unsupported": "Este perfil o motor no puede sincronizar antes de iniciar sesión en Windows.",
       "configPasswordInvalid": "No se pudo abrir la configuración dedicada de rclone con esta contraseña.",
@@ -4118,7 +4161,8 @@
       "profileNotRunning": "No se encontró ningún servidor en ejecución para el perfil '{{profile}}' en {{remote}}"
     },
     "request": {
-      "failed": "Solicitud fallida: {{error}}"
+      "failed": "Solicitud fallida: {{error}}",
+      "tooLarge": "La solicitud supera el límite de {{limit}} MiB del servidor. Aumenta «Tamaño máximo de solicitud (MiB)» en Preferencias › Núcleo e inténtalo de nuevo."
     },
     "file": {
       "driveRoot": "No se puede seleccionar la raíz de una unidad (p. ej., D:\\) como punto de montaje. Por favor seleccione o cree una subcarpeta.",
