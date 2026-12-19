@@ -341,9 +341,22 @@ mod tests {
         }
     }
 
+    /// An app on a host that must never restart and that the core may update,
+    /// whatever machine runs the test.
+    fn binary_app() -> AppHandle {
+        use super::super::policy::{InstallationKind, TestEnvironment, test_policy};
+        let app = AppHandle::new(Arc::new(BinaryHost), Default::default());
+        app.manage(TestEnvironment::Policy(test_policy(
+            InstallationKind::Server,
+            false,
+            None,
+        )));
+        app
+    }
+
     /// An app on a host that must never restart, with `update` staged.
     fn staged_app(update: StagedUpdate) -> AppHandle {
-        let app = AppHandle::new(Arc::new(BinaryHost), Default::default());
+        let app = binary_app();
         let state = AppUpdaterState::default();
         {
             let mut data = state.data.lock();
@@ -439,7 +452,9 @@ mod tests {
         update.gate = Some((entered.clone(), release.clone()));
         let app = staged_app(update);
         let request = crate::utils::spawn(apply_app_update(app.clone()));
-        entered.notified().await;
+        tokio::time::timeout(std::time::Duration::from_secs(5), entered.notified())
+            .await
+            .expect("the staged package is read");
         assert_eq!(
             app.state::<AppUpdaterState>().data.lock().state,
             UpdateState::Installing
@@ -459,7 +474,7 @@ mod tests {
 
     #[tokio::test]
     async fn an_update_that_is_not_ready_to_restart_is_not_applied() {
-        let app = AppHandle::new(Arc::new(BinaryHost), Default::default());
+        let app = binary_app();
         let state = AppUpdaterState::default();
         {
             let mut data = state.data.lock();

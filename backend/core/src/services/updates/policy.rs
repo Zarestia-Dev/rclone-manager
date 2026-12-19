@@ -68,9 +68,20 @@ pub struct UpdatePolicy {
 pub async fn get_update_policy(app: AppHandle) -> UpdatePolicy {
     let build = app.host().installation_kind();
     let flatpak_id = app.product().flatpak_id;
-    crate::utils::spawn_blocking(move || detect_policy(build, flatpak_id))
-        .await
-        .unwrap_or_else(|_| external(InstallationKind::Unknown, None, None))
+    #[cfg(test)]
+    let declared = match app.try_state::<TestEnvironment>().as_deref() {
+        Some(TestEnvironment::Policy(policy)) => return policy.clone(),
+        Some(TestEnvironment::Deployment(deployment)) => Some(*deployment),
+        None => None,
+    };
+    crate::utils::spawn_blocking(move || {
+        let deployment = crate::utils::app::platform::deployment_type();
+        #[cfg(test)]
+        let deployment = declared.map_or(deployment, |declared| declared.map(str::to_owned));
+        detect_policy(build, flatpak_id, deployment.as_deref())
+    })
+    .await
+    .unwrap_or_else(|_| external(InstallationKind::Unknown, None, None))
 }
 
 /// Ownership declared by the deployment or found on the system. It decides the
@@ -148,14 +159,18 @@ fn external(
     }
 }
 
-fn detect_policy(build: InstallationKind, flatpak_id: &str) -> UpdatePolicy {
+fn detect_policy(
+    build: InstallationKind,
+    flatpak_id: &str,
+    deployment: Option<&str>,
+) -> UpdatePolicy {
     let executable = std::env::current_exe().ok();
     let owner = executable
         .as_deref()
         .and_then(|path| package_owner(path, build));
     let owner_kind = owner.as_ref().map(|(kind, _)| *kind);
     let declared = declared_kind(
-        crate::utils::app::platform::deployment_type().as_deref(),
+        deployment,
         cfg!(feature = "flatpak") || std::path::Path::new("/.flatpak-info").exists(),
         owner_kind,
     );
@@ -445,6 +460,17 @@ fn package_owner(
     _build: InstallationKind,
 ) -> Option<(InstallationKind, String)> {
     None
+}
+
+/// What a test says about the machine instead of reading the one it runs on
+/// (`/.dockerenv`, `RCLONE_MANAGER_INSTALLATION_TYPE`, a writable binary). It is
+/// state of the test's own app, so tests running in parallel do not share it.
+#[cfg(test)]
+pub(crate) enum TestEnvironment {
+    /// The policy itself.
+    Policy(UpdatePolicy),
+    /// The deployment the environment declares; the rest is detected.
+    Deployment(Option<&'static str>),
 }
 
 #[cfg(test)]
