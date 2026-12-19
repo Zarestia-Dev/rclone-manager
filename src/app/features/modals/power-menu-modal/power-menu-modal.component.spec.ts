@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatDialogRef } from '@angular/material/dialog';
-import { provideTranslateService } from '@ngx-translate/core';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { signal } from '@angular/core';
+import { EMPTY } from 'rxjs';
 
 import { PowerMenuModalComponent } from './power-menu-modal.component';
 import { AppLifecycleService } from '../../../services/infrastructure/system/app-lifecycle.service';
@@ -163,5 +165,78 @@ describe('PowerMenuModalComponent', () => {
   it('should close when not executing', () => {
     component.close();
     expect(dialogRefSpy.close).toHaveBeenCalled();
+  });
+});
+
+describe('PowerMenuModalComponent errors', () => {
+  let component: PowerMenuModalComponent;
+  let snackBarOpen: ReturnType<typeof vi.fn>;
+  const appLifecycle = {
+    shutdownApp: vi.fn(),
+    relaunchApp: vi.fn(),
+    executeSystemPower: vi.fn(),
+  };
+  const jobs = { jobs: signal<JobInfo[]>([]), stopAllActiveJobs: vi.fn() };
+  // Tauri rejects with the Rust error string itself, here a localized key.
+  const localized = (error: string): string =>
+    JSON.stringify({ key: 'backendErrors.power.sleepFailed', params: { error } });
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    snackBarOpen = vi.fn(() => ({ afterDismissed: (): typeof EMPTY => EMPTY }));
+    await TestBed.configureTestingModule({
+      imports: [PowerMenuModalComponent],
+      providers: [
+        provideTranslateService(),
+        { provide: MatDialogRef, useValue: { close: vi.fn() } },
+        { provide: MatDialog, useValue: {} },
+        { provide: MatSnackBar, useValue: { open: snackBarOpen } },
+        { provide: AppLifecycleService, useValue: appLifecycle },
+        { provide: JobManagementService, useValue: jobs },
+        {
+          provide: MountManagementService,
+          useValue: { mountedRemotes: signal<MountedRemote[]>([]), unmountAllRemotes: vi.fn() },
+        },
+        {
+          provide: ServeManagementService,
+          useValue: { runningServes: signal<ServeListItem[]>([]), stopAllServes: vi.fn() },
+        },
+      ],
+    }).compileComponents();
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      common: { close: 'Close' },
+      backendErrors: { power: { sleepFailed: 'Could not put the system to sleep: {{error}}' } },
+    });
+    translate.use('en');
+    component = TestBed.createComponent(PowerMenuModalComponent).componentInstance;
+  });
+
+  const shownMessages = (): string[] => snackBarOpen.mock.calls.map(call => call[0] as string);
+
+  it('shows a localized-key rejection translated in every handler', async () => {
+    appLifecycle.shutdownApp.mockRejectedValueOnce(localized('one'));
+    await component.handleShutdownApp();
+    // The web server client rejects with an Error that carries the same string.
+    appLifecycle.relaunchApp.mockRejectedValueOnce(new Error(localized('two')));
+    await component.handleRestartApp();
+    jobs.stopAllActiveJobs.mockRejectedValueOnce(new Error(localized('three')));
+    await component.handleEmergencyStop();
+    appLifecycle.executeSystemPower.mockRejectedValueOnce(localized('four'));
+    await component.handleSystemPower('sleep');
+
+    expect(shownMessages()).toEqual(
+      ['one', 'two', 'three', 'four'].map(e => `Could not put the system to sleep: ${e}`)
+    );
+    expect(component.isExecuting()).toBe(false);
+  });
+
+  it('shows plain string and Error rejections without an Error: prefix', async () => {
+    appLifecycle.executeSystemPower.mockRejectedValueOnce('Cannot reach the API server.');
+    await component.handleSystemPower('lock');
+    appLifecycle.executeSystemPower.mockRejectedValueOnce(new Error('Authentication required.'));
+    await component.handleSystemPower('shutdown');
+
+    expect(shownMessages()).toEqual(['Cannot reach the API server.', 'Authentication required.']);
   });
 });

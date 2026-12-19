@@ -1,0 +1,227 @@
+<header data-tauri-drag-region>
+  <button
+    type="button"
+    matIconButton
+    [disabled]="!file()"
+    (click)="isSidebarOpen.set(!isSidebarOpen())"
+    [attr.title]="'sidebar.toggleSidebar' | translate"
+    [attr.aria-label]="'sidebar.toggleSidebar' | translate"
+  >
+    <mat-icon [svgIcon]="isSidebarOpen() ? 'left-panel-close' : 'left-panel-open'"></mat-icon>
+  </button>
+  <p data-tauri-drag-region>{{ 'modals.configEditor.title' | translate }}</p>
+  <button
+    matIconButton
+    (click)="close()"
+    [attr.aria-label]="'common.close' | translate"
+    [attr.title]="'common.close' | translate"
+  >
+    <mat-icon svgIcon="circle-xmark"></mat-icon>
+  </button>
+</header>
+
+<main class="dull">
+  @if (loading()) {
+    <div class="loading-container">
+      <mat-icon svgIcon="spinner" class="colorful-spinner"></mat-icon>
+    </div>
+  } @else if (loadError()) {
+    <div class="load-error">
+      <app-alert-banner severity="error" [description]="loadError()" />
+    </div>
+  } @else if (file(); as file) {
+    <mat-sidenav-container class="modal-sidenav-container">
+      <mat-sidenav
+        [opened]="isSidebarOpen()"
+        (openedChange)="isSidebarOpen.set($event)"
+        [mode]="sidebarMode()"
+        class="modal-sidebar"
+      >
+        <div class="outline">
+          <div class="file-card">
+            <div class="icon-badge" [attr.data-tone]="file.encrypted ? 'primary' : null">
+              <mat-icon [svgIcon]="file.encrypted ? 'lock' : 'file-lines'"></mat-icon>
+            </div>
+            <div class="file-info">
+              <span class="file-name truncate">{{ fileName() }}</span>
+              <span class="file-path truncate" [attr.title]="file.path">{{ file.path }}</span>
+            </div>
+            <button
+              type="button"
+              appPill
+              size="xs"
+              [tone]="file.encrypted ? 'primary' : 'dim'"
+              [attr.title]="'modals.configEditor.openSecurity' | translate"
+              (click)="openSecurity()"
+            >
+              {{
+                (file.encrypted
+                  ? 'modals.backend.security.encrypted'
+                  : 'modals.backend.security.notEncrypted'
+                ) | translate
+              }}
+            </button>
+          </div>
+
+          @if (file.content !== null) {
+            <div class="outline-header">
+              <span>{{ 'sidebar.remotes' | translate }}</span>
+              <span appPill size="xs" tone="dim" class="ml-auto">{{
+                outline().length - missingRemotes().length
+              }}</span>
+            </div>
+            <div class="outline-list">
+              @for (row of outline(); track $index) {
+                <button
+                  type="button"
+                  class="outline-row"
+                  [class.selected]="!row.missing && cursorSection() === row.name"
+                  [class.missing]="row.missing"
+                  [attr.aria-current]="(!row.missing && cursorSection() === row.name) || null"
+                  [attr.title]="row.details || null"
+                  (click)="goToRemote(row.name)"
+                >
+                  <mat-icon [svgIcon]="row.icon"></mat-icon>
+                  <span class="row-text">
+                    <span class="row-name truncate">{{ row.name }}</span>
+                    <span class="row-type truncate">{{
+                      row.missing ? ('modals.configEditor.notInFile' | translate) : row.type
+                    }}</span>
+                  </span>
+                  <span class="row-marks">
+                    @if (row.missing) {
+                      <mat-icon svgIcon="warning" data-tone="warn"></mat-icon>
+                    }
+                    @if (row.mark === 'active') {
+                      <span appPill size="xs" tone="warn">
+                        @if (row.mounted) {
+                          <mat-icon svgIcon="mount"></mat-icon>
+                        }
+                        @if (row.serving) {
+                          <mat-icon svgIcon="serve"></mat-icon>
+                        }
+                        @if (row.running) {
+                          <mat-icon svgIcon="jobs"></mat-icon>
+                        }
+                      </span>
+                    }
+                    @if (row.savedCount > 0) {
+                      <span appPill size="xs" tone="accent">
+                        <mat-icon svgIcon="gear"></mat-icon>
+                        {{ row.savedCount }}
+                      </span>
+                    }
+                  </span>
+                </button>
+              } @empty {
+                <div class="empty-state">
+                  <span>{{ 'modals.configEditor.noRemotes' | translate }}</span>
+                </div>
+              }
+            </div>
+            <p class="outline-note">
+              <mat-icon svgIcon="info"></mat-icon>
+              <span>{{ 'modals.configEditor.warning' | translate }}</span>
+            </p>
+          }
+        </div>
+      </mat-sidenav>
+
+      <mat-sidenav-content class="editor-pane">
+        @if (file.content === null) {
+          <!-- An encrypted file: its password is the key the new text is encrypted with. -->
+          <form class="unlock-card" (ngSubmit)="unlock()">
+            <div class="icon-badge large" data-tone="primary">
+              <mat-icon svgIcon="lock"></mat-icon>
+            </div>
+            <p class="unlock-hint">{{ 'modals.configEditor.encryptedHint' | translate }}</p>
+            <mat-form-field subscriptSizing="dynamic">
+              <mat-label>{{ 'common.password' | translate }}</mat-label>
+              <mat-icon matPrefix svgIcon="key"></mat-icon>
+              <input
+                matInput
+                name="password"
+                autocomplete="off"
+                [type]="showPassword() ? 'text' : 'password'"
+                [(ngModel)]="password"
+              />
+              <button
+                matIconButton
+                matSuffix
+                type="button"
+                (click)="showPassword.set(!showPassword())"
+                [attr.aria-label]="
+                  (showPassword() ? 'backup.restore.hidePassword' : 'backup.restore.showPassword')
+                    | translate
+                "
+              >
+                <mat-icon [svgIcon]="showPassword() ? 'eye-slash' : 'eye'"></mat-icon>
+              </button>
+            </mat-form-field>
+            @if (passwordError()) {
+              <app-alert-banner severity="error" [description]="passwordError()" />
+            }
+            <button
+              matButton="filled"
+              data-tone="primary"
+              type="submit"
+              [disabled]="!password || unlocking()"
+            >
+              <mat-icon [svgIcon]="unlocking() ? 'spinner' : 'lock-open'"></mat-icon>
+              {{ 'modals.configEditor.unlock' | translate }}
+            </button>
+          </form>
+        } @else {
+          @if (missingRemotes().length > 0) {
+            <app-alert-banner
+              severity="warning"
+              [description]="
+                'modals.configEditor.missing' | translate: { names: missingRemotes().join(', ') }
+              "
+            />
+          }
+          @if (duplicateRemotes().length > 0) {
+            <app-alert-banner
+              severity="warning"
+              [description]="
+                'modals.configEditor.duplicate'
+                  | translate: { names: duplicateRemotes().join(', ') }
+              "
+            />
+          }
+          <div class="text-editor-surface">
+            <app-code-editor-toolbar [editor]="codeEditor()" language="INI" />
+            <div #editorContainer class="code-mirror"></div>
+          </div>
+          @if (saveError()) {
+            <app-alert-banner severity="error" [description]="saveError()" />
+          }
+        }
+      </mat-sidenav-content>
+    </mat-sidenav-container>
+  }
+</main>
+
+<footer>
+  @if (changedOnDisk()) {
+    <button matButton="outlined" (click)="load()">
+      <mat-icon svgIcon="refresh"></mat-icon>
+      {{ 'common.refresh' | translate }}
+    </button>
+  }
+  <button matButton="outlined" (click)="close()">{{ 'common.cancel' | translate }}</button>
+  @if (file()?.content !== null && file() && !loadError()) {
+    <button
+      matButton="filled"
+      data-tone="primary"
+      [disabled]="!dirty() || saving() || changedOnDisk()"
+      (click)="save()"
+    >
+      @if (saving()) {
+        <mat-icon svgIcon="spinner"></mat-icon>
+      } @else {
+        {{ 'common.save' | translate }}
+      }
+    </button>
+  }
+</footer>

@@ -564,6 +564,10 @@
         "description": "Obmedzí šírku pásma používanú prenosmi rclone. Formát: 'odosielanie:sťahovanie'",
         "placeholder": "napr. 10M:5M alebo 1G"
       },
+      "api_request_limit_mib": {
+        "label": "Najväčšia požiadavka (MiB)",
+        "description": "Najväčšia požiadavka, ktorú môže webové rozhranie poslať serveru, napríklad pri ukladaní veľmi veľkého konfiguračného súboru rclone v editore. Server väčšie požiadavky odmietne a každú počas čítania drží v pamäti. Nahrávanie súborov má vlastný limit."
+      },
       "completed_onboarding": {
         "label": "Úvodné nastavenie dokončené",
         "description": "Či používateľ dokončil úvodné nastavenie"
@@ -2284,6 +2288,20 @@
     }
   },
   "modals": {
+    "configEditor": {
+      "title": "Konfiguračný súbor rclone",
+      "notInFile": "Nie je v súbore",
+      "noRemotes": "Tento súbor zatiaľ nemá žiadne vzdialené úložiská.",
+      "missingTitle": "Chýbajú používané vzdialené úložiská",
+      "missing": "Tieto vzdialené úložiská sa používajú (pripojením, úlohou alebo uloženou položkou), no v súbore už nie sú: {{names}}. To, čo ich používa, prestane fungovať.",
+      "duplicateTitle": "Opakované názvy vzdialených úložísk",
+      "duplicate": "Tieto názvy sa v súbore vyskytujú viac než raz: {{names}}. rclone zlúči sekcie do jedného vzdialeného úložiska a neskoršie hodnoty nahradia skoršie.",
+      "encryptedHint": "Tento konfiguračný súbor je šifrovaný. Na otvorenie zadajte jeho heslo; pri uložení sa znova zašifruje rovnakým heslom.",
+      "unlock": "Odomknúť",
+      "openSecurity": "Otvoriť nastavenia zabezpečenia",
+      "warning": "Toto je súbor, ktorý rclone používa, a obsahuje tokeny a heslá. Zmena ho nahradí až po tom, čo rclone načíta novú verziu.",
+      "discardConfirm": "Konfiguračný súbor má neuložené zmeny. Zahodiť ich?"
+    },
     "actionSelection": {
       "title": "Konfigurovať rýchle akcie",
       "description": "Vyberte, ktoré akcie sa majú zobraziť ako tlačidlá na prehľade vzdialeného úložiska {{name}}. Označte hviezdičkou až {{max}} akcií a ich poradie zmeníte presúvaním.",
@@ -2612,6 +2630,7 @@
       "name": "Názov",
       "enableAuth": "Prispôsobiť overenie",
       "selectConfigFile": "Vybrať konfiguračný súbor",
+      "editConfigFile": "Upraviť konfiguračný súbor rclone",
       "activeConfigPath": "Aktívna cesta ku konfigurácii",
       "connectionTab": "Spojenie",
       "securityTab": "Zabezpečenie",
@@ -2625,7 +2644,16 @@
       "remoteSecurity": {
         "passwordStored": "Heslo je uložené",
         "noPasswordStored": "Heslo nie je uložené",
-        "limitation": "Poznámka: Rclone nepodporuje zmenu ani overenie hesiel vzdialenej konfigurácie cez API. Vzdialenú konfiguráciu môžete iba odomknúť týmto heslom.",
+        "encrypted": "Konfiguračný súbor je šifrovaný",
+        "notEncrypted": "Konfiguračný súbor nie je šifrovaný",
+        "passwordWorks": "Uložené heslo funguje",
+        "passwordWrong": "Uložené heslo je nesprávne",
+        "checking": "Číta sa konfiguračný súbor tohto backendu…",
+        "connectToCheck": "Pripojte sa k tomuto backendu, aby ste zistili, či je jeho konfiguračný súbor šifrovaný.",
+        "enterPassword": "Zadajte heslo vyššie a uložte, aby aplikácia mohla súbor odomknúť.",
+        "passwordOpens": "Konfiguračný súbor tohto backendu je šifrovaný a uložené heslo ho otvorí.",
+        "passwordFails": "Konfiguračný súbor tohto backendu je šifrovaný, ale uložené heslo ho neotvorí. Zadajte vyššie správne heslo a uložte.",
+        "passwordUnused": "Tento backend uložené heslo nepotrebuje.",
         "removePassword": "Odstrániť uložené heslo"
       },
       "copyOptions": {
@@ -2872,6 +2900,7 @@
       "dangerous": "Nebezpečné",
       "confirmDanger": "{{command}} môže odstrániť údaje alebo zmeniť stav rclone. Ak ho chcete spustiť, stlačte znova Enter, na zrušenie Esc.",
       "suggestionsUnavailable": "Návrhy nie sú k dispozícii: zoznam príkazov sa nepodarilo načítať z rclone.",
+      "configLocked": "Konfiguračný súbor tohto backendu je šifrovaný a rclone nedostal jeho heslo, preto volania, ktoré čítajú konfiguráciu, zlyhávajú. Zadajte heslo v nastaveniach zabezpečenia backendu.",
       "helpText": "Spustite ľubovoľné volanie vzdialeného ovládania (rc) rclone.\n\n  core/version\n  operations/list fs=drive: remote=Photos\n  operations/list --json '{\"fs\":\"drive:\"}'\n  core/command -a ls -a drive: -o max-depth=1\n\nPáry key=value sa odosielajú ako reťazce, rovnako ako pri \"rclone rc\".\n-o name=value vyplní \"opt\", -a value vyplní \"arg\", --json prijíma objekt JSON.\nPridajte _async=true na spustenie volania ako úlohy, _group=name na nastavenie skupiny štatistík.\n\nTab dopĺňa príkaz, ↑/↓ prechádzajú históriou, Ctrl+L alebo \"clear\" vyprázdni konzolu.\nhelp <command> otvorí dokumentáciu volania a zoznam API vľavo umožňuje prehliadať všetky volania.",
       "errors": {
         "empty": "Najprv zadajte príkaz.",
@@ -3484,6 +3513,10 @@
       }
     },
     "modals": {
+      "configFile": {
+        "message": "Toto je konfiguračný súbor, ktorý rclone používa. Ak ho odstránite, premenujete alebo presuniete, rclone pri ďalšom spustení stratí vzdialené úložiská, ktoré definuje.",
+        "messageFolder": "Vybraný priečinok obsahuje konfiguračný súbor, ktorý rclone používa. Ak priečinok odstránite, premenujete alebo presuniete, rclone pri ďalšom spustení stratí vzdialené úložiská, ktoré tento súbor definuje."
+      },
       "delete": {
         "title": "Odstrániť položky",
         "messageSingle": "Naozaj chcete odstrániť „{{name}}“?",
@@ -4051,6 +4084,16 @@
     }
   },
   "backendErrors": {
+    "configEditor": {
+      "unsupportedEncryption": "Tento konfiguračný súbor používa verziu šifrovania, ktorú aplikácia nevie otvoriť.",
+      "corrupt": "Šifrovaný konfiguračný súbor je poškodený alebo neúplný.",
+      "writeFailed": "Konfiguračný súbor sa nepodarilo zapísať: {{error}}",
+      "notText": "Konfiguračný súbor nie je platný text UTF-8.",
+      "readFailed": "Konfiguračný súbor sa nepodarilo prečítať: {{error}}",
+      "rejected": "rclone neprijal nový konfiguračný súbor, preto sa nič nezmenilo: {{error}}",
+      "changedOnDisk": "Konfiguračný súbor sa po otvorení zmenil, napríklad keď rclone obnovil token. Obnovte ho a svoje úpravy urobte znova.",
+      "notReloaded": "rclone nový konfiguračný súbor nenačítal, preto sa obnovil predchádzajúci súbor."
+    },
     "bootSync": {
       "unsupported": "Tento profil alebo jadro rclone nepodporuje synchronizáciu pred prihlásením do Windows.",
       "configPasswordInvalid": "Samostatnú konfiguráciu rclone sa s týmto heslom nepodarilo otvoriť.",
@@ -4190,7 +4233,8 @@
       "profileNotRunning": "Pre profil '{{profile}}' na {{remote}} sa nenašiel žiadny bežiaci server"
     },
     "request": {
-      "failed": "Požiadavka zlyhala: {{error}}"
+      "failed": "Požiadavka zlyhala: {{error}}",
+      "tooLarge": "Požiadavka presahuje limit servera {{limit}} MiB. Zvýšte hodnotu „Najväčšia požiadavka (MiB)“ v časti Nastavenia › Jadro a skúste to znova."
     },
     "file": {
       "driveRoot": "Koreň jednotky (napr. D:\\) nie je možné vybrať ako bod pripojenia. Vyberte alebo vytvorte podpriečinok.",
@@ -4339,6 +4383,14 @@
     },
     "system": {
       "unlockFailed": "Odomknutie zlyhalo: {{error}}"
+    },
+    "power": {
+      "unknownAction": "Neznáma akcia napájania: {{action}}",
+      "unsupportedPlatform": "Systémové akcie napájania nie sú na tejto platforme podporované",
+      "shutdownFailed": "Systém sa nepodarilo vypnúť: {{error}}",
+      "sleepFailed": "Systém sa nepodarilo uspať: {{error}}",
+      "hibernateFailed": "Systém sa nepodarilo prepnúť do hibernácie: {{error}}",
+      "lockFailed": "Reláciu sa nepodarilo zamknúť: {{error}}"
     },
     "remote": {
       "oauthFailed": "Overenie OAuth zlyhalo alebo nebolo dokončené",

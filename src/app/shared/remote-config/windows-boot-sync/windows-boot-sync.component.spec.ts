@@ -169,4 +169,31 @@ describe(WindowsBootSyncComponent.name, () => {
     expect(status).toHaveBeenCalledTimes(3);
     expect(reapprove).not.toHaveBeenCalled();
   });
+
+  it('handles a failed clear approval without refreshing and re-enables the controls', async () => {
+    status.mockResolvedValue({
+      supported: true,
+      prepared: true,
+      approvalState: 'current',
+      taskState: 'matching',
+    });
+    forget.mockRejectedValueOnce(new Error('Clear failed'));
+    const fixture = await render();
+    const host: HTMLElement = fixture.nativeElement;
+    const clear = Array.from(host.querySelectorAll('button')).find(node =>
+      node.textContent.includes('wizards.bootSync.clearApproval')
+    );
+    if (!clear) throw new Error('Missing clear approval button');
+    clear.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(forget).toHaveBeenCalledWith({
+      remote: 'Archive',
+      profile: 'Documents',
+      backend: 'Local',
+    });
+    expect(fixture.componentInstance['pending']()).toBe(false);
+    expect(clear.disabled).toBe(false);
+    expect(status).toHaveBeenCalledTimes(1);
+  });
 });

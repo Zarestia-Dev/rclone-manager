@@ -482,6 +482,34 @@ describe('remote-config.utils', () => {
         });
       });
     });
+
+    describe('delete profile', () => {
+      it('opens a 0.3.8 profile with rmdirs as "files and empty folders"', () => {
+        const config = { app: {}, rclone: { srcFs: ['myremote:old'], rmdirs: true } };
+
+        const options = mapConfigToFormProfile('delete', config, ctx)['options'] as Record<
+          string,
+          unknown
+        >;
+
+        expect(options['deleteMode']).toBe('filesAndEmptyFolders');
+        expect(options).not.toHaveProperty('rmdirs');
+      });
+
+      it('keeps a saved deleteMode over rmdirs', () => {
+        const config = {
+          app: {},
+          rclone: { srcFs: ['myremote:old'], rmdirs: true, deleteMode: 'files' },
+        };
+
+        const options = mapConfigToFormProfile('delete', config, ctx)['options'] as Record<
+          string,
+          unknown
+        >;
+
+        expect(options['deleteMode']).toBe('files');
+      });
+    });
   });
 
   describe('mapFormToConfigProfile', () => {

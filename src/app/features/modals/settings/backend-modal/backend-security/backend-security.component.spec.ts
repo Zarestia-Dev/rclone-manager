@@ -53,6 +53,37 @@ describe('BackendSecurityComponent', () => {
     expect(passwords['encryptConfig']).not.toHaveBeenCalled();
   });
 
+  describe('the confirm field when the two passwords differ', () => {
+    // The encrypt form's confirm input is the last one in the template.
+    const confirmInput = (): HTMLInputElement => {
+      const inputs = fixture.nativeElement.querySelectorAll(
+        'input[formcontrolname="confirmPassword"]'
+      );
+      return inputs[inputs.length - 1] as HTMLInputElement;
+    };
+
+    it('is marked invalid as soon as the typed confirmation differs', () => {
+      component.encryptForm.get('newPassword')?.setValue('secret');
+      const confirm = component.encryptForm.get('confirmPassword');
+      confirm?.setValue('other');
+      confirm?.markAsDirty();
+      fixture.detectChanges();
+
+      expect(confirmInput().getAttribute('aria-invalid')).toBe('true');
+    });
+
+    it('is not marked invalid when the confirmation matches', () => {
+      component.encryptForm.get('newPassword')?.setValue('secret');
+      const confirm = component.encryptForm.get('confirmPassword');
+      confirm?.setValue('other');
+      confirm?.markAsDirty();
+      confirm?.setValue('secret');
+      fixture.detectChanges();
+
+      expect(confirmInput().getAttribute('aria-invalid')).not.toBe('true');
+    });
+  });
+
   it('ends loading and keeps the form when an action fails', async () => {
     passwords['encryptConfig'].mockRejectedValue(new Error('denied'));
     component.encryptForm.setValue({ newPassword: 'secret', confirmPassword: 'secret' });

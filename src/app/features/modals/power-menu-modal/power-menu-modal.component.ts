@@ -171,7 +171,7 @@ export class PowerMenuModalComponent {
       await this.appLifecycle.shutdownApp();
     } catch (err) {
       this.isExecuting.set(false);
-      this.notificationService.showError(String(err));
+      this.notificationService.showError(err);
     }
   }
 
@@ -183,7 +183,7 @@ export class PowerMenuModalComponent {
       await this.appLifecycle.relaunchApp();
     } catch (err) {
       this.isExecuting.set(false);
-      this.notificationService.showError(String(err));
+      this.notificationService.showError(err);
     }
   }
 
@@ -204,7 +204,7 @@ export class PowerMenuModalComponent {
       this.dialogRef.close();
     } catch (err) {
       this.isExecuting.set(false);
-      this.notificationService.showError(String(err));
+      this.notificationService.showError(err);
     }
   }
 
@@ -226,7 +226,7 @@ export class PowerMenuModalComponent {
       }
     } catch (err) {
       this.isExecuting.set(false);
-      this.notificationService.showError(String(err));
+      this.notificationService.showError(err);
     }
   }
 }

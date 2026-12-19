@@ -10,6 +10,7 @@ import { BackendService } from '../../../../services/infrastructure/system/backe
 import { RcConsoleService } from '../../../../services/infrastructure/system/rc-console.service';
 import { SystemInfoService } from '../../../../services/infrastructure/system/system-info.service';
 import { NotificationService } from '../../../../services/ui/notification.service';
+import { ModalService } from '../../../../services/ui/modal.service';
 import { RcConsoleModalComponent } from './rc-console-modal.component';
 
 const command = (Path: string, Title = '', Help = ''): RcCommandInfo => ({
@@ -41,6 +42,7 @@ describe('RcConsoleModalComponent', () => {
     isLibrclone: ReturnType<typeof vi.fn>;
     killProcess: ReturnType<typeof vi.fn>;
   };
+  const modals = { openBackend: vi.fn() };
   let notifications: {
     showInfo: ReturnType<typeof vi.fn>;
     showError: ReturnType<typeof vi.fn>;
@@ -84,6 +86,7 @@ describe('RcConsoleModalComponent', () => {
           },
         },
         { provide: NotificationService, useValue: notifications },
+        { provide: ModalService, useValue: modals },
       ],
     }).compileComponents();
 
@@ -277,6 +280,48 @@ describe('RcConsoleModalComponent', () => {
 
     component.onInput('operations/list fs=a:');
     expect(component.notice()).toBeNull();
+  });
+
+  describe('a locked config file', () => {
+    const locked: RcConsoleResponse = {
+      ok: false,
+      status: 500,
+      durationMs: 3,
+      body: {
+        error:
+          'panic received: fatal error: Failed to load config file "/c.conf": unable to decrypt configuration and not allowed to ask for password',
+      },
+    };
+
+    it("points to the backend's Security settings and opens them there", async () => {
+      service.call.mockResolvedValue(locked);
+      component.onInput('config/listremotes');
+      await component.run();
+
+      expect(component.notice()).toEqual({
+        key: 'modals.rcConsole.configLocked',
+        openSecurity: true,
+      });
+      component.openSecurity();
+      expect(modals.openBackend).toHaveBeenCalledWith({ securityOf: 'Local' });
+    });
+
+    it('says nothing for other failures or successes', async () => {
+      service.call.mockResolvedValue({
+        ok: false,
+        status: 400,
+        durationMs: 1,
+        body: { error: 'Didn\'t find key "fs" in input' },
+      });
+      component.onInput('operations/list');
+      await component.run();
+      expect(component.notice()).toBeNull();
+
+      service.call.mockResolvedValue(ok({ remotes: [] }));
+      component.onInput('config/listremotes');
+      await component.run();
+      expect(component.notice()).toBeNull();
+    });
   });
 
   describe('read-only mode', () => {

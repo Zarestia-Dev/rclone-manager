@@ -179,6 +179,8 @@ export class WindowsBootSyncComponent {
     try {
       await this.boot.forget(this.selection());
       await this.refresh();
+    } catch {
+      // The service reports the error.
     } finally {
       this.pending.set(false);
     }
