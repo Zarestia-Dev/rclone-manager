@@ -4311,6 +4311,14 @@
     "system": {
       "unlockFailed": "Desbloqueo fallido: {{error}}"
     },
+    "power": {
+      "unknownAction": "Acción de energía desconocida: {{action}}",
+      "unsupportedPlatform": "Las acciones de energía del sistema no son compatibles con esta plataforma",
+      "shutdownFailed": "No se pudo apagar el sistema: {{error}}",
+      "sleepFailed": "No se pudo suspender el sistema: {{error}}",
+      "hibernateFailed": "No se pudo hibernar el sistema: {{error}}",
+      "lockFailed": "No se pudo bloquear la sesión: {{error}}"
+    },
     "remote": {
       "oauthFailed": "La autenticación OAuth falló o no se completó",
       "oauthPortInUse": "El puerto de inicio de sesión OAuth ya está en uso",
