@@ -2294,6 +2294,11 @@
       "encryptedHint": "This config file is encrypted. Enter its password to open it; saving encrypts it again with the same password.",
       "unlock": "Unlock",
       "openSecurity": "Open security settings",
+      "copyIni": "Copy as INI",
+      "copyName": "Copy remote name",
+      "pasteRemote": "Paste from clipboard",
+      "pasteInvalid": "The clipboard has no remote section to paste. {{reason}}",
+      "clipboardUnreadable": "The clipboard could not be read. Paste into the editor instead.",
       "warning": "This is the file rclone is using, and it holds tokens and passwords. A change replaces it only after rclone has read the new version.",
       "discardConfirm": "The config file has unsaved changes. Discard them?"
     },
