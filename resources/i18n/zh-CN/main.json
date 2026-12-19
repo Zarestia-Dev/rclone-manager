@@ -4240,6 +4240,14 @@
     "system": {
       "unlockFailed": "解锁失败：{{error}}"
     },
+    "power": {
+      "unknownAction": "未知的电源操作：{{action}}",
+      "unsupportedPlatform": "此平台不支持系统电源操作",
+      "shutdownFailed": "无法关闭系统：{{error}}",
+      "sleepFailed": "无法让系统进入睡眠：{{error}}",
+      "hibernateFailed": "无法让系统进入休眠：{{error}}",
+      "lockFailed": "无法锁定会话：{{error}}"
+    },
     "remote": {
       "oauthFailed": "OAuth 认证失败或未完成",
       "oauthPortInUse": "OAuth 登录端口已被占用",
