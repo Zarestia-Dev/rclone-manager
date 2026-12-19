@@ -12,6 +12,7 @@ import { VaultService } from '../../../../services/security/vault.service';
 import { ValidatorRegistryService } from '../../../../services/ui/validation/validator-registry.service';
 import { EscapeCloseDirective } from '../../../../shared/directives/escape-close.directive';
 import { AlertBannerComponent } from '../../../../shared/components/alert-banner/alert-banner.component';
+import { passwordMismatchErrorStateMatcher } from '../../../../shared/validators/entity.validators';
 
 import { PillDirective } from '../../../../shared/directives/pill.directive';
 interface TimeoutOption {
@@ -47,6 +48,7 @@ export class VaultModalComponent implements OnInit {
   readonly isVaultEnabled = this.vaultService.isVaultEnabled;
   readonly lockTimeoutSecs = this.vaultService.lockTimeoutSecs;
   readonly isBusy = this.vaultService.isBusy;
+  readonly passwordErrorStateMatcher = passwordMismatchErrorStateMatcher;
 
   readonly showEnablePassword = signal(false);
   readonly showEnableConfirm = signal(false);

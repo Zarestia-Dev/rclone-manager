@@ -38,3 +38,16 @@ export function findLegacyDefaultProfileKey(
   if (name.toLowerCase() !== legacy) return undefined;
   return Object.keys(profiles).find(key => key.toLowerCase() === legacy);
 }
+
+/**
+ * Releases up to 0.3.8 saved "remove empty directories" on a delete profile as `rmdirs: true`;
+ * now that is the `filesAndEmptyFolders` delete mode. A saved `deleteMode` wins. The old key is
+ * dropped from the options either way, so saving the profile again keeps only `deleteMode`.
+ */
+export function applyLegacyDeleteMode(options: Record<string, unknown>): void {
+  if (!('rmdirs' in options)) return;
+  if (!options['deleteMode'] && options['rmdirs'] === true) {
+    options['deleteMode'] = 'filesAndEmptyFolders';
+  }
+  delete options['rmdirs'];
+}

@@ -557,6 +557,10 @@
         "description": "Rclone transferleri tarafından kullanılan bant genişliğini sınırlar. Format: 'yükleme:indirme'",
         "placeholder": "örn. 10M:5M veya 1G"
       },
+      "api_request_limit_mib": {
+        "label": "En Büyük İstek (MiB)",
+        "description": "Web arayüzünün sunucuya gönderebileceği en büyük istek; örneğin çok büyük bir rclone yapılandırma dosyasını düzenleyicide kaydederken kullanılır. Sunucu bundan büyük istekleri reddeder ve her isteği okurken bellekte tutar. Dosya yüklemelerinin ayrı bir sınırı vardır."
+      },
       "completed_onboarding": {
         "label": "Tanıtım Tamamlandı",
         "description": "Tanıtım sürecinin tamamlanıp tamamlanmadığını belirtir."
@@ -2260,6 +2264,20 @@
     }
   },
   "modals": {
+    "configEditor": {
+      "title": "rclone yapılandırma dosyası",
+      "notInFile": "Dosyada yok",
+      "noRemotes": "Bu dosyada henüz uzak bağlantı yok.",
+      "missingTitle": "Kullanımdaki uzak bağlantılar eksik",
+      "missing": "Bu uzak bağlantılar kullanılıyor (bir bağlama, bir iş veya kayıtlı bir öğe tarafından), ancak artık dosyada yok: {{names}}. Bunları kullanan her şey çalışmayı bırakır.",
+      "duplicateTitle": "Uzak bağlantı adları yinelenmiş",
+      "duplicate": "Bu adlar dosyada birden fazla kez geçiyor: {{names}}. rclone bölümleri tek bir uzak bağlantıda birleştirir ve sonraki değerler öncekilerin yerine geçer.",
+      "encryptedHint": "Bu yapılandırma dosyası şifrelidir. Açmak için şifresini girin; kaydettiğinizde aynı şifreyle yeniden şifrelenir.",
+      "unlock": "Kilidi Aç",
+      "openSecurity": "Güvenlik ayarlarını aç",
+      "warning": "Bu, rclone'un kullandığı dosyadır ve belirteçler ile şifreler içerir. Bir değişiklik, dosyanın yerine ancak rclone yeni sürümü okuduktan sonra geçer.",
+      "discardConfirm": "Yapılandırma dosyasında kaydedilmemiş değişiklikler var. Atılsın mı?"
+    },
     "actionSelection": {
       "title": "Hızlı Eylemleri Yapılandır",
       "description": "{{name}} için uzak sunucu panelinde düğme olarak gösterilecek eylemleri seçin. En fazla {{max}} eylemi yıldızlayabilir ve sıralarını sürükleyerek değiştirebilirsiniz.",
@@ -2588,6 +2606,7 @@
       "name": "Ad",
       "enableAuth": "Kimlik Doğrulamasını Özelleştir",
       "selectConfigFile": "Yapılandırma Dosyası Seç",
+      "editConfigFile": "rclone yapılandırma dosyasını düzenle",
       "activeConfigPath": "Aktif Yapılandırma Yolu",
       "connectionTab": "Bağlantı",
       "securityTab": "Güvenlik",
@@ -2601,7 +2620,16 @@
       "remoteSecurity": {
         "passwordStored": "Parola Kayıtlı",
         "noPasswordStored": "Parola Kayıtlı Değil",
-        "limitation": "Not: Rclone, API üzerinden uzak yapılandırma parolalarını değiştirmeyi veya doğrulamayı desteklemez. Sadece uzak yapılandırma konfigürasyonunun kilidini açmak için kullanabilirsiniz.",
+        "encrypted": "Yapılandırma Dosyası Şifreli",
+        "notEncrypted": "Yapılandırma Dosyası Şifresiz",
+        "passwordWorks": "Kayıtlı Parola Doğru",
+        "passwordWrong": "Kayıtlı Parola Yanlış",
+        "checking": "Bu arka ucun yapılandırma dosyası okunuyor…",
+        "connectToCheck": "Yapılandırma dosyasının şifreli olup olmadığını görmek için bu arka uca bağlanın.",
+        "enterPassword": "Uygulamanın dosyanın kilidini açabilmesi için parolayı yukarıya girip kaydedin.",
+        "passwordOpens": "Bu arka ucun yapılandırma dosyası şifreli ve kayıtlı parola dosyayı açıyor.",
+        "passwordFails": "Bu arka ucun yapılandırma dosyası şifreli, ancak kayıtlı parola dosyayı açmıyor. Doğru parolayı yukarıya girip kaydedin.",
+        "passwordUnused": "Bu arka ucun kayıtlı parolaya ihtiyacı yok.",
         "removePassword": "Kayıtlı Parolayı Kaldır"
       },
       "copyOptions": {
@@ -2846,6 +2874,7 @@
       "dangerous": "Tehlikeli",
       "confirmDanger": "{{command}} verileri silebilir veya rclone'un durumunu değiştirebilir. Çalıştırmak için tekrar Enter'a, iptal etmek için Esc'ye basın.",
       "suggestionsUnavailable": "Öneriler kullanılamıyor: komut listesi rclone'dan okunamadı.",
+      "configLocked": "Bu arka ucun yapılandırma dosyası şifreli ve rclone'a parolası verilmemiş; bu yüzden yapılandırmayı okuyan çağrılar başarısız oluyor. Parolayı arka ucun güvenlik ayarlarından girin.",
       "helpText": "Herhangi bir rclone uzaktan kontrol (rc) çağrısını çalıştırın.\n\n  core\/version\n  operations\/list fs=drive: remote=Photos\n  operations\/list --json '{\"fs\":\"drive:\"}'\n  core\/command -a ls -a drive: -o max-depth=1\n\nanahtar=değer çiftleri \"rclone rc\" gibi metin olarak gönderilir.\n-o ad=değer \"opt\" alanını, -a değer \"arg\" alanını doldurur, --json bir JSON nesnesi alır.\nÇağrıyı iş olarak çalıştırmak için _async=true, istatistik grubu belirlemek için _group=ad ekleyin.\n\nTab komutu tamamlar, ↑\/↓ geçmişte gezinir, Ctrl+L veya \"clear\" konsolu boşaltır.\nhelp <komut> bir çağrının belgelerini açar, soldaki API listesi ise hepsine göz atmanızı sağlar.",
       "errors": {
         "empty": "Önce bir komut yazın.",
@@ -3443,6 +3472,10 @@
       }
     },
     "modals": {
+      "configFile": {
+        "message": "Bu, rclone'un kullandığı yapılandırma dosyası. Silerseniz, yeniden adlandırırsanız veya taşırsanız rclone bir sonraki başlatılışında bu dosyada tanımlı uzak bağlantıları kaybeder.",
+        "messageFolder": "Seçili klasör, rclone'un kullandığı yapılandırma dosyasını içeriyor. Klasörü silerseniz, yeniden adlandırırsanız veya taşırsanız rclone bir sonraki başlatılışında bu dosyada tanımlı uzak bağlantıları kaybeder."
+      },
       "delete": {
         "title": "Öğeleri Sil",
         "messageSingle": "\"{{name}}\" öğesini silmek istediğinizden emin misiniz?",
@@ -3979,6 +4012,16 @@
     }
   },
   "backendErrors": {
+    "configEditor": {
+      "unsupportedEncryption": "Bu yapılandırma dosyası, uygulamanın açamadığı bir şifreleme sürümünü kullanıyor.",
+      "corrupt": "Şifreli yapılandırma dosyası bozuk veya eksik.",
+      "writeFailed": "Yapılandırma dosyası yazılamadı: {{error}}",
+      "notText": "Yapılandırma dosyası geçerli bir UTF-8 metni değil.",
+      "readFailed": "Yapılandırma dosyası okunamadı: {{error}}",
+      "rejected": "rclone yeni yapılandırma dosyasını kabul etmedi, bu yüzden hiçbir şey değişmedi: {{error}}",
+      "changedOnDisk": "Yapılandırma dosyası açıldıktan sonra değişti; örneğin rclone bir belirteci yeniledi. Dosyayı yenileyin ve düzenlemelerinizi yeniden yapın.",
+      "notReloaded": "rclone yeni yapılandırma dosyasını yüklemedi, bu yüzden önceki dosya geri konuldu."
+    },
     "bootSync": {
       "unsupported": "Bu profil veya motor, Windows oturumu açılmadan eşitleme yapamaz.",
       "configPasswordInvalid": "Ayrı rclone yapılandırması bu parolayla açılamadı.",
@@ -4118,7 +4161,8 @@
       "profileNotRunning": "{{remote}} üzerinde '{{profile}}' profili için çalışan bir sunucu bulunamadı"
     },
     "request": {
-      "failed": "İstek başarısız: {{error}}"
+      "failed": "İstek başarısız: {{error}}",
+      "tooLarge": "İstek, sunucunun {{limit}} MiB sınırını aşıyor. Tercihler › Çekirdek bölümünden “En Büyük İstek (MiB)” değerini artırıp yeniden deneyin."
     },
     "file": {
       "driveRoot": "Sürücü kökü (örn. D:\\) bağlama noktası olarak seçilemez. Lütfen bir alt klasör seçin veya oluşturun.",
@@ -4174,7 +4218,8 @@
       "startupTimeout": "rclone API'sinin hazır olması beklenirken zaman aşımı oluştu ({{seconds}} sn)",
       "librcloneInitFailed": "librclone başlatılamadı: {{error}}",
       "encryptionCheckFailed": "Yapılandırmanın şifreli olup olmadığı denetlenemedi: {{error}}",
-      "configLoadFailed": "rclone yapılandırma dosyası yüklenemedi: {{error}}"
+      "configLoadFailed": "rclone yapılandırma dosyası yüklenemedi: {{error}}",
+      "latestVersionUnavailable": "rclone'un en son sürümü bulunamadı (GitHub: {{github}}; downloads.rclone.org: {{fallback}}). rclone'u sistem paket yöneticisiyle veya rclone.org'dan kurun, ardından Mevcut sekmesinde seçin."
     },
     "security": {
       "passwordEmpty": "Şifre boş olamaz",
@@ -4266,6 +4311,14 @@
     },
     "system": {
       "unlockFailed": "Kilit açma başarısız: {{error}}"
+    },
+    "power": {
+      "unknownAction": "Bilinmeyen güç eylemi: {{action}}",
+      "unsupportedPlatform": "Sistem güç eylemleri bu platformda desteklenmiyor",
+      "shutdownFailed": "Cihaz kapatılamadı: {{error}}",
+      "sleepFailed": "Cihaz uyku moduna alınamadı: {{error}}",
+      "hibernateFailed": "Cihaz hazırda bekletme moduna alınamadı: {{error}}",
+      "lockFailed": "Ekran kilitlenemedi: {{error}}"
     },
     "remote": {
       "oauthFailed": "OAuth kimlik doğrulaması başarısız oldu veya tamamlanmadı",

@@ -10,6 +10,7 @@ import { RclonePasswordService } from 'src/app/services/security/rclone-password
 import { TranslatePipe } from '@ngx-translate/core';
 import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
 import { ValidatorRegistryService } from 'src/app/services/ui/validation/validator-registry.service';
+import { passwordMismatchErrorStateMatcher } from 'src/app/shared/validators/entity.validators';
 
 @Component({
   selector: 'app-backend-security',
@@ -44,6 +45,7 @@ export class BackendSecurityComponent implements OnInit {
   readonly encryptionLoading = signal(false);
 
   readonly keychainPassword = this.fb.control('', [Validators.required]);
+  readonly passwordErrorStateMatcher = passwordMismatchErrorStateMatcher;
 
   readonly encryptForm = this.fb.group(
     {

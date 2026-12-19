@@ -52,6 +52,13 @@ export class WorkflowStorageService extends TauriBaseService {
     return this.invokeCommand<WorkflowRef[]>('list_workflows_using_remote', { remoteName });
   }
 
+  /** The same for several remotes at once: every name is a key, with no workflows when none use it. */
+  listWorkflowsUsingRemotes(remoteNames: string[]): Promise<Record<string, WorkflowRef[]>> {
+    return this.invokeCommand<Record<string, WorkflowRef[]>>('list_workflows_using_remotes', {
+      remoteNames,
+    });
+  }
+
   /**
    * Loads all saved workflows from the Rust backend store.
    */

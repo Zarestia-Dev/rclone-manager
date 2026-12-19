@@ -1,15 +1,19 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 
+	"github.com/rclone/rclone/fs"
 	"github.com/rclone/rclone/fs/cache"
 	"github.com/rclone/rclone/fs/config"
 	"github.com/rclone/rclone/fs/config/configfile"
 	"github.com/rclone/rclone/fs/rc"
 	"github.com/rclone/rclone/fs/rc/jobs"
+	"github.com/unknwon/goconfig" //nolint:misspell // the package rclone reads config files with
 )
 
 func init() {
@@ -29,6 +33,62 @@ a new file that does not exist yet, cannot be read, or has the same time and siz
 old one is never loaded, and the next save writes the old remotes into it.
 `,
 	})
+	rc.Add(rc.Call{
+		Path:  "config/checkfile",
+		Fn:    rcCheckConfigFile,
+		Title: "Read a config file as config/dump would, without using it.",
+		Help: `
+Parameters:
+- path: the config file to read
+- password: its password, when the file is encrypted
+
+Returns the file's remotes in the form config/dump gives them, environment variables
+(RCLONE_CONFIG_<REMOTE>_<KEY>) before the file's own values. The config in use and its
+key are left alone. The config editor checks a new version of the file with it before the
+version replaces the file in use.
+`,
+	})
+}
+
+func rcCheckConfigFile(ctx context.Context, in rc.Params) (out rc.Params, err error) {
+	path, err := in.GetString("path")
+	if err != nil {
+		return nil, err
+	}
+	password, err := in.GetString("password")
+	if err != nil && !rc.IsErrParamNotFound(err) {
+		return nil, err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	body, encrypted, err := encryptedConfigBody(path)
+	if err != nil {
+		return nil, err
+	}
+	if encrypted {
+		if data, err = decryptConfigBody(body, password); err != nil {
+			return nil, err
+		}
+	}
+	file, err := goconfig.LoadFromReader(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	out = rc.Params{}
+	for _, section := range file.GetSectionList() {
+		remote := rc.Params{}
+		for _, key := range file.GetKeyList(section) {
+			remote[key], _ = file.GetValue(section, key)
+			// The same preference as config.GetValue, which config/dump reads through.
+			if value, found := os.LookupEnv(fs.ConfigToEnv(section, key)); found {
+				remote[key] = value
+			}
+		}
+		out[section] = remote
+	}
+	return out, nil
 }
 
 func rcUseConfigFile(ctx context.Context, in rc.Params) (out rc.Params, err error) {
