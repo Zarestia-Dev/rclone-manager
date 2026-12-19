@@ -4453,6 +4453,14 @@
     "system": {
       "unlockFailed": "Не вдалося розблокувати: {{error}}"
     },
+    "power": {
+      "unknownAction": "Невідома дія живлення: {{action}}",
+      "unsupportedPlatform": "Дії живлення системи не підтримуються на цій платформі",
+      "shutdownFailed": "Не вдалося вимкнути систему: {{error}}",
+      "sleepFailed": "Не вдалося перевести систему в сплячий режим: {{error}}",
+      "hibernateFailed": "Не вдалося перевести систему в режим глибокого сну: {{error}}",
+      "lockFailed": "Не вдалося заблокувати сеанс: {{error}}"
+    },
     "remote": {
       "oauthFailed": "Автентифікація OAuth не вдалася або не була завершена",
       "oauthPortInUse": "Порт входу OAuth уже використовується",
