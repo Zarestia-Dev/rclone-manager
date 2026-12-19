@@ -1461,6 +1461,25 @@
         "other": "Se importaron correctamente {{count}} opciones"
       }
     },
+    "confImport": {
+      "title": "Importar desde rclone.conf",
+      "hint": "Pegue la sección de un remoto",
+      "description": "Pegue la sección de un remoto de un archivo rclone.conf. Con ella se rellena el formulario, para que pueda revisar cada valor antes de guardar.",
+      "label": "Sección de rclone.conf",
+      "name": "Nombre",
+      "type": "Tipo",
+      "options": "Opciones",
+      "apply": "Rellenar el formulario",
+      "nameTaken": "Ya existe un remoto llamado «{{name}}». Elija otro nombre en el formulario antes de guardar.",
+      "errors": {
+        "encrypted": "Esta configuración está cifrada con contraseña. Pegue una sección de la configuración descifrada.",
+        "noSection": "Empiece por la línea [nombre] del remoto.",
+        "multipleSections": "Pegue una sola sección [nombre].",
+        "invalidLine": "La línea {{line}} no tiene el formato clave = valor.",
+        "noType": "A la sección le falta la línea type =.",
+        "unknownType": "rclone no tiene ningún tipo de remoto «{{type}}»."
+      }
+    },
     "obscure": {
       "title": "Ocultar contraseña",
       "description": "Oculta una cadena en claro utilizando el algoritmo de oscurecimiento estándar de rclone para que pueda guardarse de forma segura en los archivos o parámetros de configuración.",

@@ -1477,6 +1477,25 @@
         "other": "Úspešne importovaných {{count}} možností"
       }
     },
+    "confImport": {
+      "title": "Import z rclone.conf",
+      "hint": "Vložte sekciu vzdialeného úložiska",
+      "description": "Vložte jednu sekciu vzdialeného úložiska zo súboru rclone.conf. Vyplní formulár, takže pred uložením môžete skontrolovať každú hodnotu.",
+      "label": "Sekcia rclone.conf",
+      "name": "Názov",
+      "type": "Typ",
+      "options": "Možnosti",
+      "apply": "Vyplniť formulár",
+      "nameTaken": "Vzdialené úložisko s názvom „{{name}}“ už existuje. Pred uložením zvoľte vo formulári iný názov.",
+      "errors": {
+        "encrypted": "Táto konfigurácia je zašifrovaná heslom. Vložte radšej sekciu z dešifrovanej konfigurácie.",
+        "noSection": "Začnite riadkom [názov] vzdialeného úložiska.",
+        "multipleSections": "Vložte iba jednu sekciu [názov].",
+        "invalidLine": "Riadok {{line}} nemá tvar kľúč = hodnota.",
+        "noType": "V sekcii chýba riadok type =.",
+        "unknownType": "rclone nepozná typ vzdialeného úložiska „{{type}}“."
+      }
+    },
     "obscure": {
       "title": "Zamaskovať heslo",
       "description": "Zamaskuje čitateľný reťazec štandardným maskovacím algoritmom rclone, aby ho bolo možné bezpečne uložiť do konfiguračných súborov alebo parametrov.",

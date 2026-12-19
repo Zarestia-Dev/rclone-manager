@@ -853,6 +853,64 @@ describe('RemoteConfigStateService', () => {
     });
   });
 
+  describe('importing an rclone.conf section', () => {
+    it('fills the new-remote form with exactly the pasted options, presets left out', async () => {
+      vi.mocked(TestBed.inject(RemoteManagementService).getRemoteConfigFields).mockResolvedValue([
+        field('provider'),
+        field('endpoint'),
+        field('secret_access_key'),
+        field('chunk_size', '5Mi'),
+      ]);
+      vi.mocked(TestBed.inject(RemotePresetsService).resolvePresets).mockReturnValue({
+        remote: { chunk_size: '32M', upload_concurrency: 8 },
+      });
+      setDialogData({ remoteType: '' });
+
+      await service.importRemoteConf({
+        name: 'my-s3',
+        type: 's3',
+        options: { provider: 'Minio', endpoint: 's3.example.com', secret_access_key: 'SECRET' },
+      });
+
+      expect(service.remoteForm.getRawValue()).toMatchObject({
+        name: 'my-s3',
+        type: 's3',
+        provider: 'Minio',
+        endpoint: 's3.example.com',
+        secret_access_key: 'SECRET',
+        chunk_size: '5Mi',
+      });
+      expect(service.cleanFormData(service.remoteForm.getRawValue())).toEqual({
+        name: 'my-s3',
+        type: 's3',
+        provider: 'Minio',
+        endpoint: 's3.example.com',
+        secret_access_key: 'SECRET',
+      });
+      expect(service.remoteForm.get('name')?.dirty).toBe(true);
+    });
+
+    it('keeps options rclone did not list as fields of the type', async () => {
+      vi.mocked(TestBed.inject(RemoteManagementService).getRemoteConfigFields).mockResolvedValue([
+        field('host'),
+      ]);
+      setDialogData({ remoteType: '' });
+
+      await service.importRemoteConf({
+        name: 'box',
+        type: 'sftp',
+        options: { host: 'h', custom_flag: 'x' },
+      });
+
+      expect(service.cleanFormData(service.remoteForm.getRawValue())).toEqual({
+        name: 'box',
+        type: 'sftp',
+        host: 'h',
+        custom_flag: 'x',
+      });
+    });
+  });
+
   describe('cloning a remote', () => {
     it('renames the copy when the name the facade proposed is already taken', async () => {
       const facade = TestBed.inject(RemoteFacadeService);

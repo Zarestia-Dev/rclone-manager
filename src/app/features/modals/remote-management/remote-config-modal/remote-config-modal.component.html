@@ -145,6 +145,8 @@
                     [(showAdvancedOptions)]="state.showAdvancedOptions"
                     [(commandOptions)]="state.commandOptions"
                     (remoteTypeChanged)="state.tools.close(); state.onRemoteTypeChange()"
+                    [allowConfImport]="!state.editTarget()"
+                    (confImported)="state.tools.close(); state.importRemoteConf($event)"
                     (fieldChanged)="state.onRemoteFieldChanged($event.fieldName, $event.isChanged)"
                     (focusin)="trackClientIdFocus($event)"
                     (focusout)="trackClientIdFocus($event)"

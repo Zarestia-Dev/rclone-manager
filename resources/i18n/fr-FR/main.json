@@ -1461,6 +1461,25 @@
         "other": "{{count}} options importées avec succès"
       }
     },
+    "confImport": {
+      "title": "Importer depuis rclone.conf",
+      "hint": "Collez la section d'un dépôt distant",
+      "description": "Collez la section d'un dépôt distant issue d'un fichier rclone.conf. Elle remplit le formulaire, pour que vous puissiez vérifier chaque valeur avant d'enregistrer.",
+      "label": "Section rclone.conf",
+      "name": "Nom",
+      "type": "Type",
+      "options": "Options",
+      "apply": "Remplir le formulaire",
+      "nameTaken": "Un dépôt distant nommé « {{name}} » existe déjà. Choisissez un autre nom dans le formulaire avant d'enregistrer.",
+      "errors": {
+        "encrypted": "Cette configuration est chiffrée par un mot de passe. Collez plutôt une section de la configuration déchiffrée.",
+        "noSection": "Commencez par la ligne [nom] du dépôt distant.",
+        "multipleSections": "Collez une seule section [nom].",
+        "invalidLine": "La ligne {{line}} n'a pas la forme clé = valeur.",
+        "noType": "Il manque à la section la ligne type =.",
+        "unknownType": "rclone n'a aucun type de dépôt distant « {{type}} »."
+      }
+    },
     "obscure": {
       "title": "Masquer le mot de passe",
       "description": "Masque une chaîne en clair à l'aide de l'algorithme de masquage standard de rclone afin qu'elle puisse être enregistrée en toute sécurité dans les fichiers ou paramètres de configuration.",

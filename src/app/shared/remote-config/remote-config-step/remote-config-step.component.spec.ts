@@ -281,6 +281,43 @@ describe('RemoteConfigStepComponent provider overview', () => {
     expect(changed).toHaveBeenCalledTimes(2);
   });
 
+  it('offers the rclone.conf import only where the parent asks for it, and hands over the remote', () => {
+    fixture.componentRef.setInput('visibility', {});
+    fixture.componentRef.setInput('remoteTypes', [{ value: 's3', label: 'Amazon S3' }]);
+    form.addControl('name', new FormControl(''));
+    form.get('type')?.setValue('');
+    fixture.detectChanges();
+    const importEntry = (): HTMLButtonElement | undefined =>
+      Array.from(element.querySelectorAll<HTMLButtonElement>('.type-list button')).find(b =>
+        b.textContent?.includes('wizards.confImport.title')
+      );
+    expect(importEntry()).toBeUndefined();
+
+    fixture.componentRef.setInput('allowConfImport', true);
+    fixture.detectChanges();
+    importEntry()?.click();
+    fixture.detectChanges();
+    const textarea = requiredElement<HTMLTextAreaElement>('app-rclone-conf-import textarea');
+    expect(element.querySelector('.type-list')).toBeNull();
+
+    const imported = vi.fn();
+    fixture.componentInstance.confImported.subscribe(imported);
+    textarea.value = '[my-s3]\ntype = s3\nprovider = Minio\n';
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    requiredElement<HTMLButtonElement>(
+      'app-rclone-conf-import button[data-tone="primary"]'
+    ).click();
+
+    expect(imported).toHaveBeenCalledWith({
+      name: 'my-s3',
+      type: 's3',
+      options: { provider: 'Minio' },
+    });
+    fixture.detectChanges();
+    expect(element.querySelector('app-rclone-conf-import')).toBeNull();
+  });
+
   it('opens the client ID field from JSON mode without hiding required fields', async () => {
     fixture.componentRef.setInput('visibility', {});
     form.addControl('name', new FormControl('drive'));

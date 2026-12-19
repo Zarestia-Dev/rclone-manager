@@ -1,0 +1,69 @@
+<section class="conf-import">
+  <p class="description">{{ 'wizards.confImport.description' | translate }}</p>
+
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>{{ 'wizards.confImport.label' | translate }}</mat-label>
+    <textarea
+      #input
+      matInput
+      rows="8"
+      spellcheck="false"
+      autocomplete="off"
+      autocapitalize="off"
+      [value]="text()"
+      (input)="text.set(input.value)"
+      placeholder="[my-s3]&#10;type = s3&#10;provider = Minio&#10;endpoint = s3.example.com"
+    ></textarea>
+  </mat-form-field>
+
+  @if (preview(); as preview) {
+    @if ('error' in preview) {
+      <app-alert-banner
+        severity="error"
+        [description]="preview.error | translate: preview.params"
+      />
+    } @else {
+      <dl class="preview">
+        <dt>{{ 'wizards.confImport.name' | translate }}</dt>
+        <dd>
+          <code>{{ preview.remote.name }}</code>
+        </dd>
+        <dt>{{ 'wizards.confImport.type' | translate }}</dt>
+        <dd>
+          <span appPill size="sm" tone="accent">{{ preview.remote.type }}</span>
+        </dd>
+        @if (preview.keys.length) {
+          <dt>{{ 'wizards.confImport.options' | translate }}</dt>
+          <dd class="keys">
+            @for (key of preview.keys; track key) {
+              <code>{{ key }}</code>
+            }
+          </dd>
+        }
+      </dl>
+      @if (preview.nameTaken) {
+        <app-alert-banner
+          severity="warning"
+          [description]="'wizards.confImport.nameTaken' | translate: { name: preview.remote.name }"
+        />
+      }
+    }
+  }
+
+  <div class="actions">
+    <button matButton="outlined" type="button" (click)="text.set('')" [disabled]="!text()">
+      <mat-icon svgIcon="broom"></mat-icon>
+      {{ 'common.clear' | translate }}
+    </button>
+    <button
+      matButton="elevated"
+      data-tone="primary"
+      type="button"
+      (click)="apply()"
+      [disabled]="!canApply()"
+    >
+      <mat-icon svgIcon="check-circle"></mat-icon>
+      {{ 'wizards.confImport.apply' | translate }}
+    </button>
+  </div>
+</section>

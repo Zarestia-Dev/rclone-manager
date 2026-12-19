@@ -1461,6 +1461,25 @@
         "other": "{{count}} ayar başarıyla içe aktarıldı"
       }
     },
+    "confImport": {
+      "title": "rclone.conf'tan İçe Aktar",
+      "hint": "Bir uzak bağlantı bölümü yapıştırın",
+      "description": "Bir rclone.conf dosyasından tek bir uzak bağlantı bölümü yapıştırın. Bölüm formu doldurur; böylece kaydetmeden önce her değeri kontrol edebilirsiniz.",
+      "label": "rclone.conf bölümü",
+      "name": "Ad",
+      "type": "Tür",
+      "options": "Seçenekler",
+      "apply": "Formu doldur",
+      "nameTaken": "“{{name}}” adında bir uzak bağlantı zaten var. Kaydetmeden önce formda başka bir ad seçin.",
+      "errors": {
+        "encrypted": "Bu yapılandırma bir parolayla şifrelenmiş. Bunun yerine şifresi çözülmüş yapılandırmadan bir bölüm yapıştırın.",
+        "noSection": "Uzak bağlantının [ad] satırıyla başlayın.",
+        "multipleSections": "Yalnızca bir [ad] bölümü yapıştırın.",
+        "invalidLine": "{{line}}. satır anahtar = değer biçiminde değil.",
+        "noType": "Bölümde type = satırı yok.",
+        "unknownType": "rclone'da “{{type}}” adlı bir uzak bağlantı türü yok."
+      }
+    },
     "obscure": {
       "title": "Şifreyi Gizle (Obscure)",
       "description": "Düz metin şifreyi rclone'un standart karartma algoritmasını kullanarak gizler. Bu değeri yapılandırma dosyalarında veya parametrelerinde güvenle kullanabilirsiniz.",

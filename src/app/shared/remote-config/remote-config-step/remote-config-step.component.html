@@ -1,6 +1,24 @@
 <form [formGroup]="form()" [attr.aria-busy]="isLoading()">
   @let remoteType = remoteTypeValue();
-  @if (pickingType()) {
+  @if (pickingType() && showConfImport()) {
+    <div class="type-search conf-import-header">
+      <button
+        type="button"
+        class="action-button"
+        [attr.aria-label]="'common.back' | translate"
+        [title]="'common.back' | translate"
+        (click)="closeConfImport()"
+      >
+        <mat-icon svgIcon="chevron-left" />
+      </button>
+      <h2>{{ 'wizards.confImport.title' | translate }}</h2>
+    </div>
+    <app-rclone-conf-import
+      [remoteTypes]="remoteTypes()"
+      [existingRemotes]="existingRemotes()"
+      (imported)="onConfImported($event)"
+    />
+  } @else if (pickingType()) {
     <div class="type-search">
       @if (remoteType || showOtherTypes()) {
         <button
@@ -63,6 +81,14 @@
           <mat-icon svgIcon="grid" />
           <span>{{ 'wizards.remoteConfig.otherTypes' | translate }}</span>
           <small class="truncate">{{ otherExamples() }}</small>
+          <mat-icon svgIcon="chevron-right" />
+        </button>
+      }
+      @if (allowConfImport() && !typeQuery() && !showOtherTypes()) {
+        <button type="button" [disabled]="disabled()" (click)="openConfImport()">
+          <mat-icon svgIcon="file-lines" />
+          <span>{{ 'wizards.confImport.title' | translate }}</span>
+          <small class="truncate">{{ 'wizards.confImport.hint' | translate }}</small>
           <mat-icon svgIcon="chevron-right" />
         </button>
       }

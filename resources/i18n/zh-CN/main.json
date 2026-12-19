@@ -1445,6 +1445,25 @@
         "other": "已成功导入 {{count}} 个配置项"
       }
     },
+    "confImport": {
+      "title": "从 rclone.conf 导入",
+      "hint": "粘贴一个远程存储段落",
+      "description": "从 rclone.conf 文件中粘贴一个远程存储段落。它会填入表单，方便您在保存前检查每个值。",
+      "label": "rclone.conf 段落",
+      "name": "名称",
+      "type": "类型",
+      "options": "选项",
+      "apply": "填入表单",
+      "nameTaken": "名为“{{name}}”的远程存储已存在。保存前请在表单中换一个名称。",
+      "errors": {
+        "encrypted": "此配置已用密码加密。请粘贴解密后配置中的段落。",
+        "noSection": "请以远程存储的 [名称] 行开头。",
+        "multipleSections": "只能粘贴一个 [名称] 段落。",
+        "invalidLine": "第 {{line}} 行不是“键 = 值”格式。",
+        "noType": "该段落缺少 type = 行。",
+        "unknownType": "rclone 没有“{{type}}”这种远程存储类型。"
+      }
+    },
     "obscure": {
       "title": "混淆密码",
       "description": "使用 rclone 的标准混淆算法混淆明文字符串，以便安全地保存到配置文件或参数中。",
