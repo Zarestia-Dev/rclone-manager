@@ -16,6 +16,9 @@ chrono = { version = "0.4", features = ["serde"] }
 which = "8"
 walkdir = "2"
 sha2 = "0.11"
+# rclone's config encryption (NaCl secretbox) and the NFKC form it gives the password first.
+crypto_secretbox = "0.1"
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 tempfile = { workspace = true }
 uuid = { workspace = true }
 thiserror = "2"

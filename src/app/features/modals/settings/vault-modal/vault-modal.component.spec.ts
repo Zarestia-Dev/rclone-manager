@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { FormControl } from '@angular/forms';
 import { provideTranslateService } from '@ngx-translate/core';
 import { MatDialogRef } from '@angular/material/dialog';
 import { VaultModalComponent } from './vault-modal.component';
@@ -93,6 +94,14 @@ describe('VaultModalComponent', () => {
     await component.submitEnableVault();
 
     expect(vaultServiceMock.enableVault).not.toHaveBeenCalled();
+  });
+
+  it('shows the enable confirm field in error while the typed passwords differ', () => {
+    component.enableForm.patchValue({ password: 'new_secret_password', confirmPassword: 'x' });
+    const confirm = component.enableForm.get('confirmPassword') as FormControl;
+    confirm.markAsDirty();
+
+    expect(component.passwordErrorStateMatcher.isErrorState(confirm, null)).toBe(true);
   });
 
   it('should change password when form is valid', async () => {

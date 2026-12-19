@@ -239,6 +239,7 @@ macro_rules! MASTER_COMMAND_LIST {
             // WORKFLOWS (FLOW WORKSPACE)
             (list_workflows, $crate::services::flow::workflow::commands::list_workflows, []);
             (list_workflows_using_remote, $crate::services::flow::workflow::commands::list_workflows_using_remote, [remote_name: String]);
+            (list_workflows_using_remotes, $crate::services::flow::workflow::commands::list_workflows_using_remotes, [remote_names: Vec<String>]);
             (get_workflow_runs, $crate::services::flow::workflow::commands::get_workflow_runs, []);
             (create_workflow, $crate::services::flow::workflow::commands::create_workflow, [workflow: $crate::services::flow::workflow::types::WorkflowInput]);
             (update_workflow, $crate::services::flow::workflow::commands::update_workflow, [workflow: $crate::services::flow::workflow::types::WorkflowInput]);
@@ -271,6 +272,9 @@ macro_rules! MASTER_COMMAND_LIST {
             (unencrypt_config, $crate::services::security::unencrypt_config, [password: String]);
             (change_config_password, $crate::services::security::change_config_password, [old_password: String, new_password: String]);
             (set_config_password_env, $crate::services::security::set_config_password_env, [password: String], [no_app]);
+            (read_rclone_config_file, $crate::services::security::config_file::read_rclone_config_file, [password: Option<String>]);
+            (get_backend_config_encryption, $crate::services::security::config_file::get_backend_config_encryption, [name: String]);
+            (write_rclone_config_file, $crate::services::security::config_file::write_rclone_config_file, [content: String, password: Option<String>, revision: String]);
 
             // CONFIGURATION VAULT (rcman)
             (get_vault_info, $crate::services::settings::vault::get_vault_info, []);

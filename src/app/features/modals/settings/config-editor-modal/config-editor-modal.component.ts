@@ -1,0 +1,518 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  HostListener,
+  OnDestroy,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatDrawerMode, MatSidenavModule } from '@angular/material/sidenav';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { firstValueFrom } from 'rxjs';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import {
+  EditorState,
+  RangeSetBuilder,
+  StateEffect,
+  StateField,
+  type Text,
+} from '@codemirror/state';
+import { Decoration, type DecorationSet } from '@codemirror/view';
+import { EditorView, basicSetup } from 'codemirror';
+import { StreamLanguage } from '@codemirror/language';
+import { properties } from '@codemirror/legacy-modes/mode/properties';
+
+import type { RcloneConfigFile } from '@app/types';
+import type { WorkflowRef } from 'src/app/flow/workflow/types/workflow.types';
+import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
+import { WorkflowStorageService } from 'src/app/services/flow/workflow-storage.service';
+import { RemoteUsageService } from 'src/app/services/remote/remote-usage.service';
+import { IconService } from 'src/app/services/ui/icon.service';
+import { PillDirective } from 'src/app/shared/directives/pill.directive';
+import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
+import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
+import { NotificationService } from 'src/app/services/ui/notification.service';
+import { ModalService } from 'src/app/services/ui/modal.service';
+import { syncResponsiveSidebar } from 'src/app/shared/utils/responsive.util';
+import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
+import { CodeEditorToolbarComponent } from 'src/app/shared/components/code-editor-toolbar/code-editor-toolbar.component';
+import { codeEditorExtensions } from 'src/app/shared/components/code-editor-toolbar/code-editor.extensions';
+
+/** A line is a section the way rclone's config reader sees it: it starts with `[` and ends with `]`. */
+const SECTION_LINE = /^\s*\[(.+)\]\s*$/;
+/** Narrower than this, the remote list slides over the editor. */
+const SIDEBAR_BREAKPOINT_PX = 768;
+const INCORRECT_PASSWORD = 'backendErrors.security.incorrectPassword';
+const TYPE_LINE = /^\s*type\s*=\s*(\S+)/;
+
+/** A remote of a config file: its `[section]` name, its `type` and the line the section starts on. */
+export interface ConfigSection {
+  name: string;
+  type: string;
+  line: number;
+}
+
+/** The remotes a config file holds, in the order of their `[sections]`. */
+export function configSections(text: string): ConfigSection[] {
+  const sections: ConfigSection[] = [];
+  text.split('\n').forEach((line, index) => {
+    const name = SECTION_LINE.exec(line)?.[1].trim();
+    if (name) {
+      sections.push({ name, type: '', line: index + 1 });
+      return;
+    }
+    const current = sections.at(-1);
+    const type = TYPE_LINE.exec(line)?.[1];
+    if (current && type && !current.type) current.type = type;
+  });
+  return sections;
+}
+
+/** The `[section]` the line `number` belongs to: the nearest one at or above it. */
+function sectionAt(doc: Text, number: number): string | null {
+  for (let at = number; at >= 1; at--) {
+    const name = SECTION_LINE.exec(doc.line(at).text)?.[1].trim();
+    if (name) return name;
+  }
+  return null;
+}
+
+/** How a remote in use is marked: running work, or only what is saved for it. */
+type RemoteMark = 'active' | 'saved';
+
+/** A remote in the side list: one of the file, or one in use that the text no longer has. */
+export interface OutlineRow {
+  name: string;
+  type: string;
+  icon: string;
+  mounted: boolean;
+  serving: boolean;
+  running: boolean;
+  /** Profiles, Quick Runs, automations and workflows saved for the remote. */
+  savedCount: number;
+  missing: boolean;
+  mark: RemoteMark | null;
+  /** What uses the remote, one line each, for the row's `title`. */
+  details: string;
+}
+
+const setRemoteMarks = StateEffect.define<ReadonlyMap<string, RemoteMark>>();
+
+function markSections(doc: Text, marks: ReadonlyMap<string, RemoteMark>): DecorationSet {
+  const builder = new RangeSetBuilder<Decoration>();
+  for (let number = 1; number <= doc.lines; number++) {
+    const line = doc.line(number);
+    const mark = marks.get(SECTION_LINE.exec(line.text)?.[1].trim() ?? '');
+    if (mark) builder.add(line.from, line.from, Decoration.line({ class: `cm-remote-${mark}` }));
+  }
+  return builder.finish();
+}
+
+/** Marks the `[section]` line of every remote in `setRemoteMarks`, wherever it moves to. */
+const remoteMarks = StateField.define<{
+  marks: ReadonlyMap<string, RemoteMark>;
+  decorations: DecorationSet;
+}>({
+  create: () => ({ marks: new Map(), decorations: Decoration.none }),
+  update(value, transaction) {
+    let marks = value.marks;
+    for (const effect of transaction.effects) {
+      if (effect.is(setRemoteMarks)) marks = effect.value;
+    }
+    if (marks === value.marks && !transaction.docChanged) return value;
+    return { marks, decorations: markSections(transaction.state.doc, marks) };
+  },
+  provide: field => EditorView.decorations.from(field, value => value.decorations),
+});
+
+/** Edits the active Local backend's rclone config file as text. */
+@Component({
+  selector: 'app-config-editor-modal',
+  imports: [
+    FormsModule,
+    MatButtonModule,
+    MatIconModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatSidenavModule,
+    TranslatePipe,
+    AlertBannerComponent,
+    CodeEditorToolbarComponent,
+    PillDirective,
+  ],
+  templateUrl: './config-editor-modal.component.html',
+  styleUrls: ['./config-editor-modal.component.scss', '../../../../styles/_shared-modal.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ConfigEditorModalComponent implements OnInit, OnDestroy {
+  private readonly dialogRef = inject(MatDialogRef<ConfigEditorModalComponent>);
+  private readonly dialog = inject(MatDialog);
+  private readonly backendService = inject(BackendService);
+  private readonly backendTranslation = inject(BackendTranslationService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly translate = inject(TranslateService);
+  private readonly remoteUsage = inject(RemoteUsageService);
+  private readonly remoteFacade = inject(RemoteFacadeService);
+  private readonly workflowStorage = inject(WorkflowStorageService);
+  private readonly iconService = inject(IconService);
+  private readonly modalService = inject(ModalService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly language = toSignal(this.translate.onLangChange);
+
+  readonly file = signal<RcloneConfigFile | null>(null);
+  readonly isSidebarOpen = signal(window.innerWidth * 0.9 >= SIDEBAR_BREAKPOINT_PX);
+  readonly sidebarMode = signal<MatDrawerMode>('side');
+  readonly loading = signal(true);
+  readonly loadError = signal('');
+  readonly passwordError = signal('');
+  readonly showPassword = signal(false);
+  readonly unlocking = signal(false);
+  readonly dirty = signal(false);
+  readonly saving = signal(false);
+  readonly saveError = signal('');
+  /** The file changed on disk after it was read, so the edits cannot be saved over it. */
+  readonly changedOnDisk = signal(false);
+  readonly codeEditor = signal<EditorView | null>(null);
+  readonly fileName = computed(() => this.file()?.path.split(/[\\/]/).pop() ?? '');
+
+  password = '';
+  /** The password the file was opened with; the save encrypts with it again. */
+  private openedWith: string | undefined;
+  private savedText = '';
+  private editorView: EditorView | null = null;
+  /** The text to put in the editor; an object, so that the same text again still shows. */
+  private readonly editorText = signal<{ text: string } | null>(null);
+  private readonly editorContainer = viewChild<ElementRef<HTMLDivElement>>('editorContainer');
+  /** The remotes the file had when it was opened: the ones whose removal can break something. */
+  private readonly openedSections = signal<ConfigSection[]>([]);
+  /** The workflows that use a remote; the backend knows them, so they are asked once per open. */
+  private readonly workflows = signal<Record<string, WorkflowRef[]>>({});
+  private readonly text = signal('');
+  /** The remote whose section holds the cursor. */
+  readonly cursorSection = signal<string | null>(null);
+
+  /** The `[sections]` of the text; typing inside one does not change them, nor what is built from them. */
+  private readonly sections = computed(() => configSections(this.text()), {
+    equal: (a, b) =>
+      a.length === b.length &&
+      a.every((section, i) => section.name === b[i].name && section.type === b[i].type),
+  });
+
+  /** Names the text gives to more than one section: rclone merges them into one remote. */
+  readonly duplicateRemotes = computed(() => {
+    const seen = new Set<string>();
+    const repeated = new Set<string>();
+    for (const { name } of this.sections()) (seen.has(name) ? repeated : seen).add(name);
+    return [...repeated];
+  });
+
+  /**
+   * Every remote of the edited text with what runs on it and what is saved for it, as the delete
+   * remote modal lists it, followed by the remotes in use that the text no longer has.
+   */
+  readonly outline = computed<OutlineRow[]>(() => {
+    this.language();
+    const present = this.sections();
+    const names = new Set(present.map(section => section.name));
+    const missing = this.openedSections()
+      .filter(section => !names.has(section.name))
+      .map(section => this.describeRemote(section, true))
+      .filter(row => row.mark);
+    return [...present.map(section => this.describeRemote(section, false)), ...missing];
+  });
+
+  /** The remotes of the text that something uses: their `[section]` lines are marked. */
+  readonly usedRemotes = computed(() => this.outline().filter(row => row.mark && !row.missing));
+
+  /** Remotes in use that the edited text no longer has: removing or renaming one breaks its users. */
+  readonly missingRemotes = computed(() =>
+    this.outline()
+      .filter(row => row.missing)
+      .map(row => row.name)
+  );
+
+  constructor() {
+    syncResponsiveSidebar(
+      SIDEBAR_BREAKPOINT_PX,
+      this.sidebarMode,
+      this.isSidebarOpen,
+      undefined,
+      this.host.nativeElement
+    );
+
+    effect(() => {
+      const marks = new Map(
+        this.usedRemotes().map(remote => [remote.name, remote.mark as RemoteMark] as const)
+      );
+      this.codeEditor()?.dispatch({ effects: setRemoteMarks.of(marks) });
+    });
+
+    // The container is drawn only once the file is there, so the editor waits for both.
+    effect(() => {
+      const container = this.editorContainer()?.nativeElement;
+      const pending = this.editorText();
+      if (container && pending) {
+        untracked(() => this.createEditor(container, pending.text));
+      }
+    });
+  }
+
+  ngOnInit(): void {
+    void this.load();
+  }
+
+  ngOnDestroy(): void {
+    this.editorView?.destroy();
+  }
+
+  /** Reads the file; an encrypted one waits for its password. */
+  async load(password = this.openedWith): Promise<void> {
+    this.loading.set(true);
+    this.loadError.set('');
+    this.saveError.set('');
+    this.changedOnDisk.set(false);
+    try {
+      const file = await this.backendService.readConfigFile(password);
+      this.file.set(file);
+      if (file.content !== null) {
+        this.openedWith = password;
+        this.showEditor(file.content);
+      }
+    } catch (error) {
+      if (password !== undefined && String(error).includes(INCORRECT_PASSWORD)) {
+        // The file was encrypted with another password since it was opened: ask for it again.
+        this.openedWith = undefined;
+        this.file.update(file => file && { ...file, encrypted: true, content: null });
+        this.passwordError.set(this.backendTranslation.translateBackendMessage(error));
+      } else {
+        this.loadError.set(this.backendTranslation.translateBackendMessage(error));
+      }
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  async unlock(): Promise<void> {
+    if (!this.password || this.unlocking()) return;
+    this.unlocking.set(true);
+    this.passwordError.set('');
+    try {
+      const file = await this.backendService.readConfigFile(this.password);
+      this.openedWith = this.password;
+      this.password = '';
+      this.file.set(file);
+      this.showEditor(file.content ?? '');
+    } catch (error) {
+      this.passwordError.set(this.backendTranslation.translateBackendMessage(error));
+    } finally {
+      this.unlocking.set(false);
+    }
+  }
+
+  async save(): Promise<void> {
+    const file = this.file();
+    if (!file || !this.editorView || this.saving()) return;
+    if (
+      !(await this.confirmRisk(
+        'modals.configEditor.missingTitle',
+        'modals.configEditor.missing',
+        this.missingRemotes()
+      )) ||
+      !(await this.confirmRisk(
+        'modals.configEditor.duplicateTitle',
+        'modals.configEditor.duplicate',
+        this.duplicateRemotes()
+      ))
+    ) {
+      return;
+    }
+    this.saving.set(true);
+    this.saveError.set('');
+    try {
+      const content = this.editorView.state.doc.toString();
+      await this.backendService.writeConfigFile(content, file.revision, this.openedWith);
+      this.dirty.set(false);
+      this.dialogRef.close(true);
+    } catch (error) {
+      this.changedOnDisk.set(String(error).includes('backendErrors.configEditor.changedOnDisk'));
+      this.saveError.set(this.backendTranslation.translateBackendMessage(error));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  /** Asks before a save that breaks what uses the remotes `names`; true when there is nothing to ask. */
+  private async confirmRisk(titleKey: string, textKey: string, names: string[]): Promise<boolean> {
+    if (names.length === 0) return true;
+    return this.notificationService.confirmModal(
+      titleKey,
+      this.translate.instant(textKey, { names: names.join(', ') }),
+      'common.save',
+      'common.cancel',
+      { icon: 'warning', color: 'warn' }
+    );
+  }
+
+  /** Asks before edits that were not saved are thrown away. */
+  async close(): Promise<void> {
+    if (
+      this.dirty() &&
+      !(await this.notificationService.confirmModal(
+        'flow.workflow.unsavedChanges',
+        this.translate.instant('modals.configEditor.discardConfirm'),
+        'flow.workflow.discard',
+        'common.cancel',
+        { icon: 'warning', color: 'warn' }
+      ))
+    ) {
+      return;
+    }
+    this.dialogRef.close();
+  }
+
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscape(event: Event): void {
+    const top = this.dialog.openDialogs.at(-1);
+    if (event.defaultPrevented || (top && top !== this.dialogRef)) return;
+    void this.close();
+  }
+
+  private showEditor(content: string): void {
+    this.savedText = content;
+    this.dirty.set(false);
+    this.text.set(content);
+    this.cursorSection.set(null);
+    const sections = configSections(content);
+    this.openedSections.set(sections);
+    this.workflows.set({});
+    void this.loadWorkflows(sections);
+    this.editorText.set({ text: content });
+  }
+
+  private describeRemote(section: ConfigSection, missing: boolean): OutlineRow {
+    const { name } = section;
+    const usage = this.remoteUsage.usage(name);
+    const workflows = this.workflows()[name] ?? [];
+    const savedCount =
+      usage.profiles.length + usage.quickRuns.length + usage.automations.length + workflows.length;
+    const mounted = usage.mounts.length > 0;
+    const serving = usage.serves.length > 0;
+    const running = usage.jobs.length > 0;
+    const type = section.type || this.remoteFacade.getRemote(name)?.type || '';
+    const t = (key: string, params?: object): string => this.translate.instant(key, params);
+    const count = (key: string, n: number): string[] => (n ? [t(key, { count: n })] : []);
+    return {
+      name,
+      type,
+      icon: this.iconService.getIconName(type || 'generic'),
+      mounted,
+      serving,
+      running,
+      savedCount,
+      missing,
+      mark: mounted || serving || running ? 'active' : savedCount > 0 ? 'saved' : null,
+      details: [
+        ...usage.mounts.map(m => `${t('home.deleteRemote.types.mount')}: ${m.mount_point}`),
+        ...usage.serves.map(
+          s => `${t('home.deleteRemote.types.serve')}: ${s.params.type.toUpperCase()} ${s.addr}`
+        ),
+        ...usage.jobs.map(j => `#${j.jobid} ${j.job_type}`),
+        ...count('home.deleteRemote.savedProfilesTitle', usage.profiles.length),
+        ...count('home.deleteRemote.quickRunsTitle', usage.quickRuns.length),
+        ...count('home.deleteRemote.automationsTitle', usage.automations.length),
+        ...count('home.deleteRemote.workflowsTitle', workflows.length),
+      ].join('\n'),
+    };
+  }
+
+  private async loadWorkflows(sections: ConfigSection[]): Promise<void> {
+    const names = [...new Set(sections.map(section => section.name))];
+    try {
+      const found = await this.workflowStorage.listWorkflowsUsingRemotes(names);
+      // A newer open of the file has its own list.
+      if (this.openedSections() === sections) this.workflows.set(found);
+    } catch (error) {
+      console.error('Could not list the workflows using the remotes:', error);
+    }
+  }
+
+  /**
+   * Opens the backend's Security tab, where the file is encrypted, decrypted or given a new
+   * password. Each of those rewrites the file, which is then read again unless there are edits.
+   */
+  async openSecurity(): Promise<void> {
+    await firstValueFrom(
+      this.modalService
+        .openBackend({ securityOf: this.backendService.activeBackend() })
+        .afterClosed()
+    );
+    const opened = this.file();
+    if (!opened || this.dirty()) return;
+    try {
+      const current = await this.backendService.readConfigFile();
+      if (current.revision === opened.revision) return;
+    } catch {
+      // `load` shows why the file cannot be read.
+    }
+    this.openedWith = undefined;
+    await this.load();
+  }
+
+  /** Puts the cursor on the `[section]` line of a remote. */
+  goToRemote(name: string): void {
+    const view = this.editorView;
+    if (!view) return;
+    if (this.sidebarMode() === 'over') this.isSidebarOpen.set(false);
+    for (let number = 1; number <= view.state.doc.lines; number++) {
+      const line = view.state.doc.line(number);
+      if (SECTION_LINE.exec(line.text)?.[1].trim() === name) {
+        view.dispatch({
+          selection: { anchor: line.from },
+          effects: EditorView.scrollIntoView(line.from, { y: 'start' }),
+        });
+        view.focus();
+        return;
+      }
+    }
+  }
+
+  private createEditor(container: HTMLElement, content: string): void {
+    this.editorView?.destroy();
+    this.editorView = new EditorView({
+      parent: container,
+      state: EditorState.create({
+        doc: content,
+        extensions: [
+          basicSetup,
+          codeEditorExtensions(this.translate),
+          StreamLanguage.define(properties),
+          remoteMarks,
+          EditorView.updateListener.of(update => {
+            if (update.docChanged) {
+              const text = update.state.doc.toString();
+              this.text.set(text);
+              this.dirty.set(text !== this.savedText);
+            }
+            if (update.docChanged || update.selectionSet) {
+              const { doc, selection } = update.state;
+              this.cursorSection.set(sectionAt(doc, doc.lineAt(selection.main.head).number));
+            }
+          }),
+        ],
+      }),
+    });
+    this.codeEditor.set(this.editorView);
+  }
+}

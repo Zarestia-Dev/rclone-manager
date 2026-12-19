@@ -281,6 +281,17 @@ pub struct CoreSettings {
     )]
     pub bandwidth_limit: String,
 
+    /// The largest request body the server takes for a command (axum's own limit is 2 MiB).
+    /// A body is read into memory, so the server refuses a larger one; only the web server has it.
+    #[setting(
+        label = "settings.core.api_request_limit_mib.label",
+        description = "settings.core.api_request_limit_mib.description",
+        min = 1,
+        step = 1
+    )]
+    #[cfg(not(any(feature = "desktop", feature = "mobile")))]
+    pub api_request_limit_mib: u32,
+
     #[setting(
         label = "settings.core.completed_onboarding.label",
         description = "settings.core.completed_onboarding.description"
@@ -318,6 +329,8 @@ impl Default for CoreSettings {
                 "https://onedrive.live.com".to_string(),
             ],
             bandwidth_limit: String::new(),
+            #[cfg(not(any(feature = "desktop", feature = "mobile")))]
+            api_request_limit_mib: 16,
             completed_onboarding: false,
             #[cfg(any(target_os = "macos", target_os = "windows"))]
             skip_mount_plugin_check: false,
@@ -871,6 +884,30 @@ mod feature_tests {
                 .unwrap();
             assert_eq!(manager.get::<u32>(key).unwrap(), default, "{key}");
         }
+    }
+
+    // The web server's largest command request: only a value that cannot work is refused.
+    #[cfg(not(any(feature = "desktop", feature = "mobile")))]
+    #[test]
+    fn the_command_request_limit_has_a_floor_and_no_ceiling_and_defaults_on_older_files() {
+        let metadata = super::CoreSettings::get_metadata();
+        let number = &metadata["core.api_request_limit_mib"].constraints.number;
+        assert_eq!((number.min, number.max), (Some(1.0), None));
+        let directory = tempfile::tempdir().unwrap();
+        std::fs::write(
+            directory.path().join("settings.json"),
+            r#"{"general": {"language": "en-US", "restrict": false}}"#,
+        )
+        .unwrap();
+        let manager = rcman::SettingsManager::builder("command-limit", "1.0.0")
+            .with_config_dir(directory.path())
+            .with_schema::<super::AppSettings>()
+            .build()
+            .unwrap();
+        assert_eq!(
+            manager.get::<u32>("core.api_request_limit_mib").unwrap(),
+            16
+        );
     }
 
     #[test]

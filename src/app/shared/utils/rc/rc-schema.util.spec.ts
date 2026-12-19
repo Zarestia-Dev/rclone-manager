@@ -16,9 +16,13 @@ describe('rc-schema.util', () => {
       expect(requiredParams('operations/getfile')).toEqual(['fs']);
       expect(requiredParams('operations/index')).toEqual(['fs']);
       expect(requiredParams('sync/copy')).toEqual(['srcFs', 'dstFs']);
-      expect(requiredParams('config/usefile')).toEqual(['path']);
       expect(requiredParams('vfs/refresh')).toEqual([]);
       expect(requiredParams('made/up')).toEqual([]);
+    });
+
+    it('does not require path for config/usefile, which reload=true runs without it', () => {
+      expect(requiredParams('config/usefile')).toEqual([]);
+      expect(requiredParams('config/setpath')).toEqual(['path']);
     });
   });
 
@@ -48,6 +52,20 @@ describe('rc-schema.util', () => {
   });
 
   describe('paramsOf', () => {
+    it('lists path and reload of config/usefile without marking either required', () => {
+      const params = paramsOf({
+        Path: 'config/usefile',
+        Title: 'Switch to another config file',
+        Help:
+          '\nParameters:\n- path: the config file to use\n' +
+          '- reload: read the current file again (path is optional): the file was replaced on disk, and\n' +
+          '  the filesystems and VFS opened from the old contents are closed\n',
+      });
+      expect(params.map(p => p.name)).toEqual(['path', 'reload']);
+      expect(params.some(p => p.required)).toBe(false);
+      expect(params[1].description).toContain('path is optional');
+    });
+
     const command: RcCommandInfo = {
       Path: 'operations/list',
       Title: 'List',
