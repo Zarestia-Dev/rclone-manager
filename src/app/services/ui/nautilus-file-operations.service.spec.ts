@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +12,8 @@ import { NotificationService } from './notification.service';
 import { BackendTranslationService } from '../i18n/backend-translation.service';
 import { AppSettingsService } from '../settings/app-settings.service';
 import { RemoteManagementService } from '../remote/remote-management.service';
+import { BackendService } from '../infrastructure/system/backend.service';
+import * as pathUtils from '../../shared/utils/path.utils';
 import { of } from 'rxjs';
 import { FileBrowserItem } from '@app/types';
 
@@ -41,10 +44,17 @@ describe('Nautilus shared upload operations', () => {
     showWarning: vi.fn(),
     showSuccess: vi.fn(),
     showInfo: vi.fn(),
+    confirmModal: vi.fn(),
   };
+  const activeConfigPath = signal<string | null>('/home/me/.config/rclone/rclone.conf');
+  const isLocalBackend = signal(true);
+  const isWindows = signal(false);
 
   beforeEach(() => {
     vi.clearAllMocks();
+    activeConfigPath.set('/home/me/.config/rclone/rclone.conf');
+    isLocalBackend.set(true);
+    isWindows.set(false);
     makeDirectory.mockResolvedValue(undefined);
     uploadWebFilesBatch.mockResolvedValue('finished');
     uploadLocalDropPaths.mockResolvedValue(42);
@@ -82,8 +92,13 @@ describe('Nautilus shared upload operations', () => {
             normalizeRemoteForRclone: (name: string): string => (name ? `${name}:` : ''),
             joinPath: (...parts: string[]): string => parts.filter(Boolean).join('/'),
             getParentPath: (path: string): string => path.split('/').slice(0, -1).join('/'),
+            normalizeForPlatform: (path: string): string =>
+              pathUtils.normalizeForPlatform(path, isWindows() ? 'windows' : 'posix'),
+            getFullDisplayPath: (root: ExplorerRoot, path: string): string =>
+              pathUtils.getFullDisplayPath(root, path, isWindows() ? 'windows' : 'posix'),
           },
         },
+        { provide: BackendService, useValue: { activeConfigPath, isLocalBackend, isWindows } },
         {
           provide: FileSystemService,
           useValue: {
@@ -575,6 +590,104 @@ describe('Nautilus shared upload operations', () => {
       answer({ folder: { action: 'skip' }, 'photo.jpg': { action: 'skip' } });
       expect(await service.uploadWebEntries(remote, 'target', upload)).toBe(false);
       expect(uploadWebFilesBatch).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('the rclone config file in use', () => {
+    const local = { name: '/', label: 'Computer', isLocal: true, type: 'hard-drive' };
+    const localItem = (path: string, isDir = false): FileBrowserItem =>
+      ({
+        entry: { Path: path, Name: path.split('/').pop(), IsDir: isDir, Size: 1, ModTime: '' },
+        meta: { remote: '/', isLocal: true },
+      }) as unknown as FileBrowserItem;
+    const config = 'home/me/.config/rclone/rclone.conf';
+
+    it('knows the file and the folders that hold it, and nothing else', () => {
+      expect(service.holdsConfigFile(localItem(config))).toBe(true);
+      expect(service.holdsConfigFile(localItem('home/me/.config/rclone', true))).toBe(true);
+      expect(service.holdsConfigFile(localItem('home/me', true))).toBe(true);
+      expect(service.holdsConfigFile(localItem('', true))).toBe(true);
+      // A folder with the same start, a file beside it, or a file named like a folder.
+      expect(service.holdsConfigFile(localItem('home/me/.config/rclone2', true))).toBe(false);
+      expect(service.holdsConfigFile(localItem('home/me/.config/rclone/other.conf'))).toBe(false);
+      expect(service.holdsConfigFile(localItem('home/me/.config/rclone'))).toBe(false);
+      expect(
+        service.holdsConfigFile({ ...localItem(config), meta: { remote: 'drive' } } as never)
+      ).toBe(false);
+    });
+
+    it('is not the rclone file of a remote backend or when none is known', () => {
+      isLocalBackend.set(false);
+      expect(service.holdsConfigFile(localItem(config))).toBe(false);
+      isLocalBackend.set(true);
+      activeConfigPath.set(null);
+      expect(service.holdsConfigFile(localItem(config))).toBe(false);
+    });
+
+    it('compares Windows paths without regard to case or slash direction', () => {
+      isWindows.set(true);
+      activeConfigPath.set('C:\\Users\\Me\\AppData\\rclone\\rclone.conf');
+      const drive = {
+        entry: { Path: 'users/me/appdata/rclone/RCLONE.CONF', Name: 'RCLONE.CONF', IsDir: false },
+        meta: { remote: 'C:\\', isLocal: true },
+      } as unknown as FileBrowserItem;
+      expect(service.holdsConfigFile(drive)).toBe(true);
+    });
+
+    it('asks before deleting it, with the config warning, and deletes nothing when refused', async () => {
+      notifications.confirmModal.mockResolvedValueOnce(false);
+      expect(await service.deleteItems(local, [localItem(config)])).toBe(false);
+      expect(notifications.confirmModal.mock.calls[0].slice(0, 2)).toEqual([
+        'modals.configEditor.title',
+        'nautilus.modals.configFile.message',
+      ]);
+      expect(deleteItems).not.toHaveBeenCalled();
+
+      notifications.confirmModal.mockResolvedValueOnce(true);
+      expect(await service.deleteItems(local, [localItem(config)])).toBe(true);
+      expect(deleteItems).toHaveBeenCalledTimes(1);
+    });
+
+    it('says a folder holds the file, and the file is the file, even beside a folder', async () => {
+      notifications.confirmModal.mockResolvedValueOnce(false).mockResolvedValueOnce(false);
+      const folder = localItem('home/me/.config/rclone', true);
+      await service.deleteItems(local, [folder]);
+      await service.deleteItems(local, [folder, localItem(config)]);
+      const messages = notifications.confirmModal.mock.calls.map(call => call[1]);
+      expect(messages).toEqual([
+        'nautilus.modals.configFile.messageFolder',
+        'nautilus.modals.configFile.message',
+      ]);
+    });
+
+    it('keeps the ordinary delete question for other files', async () => {
+      notifications.confirmModal.mockResolvedValueOnce(true);
+      await service.deleteItems(local, [localItem('home/me/notes.txt')]);
+      expect(notifications.confirmModal.mock.calls[0][0]).toBe('nautilus.modals.delete.title');
+    });
+
+    it('asks before moving it and moves nothing when refused, but copies it freely', async () => {
+      const folder = localItem('home/me/backup', true);
+      notifications.confirmModal.mockResolvedValueOnce(false);
+      await service.performFileOperations([localItem(config)], local, 'home/me/backup', 'move');
+      expect(notifications.confirmModal).toHaveBeenCalledTimes(1);
+      expect(transferItems).not.toHaveBeenCalled();
+
+      await service.performFileOperations([localItem(config)], local, folder.entry.Path, 'copy');
+      expect(notifications.confirmModal).toHaveBeenCalledTimes(1);
+      expect(transferItems).toHaveBeenCalledTimes(1);
+
+      notifications.confirmModal.mockResolvedValueOnce(true);
+      await service.performFileOperations([localItem(config)], local, 'home/me/backup', 'move');
+      expect(transferItems).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks before renaming it, and only then opens the name dialog', async () => {
+      notifications.confirmModal.mockResolvedValueOnce(false);
+      const openInput = vi.fn();
+      (notifications as Record<string, unknown>)['openInput'] = openInput;
+      expect(await service.openRenameDialog(local, localItem(config), [])).toBe(false);
+      expect(openInput).not.toHaveBeenCalled();
     });
   });
 });

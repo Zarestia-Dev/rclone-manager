@@ -27,6 +27,7 @@ import { BackendService } from '../../../../services/infrastructure/system/backe
 import { RcConsoleService } from '../../../../services/infrastructure/system/rc-console.service';
 import { SystemInfoService } from '../../../../services/infrastructure/system/system-info.service';
 import { NotificationService } from '../../../../services/ui/notification.service';
+import { ModalService } from '../../../../services/ui/modal.service';
 import {
   commandName,
   computeSuggestions,
@@ -80,6 +81,9 @@ interface ConsoleEntry {
   jobId?: number;
 }
 
+/** What rclone answers while its config file is encrypted and it was not given the password. */
+const CONFIG_LOCKED = 'unable to decrypt configuration';
+
 function isAsync(params: Record<string, unknown>): boolean {
   return /^(1|t|true)$/i.test(String(params['_async'] ?? ''));
 }
@@ -110,6 +114,7 @@ export class RcConsoleModalComponent {
   private readonly rcloneStatus = inject(RcloneStatusService);
   private readonly systemInfo = inject(SystemInfoService);
   private readonly notifications = inject(NotificationService);
+  private readonly modalService = inject(ModalService);
   private readonly translate = inject(TranslateService);
   private readonly remoteFacade = inject(RemoteFacadeService, { optional: true });
   private readonly data = inject<RcConsoleModalData | null>(MAT_DIALOG_DATA, { optional: true });
@@ -486,6 +491,10 @@ export class RcConsoleModalComponent {
     });
 
     const response = await this.rcConsole.call(command, params);
+    // A locked rclone fails every call that reads the config, whatever the call was.
+    if (!response.ok && JSON.stringify(response.body).includes(CONFIG_LOCKED)) {
+      this.notice.set({ key: 'modals.rcConsole.configLocked', openSecurity: true });
+    }
     const jobid = (response.body as { jobid?: unknown } | null)?.jobid;
     this.patchEntry(id, {
       running: false,
@@ -499,6 +508,11 @@ export class RcConsoleModalComponent {
     this.entries.set([]);
     this.line.set('');
     this.notice.set(null);
+  }
+
+  /** Opens the active backend's Security settings, where the config file's password is given. */
+  openSecurity(): void {
+    this.modalService.openBackend({ securityOf: this.backend.activeBackend() });
   }
 
   allowWrites(): void {

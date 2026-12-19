@@ -18,9 +18,13 @@ export interface RcConsoleResponse {
   body: unknown;
 }
 
-/** A message above the input, as a translation key. `allowWrites` adds the button that lifts read-only mode. */
+/**
+ * A message above the input, as a translation key. `allowWrites` adds the button that lifts
+ * read-only mode, `openSecurity` the one that opens the backend's Security settings.
+ */
 export interface RcNotice {
   key: string;
   params?: Record<string, string>;
   allowWrites?: boolean;
+  openSecurity?: boolean;
 }

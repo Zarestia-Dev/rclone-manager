@@ -92,6 +92,22 @@
                   }
                 </button>
 
+                @if (backend.isLocal) {
+                  <button
+                    class="action-button"
+                    (click)="$event.stopPropagation(); modalService.openConfigEditor()"
+                    [disabled]="!backend.isActive"
+                    [attr.title]="
+                      backend.isActive
+                        ? ('modals.backend.editConfigFile' | translate)
+                        : ('modals.backend.notifications.onlyActiveBackend' | translate)
+                    "
+                    [attr.aria-label]="'modals.backend.editConfigFile' | translate"
+                  >
+                    <mat-icon svgIcon="file-lines"></mat-icon>
+                  </button>
+                }
+
                 @if (!backend.isLocal) {
                   <button
                     class="action-button"
@@ -441,19 +457,17 @@
                 </div>
               </div>
 
-              <app-alert-banner severity="info">
-                {{ 'modals.backend.remoteSecurity.limitation' | translate }}
-              </app-alert-banner>
-
               @if (formMode() === 'edit') {
+                @let status = securityStatus();
                 <app-alert-banner
-                  [severity]="hasConfigPassword() ? 'success' : 'dim'"
-                  [icon]="hasConfigPassword() ? 'security' : 'shield'"
-                  [title]="
-                    (hasConfigPassword()
-                      ? 'modals.backend.remoteSecurity.passwordStored'
-                      : 'modals.backend.remoteSecurity.noPasswordStored'
-                    ) | translate
+                  [severity]="status.severity"
+                  [icon]="status.icon"
+                  [title]="'modals.backend.remoteSecurity.' + status.key | translate"
+                  [description]="
+                    configEncryptionError() ||
+                    (status.hint
+                      ? ('modals.backend.remoteSecurity.' + status.hint | translate)
+                      : '')
                   "
                 ></app-alert-banner>
 

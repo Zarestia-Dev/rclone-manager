@@ -160,6 +160,17 @@ describe('WorkflowStorageService', () => {
     });
   });
 
+  it('asks the backend for the workflows of several remotes in one call', async () => {
+    const used = { drive: [{ id: 'wf-1', name: 'Backup' }], s3: [] };
+    mockApiClient.invoke.mockImplementation((command: string) =>
+      Promise.resolve(command === 'list_workflows_using_remotes' ? used : [])
+    );
+    expect(await service.listWorkflowsUsingRemotes(['drive', 's3'])).toEqual(used);
+    expect(mockApiClient.invoke).toHaveBeenCalledWith('list_workflows_using_remotes', {
+      remoteNames: ['drive', 's3'],
+    });
+  });
+
   it('reloads workflows when SYSTEM_SETTINGS_CHANGED emits wildcard', () => {
     const loadSpy = vi.spyOn(service, 'loadAllWorkflows');
     systemSettingsChanged$.next({ category: '*', key: '*', value: null });
