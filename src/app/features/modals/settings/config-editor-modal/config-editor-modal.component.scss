@@ -1,0 +1,242 @@
+@use "../../../../styles/mixins" as *;
+
+// The main area holds the side list and the editor, each scrolling on its own.
+main.dull {
+  overflow: hidden;
+}
+
+.load-error {
+  padding: var(--space-md);
+}
+
+.modal-sidenav-container {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  background: var(--window-bg-color);
+}
+
+.modal-sidebar {
+  @include wizard-modal-sidebar;
+}
+
+// ---------------------------------------------------------------- side list
+
+.outline {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  height: 100%;
+  padding: var(--space-sm);
+}
+
+.file-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-sm);
+  row-gap: var(--space-xs);
+  padding: var(--space-sm);
+  background: var(--card-bg-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-gnome);
+
+  .app-pill {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+.file-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.file-name {
+  font-weight: 600;
+}
+
+.file-path {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--dim-color);
+  user-select: text;
+}
+
+.outline-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-xs) 0;
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--dim-color);
+}
+
+.outline-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+}
+
+.outline-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  padding: var(--space-xs) var(--space-sm);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--window-fg-color);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: var(--transition-fast);
+  transition-property: background-color;
+
+  &:hover {
+    background: var(--hover-bg-color);
+  }
+
+  &.selected {
+    background: var(--selected-bg-color);
+  }
+
+  &.missing {
+    cursor: default;
+
+    &:hover {
+      background: transparent;
+    }
+
+    .row-name {
+      text-decoration: line-through;
+      color: var(--dim-color);
+    }
+
+    .row-type {
+      color: var(--warn-color);
+    }
+  }
+}
+
+.row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.row-name {
+  font-weight: 500;
+}
+
+.row-type {
+  font-size: var(--font-size-xs);
+  color: var(--dim-color);
+}
+
+.row-marks {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xxs);
+
+  > mat-icon {
+    width: var(--icon-size-sm);
+    height: var(--icon-size-sm);
+  }
+}
+
+.outline-note {
+  display: flex;
+  gap: var(--space-xs);
+  margin: 0;
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--border-color);
+  font-size: var(--font-size-xs);
+  color: var(--dim-color);
+
+  mat-icon {
+    flex-shrink: 0;
+    width: var(--icon-size-sm);
+    height: var(--icon-size-sm);
+  }
+}
+
+// ---------------------------------------------------------------- editor
+
+.editor-pane {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-sm);
+}
+
+.unlock-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-md);
+  width: min(100%, 420px);
+  margin: auto;
+  padding: var(--space-xl) var(--space-lg);
+  background: var(--card-bg-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-gnome);
+
+  mat-form-field,
+  app-alert-banner {
+    width: 100%;
+  }
+}
+
+.unlock-hint {
+  margin: 0;
+  text-align: center;
+  color: var(--dim-color);
+}
+
+.text-editor-surface {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--view-bg-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-gnome);
+
+  .code-mirror {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+
+    ::ng-deep .cm-editor {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+    }
+  }
+}
+
+// The `[section]` line of a remote in use: a bar in the colour of its marks.
+:host ::ng-deep {
+  .cm-remote-active {
+    box-shadow: inset 3px 0 0 var(--warn-color);
+  }
+
+  .cm-remote-saved {
+    box-shadow: inset 3px 0 0 var(--accent-color);
+  }
+}

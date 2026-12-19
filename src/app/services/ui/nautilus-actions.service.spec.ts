@@ -31,8 +31,12 @@ describe('Nautilus action refresh destination', () => {
   };
   const bookmarks = { isSaved: vi.fn(() => false), toggleItem: vi.fn() };
   const viewer = { open: vi.fn() };
-  const fileOps = { openNewFolderDialog: vi.fn(), openCopyUrlDialog: vi.fn() };
-  const modal = { openPreferences: vi.fn() };
+  const fileOps = {
+    openNewFolderDialog: vi.fn(),
+    openCopyUrlDialog: vi.fn(),
+    holdsConfigFile: vi.fn(() => false),
+  };
+  const modal = { openPreferences: vi.fn(), openConfigEditor: vi.fn() };
 
   beforeEach(() => {
     tab.activeRemote.set(remote);
@@ -195,5 +199,33 @@ describe('Nautilus action refresh destination', () => {
     };
     await service.openFilePreview(selected, []);
     expect(viewer.open).not.toHaveBeenCalled();
+  });
+
+  it('opens the rclone config file in its editor, not in the viewer, but a folder holding it normally', async () => {
+    const entry = {
+      ID: '',
+      Name: 'rclone.conf',
+      Path: 'rclone.conf',
+      Size: 1,
+      ModTime: '',
+      MimeType: '',
+    };
+    const file: FileBrowserItem = {
+      entry: { ...entry, IsDir: false },
+      meta: { remote: '/', isLocal: true },
+    };
+    const folder: FileBrowserItem = {
+      entry: { ...entry, IsDir: true },
+      meta: { remote: '/', isLocal: true },
+    };
+    fileOps.holdsConfigFile.mockReturnValue(true);
+
+    service.openFilePreview(file, [file]);
+    expect(modal.openConfigEditor).toHaveBeenCalledTimes(1);
+    expect(viewer.open).not.toHaveBeenCalled();
+
+    service.openFilePreview(folder, [folder]);
+    expect(modal.openConfigEditor).toHaveBeenCalledTimes(1);
+    expect(viewer.open).toHaveBeenCalledTimes(1);
   });
 });

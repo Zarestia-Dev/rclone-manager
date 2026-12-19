@@ -27,6 +27,28 @@ export interface BackendInfo {
   runtimeConfigPath?: string;
 }
 
+/** A backend's config file as its own rclone reads it. */
+export interface ConfigEncryption {
+  encrypted: boolean;
+  /** Whether the password stored for the backend opens the file; null when nothing is tried. */
+  passwordWorks: boolean | null;
+}
+
+/** Opens the backend modal on one backend's Security tab. */
+export interface BackendModalData {
+  securityOf: string;
+}
+
+/** The active Local backend's rclone config file, as the config editor reads it. */
+export interface RcloneConfigFile {
+  path: string;
+  encrypted: boolean;
+  /** Null for an encrypted file until its password is given. */
+  content: string | null;
+  /** Names the bytes that were read; a save from an older revision is refused. */
+  revision: string;
+}
+
 export interface TestConnectionResult {
   success: boolean;
   /** Localized failure reason; absent on success. */
