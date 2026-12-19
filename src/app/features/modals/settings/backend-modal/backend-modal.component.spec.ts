@@ -1,13 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { BackendModalComponent } from './backend-modal.component';
 import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
-import { BackendInfo } from '@app/types';
+import { BackendInfo, BackendModalData } from '@app/types';
 import { axeViolations } from 'src/testing/axe';
 
 const backend = (overrides: Partial<BackendInfo>): BackendInfo => ({
@@ -44,14 +44,19 @@ describe('BackendModalComponent', () => {
       updateBackend: vi.fn().mockResolvedValue(undefined),
       addBackend: vi.fn().mockResolvedValue(undefined),
       mapFormToConfig: vi.fn().mockReturnValue({ mapped: true }),
+      configEncryption: vi.fn().mockResolvedValue({ encrypted: false, passwordWorks: null }),
     };
     notifications = { showSuccess: vi.fn(), showError: vi.fn() };
+    await setup();
+  });
 
+  async function setup(data: BackendModalData | null = null): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [BackendModalComponent],
       providers: [
         provideTranslateService(),
         { provide: MatDialogRef, useValue: { close: vi.fn() } },
+        { provide: MAT_DIALOG_DATA, useValue: data },
         { provide: NotificationService, useValue: notifications },
         { provide: FileSystemService, useValue: {} },
         {
@@ -70,7 +75,7 @@ describe('BackendModalComponent', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
     await fixture.whenStable();
-  });
+  }
 
   it('loads the list and then probes the remotes', () => {
     expect(service['loadBackends']).toHaveBeenCalledOnce();
@@ -215,6 +220,84 @@ describe('BackendModalComponent', () => {
         'Local'
       );
       expect(service['updateBackend']).toHaveBeenCalledWith({ mapped: true });
+    });
+  });
+
+  describe("a remote backend's config file", () => {
+    const nas = (overrides: Partial<BackendInfo> = {}): void =>
+      backends.update(list => list.map(b => (b.name === 'NAS' ? { ...b, ...overrides } : b)));
+
+    async function showSecurity(): Promise<void> {
+      component.startEdit(backends()[1]);
+      component.selectedTabIndex.set(1);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    function banner(): string {
+      return fixture.nativeElement.querySelector('.tab-content app-alert-banner').textContent;
+    }
+
+    it('is read only when the Security tab is shown', async () => {
+      component.startEdit(backends()[1]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(service['configEncryption']).not.toHaveBeenCalled();
+
+      await showSecurity();
+      expect(service['configEncryption']).toHaveBeenCalledExactlyOnceWith('NAS');
+    });
+
+    it.each([
+      [{ encrypted: true, passwordWorks: true }, true, 'passwordWorks', 'passwordOpens'],
+      [{ encrypted: true, passwordWorks: false }, true, 'passwordWrong', 'passwordFails'],
+      [{ encrypted: true, passwordWorks: null }, false, 'encrypted', 'enterPassword'],
+      [{ encrypted: false, passwordWorks: null }, true, 'notEncrypted', 'passwordUnused'],
+      [{ encrypted: false, passwordWorks: null }, false, 'notEncrypted', undefined],
+    ])('shows what %o means with a stored password: %s', async (result, stored, key, hint) => {
+      nas({ hasConfigPassword: stored });
+      service['configEncryption'].mockResolvedValue(result);
+      await showSecurity();
+
+      expect(component.securityStatus()).toMatchObject({ key, hint });
+      expect(banner()).toContain(`modals.backend.remoteSecurity.${key}`);
+    });
+
+    it('asks to connect first, and reads the file once the backend answers', async () => {
+      nas({ status: { type: 'error', message: 'refused' } });
+      await showSecurity();
+      expect(service['configEncryption']).not.toHaveBeenCalled();
+      expect(component.securityStatus().hint).toBe('connectToCheck');
+
+      nas({ status: { type: 'connected' } });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(service['configEncryption']).toHaveBeenCalledOnce();
+    });
+
+    it('reads it again when the stored password is removed', async () => {
+      nas({ hasConfigPassword: true });
+      await showSecurity();
+      nas({ hasConfigPassword: false });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(service['configEncryption']).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows why the file could not be read', async () => {
+      service['configEncryption'].mockRejectedValue('Could not read the config file: denied');
+      await showSecurity();
+      fixture.detectChanges();
+      expect(banner()).toContain('Could not read the config file: denied');
+    });
+
+    it('opens on the Security tab of the backend it was asked for', async () => {
+      TestBed.resetTestingModule();
+      await setup({ securityOf: 'NAS' });
+      expect(component.formMode()).toBe('edit');
+      expect(component.editingName()).toBe('NAS');
+      expect(component.selectedTabIndex()).toBe(1);
     });
   });
 

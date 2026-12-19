@@ -3,19 +3,28 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   OnInit,
   signal,
+  untracked,
 } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
-import type { BackendInfo, FilePickerConfig, TestConnectionResult } from '@app/types';
+import type {
+  BackendInfo,
+  BackendModalData,
+  ConfigEncryption,
+  FilePickerConfig,
+  TestConnectionResult,
+} from '@app/types';
+import type { AlertSeverity } from 'src/app/shared/components/alert-banner/alert-banner.component';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatExpansionModule } from '@angular/material/expansion';
@@ -24,6 +33,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { NotificationService } from 'src/app/services/ui/notification.service';
+import { ModalService } from 'src/app/services/ui/modal.service';
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 
 import { EscapeCloseDirective } from '../../../../shared/directives/escape-close.directive';
@@ -33,6 +43,15 @@ import { PillDirective } from 'src/app/shared/directives/pill.directive';
 type CopyKey = 'copyBackendFrom' | 'copyRemotesFrom' | 'copyFlowFrom';
 
 const NO_COPY_SOURCE = 'none';
+const SECURITY_TAB = 1;
+
+/** Keys under `modals.backend.remoteSecurity`. */
+interface SecurityStatus {
+  severity: AlertSeverity;
+  icon: string;
+  key: string;
+  hint?: string;
+}
 const DEFAULT_HOST = 'localhost';
 const DEFAULT_PORT = 51900;
 
@@ -80,7 +99,9 @@ const noCopySources = (): Record<CopyKey, string> => ({
 })
 export class BackendModalComponent implements OnInit {
   private readonly dialogRef = inject(MatDialogRef<BackendModalComponent>);
+  private readonly data = inject<BackendModalData | null>(MAT_DIALOG_DATA, { optional: true });
   private readonly notificationService = inject(NotificationService);
+  protected readonly modalService = inject(ModalService);
   private readonly backendService = inject(BackendService);
   private readonly fb = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
@@ -162,6 +183,52 @@ export class BackendModalComponent implements OnInit {
   /** Editing a backend that already has a custom password: an empty field keeps it. */
   readonly keepsStoredPassword = signal(false);
 
+  /** A remote backend's config file, read when its Security tab is shown. */
+  readonly configEncryption = signal<ConfigEncryption | null>(null);
+  readonly configEncryptionError = signal('');
+  readonly checkingEncryption = signal(false);
+  private encryptionRequest = 0;
+  /** What the check depends on: a new connection or stored password reads the file again. */
+  private readonly encryptionCheck = computed(() => {
+    const backend = this.editingBackend();
+    if (!backend || backend.isLocal || this.selectedTabIndex() !== SECURITY_TAB) return null;
+    return `${backend.name}|${backend.status?.type === 'connected'}|${backend.hasConfigPassword}`;
+  });
+
+  /** One banner for the stored password and what it does to the backend's config file. */
+  readonly securityStatus = computed((): SecurityStatus => {
+    const result = this.configEncryption();
+    const stored = this.hasConfigPassword();
+    if (result?.encrypted) {
+      if (result.passwordWorks) {
+        return {
+          severity: 'success',
+          icon: 'security',
+          key: 'passwordWorks',
+          hint: 'passwordOpens',
+        };
+      }
+      return result.passwordWorks === false
+        ? { severity: 'error', icon: 'shield-xmark', key: 'passwordWrong', hint: 'passwordFails' }
+        : { severity: 'warning', icon: 'lock', key: 'encrypted', hint: 'enterPassword' };
+    }
+    if (result) {
+      return {
+        severity: 'info',
+        icon: 'lock-open',
+        key: 'notEncrypted',
+        hint: stored ? 'passwordUnused' : undefined,
+      };
+    }
+    const connected = this.editingBackend()?.status?.type === 'connected';
+    return {
+      severity: stored ? 'success' : 'dim',
+      icon: stored ? 'security' : 'shield',
+      key: stored ? 'passwordStored' : 'noPasswordStored',
+      hint: this.checkingEncryption() ? 'checking' : connected ? undefined : 'connectToCheck',
+    };
+  });
+
   constructor() {
     this.backendForm = this.fb.group(
       {
@@ -183,10 +250,19 @@ export class BackendModalComponent implements OnInit {
       },
       { validators: [this.duplicateHostValidator] }
     );
+
+    effect(() => {
+      if (this.encryptionCheck() !== null) untracked(() => void this.checkConfigEncryption());
+    });
   }
 
   async ngOnInit(): Promise<void> {
     await this.backendService.loadBackends();
+    const target = this.backends().find(b => b.name === this.data?.securityOf);
+    if (target) {
+      this.startEdit(target);
+      this.selectedTabIndex.set(SECURITY_TAB);
+    }
     // The list is a snapshot; probe the remotes so every card shows their current state.
     void this.backendService.refreshStatuses();
   }
@@ -376,6 +452,29 @@ export class BackendModalComponent implements OnInit {
 
     usernameCtrl?.updateValueAndValidity();
     passwordCtrl?.updateValueAndValidity();
+  }
+
+  /** Reads the edited remote backend's config file, which only a connected backend can do. */
+  private async checkConfigEncryption(): Promise<void> {
+    const backend = this.editingBackend();
+    const request = ++this.encryptionRequest;
+    this.configEncryption.set(null);
+    this.configEncryptionError.set('');
+    if (!backend || backend.status?.type !== 'connected') {
+      this.checkingEncryption.set(false);
+      return;
+    }
+    this.checkingEncryption.set(true);
+    try {
+      const result = await this.backendService.configEncryption(backend.name);
+      if (request === this.encryptionRequest) this.configEncryption.set(result);
+    } catch (error) {
+      if (request === this.encryptionRequest) {
+        this.configEncryptionError.set(this.backendTranslation.translateBackendMessage(error));
+      }
+    } finally {
+      if (request === this.encryptionRequest) this.checkingEncryption.set(false);
+    }
   }
 
   async removeConfigPassword(): Promise<void> {

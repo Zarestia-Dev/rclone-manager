@@ -5,7 +5,14 @@ import { TauriBaseService } from '../platform/tauri-base.service';
 import { AppSettingsService } from '../../settings/app-settings.service';
 import { EventListenersService } from './event-listeners.service';
 
-import { BackendInfo, TestConnectionResult, AddBackendArgs, RuntimeStatus } from '@app/types';
+import {
+  BackendInfo,
+  TestConnectionResult,
+  AddBackendArgs,
+  RuntimeStatus,
+  ConfigEncryption,
+  RcloneConfigFile,
+} from '@app/types';
 
 interface BackendFormValues {
   name: string;
@@ -169,6 +176,27 @@ export class BackendService extends TauriBaseService {
       host: local.host,
       port: local.port,
       ...change(local),
+    });
+  }
+
+  /** The active Local backend's rclone config file. An encrypted one needs its password. */
+  readConfigFile(password?: string): Promise<RcloneConfigFile> {
+    return this.invokeCommand<RcloneConfigFile>('read_rclone_config_file', {
+      password: password ?? null,
+    });
+  }
+
+  /** Reads a backend's config file through its own rclone; the backend must answer. */
+  configEncryption(name: string): Promise<ConfigEncryption> {
+    return this.invokeCommand<ConfigEncryption>('get_backend_config_encryption', { name });
+  }
+
+  /** Saves the config file edited from `revision` and returns the new revision. */
+  writeConfigFile(content: string, revision: string, password?: string): Promise<string> {
+    return this.invokeCommand<string>('write_rclone_config_file', {
+      content,
+      password: password ?? null,
+      revision,
     });
   }
 

@@ -7,6 +7,7 @@ import { RcParamInfo, parseRcParams } from './rc-help.util';
  * (`rc.GetFs`, `rc.GetFsAndRemote`, `in.GetString` and friends without a `ParamNotFound` check).
  *
  * Only calls that were checked are here; any other call just shows what its help text lists.
+ * `config/usefile` (our patch) is left out on purpose: with `reload=true` it runs without `path`.
  *
  * - fs/operations/rc.go: `operations/*`
  * - fs/sync/rc.go: `sync/*`
@@ -46,7 +47,6 @@ const REQUIRED_PARAMS: Readonly<Record<string, readonly string[]>> = {
   'config/password': ['name', 'parameters'],
   'config/unset': ['name', 'keys'],
   'config/setpath': ['path'],
-  'config/usefile': ['path'],
   'mount/mount': ['fs', 'mountPoint'],
   'mount/unmount': ['mountPoint'],
   'job/status': ['jobid'],

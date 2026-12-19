@@ -18,7 +18,7 @@
     <!-- Status Card -->
     <div class="section-card">
       <div class="status-header">
-        <div class="icon-badge" [class.active]="isVaultEnabled()">
+        <div class="icon-badge large" [attr.data-tone]="isVaultEnabled() ? 'primary' : null">
           <mat-icon [svgIcon]="isVaultEnabled() ? 'shield' : 'security'"></mat-icon>
         </div>
         <div class="status-info">
@@ -93,6 +93,7 @@
                 matInput
                 formControlName="confirmPassword"
                 [type]="showEnableConfirm() ? 'text' : 'password'"
+                [errorStateMatcher]="passwordErrorStateMatcher"
               />
               <button
                 matIconButton
@@ -106,10 +107,7 @@
               >
                 <mat-icon [svgIcon]="showEnableConfirm() ? 'eye-slash' : 'eye'"></mat-icon>
               </button>
-              @if (
-                enableForm.hasError('passwordMismatch') &&
-                enableForm.get('confirmPassword')?.touched
-              ) {
+              @if (enableForm.hasError('passwordMismatch')) {
                 <mat-error>{{ 'vault.errors.passwordsMismatch' | translate }}</mat-error>
               }
             </mat-form-field>
@@ -225,6 +223,7 @@
                   matInput
                   formControlName="confirmPassword"
                   [type]="showChangeConfirm() ? 'text' : 'password'"
+                  [errorStateMatcher]="passwordErrorStateMatcher"
                 />
                 <button
                   matIconButton
@@ -238,6 +237,9 @@
                 >
                   <mat-icon [svgIcon]="showChangeConfirm() ? 'eye-slash' : 'eye'"></mat-icon>
                 </button>
+                @if (changePasswordForm.hasError('passwordMismatch')) {
+                  <mat-error>{{ 'vault.errors.passwordsMismatch' | translate }}</mat-error>
+                }
               </mat-form-field>
             </div>
 
