@@ -2270,6 +2270,11 @@
       "encryptedHint": "此設定檔案已加密。請輸入密碼以開啟；儲存時會用同一密碼重新加密。",
       "unlock": "解鎖",
       "openSecurity": "開啟安全設定",
+      "copyIni": "複製為 INI",
+      "copyName": "複製遠端連線名稱",
+      "pasteRemote": "從剪貼簿貼上",
+      "pasteInvalid": "剪貼簿中沒有可貼上的遠端連線區段。{{reason}}",
+      "clipboardUnreadable": "無法讀取剪貼簿。請直接貼到編輯器中。",
       "warning": "這是 rclone 正在使用的檔案，其中包含權杖和密碼。只有在 rclone 讀取新版本之後，變更才會取代該檔案。",
       "discardConfirm": "設定檔案有未儲存的變更。要捨棄嗎？"
     },

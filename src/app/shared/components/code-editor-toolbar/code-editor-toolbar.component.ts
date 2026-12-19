@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
 import { CdkMenuModule } from '@angular/cdk/menu';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -15,6 +15,17 @@ import {
 } from '../../directives/persistent-menu-item.directive';
 
 import { PillDirective } from '../../directives/pill.directive';
+import { LocalStorageService } from '../../../services/ui/state/local-storage.service';
+
+/** The view settings of the editors' menu. Only a setting the user changed is stored. */
+interface ViewPreferences {
+  wrap?: boolean;
+  lineNumbers?: boolean;
+  fontSize?: number;
+}
+
+const VIEW_PREFERENCES_KEY = 'codeEditor.view';
+
 @Component({
   selector: 'app-code-editor-toolbar',
   imports: [
@@ -32,6 +43,7 @@ import { PillDirective } from '../../directives/pill.directive';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CodeEditorToolbarComponent {
+  private readonly storage = inject(LocalStorageService);
   readonly editor = input<EditorView | null>(null);
   readonly language = input('');
   readonly readOnly = signal(true);
@@ -60,9 +72,14 @@ export class CodeEditorToolbarComponent {
       if (!view) return;
       const touch =
         globalThis.matchMedia?.('(max-width: 40rem), (pointer: coarse)').matches ?? false;
-      this.wrap.set(touch);
-      this.fontSize.set(touch ? 1 : 0);
-      this.lineNumbers.set(true);
+      // Every editor starts from what the user last chose; a small screen only sets the default.
+      const saved = this.storage.get<ViewPreferences | null>(VIEW_PREFERENCES_KEY, null) ?? {};
+      const wrap = saved.wrap ?? touch;
+      const lineNumbers = saved.lineNumbers ?? true;
+      const fontSize = saved.fontSize ?? (touch ? 1 : 0);
+      this.wrap.set(wrap);
+      this.fontSize.set(fontSize);
+      this.lineNumbers.set(lineNumbers);
       const sync = (): void => {
         const state = view.state;
         this.readOnly.set(state.readOnly);
@@ -79,9 +96,9 @@ export class CodeEditorToolbarComponent {
       const observer = new Compartment();
       view.dispatch({
         effects: StateEffect.appendConfig.of([
-          this.wrapping.of(touch ? EditorView.lineWrapping : []),
-          this.typography.of(this.fontTheme(touch ? 1 : 0)),
-          this.gutters.of([]),
+          this.wrapping.of(wrap ? EditorView.lineWrapping : []),
+          this.typography.of(this.fontTheme(fontSize)),
+          this.gutters.of(this.gutterTheme(lineNumbers)),
           observer.of(
             ViewPlugin.define(() => ({
               update: sync,
@@ -130,6 +147,7 @@ export class CodeEditorToolbarComponent {
     view.dispatch({
       effects: this.wrapping.reconfigure(this.wrap() ? EditorView.lineWrapping : []),
     });
+    this.remember({ wrap: this.wrap() });
   }
 
   resizeFont(delta: number): void {
@@ -137,19 +155,15 @@ export class CodeEditorToolbarComponent {
     if (!view) return;
     this.fontSize.update(value => Math.max(0, Math.min(this.fontSizes.length - 1, value + delta)));
     view.dispatch({ effects: this.typography.reconfigure(this.fontTheme()) });
+    this.remember({ fontSize: this.fontSize() });
   }
 
   toggleLineNumbers(): void {
     const view = this.editor();
     if (!view) return;
     this.lineNumbers.update(value => !value);
-    view.dispatch({
-      effects: this.gutters.reconfigure(
-        EditorView.editorAttributes.of({
-          class: this.lineNumbers() ? '' : 'cm-hide-line-numbers',
-        })
-      ),
-    });
+    view.dispatch({ effects: this.gutters.reconfigure(this.gutterTheme(this.lineNumbers())) });
+    this.remember({ lineNumbers: this.lineNumbers() });
   }
 
   history(direction: 'undo' | 'redo'): void {
@@ -157,6 +171,15 @@ export class CodeEditorToolbarComponent {
     if (!view || view.state.readOnly) return;
     (direction === 'undo' ? undo : redo)(view);
     view.focus();
+  }
+
+  private remember(change: ViewPreferences): void {
+    const saved = this.storage.get<ViewPreferences | null>(VIEW_PREFERENCES_KEY, null);
+    this.storage.set(VIEW_PREFERENCES_KEY, { ...saved, ...change });
+  }
+
+  private gutterTheme(show: boolean): Extension {
+    return show ? [] : EditorView.editorAttributes.of({ class: 'cm-hide-line-numbers' });
   }
 
   private fontTheme(size = this.fontSize()): Extension {

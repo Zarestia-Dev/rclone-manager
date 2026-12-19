@@ -32,36 +32,58 @@ main.dull {
 }
 
 .file-card {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  column-gap: var(--space-sm);
-  row-gap: var(--space-xs);
-  padding: var(--space-sm);
+  overflow: hidden;
   background: var(--card-bg-color);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-gnome);
-
-  .app-pill {
-    grid-column: 2;
-    justify-self: start;
-  }
+  box-shadow: var(--box-shadow);
 }
 
-.file-info {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+// The head opens the file's security settings; the lock and the status say what it opens.
+.file-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-sm);
+  width: 100%;
+  padding: var(--space-sm);
+  color: var(--window-fg-color);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: var(--transition-fast);
+  transition-property: background-color;
+
+  &:hover {
+    background: var(--hover-bg-color);
+  }
+
+  > mat-icon {
+    width: var(--icon-size-sm);
+    height: var(--icon-size-sm);
+    color: var(--dim-color);
+  }
 }
 
 .file-name {
   font-weight: 600;
 }
 
+.file-status {
+  font-size: var(--font-size-sm);
+  color: var(--dim-color);
+
+  &[data-tone] {
+    color: var(--tone);
+  }
+}
+
+// The whole path, wrapped: it is what tells two config files apart.
 .file-path {
+  padding: var(--space-xs) var(--space-sm) var(--space-sm);
+  border-top: 1px solid var(--border-color);
   font-family: var(--font-mono);
   font-size: var(--font-size-xs);
   color: var(--dim-color);
+  overflow-wrap: anywhere;
   user-select: text;
 }
 
@@ -89,13 +111,10 @@ main.dull {
 .outline-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
   gap: var(--space-sm);
   width: 100%;
   padding: var(--space-xs) var(--space-sm);
-  border: none;
   border-radius: var(--radius-sm);
-  background: transparent;
   color: var(--window-fg-color);
   font: inherit;
   text-align: start;
@@ -129,6 +148,7 @@ main.dull {
   }
 }
 
+.file-text,
 .row-text {
   display: flex;
   flex-direction: column;
@@ -178,26 +198,30 @@ main.dull {
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
-  min-width: 0;
-  min-height: 0;
   padding: var(--space-sm);
 }
 
 .unlock-card {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-md);
-  width: min(100%, 420px);
+  width: min(100%, 440px);
   margin: auto;
-  padding: var(--space-xl) var(--space-lg);
+  padding: var(--space-xl);
   background: var(--card-bg-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-gnome);
 
   mat-form-field,
   app-alert-banner {
-    width: 100%;
+    align-self: stretch;
+  }
+
+  // The gap of the card spaces the banner; its own margin would add to it.
+  app-alert-banner {
+    margin-bottom: 0;
   }
 }
 
@@ -216,27 +240,4 @@ main.dull {
   background: var(--view-bg-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-gnome);
-
-  .code-mirror {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-
-    ::ng-deep .cm-editor {
-      flex: 1;
-      min-width: 0;
-      height: 100%;
-    }
-  }
-}
-
-// The `[section]` line of a remote in use: a bar in the colour of its marks.
-:host ::ng-deep {
-  .cm-remote-active {
-    box-shadow: inset 3px 0 0 var(--warn-color);
-  }
-
-  .cm-remote-saved {
-    box-shadow: inset 3px 0 0 var(--accent-color);
-  }
 }

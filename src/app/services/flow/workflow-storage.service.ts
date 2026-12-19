@@ -48,8 +48,8 @@ export class WorkflowStorageService extends TauriBaseService {
   }
 
   /** The workflows with a node that uses `remoteName`: what deleting that remote would break. */
-  listWorkflowsUsingRemote(remoteName: string): Promise<WorkflowRef[]> {
-    return this.invokeCommand<WorkflowRef[]>('list_workflows_using_remote', { remoteName });
+  async listWorkflowsUsingRemote(remoteName: string): Promise<WorkflowRef[]> {
+    return (await this.listWorkflowsUsingRemotes([remoteName]))[remoteName] ?? [];
   }
 
   /** The same for several remotes at once: every name is a key, with no workflows when none use it. */

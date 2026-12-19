@@ -18,8 +18,11 @@
     color: var(--window-fg-color);
     background: var(--view-bg-color);
 
+    // The keyboard focus ring (custom-theme.scss) around the whole editor, gutter included: the
+    // focused element is the text inside it, which scrolls and would show only part of a ring.
     &.cm-focused {
-      outline: none;
+      outline: var(--focus-ring-width) solid var(--focus-ring-color);
+      outline-offset: calc(-1 * var(--focus-ring-width));
     }
 
     .cm-scroller {
@@ -29,6 +32,7 @@
     }
 
     .cm-content {
+      font-size: inherit;
       padding-block: var(--space-sm);
       caret-color: var(--accent-color);
       user-select: text;
@@ -44,7 +48,9 @@
 
     .cm-gutters {
       color: var(--dim-color);
-      background: var(--bg-elevated-1);
+      // The gutter sticks to the left while the text scrolls under it: its tint must cover the
+      // text, so it is mixed into the view's colour instead of being a see-through overlay.
+      background: color-mix(in srgb, var(--window-fg-color) 3%, var(--view-bg-color));
       border-right: thin solid var(--border-color);
     }
 

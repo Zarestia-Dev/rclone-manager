@@ -2294,6 +2294,11 @@
       "encryptedHint": "Este arquivo de configuração está criptografado. Digite a senha para abri-lo; ao salvar, ele é criptografado de novo com a mesma senha.",
       "unlock": "Desbloquear",
       "openSecurity": "Abrir configurações de segurança",
+      "copyIni": "Copiar como INI",
+      "copyName": "Copiar nome remoto",
+      "pasteRemote": "Colar da área de transferência",
+      "pasteInvalid": "A área de transferência não tem nenhuma seção de remoto para colar. {{reason}}",
+      "clipboardUnreadable": "Não foi possível ler a área de transferência. Cole o texto diretamente no editor.",
       "warning": "Este é o arquivo que o rclone usa e ele contém tokens e senhas. Uma alteração só o substitui depois que o rclone lê a nova versão.",
       "discardConfirm": "O arquivo de configuração tem alterações não salvas. Descartá-las?"
     },

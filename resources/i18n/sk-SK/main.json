@@ -2318,6 +2318,11 @@
       "encryptedHint": "Tento konfiguračný súbor je šifrovaný. Na otvorenie zadajte jeho heslo; pri uložení sa znova zašifruje rovnakým heslom.",
       "unlock": "Odomknúť",
       "openSecurity": "Otvoriť nastavenia zabezpečenia",
+      "copyIni": "Kopírovať ako INI",
+      "copyName": "Kopírovať názov vzdialeného úložiska",
+      "pasteRemote": "Prilepiť zo schránky",
+      "pasteInvalid": "Schránka neobsahuje sekciu vzdialeného úložiska na prilepenie. {{reason}}",
+      "clipboardUnreadable": "Schránku sa nepodarilo prečítať. Text vložte priamo do editora.",
       "warning": "Toto je súbor, ktorý rclone používa, a obsahuje tokeny a heslá. Zmena ho nahradí až po tom, čo rclone načíta novú verziu.",
       "discardConfirm": "Konfiguračný súbor má neuložené zmeny. Zahodiť ich?"
     },

@@ -907,7 +907,6 @@ button {
 
   span {
     display: flex;
-    gap: var(--space-xs);
   }
 
   &:not(:disabled):not([disabled]):not(.mat-mdc-button-disabled) {
@@ -1258,7 +1257,8 @@ $contrast-line: color-mix(in srgb, var(--window-fg-color) 50%, transparent);
 // (lists, sidebars, cards) cannot cut it off. It is :focus-visible only, so a mouse click shows
 // nothing. On a filled control (filled buttons, tone-filled buttons, solid pills) the ring takes
 // the label colour, which is readable on the fill. Text fields keep their own focus style (the
-// field's outline or underline) and menu items keep their highlight.
+// field's outline or underline), code editors draw the ring around the whole editor (see
+// `_code-editor.scss`), and menu items keep their highlight.
 :root {
   --focus-ring-color: var(--accent-color);
   --focus-ring-width: 2px;
@@ -1284,7 +1284,8 @@ $contrast-line: color-mix(in srgb, var(--window-fg-color) 50%, transparent);
     [role="menuitem"],
     [role="menuitemradio"],
     [role="menuitemcheckbox"],
-    .mat-mdc-input-element
+    .mat-mdc-input-element,
+    .cm-content
   ):focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color) !important;
   outline-offset: calc(-1 * var(--focus-ring-width));

@@ -12,6 +12,8 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { Clipboard } from '@angular/cdk/clipboard';
+import { CdkMenuModule } from '@angular/cdk/menu';
 import { FormsModule } from '@angular/forms';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
@@ -27,6 +29,7 @@ import {
   RangeSetBuilder,
   StateEffect,
   StateField,
+  type Extension,
   type Text,
 } from '@codemirror/state';
 import { Decoration, type DecorationSet } from '@codemirror/view';
@@ -45,45 +48,28 @@ import { BackendService } from 'src/app/services/infrastructure/system/backend.s
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
+import { isServerMode } from 'src/app/services/infrastructure/platform/api-client.service';
 import { syncResponsiveSidebar } from 'src/app/shared/utils/responsive.util';
 import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
 import { CodeEditorToolbarComponent } from 'src/app/shared/components/code-editor-toolbar/code-editor-toolbar.component';
 import { codeEditorExtensions } from 'src/app/shared/components/code-editor-toolbar/code-editor.extensions';
+import {
+  confSections,
+  pasteError,
+  sectionName,
+  sectionText,
+  type ConfSection,
+} from 'src/app/services/remote/utils/rclone-conf-import.util';
 
-/** A line is a section the way rclone's config reader sees it: it starts with `[` and ends with `]`. */
-const SECTION_LINE = /^\s*\[(.+)\]\s*$/;
 /** Narrower than this, the remote list slides over the editor. */
 const SIDEBAR_BREAKPOINT_PX = 768;
 const INCORRECT_PASSWORD = 'backendErrors.security.incorrectPassword';
-const TYPE_LINE = /^\s*type\s*=\s*(\S+)/;
-
-/** A remote of a config file: its `[section]` name, its `type` and the line the section starts on. */
-export interface ConfigSection {
-  name: string;
-  type: string;
-  line: number;
-}
-
-/** The remotes a config file holds, in the order of their `[sections]`. */
-export function configSections(text: string): ConfigSection[] {
-  const sections: ConfigSection[] = [];
-  text.split('\n').forEach((line, index) => {
-    const name = SECTION_LINE.exec(line)?.[1].trim();
-    if (name) {
-      sections.push({ name, type: '', line: index + 1 });
-      return;
-    }
-    const current = sections.at(-1);
-    const type = TYPE_LINE.exec(line)?.[1];
-    if (current && type && !current.type) current.type = type;
-  });
-  return sections;
-}
+const CHANGED_ON_DISK = 'backendErrors.configEditor.changedOnDisk';
 
 /** The `[section]` the line `number` belongs to: the nearest one at or above it. */
 function sectionAt(doc: Text, number: number): string | null {
   for (let at = number; at >= 1; at--) {
-    const name = SECTION_LINE.exec(doc.line(at).text)?.[1].trim();
+    const name = sectionName(doc.line(at).text);
     if (name) return name;
   }
   return null;
@@ -104,24 +90,27 @@ export interface OutlineRow {
   savedCount: number;
   missing: boolean;
   mark: RemoteMark | null;
-  /** What uses the remote, one line each, for the row's `title`. */
-  details: string;
+  /** What runs on the remote (mounts, serves, jobs), one line each, for the title of its mark. */
+  usage: string;
+  /** What is saved for the remote, one line per kind, for the title of its count. */
+  saved: string;
 }
 
 const setRemoteMarks = StateEffect.define<ReadonlyMap<string, RemoteMark>>();
 
 function markSections(doc: Text, marks: ReadonlyMap<string, RemoteMark>): DecorationSet {
+  if (marks.size === 0) return Decoration.none;
   const builder = new RangeSetBuilder<Decoration>();
   for (let number = 1; number <= doc.lines; number++) {
     const line = doc.line(number);
-    const mark = marks.get(SECTION_LINE.exec(line.text)?.[1].trim() ?? '');
+    const mark = marks.get(sectionName(line.text) ?? '');
     if (mark) builder.add(line.from, line.from, Decoration.line({ class: `cm-remote-${mark}` }));
   }
   return builder.finish();
 }
 
 /** Marks the `[section]` line of every remote in `setRemoteMarks`, wherever it moves to. */
-const remoteMarks = StateField.define<{
+const remoteMarksField = StateField.define<{
   marks: ReadonlyMap<string, RemoteMark>;
   decorations: DecorationSet;
 }>({
@@ -137,10 +126,27 @@ const remoteMarks = StateField.define<{
   provide: field => EditorView.decorations.from(field, value => value.decorations),
 });
 
-/** Edits the active Local backend's rclone config file as text. */
+/** The `[section]` line of a remote in use gets a bar in the colour of its marks. */
+const remoteMarks: Extension = [
+  remoteMarksField,
+  EditorView.baseTheme({
+    '.cm-remote-active': { boxShadow: 'inset 3px 0 0 var(--warn-color)' },
+    '.cm-remote-saved': { boxShadow: 'inset 3px 0 0 var(--accent-color)' },
+  }),
+];
+
+function sameRows(a: OutlineRow[], b: OutlineRow[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((row, i) => (Object.keys(row) as (keyof OutlineRow)[]).every(k => row[k] === b[i][k]))
+  );
+}
+
+/** Edits the active backend's rclone config file as text. */
 @Component({
   selector: 'app-config-editor-modal',
   imports: [
+    CdkMenuModule,
     FormsModule,
     MatButtonModule,
     MatIconModule,
@@ -158,6 +164,7 @@ const remoteMarks = StateField.define<{
 })
 export class ConfigEditorModalComponent implements OnInit, OnDestroy {
   private readonly dialogRef = inject(MatDialogRef<ConfigEditorModalComponent>);
+  private readonly clipboard = inject(Clipboard);
   private readonly dialog = inject(MatDialog);
   private readonly backendService = inject(BackendService);
   private readonly backendTranslation = inject(BackendTranslationService);
@@ -179,7 +186,6 @@ export class ConfigEditorModalComponent implements OnInit, OnDestroy {
   readonly passwordError = signal('');
   readonly showPassword = signal(false);
   readonly unlocking = signal(false);
-  readonly dirty = signal(false);
   readonly saving = signal(false);
   readonly saveError = signal('');
   /** The file changed on disk after it was read, so the edits cannot be saved over it. */
@@ -190,21 +196,21 @@ export class ConfigEditorModalComponent implements OnInit, OnDestroy {
   password = '';
   /** The password the file was opened with; the save encrypts with it again. */
   private openedWith: string | undefined;
-  private savedText = '';
-  private editorView: EditorView | null = null;
+  private readonly savedText = signal('');
   /** The text to put in the editor; an object, so that the same text again still shows. */
   private readonly editorText = signal<{ text: string } | null>(null);
   private readonly editorContainer = viewChild<ElementRef<HTMLDivElement>>('editorContainer');
   /** The remotes the file had when it was opened: the ones whose removal can break something. */
-  private readonly openedSections = signal<ConfigSection[]>([]);
+  private readonly openedSections = signal<ConfSection[]>([]);
   /** The workflows that use a remote; the backend knows them, so they are asked once per open. */
   private readonly workflows = signal<Record<string, WorkflowRef[]>>({});
   private readonly text = signal('');
+  readonly dirty = computed(() => this.text() !== this.savedText());
   /** The remote whose section holds the cursor. */
   readonly cursorSection = signal<string | null>(null);
 
   /** The `[sections]` of the text; typing inside one does not change them, nor what is built from them. */
-  private readonly sections = computed(() => configSections(this.text()), {
+  private readonly sections = computed(() => confSections(this.text()), {
     equal: (a, b) =>
       a.length === b.length &&
       a.every((section, i) => section.name === b[i].name && section.type === b[i].type),
@@ -222,19 +228,20 @@ export class ConfigEditorModalComponent implements OnInit, OnDestroy {
    * Every remote of the edited text with what runs on it and what is saved for it, as the delete
    * remote modal lists it, followed by the remotes in use that the text no longer has.
    */
-  readonly outline = computed<OutlineRow[]>(() => {
-    this.language();
-    const present = this.sections();
-    const names = new Set(present.map(section => section.name));
-    const missing = this.openedSections()
-      .filter(section => !names.has(section.name))
-      .map(section => this.describeRemote(section, true))
-      .filter(row => row.mark);
-    return [...present.map(section => this.describeRemote(section, false)), ...missing];
-  });
-
-  /** The remotes of the text that something uses: their `[section]` lines are marked. */
-  readonly usedRemotes = computed(() => this.outline().filter(row => row.mark && !row.missing));
+  readonly outline = computed<OutlineRow[]>(
+    () => {
+      this.language();
+      const present = this.sections();
+      const names = new Set(present.map(section => section.name));
+      const missing = this.openedSections()
+        .filter(section => !names.has(section.name))
+        .map(section => this.describeRemote(section, true))
+        .filter(row => row.mark);
+      return [...present.map(section => this.describeRemote(section, false)), ...missing];
+    },
+    // Every job's progress changes the jobs the rows are built from; most of them change no row.
+    { equal: sameRows }
+  );
 
   /** Remotes in use that the edited text no longer has: removing or renaming one breaks its users. */
   readonly missingRemotes = computed(() =>
@@ -252,9 +259,12 @@ export class ConfigEditorModalComponent implements OnInit, OnDestroy {
       this.host.nativeElement
     );
 
+    // The `[section]` lines of the remotes in the text that something uses are marked.
     effect(() => {
       const marks = new Map(
-        this.usedRemotes().map(remote => [remote.name, remote.mark as RemoteMark] as const)
+        this.outline().flatMap(row =>
+          row.mark && !row.missing ? [[row.name, row.mark] as const] : []
+        )
       );
       this.codeEditor()?.dispatch({ effects: setRemoteMarks.of(marks) });
     });
@@ -274,13 +284,17 @@ export class ConfigEditorModalComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.editorView?.destroy();
+    this.codeEditor()?.destroy();
   }
 
-  /** Reads the file; an encrypted one waits for its password. */
-  async load(password = this.openedWith): Promise<void> {
-    this.loading.set(true);
+  /**
+   * Reads the file; an encrypted one waits for its password. `quiet` keeps what is on screen
+   * while it reads, as the unlock card does.
+   */
+  async load(password = this.openedWith, quiet = false): Promise<void> {
+    if (!quiet) this.loading.set(true);
     this.loadError.set('');
+    this.passwordError.set('');
     this.saveError.set('');
     this.changedOnDisk.set(false);
     try {
@@ -288,6 +302,7 @@ export class ConfigEditorModalComponent implements OnInit, OnDestroy {
       this.file.set(file);
       if (file.content !== null) {
         this.openedWith = password;
+        this.password = '';
         this.showEditor(file.content);
       }
     } catch (error) {
@@ -307,15 +322,8 @@ export class ConfigEditorModalComponent implements OnInit, OnDestroy {
   async unlock(): Promise<void> {
     if (!this.password || this.unlocking()) return;
     this.unlocking.set(true);
-    this.passwordError.set('');
     try {
-      const file = await this.backendService.readConfigFile(this.password);
-      this.openedWith = this.password;
-      this.password = '';
-      this.file.set(file);
-      this.showEditor(file.content ?? '');
-    } catch (error) {
-      this.passwordError.set(this.backendTranslation.translateBackendMessage(error));
+      await this.load(this.password, true);
     } finally {
       this.unlocking.set(false);
     }
@@ -323,7 +331,8 @@ export class ConfigEditorModalComponent implements OnInit, OnDestroy {
 
   async save(): Promise<void> {
     const file = this.file();
-    if (!file || !this.editorView || this.saving()) return;
+    const view = this.codeEditor();
+    if (!file || !view || this.saving()) return;
     if (
       !(await this.confirmRisk(
         'modals.configEditor.missingTitle',
@@ -341,12 +350,11 @@ export class ConfigEditorModalComponent implements OnInit, OnDestroy {
     this.saving.set(true);
     this.saveError.set('');
     try {
-      const content = this.editorView.state.doc.toString();
+      const content = view.state.doc.toString();
       await this.backendService.writeConfigFile(content, file.revision, this.openedWith);
-      this.dirty.set(false);
       this.dialogRef.close(true);
     } catch (error) {
-      this.changedOnDisk.set(String(error).includes('backendErrors.configEditor.changedOnDisk'));
+      this.changedOnDisk.set(String(error).includes(CHANGED_ON_DISK));
       this.saveError.set(this.backendTranslation.translateBackendMessage(error));
     } finally {
       this.saving.set(false);
@@ -390,18 +398,17 @@ export class ConfigEditorModalComponent implements OnInit, OnDestroy {
   }
 
   private showEditor(content: string): void {
-    this.savedText = content;
-    this.dirty.set(false);
+    this.savedText.set(content);
     this.text.set(content);
     this.cursorSection.set(null);
-    const sections = configSections(content);
+    const sections = confSections(content);
     this.openedSections.set(sections);
     this.workflows.set({});
     void this.loadWorkflows(sections);
     this.editorText.set({ text: content });
   }
 
-  private describeRemote(section: ConfigSection, missing: boolean): OutlineRow {
+  private describeRemote(section: ConfSection, missing: boolean): OutlineRow {
     const { name } = section;
     const usage = this.remoteUsage.usage(name);
     const workflows = this.workflows()[name] ?? [];
@@ -423,12 +430,14 @@ export class ConfigEditorModalComponent implements OnInit, OnDestroy {
       savedCount,
       missing,
       mark: mounted || serving || running ? 'active' : savedCount > 0 ? 'saved' : null,
-      details: [
+      usage: [
         ...usage.mounts.map(m => `${t('home.deleteRemote.types.mount')}: ${m.mount_point}`),
         ...usage.serves.map(
           s => `${t('home.deleteRemote.types.serve')}: ${s.params.type.toUpperCase()} ${s.addr}`
         ),
         ...usage.jobs.map(j => `#${j.jobid} ${j.job_type}`),
+      ].join('\n'),
+      saved: [
         ...count('home.deleteRemote.savedProfilesTitle', usage.profiles.length),
         ...count('home.deleteRemote.quickRunsTitle', usage.quickRuns.length),
         ...count('home.deleteRemote.automationsTitle', usage.automations.length),
@@ -437,7 +446,7 @@ export class ConfigEditorModalComponent implements OnInit, OnDestroy {
     };
   }
 
-  private async loadWorkflows(sections: ConfigSection[]): Promise<void> {
+  private async loadWorkflows(sections: ConfSection[]): Promise<void> {
     const names = [...new Set(sections.map(section => section.name))];
     try {
       const found = await this.workflowStorage.listWorkflowsUsingRemotes(names);
@@ -470,14 +479,67 @@ export class ConfigEditorModalComponent implements OnInit, OnDestroy {
     await this.load();
   }
 
+  /** Copies a remote's section as it is in the editor now, so unsaved edits are included. */
+  copySection(name: string): void {
+    this.copy(sectionText(this.text(), name));
+  }
+
+  copy(text: string | null): void {
+    if (text === null) return;
+    if (this.clipboard.copy(text)) {
+      this.notificationService.showSuccess(this.translate.instant('common.copied'));
+    } else {
+      this.notificationService.showError(this.translate.instant('common.copyFailed'));
+    }
+  }
+
+  /** Adds the remote sections on the clipboard to the end of the text and shows them. */
+  async pasteRemote(): Promise<void> {
+    const view = this.codeEditor();
+    if (!view) return;
+    let pasted: string;
+    try {
+      pasted = isServerMode()
+        ? await navigator.clipboard.readText()
+        : await (await import('@tauri-apps/plugin-clipboard-manager')).readText();
+    } catch {
+      this.notificationService.showError(
+        this.translate.instant('modals.configEditor.clipboardUnreadable')
+      );
+      return;
+    }
+    const error = pasteError(pasted);
+    if (error) {
+      const reason = this.translate.instant(`wizards.confImport.errors.${error.key}`, {
+        line: error.key === 'invalidLine' ? error.line : undefined,
+      });
+      this.notificationService.showError(
+        this.translate.instant('modals.configEditor.pasteInvalid', { reason })
+      );
+      return;
+    }
+    if (this.sidebarMode() === 'over') this.isSidebarOpen.set(false);
+    const { doc } = view.state;
+    // One blank line between the old text and the new section.
+    const newlines = doc.sliceString(Math.max(0, doc.length - 2)).match(/\n*$/)?.[0].length ?? 0;
+    const lead = doc.length === 0 ? '' : '\n'.repeat(Math.max(0, 2 - newlines));
+    const start = doc.length + lead.length;
+    view.dispatch({
+      changes: { from: doc.length, insert: `${lead}${pasted.replace(/^\uFEFF/, '').trim()}\n` },
+      selection: { anchor: start },
+      effects: EditorView.scrollIntoView(start, { y: 'start' }),
+    });
+    view.focus();
+  }
+
   /** Puts the cursor on the `[section]` line of a remote. */
   goToRemote(name: string): void {
-    const view = this.editorView;
+    const view = this.codeEditor();
     if (!view) return;
     if (this.sidebarMode() === 'over') this.isSidebarOpen.set(false);
     for (let number = 1; number <= view.state.doc.lines; number++) {
       const line = view.state.doc.line(number);
-      if (SECTION_LINE.exec(line.text)?.[1].trim() === name) {
+      if (sectionName(line.text) === name) {
         view.dispatch({
           selection: { anchor: line.from },
           effects: EditorView.scrollIntoView(line.from, { y: 'start' }),
@@ -489,8 +551,8 @@ export class ConfigEditorModalComponent implements OnInit, OnDestroy {
   }
 
   private createEditor(container: HTMLElement, content: string): void {
-    this.editorView?.destroy();
-    this.editorView = new EditorView({
+    this.codeEditor()?.destroy();
+    const view = new EditorView({
       parent: container,
       state: EditorState.create({
         doc: content,
@@ -500,11 +562,7 @@ export class ConfigEditorModalComponent implements OnInit, OnDestroy {
           StreamLanguage.define(properties),
           remoteMarks,
           EditorView.updateListener.of(update => {
-            if (update.docChanged) {
-              const text = update.state.doc.toString();
-              this.text.set(text);
-              this.dirty.set(text !== this.savedText);
-            }
+            if (update.docChanged) this.text.set(update.state.doc.toString());
             if (update.docChanged || update.selectionSet) {
               const { doc, selection } = update.state;
               this.cursorSection.set(sectionAt(doc, doc.lineAt(selection.main.head).number));
@@ -513,6 +571,6 @@ export class ConfigEditorModalComponent implements OnInit, OnDestroy {
         ],
       }),
     });
-    this.codeEditor.set(this.editorView);
+    this.codeEditor.set(view);
   }
 }

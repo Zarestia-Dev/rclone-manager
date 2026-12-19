@@ -39,28 +39,31 @@
       >
         <div class="outline">
           <div class="file-card">
-            <div class="icon-badge" [attr.data-tone]="file.encrypted ? 'primary' : null">
-              <mat-icon [svgIcon]="file.encrypted ? 'lock' : 'file-lines'"></mat-icon>
-            </div>
-            <div class="file-info">
-              <span class="file-name truncate">{{ fileName() }}</span>
-              <span class="file-path truncate" [attr.title]="file.path">{{ file.path }}</span>
-            </div>
             <button
               type="button"
-              appPill
-              size="xs"
-              [tone]="file.encrypted ? 'primary' : 'dim'"
+              class="file-head"
               [attr.title]="'modals.configEditor.openSecurity' | translate"
               (click)="openSecurity()"
             >
-              {{
-                (file.encrypted
-                  ? 'modals.backend.security.encrypted'
-                  : 'modals.backend.security.notEncrypted'
-                ) | translate
-              }}
+              <span class="icon-badge large" [attr.data-tone]="file.encrypted ? 'primary' : null">
+                <mat-icon [svgIcon]="file.encrypted ? 'lock' : 'file-lines'"></mat-icon>
+              </span>
+              <span class="file-text">
+                <span class="file-name truncate">{{ fileName() }}</span>
+                <span
+                  class="file-status truncate"
+                  [attr.data-tone]="file.encrypted ? 'primary' : null"
+                  >{{
+                    (file.encrypted
+                      ? 'modals.backend.security.encrypted'
+                      : 'modals.backend.security.notEncrypted'
+                    ) | translate
+                  }}</span
+                >
+              </span>
+              <mat-icon svgIcon="chevron-right"></mat-icon>
             </button>
+            <div class="file-path" [attr.title]="file.path">{{ file.path }}</div>
           </div>
 
           @if (file.content !== null) {
@@ -72,13 +75,15 @@
             </div>
             <div class="outline-list">
               @for (row of outline(); track $index) {
+                @let selected = !row.missing && cursorSection() === row.name;
                 <button
                   type="button"
                   class="outline-row"
-                  [class.selected]="!row.missing && cursorSection() === row.name"
+                  [class.selected]="selected"
                   [class.missing]="row.missing"
-                  [attr.aria-current]="(!row.missing && cursorSection() === row.name) || null"
-                  [attr.title]="row.details || null"
+                  [attr.aria-current]="selected || null"
+                  [cdkContextMenuTriggerFor]="rowMenu"
+                  [cdkContextMenuTriggerData]="{ $implicit: row }"
                   (click)="goToRemote(row.name)"
                 >
                   <mat-icon [svgIcon]="row.icon"></mat-icon>
@@ -90,10 +95,16 @@
                   </span>
                   <span class="row-marks">
                     @if (row.missing) {
-                      <mat-icon svgIcon="warning" data-tone="warn"></mat-icon>
+                      <mat-icon
+                        svgIcon="warning"
+                        data-tone="warn"
+                        [attr.title]="
+                          'modals.configEditor.missing' | translate: { names: row.name }
+                        "
+                      ></mat-icon>
                     }
                     @if (row.mark === 'active') {
-                      <span appPill size="xs" tone="warn">
+                      <span appPill size="xs" tone="warn" [attr.title]="row.usage">
                         @if (row.mounted) {
                           <mat-icon svgIcon="mount"></mat-icon>
                         }
@@ -106,7 +117,7 @@
                       </span>
                     }
                     @if (row.savedCount > 0) {
-                      <span appPill size="xs" tone="accent">
+                      <span appPill size="xs" tone="accent" [attr.title]="row.saved">
                         <mat-icon svgIcon="gear"></mat-icon>
                         {{ row.savedCount }}
                       </span>
@@ -119,6 +130,10 @@
                 </div>
               }
             </div>
+            <button matButton="outlined" type="button" (click)="pasteRemote()">
+              <mat-icon svgIcon="plus"></mat-icon>
+              {{ 'modals.configEditor.pasteRemote' | translate }}
+            </button>
             <p class="outline-note">
               <mat-icon svgIcon="info"></mat-icon>
               <span>{{ 'modals.configEditor.warning' | translate }}</span>
@@ -202,6 +217,7 @@
   }
 </main>
 
+@let opened = file();
 <footer>
   @if (changedOnDisk()) {
     <button matButton="outlined" (click)="load()">
@@ -210,7 +226,7 @@
     </button>
   }
   <button matButton="outlined" (click)="close()">{{ 'common.cancel' | translate }}</button>
-  @if (file()?.content !== null && file() && !loadError()) {
+  @if (opened && opened.content !== null && !loadError()) {
     <button
       matButton="filled"
       data-tone="primary"
@@ -225,3 +241,16 @@
     </button>
   }
 </footer>
+
+<ng-template #rowMenu let-row>
+  <div class="material-context-menu" cdkMenu>
+    @if (!row.missing) {
+      <button class="menu-item" cdkMenuItem (click)="copySection(row.name)">
+        <span class="item-label">{{ 'modals.configEditor.copyIni' | translate }}</span>
+      </button>
+    }
+    <button class="menu-item" cdkMenuItem (click)="copy(row.name)">
+      <span class="item-label">{{ 'modals.configEditor.copyName' | translate }}</span>
+    </button>
+  </div>
+</ng-template>

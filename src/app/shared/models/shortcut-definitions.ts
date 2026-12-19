@@ -57,6 +57,12 @@ export const MAIN_SHORTCUTS: ShortcutDefinition[] = [
     categoryKey: 'shortcuts.categories.application',
   },
   {
+    actionId: 'app.openConfigEditor',
+    keys: 'Ctrl + Alt + C',
+    descriptionKey: 'modals.configEditor.title',
+    categoryKey: 'shortcuts.categories.application',
+  },
+  {
     actionId: 'app.forceRefreshMountedRemotes',
     keys: 'Ctrl + Shift + M',
     descriptionKey: 'shortcuts.actions.forceCheck',

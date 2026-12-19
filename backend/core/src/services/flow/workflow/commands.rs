@@ -59,17 +59,6 @@ pub async fn list_workflows_using_remotes(
         .collect())
 }
 
-/// The workflows that have a node using `remote_name`.
-pub async fn list_workflows_using_remote(
-    app: AppHandle,
-    remote_name: String,
-) -> Result<Vec<WorkflowRef>, String> {
-    Ok(list_workflows_using_remotes(app, vec![remote_name.clone()])
-        .await?
-        .remove(&remote_name)
-        .unwrap_or_default())
-}
-
 /// The latest run of every workflow on the active backend: the ones under way and the
 /// last that ended. Run state lives in the backend and is only announced by events, so
 /// a view opened after a run began (an auto-start, a schedule, a file watcher, or a

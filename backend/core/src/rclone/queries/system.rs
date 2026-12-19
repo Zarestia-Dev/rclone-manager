@@ -6,6 +6,22 @@ use serde_json::json;
 use crate::rclone::endpoints::config;
 use crate::rclone::endpoints::core;
 
+/// The config file a backend's rclone names (`config/paths`), as it is written there: relative
+/// to that rclone's own working folder when it says so.
+pub async fn config_path_of(
+    transport: &dyn crate::rclone::backend::RcloneTransport,
+) -> Result<String, String> {
+    let failed = |e: String| crate::localized_error!("backendErrors.request.failed", "error" => e);
+    let paths = transport
+        .rpc(config::PATHS, Some(&json!({})))
+        .await
+        .map_err(|e| failed(e.to_string()))?;
+    paths["config"]
+        .as_str()
+        .map(str::to_owned)
+        .ok_or_else(|| failed("config/paths".into()))
+}
+
 /// The rclone config file that backups read and restores write, a file on this device.
 pub async fn get_rclone_config_file(app: AppHandle) -> Result<PathBuf, String> {
     // A remote backend's rclone names a file of its own machine, so only the Local one answers.
@@ -15,17 +31,7 @@ pub async fn get_rclone_config_file(app: AppHandle) -> Result<PathBuf, String> {
             .get_local()
             .await,
     );
-    let paths = transport
-        .rpc(config::PATHS, Some(&json!({})))
-        .await
-        .map_err(|e| format!("Failed to execute API request: {e}"))?;
-
-    let config_path_str = paths
-        .get("config")
-        .and_then(|v| v.as_str())
-        .ok_or("No config path in response")?;
-
-    let path = PathBuf::from(config_path_str);
+    let path = PathBuf::from(config_path_of(&*transport).await?);
     if path.is_absolute() {
         Ok(path)
     } else {

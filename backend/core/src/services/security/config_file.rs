@@ -8,6 +8,7 @@ use crate::context::AppHandle;
 use crate::rclone::backend::routing_transport::RoutingTransport;
 use crate::rclone::backend::{BackendManager, RcloneTransport};
 use crate::rclone::endpoints::{config, fscache, operations};
+use crate::rclone::queries::system::config_path_of;
 use crate::utils::io::file_stream::{file_location, file_reader};
 use base64::Engine;
 use crypto_secretbox::aead::{Aead, AeadCore, KeyInit, OsRng};
@@ -85,6 +86,14 @@ fn config_key(password: &str) -> Key {
     Key::clone_from_slice(digest.as_slice())
 }
 
+fn write_failed(error: impl std::fmt::Display) -> String {
+    crate::localized_error!("backendErrors.configEditor.writeFailed", "error" => error)
+}
+
+fn read_failed(error: impl std::fmt::Display) -> String {
+    crate::localized_error!("backendErrors.configEditor.readFailed", "error" => error)
+}
+
 fn corrupt() -> String {
     crate::localized_error!("backendErrors.configEditor.corrupt")
 }
@@ -111,9 +120,7 @@ fn encrypt(plain: &[u8], password: &str) -> Result<Vec<u8>, String> {
     let nonce = XSalsa20Poly1305::generate_nonce(&mut OsRng);
     let ciphertext = XSalsa20Poly1305::new(&config_key(password))
         .encrypt(&nonce, plain)
-        .map_err(
-            |e| crate::localized_error!("backendErrors.configEditor.writeFailed", "error" => e),
-        )?;
+        .map_err(write_failed)?;
     let mut sealed = nonce.to_vec();
     sealed.extend_from_slice(&ciphertext);
     let mut out = ENCRYPTED_HEADER.as_bytes().to_vec();
@@ -165,7 +172,7 @@ impl ConfigFile {
             return Ok(Self::Local(std::fs::canonicalize(&path).unwrap_or(path)));
         }
         let transport = RoutingTransport::for_backend(app.clone(), manager.get_active().await);
-        let path = daemon_config_path(&transport).await?;
+        let path = config_path_of(&*transport).await?;
         Ok(Self::Daemon { path, transport })
     }
 
@@ -179,12 +186,9 @@ impl ConfigFile {
     async fn read(&self) -> Result<Vec<u8>, String> {
         match self {
             Self::Local(path) => read_bytes(path),
-            Self::Daemon { path, transport } => {
-                Ok(read_with_file_reads(transport.clone(), path, u64::MAX)
-                    .await
-                    .map_err(read_failed)?
-                    .0)
-            }
+            Self::Daemon { path, transport } => read_daemon_file(transport.clone(), path)
+                .await
+                .map_err(read_failed),
         }
     }
 
@@ -195,10 +199,9 @@ impl ConfigFile {
         match self {
             Self::Local(path) => stage(path, data),
             Self::Daemon { .. } => {
-                let failed = |e: std::io::Error| crate::localized_error!("backendErrors.configEditor.writeFailed", "error" => e);
-                let mut file = tempfile::NamedTempFile::new().map_err(failed)?;
-                file.write_all(data).map_err(failed)?;
-                file.flush().map_err(failed)?;
+                let mut file = tempfile::NamedTempFile::new().map_err(write_failed)?;
+                file.write_all(data).map_err(write_failed)?;
+                file.flush().map_err(write_failed)?;
                 Ok(file)
             }
         }
@@ -212,9 +215,10 @@ impl ConfigFile {
         data: &[u8],
     ) -> Result<(), String> {
         match self {
-            Self::Local(path) => staged.persist(path).map(|_| ()).map_err(|e| {
-                crate::localized_error!("backendErrors.configEditor.writeFailed", "error" => e.error)
-            }),
+            Self::Local(path) => staged
+                .persist(path)
+                .map(|_| ())
+                .map_err(|e| write_failed(e.error)),
             Self::Daemon { path, .. } => upload(app, path, data).await,
         }
     }
@@ -242,23 +246,7 @@ async fn upload(app: &AppHandle, path: &str, data: &[u8]) -> Result<(), String> 
     )
     .await
     .map(|_| ())
-    .map_err(|e| crate::localized_error!("backendErrors.configEditor.writeFailed", "error" => e))
-}
-
-/// The config file a backend's rclone uses, on the machine it runs on.
-async fn daemon_config_path(transport: &Arc<dyn RcloneTransport>) -> Result<String, String> {
-    let paths = transport
-        .rpc(config::PATHS, Some(&json!({})))
-        .await
-        .map_err(|e| read_failed(e.to_string()))?;
-    paths["config"]
-        .as_str()
-        .map(str::to_owned)
-        .ok_or_else(|| read_failed("config/paths".into()))
-}
-
-fn read_failed(error: String) -> String {
-    crate::localized_error!("backendErrors.configEditor.readFailed", "error" => error)
+    .map_err(write_failed)
 }
 
 /// The file's bytes; a file that does not exist yet is empty.
@@ -266,24 +254,21 @@ fn read_bytes(path: &Path) -> Result<Vec<u8>, String> {
     match std::fs::read(path) {
         Ok(data) => Ok(data),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
-        Err(e) => {
-            Err(crate::localized_error!("backendErrors.configEditor.readFailed", "error" => e))
-        }
+        Err(e) => Err(read_failed(e)),
     }
 }
 
 /// A file beside `path` holding `data`, which replaces `path` when persisted. It keeps the mode
 /// and the group of the file it replaces, as rclone's own save does (`configfile.go`).
 fn stage(path: &Path, data: &[u8]) -> Result<tempfile::NamedTempFile, String> {
-    let failed = |e: std::io::Error| crate::localized_error!("backendErrors.configEditor.writeFailed", "error" => e);
     let directory = path.parent().unwrap_or(Path::new("."));
-    std::fs::create_dir_all(directory).map_err(failed)?;
+    std::fs::create_dir_all(directory).map_err(write_failed)?;
     let mut file = tempfile::Builder::new()
         .prefix(".rclone-manager-")
         .suffix(".conf")
         .tempfile_in(directory)
-        .map_err(failed)?;
-    file.write_all(data).map_err(failed)?;
+        .map_err(write_failed)?;
+    file.write_all(data).map_err(write_failed)?;
     #[cfg(unix)]
     if let Ok(old) = std::fs::metadata(path) {
         use std::os::unix::fs::{MetadataExt, fchown};
@@ -295,15 +280,15 @@ fn stage(path: &Path, data: &[u8]) -> Result<tempfile::NamedTempFile, String> {
             log::debug!("Could not keep the group of the config file: {e}");
         }
     }
-    file.as_file().sync_all().map_err(failed)?;
+    file.as_file().sync_all().map_err(write_failed)?;
     Ok(file)
 }
 
 fn replace(path: &Path, data: &[u8]) -> Result<(), String> {
-    stage(path, data)?.persist(path).map_err(
-        |e| crate::localized_error!("backendErrors.configEditor.writeFailed", "error" => e.error),
-    )?;
-    Ok(())
+    stage(path, data)?
+        .persist(path)
+        .map(|_| ())
+        .map_err(|e| write_failed(e.error))
 }
 
 /// What rclone says without its timestamp and the staged file's name, which the user never saw:
@@ -373,7 +358,9 @@ async fn rclone_reads(
 
 /// Whether rclone still holds the old config after the file was replaced: what it reports is not
 /// what the new file holds, and it is what it reported before. A rclone that does not answer
-/// tells nothing.
+/// tells nothing. A remote rclone with `RCLONE_CONFIG_*` set reports its own values, which can
+/// differ from what this machine's rclone reads from the file; a save that changes nothing that
+/// rclone reports is then taken for a failed reload.
 fn kept_old_config(before: Option<&Value>, after: Option<&Value>, expected: &Value) -> bool {
     after.is_some_and(|after| after != expected && Some(after) == before)
 }
@@ -482,15 +469,14 @@ fn encryption(data: &[u8], password: Option<&str>) -> Result<ConfigEncryption, S
     })
 }
 
-/// The first `limit` bytes of a file on the machine a backend's rclone runs on, and the file's
-/// size. `operations/stat` asks for no MIME type, which would cost a read of the file; the bytes
-/// come through `file_reader` (one HTTP stream, or `operations/getfile` in chunks
-/// under its 2 MiB limit). A missing file is an empty one: rclone starts without a config.
-async fn read_with_file_reads(
+/// A file on the machine a backend's rclone runs on. `operations/stat` asks for no MIME type,
+/// which would cost a read of the file; the bytes come through `file_reader` (one HTTP stream,
+/// or `operations/getfile` in chunks under its 2 MiB limit). A missing file is an empty one:
+/// rclone starts without a config.
+async fn read_daemon_file(
     transport: Arc<dyn RcloneTransport>,
     path: &str,
-    limit: u64,
-) -> Result<(Vec<u8>, u64), String> {
+) -> Result<Vec<u8>, String> {
     let (dir, file) = file_location("", path);
     // `copy_links`: rclone's local backend takes a symlink for a directory (`os.Lstat`), so
     // `operations/getfile` fails on a config that is a link to a file, which rclone itself reads.
@@ -508,41 +494,18 @@ async fn read_with_file_reads(
         .map_err(|e| e.to_string())?;
     let item = &stat["item"];
     if item.is_null() {
-        return Ok((Vec::new(), 0));
+        return Ok(Vec::new());
     }
     let size = item["Size"]
         .as_u64()
         .ok_or_else(|| "file size unavailable".to_owned())?;
     let mut data = Vec::new();
-    file_reader(transport, fs, file.to_owned(), 0, size.min(limit), None)
+    file_reader(transport, fs, file.to_owned(), 0, size, None)
         .read_to_end(&mut data)
         .await
         .map_err(|e| e.to_string())?;
-    Ok((data, size))
+    Ok(data)
 }
-
-/// Enough of a config file to tell whether it is encrypted, and whether a stored password opens
-/// it: the first lines are read, and the rest only when the answer needs it (a file with nothing
-/// but comments in its first lines, or an encrypted one to try the password on).
-async fn read_to_classify(
-    transport: Arc<dyn RcloneTransport>,
-    path: &str,
-    has_password: bool,
-) -> Result<Vec<u8>, String> {
-    let (mut data, size) = read_with_file_reads(transport.clone(), path, CLASSIFY_BYTES).await?;
-    if data.len() as u64 == size {
-        return Ok(data);
-    }
-    // Whole lines only: a cut inside the marker line must not read as another version.
-    data.truncate(data.iter().rposition(|&b| b == b'\n').map_or(0, |i| i + 1));
-    match first_content(&data) {
-        Some((line, _)) if line != ENCRYPTED_MARKER.as_bytes() || !has_password => Ok(data),
-        _ => Ok(read_with_file_reads(transport, path, size).await?.0),
-    }
-}
-
-/// How much of a config file is read before its first line is known.
-const CLASSIFY_BYTES: u64 = 64 * 1024;
 
 /// Reads a backend's config file through its own rclone (`operations/getfile`), so a remote
 /// backend's file is read on the machine that rclone runs on. Only a backend that answers can
@@ -556,10 +519,10 @@ pub async fn get_backend_config_encryption(
             || crate::localized_error!("backendErrors.backend.notFound", "name" => name),
         )?;
     let transport = RoutingTransport::for_backend(app.clone(), backend.clone());
-    let path = daemon_config_path(&transport).await?;
+    let path = config_path_of(&*transport).await?;
 
     encryption_of_read(
-        read_to_classify(transport, &path, backend.config_password.is_some()).await,
+        read_daemon_file(transport, &path).await,
         backend.config_password.as_deref(),
     )
 }
@@ -579,9 +542,7 @@ fn encryption_of_read(
             encrypted: true,
             password_works: None,
         }),
-        Err(e) => {
-            Err(crate::localized_error!("backendErrors.configEditor.readFailed", "error" => e))
-        }
+        Err(e) => Err(read_failed(e)),
     }
 }
 
@@ -726,24 +687,16 @@ b5Uk6mE3cUn5Wb8xiWYnVBAxXUirAaEG1PO/GIDiO9274AO+Yj790BwJA4d2y7lNkmHt4nJwIsoueFvU
         assert_eq!(rejection_reason(" something else \n"), "something else");
     }
 
-    /// A daemon's file: `operations/stat` and the ranged reads of `operations/getfile`. `served`
-    /// counts the bytes it sent, `size` overrides what `stat` says (rclone says -1 when unknown).
+    /// A daemon's file: `operations/stat` and the ranged reads of `operations/getfile`. `size`
+    /// overrides what `stat` says (rclone says -1 when unknown).
     struct Daemon {
         data: Option<Vec<u8>>,
         size: Option<i64>,
-        served: std::sync::atomic::AtomicU64,
     }
 
     impl Daemon {
         fn new(data: Option<Vec<u8>>) -> Arc<Self> {
-            Arc::new(Self {
-                data,
-                size: None,
-                served: 0.into(),
-            })
-        }
-        fn served(&self) -> u64 {
-            self.served.load(std::sync::atomic::Ordering::SeqCst)
+            Arc::new(Self { data, size: None })
         }
     }
 
@@ -791,8 +744,6 @@ b5Uk6mE3cUn5Wb8xiWYnVBAxXUirAaEG1PO/GIDiO9274AO+Yj790BwJA4d2y7lNkmHt4nJwIsoueFvU
             let end = end.unwrap().min(data.len() as u64 - 1);
             assert!(end - start < 2 * 1024 * 1024);
             let chunk = data[start as usize..=end as usize].to_vec();
-            self.served
-                .fetch_add(chunk.len() as u64, std::sync::atomic::Ordering::SeqCst);
             Ok(Box::new(std::io::Cursor::new(chunk)))
         }
     }
@@ -803,18 +754,16 @@ b5Uk6mE3cUn5Wb8xiWYnVBAxXUirAaEG1PO/GIDiO9274AO+Yj790BwJA4d2y7lNkmHt4nJwIsoueFvU
     async fn a_daemons_config_file_is_read_in_chunks_whatever_its_size() {
         for length in [0, 1, 2 * MIB, 2 * MIB + 1, 5 * MIB + 17] {
             let data: Vec<u8> = (0..length).map(|n| (n % 251) as u8).collect();
-            let (read, size) =
-                read_with_file_reads(Daemon::new(Some(data.clone())), "/c/rclone.conf", u64::MAX)
-                    .await
-                    .unwrap();
-            assert_eq!((read, size), (data, length as u64), "{length} bytes");
+            let read = read_daemon_file(Daemon::new(Some(data.clone())), "/c/rclone.conf")
+                .await
+                .unwrap();
+            assert_eq!(read, data, "{length} bytes");
         }
         // A daemon without the file reads as an empty config.
-        let (read, size) = read_with_file_reads(Daemon::new(None), "C:\\rclone\\rclone.conf", 10)
+        let read = read_daemon_file(Daemon::new(None), "C:\\rclone\\rclone.conf")
             .await
             .unwrap();
         assert!(read.is_empty());
-        assert_eq!(size, 0);
     }
 
     #[tokio::test]
@@ -839,38 +788,14 @@ b5Uk6mE3cUn5Wb8xiWYnVBAxXUirAaEG1PO/GIDiO9274AO+Yj790BwJA4d2y7lNkmHt4nJwIsoueFvU
     }
 
     #[tokio::test]
-    async fn only_the_limit_is_read_and_the_size_is_still_reported() {
-        let data = vec![b'x'; 3 * MIB];
-        for limit in [
-            0,
-            1,
-            4096,
-            2 * MIB as u64,
-            3 * MIB as u64 - 1,
-            3 * MIB as u64,
-            u64::MAX,
-        ] {
-            let daemon = Daemon::new(Some(data.clone()));
-            let (read, size) = read_with_file_reads(daemon.clone(), "/c/rclone.conf", limit)
-                .await
-                .unwrap();
-            let expected = limit.min(data.len() as u64);
-            assert_eq!(read.len() as u64, expected, "limit {limit}");
-            assert_eq!(size, data.len() as u64);
-            assert_eq!(daemon.served(), expected, "limit {limit}");
-        }
-    }
-
-    #[tokio::test]
     async fn an_unknown_or_lying_size_is_an_error_and_not_a_hang_or_a_panic() {
         let data = b"[a]\ntype = local\n".to_vec();
         // rclone answers -1 when it does not know the size.
         let unknown = Arc::new(Daemon {
             data: Some(data.clone()),
             size: Some(-1),
-            served: 0.into(),
         });
-        let error = read_with_file_reads(unknown, "/c/rclone.conf", 100)
+        let error = read_daemon_file(unknown, "/c/rclone.conf")
             .await
             .unwrap_err();
         assert!(error.contains("size unavailable"), "{error}");
@@ -878,26 +803,19 @@ b5Uk6mE3cUn5Wb8xiWYnVBAxXUirAaEG1PO/GIDiO9274AO+Yj790BwJA4d2y7lNkmHt4nJwIsoueFvU
         let shrunk = Arc::new(Daemon {
             data: Some(data.clone()),
             size: Some(data.len() as i64 + 50),
-            served: 0.into(),
         });
-        assert!(
-            read_with_file_reads(shrunk, "/c/rclone.conf", u64::MAX)
-                .await
-                .is_err()
-        );
+        assert!(read_daemon_file(shrunk, "/c/rclone.conf").await.is_err());
     }
 
-    /// What `read_to_classify` served and what it made of it, for a file and a stored password.
-    async fn classified(data: &[u8], password: Option<&str>) -> (u64, ConfigEncryption) {
-        let daemon = Daemon::new(Some(data.to_vec()));
-        let read = read_to_classify(daemon.clone(), "/c/rclone.conf", password.is_some()).await;
-        (daemon.served(), encryption_of_read(read, password).unwrap())
+    /// What a daemon's file says about its encryption, for a stored password.
+    async fn classified(data: &[u8], password: Option<&str>) -> Result<ConfigEncryption, String> {
+        let read = read_daemon_file(Daemon::new(Some(data.to_vec())), "/c/rclone.conf").await;
+        encryption_of_read(read, password)
     }
 
     #[tokio::test]
-    async fn the_encryption_check_reads_no_more_than_it_needs() {
-        let head = CLASSIFY_BYTES as usize;
-        let plain_state = || ConfigEncryption {
+    async fn a_daemons_file_is_plain_or_encrypted_by_its_first_line() {
+        let plain = ConfigEncryption {
             encrypted: false,
             password_works: None,
         };
@@ -906,91 +824,38 @@ b5Uk6mE3cUn5Wb8xiWYnVBAxXUirAaEG1PO/GIDiO9274AO+Yj790BwJA4d2y7lNkmHt4nJwIsoueFvU
             password_works,
         };
 
-        // A plain file of any size: its first 64 KiB.
-        let mut plain = b"[a]\ntype = local\n".to_vec();
-        plain.extend(vec![b'#'; 3 * MIB]);
-        assert_eq!(
-            classified(&plain, Some("pw")).await,
-            (CLASSIFY_BYTES, plain_state())
-        );
-
-        // A big encrypted file without a stored password: the same, the body is not needed.
-        let body = "QUJD".repeat(MIB);
-        let encrypted = format!("{ENCRYPTED_MARKER}\n{body}\n").into_bytes();
-        assert_eq!(
-            classified(&encrypted, None).await,
-            (CLASSIFY_BYTES, state(None))
-        );
-
-        // With a stored password the body is read, and the password tried on it.
-        let file = encrypt(b"[a]\ntype = local\n", "pw").unwrap();
-        let (served, result) = classified(&file, Some("pw")).await;
-        assert_eq!((served, result), (file.len() as u64, state(Some(true))));
-        assert_eq!(classified(&file, Some("no")).await.1, state(Some(false)));
-
-        // The marker line straddles the cut: it is not read as another version.
-        for pad in [head - 25, head - 19, head - 18, head - 17, head - 1, head] {
-            let mut file = vec![b'#'; pad.saturating_sub(1)];
-            file.push(b'\n');
-            file.extend(format!("{ENCRYPTED_MARKER}\nQUJD\n").into_bytes());
-            file.extend(vec![b'z'; 100]);
-            assert_eq!(
-                classified(&file, None).await.1,
-                state(None),
-                "marker near byte {pad}"
-            );
-        }
-
-        // More than 64 KiB of comments before the first line: the whole file decides (the head
-        // is read twice, which is all the cost).
-        let mut late = b"# note\n".repeat(20_000);
-        late.extend(format!("{ENCRYPTED_MARKER}\nQUJD\n").into_bytes());
-        assert!(late.len() > head);
-        assert_eq!(
-            classified(&late, None).await,
-            (late.len() as u64 + CLASSIFY_BYTES, state(None))
-        );
-        let mut late_plain = b"; note\r\n".repeat(20_000);
-        late_plain.extend(b"[a]\r\ntype = local\r\n");
-        assert_eq!(classified(&late_plain, None).await.1, plain_state());
-        // Nothing but comments and blank lines, without a newline at the end.
-        let mut only = b"# x\n\n   \n".repeat(20_000);
-        only.extend(b"# last");
-        assert_eq!(
-            classified(&only, Some("pw")).await,
-            (only.len() as u64 + CLASSIFY_BYTES, plain_state())
-        );
-
-        // One line longer than the head: no newline to cut at, so the whole file is read.
-        let mut long = vec![b'a'; head + 10];
-        long.extend(b"\n[a]\n");
-        assert_eq!(classified(&long, None).await.1, plain_state());
-
-        // A version rclone does not know, past the head or not, is still reported.
-        for pad in [0, head] {
-            let mut file = b"#".repeat(pad);
-            file.extend(b"\nRCLONE_ENCRYPT_V9:\nQUJD\n");
-            let daemon = Daemon::new(Some(file));
-            let read = read_to_classify(daemon, "/c/rclone.conf", true).await;
-            let error = encryption_of_read(read, None).unwrap_err();
-            assert!(error.contains("unsupportedEncryption"), "{error}");
-        }
-
-        // The marker with CRLF and spaces is the marker; in lower case it is not.
-        let spaced = format!("  {ENCRYPTED_MARKER}  \r\nQUJD\r\n");
-        assert_eq!(classified(spaced.as_bytes(), None).await.1, state(None));
-        let lower = ENCRYPTED_MARKER.to_lowercase();
-        assert_eq!(
-            classified(format!("{lower}\nQUJD\n").as_bytes(), None)
-                .await
-                .1,
-            plain_state()
-        );
-
-        // Empty, a lone newline, binary and a NUL byte are plain files.
+        // Comments, blank lines, CRLF and spaces come before the marker; empty and binary files
+        // are plain; a lower-case marker is not the marker.
+        let mut plain_file = b"; note\r\n".repeat(20_000);
+        plain_file.extend(b"[a]\r\ntype = local\r\n");
+        assert_eq!(classified(&plain_file, None).await.unwrap(), plain);
         for data in [&b""[..], b"\n", b"\0\x01\xff\xfe", b"[a]\0\ntype"] {
-            assert_eq!(classified(data, Some("pw")).await.1, plain_state());
+            assert_eq!(classified(data, Some("pw")).await.unwrap(), plain);
         }
+        let lower = format!("{}\nQUJD\n", ENCRYPTED_MARKER.to_lowercase());
+        assert_eq!(classified(lower.as_bytes(), None).await.unwrap(), plain);
+        let spaced = format!("# note\n\n  {ENCRYPTED_MARKER}  \r\nQUJD\r\n");
+        assert_eq!(
+            classified(spaced.as_bytes(), None).await.unwrap(),
+            state(None)
+        );
+
+        // With a stored password it is tried on the body.
+        let file = encrypt(b"[a]\ntype = local\n", "pw").unwrap();
+        assert_eq!(
+            classified(&file, Some("pw")).await.unwrap(),
+            state(Some(true))
+        );
+        assert_eq!(
+            classified(&file, Some("no")).await.unwrap(),
+            state(Some(false))
+        );
+
+        // A version rclone does not know is reported.
+        let error = classified(b"#\nRCLONE_ENCRYPT_V9:\nQUJD\n", None)
+            .await
+            .unwrap_err();
+        assert!(error.contains("unsupportedEncryption"), "{error}");
     }
 
     #[test]

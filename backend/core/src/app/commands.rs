@@ -238,7 +238,6 @@ macro_rules! MASTER_COMMAND_LIST {
 
             // WORKFLOWS (FLOW WORKSPACE)
             (list_workflows, $crate::services::flow::workflow::commands::list_workflows, []);
-            (list_workflows_using_remote, $crate::services::flow::workflow::commands::list_workflows_using_remote, [remote_name: String]);
             (list_workflows_using_remotes, $crate::services::flow::workflow::commands::list_workflows_using_remotes, [remote_names: Vec<String>]);
             (get_workflow_runs, $crate::services::flow::workflow::commands::get_workflow_runs, []);
             (create_workflow, $crate::services::flow::workflow::commands::create_workflow, [workflow: $crate::services::flow::workflow::types::WorkflowInput]);

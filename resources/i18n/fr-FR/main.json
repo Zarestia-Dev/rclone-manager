@@ -2294,6 +2294,11 @@
       "encryptedHint": "Ce fichier de configuration est chiffré. Saisissez son mot de passe pour l'ouvrir ; l'enregistrement le chiffre à nouveau avec le même mot de passe.",
       "unlock": "Déverrouiller",
       "openSecurity": "Ouvrir les paramètres de sécurité",
+      "copyIni": "Copier au format INI",
+      "copyName": "Copier le nom du dépôt distant",
+      "pasteRemote": "Coller depuis le presse-papiers",
+      "pasteInvalid": "Le presse-papiers ne contient aucune section de dépôt distant à coller. {{reason}}",
+      "clipboardUnreadable": "Impossible de lire le presse-papiers. Collez le texte directement dans l'éditeur.",
       "warning": "C'est le fichier utilisé par rclone ; il contient des jetons et des mots de passe. Une modification ne le remplace qu'après que rclone a lu la nouvelle version.",
       "discardConfirm": "Le fichier de configuration contient des modifications non enregistrées. Les abandonner ?"
     },

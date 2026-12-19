@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Clipboard } from '@angular/cdk/clipboard';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { provideTranslateService } from '@ngx-translate/core';
 import type { EditorView } from 'codemirror';
@@ -14,7 +15,7 @@ import { RemoteUsageService, type RemoteUsage } from 'src/app/services/remote/re
 import { IconService } from 'src/app/services/ui/icon.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
 import { Observable, of } from 'rxjs';
-import { ConfigEditorModalComponent, configSections } from './config-editor-modal.component';
+import { ConfigEditorModalComponent, type OutlineRow } from './config-editor-modal.component';
 
 describe('ConfigEditorModalComponent', () => {
   let fixture: ComponentFixture<ConfigEditorModalComponent>;
@@ -28,7 +29,7 @@ describe('ConfigEditorModalComponent', () => {
   const modals = {
     openBackend: vi.fn(() => ({ afterClosed: (): Observable<undefined> => of(undefined) })),
   };
-  const notifications = { confirmModal: vi.fn() };
+  const notifications = { confirmModal: vi.fn(), showSuccess: vi.fn(), showError: vi.fn() };
   const empty: RemoteUsage = {
     mounts: [],
     serves: [],
@@ -64,6 +65,11 @@ describe('ConfigEditorModalComponent', () => {
     const view = component.codeEditor();
     if (!view) throw new Error('the editor is not open');
     return view;
+  }
+
+  /** The rows of the remotes in the text that something uses. */
+  function used(): OutlineRow[] {
+    return component.outline().filter(row => row.mark && !row.missing);
   }
 
   async function settle(): Promise<void> {
@@ -124,10 +130,11 @@ describe('ConfigEditorModalComponent', () => {
     await create(locked);
     expect(component.codeEditor()).toBeNull();
 
-    backend.readConfigFile.mockRejectedValueOnce('incorrect password');
+    backend.readConfigFile.mockRejectedValueOnce('backendErrors.security.incorrectPassword');
     component.password = 'wrong';
     await component.unlock();
-    expect(component.passwordError()).toBe('incorrect password');
+    expect(component.passwordError()).toBe('backendErrors.security.incorrectPassword');
+    expect(component.password).toBe('wrong');
     expect(component.codeEditor()).toBeNull();
 
     backend.readConfigFile.mockResolvedValueOnce({ ...plain, encrypted: true });
@@ -227,13 +234,6 @@ describe('ConfigEditorModalComponent', () => {
   it('shows a section that appears twice once for each', async () => {
     await create({ ...plain, content: '[a]\ntype = drive\n[a]\ntype = local\n' });
     expect(component.outline().map(row => row.name)).toEqual(['a', 'a']);
-  });
-
-  describe('sections as rclone reads them', () => {
-    it('takes a line as a section only when it starts with [ and ends with ]', () => {
-      const text = '[a]b]\ntype = local\n[c] # note\n[ d ]\n[]\n';
-      expect(configSections(text).map(section => section.name)).toEqual(['a]b', 'd']);
-    });
   });
 
   describe('a name used by more than one section', () => {
@@ -374,14 +374,94 @@ describe('ConfigEditorModalComponent', () => {
     };
     const mount = { fs: 'drive:', mount_point: '/mnt/drive' } as never;
 
-    it('reads the remotes of a file from its section lines only', () => {
-      expect(
-        configSections('# [no]\n[a]\ntype = x\ntype = y\n  [b c ]\nkey = [not]\n[]\n')
-      ).toEqual([
-        { name: 'a', type: 'x', line: 2 },
-        { name: 'b c', type: '', line: 5 },
-      ]);
-      expect(configSections('')).toEqual([]);
+    it('copies a section as the editor has it now, and a remote name', async () => {
+      const clipboard = vi.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(true);
+      await create(file);
+      await settle();
+      const view = editor();
+      view.dispatch({ changes: { from: view.state.doc.length, insert: '# unsaved\n' } });
+
+      component.copySection('old');
+      expect(clipboard).toHaveBeenLastCalledWith('[old]\ntype = local\n# unsaved');
+      component.copy('nas');
+      expect(clipboard).toHaveBeenLastCalledWith('nas');
+      expect(notifications.showSuccess).toHaveBeenCalledTimes(2);
+
+      clipboard.mockReturnValue(false);
+      component.copy('nas');
+      expect(notifications.showError).toHaveBeenCalledTimes(1);
+
+      clipboard.mockClear();
+      component.copySection('gone');
+      expect(clipboard).not.toHaveBeenCalled();
+    });
+
+    describe('pasting from the clipboard', () => {
+      function clipboardHolds(read: () => Promise<string>): void {
+        Object.defineProperty(navigator, 'clipboard', {
+          value: { readText: read },
+          configurable: true,
+        });
+      }
+
+      afterEach(() => {
+        Reflect.deleteProperty(navigator, 'clipboard');
+      });
+
+      it('adds the sections after a blank line, shows them and lists the new remote', async () => {
+        clipboardHolds(async () => '\uFEFF[new]\r\ntype = s3\r\n');
+        await create(file);
+        await settle();
+        const view = editor();
+
+        await component.pasteRemote();
+
+        expect(view.state.doc.toString()).toBe(`${file.content}\n[new]\ntype = s3\n`);
+        expect(view.state.doc.lineAt(view.state.selection.main.head).text).toBe('[new]');
+        expect(component.outline().map(row => row.name)).toContain('new');
+        expect(notifications.showError).not.toHaveBeenCalled();
+      });
+
+      it('keeps exactly one blank line, also after a text without a final newline or an empty one', async () => {
+        clipboardHolds(async () => '[b]\nx = 1');
+        await create(file);
+        await settle();
+        const view = editor();
+        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: '[a]' } });
+        await component.pasteRemote();
+        expect(view.state.doc.toString()).toBe('[a]\n\n[b]\nx = 1\n');
+
+        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: '' } });
+        await component.pasteRemote();
+        expect(view.state.doc.toString()).toBe('[b]\nx = 1\n');
+      });
+
+      it('leaves the text alone and says why when the clipboard holds something else', async () => {
+        clipboardHolds(async () => 'just some words');
+        await create(file);
+        await settle();
+        const view = editor();
+
+        await component.pasteRemote();
+
+        expect(view.state.doc.toString()).toBe(file.content);
+        expect(notifications.showError).toHaveBeenCalledWith('modals.configEditor.pasteInvalid');
+      });
+
+      it('says so when the clipboard cannot be read', async () => {
+        clipboardHolds(async () => {
+          throw new Error('denied');
+        });
+        await create(file);
+        await settle();
+
+        await component.pasteRemote();
+
+        expect(editor().state.doc.toString()).toBe(file.content);
+        expect(notifications.showError).toHaveBeenCalledWith(
+          'modals.configEditor.clipboardUnreadable'
+        );
+      });
     });
 
     it('marks the remotes that run or keep something, running work first in its tone', async () => {
@@ -392,12 +472,16 @@ describe('ConfigEditorModalComponent', () => {
       // The workflows come from the backend, so the third remote joins a moment later.
       await settle();
 
-      expect(component.usedRemotes().map(r => [r.name, r.mark])).toEqual([
+      expect(used().map(r => [r.name, r.mark])).toEqual([
         ['drive', 'active'],
         ['nas', 'saved'],
         ['old', 'saved'],
       ]);
-      expect(component.usedRemotes()[0].details).toContain('/mnt/drive');
+      expect(used()[0].usage).toContain('/mnt/drive');
+      // Each mark explains itself: the running work is not listed under the saved items.
+      expect(used()[0].saved).toBe('');
+      expect(used()[1].usage).toBe('');
+      expect(used()[1].saved).not.toBe('');
       const lines = [...fixture.nativeElement.querySelectorAll('.cm-line')] as HTMLElement[];
       const marked = lines.filter(line => /cm-remote-/.test(line.className));
       expect(
@@ -416,10 +500,26 @@ describe('ConfigEditorModalComponent', () => {
     it('lists nothing when no remote has work', async () => {
       await create(file);
       await settle();
-      expect(component.usedRemotes()).toEqual([]);
+      expect(used()).toEqual([]);
       // Every remote of the file is listed, none with a mark.
       expect(fixture.nativeElement.querySelectorAll('.outline-row').length).toBe(3);
       expect(fixture.nativeElement.querySelector('.row-marks .app-pill')).toBeNull();
+    });
+
+    it('keeps its rows when what they are built from changes without changing a row', async () => {
+      usages.set({ drive: { mounts: [mount] } });
+      await create(file);
+      await settle();
+      const rows = component.outline();
+
+      // A job's progress replaces the jobs every time; the rows say the same.
+      usages.set({ drive: { mounts: [mount] } });
+      await settle();
+      expect(component.outline()).toBe(rows);
+
+      usages.set({});
+      await settle();
+      expect(component.outline()).not.toBe(rows);
     });
 
     it('warns about a remote in use that the text no longer has, and asks before saving', async () => {

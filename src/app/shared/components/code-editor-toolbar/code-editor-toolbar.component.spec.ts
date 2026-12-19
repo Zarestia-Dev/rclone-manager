@@ -18,6 +18,7 @@ describe('CodeEditorToolbarComponent', () => {
   const readonly = new Compartment();
 
   beforeEach(() => {
+    localStorage.clear();
     TestBed.configureTestingModule({
       imports: [CodeEditorToolbarComponent],
       providers: [provideTranslateService(), provideHttpClient()],
@@ -148,6 +149,55 @@ describe('CodeEditorToolbarComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.wrap()).toBe(true);
     expect(fixture.componentInstance.fontSize()).toBe(1);
+  });
+
+  describe('stored view settings', () => {
+    const stored = (): unknown =>
+      JSON.parse(localStorage.getItem('rcman.codeEditor.view') ?? 'null');
+    const reopen = (): CodeEditorToolbarComponent => {
+      fixture.destroy();
+      const other = new EditorView({ state: EditorState.create({ doc: 'a' }) });
+      fixture = TestBed.createComponent(CodeEditorToolbarComponent);
+      fixture.componentRef.setInput('editor', other);
+      fixture.detectChanges();
+      view = other;
+      return fixture.componentInstance;
+    };
+
+    it('stores nothing until a setting is changed', () => {
+      expect(stored()).toBeNull();
+    });
+
+    it('stores only the changed setting and restores it in the next editor', () => {
+      fixture.componentInstance.resizeFont(2);
+      expect(stored()).toEqual({ fontSize: 2 });
+      const tools = reopen();
+      expect(tools.fontSize()).toBe(2);
+      expect(tools.lineNumbers()).toBe(true);
+    });
+
+    it('restores wrapping and hidden line numbers', () => {
+      const first = fixture.componentInstance;
+      first.toggleWrap();
+      first.toggleLineNumbers();
+      expect(stored()).toEqual({ wrap: first.wrap(), lineNumbers: false });
+      const tools = reopen();
+      expect(tools.wrap()).toBe(first.wrap());
+      expect(tools.lineNumbers()).toBe(false);
+      expect(view.dom.classList.contains('cm-hide-line-numbers')).toBe(true);
+      expect(view.contentDOM.classList.contains('cm-lineWrapping')).toBe(first.wrap());
+    });
+
+    it('lets a stored choice win over the touch-screen default', () => {
+      localStorage.setItem('rcman.codeEditor.view', JSON.stringify({ wrap: false, fontSize: 0 }));
+      fixture.destroy();
+      vi.stubGlobal('matchMedia', () => ({ matches: true }));
+      fixture = TestBed.createComponent(CodeEditorToolbarComponent);
+      fixture.componentRef.setInput('editor', view);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.wrap()).toBe(false);
+      expect(fixture.componentInstance.fontSize()).toBe(0);
+    });
   });
 
   it('can be destroyed after its editor without dispatching into a destroyed view', () => {

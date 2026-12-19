@@ -2270,6 +2270,11 @@
       "encryptedHint": "此配置文件已加密。请输入密码以打开；保存时会用同一密码重新加密。",
       "unlock": "解锁",
       "openSecurity": "打开安全设置",
+      "copyIni": "复制为 INI",
+      "copyName": "复制远程存储名称",
+      "pasteRemote": "从剪贴板粘贴",
+      "pasteInvalid": "剪贴板中没有可粘贴的远程存储段落。{{reason}}",
+      "clipboardUnreadable": "无法读取剪贴板。请直接粘贴到编辑器中。",
       "warning": "这是 rclone 正在使用的文件，其中包含令牌和密码。只有在 rclone 读取新版本之后，更改才会替换该文件。",
       "discardConfirm": "配置文件有未保存的更改。要放弃吗？"
     },

@@ -149,14 +149,14 @@ describe('WorkflowStorageService', () => {
     expect(service.presetTemplates()).toEqual([]);
   });
 
-  it('asks the backend which workflows use a remote, by the remote name', async () => {
+  it('asks the backend which workflows use a remote, as a list of one', async () => {
     const used = [{ id: 'wf-1', name: 'Backup' }];
     mockApiClient.invoke.mockImplementation((command: string) =>
-      Promise.resolve(command === 'list_workflows_using_remote' ? used : [])
+      Promise.resolve(command === 'list_workflows_using_remotes' ? { drive: used } : [])
     );
     expect(await service.listWorkflowsUsingRemote('drive')).toEqual(used);
-    expect(mockApiClient.invoke).toHaveBeenCalledWith('list_workflows_using_remote', {
-      remoteName: 'drive',
+    expect(mockApiClient.invoke).toHaveBeenCalledWith('list_workflows_using_remotes', {
+      remoteNames: ['drive'],
     });
   });
 

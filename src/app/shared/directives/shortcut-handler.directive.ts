@@ -58,6 +58,9 @@ export class ShortcutHandlerDirective {
     'app.openTemplateManager': () => this.openTemplateManager(),
     'app.openVault': () => this.openVault(),
     'app.openAlerts': () => this.openAlerts(),
+    'app.openConfigEditor': () => {
+      this.modalService.openConfigEditor();
+    },
     'app.toggleFlowOverlay': () => this.toggleFlowOverlay(),
   };
 

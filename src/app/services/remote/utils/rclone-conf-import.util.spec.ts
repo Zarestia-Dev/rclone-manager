@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parseRcloneConfSection } from './rclone-conf-import.util';
+import {
+  confSections,
+  parseRcloneConfSection,
+  pasteError,
+  sectionText,
+} from './rclone-conf-import.util';
 
 describe('parseRcloneConfSection', () => {
   it('reads the name, type and options of one section', () => {
@@ -94,5 +99,43 @@ describe('parseRcloneConfSection', () => {
       ok: false,
       error: { key: 'noType' },
     });
+  });
+});
+
+describe('confSections', () => {
+  it('takes a line as a section only when it starts with [ and ends with ]', () => {
+    const text = '[a]b]\ntype = local\n[c] # note\n[ d ]\n[]\n';
+    expect(confSections(text).map(section => section.name)).toEqual(['a]b', 'd']);
+  });
+
+  it('reads the remotes of a file from its section lines only', () => {
+    expect(confSections('# [no]\n[a]\ntype = x\ntype = y\n  [b c ]\nkey = [not]\n[]\n')).toEqual([
+      { name: 'a', type: 'x', line: 2 },
+      { name: 'b c', type: '', line: 5 },
+    ]);
+    expect(confSections('')).toEqual([]);
+  });
+});
+
+describe('sectionText', () => {
+  it("cuts a remote's section out of the text", () => {
+    const text = '[a]\ntype = x\nkey = 1\n\n[b]\ntype = y\n';
+    expect(sectionText(text, 'a')).toBe('[a]\ntype = x\nkey = 1');
+    expect(sectionText(text, 'b')).toBe('[b]\ntype = y');
+    expect(sectionText(text, 'c')).toBeNull();
+    expect(sectionText('[a]\r\ntype = x\r\n\r\n[a]\r\ntype = z', 'a')).toBe('[a]\r\ntype = x');
+    expect(sectionText('# [a]\n[a ]\nx = 1', 'a')).toBe('[a ]\nx = 1');
+  });
+});
+
+describe('pasteError', () => {
+  it('takes what looks like remote sections and asks nothing more of it', () => {
+    expect(pasteError('[a]\ntype = drive\n')).toBeNull();
+    expect(pasteError('# note\n[a]\nx = 1\n\n[b]\n; c\ny = 2')).toBeNull();
+    expect(pasteError('[a]')).toBeNull();
+    expect(pasteError('')).toEqual({ key: 'noSection' });
+    expect(pasteError('type = drive\n[a]')).toEqual({ key: 'noSection' });
+    expect(pasteError('[a]\nnot a line')).toEqual({ key: 'invalidLine', line: 2 });
+    expect(pasteError('RCLONE_ENCRYPT_V0:\nabc')).toEqual({ key: 'invalidLine', line: 1 });
   });
 });
