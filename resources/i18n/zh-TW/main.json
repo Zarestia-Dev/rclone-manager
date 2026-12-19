@@ -1445,6 +1445,25 @@
         "other": "已成功匯入 {{count}} 個設定專案"
       }
     },
+    "confImport": {
+      "title": "從 rclone.conf 匯入",
+      "hint": "貼上一個遠端連線區段",
+      "description": "從 rclone.conf 檔案貼上一個遠端連線區段。它會填入表單，讓您在儲存前檢查每個值。",
+      "label": "rclone.conf 區段",
+      "name": "名稱",
+      "type": "類型",
+      "options": "選項",
+      "apply": "填入表單",
+      "nameTaken": "名為「{{name}}」的遠端連線已存在。儲存前請在表單中改用其他名稱。",
+      "errors": {
+        "encrypted": "此設定已用密碼加密。請改為貼上解密後設定中的區段。",
+        "noSection": "請以遠端連線的 [名稱] 行開頭。",
+        "multipleSections": "只能貼上一個 [名稱] 區段。",
+        "invalidLine": "第 {{line}} 行不是「鍵 = 值」格式。",
+        "noType": "此區段缺少 type = 行。",
+        "unknownType": "rclone 沒有「{{type}}」這種遠端連線類型。"
+      }
+    },
     "obscure": {
       "title": "混淆密碼",
       "description": "使用 rclone 的標準混淆演算法混淆明文字串，以便安全地儲存到設定檔案或引數中。",
