@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { MultiRenameModalComponent, MultiRenameData } from './multi-rename-modal.component';
 import { PathService } from '../../../services/infrastructure/platform/path.service';
 import { RemoteFileOperationsService } from '../../../services/remote/remote-file-operations.service';
@@ -340,6 +340,26 @@ describe('MultiRenameModalComponent', () => {
     expect(notificationServiceSpy.showError).toHaveBeenCalled();
     expect(component.isSaving()).toBe(false);
     expect(dialogRefSpy.close).not.toHaveBeenCalled();
+  });
+
+  it('shows the translated backend error a Tauri command rejected with', async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      backendErrors: { test: { denied: 'Access to {{path}} denied' } },
+      nautilus: { errors: { renameManyFailed: 'Rename failed: {{error}}' } },
+    });
+    translate.use('en');
+    // Tauri rejects with the Rust error string itself, here a localized key.
+    remoteOpsSpy.renameBatch.mockRejectedValueOnce(
+      JSON.stringify({ key: 'backendErrors.test.denied', params: { path: 'photos' } })
+    );
+    component.form.patchValue({ template: 'renamed_[Counter]' });
+
+    await component.onConfirm();
+
+    expect(notificationServiceSpy.showError).toHaveBeenCalledExactlyOnceWith(
+      'Rename failed: Access to photos denied'
+    );
   });
 
   it('should flip a switch from the row text', () => {

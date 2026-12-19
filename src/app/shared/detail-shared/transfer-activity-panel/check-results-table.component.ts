@@ -10,6 +10,7 @@ import { FormatFileSizePipe } from '@app/pipes';
 import { CompletedTransfer, JobActionType } from '@app/types';
 import { CopyToClipboardDirective } from '../../directives/copy-to-clipboard.directive';
 import { NotificationService } from 'src/app/services/ui/notification.service';
+import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 import { TransferOperationsService } from './transfer-operations.service';
 import { BaseTransfersTableComponent } from './base-transfers-table.component';
 import { ModalService } from 'src/app/services/ui/modal.service';
@@ -262,6 +263,7 @@ export class CheckResultsTableComponent extends BaseTransfersTableComponent {
 
   private readonly ops = inject(TransferOperationsService);
   private readonly notifications = inject(NotificationService);
+  private readonly backendTranslation = inject(BackendTranslationService);
   private readonly modals = inject(ModalService);
 
   /** Ids the user ticked; only ids that still need a decision count. */
@@ -392,7 +394,7 @@ export class CheckResultsTableComponent extends BaseTransfersTableComponent {
       if (report) {
         this.notifications.showError(
           this.translate.instant('shared.transferActivity.actions.failSync', {
-            error: (e as Error).message || String(e),
+            error: this.backendTranslation.translateBackendMessage(e),
           })
         );
       }
