@@ -4218,7 +4218,8 @@
       "startupTimeout": "Tempo esgotado aguardando a API do rclone ficar pronta ({{seconds}} s)",
       "librcloneInitFailed": "Falha ao inicializar o librclone: {{error}}",
       "encryptionCheckFailed": "Falha ao verificar se a configuração está criptografada: {{error}}",
-      "configLoadFailed": "Falha ao carregar o arquivo de configuração do rclone: {{error}}"
+      "configLoadFailed": "Falha ao carregar o arquivo de configuração do rclone: {{error}}",
+      "latestVersionUnavailable": "Não foi possível obter a versão mais recente do rclone (GitHub: {{github}}; downloads.rclone.org: {{fallback}}). Instale o rclone pelo gerenciador de pacotes do sistema ou pelo rclone.org e selecione-o na aba Existente."
     },
     "security": {
       "passwordEmpty": "A senha não pode estar vazia",

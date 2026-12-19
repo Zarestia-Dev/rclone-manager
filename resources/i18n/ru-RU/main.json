@@ -4360,7 +4360,8 @@
       "startupTimeout": "Истекло время ожидания готовности API rclone ({{seconds}} с)",
       "librcloneInitFailed": "Не удалось инициализировать librclone: {{error}}",
       "encryptionCheckFailed": "Не удалось проверить, зашифрована ли конфигурация: {{error}}",
-      "configLoadFailed": "Не удалось загрузить файл конфигурации rclone: {{error}}"
+      "configLoadFailed": "Не удалось загрузить файл конфигурации rclone: {{error}}",
+      "latestVersionUnavailable": "Не удалось узнать последнюю версию rclone (GitHub: {{github}}; downloads.rclone.org: {{fallback}}). Установите rclone через системный менеджер пакетов или с rclone.org, затем выберите его на вкладке «Существующий»."
     },
     "security": {
       "passwordEmpty": "Пароль не может быть пустым",
