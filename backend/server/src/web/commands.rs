@@ -1,15 +1,15 @@
 use super::{ApiResponse, WebServerState};
 use axum::{
     Json, Router,
-    extract::State,
-    http::StatusCode,
+    extract::{Request, State},
+    http::{StatusCode, header::CONTENT_LENGTH},
     response::{IntoResponse, Response},
     routing::post,
 };
 use rclone_manager_core::{
     app::dispatch::{bridge_dispatch, is_command},
     context::AppHandle,
-    services::settings::access,
+    services::settings::{AppSettingsManager, access, schema::CoreSettings},
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -29,7 +29,56 @@ pub fn generate_bridge_router() -> Router<WebServerState> {
         .layer(CompressionLayer::new())
 }
 
-async fn invoke(State(state): State<WebServerState>, Json(body): Json<InvokeBody>) -> Response {
+/// The most MiB a command's request body may hold: the user's setting, read for each request so a
+/// change applies at once. Without a readable setting (a locked vault) the default holds.
+fn request_limit_mib(app: &AppHandle) -> u64 {
+    app.try_state::<AppSettingsManager>()
+        .and_then(|manager| manager.get::<u32>("core.api_request_limit_mib").ok())
+        .unwrap_or(CoreSettings::default().api_request_limit_mib)
+        // A hand-edited 0 must not refuse the request that sets it right again.
+        .max(1)
+        .into()
+}
+
+/// The command and its arguments. axum's own `Json` takes at most 2 MiB; the body is read here
+/// so the limit is the setting's.
+async fn read_invoke_body(
+    app: &AppHandle,
+    request: Request,
+) -> Result<InvokeBody, (StatusCode, String)> {
+    let mib = request_limit_mib(app);
+    let limit = usize::try_from(mib.saturating_mul(1024 * 1024)).unwrap_or(usize::MAX);
+    let too_large = || {
+        (
+            StatusCode::PAYLOAD_TOO_LARGE,
+            rclone_manager_core::localized_error!("backendErrors.request.tooLarge", "limit" => mib),
+        )
+    };
+    let declared = request
+        .headers()
+        .get(CONTENT_LENGTH)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<usize>().ok());
+    if declared.is_some_and(|length| length > limit) {
+        return Err(too_large());
+    }
+    let bytes = axum::body::to_bytes(request.into_body(), limit)
+        .await
+        .map_err(|error| {
+            if error.to_string().contains("length limit exceeded") {
+                too_large()
+            } else {
+                (StatusCode::BAD_REQUEST, error.to_string())
+            }
+        })?;
+    serde_json::from_slice(&bytes).map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))
+}
+
+async fn invoke(State(state): State<WebServerState>, request: Request) -> Response {
+    let body = match read_invoke_body(&state.app_handle, request).await {
+        Ok(body) => body,
+        Err((status, message)) => return failure(status, message),
+    };
     if matches!(
         body.command.as_str(),
         "prepare_boot_sync" | "reapprove_boot_sync" | "forget_boot_sync"
@@ -80,6 +129,7 @@ fn invoke_error(app: &AppHandle, command: &str, error: &Value) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use axum::body::Body;
     use serde_json::json;
 
     async fn body_of(response: Response) -> Value {
@@ -120,14 +170,119 @@ mod tests {
         );
         let response = invoke(
             State(state),
-            Json(InvokeBody {
-                command: "no_such_command".into(),
-                args: json!({}),
-            }),
+            post(Body::from(r#"{"command":"no_such_command","args":{}}"#)),
         )
         .await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
         assert_eq!(body_of(response).await["success"], false);
+    }
+
+    fn post(body: Body) -> Request {
+        Request::post("/invoke")
+            .header("content-type", "application/json")
+            .body(body)
+            .unwrap()
+    }
+
+    /// The same command with `padding` bytes of arguments, sent whole or without a length.
+    fn command_of(padding: usize, chunked: bool) -> Request {
+        let text = format!(
+            r#"{{"command":"no_such_command","args":{{"pad":"{}"}}}}"#,
+            "x".repeat(padding)
+        );
+        if !chunked {
+            return post(Body::from(text));
+        }
+        let parts: Vec<Result<_, std::io::Error>> = text
+            .into_bytes()
+            .chunks(64 * 1024)
+            .map(|chunk| Ok(axum::body::Bytes::copy_from_slice(chunk)))
+            .collect();
+        post(Body::from_stream(futures::stream::iter(parts)))
+    }
+
+    fn state_with_limit(mib: Option<u32>) -> (WebServerState, tempfile::TempDir) {
+        let directory = tempfile::tempdir().unwrap();
+        let manager = rcman::SettingsManager::builder("request-limit-test", "1")
+            .with_config_dir(directory.path())
+            .with_schema::<rclone_manager_core::services::settings::schema::AppSettings>()
+            .build()
+            .unwrap();
+        if let Some(mib) = mib {
+            manager.set("core.api_request_limit_mib", &mib).unwrap();
+        }
+        let app = AppHandle::default();
+        app.manage(manager);
+        let bridge = std::sync::Arc::new(rclone_manager_core::services::bridge::EventBridge::new(
+            1, None,
+        ));
+        (WebServerState::new(app, bridge, None, false), directory)
+    }
+
+    #[tokio::test]
+    async fn a_command_may_be_as_large_as_the_setting_allows() {
+        const MIB: usize = 1024 * 1024;
+        // The default is above axum's own 2 MiB; a body of 3 MiB reaches the command.
+        let (state, _directory) = state_with_limit(None);
+        for chunked in [false, true] {
+            let response = invoke(State(state.clone()), command_of(3 * MIB, chunked)).await;
+            assert_eq!(
+                response.status(),
+                StatusCode::NOT_FOUND,
+                "chunked: {chunked}"
+            );
+        }
+        // Over the default: refused, whole or without a length, naming the limit.
+        for chunked in [false, true] {
+            let response = invoke(State(state.clone()), command_of(17 * MIB, chunked)).await;
+            assert_eq!(
+                response.status(),
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "chunked: {chunked}"
+            );
+            let error = body_of(response).await["error"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            assert!(error.contains("backendErrors.request.tooLarge"), "{error}");
+            assert!(error.contains(r#""limit":"16""#), "{error}");
+        }
+
+        // The user's number applies to the next request, up and down.
+        let (state, _directory) = state_with_limit(Some(1));
+        for chunked in [false, true] {
+            let response = invoke(State(state.clone()), command_of(MIB / 2, chunked)).await;
+            assert_eq!(response.status(), StatusCode::NOT_FOUND);
+            let response = invoke(State(state.clone()), command_of(MIB + 1, chunked)).await;
+            assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+        }
+        state
+            .app_handle
+            .state::<AppSettingsManager>()
+            .set("core.api_request_limit_mib", &40u32)
+            .unwrap();
+        let response = invoke(State(state.clone()), command_of(30 * MIB, true)).await;
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn a_request_that_is_not_a_command_is_a_bad_request_and_the_default_holds_without_settings()
+     {
+        let (state, _directory) = state_with_limit(None);
+        for body in ["", "not json", r#"{"command":1}"#, r#"{"command":"a"}"#] {
+            let response = invoke(State(state.clone()), post(Body::from(body))).await;
+            assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{body:?}");
+        }
+        // Without settings (an app that has none yet) the default holds.
+        let none = WebServerState::new(
+            AppHandle::default(),
+            std::sync::Arc::new(rclone_manager_core::services::bridge::EventBridge::new(
+                1, None,
+            )),
+            None,
+            false,
+        );
+        assert_eq!(request_limit_mib(&none.app_handle), 16);
     }
 
     #[tokio::test]

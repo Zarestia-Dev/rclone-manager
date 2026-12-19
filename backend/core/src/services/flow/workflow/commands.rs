@@ -1,6 +1,6 @@
 //! Tauri commands for the Flow workspace Workflow feature.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::context::AppHandle;
 use chrono::Utc;
@@ -27,28 +27,47 @@ pub struct WorkflowRef {
     pub description: Option<String>,
 }
 
-/// The workflows that have a node using `remote_name`: what deleting the remote would break.
-pub async fn list_workflows_using_remote(
+/// The workflows that have a node using each of `remote_names`: what deleting a remote would
+/// break. Every name is in the answer, with an empty list when no workflow uses it.
+pub async fn list_workflows_using_remotes(
     app: AppHandle,
-    remote_name: String,
-) -> Result<Vec<WorkflowRef>, String> {
+    remote_names: Vec<String>,
+) -> Result<HashMap<String, Vec<WorkflowRef>>, String> {
     let manager = app.state::<AppSettingsManager>();
-    let quick_run_remotes: std::collections::HashMap<String, String> =
+    let quick_run_remotes: HashMap<String, String> =
         crate::services::flow::quick_run::commands::get_all_quick_runs(&manager)?
             .into_iter()
             .map(|quick_run| (quick_run.id, quick_run.remote_name))
             .collect();
-    Ok(get_all_workflows(&manager)?
+    let workflows = get_all_workflows(&manager)?;
+    Ok(remote_names
         .into_iter()
-        .filter(|workflow| {
-            workflow.mentions_remote(&remote_name, &|id| quick_run_remotes.get(id).cloned())
-        })
-        .map(|workflow| WorkflowRef {
-            id: workflow.id,
-            name: workflow.name,
-            description: workflow.description,
+        .map(|name| {
+            let using = workflows
+                .iter()
+                .filter(|workflow| {
+                    workflow.mentions_remote(&name, &|id| quick_run_remotes.get(id).cloned())
+                })
+                .map(|workflow| WorkflowRef {
+                    id: workflow.id.clone(),
+                    name: workflow.name.clone(),
+                    description: workflow.description.clone(),
+                })
+                .collect();
+            (name, using)
         })
         .collect())
+}
+
+/// The workflows that have a node using `remote_name`.
+pub async fn list_workflows_using_remote(
+    app: AppHandle,
+    remote_name: String,
+) -> Result<Vec<WorkflowRef>, String> {
+    Ok(list_workflows_using_remotes(app, vec![remote_name.clone()])
+        .await?
+        .remove(&remote_name)
+        .unwrap_or_default())
 }
 
 /// The latest run of every workflow on the active backend: the ones under way and the

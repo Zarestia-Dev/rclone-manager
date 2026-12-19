@@ -124,6 +124,30 @@ footer {
   margin-right: 2px;
 }
 
+/* A tinted square holding an icon: `data-tone` colours it, `.large` is the status-card size. */
+.icon-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--icon-size-lg);
+  height: var(--icon-size-lg);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated-4);
+  color: var(--dim-color);
+
+  &[data-tone] {
+    background: rgba(var(--tone-rgb), 0.15);
+    color: var(--tone);
+  }
+
+  &.large {
+    width: var(--icon-size-xl);
+    height: var(--icon-size-xl);
+    border-radius: var(--radius-md);
+  }
+}
+
 app-alert-banner {
   &:not(:last-child) {
     margin-bottom: var(--space-xs);

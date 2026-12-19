@@ -1,5 +1,6 @@
 import { optionKey } from './remote-config.utils';
 import {
+  applyLegacyDeleteMode,
   legacyGroupOptions,
   legacyMountPoint,
   splitLegacyCopyUrlDest,
@@ -377,6 +378,8 @@ export function mapConfigToFormProfile(
           : (ctx.defaultMountType ?? 'mount'));
   } else if (type === 'serve') {
     incomingOptions[SERVE_TYPE_KEY] = rcloneConfig[SERVE_TYPE_KEY] || 'http';
+  } else if (type === 'delete') {
+    applyLegacyDeleteMode(incomingOptions);
   }
 
   result['options'] = incomingOptions;

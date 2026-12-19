@@ -110,7 +110,7 @@ export class RclonePasswordService extends TauriBaseService {
     await this.invokeWithNotification(
       'change_config_password',
       {
-        currentPassword,
+        oldPassword: currentPassword,
         newPassword,
       },
       {

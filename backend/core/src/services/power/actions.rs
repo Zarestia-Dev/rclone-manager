@@ -1,5 +1,17 @@
 use log::info;
 
+/// Localized error for a power action the OS refused, with the OS error as `error`.
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+fn action_failed(action: &str, error: impl std::fmt::Display) -> String {
+    let key = match action {
+        "shutdown" => "backendErrors.power.shutdownFailed",
+        "hibernate" => "backendErrors.power.hibernateFailed",
+        "lock" => "backendErrors.power.lockFailed",
+        _ => "backendErrors.power.sleepFailed",
+    };
+    crate::localized_error!(key, "error" => error)
+}
+
 /// Executes a native or OS-integrated system power action.
 ///
 /// Supported actions:
@@ -10,7 +22,10 @@ use log::info;
 pub async fn execute_system_power(action: String) -> Result<(), String> {
     // Platform code treats an unrecognised name as "sleep", so refuse it here.
     if !matches!(action.as_str(), "sleep" | "shutdown" | "hibernate" | "lock") {
-        return Err(format!("Unknown power action: {action}"));
+        return Err(crate::localized_error!(
+            "backendErrors.power.unknownAction",
+            "action" => action
+        ));
     }
     info!("Executing native system power action: {action}");
 
@@ -19,7 +34,9 @@ pub async fn execute_system_power(action: String) -> Result<(), String> {
 
 #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
 async fn execute_platform_power(_action: &str) -> Result<(), String> {
-    Err("System power actions are not supported on this platform".to_string())
+    Err(crate::localized_error!(
+        "backendErrors.power.unsupportedPlatform"
+    ))
 }
 
 #[cfg(target_os = "linux")]
@@ -59,7 +76,10 @@ async fn execute_platform_power(action: &str) -> Result<(), String> {
     std::process::Command::new("sh")
         .args(["-c", cmd])
         .spawn()
-        .map_err(|e| format!("Failed to spawn Linux power command '{cmd}': {e}"))?;
+        .map_err(|e| {
+            log::error!("Failed to spawn Linux power command '{cmd}': {e}");
+            action_failed(action, e)
+        })?;
 
     Ok(())
 }
@@ -71,7 +91,7 @@ async fn execute_platform_power(action: &str) -> Result<(), String> {
             let ret = unsafe { windows_sys::Win32::System::Shutdown::LockWorkStation() };
             if ret == 0 {
                 let err = std::io::Error::last_os_error();
-                return Err(format!("Windows LockWorkStation failed: {err}"));
+                return Err(action_failed(action, err));
             }
             Ok(())
         }
@@ -81,7 +101,7 @@ async fn execute_platform_power(action: &str) -> Result<(), String> {
                 unsafe { windows_sys::Win32::System::Power::SetSuspendState(false, false, false) };
             if !ret {
                 let err = std::io::Error::last_os_error();
-                return Err(format!("Windows SetSuspendState(sleep) failed: {err}"));
+                return Err(action_failed(action, err));
             }
             Ok(())
         }
@@ -91,7 +111,7 @@ async fn execute_platform_power(action: &str) -> Result<(), String> {
                 unsafe { windows_sys::Win32::System::Power::SetSuspendState(true, false, false) };
             if !ret {
                 let err = std::io::Error::last_os_error();
-                return Err(format!("Windows SetSuspendState(hibernate) failed: {err}"));
+                return Err(action_failed(action, err));
             }
             Ok(())
         }
@@ -99,10 +119,13 @@ async fn execute_platform_power(action: &str) -> Result<(), String> {
             std::process::Command::new("shutdown")
                 .args(["/s", "/t", "0"])
                 .spawn()
-                .map_err(|e| format!("Failed to initiate Windows shutdown: {e}"))?;
+                .map_err(|e| action_failed(action, e))?;
             Ok(())
         }
-        unknown => Err(format!("Unknown power action: {unknown}")),
+        unknown => Err(crate::localized_error!(
+            "backendErrors.power.unknownAction",
+            "action" => unknown
+        )),
     }
 }
 
@@ -113,21 +136,21 @@ async fn execute_platform_power(action: &str) -> Result<(), String> {
             std::process::Command::new("osascript")
                 .args(["-e", "tell app \"System Events\" to shut down"])
                 .spawn()
-                .map_err(|e| format!("Failed to initiate macOS shutdown: {e}"))?;
+                .map_err(|e| action_failed(action, e))?;
             Ok(())
         }
         "lock" => {
             std::process::Command::new("pmset")
                 .arg("displaysleepnow")
                 .spawn()
-                .map_err(|e| format!("Failed to initiate macOS lock: {e}"))?;
+                .map_err(|e| action_failed(action, e))?;
             Ok(())
         }
         _ => {
             std::process::Command::new("pmset")
                 .arg("sleepnow")
                 .spawn()
-                .map_err(|e| format!("Failed to initiate macOS sleep: {e}"))?;
+                .map_err(|e| action_failed(action, e))?;
             Ok(())
         }
     }
@@ -143,7 +166,14 @@ mod tests {
             let error = super::execute_system_power(action.to_string())
                 .await
                 .unwrap_err();
-            assert_eq!(error, format!("Unknown power action: {action}"));
+            let error: serde_json::Value = serde_json::from_str(&error).unwrap();
+            assert_eq!(
+                error,
+                serde_json::json!({
+                    "key": "backendErrors.power.unknownAction",
+                    "params": { "action": action }
+                })
+            );
         }
     }
 
@@ -162,7 +192,27 @@ mod tests {
                 super::execute_system_power(action.to_string())
                     .await
                     .unwrap_err(),
-                "System power actions are not supported on this platform"
+                "backendErrors.power.unsupportedPlatform"
+            );
+        }
+    }
+
+    /// The OS error reaches the user as a parameter of a translated message.
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+    #[test]
+    fn os_failures_are_localized_keys_with_the_error_as_parameter() {
+        for (action, key) in [
+            ("shutdown", "backendErrors.power.shutdownFailed"),
+            ("sleep", "backendErrors.power.sleepFailed"),
+            ("hibernate", "backendErrors.power.hibernateFailed"),
+            ("lock", "backendErrors.power.lockFailed"),
+        ] {
+            let os_error = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+            let error: serde_json::Value =
+                serde_json::from_str(&super::action_failed(action, &os_error)).unwrap();
+            assert_eq!(
+                error,
+                serde_json::json!({ "key": key, "params": { "error": os_error.to_string() } })
             );
         }
     }

@@ -557,6 +557,10 @@
         "description": "Limit the bandwidth used by Rclone transfers. Format: 'upload:download'",
         "placeholder": "e.g., 10M:5M or 1G"
       },
+      "api_request_limit_mib": {
+        "label": "Largest Request (MiB)",
+        "description": "The largest request the web interface may send to the server, for example when it saves a very large rclone config file in the editor. The server refuses a larger one, and keeps each request in memory while it reads it. File uploads have their own limit."
+      },
       "completed_onboarding": {
         "label": "Completed Onboarding",
         "description": "Whether the user has completed the onboarding process"
@@ -2279,6 +2283,20 @@
     }
   },
   "modals": {
+    "configEditor": {
+      "title": "rclone config file",
+      "notInFile": "Not in the file",
+      "noRemotes": "This file has no remotes yet.",
+      "missingTitle": "Remotes in use are missing",
+      "missing": "Something uses these remotes (a mount, a job or a saved item), but they are no longer in the file: {{names}}. What uses them will stop working.",
+      "duplicateTitle": "Remote names appear twice",
+      "duplicate": "These names appear more than once in the file: {{names}}. rclone merges the sections into one remote, and later values replace earlier ones.",
+      "encryptedHint": "This config file is encrypted. Enter its password to open it; saving encrypts it again with the same password.",
+      "unlock": "Unlock",
+      "openSecurity": "Open security settings",
+      "warning": "This is the file rclone is using, and it holds tokens and passwords. A change replaces it only after rclone has read the new version.",
+      "discardConfirm": "The config file has unsaved changes. Discard them?"
+    },
     "actionSelection": {
       "title": "Configure Quick Actions",
       "description": "Choose which actions to display as buttons on the remote dashboard for {{name}}. Star up to {{max}} actions, and drag to change their order.",
@@ -2607,6 +2625,7 @@
       "name": "Name",
       "enableAuth": "Customize Authentication",
       "selectConfigFile": "Select Config File",
+      "editConfigFile": "Edit the rclone config file",
       "activeConfigPath": "Active Config Path",
       "connectionTab": "Connection",
       "securityTab": "Security",
@@ -2620,7 +2639,16 @@
       "remoteSecurity": {
         "passwordStored": "Password Stored",
         "noPasswordStored": "No Password Stored",
-        "limitation": "Note: Rclone does not support changing or verifying remote config passwords via API. You can only unlock the remote config via this password.",
+        "encrypted": "Config File Encrypted",
+        "notEncrypted": "Config File Not Encrypted",
+        "passwordWorks": "Stored Password Works",
+        "passwordWrong": "Stored Password Is Wrong",
+        "checking": "Reading the config file on this backend…",
+        "connectToCheck": "Connect to this backend to see whether its config file is encrypted.",
+        "enterPassword": "Enter its password above and save, so the app can unlock the file.",
+        "passwordOpens": "The config file on this backend is encrypted, and the stored password opens it.",
+        "passwordFails": "The config file on this backend is encrypted, and the stored password does not open it. Enter the right password above and save.",
+        "passwordUnused": "This backend does not need the stored password.",
         "removePassword": "Remove Stored Password"
       },
       "copyOptions": {
@@ -2865,6 +2893,7 @@
       "dangerous": "Dangerous",
       "confirmDanger": "{{command}} can delete data or change the state of rclone. Press Enter again to run it, Esc to cancel.",
       "suggestionsUnavailable": "Suggestions are unavailable: the command list could not be read from rclone.",
+      "configLocked": "This backend's config file is encrypted and rclone was not given its password, so calls that read the config fail. Enter the password in the backend's security settings.",
       "helpText": "Run any rclone remote-control (rc) call.\n\n  core\/version\n  operations\/list fs=drive: remote=Photos\n  operations\/list --json '{\"fs\":\"drive:\"}'\n  core\/command -a ls -a drive: -o max-depth=1\n\nkey=value pairs are sent as strings, like \"rclone rc\" does.\n-o name=value fills \"opt\", -a value fills \"arg\", --json takes a JSON object.\nAdd _async=true to run the call as a job, _group=name to set a stats group.\n\nTab completes a command, ↑\/↓ browse the history, Ctrl+L or \"clear\" empties the console.\nhelp <command> opens the documentation of a call, and the API list on the left browses all of them.",
       "errors": {
         "empty": "Type a command first.",
@@ -3462,6 +3491,10 @@
       }
     },
     "modals": {
+      "configFile": {
+        "message": "This is the config file rclone is using. If you delete, rename or move it, rclone loses the remotes it defines the next time it starts.",
+        "messageFolder": "A selected folder contains the config file rclone is using. If you delete, rename or move the folder, rclone loses the remotes that file defines the next time it starts."
+      },
       "delete": {
         "title": "Delete Items",
         "messageSingle": "Are you sure you want to delete \"{{name}}\"?",
@@ -3998,6 +4031,16 @@
     }
   },
   "backendErrors": {
+    "configEditor": {
+      "unsupportedEncryption": "This config file uses an encryption version that this app cannot open.",
+      "corrupt": "The encrypted config file is damaged or incomplete.",
+      "writeFailed": "Could not write the config file: {{error}}",
+      "notText": "The config file is not valid UTF-8 text.",
+      "readFailed": "Could not read the config file: {{error}}",
+      "rejected": "rclone did not accept the new config file, so nothing was changed: {{error}}",
+      "changedOnDisk": "The config file changed after it was opened, for example when rclone renewed a token. Refresh it and make your edits again.",
+      "notReloaded": "rclone did not load the new config file, so the previous file was restored."
+    },
     "bootSync": {
       "unsupported": "This profile or backend cannot run Sync before Windows sign-in.",
       "configPasswordInvalid": "The dedicated rclone configuration could not be opened with this password.",
@@ -4137,7 +4180,8 @@
       "profileNotRunning": "No running serve found for profile '{{profile}}' on {{remote}}"
     },
     "request": {
-      "failed": "Request failed: {{error}}"
+      "failed": "Request failed: {{error}}",
+      "tooLarge": "The request is larger than the {{limit}} MiB limit of the server. Raise “Largest Request (MiB)” under Preferences › Core and try again."
     },
     "file": {
       "driveRoot": "Cannot select a drive root (e.g., D:\\) as a mount point. Please select or create a subfolder.",
@@ -4193,7 +4237,8 @@
       "startupTimeout": "Timed out waiting for the rclone API to become ready ({{seconds}}s)",
       "librcloneInitFailed": "librclone failed to initialize: {{error}}",
       "encryptionCheckFailed": "Failed to check whether the configuration is encrypted: {{error}}",
-      "configLoadFailed": "Failed to load the rclone config file: {{error}}"
+      "configLoadFailed": "Failed to load the rclone config file: {{error}}",
+      "latestVersionUnavailable": "Could not find the latest rclone version (GitHub: {{github}}; downloads.rclone.org: {{fallback}}). Install rclone with your system package manager or from rclone.org, then select it on the Existing tab."
     },
     "security": {
       "passwordEmpty": "Password cannot be empty",
@@ -4285,6 +4330,14 @@
     },
     "system": {
       "unlockFailed": "Unlock failed: {{error}}"
+    },
+    "power": {
+      "unknownAction": "Unknown power action: {{action}}",
+      "unsupportedPlatform": "System power actions are not supported on this platform",
+      "shutdownFailed": "Could not power off the system: {{error}}",
+      "sleepFailed": "Could not put the system to sleep: {{error}}",
+      "hibernateFailed": "Could not hibernate the system: {{error}}",
+      "lockFailed": "Could not lock the session: {{error}}"
     },
     "remote": {
       "oauthFailed": "OAuth authentication failed or was not completed",

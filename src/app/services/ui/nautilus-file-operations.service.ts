@@ -14,6 +14,7 @@ import { FileSystemService } from 'src/app/services/operations/file-system.servi
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { RemoteManagementService } from 'src/app/services/remote/remote-management.service';
+import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
 import { ExplorerRoot, FileBrowserItem, FsTransferItem, UploadTargets } from '@app/types';
 import { isServerMode } from 'src/app/services/infrastructure/platform/api-client.service';
 import { findCopyName } from 'src/app/services/remote/utils/unique-name.util';
@@ -70,6 +71,7 @@ export class NautilusFileOperationsService {
   private readonly backendTranslation = inject(BackendTranslationService);
   private readonly appSettings = inject(AppSettingsService);
   private readonly remoteMetadata = inject(RemoteManagementService);
+  private readonly backend = inject(BackendService);
 
   readonly clipboardItems = signal<
     { remote: string; path: string; name: string; isDir: boolean }[]
@@ -89,6 +91,51 @@ export class NautilusFileOperationsService {
   readonly canUndo = computed(() => this._undoStack().length > 0);
   readonly lastUndoJobId = computed(() => this._undoStack().at(-1)?.jobid);
   readonly canRedo = computed(() => this._redoStack().length > 0);
+
+  /**
+   * Whether `item` is the config file the active backend's rclone uses, or a folder that
+   * holds it (a "local" item is on the machine that rclone runs on): what rclone loses its remotes by when it is deleted, renamed or moved.
+   */
+  holdsConfigFile(item: FileBrowserItem): boolean {
+    const configPath = this.backend.activeConfigPath();
+    if (!configPath || !item.meta.isLocal) return false;
+    const windows = this.backend.isWindows();
+    const normalize = (path: string): string => {
+      const normalized = this.pathService.normalizeForPlatform(path).replace(/[\\/]+$/, '');
+      return windows ? normalized.toLowerCase() : normalized;
+    };
+    const itemPath = normalize(
+      this.pathService.getFullDisplayPath(
+        { name: item.meta.remote ?? '', isLocal: true },
+        item.entry.Path
+      )
+    );
+    const config = normalize(configPath);
+    return (
+      config === itemPath ||
+      (!!item.entry.IsDir && config.startsWith(itemPath + (windows ? '\\' : '/')))
+    );
+  }
+
+  /** What losing `items` that hold the config file costs, said for the file or for a folder. */
+  private configFileMessage(items: FileBrowserItem[]): string {
+    const isFile = items.some(item => this.holdsConfigFile(item) && !item.entry.IsDir);
+    return this.translate.instant(
+      isFile ? 'nautilus.modals.configFile.message' : 'nautilus.modals.configFile.messageFolder'
+    );
+  }
+
+  /** Asks before `items` that hold the rclone config file are deleted, renamed or moved. */
+  async confirmConfigFile(items: FileBrowserItem[], confirmText: string): Promise<boolean> {
+    if (!items.some(item => this.holdsConfigFile(item))) return true;
+    return this.notifications.confirmModal(
+      'modals.configEditor.title',
+      this.configFileMessage(items),
+      confirmText,
+      'common.cancel',
+      { icon: 'warning', color: 'warn' }
+    );
+  }
 
   copyItems(items: FileBrowserItem[]): void {
     this._setClipboard(items, 'copy');
@@ -265,6 +312,15 @@ export class NautilusFileOperationsService {
     // Moving an item into the folder it is in leaves it where it is.
     const incoming = mode === 'move' ? sources.filter(source => !source.inPlace) : sources;
     if (incoming.length === 0) return;
+    if (
+      mode === 'move' &&
+      !(await this.confirmConfigFile(
+        incoming.map(({ item }) => item),
+        'common.continue'
+      ))
+    ) {
+      return;
+    }
 
     const choices = await this.resolveConflicts(
       mode,
@@ -413,15 +469,20 @@ export class NautilusFileOperationsService {
   async deleteItems(remote: ExplorerRoot, items: FileBrowserItem[]): Promise<boolean> {
     if (items.length === 0) return false;
 
+    const holdsConfig = items.some(item => this.holdsConfigFile(item));
     const isMultiple = items.length > 1;
-    const message = isMultiple
-      ? this.translate.instant('nautilus.modals.delete.messageMultiple', { count: items.length })
-      : this.translate.instant('nautilus.modals.delete.messageSingle', {
-          name: items[0].entry.Name,
-        });
+    const message = holdsConfig
+      ? this.configFileMessage(items)
+      : isMultiple
+        ? this.translate.instant('nautilus.modals.delete.messageMultiple', { count: items.length })
+        : this.translate.instant('nautilus.modals.delete.messageSingle', {
+            name: items[0].entry.Name,
+          });
 
     const confirmed = await this.notifications.confirmModal(
-      this.translate.instant('nautilus.modals.delete.title'),
+      this.translate.instant(
+        holdsConfig ? 'modals.configEditor.title' : 'nautilus.modals.delete.title'
+      ),
       message,
       'common.delete',
       'common.cancel',
@@ -454,6 +515,7 @@ export class NautilusFileOperationsService {
     item: FileBrowserItem,
     existingNames: string[]
   ): Promise<boolean> {
+    if (!(await this.confirmConfigFile([item], 'common.continue'))) return false;
     const normalizedRemote = this.pathService.normalizeExplorerRoot(remote);
 
     const ref = await this.notifications.openInput<string>({
@@ -485,7 +547,7 @@ export class NautilusFileOperationsService {
       this.notifications.showError(
         this.translate.instant('nautilus.errors.renameFailed', {
           name: item.entry.Name,
-          error: (e as Error).message || String(e),
+          error: this.backendTranslation.translateBackendMessage(e),
         })
       );
       return false;
@@ -512,7 +574,7 @@ export class NautilusFileOperationsService {
       this.notifications.showError(
         this.translate.instant('nautilus.errors.rmdirsFailed', {
           name: item.entry.Name,
-          error: (e as Error).message || String(e),
+          error: this.backendTranslation.translateBackendMessage(e),
         })
       );
       return false;
@@ -847,7 +909,7 @@ export class NautilusFileOperationsService {
       return newPath;
     } catch (err) {
       console.error('[NautilusFileOps] Failed to create folder:', err);
-      const errMsg = (err as Error)?.message || String(err);
+      const errMsg = this.backendTranslation.translateBackendMessage(err);
       this.notifications.showError(
         this.translate.instant('nautilus.errors.createFolderFailed', {
           name: folderName || '',
@@ -910,7 +972,7 @@ export class NautilusFileOperationsService {
     } catch (e) {
       this.notifications.showError(
         this.translate.instant('nautilus.errors.copyUrlFailed', {
-          error: (e as Error).message,
+          error: this.backendTranslation.translateBackendMessage(e),
         })
       );
       return false;
@@ -958,7 +1020,7 @@ export class NautilusFileOperationsService {
     } catch (e) {
       this.notifications.showError(
         this.translate.instant('nautilus.errors.archiveCreateFailed', {
-          error: (e as Error).message,
+          error: this.backendTranslation.translateBackendMessage(e),
         })
       );
       return false;

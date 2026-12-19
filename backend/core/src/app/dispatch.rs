@@ -99,6 +99,8 @@ mod tests {
     #[tokio::test]
     async fn dispatches_shared_commands_without_native_state() {
         let app = AppHandle::default();
+        // Not a container or a package, whatever machine runs the test.
+        app.manage(crate::services::updates::policy::TestEnvironment::Deployment(None));
         assert_eq!(
             bridge_dispatch(&app, "is_librclone", json!({}))
                 .await
