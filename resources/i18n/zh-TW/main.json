@@ -550,6 +550,10 @@
         "description": "限制 Rclone 傳輸速度，格式：上傳:下載",
         "placeholder": "例如 10M:5M 或 1G"
       },
+      "api_request_limit_mib": {
+        "label": "請求的最大大小 (MiB)",
+        "description": "網頁介面可以傳送給伺服器的最大請求，例如在編輯器中儲存非常大的 rclone 設定檔案時。伺服器會拒絕更大的請求，並在讀取期間將每個請求保留在記憶體中。檔案上傳有單獨的限制。"
+      },
       "completed_onboarding": {
         "label": "已完成引導",
         "description": "標記是否已完成初始化引導"
@@ -2236,6 +2240,20 @@
     }
   },
   "modals": {
+    "configEditor": {
+      "title": "rclone 設定檔案",
+      "notInFile": "不在檔案中",
+      "noRemotes": "此檔案中還沒有遠端連線。",
+      "missingTitle": "使用中的遠端連線已不存在",
+      "missing": "這些遠端連線正在被使用（掛載、工作或已儲存的項目），但已不在檔案中：{{names}}。使用它們的項目將無法繼續運作。",
+      "duplicateTitle": "遠端連線名稱重複",
+      "duplicate": "這些名稱在檔案中出現了多次：{{names}}。rclone 會把這些區段合併為一個遠端連線，後面的值會覆蓋前面的值。",
+      "encryptedHint": "此設定檔案已加密。請輸入密碼以開啟；儲存時會用同一密碼重新加密。",
+      "unlock": "解鎖",
+      "openSecurity": "開啟安全設定",
+      "warning": "這是 rclone 正在使用的檔案，其中包含權杖和密碼。只有在 rclone 讀取新版本之後，變更才會取代該檔案。",
+      "discardConfirm": "設定檔案有未儲存的變更。要捨棄嗎？"
+    },
     "actionSelection": {
       "title": "設定快捷操作",
       "description": "選擇要顯示在遠端儀錶板的按鈕操作 {{name}}。最多可為 {{max}} 個操作新增星標，並透過拖拽更改它們的順序。",
@@ -2564,6 +2582,7 @@
       "name": "名稱",
       "enableAuth": "自定義身分驗證",
       "selectConfigFile": "選擇設定檔案",
+      "editConfigFile": "編輯 rclone 設定檔案",
       "activeConfigPath": "當前使用的設定路徑",
       "connectionTab": "連線",
       "securityTab": "安全",
@@ -2577,7 +2596,16 @@
       "remoteSecurity": {
         "passwordStored": "已儲存密碼",
         "noPasswordStored": "未儲存密碼",
-        "limitation": "注意：Rclone 不支援透過 API 修改或驗證遠端設定密碼。僅可透過此密碼解鎖遠端設定。",
+        "encrypted": "設定檔案已加密",
+        "notEncrypted": "設定檔案未加密",
+        "passwordWorks": "已儲存的密碼有效",
+        "passwordWrong": "已儲存的密碼不正確",
+        "checking": "正在讀取此後端的設定檔案…",
+        "connectToCheck": "連線至此後端後才能查看其設定檔案是否已加密。",
+        "enterPassword": "請在上方輸入密碼並儲存，讓應用程式能解鎖該檔案。",
+        "passwordOpens": "此後端的設定檔案已加密，已儲存的密碼可以開啟它。",
+        "passwordFails": "此後端的設定檔案已加密，但已儲存的密碼無法開啟它。請在上方輸入正確的密碼並儲存。",
+        "passwordUnused": "此後端不需要已儲存的密碼。",
         "removePassword": "移除已儲存的密碼"
       },
       "copyOptions": {
@@ -2820,6 +2848,7 @@
       "dangerous": "危險",
       "confirmDanger": "{{command}} 可能會刪除資料或變更 rclone 的狀態。再按一次 Enter 執行，按 Esc 取消。",
       "suggestionsUnavailable": "建議無法使用：無法從 rclone 讀取指令清單。",
+      "configLocked": "此後端的設定檔案已加密，但 rclone 沒有取得密碼，因此讀取設定的呼叫會失敗。請在該後端的安全設定中輸入密碼。",
       "helpText": "執行任何 rclone 遠端控制 (rc) 呼叫。\n\n  core\/version\n  operations\/list fs=drive: remote=Photos\n  operations\/list --json '{\"fs\":\"drive:\"}'\n  core\/command -a ls -a drive: -o max-depth=1\n\nkey=value 參數與 \"rclone rc\" 一樣以字串形式傳送。\n-o name=value 填入 \"opt\"，-a value 填入 \"arg\"，--json 接受 JSON 物件。\n加上 _async=true 可將呼叫當作工作執行，加上 _group=name 可設定統計群組。\n\nTab 補全指令，↑\/↓ 瀏覽歷史記錄，Ctrl+L 或 \"clear\" 清除主控台。\nhelp <指令> 會開啟某個呼叫的文件，左側的 API 清單可瀏覽全部呼叫。",
       "errors": {
         "empty": "請先輸入指令。",
@@ -3402,6 +3431,10 @@
       }
     },
     "modals": {
+      "configFile": {
+        "message": "這是 rclone 正在使用的設定檔案。如果刪除、重新命名或移動它，rclone 下次啟動時將遺失其中定義的遠端連線。",
+        "messageFolder": "所選資料夾包含 rclone 正在使用的設定檔案。如果刪除、重新命名或移動該資料夾，rclone 下次啟動時將遺失該檔案中定義的遠端連線。"
+      },
       "delete": {
         "title": "刪除專案",
         "messageSingle": "確定要刪除 \"{{name}}\" 嗎？",
@@ -3908,6 +3941,17 @@
     }
   },
   "backendErrors": {
+    "configEditor": {
+      "unsupportedEncryption": "此設定檔案使用的加密版本，本應用程式無法開啟。",
+      "corrupt": "加密的設定檔案已損毀或不完整。",
+      "writeFailed": "無法寫入設定檔案：{{error}}",
+      "notText": "設定檔案不是有效的 UTF-8 文字。",
+      "notLocal": "只能編輯目前本機後端的設定檔案。",
+      "readFailed": "無法讀取設定檔案：{{error}}",
+      "rejected": "rclone 未接受新的設定檔案，因此沒有做任何變更：{{error}}",
+      "changedOnDisk": "設定檔案在開啟後發生了變化，例如 rclone 更新了權杖。請重新整理後再編輯一次。",
+      "notReloaded": "rclone 沒有載入新的設定檔案，因此已還原原來的檔案。"
+    },
     "bootSync": {
       "unsupported": "這個設定檔或引擎無法在登入 Windows 前同步。",
       "configPasswordInvalid": "無法以這個密碼開啟專用的 rclone 設定。",
@@ -4047,7 +4091,8 @@
       "profileNotRunning": "在 {{remote}} 上找不到設定檔案 '{{profile}}' 正在執行的服務"
     },
     "request": {
-      "failed": "請求失敗：{{error}}"
+      "failed": "請求失敗：{{error}}",
+      "tooLarge": "請求超過了伺服器 {{limit}} MiB 的上限。請在「偏好設定 › 核心」中調高「請求的最大大小 (MiB)」，然後重試。"
     },
     "file": {
       "driveRoot": "不能選擇磁碟根目錄（如 D:\\)作為掛載點，請選擇或建立子資料夾。",
