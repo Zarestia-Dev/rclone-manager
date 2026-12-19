@@ -4240,6 +4240,14 @@
     "system": {
       "unlockFailed": "解鎖失敗：{{error}}"
     },
+    "power": {
+      "unknownAction": "未知的電源操作：{{action}}",
+      "unsupportedPlatform": "此平台不支援系統電源操作",
+      "shutdownFailed": "無法關閉系統：{{error}}",
+      "sleepFailed": "無法讓系統進入睡眠：{{error}}",
+      "hibernateFailed": "無法讓系統進入休眠：{{error}}",
+      "lockFailed": "無法鎖定工作階段：{{error}}"
+    },
     "remote": {
       "oauthFailed": "OAuth 驗證失敗或未完成",
       "oauthPortInUse": "OAuth 登入連接埠已被佔用",

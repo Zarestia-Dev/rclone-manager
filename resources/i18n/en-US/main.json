@@ -4311,6 +4311,14 @@
     "system": {
       "unlockFailed": "Unlock failed: {{error}}"
     },
+    "power": {
+      "unknownAction": "Unknown power action: {{action}}",
+      "unsupportedPlatform": "System power actions are not supported on this platform",
+      "shutdownFailed": "Could not power off the system: {{error}}",
+      "sleepFailed": "Could not put the system to sleep: {{error}}",
+      "hibernateFailed": "Could not hibernate the system: {{error}}",
+      "lockFailed": "Could not lock the session: {{error}}"
+    },
     "remote": {
       "oauthFailed": "OAuth authentication failed or was not completed",
       "oauthPortInUse": "The OAuth sign-in port is already in use",
