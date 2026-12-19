@@ -4017,7 +4017,6 @@
       "corrupt": "The encrypted config file is damaged or incomplete.",
       "writeFailed": "Could not write the config file: {{error}}",
       "notText": "The config file is not valid UTF-8 text.",
-      "notLocal": "Only the active Local backend's config file can be edited.",
       "readFailed": "Could not read the config file: {{error}}",
       "rejected": "rclone did not accept the new config file, so nothing was changed: {{error}}",
       "changedOnDisk": "The config file changed after it was opened, for example when rclone renewed a token. Refresh it and make your edits again.",
