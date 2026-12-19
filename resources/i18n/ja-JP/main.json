@@ -4240,6 +4240,14 @@
     "system": {
       "unlockFailed": "ロック解除に失敗しました: {{error}}"
     },
+    "power": {
+      "unknownAction": "不明な電源操作です: {{action}}",
+      "unsupportedPlatform": "このプラットフォームではシステム電源操作を利用できません",
+      "shutdownFailed": "PCをシャットダウンできませんでした: {{error}}",
+      "sleepFailed": "PCをスリープに移行できませんでした: {{error}}",
+      "hibernateFailed": "PCを休止状態に移行できませんでした: {{error}}",
+      "lockFailed": "セッションをロックできませんでした: {{error}}"
+    },
     "remote": {
       "oauthFailed": "OAuth認証に失敗したか、完了しませんでした",
       "oauthPortInUse": "OAuthサインイン用のポートは既に使用されています",
