@@ -4218,7 +4218,8 @@
       "startupTimeout": "Timed out waiting for the rclone API to become ready ({{seconds}}s)",
       "librcloneInitFailed": "librclone failed to initialize: {{error}}",
       "encryptionCheckFailed": "Failed to check whether the configuration is encrypted: {{error}}",
-      "configLoadFailed": "Failed to load the rclone config file: {{error}}"
+      "configLoadFailed": "Failed to load the rclone config file: {{error}}",
+      "latestVersionUnavailable": "Could not find the latest rclone version (GitHub: {{github}}; downloads.rclone.org: {{fallback}}). Install rclone with your system package manager or from rclone.org, then select it on the Existing tab."
     },
     "security": {
       "passwordEmpty": "Password cannot be empty",
