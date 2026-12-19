@@ -4218,7 +4218,8 @@
       "startupTimeout": "Délai dépassé en attendant que l'API rclone soit prête ({{seconds}} s)",
       "librcloneInitFailed": "Échec de l'initialisation de librclone : {{error}}",
       "encryptionCheckFailed": "Impossible de vérifier si la configuration est chiffrée : {{error}}",
-      "configLoadFailed": "Impossible de charger le fichier de configuration rclone : {{error}}"
+      "configLoadFailed": "Impossible de charger le fichier de configuration rclone : {{error}}",
+      "latestVersionUnavailable": "Impossible de trouver la dernière version de rclone (GitHub : {{github}} ; downloads.rclone.org : {{fallback}}). Installez rclone avec le gestionnaire de paquets du système ou depuis rclone.org, puis sélectionnez-le dans l'onglet Existant."
     },
     "security": {
       "passwordEmpty": "Mot de passe ne peut pas être vide",
