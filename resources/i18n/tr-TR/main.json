@@ -2294,6 +2294,11 @@
       "encryptedHint": "Bu yapılandırma dosyası şifrelidir. Açmak için şifresini girin; kaydettiğinizde aynı şifreyle yeniden şifrelenir.",
       "unlock": "Kilidi Aç",
       "openSecurity": "Güvenlik ayarlarını aç",
+      "copyIni": "INI olarak kopyala",
+      "copyName": "Uzak bağlantı adını kopyala",
+      "pasteRemote": "Panodan yapıştır",
+      "pasteInvalid": "Panoda yapıştırılacak bir uzak bağlantı bölümü yok. {{reason}}",
+      "clipboardUnreadable": "Pano okunamadı. Metni doğrudan düzenleyiciye yapıştırın.",
       "warning": "Bu, rclone'un kullandığı dosyadır ve belirteçler ile şifreler içerir. Bir değişiklik, dosyanın yerine ancak rclone yeni sürümü okuduktan sonra geçer.",
       "discardConfirm": "Yapılandırma dosyasında kaydedilmemiş değişiklikler var. Atılsın mı?"
     },
