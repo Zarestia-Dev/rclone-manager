@@ -557,6 +557,10 @@
         "description": "Limiter la bande passante utilisée par les transferts de rclone. Format : 'upload:download'",
         "placeholder": "Par exemple 10M:5M ou 1G"
       },
+      "api_request_limit_mib": {
+        "label": "Taille maximale d'une requête (Mio)",
+        "description": "La plus grande requête que l'interface web peut envoyer au serveur, par exemple pour enregistrer dans l'éditeur un très gros fichier de configuration rclone. Le serveur refuse les requêtes plus grandes et garde chacune en mémoire pendant sa lecture. Le téléversement de fichiers a sa propre limite."
+      },
       "completed_onboarding": {
         "label": "Terminer l’onboarding",
         "description": "Si l'utilisateur a terminé le processus d'intégration"
@@ -2260,6 +2264,20 @@
     }
   },
   "modals": {
+    "configEditor": {
+      "title": "Fichier de configuration de rclone",
+      "notInFile": "Absent du fichier",
+      "noRemotes": "Ce fichier ne contient encore aucun dépôt distant.",
+      "missingTitle": "Des dépôts distants utilisés manquent",
+      "missing": "Ces dépôts distants sont utilisés (par un montage, une tâche ou un élément enregistré), mais ils ne sont plus dans le fichier : {{names}}. Ce qui les utilise cessera de fonctionner.",
+      "duplicateTitle": "Noms de dépôts distants en double",
+      "duplicate": "Ces noms apparaissent plusieurs fois dans le fichier : {{names}}. rclone fusionne les sections en un seul dépôt distant, et les valeurs suivantes remplacent les précédentes.",
+      "encryptedHint": "Ce fichier de configuration est chiffré. Saisissez son mot de passe pour l'ouvrir ; l'enregistrement le chiffre à nouveau avec le même mot de passe.",
+      "unlock": "Déverrouiller",
+      "openSecurity": "Ouvrir les paramètres de sécurité",
+      "warning": "C'est le fichier utilisé par rclone ; il contient des jetons et des mots de passe. Une modification ne le remplace qu'après que rclone a lu la nouvelle version.",
+      "discardConfirm": "Le fichier de configuration contient des modifications non enregistrées. Les abandonner ?"
+    },
     "actionSelection": {
       "title": "Configurer les actions rapides",
       "description": "Choisissez les actions à afficher sous forme de boutons sur le tableau de bord distant pour {{name}}. Marquez d'une étoile jusqu'à {{max}} actions, et faites-les glisser pour modifier leur ordre.",
@@ -2588,6 +2606,7 @@
       "name": "Nom",
       "enableAuth": "Personnaliser l'authentification",
       "selectConfigFile": "Sélectionnez le fichier de configuration",
+      "editConfigFile": "Modifier le fichier de configuration de rclone",
       "activeConfigPath": "Chemin de configuration actif",
       "connectionTab": "Connexion",
       "securityTab": "Sécurité",
@@ -2599,9 +2618,18 @@
       "nameExists": "Le nom existe",
       "hostExists": "Ce nom de dépôt distant est déjà utilisé",
       "remoteSecurity": {
-        "passwordStored": "Mot de passe requis",
+        "passwordStored": "Mot de passe enregistré",
         "noPasswordStored": "Aucun mot de passe enregistré",
-        "limitation": "Rclone ne prend pas en charge la modification ou la vérification des mots de passe de configuration des dépôts distants via l’API. Vous pouvez uniquement déverrouiller la configuration du dépôt distant avec ce mot de passe.",
+        "encrypted": "Fichier de configuration chiffré",
+        "notEncrypted": "Fichier de configuration non chiffré",
+        "passwordWorks": "Le mot de passe enregistré fonctionne",
+        "passwordWrong": "Le mot de passe enregistré est incorrect",
+        "checking": "Lecture du fichier de configuration de ce backend…",
+        "connectToCheck": "Connectez-vous à ce backend pour savoir si son fichier de configuration est chiffré.",
+        "enterPassword": "Saisissez son mot de passe ci-dessus et enregistrez pour que l'application puisse déverrouiller le fichier.",
+        "passwordOpens": "Le fichier de configuration de ce backend est chiffré et le mot de passe enregistré permet de l'ouvrir.",
+        "passwordFails": "Le fichier de configuration de ce backend est chiffré et le mot de passe enregistré ne permet pas de l'ouvrir. Saisissez le bon mot de passe ci-dessus et enregistrez.",
+        "passwordUnused": "Ce backend n'a pas besoin du mot de passe enregistré.",
         "removePassword": "Supprimer le mot de passe enregistré"
       },
       "copyOptions": {
@@ -2846,6 +2874,7 @@
       "dangerous": "Dangereux",
       "confirmDanger": "{{command}} peut supprimer des données ou modifier l'état de rclone. Appuyez de nouveau sur Entrée pour l'exécuter, sur Échap pour annuler.",
       "suggestionsUnavailable": "Les suggestions sont indisponibles : la liste des commandes n'a pas pu être lue depuis rclone.",
+      "configLocked": "Le fichier de configuration de ce backend est chiffré et rclone n'a pas reçu son mot de passe : les appels qui lisent la configuration échouent. Saisissez le mot de passe dans les paramètres de sécurité du backend.",
       "helpText": "Exécutez n'importe quel appel de contrôle à distance (rc) de rclone.\n\n  core\/version\n  operations\/list fs=drive: remote=Photos\n  operations\/list --json '{\"fs\":\"drive:\"}'\n  core\/command -a ls -a drive: -o max-depth=1\n\nLes paires clé=valeur sont envoyées sous forme de chaînes, comme \"rclone rc\".\n-o nom=valeur remplit \"opt\", -a valeur remplit \"arg\" et --json accepte un objet JSON.\nAjoutez _async=true pour exécuter l'appel comme tâche, _group=nom pour définir un groupe de statistiques.\n\nTab complète une commande, ↑\/↓ parcourent l'historique, Ctrl+L ou \"clear\" vide la console.\nhelp <commande> ouvre la documentation d'un appel, et la liste d'API à gauche permet de tous les parcourir.",
       "errors": {
         "empty": "Saisissez d'abord une commande.",
@@ -3443,6 +3472,10 @@
       }
     },
     "modals": {
+      "configFile": {
+        "message": "C'est le fichier de configuration utilisé par rclone. Si vous le supprimez, le renommez ou le déplacez, rclone perdra les dépôts distants qu'il définit au prochain démarrage.",
+        "messageFolder": "Un dossier sélectionné contient le fichier de configuration utilisé par rclone. Si vous supprimez, renommez ou déplacez le dossier, rclone perdra les dépôts distants que ce fichier définit au prochain démarrage."
+      },
       "delete": {
         "title": "Supprimer les éléments",
         "messageSingle": "Êtes-vous sûr de vouloir supprimer \"{{name}}\" ?",
@@ -3979,6 +4012,16 @@
     }
   },
   "backendErrors": {
+    "configEditor": {
+      "unsupportedEncryption": "Ce fichier de configuration utilise une version de chiffrement que l'application ne peut pas ouvrir.",
+      "corrupt": "Le fichier de configuration chiffré est endommagé ou incomplet.",
+      "writeFailed": "Impossible d'écrire le fichier de configuration : {{error}}",
+      "notText": "Le fichier de configuration n'est pas un texte UTF-8 valide.",
+      "readFailed": "Impossible de lire le fichier de configuration : {{error}}",
+      "rejected": "rclone n'a pas accepté le nouveau fichier de configuration, rien n'a donc été modifié : {{error}}",
+      "changedOnDisk": "Le fichier de configuration a changé après son ouverture, par exemple parce que rclone a renouvelé un jeton. Actualisez-le et refaites vos modifications.",
+      "notReloaded": "rclone n'a pas chargé le nouveau fichier de configuration ; l'ancien fichier a donc été restauré."
+    },
     "bootSync": {
       "unsupported": "Ce profil ou ce moteur ne peut pas effectuer de synchronisation avant la connexion à Windows.",
       "configPasswordInvalid": "Impossible d’ouvrir la configuration rclone dédiée avec ce mot de passe.",
@@ -4118,7 +4161,8 @@
       "profileNotRunning": "Aucun serveur en cours d'exécution trouvé pour le profil '{{profile}}' sur {{remote}}"
     },
     "request": {
-      "failed": "Échec de la requête : {{error}}"
+      "failed": "Échec de la requête : {{error}}",
+      "tooLarge": "La requête dépasse la limite de {{limit}} Mio du serveur. Augmentez « Taille maximale d'une requête (Mio) » dans Préférences › Moteur, puis réessayez."
     },
     "file": {
       "driveRoot": "Impossible de sélectionner la racine du lecteur (ex. D:\\) comme point de montage. Veuillez sélectionner ou créer un sous-dossier.",
@@ -4174,7 +4218,8 @@
       "startupTimeout": "Délai dépassé en attendant que l'API rclone soit prête ({{seconds}} s)",
       "librcloneInitFailed": "Échec de l'initialisation de librclone : {{error}}",
       "encryptionCheckFailed": "Impossible de vérifier si la configuration est chiffrée : {{error}}",
-      "configLoadFailed": "Impossible de charger le fichier de configuration rclone : {{error}}"
+      "configLoadFailed": "Impossible de charger le fichier de configuration rclone : {{error}}",
+      "latestVersionUnavailable": "Impossible de trouver la dernière version de rclone (GitHub : {{github}} ; downloads.rclone.org : {{fallback}}). Installez rclone avec le gestionnaire de paquets du système ou depuis rclone.org, puis sélectionnez-le dans l'onglet Existant."
     },
     "security": {
       "passwordEmpty": "Mot de passe ne peut pas être vide",
@@ -4266,6 +4311,14 @@
     },
     "system": {
       "unlockFailed": "Échec du déblocage : {{error}}"
+    },
+    "power": {
+      "unknownAction": "Action d'alimentation inconnue : {{action}}",
+      "unsupportedPlatform": "Les actions d'alimentation du système ne sont pas prises en charge sur cette plateforme",
+      "shutdownFailed": "Impossible d'éteindre l'ordinateur : {{error}}",
+      "sleepFailed": "Impossible de mettre l'ordinateur en veille : {{error}}",
+      "hibernateFailed": "Impossible de mettre l'ordinateur en veille prolongée : {{error}}",
+      "lockFailed": "Impossible de verrouiller la session : {{error}}"
     },
     "remote": {
       "oauthFailed": "L'authentification OAuth a échoué ou n'a pas été terminée",

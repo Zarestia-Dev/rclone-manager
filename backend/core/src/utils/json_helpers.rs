@@ -272,12 +272,42 @@ fn resolve_macro(cmd: &str) -> Option<String> {
 
     match cmd {
         "hostname" => sysinfo::System::host_name(),
-        "whoami" | "user" => std::env::var("USER")
-            .or_else(|_| std::env::var("USERNAME"))
-            .ok(),
+        "whoami" | "user" => user_name(|name| std::env::var(name).ok()),
         "os" => Some(std::env::consts::OS.to_string()),
         _ => None,
     }
+}
+
+/// `USER`, or `USERNAME` on Windows. A container or a service often sets neither, so on Unix
+/// the account database names the user the process runs as.
+fn user_name(env: impl Fn(&str) -> Option<String>) -> Option<String> {
+    let name = env("USER").or_else(|| env("USERNAME"));
+    #[cfg(unix)]
+    let name = name.or_else(account_name);
+    name
+}
+
+#[cfg(unix)]
+fn account_name() -> Option<String> {
+    let mut entry: libc::passwd = unsafe { std::mem::zeroed() };
+    let mut buffer = vec![0 as libc::c_char; 4096];
+    let mut found = std::ptr::null_mut();
+    // SAFETY: `entry` and `buffer` outlive the call, and `buffer.len()` is its size.
+    let status = unsafe {
+        libc::getpwuid_r(
+            libc::geteuid(),
+            &mut entry,
+            buffer.as_mut_ptr(),
+            buffer.len(),
+            &mut found,
+        )
+    };
+    if status != 0 || found.is_null() || entry.pw_name.is_null() {
+        return None;
+    }
+    // SAFETY: `pw_name` points to a NUL-terminated string inside `buffer`.
+    let name = unsafe { std::ffi::CStr::from_ptr(entry.pw_name) };
+    Some(name.to_string_lossy().into_owned())
 }
 
 /// Recursively applies [`interpolate_shell_commands`] to every string inside a
@@ -458,6 +488,19 @@ mod tests {
         let result = interpolate_shell_commands("`os`/`user`/`date +%Y` ");
         assert!(!result.contains('`'));
         assert!(result.contains('/'));
+    }
+
+    #[test]
+    fn the_user_macro_works_without_a_user_variable() {
+        let set = |name: &str| (name == "USER").then(|| "alice".to_string());
+        assert_eq!(super::user_name(set).as_deref(), Some("alice"));
+        let windows = |name: &str| (name == "USERNAME").then(|| "bob".to_string());
+        assert_eq!(super::user_name(windows).as_deref(), Some("bob"));
+        // A Docker container or a service: no variable names the user.
+        #[cfg(unix)]
+        assert_eq!(super::user_name(|_| None), super::account_name());
+        #[cfg(unix)]
+        assert!(super::account_name().is_some_and(|name| !name.is_empty()));
     }
 
     #[test]

@@ -25,6 +25,7 @@ import { FileBrowserItem, ExplorerRoot, RenameItem } from '@app/types';
 import { PathService } from '../../../services/infrastructure/platform/path.service';
 import { RemoteFileOperationsService } from '../../../services/remote/remote-file-operations.service';
 import { NotificationService } from '../../../services/ui/notification.service';
+import { BackendTranslationService } from '../../../services/i18n/backend-translation.service';
 import { EscapeCloseDirective } from '../../directives/escape-close.directive';
 import { PillDirective } from '../../directives/pill.directive';
 
@@ -126,6 +127,7 @@ export class MultiRenameModalComponent {
   protected readonly pathService = inject(PathService);
   protected readonly remoteOps = inject(RemoteFileOperationsService);
   protected readonly notifications = inject(NotificationService);
+  private readonly backendTranslation = inject(BackendTranslationService);
   public readonly data = inject<MultiRenameData>(MAT_DIALOG_DATA);
 
   readonly templateInput = viewChild<ElementRef<HTMLInputElement>>('templateInput');
@@ -326,7 +328,7 @@ export class MultiRenameModalComponent {
       console.error('Batch rename failed', err);
       this.notifications.showError(
         this.translate.instant('nautilus.errors.renameManyFailed', {
-          error: (err as Error).message || String(err),
+          error: this.backendTranslation.translateBackendMessage(err),
         })
       );
     } finally {

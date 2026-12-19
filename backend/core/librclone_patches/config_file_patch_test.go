@@ -221,3 +221,76 @@ func TestUseConfigFileWaitsForRunningJobs(t *testing.T) {
 	}
 	useConfigFile(t, newPath)
 }
+
+func TestCheckConfigFileReadsAFileWithoutUsingIt(t *testing.T) {
+	inUse := filepath.Join(t.TempDir(), "rclone.conf")
+	if err := os.WriteFile(inUse, []byte("[current]\ntype = local\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	useConfigFile(t, inUse)
+
+	other := filepath.Join(t.TempDir(), "other.conf")
+	if err := os.WriteFile(other, []byte("# note\n[new]\ntype = alias\nremote = /tmp\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := rcCheckConfigFile(context.Background(), rc.Params{"path": other})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := rc.Params{"new": rc.Params{"type": "alias", "remote": "/tmp"}}
+	if !reflect.DeepEqual(out, want) {
+		t.Fatalf("got %v, want %v", out, want)
+	}
+	if got := config.DumpRcBlob(); !reflect.DeepEqual(got, rc.Params{"current": rc.Params{"type": "local"}}) {
+		t.Fatalf("the config in use changed: %v", got)
+	}
+}
+
+func TestCheckConfigFilePrefersTheEnvironmentLikeConfigDump(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "rclone.conf")
+	if err := os.WriteFile(path, []byte("[new]\ntype = alias\nremote = /tmp\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("RCLONE_CONFIG_NEW_REMOTE", "/var")
+	// A key the file does not have is not added, as config/dump does not add it.
+	t.Setenv("RCLONE_CONFIG_NEW_DESCRIPTION", "set")
+	out, err := rcCheckConfigFile(context.Background(), rc.Params{"path": path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := rc.Params{"new": rc.Params{"type": "alias", "remote": "/var"}}
+	if !reflect.DeepEqual(out, want) {
+		t.Fatalf("got %v, want %v", out, want)
+	}
+}
+
+func TestCheckConfigFileOpensAnEncryptedFileWithItsPassword(t *testing.T) {
+	writeEncryptedConfig(t, "correct horse")
+	path := config.GetConfigPath()
+
+	if _, err := rcCheckConfigFile(context.Background(), rc.Params{"path": path, "password": "wrong"}); err == nil {
+		t.Fatal("expected a wrong password to fail")
+	}
+	out, err := rcCheckConfigFile(context.Background(), rc.Params{"path": path, "password": "correct horse"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(out, rc.Params{"photos": rc.Params{"type": "local"}}) {
+		t.Fatalf("unexpected dump %v", out)
+	}
+	if config.IsEncrypted() {
+		t.Fatal("checking a file must not make its password the active key")
+	}
+}
+
+func TestDecryptConfigBodyUsesTheNFKCPassword(t *testing.T) {
+	// "é" as one code point and as "e" plus a combining accent derive the same key.
+	writeEncryptedConfig(t, "caf\u00e9")
+	body, _, err := encryptedConfigBody(config.GetConfigPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := decryptConfigBody(body, "cafe\u0301"); err != nil {
+		t.Fatalf("the decomposed password should open the file: %v", err)
+	}
+}

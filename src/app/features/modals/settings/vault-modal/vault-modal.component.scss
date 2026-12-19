@@ -23,23 +23,6 @@
   }
 }
 
-.icon-badge {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--icon-size-xl);
-  height: var(--icon-size-xl);
-  border-radius: var(--radius-md);
-  background: var(--bg-elevated-4);
-  color: var(--dim-color);
-  flex-shrink: 0;
-
-  &.active {
-    background: var(--bg-elevated-2);
-    color: var(--primary-color);
-  }
-}
-
 .status-info {
   flex: 1;
   min-width: 12rem;

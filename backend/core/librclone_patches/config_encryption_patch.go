@@ -15,6 +15,7 @@ import (
 	"github.com/rclone/rclone/fs/config"
 	"github.com/rclone/rclone/fs/rc"
 	"golang.org/x/crypto/nacl/secretbox"
+	"golang.org/x/text/unicode/norm"
 )
 
 func init() {
@@ -66,11 +67,10 @@ Returns:
 	})
 }
 
-// encryptedConfigBody reads the config file past comments and blank lines to its first line,
+// encryptedConfigBody reads a config file past comments and blank lines to its first line,
 // as rclone's config.Decrypt does. For an encrypted file it returns the base64 body after the
 // RCLONE_ENCRYPT_V0 header; a missing or plain-text file is not encrypted.
-func encryptedConfigBody() (body []byte, encrypted bool, err error) {
-	path := config.GetConfigPath()
+func encryptedConfigBody(path string) (body []byte, encrypted bool, err error) {
 	if path == "" {
 		return nil, false, nil
 	}
@@ -107,7 +107,7 @@ func encryptedConfigBody() (body []byte, encrypted bool, err error) {
 }
 
 func rcIsConfigEncrypted(ctx context.Context, in rc.Params) (out rc.Params, err error) {
-	_, encrypted, err := encryptedConfigBody()
+	_, encrypted, err := encryptedConfigBody(config.GetConfigPath())
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +159,7 @@ func rcValidateConfigPassword(ctx context.Context, in rc.Params) (out rc.Params,
 		return nil, errors.New("password must not be empty")
 	}
 
-	body, encrypted, err := encryptedConfigBody()
+	body, encrypted, err := encryptedConfigBody(config.GetConfigPath())
 	if err != nil {
 		return nil, err
 	}
@@ -167,28 +167,8 @@ func rcValidateConfigPassword(ctx context.Context, in rc.Params) (out rc.Params,
 		return nil, errors.New("config file is not encrypted")
 	}
 
-	// Derive the key the same way rclone does: SHA256 of "[password][rclone-config]".
-	h := sha256.New()
-	h.Write([]byte("[" + password + "][rclone-config]"))
-	var key [32]byte
-	copy(key[:], h.Sum(nil))
-
-	// The remaining content (after the header line) is base64-encoded ciphertext.
-	dec := base64.NewDecoder(base64.StdEncoding, bytes.NewReader(body))
-	box, readErr := io.ReadAll(dec)
-	if readErr != nil {
-		return nil, fmt.Errorf("failed to decode ciphertext: %w", readErr)
-	}
-	if len(box) < 24+secretbox.Overhead {
-		return nil, errors.New("config ciphertext too short — file may be corrupt")
-	}
-
-	// Try to open the secretbox (nonce is first 24 bytes).
-	var nonce [24]byte
-	copy(nonce[:], box[:24])
-	_, ok := secretbox.Open(nil, box[24:], &nonce, &key)
-	if !ok {
-		return nil, errors.New("wrong password: decryption failed")
+	if _, err = decryptConfigBody(body, password); err != nil {
+		return nil, err
 	}
 
 	// Password is correct — also set it as the active in-memory key so the
@@ -198,4 +178,28 @@ func rcValidateConfigPassword(ctx context.Context, in rc.Params) (out rc.Params,
 	}
 
 	return rc.Params{"valid": true}, nil
+}
+
+// decryptConfigBody opens the base64 body of an encrypted config file with password, as
+// rclone's config.Decrypt does, without touching the key of the config in use.
+func decryptConfigBody(body []byte, password string) ([]byte, error) {
+	// rclone's key: SHA256 of "[password][rclone-config]", the password in NFKC form.
+	key := sha256.Sum256([]byte("[" + norm.NFKC.String(password) + "][rclone-config]"))
+
+	box, err := io.ReadAll(base64.NewDecoder(base64.StdEncoding, bytes.NewReader(body)))
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode ciphertext: %w", err)
+	}
+	if len(box) < 24+secretbox.Overhead {
+		return nil, errors.New("config ciphertext too short — file may be corrupt")
+	}
+
+	// The nonce is the first 24 bytes.
+	var nonce [24]byte
+	copy(nonce[:], box[:24])
+	plain, ok := secretbox.Open(nil, box[24:], &nonce, &key)
+	if !ok {
+		return nil, errors.New("wrong password: decryption failed")
+	}
+	return plain, nil
 }

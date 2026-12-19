@@ -271,6 +271,11 @@
                 {{ 'modals.rcConsole.allowWrites' | translate }}
               </button>
             }
+            @if (n.openSecurity) {
+              <button type="button" appPill tone="warn" (click)="openSecurity()">
+                {{ 'modals.configEditor.openSecurity' | translate }}
+              </button>
+            }
           </div>
         }
 
