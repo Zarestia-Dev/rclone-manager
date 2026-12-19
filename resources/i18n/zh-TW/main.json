@@ -3946,7 +3946,6 @@
       "corrupt": "加密的設定檔案已損毀或不完整。",
       "writeFailed": "無法寫入設定檔案：{{error}}",
       "notText": "設定檔案不是有效的 UTF-8 文字。",
-      "notLocal": "只能編輯目前本機後端的設定檔案。",
       "readFailed": "無法讀取設定檔案：{{error}}",
       "rejected": "rclone 未接受新的設定檔案，因此沒有做任何變更：{{error}}",
       "changedOnDisk": "設定檔案在開啟後發生了變化，例如 rclone 更新了權杖。請重新整理後再編輯一次。",
