@@ -4089,7 +4089,6 @@
       "corrupt": "Šifrovaný konfiguračný súbor je poškodený alebo neúplný.",
       "writeFailed": "Konfiguračný súbor sa nepodarilo zapísať: {{error}}",
       "notText": "Konfiguračný súbor nie je platný text UTF-8.",
-      "notLocal": "Upraviť sa dá iba konfiguračný súbor aktívneho lokálneho backendu.",
       "readFailed": "Konfiguračný súbor sa nepodarilo prečítať: {{error}}",
       "rejected": "rclone neprijal nový konfiguračný súbor, preto sa nič nezmenilo: {{error}}",
       "changedOnDisk": "Konfiguračný súbor sa po otvorení zmenil, napríklad keď rclone obnovil token. Obnovte ho a svoje úpravy urobte znova.",

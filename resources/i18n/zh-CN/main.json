@@ -3946,7 +3946,6 @@
       "corrupt": "加密的配置文件已损坏或不完整。",
       "writeFailed": "无法写入配置文件：{{error}}",
       "notText": "配置文件不是有效的 UTF-8 文本。",
-      "notLocal": "只能编辑当前本地后端的配置文件。",
       "readFailed": "无法读取配置文件：{{error}}",
       "rejected": "rclone 未接受新的配置文件，因此没有做任何更改：{{error}}",
       "changedOnDisk": "配置文件在打开后发生了变化，例如 rclone 更新了令牌。请刷新后重新编辑。",

@@ -4017,7 +4017,6 @@
       "corrupt": "Le fichier de configuration chiffré est endommagé ou incomplet.",
       "writeFailed": "Impossible d'écrire le fichier de configuration : {{error}}",
       "notText": "Le fichier de configuration n'est pas un texte UTF-8 valide.",
-      "notLocal": "Seul le fichier de configuration du backend Local actif peut être modifié.",
       "readFailed": "Impossible de lire le fichier de configuration : {{error}}",
       "rejected": "rclone n'a pas accepté le nouveau fichier de configuration, rien n'a donc été modifié : {{error}}",
       "changedOnDisk": "Le fichier de configuration a changé après son ouverture, par exemple parce que rclone a renouvelé un jeton. Actualisez-le et refaites vos modifications.",

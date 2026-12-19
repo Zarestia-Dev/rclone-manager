@@ -4017,7 +4017,6 @@
       "corrupt": "El archivo de configuración cifrado está dañado o incompleto.",
       "writeFailed": "No se pudo escribir el archivo de configuración: {{error}}",
       "notText": "El archivo de configuración no es texto UTF-8 válido.",
-      "notLocal": "Solo se puede editar el archivo de configuración del backend Local activo.",
       "readFailed": "No se pudo leer el archivo de configuración: {{error}}",
       "rejected": "rclone no aceptó el nuevo archivo de configuración, por lo que no se cambió nada: {{error}}",
       "changedOnDisk": "El archivo de configuración cambió después de abrirlo, por ejemplo porque rclone renovó un token. Actualízalo y vuelve a hacer tus cambios.",

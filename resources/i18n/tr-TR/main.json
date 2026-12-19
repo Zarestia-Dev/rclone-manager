@@ -4017,7 +4017,6 @@
       "corrupt": "Şifreli yapılandırma dosyası bozuk veya eksik.",
       "writeFailed": "Yapılandırma dosyası yazılamadı: {{error}}",
       "notText": "Yapılandırma dosyası geçerli bir UTF-8 metni değil.",
-      "notLocal": "Yalnızca aktif Yerel arka ucun yapılandırma dosyası düzenlenebilir.",
       "readFailed": "Yapılandırma dosyası okunamadı: {{error}}",
       "rejected": "rclone yeni yapılandırma dosyasını kabul etmedi, bu yüzden hiçbir şey değişmedi: {{error}}",
       "changedOnDisk": "Yapılandırma dosyası açıldıktan sonra değişti; örneğin rclone bir belirteci yeniledi. Dosyayı yenileyin ve düzenlemelerinizi yeniden yapın.",

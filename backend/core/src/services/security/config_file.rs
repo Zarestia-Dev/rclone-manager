@@ -1,4 +1,4 @@
-//! The Local backend's rclone config file as text, for the config editor.
+//! The active backend's rclone config file as text, for the config editor.
 //!
 //! The file is encrypted and decrypted the way rclone does it (`fs/config/crypt.go`), and a new
 //! version replaces the file only after rclone itself has read it: rclone keeps its old config
@@ -146,17 +146,119 @@ fn open(data: &[u8], password: Option<&str>) -> Result<(bool, Option<String>), S
     Ok((encrypted, Some(text)))
 }
 
-/// The file the active Local backend's rclone uses. Another backend's rclone keeps its file
-/// on its own machine.
-async fn local_config_path(app: &AppHandle) -> Result<PathBuf, String> {
-    if !app.state::<BackendManager>().is_active_local().await {
-        return Err(crate::localized_error!(
-            "backendErrors.configEditor.notLocal"
-        ));
+/// The active backend's config file: on this machine for the Local backend, otherwise on the
+/// machine its rclone runs on, which only that rclone can reach.
+enum ConfigFile {
+    Local(PathBuf),
+    Daemon {
+        path: String,
+        transport: Arc<dyn RcloneTransport>,
+    },
+}
+
+impl ConfigFile {
+    async fn of_active_backend(app: &AppHandle) -> Result<Self, String> {
+        let manager = app.state::<BackendManager>();
+        if manager.is_active_local().await {
+            let path = crate::rclone::queries::system::get_rclone_config_file(app.clone()).await?;
+            // rclone writes through a link to the file it names.
+            return Ok(Self::Local(std::fs::canonicalize(&path).unwrap_or(path)));
+        }
+        let transport = RoutingTransport::for_backend(app.clone(), manager.get_active().await);
+        let path = daemon_config_path(&transport).await?;
+        Ok(Self::Daemon { path, transport })
     }
-    let path = crate::rclone::queries::system::get_rclone_config_file(app.clone()).await?;
-    // rclone writes through a link to the file it names.
-    Ok(std::fs::canonicalize(&path).unwrap_or(path))
+
+    fn display_path(&self) -> String {
+        match self {
+            Self::Local(path) => path.to_string_lossy().into_owned(),
+            Self::Daemon { path, .. } => path.clone(),
+        }
+    }
+
+    async fn read(&self) -> Result<Vec<u8>, String> {
+        match self {
+            Self::Local(path) => read_bytes(path),
+            Self::Daemon { path, transport } => {
+                Ok(read_with_file_reads(transport.clone(), path, u64::MAX)
+                    .await
+                    .map_err(read_failed)?
+                    .0)
+            }
+        }
+    }
+
+    /// A file holding `data` that rclone is asked to read before the config in use is touched:
+    /// beside the Local file, so persisting it replaces the file; elsewhere in this machine's
+    /// temp folder, for a backend whose file is replaced through its own rclone.
+    fn stage(&self, data: &[u8]) -> Result<tempfile::NamedTempFile, String> {
+        match self {
+            Self::Local(path) => stage(path, data),
+            Self::Daemon { .. } => {
+                let failed = |e: std::io::Error| crate::localized_error!("backendErrors.configEditor.writeFailed", "error" => e);
+                let mut file = tempfile::NamedTempFile::new().map_err(failed)?;
+                file.write_all(data).map_err(failed)?;
+                file.flush().map_err(failed)?;
+                Ok(file)
+            }
+        }
+    }
+
+    /// Makes the staged `data` the config file.
+    async fn commit(
+        &self,
+        app: &AppHandle,
+        staged: tempfile::NamedTempFile,
+        data: &[u8],
+    ) -> Result<(), String> {
+        match self {
+            Self::Local(path) => staged.persist(path).map(|_| ()).map_err(|e| {
+                crate::localized_error!("backendErrors.configEditor.writeFailed", "error" => e.error)
+            }),
+            Self::Daemon { path, .. } => upload(app, path, data).await,
+        }
+    }
+
+    /// Writes `data` over the file as it is, which keeps its mode, owner and link (rclone's
+    /// local backend opens the existing file; it has no call to change a mode).
+    async fn replace(&self, app: &AppHandle, data: &[u8]) -> Result<(), String> {
+        match self {
+            Self::Local(path) => replace(path, data),
+            Self::Daemon { path, .. } => upload(app, path, data).await,
+        }
+    }
+}
+
+/// Writes `data` to the file at `path` on the active backend's machine, through its rclone.
+async fn upload(app: &AppHandle, path: &str, data: &[u8]) -> Result<(), String> {
+    let (dir, name) = file_location("", path);
+    // `copy_links`, as when reading: the config may be a link to a file.
+    crate::rclone::commands::upload::upload_file(
+        app.clone(),
+        format!(":local,copy_links:{dir}"),
+        String::new(),
+        name.to_owned(),
+        data.to_vec(),
+    )
+    .await
+    .map(|_| ())
+    .map_err(|e| crate::localized_error!("backendErrors.configEditor.writeFailed", "error" => e))
+}
+
+/// The config file a backend's rclone uses, on the machine it runs on.
+async fn daemon_config_path(transport: &Arc<dyn RcloneTransport>) -> Result<String, String> {
+    let paths = transport
+        .rpc(config::PATHS, Some(&json!({})))
+        .await
+        .map_err(|e| read_failed(e.to_string()))?;
+    paths["config"]
+        .as_str()
+        .map(str::to_owned)
+        .ok_or_else(|| read_failed("config/paths".into()))
+}
+
+fn read_failed(error: String) -> String {
+    crate::localized_error!("backendErrors.configEditor.readFailed", "error" => error)
 }
 
 /// The file's bytes; a file that does not exist yet is empty.
@@ -215,7 +317,8 @@ fn rejection_reason(stderr: &str) -> &str {
 }
 
 /// What rclone reads from `file`, as `config/dump` gives it: the check that rclone accepts the
-/// file before it replaces the one in use.
+/// file before it replaces the one in use. What rclone accepts is accepted here, however odd: a
+/// file holding only `[]` loads, while `[]` with keys is refused ("empty section name").
 #[cfg(not(feature = "librclone"))]
 async fn rclone_reads(
     app: &AppHandle,
@@ -258,7 +361,14 @@ async fn rclone_reads(
         .transport
         .rpc("config/checkfile", Some(&payload))
         .await
-        .map_err(|e| crate::localized_error!("backendErrors.configEditor.rejected", "error" => e))
+        .map_err(|e| {
+            // rclone's own reason, without the endpoint and status around it.
+            let reason = match e {
+                crate::rclone::backend::BackendError::Rpc { message, .. } => message,
+                other => other.to_string(),
+            };
+            crate::localized_error!("backendErrors.configEditor.rejected", "error" => reason)
+        })
 }
 
 /// Whether rclone still holds the old config after the file was replaced: what it reports is not
@@ -272,11 +382,11 @@ pub async fn read_rclone_config_file(
     app: AppHandle,
     password: Option<String>,
 ) -> Result<ConfigFileText, String> {
-    let path = local_config_path(&app).await?;
-    let data = read_bytes(&path)?;
+    let file = ConfigFile::of_active_backend(&app).await?;
+    let data = file.read().await?;
     let (encrypted, content) = open(&data, password.as_deref())?;
     Ok(ConfigFileText {
-        path: path.to_string_lossy().into_owned(),
+        path: file.display_path(),
         encrypted,
         content,
         revision: revision(&data),
@@ -292,8 +402,8 @@ pub async fn write_rclone_config_file(
     revision: String,
 ) -> Result<String, String> {
     let _guard = WRITE_LOCK.lock().await;
-    let path = local_config_path(&app).await?;
-    let current = read_bytes(&path)?;
+    let file = ConfigFile::of_active_backend(&app).await?;
+    let current = file.read().await?;
     if self::revision(&current) != revision {
         return Err(crate::localized_error!(
             "backendErrors.configEditor.changedOnDisk"
@@ -314,21 +424,20 @@ pub async fn write_rclone_config_file(
         _ => content.into_bytes(),
     };
 
-    let staged = stage(&path, &data)?;
+    let staged = file.stage(&data)?;
     let expected = rclone_reads(&app, staged.path(), password.as_deref()).await?;
 
     let manager = app.state::<BackendManager>();
-    let transport = RoutingTransport::for_backend(app.clone(), manager.get_local().await);
+    let backend = manager.get_active().await;
+    let transport = RoutingTransport::for_backend(app.clone(), backend.clone());
     let before = transport.rpc(config::DUMP, None).await.ok();
-    staged.persist(&path).map_err(
-        |e| crate::localized_error!("backendErrors.configEditor.writeFailed", "error" => e.error),
-    )?;
+    file.commit(&app, staged, &data).await?;
 
     // rclone notices the new file (its time or size) the next time it reads the config.
     let after = transport.rpc(config::DUMP, None).await.ok();
     if kept_old_config(before.as_ref(), after.as_ref(), &expected) {
         warn!("rclone kept the old config after the editor saved; putting the old file back");
-        replace(&path, &current)?;
+        file.replace(&app, &current).await?;
         let _ = transport.rpc(config::DUMP, None).await;
         return Err(crate::localized_error!(
             "backendErrors.configEditor.notReloaded"
@@ -340,7 +449,6 @@ pub async fn write_rclone_config_file(
     if let Err(e) = transport.rpc(fscache::CLEAR, None).await {
         warn!("Failed to clear the fs cache after editing the config: {e}");
     }
-    let backend = manager.get_local().await;
     if let Err(e) = manager
         .remote_cache()
         .await
@@ -448,19 +556,10 @@ pub async fn get_backend_config_encryption(
             || crate::localized_error!("backendErrors.backend.notFound", "name" => name),
         )?;
     let transport = RoutingTransport::for_backend(app.clone(), backend.clone());
-    let read_failed =
-        |e: String| crate::localized_error!("backendErrors.configEditor.readFailed", "error" => e);
-
-    let paths = transport
-        .rpc(config::PATHS, Some(&json!({})))
-        .await
-        .map_err(|e| read_failed(e.to_string()))?;
-    let path = paths["config"]
-        .as_str()
-        .ok_or_else(|| read_failed("config/paths".into()))?;
+    let path = daemon_config_path(&transport).await?;
 
     encryption_of_read(
-        read_to_classify(transport, path, backend.config_password.is_some()).await,
+        read_to_classify(transport, &path, backend.config_password.is_some()).await,
         backend.config_password.as_deref(),
     )
 }
@@ -716,6 +815,27 @@ b5Uk6mE3cUn5Wb8xiWYnVBAxXUirAaEG1PO/GIDiO9274AO+Yj790BwJA4d2y7lNkmHt4nJwIsoueFvU
             .unwrap();
         assert!(read.is_empty());
         assert_eq!(size, 0);
+    }
+
+    #[tokio::test]
+    async fn a_backends_file_is_read_through_its_rclone_and_staged_here() {
+        let data = b"[a]\ntype = local\n".to_vec();
+        let file = ConfigFile::Daemon {
+            path: "/srv/rclone/rclone.conf".into(),
+            transport: Daemon::new(Some(data.clone())),
+        };
+        assert_eq!(file.display_path(), "/srv/rclone/rclone.conf");
+        assert_eq!(file.read().await.unwrap(), data);
+        // The file to check goes to this machine's temp folder, never beside the remote path.
+        let staged = file.stage(b"[b]\n").unwrap();
+        assert_eq!(std::fs::read(staged.path()).unwrap(), b"[b]\n");
+        assert!(!staged.path().starts_with("/srv"));
+        // A backend whose rclone has no file yet starts empty.
+        let missing = ConfigFile::Daemon {
+            path: "C:\\rclone\\rclone.conf".into(),
+            transport: Daemon::new(None),
+        };
+        assert!(missing.read().await.unwrap().is_empty());
     }
 
     #[tokio::test]

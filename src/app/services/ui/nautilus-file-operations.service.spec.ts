@@ -47,13 +47,11 @@ describe('Nautilus shared upload operations', () => {
     confirmModal: vi.fn(),
   };
   const activeConfigPath = signal<string | null>('/home/me/.config/rclone/rclone.conf');
-  const isLocalBackend = signal(true);
   const isWindows = signal(false);
 
   beforeEach(() => {
     vi.clearAllMocks();
     activeConfigPath.set('/home/me/.config/rclone/rclone.conf');
-    isLocalBackend.set(true);
     isWindows.set(false);
     makeDirectory.mockResolvedValue(undefined);
     uploadWebFilesBatch.mockResolvedValue('finished');
@@ -98,7 +96,7 @@ describe('Nautilus shared upload operations', () => {
               pathUtils.getFullDisplayPath(root, path, isWindows() ? 'windows' : 'posix'),
           },
         },
-        { provide: BackendService, useValue: { activeConfigPath, isLocalBackend, isWindows } },
+        { provide: BackendService, useValue: { activeConfigPath, isWindows } },
         {
           provide: FileSystemService,
           useValue: {
@@ -616,10 +614,7 @@ describe('Nautilus shared upload operations', () => {
       ).toBe(false);
     });
 
-    it('is not the rclone file of a remote backend or when none is known', () => {
-      isLocalBackend.set(false);
-      expect(service.holdsConfigFile(localItem(config))).toBe(false);
-      isLocalBackend.set(true);
+    it('is nothing while the active backend reports no config path', () => {
       activeConfigPath.set(null);
       expect(service.holdsConfigFile(localItem(config))).toBe(false);
     });

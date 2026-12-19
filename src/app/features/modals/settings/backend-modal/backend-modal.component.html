@@ -92,21 +92,19 @@
                   }
                 </button>
 
-                @if (backend.isLocal) {
-                  <button
-                    class="action-button"
-                    (click)="$event.stopPropagation(); modalService.openConfigEditor()"
-                    [disabled]="!backend.isActive"
-                    [attr.title]="
-                      backend.isActive
-                        ? ('modals.backend.editConfigFile' | translate)
-                        : ('modals.backend.notifications.onlyActiveBackend' | translate)
-                    "
-                    [attr.aria-label]="'modals.backend.editConfigFile' | translate"
-                  >
-                    <mat-icon svgIcon="file-lines"></mat-icon>
-                  </button>
-                }
+                <button
+                  class="action-button"
+                  (click)="$event.stopPropagation(); modalService.openConfigEditor()"
+                  [disabled]="!backend.isActive"
+                  [attr.title]="
+                    backend.isActive
+                      ? ('modals.backend.editConfigFile' | translate)
+                      : ('modals.backend.notifications.onlyActiveBackend' | translate)
+                  "
+                  [attr.aria-label]="'modals.backend.editConfigFile' | translate"
+                >
+                  <mat-icon svgIcon="file-lines"></mat-icon>
+                </button>
 
                 @if (!backend.isLocal) {
                   <button

@@ -203,13 +203,13 @@ describe('ConfigEditorModalComponent', () => {
   });
 
   it('shows the translated reason when the file cannot be read', async () => {
-    backend.readConfigFile.mockRejectedValue('backendErrors.configEditor.notLocal');
+    backend.readConfigFile.mockRejectedValue('backendErrors.configEditor.readFailed');
     fixture = TestBed.createComponent(ConfigEditorModalComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(component.loadError()).toBe('backendErrors.configEditor.notLocal');
+    expect(component.loadError()).toBe('backendErrors.configEditor.readFailed');
     expect(component.file()).toBeNull();
     expect(component.loading()).toBe(false);
   });

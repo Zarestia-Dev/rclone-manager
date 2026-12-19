@@ -93,12 +93,12 @@ export class NautilusFileOperationsService {
   readonly canRedo = computed(() => this._redoStack().length > 0);
 
   /**
-   * Whether `item` is the config file the active Local backend's rclone uses, or a folder that
-   * holds it: what rclone loses its remotes by when it is deleted, renamed or moved.
+   * Whether `item` is the config file the active backend's rclone uses, or a folder that
+   * holds it (a "local" item is on the machine that rclone runs on): what rclone loses its remotes by when it is deleted, renamed or moved.
    */
   holdsConfigFile(item: FileBrowserItem): boolean {
     const configPath = this.backend.activeConfigPath();
-    if (!configPath || !item.meta.isLocal || !this.backend.isLocalBackend()) return false;
+    if (!configPath || !item.meta.isLocal) return false;
     const windows = this.backend.isWindows();
     const normalize = (path: string): string => {
       const normalized = this.pathService.normalizeForPlatform(path).replace(/[\\/]+$/, '');
