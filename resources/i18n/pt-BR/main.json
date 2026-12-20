@@ -3663,6 +3663,8 @@
       "reload": "Recarregar",
       "addToSendTo": "Adicionar ao Menu do Gerenciador de Arquivos",
       "removeFromSendTo": "Remova do Menu do Gerenciador de Arquivos",
+      "download": "Baixar",
+      "downloadZip": "Baixar como ZIP",
       "copyLocation": "Localização da Cópia",
       "selectAll": "Selecionar Tudo",
       "removeBookmark": "Remover a marca de página",
