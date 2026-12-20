@@ -1,42 +1,32 @@
 import { inject, Injectable } from '@angular/core';
 import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
 import { FileViewerService } from '../ui/file-viewer.service';
-import { createMinimalEntry, Origin } from '@app/types';
+import { Entry, Origin } from '@app/types';
 
 @Injectable({ providedIn: 'root' })
 export class DownloadService extends TauriBaseService {
   private readonly fileViewerService = inject(FileViewerService);
 
-  /**
-   * Downloads a remote or local file directly to the client's PC filesystem.
-   *
-   * @param remote The rclone remote name or path
-   * @param path The path to the file on the remote
-   * @param fileName The name of the file
-   * @param isLocal Whether the file is local
-   * @param origin Where the download was started; the app lists it as a job of that origin
-   */
   async download(
     remote: string,
-    path: string,
-    fileName: string,
+    entry: Entry,
     isLocal: boolean,
     origin: Origin = 'filemanager'
   ): Promise<void> {
+    const { Path: path, Name: fileName } = entry;
     if (!this.isTauri) {
-      // Server / Web mode download: trigger direct browser download
       try {
-        const rawUrl = await this.fileViewerService.generateUrl(
-          createMinimalEntry(path, fileName),
-          remote,
-          isLocal
-        );
+        const rawUrl = await this.fileViewerService.generateUrl(entry, remote, isLocal);
         const url = new URL(rawUrl, window.location.origin);
-        url.searchParams.set('download', 'true');
+        if (entry.IsDir) {
+          url.pathname = `${this.apiClient.getApiBase()}/stream/archive`;
+        } else {
+          url.searchParams.set('download', 'true');
+        }
 
         const link = document.createElement('a');
         link.href = url.toString();
-        link.download = fileName;
+        link.download = entry.IsDir ? `${fileName}.zip` : fileName;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);

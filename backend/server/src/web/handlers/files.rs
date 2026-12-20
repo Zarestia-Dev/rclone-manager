@@ -21,6 +21,7 @@ use crate::utils::io::file_stream::{AssetSource, open_asset};
 use crate::utils::io::http_helpers::{
     content_disposition, ensure_remote_colon, normalize_asset_path, resolve_byte_range,
 };
+use crate::utils::io::remote_archive::create_directory_zip;
 use crate::utils::types::state::RcloneState;
 use crate::web::state::{AppError, WebServerState};
 
@@ -56,6 +57,68 @@ pub async fn stream_remote_file_handler(
         query.download.unwrap_or(false),
     )
     .await
+}
+
+#[derive(Deserialize)]
+pub struct ArchiveQuery {
+    remote: Option<String>,
+    path: String,
+}
+
+pub async fn stream_archive_handler(
+    State(state): State<WebServerState>,
+    method: Method,
+    Query(query): Query<ArchiveQuery>,
+) -> Result<Response, AppError> {
+    if method == Method::HEAD {
+        return Ok(StatusCode::METHOD_NOT_ALLOWED.into_response());
+    }
+    reject_parent_components(&query.path)?;
+    let invalid_path = || {
+        AppError::BadRequest(rclone_manager_core::localized_error!(
+            "backendErrors.file.invalidPath"
+        ))
+    };
+    let (remote, path) = if let Some(remote) = query.remote {
+        let name = remote.strip_suffix(':').unwrap_or(&remote);
+        if name.is_empty() || name.contains([':', '/', '\\', ',']) {
+            return Err(invalid_path());
+        }
+        (ensure_remote_colon(name), query.path)
+    } else {
+        let path = normalize_asset_path(query.path);
+        // Local paths become rclone's fs. Never accept a backend specification here.
+        let drive = matches!(
+            path.as_bytes(),
+            [b'a'..=b'z' | b'A'..=b'Z', b':', b'/' | b'\\', ..]
+        );
+        if !path.starts_with('/') && !drive {
+            return Err(invalid_path());
+        }
+        (String::new(), path)
+    };
+    let name = path
+        .rsplit(['/', '\\'])
+        .find(|part| !part.is_empty())
+        .ok_or_else(invalid_path)?;
+    let filename = format!("{name}.zip");
+    let transport = state.app_handle.state::<RcloneState>().transport.clone();
+    let file = create_directory_zip(transport, remote, path)
+        .await
+        .map_err(|error| classify_failure(error.to_string()))?;
+    let length = file.metadata().await.map_err(AppError::internal)?.len();
+    Ok((
+        StatusCode::OK,
+        [
+            (CONTENT_TYPE, "application/zip".to_owned()),
+            (CONTENT_LENGTH, length.to_string()),
+            (CONTENT_DISPOSITION, content_disposition(true, &filename)),
+            (CACHE_CONTROL, "no-store".to_owned()),
+            (X_CONTENT_TYPE_OPTIONS, "nosniff".to_owned()),
+        ],
+        Body::from_stream(ReaderStream::new(file)),
+    )
+        .into_response())
 }
 
 #[derive(Deserialize)]
@@ -173,9 +236,16 @@ mod tests {
             endpoint: &str,
             payload: Option<&serde_json::Value>,
         ) -> Result<serde_json::Value, crate::rclone::backend::transport::BackendError> {
-            assert_eq!(endpoint, "operations/stat");
             let payload = payload.unwrap();
             assert_eq!(payload["fs"], "drive%20:");
+            if endpoint == "operations/list" {
+                assert_eq!(payload["remote"], "music");
+                assert_eq!(payload["opt"]["recurse"], true);
+                return Ok(
+                    serde_json::json!({"list": [{"Path":"music/şarkı #+%.mp3","IsDir":false}]}),
+                );
+            }
+            assert_eq!(endpoint, "operations/stat");
             assert_eq!(payload["remote"], "music/şarkı #+%.mp3");
             Ok(serde_json::json!({"item": {"Size": 1000, "IsDir": false}}))
         }
@@ -217,6 +287,57 @@ mod tests {
         ])));
         crate::web::routes::build_api_router(state)
     }
+
+    #[tokio::test]
+    async fn remote_archive_route_returns_a_zip() {
+        use tower::ServiceExt;
+
+        let response = media_router()
+            .oneshot(
+                axum::http::Request::builder()
+                    .uri("/stream/archive?remote=drive%2520%3A&path=music")
+                    .header("Cookie", "session=media-session")
+                    .body(axum::body::Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[CONTENT_TYPE], "application/zip");
+        assert_eq!(
+            response.headers()[CONTENT_DISPOSITION],
+            "attachment; filename=\"music.zip\"; filename*=UTF-8''music.zip"
+        );
+
+        let bytes = axum::body::to_bytes(response.into_body(), 1024)
+            .await
+            .unwrap();
+        assert!(bytes.starts_with(b"PK\x03\x04"));
+    }
+
+    #[tokio::test]
+    async fn rejects_invalid_archive_locations_before_listing() {
+        use tower::ServiceExt;
+        for (query, status) in [
+            ("path=drive:folder", StatusCode::BAD_REQUEST),
+            ("remote=:local:&path=folder", StatusCode::BAD_REQUEST),
+            ("path=/tmp/../private", StatusCode::FORBIDDEN),
+            ("remote=drive:&path=", StatusCode::BAD_REQUEST),
+        ] {
+            let response = media_router()
+                .oneshot(
+                    axum::http::Request::builder()
+                        .uri(format!("/stream/archive?{query}"))
+                        .header("Cookie", "session=media-session")
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(response.status(), status, "{query}");
+        }
+    }
+
     #[tokio::test]
     async fn authenticated_media_routes_return_matching_headers_and_bytes() {
         use tower::ServiceExt;

@@ -121,6 +121,7 @@ mod tests {
         let router = crate::web::routes::build_api_router(state);
         for path in [
             "/stream?path=/private",
+            "/stream/archive?path=/private",
             "/stream/remote?remote=private&path=file",
             "/stream/audio-cover?path=/private",
             "/upload",

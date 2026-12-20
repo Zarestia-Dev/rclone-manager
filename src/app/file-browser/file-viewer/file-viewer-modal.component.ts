@@ -173,6 +173,9 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
     if (this.data.isDirectUrl) {
       return false;
     }
+    if (this.currentItem()?.IsDir) {
+      return this.isServer();
+    }
     return this.isServer() || !this.data.isLocal || this.backendService.activeBackend() !== 'Local';
   });
   isNativeOpenVisible = computed(() => {
@@ -1263,12 +1266,7 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
     if (this.isDownloading()) return;
     this.isDownloading.set(true);
     try {
-      await this.downloadService.download(
-        this.fsName,
-        this.currentItem().Path,
-        this.fileName(),
-        this.data.isLocal
-      );
+      await this.downloadService.download(this.fsName, this.currentItem(), this.data.isLocal);
     } catch (err) {
       console.error('Failed to download file:', err);
     } finally {

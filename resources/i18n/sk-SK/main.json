@@ -3713,6 +3713,8 @@
       "reload": "Znova načítať",
       "addToSendTo": "Pridať do ponuky správcu súborov",
       "removeFromSendTo": "Odstrániť z ponuky správcu súborov",
+      "download": "Stiahnuť",
+      "downloadZip": "Stiahnuť ako ZIP",
       "copyLocation": "Kopírovať umiestnenie",
       "selectAll": "Vybrať všetko",
       "removeBookmark": "Odstrániť záložku",

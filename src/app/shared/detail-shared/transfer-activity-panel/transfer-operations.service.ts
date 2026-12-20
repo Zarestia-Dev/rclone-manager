@@ -7,6 +7,7 @@ import {
   RCLONE_ACTIVITY,
   TRANSFER_STATUS,
   CompletedTransfer,
+  createMinimalEntry,
   JobActionType,
   RemoteFeatures,
 } from '@app/types';
@@ -207,8 +208,7 @@ export class TransferOperationsService {
     try {
       await this.downloadService.download(
         fs,
-        item.name,
-        pathUtils.extractName(item.name),
+        createMinimalEntry(item.name, pathUtils.extractName(item.name)),
         false,
         'dashboard'
       );

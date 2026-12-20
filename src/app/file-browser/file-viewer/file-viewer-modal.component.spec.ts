@@ -787,6 +787,16 @@ describe('FileViewerModalComponent', () => {
   });
 
   describe('Download Action', () => {
+    it('offers folder downloads only in the browser', () => {
+      component.data.items = [{ ...mockItems[0], IsDir: true }];
+      component.data.isLocal = false;
+      const server = signal(false);
+      component.isServer = server;
+      expect(component.isDownloadVisible()).toBe(false);
+      server.set(true);
+      expect(component.isDownloadVisible()).toBe(true);
+    });
+
     it('should open direct URL with OpenerService when isDirectUrl is true', async () => {
       component.data.isDirectUrl = true;
       component.data.url = 'https://example.com/download/file.zip';
@@ -802,12 +812,7 @@ describe('FileViewerModalComponent', () => {
       component.data.isDirectUrl = false;
 
       await component.download();
-      expect(downloadServiceMock.download).toHaveBeenCalledWith(
-        'local',
-        mockItems[0].Path,
-        mockItems[0].Name,
-        true
-      );
+      expect(downloadServiceMock.download).toHaveBeenCalledWith('local', mockItems[0], true);
       expect(component.isDownloading()).toBe(false);
     });
   });

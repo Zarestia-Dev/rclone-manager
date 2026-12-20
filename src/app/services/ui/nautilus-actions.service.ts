@@ -112,6 +112,15 @@ export class NautilusActionsService {
     }
   }
 
+  async downloadItem(item: FileBrowserItem): Promise<void> {
+    const { remoteName, isLocal } = this._resolveItemRemoteInfo(item);
+    try {
+      await this.downloadService.download(remoteName, item.entry, isLocal);
+    } catch {
+      // DownloadService already reported the failure.
+    }
+  }
+
   openPropertiesDialog(source: 'contextMenu' | 'bookmark', itemOverride?: FileBrowserItem): void {
     const { item, remoteName, isLocal, path, remoteType } =
       this._resolveItemRemoteInfo(itemOverride);

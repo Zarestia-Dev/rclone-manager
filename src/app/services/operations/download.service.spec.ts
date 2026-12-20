@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { createMinimalEntry } from '@app/types';
 import { DownloadService } from './download.service';
 import { ApiClientService } from '../infrastructure/platform/api-client.service';
 import { NotificationService } from '../ui/notification.service';
@@ -10,6 +11,7 @@ describe('DownloadService', () => {
   let service: DownloadService;
   let apiClientMock: {
     invoke: ReturnType<typeof vi.fn>;
+    getApiBase: ReturnType<typeof vi.fn>;
   };
   let notificationServiceMock: {
     showInfo: ReturnType<typeof vi.fn>;
@@ -23,6 +25,7 @@ describe('DownloadService', () => {
   beforeEach(() => {
     apiClientMock = {
       invoke: vi.fn(),
+      getApiBase: vi.fn().mockReturnValue('/api'),
     };
     notificationServiceMock = {
       showInfo: vi.fn(),
@@ -62,7 +65,7 @@ describe('DownloadService', () => {
     it('should do nothing if save location prompt is cancelled', async () => {
       apiClientMock.invoke.mockResolvedValueOnce(null);
 
-      await service.download('my-remote', 'folder/file.txt', 'file.txt', false);
+      await service.download('my-remote', createMinimalEntry('folder/file.txt'), false);
 
       expect(apiClientMock.invoke).toHaveBeenCalledWith('get_save_file_location', {
         defaultName: 'file.txt',
@@ -76,7 +79,7 @@ describe('DownloadService', () => {
         .mockResolvedValueOnce('/home/user/Downloads/file.txt')
         .mockResolvedValueOnce(undefined);
 
-      await service.download('my-remote', 'folder/file.txt', 'file.txt', false);
+      await service.download('my-remote', createMinimalEntry('folder/file.txt'), false);
 
       expect(apiClientMock.invoke).toHaveBeenCalledWith('get_save_file_location', {
         defaultName: 'file.txt',
@@ -98,7 +101,7 @@ describe('DownloadService', () => {
         .mockRejectedValueOnce(new Error('Disk full'));
 
       await expect(
-        service.download('my-remote', 'folder/file.txt', 'file.txt', false)
+        service.download('my-remote', createMinimalEntry('folder/file.txt'), false)
       ).rejects.toThrow('Disk full');
 
       expect(notificationServiceMock.showError).toHaveBeenCalled();
@@ -115,11 +118,31 @@ describe('DownloadService', () => {
         .spyOn(HTMLAnchorElement.prototype, 'click')
         .mockImplementation((): void => undefined);
 
-      await service.download('remote', 'path/doc.pdf', 'doc.pdf', false);
+      await service.download('remote', createMinimalEntry('path/doc.pdf'), false);
 
-      expect(fileViewerServiceMock.generateUrl).toHaveBeenCalled();
-      expect(clickSpy).toHaveBeenCalled();
+      const link = clickSpy.mock.instances[0] as HTMLAnchorElement;
+      expect(link.download).toBe('doc.pdf');
+      expect(new URL(link.href).searchParams.get('download')).toBe('true');
       expect(notificationServiceMock.showInfo).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['/api/stream?path=%2Fdata%2FMy%20Docs', '', true],
+      ['/api/stream/remote?remote=drive%3A&path=My%20Docs', 'drive', false],
+    ] as const)('preserves the location when archiving %s', async (rawUrl, remote, isLocal) => {
+      fileViewerServiceMock.generateUrl.mockResolvedValueOnce(rawUrl);
+      const click = vi
+        .spyOn(HTMLAnchorElement.prototype, 'click')
+        .mockImplementation(() => undefined);
+      const entry = { ...createMinimalEntry('My Docs'), IsDir: true };
+      await service.download(remote, entry, isLocal);
+
+      expect(fileViewerServiceMock.generateUrl).toHaveBeenCalledWith(entry, remote, isLocal);
+      const link = click.mock.instances[0] as HTMLAnchorElement;
+      const url = new URL(link.href);
+      expect(url.pathname).toBe('/api/stream/archive');
+      expect(url.search).toBe(new URL(rawUrl, window.location.origin).search);
+      expect(link.download).toBe('My Docs.zip');
     });
   });
 

@@ -94,6 +94,8 @@
                 <span class="item-label">{{ 'nautilus.contextMenu.copyPath' | translate }}</span>
               </button>
 
+              <ng-container *ngTemplateOutlet="downloadAction; injector: 'outlet'" />
+
               @if (supportsPublicLink()) {
                 <button class="menu-item" cdkMenuItem (click)="actions.copyPublicLink()">
                   <span class="item-label">{{
@@ -244,8 +246,20 @@
   </div>
 </ng-template>
 
+<ng-template #downloadAction>
+  @if (downloadItem(); as item) {
+    <button class="menu-item" cdkMenuItem (click)="actions.downloadItem(item)">
+      <span class="item-label">{{
+        (item.entry.IsDir ? 'nautilus.contextMenu.downloadZip' : 'nautilus.contextMenu.download')
+          | translate
+      }}</span>
+    </button>
+  }
+</ng-template>
+
 <ng-template #pathOptionsMenuTemplate>
   <div class="material-context-menu" cdkMenu>
+    <ng-container *ngTemplateOutlet="downloadAction; injector: 'outlet'" />
     @if (!isPickerMode() && !tabSvc.activeStarredMode() && tabSvc.activeRemote()) {
       <button class="menu-item" cdkMenuItem (click)="actions.toggleCurrentPathBookmark()">
         <span class="item-label">{{

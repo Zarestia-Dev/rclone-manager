@@ -3663,6 +3663,8 @@
       "reload": "Recharger",
       "addToSendTo": "Ajouter au menu du gestionnaire de fichiers",
       "removeFromSendTo": "Retirer du menu du gestionnaire de fichiers",
+      "download": "Télécharger",
+      "downloadZip": "Télécharger au format ZIP",
       "copyLocation": "Copier l'emplacement",
       "selectAll": "Tout sélectionner",
       "removeBookmark": "Supprimer le signet",

@@ -195,8 +195,7 @@ describe('TransferOperationsService', () => {
     expect(showError).not.toHaveBeenCalled();
     expect(download).toHaveBeenLastCalledWith(
       expect.any(String),
-      item.name,
-      expect.any(String),
+      expect.objectContaining({ Path: item.name, Name: 'file.txt', IsDir: false }),
       false,
       'dashboard'
     );

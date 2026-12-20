@@ -39,6 +39,7 @@ pub fn build_api_router(state: WebServerState) -> Router {
             put(handlers::upload_chunk),
         )
         .route("/stream", get(handlers::stream_file_handler))
+        .route("/stream/archive", get(handlers::stream_archive_handler))
         .route("/stream/remote", get(handlers::stream_remote_file_handler))
         .route("/stream/audio-cover", get(handlers::audio_cover_handler))
         .route_layer(from_fn_with_state(

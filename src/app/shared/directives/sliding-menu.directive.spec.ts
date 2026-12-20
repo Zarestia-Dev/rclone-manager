@@ -57,14 +57,9 @@ describe('SlidingMenuDirective', () => {
     End: 35,
   };
   const press = async (key: string): Promise<void> => {
-    document.activeElement?.dispatchEvent(
-      new KeyboardEvent('keydown', {
-        key,
-        keyCode: KEY_CODES[key],
-        bubbles: true,
-        cancelable: true,
-      })
-    );
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'keyCode', { configurable: true, value: KEY_CODES[key] });
+    document.activeElement?.dispatchEvent(event);
     await settle();
   };
 

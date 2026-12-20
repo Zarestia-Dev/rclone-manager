@@ -16,7 +16,7 @@ import { PathService } from '../infrastructure/platform/path.service';
 import { RemoteFileOperationsService } from '../remote/remote-file-operations.service';
 import { RemoteFacadeService } from '../facade/remote-facade.service';
 import { DownloadService } from '../operations/download.service';
-import { ExplorerRoot, FileBrowserItem } from '@app/types';
+import { createMinimalEntry, ExplorerRoot, FileBrowserItem } from '@app/types';
 
 const remote: ExplorerRoot = { name: 'drive', label: 'Drive', isLocal: false, type: 'drive' };
 
@@ -30,6 +30,7 @@ describe('Nautilus action refresh destination', () => {
     refreshPath: vi.fn(),
   };
   const bookmarks = { isSaved: vi.fn(() => false), toggleItem: vi.fn() };
+  const download = vi.fn();
   const viewer = { open: vi.fn() };
   const fileOps = {
     openNewFolderDialog: vi.fn(),
@@ -49,6 +50,7 @@ describe('Nautilus action refresh destination', () => {
         NautilusActionsService,
         { provide: NautilusTabService, useValue: tab },
         { provide: NautilusFileOperationsService, useValue: fileOps },
+        { provide: DownloadService, useValue: { download } },
         { provide: FileViewerService, useValue: viewer },
         { provide: NautilusService, useValue: bookmarks },
         { provide: ModalService, useValue: modal },
@@ -65,12 +67,20 @@ describe('Nautilus action refresh destination', () => {
           RemoteFileOperationsService,
           RemoteFacadeService,
           RemoteManagementService,
-          DownloadService,
           Clipboard,
         ].map(provide => ({ provide, useValue: {} })),
       ],
     });
     service = TestBed.inject(NautilusActionsService);
+  });
+
+  it('downloads the selected local folder even when the active tab is a remote', async () => {
+    const entry = { ...createMinimalEntry('Documents'), IsDir: true };
+    await service.downloadItem({
+      entry,
+      meta: { remote: '/home/', isLocal: true, remoteType: 'local' },
+    });
+    expect(download).toHaveBeenCalledExactlyOnceWith('/home/', entry, true);
   });
 
   it.each(['photos/旅行 & family', 'Documents', 'photos/'])(

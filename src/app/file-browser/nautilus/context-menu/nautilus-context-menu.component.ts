@@ -9,6 +9,7 @@ import {
   ElementRef,
   ChangeDetectionStrategy,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDividerModule } from '@angular/material/divider';
@@ -34,6 +35,7 @@ import { SlidingMenuDirective } from 'src/app/shared/directives/sliding-menu.dir
   selector: 'app-nautilus-context-menu',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NgTemplateOutlet,
     TranslatePipe,
     MatIconModule,
     MatDividerModule,
@@ -88,6 +90,11 @@ export class NautilusContextMenuComponent {
 
   // Computeds
   protected readonly activeSelectionCount = computed(() => this.tabSvc.activeSelection().size);
+
+  protected readonly downloadItem = computed(() => {
+    if (!this.isServer || this.isPickerMode() || this.activeSelectionCount() !== 1) return null;
+    return this.selectionSvc.getSelectedItemsList(this.getActiveFiles())[0];
+  });
 
   protected readonly supportsPublicLink = this.actions.supportsPublicLink;
 
