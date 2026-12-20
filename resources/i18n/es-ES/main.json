@@ -3663,6 +3663,8 @@
       "reload": "Recargar",
       "addToSendTo": "Agregar al Menú del Administrador de Archivos",
       "removeFromSendTo": "Quitar del Menú del Administrador de Archivos",
+      "download": "Descargar",
+      "downloadZip": "Descargar como ZIP",
       "copyLocation": "Copiar ubicación",
       "selectAll": "Seleccionar todo",
       "removeBookmark": "Eliminar marcador",
