@@ -3,7 +3,7 @@
   @let signIn = browserSignIn();
   <section class="detail-section" aria-live="polite">
     <div class="remote-heading" [class.sign-in]="signIn">
-      <div class="provider-icon" data-tone="accent">
+      <div class="icon-badge large" data-tone="accent">
         <mat-icon [svgIcon]="remoteIcon()" />
       </div>
       <!-- Signing in names the service first; any other question names the remote first. -->
@@ -59,12 +59,10 @@
                 <!-- An example's help is a first line and, at times, an example below it. -->
                 @for (choice of choices(); track $index) {
                   <mat-option [value]="choice.value">
-                    <div class="option-content">
-                      <span class="option-label">{{ choice.label }}</span>
-                      @if (choice.detail) {
-                        <small class="option-description">{{ choice.detail }}</small>
-                      }
-                    </div>
+                    <ng-container
+                      [ngTemplateOutlet]="choiceLabel"
+                      [ngTemplateOutletContext]="{ choice }"
+                    />
                   </mat-option>
                 }
               </mat-select>
@@ -84,12 +82,10 @@
               <mat-autocomplete #examples="matAutocomplete">
                 @for (choice of choices(); track $index) {
                   <mat-option [value]="choice.value">
-                    <div class="option-content">
-                      <span class="option-label">{{ choice.label }}</span>
-                      @if (choice.detail) {
-                        <small class="option-description">{{ choice.detail }}</small>
-                      }
-                    </div>
+                    <ng-container
+                      [ngTemplateOutlet]="choiceLabel"
+                      [ngTemplateOutletContext]="{ choice }"
+                    />
                   </mat-option>
                 }
               </mat-autocomplete>
@@ -125,3 +121,13 @@
     }}
   </p>
 }
+
+<!-- A mat-select finds its options only in its own template, so the label alone is shared. -->
+<ng-template #choiceLabel let-choice="choice">
+  <div class="option-content">
+    <span class="option-label">{{ choice.label }}</span>
+    @if (choice.detail) {
+      <small class="option-description">{{ choice.detail }}</small>
+    }
+  </div>
+</ng-template>

@@ -1,10 +1,28 @@
 @use "../../../styles/mixins" as *;
 
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
 .conf-import {
   @include tool-input-section;
+  flex: 1;
 
   textarea {
     font-family: var(--font-mono);
+  }
+
+  // The dialog's footer for this page: at the bottom edge, pinned while the preview runs past it,
+  // out over the step's padding so no empty band sits under the button.
+  .actions {
+    position: sticky;
+    inset-block-end: 0;
+    margin: auto calc(var(--space-md) * -1) calc(var(--space-md) * -1);
+    padding: var(--space-xs) var(--space-md);
+    background: var(--window-bg-color);
+    border-top: 1px solid var(--border-color);
   }
 }
 

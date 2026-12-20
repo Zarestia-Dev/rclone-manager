@@ -1,8 +1,8 @@
 <mat-tab-group class="cron-tabs">
   <mat-tab [label]="'wizards.appOperation.tabSimple' | translate">
-    <div class="section-title">
+    <p class="section-title">
       {{ 'wizards.appOperation.chooseCommonSchedule' | translate }}
-    </div>
+    </p>
     <div class="preset-cards">
       @for (preset of presetOptions; track preset.key) {
         <button
@@ -239,7 +239,7 @@
       @if (cronValue()) {
         <button
           matSuffix
-          matIconButton
+          class="action-button"
           type="button"
           (click)="cronControl.reset()"
           [attr.aria-label]="'wizards.appOperation.aria.clear' | translate"
@@ -255,28 +255,15 @@
 </mat-tab-group>
 
 @if (cronValue() && validationResponse()?.isValid) {
-  <div class="schedule-preview">
-    <div class="preview-header">
-      <mat-icon svgIcon="check-circle" data-tone="accent"></mat-icon>
-      <span class="preview-title">{{ 'wizards.appOperation.yourSchedule' | translate }}</span>
-    </div>
-    <div class="preview-content">
-      <div class="preview-description">
-        {{ humanReadableSchedule() }}
-      </div>
-      @if (validationResponse()?.nextRun) {
-        <div class="preview-next-runs">
-          <div class="next-run-item">
-            <strong>{{ 'wizards.appOperation.nextRun' | translate }}</strong>
-            {{ formattedNextRun() }}
-          </div>
-        </div>
-      }
-    </div>
-    <div class="preview-technical">
-      <code>{{ cronValue() }}</code>
-    </div>
-  </div>
+  @if (validationResponse()?.nextRun) {
+    <p class="next-run">
+      <mat-icon svgIcon="clock" data-tone="accent" />
+      <span>
+        <strong>{{ 'wizards.appOperation.nextRun' | translate }}</strong>
+        {{ formattedNextRun() }}
+      </span>
+    </p>
+  }
   <app-alert-banner
     class="timezone-banner"
     severity="dim"

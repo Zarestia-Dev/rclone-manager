@@ -117,7 +117,7 @@
               @if (cronExpression()) {
                 <div class="schedule-summary">
                   <span class="human-cron">{{ cronHumanDescription() }}</span>
-                  <code appPill tone="primary">{{ cronExpression() }}</code>
+                  <code appPill size="xs" tone="primary">{{ cronExpression() }}</code>
                   <span
                     class="header-controls-slot"
                     data-header-controls-slot="clearScheduleButton"
@@ -308,30 +308,28 @@
                       }}</span>
                     </div>
                   </div>
-                  <div class="copyurl-inputs-wrapper">
-                    <mat-form-field class="path-input-field url-field">
-                      <input
-                        matInput
-                        formControlName="path"
-                        [placeholder]="'wizards.appOperation.enterDownloadUrl' | translate"
-                      />
-                    </mat-form-field>
-                    <mat-form-field class="path-input-field filename-field">
-                      <input
-                        matInput
-                        formControlName="filename"
-                        [placeholder]="
-                          'wizards.appOperation.copyUrlCustomFilenamePlaceholder' | translate
-                        "
-                      />
-                    </mat-form-field>
+                  <div class="copyurl-inputs-wrapper path-input-field">
+                    <input
+                      class="path-input-field url-field"
+                      formControlName="path"
+                      [placeholder]="'wizards.appOperation.enterDownloadUrl' | translate"
+                    />
+                    <input
+                      class="path-input-field filename-field"
+                      formControlName="filename"
+                      [placeholder]="
+                        'wizards.appOperation.copyUrlCustomFilenamePlaceholder' | translate
+                      "
+                    />
                   </div>
                   @if (sourceItems().length > 1) {
                     <div class="action-suffix">
                       <button
-                        matIconButton
+                        class="action-button"
                         (click)="removePath('source', item.index)"
                         type="button"
+                        [attr.title]="'common.delete' | translate"
+                        [attr.aria-label]="'common.delete' | translate"
                       >
                         <mat-icon svgIcon="trash" data-tone="warn"></mat-icon>
                       </button>

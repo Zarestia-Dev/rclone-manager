@@ -36,7 +36,6 @@ overrides:
       - webkit2gtk-4.1
       - libayatana-appindicator
     recommends:
-      - "rclone: for cloud storage operations"
       - "fuse3: for mounting remote filesystems"
     scripts:
       # pacman runs it after removing the files, never on an upgrade.

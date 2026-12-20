@@ -23,7 +23,7 @@
             (keyup.enter)="clearText().trim() && performObscure()"
           />
           <button
-            matIconButton
+            class="action-button"
             matSuffix
             (click)="togglePasswordVisibility()"
             [attr.aria-label]="(hidePassword() ? 'common.show' : 'common.hide') | translate"
@@ -66,7 +66,7 @@
           <div class="result-box">
             <code class="obscured-val">{{ obscuredText() }}</code>
             <button
-              matIconButton
+              class="action-button"
               [appCopyToClipboard]="obscuredText()"
               [attr.aria-label]="'modals.oauth.copyLink' | translate"
               [attr.title]="'modals.oauth.copyLink' | translate"

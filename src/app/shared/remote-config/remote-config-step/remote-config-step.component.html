@@ -131,58 +131,54 @@
           </button>
         }
       </div>
-      @if (showProviderOverview()) {
-        @if (providerOverview(); as overview) {
-          <section class="provider-overview detail-section" [id]="providerOverviewId">
-            <h3 class="section-title">
-              {{ 'wizards.remoteConfig.providerOverview.title' | translate }}
-            </h3>
-            <p>
-              {{
-                (overview.Virtual
-                  ? 'wizards.remoteConfig.providerOverview.virtualNote'
-                  : 'wizards.remoteConfig.providerOverview.generalNote'
-                ) | translate
-              }}
-            </p>
-            @if (!overview.Virtual) {
-              <div class="detail-section">
-                <span class="section-title">{{
-                  'wizards.remoteConfig.providerOverview.hashes' | translate
-                }}</span>
-                <div class="provider-capabilities">
-                  @for (hash of overview.Hashes ?? []; track $index) {
-                    <span appPill tone="dim" size="xs">{{ hash }}</span>
-                  } @empty {
-                    <span>{{ 'wizards.remoteConfig.providerOverview.noHashes' | translate }}</span>
-                  }
-                </div>
+      @if (showProviderOverview() && providerOverview(); as overview) {
+        <section class="provider-overview detail-section" [id]="providerOverviewId">
+          <h3 class="section-title">
+            {{ 'wizards.remoteConfig.providerOverview.title' | translate }}
+          </h3>
+          <p>
+            {{
+              (overview.Virtual
+                ? 'wizards.remoteConfig.providerOverview.virtualNote'
+                : 'wizards.remoteConfig.providerOverview.generalNote'
+              ) | translate
+            }}
+          </p>
+          @if (!overview.Virtual) {
+            <div class="detail-section">
+              <span class="section-title">{{
+                'wizards.remoteConfig.providerOverview.hashes' | translate
+              }}</span>
+              <div class="pill-group">
+                @for (hash of overview.Hashes ?? []; track $index) {
+                  <span appPill tone="dim" size="xs">{{ hash }}</span>
+                } @empty {
+                  <span>{{ 'wizards.remoteConfig.providerOverview.noHashes' | translate }}</span>
+                }
               </div>
-              <mat-divider></mat-divider>
-
-              <div class="detail-section">
-                <span class="section-title">{{
-                  'wizards.remoteConfig.providerOverview.features' | translate
-                }}</span>
-                <div class="provider-capabilities">
-                  @for (label of providerCapabilities(); track label) {
-                    <span appPill tone="dim" size="xs">{{ label | translate }}</span>
-                  } @empty {
-                    <span>{{
-                      'wizards.remoteConfig.providerOverview.noFeatures' | translate
-                    }}</span>
-                  }
-                </div>
-              </div>
-            }
-
+            </div>
             <mat-divider></mat-divider>
 
-            <a href="https://rclone.org/overview/" target="_blank" rel="noopener noreferrer">
-              {{ 'wizards.remoteConfig.providerOverview.documentation' | translate }}
-            </a>
-          </section>
-        }
+            <div class="detail-section">
+              <span class="section-title">{{
+                'wizards.remoteConfig.providerOverview.features' | translate
+              }}</span>
+              <div class="pill-group">
+                @for (label of providerCapabilities(); track label) {
+                  <span appPill tone="dim" size="xs">{{ label | translate }}</span>
+                } @empty {
+                  <span>{{ 'wizards.remoteConfig.providerOverview.noFeatures' | translate }}</span>
+                }
+              </div>
+            </div>
+          }
+
+          <mat-divider></mat-divider>
+
+          <a href="https://rclone.org/overview/" target="_blank" rel="noopener noreferrer">
+            {{ 'wizards.remoteConfig.providerOverview.documentation' | translate }}
+          </a>
+        </section>
       }
     }
     @if (canCollapseOptions() && !showJsonMode()) {
@@ -192,7 +188,7 @@
       @let nameCtrl = form().get('name');
       <mat-form-field id="section-general" subscriptSizing="dynamic">
         <mat-label>{{ 'wizards.remoteConfig.remoteName' | translate }}</mat-label>
-        <mat-icon matPrefix svgIcon="cloud" class="field-icon"></mat-icon>
+        <mat-icon matPrefix svgIcon="cloud" class="field-icon" />
         <input
           matInput
           formControlName="name"
@@ -229,7 +225,7 @@
               : pField.Help || ('wizards.remoteConfig.authenticationMethod' | translate)
               : remoteType
         }}</mat-label>
-        <mat-icon matPrefix [svgIcon]="currentProviderIcon()" class="field-icon"></mat-icon>
+        <mat-icon matPrefix [svgIcon]="currentProviderIcon()" class="field-icon" />
         <input
           type="text"
           matInput
@@ -333,7 +329,11 @@
       @if (!optionsCollapsed()) {
         <div class="provider-fields" [inert]="disabled()">
           @if (showCommandOptions()) {
-            <app-config-command-options [(options)]="commandOptions" />
+            <app-config-command-options
+              animate.enter="fade-in-out-enter"
+              animate.leave="fade-in-out-leave"
+              [(options)]="commandOptions"
+            />
           }
 
           @if (showJsonMode()) {

@@ -191,7 +191,8 @@ describe('PathFieldComponent', () => {
   });
 
   it('is a combobox while it suggests paths, and a plain text field otherwise', () => {
-    const input = (): HTMLInputElement => fixture.nativeElement.querySelector('input[matInput]');
+    const input = (): HTMLInputElement =>
+      fixture.nativeElement.querySelector('input.path-input-field');
     create(group('local', '/tmp'));
     // The menu trigger would make it a button.
     expect(input().getAttribute('role')).toBe('combobox');
@@ -493,7 +494,7 @@ describe('PathFieldComponent', () => {
     const removed = vi.fn();
     component.removed.subscribe(removed);
     const remove = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-      'button.action-button'
+      'button.action-button:has(mat-icon[svgIcon="trash"])'
     );
     remove?.click();
     expect(removed).toHaveBeenCalledOnce();

@@ -135,7 +135,7 @@
     margin: 0;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-xs);
     font-size: var(--font-size-md);
     font-weight: 600;
 
@@ -165,14 +165,14 @@
   .flag-list {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--space-xs);
   }
 
   .flag-row {
     display: flex;
     align-items: center;
     font-size: var(--font-size-sm);
-    padding: 6px var(--space-xs);
+    padding: var(--space-xs);
     background-color: var(--sidebar-bg-color);
     border-radius: var(--border-radius);
     gap: var(--space-xs);
@@ -199,7 +199,7 @@
 
       mat-checkbox {
         width: 100%;
-        padding: 6px var(--space-xs);
+        padding: var(--space-xs);
         background-color: var(--sidebar-bg-color);
         border-radius: var(--border-radius);
       }

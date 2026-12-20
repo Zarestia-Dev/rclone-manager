@@ -70,7 +70,7 @@ export const CONFIG_MODAL_SIZE: Readonly<ModalSize> = Object.freeze({
 
 /** A standalone remote config window: small while a new remote's type is picked, then the full form. */
 export const CONFIG_WINDOW_SIZE = Object.freeze({ width: 1024, height: 768 });
-export const TYPE_PICKER_WINDOW_SIZE = Object.freeze({ width: 608, height: 416 });
+export const TYPE_PICKER_WINDOW_SIZE = Object.freeze({ width: 608, height: 464 });
 
 export const ABOUT_MODAL_SIZE: Readonly<ModalSize> = Object.freeze({
   width: '362px',

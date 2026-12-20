@@ -1,7 +1,3 @@
-app-alert-banner {
-  margin-top: var(--space-sm);
-}
-
 .dynamic-fields-header {
   display: flex;
   align-items: center;
@@ -11,7 +7,7 @@ app-alert-banner {
 }
 
 .fields-count {
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
   color: var(--dim-color);
 }
 

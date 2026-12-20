@@ -442,6 +442,17 @@
   }
 }
 
+// --- Remote config modal and step (features/modals/remote-management/remote-config-modal,
+// shared/remote-config/remote-config-step) ---
+// Not motion: a scroll timeline draws the line between a pinned bar and the content scrolling
+// under it, so this stays under "reduce motion".
+
+@keyframes remote-config-step-scrolled {
+  to {
+    box-shadow: 0 1px var(--border-color);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   // --- Backend modal (features/modals/settings/backend-modal/backend-modal.component.scss) ---
 

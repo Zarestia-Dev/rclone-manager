@@ -570,6 +570,7 @@ $dark-theme: (
   // Layout Constants
   --titlebar-height: 40px;
   --sidebar-width: 250px;
+  --field-height: 56px; // a Material form field, which bare inputs beside one match
 
   // Global UI Variables
   --bg-elevated: color-mix(in srgb, var(--window-fg-color) 2%, transparent);
@@ -1664,6 +1665,30 @@ mark {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-xs);
+}
+
+// A tinted square holding an icon: `data-tone` colours it, `.large` is the status-card size.
+.icon-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--icon-size-lg);
+  height: var(--icon-size-lg);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated-4);
+  color: var(--dim-color);
+
+  &[data-tone] {
+    background: rgba(var(--tone-rgb), 0.15);
+    color: var(--tone);
+  }
+
+  &.large {
+    width: var(--icon-size-xl);
+    height: var(--icon-size-xl);
+    border-radius: var(--radius-md);
+  }
 }
 
 .empty-state {

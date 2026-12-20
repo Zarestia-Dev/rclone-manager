@@ -111,6 +111,16 @@
   }
 }
 
+// A bar that stays at the top of its scroll area and draws a line under itself once content has
+// scrolled beneath it (a state, so the keyframe stays under "reduce motion").
+@mixin sticky-scroll-edge {
+  position: sticky;
+  inset-block-start: 0;
+  animation: remote-config-step-scrolled linear both;
+  animation-timeline: scroll();
+  animation-range: 0 var(--space-xs);
+}
+
 @mixin tool-input-section {
   display: flex;
   flex-direction: column;

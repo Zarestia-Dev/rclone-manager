@@ -1,3 +1,5 @@
+@use "../../../styles/mixins" as *;
+
 :host {
   display: block;
   min-width: 0;
@@ -13,6 +15,10 @@ form,
   gap: var(--space-md);
 }
 
+form {
+  flex: 1;
+}
+
 .type-search,
 .selected-type,
 .fields-mode-header,
@@ -23,16 +29,21 @@ form,
 }
 
 .type-search {
-  position: sticky;
-  inset-block-start: 0;
+  @include sticky-scroll-edge;
   z-index: 1;
-  padding-block-end: var(--space-xs);
+  margin-inline: calc(var(--space-md) * -1);
+  padding: var(--space-xs) var(--space-md);
   background: var(--window-bg-color);
 
   mat-form-field {
     flex: 1;
     min-width: 0;
   }
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--font-size-lg);
 }
 
 .type-list {
@@ -101,8 +112,14 @@ form,
   gap: var(--space-sm);
   // Only a target for focus after a type is picked, not a control.
   outline: none;
+
   > :not(.names) {
     flex-shrink: 0;
+  }
+
+  > mat-icon {
+    width: var(--icon-size-lg);
+    height: var(--icon-size-lg);
   }
 }
 
@@ -117,14 +134,7 @@ form,
 
   h2 {
     max-width: 100%;
-    margin: 0;
-    font-size: var(--font-size-lg);
   }
-}
-
-.selected-type > mat-icon {
-  width: var(--icon-size-lg);
-  height: var(--icon-size-lg);
 }
 
 .fields-mode-header,
@@ -138,15 +148,15 @@ form,
 }
 
 .signin-hint {
-  font-size: var(--font-size-md);
   margin: 0;
+  font-size: var(--font-size-md);
 }
 
 .provider-overview {
   gap: var(--space-xs);
   margin-top: var(--space-sm);
   padding: var(--space-sm);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-gnome);
   font-size: var(--font-size-md);
 
@@ -172,10 +182,4 @@ form,
   > .detail-section {
     gap: var(--space-xs);
   }
-}
-
-.provider-capabilities {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
 }

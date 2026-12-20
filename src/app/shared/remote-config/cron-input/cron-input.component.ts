@@ -15,7 +15,6 @@ import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatSelectModule } from '@angular/material/select';
-import { MatButtonModule } from '@angular/material/button';
 import { MatNativeDateModule, provideNativeDateAdapter } from '@angular/material/core';
 import { MatTimepickerModule } from '@angular/material/timepicker';
 import {
@@ -34,7 +33,6 @@ import { AutomationService } from 'src/app/services/operations/automation.servic
 import { CronValidationResponse } from '@app/types';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
-import { formatCronHumanReadable } from 'src/app/services/i18n/cron-locale.mapper';
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 import { isServerMode } from 'src/app/services/infrastructure/platform/api-client.service';
 
@@ -84,7 +82,6 @@ const MONTH_OPTIONS: MonthOption[] = [
     MatIconModule,
     MatTabsModule,
     MatSelectModule,
-    MatButtonModule,
     MatNativeDateModule,
     MatTimepickerModule,
     TranslatePipe,
@@ -140,12 +137,6 @@ export class CronInputComponent {
     ),
     { initialValue: 'daily' }
   );
-
-  readonly humanReadableSchedule = computed(() => {
-    const cron = this.cronValue()?.trim();
-    if (!cron) return '';
-    return formatCronHumanReadable(cron, this.translate.currentLang());
-  });
 
   readonly formattedNextRun = computed(() => {
     return this.formatNextRun(this.validationResponse()?.nextRun ?? null);
@@ -367,7 +358,7 @@ export class CronInputComponent {
     const pad = (n: number): string => n.toString().padStart(2, '0');
     const hours = pad(Math.floor(Math.abs(offset) / 60));
     const mins = pad(Math.abs(offset) % 60);
-    return `${timeZone} (UTC${sign}${hours}:${mins})`;
+    return `${timeZone}, UTC${sign}${hours}:${mins}`;
   }
 
   private applyValidationResult(expression: string, result: CronValidationResponse): void {

@@ -47,7 +47,7 @@ describe('ModalService intent wizard', () => {
   it('opens the window of a new remote at the size of the type picker, others at full size', () => {
     const windowSize = (): unknown => openModal.mock.calls.at(-1)?.[2];
     service.openRemoteConfig();
-    expect(windowSize()).toEqual(expect.objectContaining({ width: 608, height: 416 }));
+    expect(windowSize()).toEqual(expect.objectContaining({ width: 608, height: 464 }));
     service.openRemoteConfig({ remoteType: 'drive' });
     expect(windowSize()).toEqual(expect.objectContaining({ width: 1024, height: 768 }));
     service.openRemoteConfig({ remoteName: 'drive' });

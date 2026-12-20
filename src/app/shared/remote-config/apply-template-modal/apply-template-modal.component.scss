@@ -21,7 +21,7 @@
     .template-title-meta {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: var(--space-xxs);
       min-width: 0;
       flex: 1;
 
@@ -55,7 +55,7 @@
 
   .strategy-cards {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
     gap: var(--space-xs);
 
     .strategy-card {
@@ -80,9 +80,9 @@
       }
 
       .strategy-radio {
-        margin-top: 2px;
-        width: 16px;
-        height: 16px;
+        margin-top: var(--space-xxs);
+        width: var(--icon-size-sm);
+        height: var(--icon-size-sm);
         border-radius: 50%;
         border: 2px solid var(--dim-color);
         display: flex;
@@ -91,8 +91,8 @@
         box-sizing: border-box;
 
         .radio-dot {
-          width: 8px;
-          height: 8px;
+          width: var(--space-xs);
+          height: var(--space-xs);
           border-radius: 50%;
           transition: var(--transition-fast);
 
@@ -109,7 +109,7 @@
       .strategy-details {
         display: flex;
         flex-direction: column;
-        gap: 2px;
+        gap: var(--space-xxs);
 
         .strategy-title {
           font-size: var(--font-size-sm);
@@ -151,14 +151,15 @@
     }
 
     .category-card-header {
-      gap: var(--space-xs);
-      padding: var(--space-xs) var(--space-sm);
+      display: block;
+      padding: 0 var(--space-sm);
       background: var(--bg-elevated);
-      cursor: pointer;
-      user-select: none;
-      width: 100%;
-      font: inherit;
-      text-align: left;
+    }
+
+    .category-card-label {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
     }
 
     .diff-item-list {
@@ -180,8 +181,8 @@
 
         .diff-key-wrapper {
           flex: 1;
-          min-width: 120px;
-          max-width: 180px;
+          min-width: 7.5rem;
+          max-width: 11.25rem;
 
           .diff-key {
             font-weight: 600;
@@ -225,7 +226,7 @@
           display: flex;
           align-items: center;
           justify-content: flex-end;
-          min-width: 24px;
+          min-width: var(--space-xl);
         }
       }
     }

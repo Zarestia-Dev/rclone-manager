@@ -26,17 +26,6 @@
   align-items: center;
   gap: var(--space-sm);
 
-  .tile {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    border-radius: var(--radius-sm);
-    background: rgba(var(--tone-rgb), 0.16);
-    color: var(--tone);
-  }
-
   h2 {
     margin: 0;
     font-size: var(--font-size-lg);
@@ -44,9 +33,7 @@
 }
 
 main {
-  flex-direction: column;
-  padding: 0 !important;
-  overflow: hidden !important;
+  overflow: hidden;
 }
 
 .editor-sidenav-container {

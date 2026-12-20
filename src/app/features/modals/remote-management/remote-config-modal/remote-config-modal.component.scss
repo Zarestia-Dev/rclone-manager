@@ -11,7 +11,7 @@
 }
 
 main {
-  overflow: hidden !important;
+  overflow: hidden;
 }
 
 .modal-sidenav-container {
@@ -22,6 +22,12 @@ main {
   width: 100%;
   height: 100%;
   background: var(--window-bg-color);
+}
+
+// The search bar stays at the top while the form scrolls; its line shows once content is under it.
+app-search-container:has(.visible) {
+  @include sticky-scroll-edge;
+  z-index: 2;
 }
 
 .modal-sidebar {
@@ -43,46 +49,30 @@ main {
   flex-direction: column;
   background: var(--window-bg-color);
 
-  .step-container:not(.interactive) {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: var(--space-sm) var(--space-lg);
-    max-width: 100%;
-    gap: var(--space-md);
-    margin: 0 auto;
-    width: 100%;
-    box-sizing: border-box;
+  .step-container {
+    padding: var(--space-md);
 
-    .linked-profiles-panel {
-      .linked-profiles-content {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--space-2xl) * 8)), 1fr));
-        gap: var(--space-lg);
-      }
-    }
-
-    .step {
+    &:not(.interactive) {
       flex: 1;
       display: flex;
       flex-direction: column;
+      gap: var(--space-md);
+
+      @container (width > 40rem) {
+        padding: var(--space-sm) var(--space-lg);
+      }
     }
   }
 
-  .step-container.interactive {
-    width: 100%;
-    box-sizing: border-box;
-    margin: 0 auto;
-    max-width: 100%;
-    padding: var(--space-md);
+  .step {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
   }
 }
 
-// =============================================
-// RESPONSIVE STATES
-// =============================================
-@container (max-width: 40rem) {
-  .step-container:not(.interactive) {
-    padding: var(--space-md) !important;
-  }
+.linked-profiles-content {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-lg);
 }

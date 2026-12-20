@@ -13,11 +13,8 @@ import {
 } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { CdkMenuModule } from '@angular/cdk/menu';
-import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import type {
   DefaultPathOp,
@@ -67,11 +64,8 @@ const INSPECTION_TONES: Readonly<Record<PathInspectionStatus['state'], PillTone>
   selector: 'app-path-field',
   imports: [
     ReactiveFormsModule,
-    MatButtonModule,
     MatDividerModule,
-    MatFormFieldModule,
     MatIconModule,
-    MatInputModule,
     CdkMenuModule,
     TranslatePipe,
     PillDirective,

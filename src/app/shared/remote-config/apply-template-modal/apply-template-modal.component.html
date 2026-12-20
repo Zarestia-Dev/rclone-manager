@@ -101,19 +101,19 @@
       @for (cat of diffResult().categories; track cat) {
         @if (diffResult().byCategory[cat]?.length) {
           <div class="category-diff-card" [class.disabled-cat]="!isCategorySelected(cat)">
-            <button type="button" class="category-card-header" (click)="toggleCategory(cat)">
-              <mat-checkbox
-                [checked]="isCategorySelected(cat)"
-                (change)="toggleCategory(cat)"
-                (click)="$event.stopPropagation()"
-              >
-              </mat-checkbox>
-              <span appPill [tone]="sectionOf(cat).tone" size="xs">
-                <mat-icon [svgIcon]="sectionOf(cat).icon"></mat-icon>
-                {{ sectionOf(cat).label | translate }}
+            <mat-checkbox
+              class="category-card-header"
+              [checked]="isCategorySelected(cat)"
+              (change)="toggleCategory(cat)"
+            >
+              <span class="category-card-label">
+                <span appPill [tone]="sectionOf(cat).tone" size="xs">
+                  <mat-icon [svgIcon]="sectionOf(cat).icon"></mat-icon>
+                  {{ sectionOf(cat).label | translate }}
+                </span>
+                <span appPill size="xs" tone="dim">{{ diffResult().byCategory[cat]?.length }}</span>
               </span>
-              <span appPill size="xs" tone="dim">{{ diffResult().byCategory[cat]?.length }}</span>
-            </button>
+            </mat-checkbox>
 
             @if (isCategorySelected(cat)) {
               <div class="diff-item-list">

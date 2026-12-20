@@ -12,8 +12,7 @@ arch=('x86_64' 'aarch64')
 url="https://github.com/Zarestia-Dev/rclone-manager"
 license=('GPL-3.0-or-later')
 depends=('glibc' 'gcc-libs' 'dbus' 'hicolor-icon-theme')
-optdepends=('rclone: for cloud storage operations'
-            'fuse3: for mounting remote filesystems')
+optdepends=('fuse3: for mounting remote filesystems')
 provides=('rclone-manager-headless')
 conflicts=('rclone-manager-headless')
 replaces=('rclone-manager-headless')

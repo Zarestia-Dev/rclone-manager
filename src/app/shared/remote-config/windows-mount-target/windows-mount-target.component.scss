@@ -89,10 +89,6 @@
 }
 
 .mount-target-hint {
-  color: var(--dim-color);
-  font-size: var(--font-size-sm);
-  margin-block: 0;
-
   // The status line under the name comes and goes while typing: keep its place.
   &.folder-hint {
     min-block-size: 2lh;

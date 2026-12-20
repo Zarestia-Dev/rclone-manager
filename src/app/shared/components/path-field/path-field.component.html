@@ -32,25 +32,23 @@
       }
     </div>
 
-    <mat-form-field class="path-input-field">
-      <!-- The menu trigger would make the field a button: it is a text field, and a combobox while
+    <!-- The menu trigger would make the field a button: it is a text field, and a combobox while
            it suggests paths. -->
-      <input
-        matInput
-        formControlName="path"
-        [placeholder]="placeholderKey() | translate"
-        (input)="onInput($event)"
-        [cdkMenuTriggerFor]="pickerDisabled() || !suggest() ? null : suggestionsMenu"
-        (cdkMenuOpened)="onMenuOpened()"
-        [attr.role]="pickerDisabled() || !suggest() ? null : 'combobox'"
-        [attr.aria-autocomplete]="pickerDisabled() || !suggest() ? null : 'list'"
-      />
-    </mat-form-field>
+    <input
+      class="path-input-field"
+      formControlName="path"
+      [placeholder]="placeholderKey() | translate"
+      (input)="onInput($event)"
+      [cdkMenuTriggerFor]="pickerDisabled() || !suggest() ? null : suggestionsMenu"
+      (cdkMenuOpened)="onMenuOpened()"
+      [attr.role]="pickerDisabled() || !suggest() ? null : 'combobox'"
+      [attr.aria-autocomplete]="pickerDisabled() || !suggest() ? null : 'list'"
+    />
 
     <div class="action-suffix">
       @if (showPicker()) {
         <button
-          matIconButton
+          class="action-button"
           type="button"
           [disabled]="pickerDisabled()"
           [attr.aria-label]="'common.browse' | translate"

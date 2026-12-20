@@ -25,9 +25,7 @@ import {
 
 import { MatButtonModule } from '@angular/material/button';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -84,8 +82,6 @@ interface PathItem {
     NgTemplateOutlet,
     HeaderControlsDirective,
     ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
     MatSelectModule,
     MatSlideToggleModule,
     MatButtonModule,
@@ -377,10 +373,12 @@ export class OperationConfigComponent {
 
   readonly warningBanners = computed(() => {
     const banners: string[] = [];
-    if (this.isNewRemote()) {
+    // While searching, only the notes of a section that matched stay.
+    const general = !this.searchQuery().trim();
+    if (general && this.isNewRemote()) {
       banners.push('wizards.appOperation.completionNote');
     }
-    if (this.isMount() && this.isAndroidNonSafMount()) {
+    if (general && this.isMount() && this.isAndroidNonSafMount()) {
       banners.push('mount.androidRootWarning');
     }
     if (this.showWatchSection() && !this.isWatchPossible()) {
@@ -395,13 +393,14 @@ export class OperationConfigComponent {
 
   readonly infoBanners = computed(() => {
     const banners: string[] = [];
-    if (this.isMount() && this.isAndroidSafMount()) {
+    const general = !this.searchQuery().trim();
+    if (general && this.isMount() && this.isAndroidSafMount()) {
       banners.push('wizards.appOperation.mobileSafMountNote');
     }
-    if (this.isCoreCommandOp()) {
+    if (general && this.isCoreCommandOp()) {
       banners.push('wizards.appOperation.coreCommandNote');
     }
-    if (this.operationType() === 'copyurl') {
+    if (general && this.operationType() === 'copyurl') {
       banners.push('wizards.appOperation.copyUrlFileSettingsWarning');
     }
     if (this.showWatchSection() && this.isWatchPossible()) {
@@ -411,16 +410,16 @@ export class OperationConfigComponent {
       }
     }
     const type = this.operationType();
-    if ((type === 'check' || type === 'cryptcheck') && this.sourceItems().length > 1) {
+    if (general && (type === 'check' || type === 'cryptcheck') && this.sourceItems().length > 1) {
       banners.push('wizards.appOperation.multiSourceOneWayInfo');
     }
-    if (type === 'sync' && this.sourceItems().length > 1) {
+    if (general && type === 'sync' && this.sourceItems().length > 1) {
       banners.push('wizards.appOperation.multiSourceSyncInfo');
       if (this.isWatchEnabled() && this.isWatchPossible() && this.isWatchChangedOnly()) {
         banners.push('wizards.appOperation.multiSourceSyncChangedOnlyNote');
       }
     }
-    if ((type === 'copy' || type === 'move') && this.sourceItems().length > 1) {
+    if (general && (type === 'copy' || type === 'move') && this.sourceItems().length > 1) {
       banners.push(
         type === 'copy'
           ? 'wizards.appOperation.multiSourceCopyInfo'

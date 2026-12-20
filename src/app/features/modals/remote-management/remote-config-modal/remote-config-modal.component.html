@@ -1,5 +1,6 @@
 @let flow = state.interactiveFlowState();
 @let showSidebar = !flow.isActive && !pickingType();
+@let locked = state.isAuthInProgress() || state.isPopulatingForm() || state.loadFailed();
 
 <header data-tauri-drag-region>
   @if (showSidebar) {
@@ -66,10 +67,7 @@
 
     <mat-sidenav-content class="modal-content" [attr.aria-busy]="state.isInitializing()">
       @if (state.isInitializing()) {
-        <section
-          class="step-container"
-          [inert]="state.isAuthInProgress() || state.isPopulatingForm() || state.loadFailed()"
-        >
+        <section class="step-container" [inert]="locked">
           <app-config-form-skeleton [variant]="state.editTarget() ? 'fields' : 'selection'" />
         </section>
       } @else {
@@ -123,12 +121,7 @@
           @if (!flow.isActive) {
             @switch (state.currentStep()) {
               @case (1) {
-                <section
-                  class="step-container"
-                  [inert]="
-                    state.isAuthInProgress() || state.isPopulatingForm() || state.loadFailed()
-                  "
-                >
+                <section class="step-container" [inert]="locked">
                   <app-remote-config-step
                     #step
                     [(changingType)]="changingType"
@@ -172,17 +165,15 @@
                   <section
                     class="step-container"
                     [attr.aria-busy]="state.isLoadingFlags() || state.isLoadingServeFields()"
-                    [inert]="
-                      state.isAuthInProgress() || state.isPopulatingForm() || state.loadFailed()
-                    "
+                    [inert]="locked"
                   >
                     @if (state.isLoadingFlags() && !state.activeFieldsReady()) {
                       <app-config-form-skeleton />
                     } @else {
                       <app-profile-switcher [flagType]="flagType" />
 
-                      @if (LINKED_PROFILE_TYPES.has(flagType)) {
-                        <mat-expansion-panel class="linked-profiles-panel">
+                      @if (LINKED_PROFILE_TYPES.has(flagType) && !state.searchQuery().trim()) {
+                        <mat-expansion-panel>
                           <mat-expansion-panel-header>
                             <mat-panel-title>
                               <mat-icon svgIcon="gear"></mat-icon>
@@ -191,7 +182,7 @@
                               }}</span>
                             </mat-panel-title>
                             <mat-panel-description>
-                              <span appPill tone="primary">{{
+                              <span appPill size="xs" tone="primary">{{
                                 'modals.remoteConfig.advancedProfiles.linked'
                                   | translate: { count: state.linkedProfileSelectFields().length }
                               }}</span>
@@ -271,12 +262,7 @@
                   </section>
                 } @else {
                   <!-- Final step: runtime remote configuration -->
-                  <section
-                    class="step-container"
-                    [inert]="
-                      state.isAuthInProgress() || state.isPopulatingForm() || state.loadFailed()
-                    "
-                  >
+                  <section class="step-container" [inert]="locked">
                     <app-profile-switcher flagType="runtimeRemote" />
 
                     <app-alert-banner

@@ -22,7 +22,7 @@
             <div class="profile-option-row">
               <span class="profile-name truncate">{{ profile.name }}</span>
               <button
-                matIconButton
+                class="action-button"
                 type="button"
                 (click)="state.duplicateProfile(flagType(), profile.name); $event.stopPropagation()"
                 [attr.title]="'modals.remoteConfig.profile.duplicate' | translate"
@@ -37,7 +37,7 @@
 
     <div class="profile-actions">
       <button
-        matIconButton
+        class="action-button"
         (click)="state.startAddProfile(flagType())"
         [attr.title]="'modals.remoteConfig.profile.add' | translate"
       >
@@ -46,7 +46,7 @@
       @if (selProfile) {
         <span class="action-tooltip-anchor" [attr.title]="renameDisabledReason()">
           <button
-            matIconButton
+            class="action-button"
             (click)="state.startEditProfile(flagType())"
             [attr.title]="'modals.remoteConfig.profile.rename' | translate"
             [disabled]="renameDisabled()"
@@ -56,13 +56,12 @@
         </span>
         <span class="action-tooltip-anchor" [attr.title]="deleteReasonFor(selProfile)">
           <button
-            matIconButton
-            data-tone="warn"
+            class="action-button"
             (click)="state.deleteProfile(flagType(), selProfile)"
             [disabled]="deleteDisabledFor(selProfile)"
             [attr.title]="'modals.remoteConfig.profile.delete' | translate"
           >
-            <mat-icon svgIcon="trash"></mat-icon>
+            <mat-icon svgIcon="trash" data-tone="warn"></mat-icon>
           </button>
         </span>
       }
@@ -88,14 +87,14 @@
 
     <div class="profile-actions">
       <button
-        matIconButton
+        class="action-button"
         (click)="state.saveProfile(flagType())"
         [attr.title]="'modals.remoteConfig.profile.save' | translate"
       >
         <mat-icon svgIcon="check-circle" data-tone="primary"></mat-icon>
       </button>
       <button
-        matIconButton
+        class="action-button"
         (click)="state.cancelProfileEdit(flagType())"
         [attr.title]="'modals.remoteConfig.profile.cancel' | translate"
       >

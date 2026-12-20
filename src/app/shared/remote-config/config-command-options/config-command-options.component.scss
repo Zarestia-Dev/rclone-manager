@@ -1,7 +1,6 @@
 :host {
   display: block;
   container-type: inline-size;
-  animation: onboardingEntranceIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .command-options-panel {
@@ -15,11 +14,9 @@
 }
 
 .predefined-chips-row,
-.predefined-chips,
 .option-row,
 .option-key-container,
 .option-controls,
-.option-chip-field,
 .option-chip-input,
 .add-custom-row {
   display: flex;
@@ -28,18 +25,9 @@
   min-width: 0;
 }
 
-.predefined-chips,
-.option-chip-field {
-  flex-wrap: wrap;
-}
-
 .predefined-chips-row {
   align-items: flex-start;
   flex-wrap: wrap;
-}
-
-.predefined-chips {
-  gap: var(--space-xs);
 }
 
 .predefined-label {
@@ -63,12 +51,10 @@
 .option-row {
   gap: var(--space-md);
   padding: var(--space-xs) var(--space-md);
-  min-height: calc(var(--space-2xl) + var(--space-xl));
+  min-height: var(--field-height);
   background: var(--view-bg-color);
   border-bottom: thin solid var(--border-color);
   transition: var(--transition-fast);
-  animation: fadeInUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: min(calc(var(--row-index) * 45ms), 200ms);
 
   &:last-child {
     border-bottom: none;
@@ -80,7 +66,7 @@
 }
 
 .option-key-container {
-  flex: 0 0 calc(var(--space-2xl) * 9);
+  flex: 0 0 min(18rem, 40%);
 }
 
 .option-controls {
@@ -117,7 +103,7 @@
 }
 
 .option-chip-field {
-  gap: var(--space-xs);
+  align-items: center;
   min-height: calc(var(--space-2xl) + var(--space-xs));
   padding: var(--space-xs);
   border-radius: var(--radius-md);
@@ -144,13 +130,7 @@
 }
 
 .add-custom-row {
-  align-items: flex-end;
   gap: var(--space-md);
-  padding: var(--space-sm) var(--space-md);
-  margin-top: var(--space-xs);
-  background: var(--bg-elevated);
-  box-shadow: var(--box-shadow);
-  border-radius: var(--radius-sm);
 }
 
 .custom-key-field {
@@ -169,16 +149,6 @@
 
 .add-custom-btn {
   flex-shrink: 0;
-  height: var(--icon-size-xl);
-  color: var(--dim-color);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  transition: var(--transition-fast);
-
-  &:not([disabled]):hover {
-    color: var(--primary-color);
-    background: var(--hover-bg-color);
-  }
 }
 
 @container (max-width: 35rem) {
@@ -220,12 +190,5 @@
   .add-custom-btn {
     width: 100%;
     justify-content: center;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :host,
-  .option-row {
-    animation: none;
   }
 }

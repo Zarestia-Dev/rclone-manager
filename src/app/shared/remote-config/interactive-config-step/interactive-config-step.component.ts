@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -32,6 +33,7 @@ import { summarizeHelp } from '../../components/setting-control/setting-control.
     SettingRowComponent,
     MatInputModule,
     MatIcon,
+    NgTemplateOutlet,
     TranslatePipe,
     AlertBannerComponent,
   ],

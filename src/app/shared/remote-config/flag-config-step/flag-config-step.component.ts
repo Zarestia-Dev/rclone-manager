@@ -10,9 +10,6 @@ import {
 } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
-import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
   FlagType,
@@ -23,6 +20,7 @@ import {
 import { JsonEditorComponent } from 'src/app/shared/components/json-editor/json-editor.component';
 import { SettingControlComponent } from 'src/app/shared/components/setting-control/setting-control.component';
 import { SettingGroupComponent } from 'src/app/shared/components/setting-group/setting-group.component';
+import { PillDirective } from 'src/app/shared/directives/pill.directive';
 import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
 import { IconService } from 'src/app/services/ui/icon.service';
 import { ConfigSearchService } from 'src/app/services/remote/config-search.service';
@@ -37,15 +35,13 @@ import { ConfigFormSkeletonComponent } from 'src/app/shared/remote-config/config
   imports: [
     ConfigFormSkeletonComponent,
     ReactiveFormsModule,
-    MatFormFieldModule,
-    MatSelectModule,
     MatIconModule,
-    MatButtonModule,
     SettingControlComponent,
     SettingGroupComponent,
     JsonEditorComponent,
     TranslatePipe,
     AlertBannerComponent,
+    PillDirective,
   ],
   templateUrl: './flag-config-step.component.html',
   styleUrl: './flag-config-step.component.scss',

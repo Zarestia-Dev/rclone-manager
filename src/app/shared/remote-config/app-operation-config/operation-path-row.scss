@@ -11,7 +11,7 @@
 .path-item-row {
   display: flex;
   align-items: stretch;
-  min-height: calc(var(--space-2xl) + var(--space-xl));
+  min-height: var(--field-height);
   border-bottom: 1px solid var(--border-color);
 
   &:last-child {
@@ -34,41 +34,26 @@
     }
   }
 
-  mat-form-field.path-input-field {
+  // The field is the row: a bare input with the row's own height, no Material form field.
+  input.path-input-field {
     flex: 1;
-    width: auto;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 0 var(--space-md);
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--window-fg-color);
+    font: inherit;
+    font-size: var(--font-size-lg);
 
-    ::ng-deep {
-      .mat-mdc-text-field-wrapper {
-        background: transparent !important;
-        border: none !important;
-        border-radius: 0 !important;
-        padding: 0 var(--space-md) !important;
-        box-shadow: none !important;
-        height: 100%;
-      }
-      .mat-mdc-form-field-flex {
-        height: 100%;
-        align-items: center;
-      }
-      .mat-mdc-form-field-infix {
-        padding: 0 !important;
-        min-height: auto !important;
-      }
-      .mdc-line-ripple,
-      .mat-mdc-form-field-subscript-wrapper {
-        display: none !important;
-      }
+    &::placeholder {
+      color: var(--dim-color);
+      opacity: 0.6;
     }
 
-    input {
-      font-size: var(--font-size-lg);
-      color: var(--window-fg-color);
-
-      &::placeholder {
-        color: var(--dim-color);
-        opacity: 0.6;
-      }
+    &:disabled {
+      color: var(--dim-color);
     }
   }
 
@@ -77,4 +62,36 @@
     align-items: center;
     padding-right: var(--space-xxs);
   }
+}
+
+// Narrow: the type sits above its field, which takes the whole width.
+@container (max-width: 40rem) {
+  .path-item-row:has(> .path-type-selector) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    height: auto;
+
+    > .path-type-selector {
+      grid-column: 1 / span 2;
+      justify-content: center;
+      padding: var(--space-xs) var(--space-md);
+      border-right: none;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    > .path-input-field {
+      grid-column: 1;
+    }
+
+    > input.path-input-field {
+      width: 100%;
+      height: var(--field-height);
+    }
+  }
+}
+
+.mount-target-hint {
+  margin-block: 0;
+  color: var(--dim-color);
+  font-size: var(--font-size-sm);
 }

@@ -68,18 +68,6 @@
     padding-right: var(--space-lg);
   }
 
-  .tile {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 40px;
-    height: 40px;
-    border-radius: var(--radius-xs);
-    background: rgba(var(--tone-rgb), 0.16);
-    color: var(--tone);
-  }
-
   .card-title {
     display: flex;
     flex-direction: column;

@@ -155,7 +155,9 @@
 
       <section class="step-content" [attr.aria-busy]="isLoading()" [attr.data-tone]="head().tone">
         <div class="page-head">
-          <span class="tile"><mat-icon [svgIcon]="head().icon"></mat-icon></span>
+          <span class="icon-badge large" [attr.data-tone]="head().tone"
+            ><mat-icon [svgIcon]="head().icon"></mat-icon
+          ></span>
           <h2>
             @if (head().key; as key) {
               {{ key | translate }}

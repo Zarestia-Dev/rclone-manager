@@ -4,7 +4,7 @@
       <span class="predefined-label">
         {{ 'wizards.remoteConfig.quickAdd' | translate }}
       </span>
-      <div class="predefined-chips">
+      <div class="pill-group">
         @for (p of availablePredefinedOptions(); track p.key) {
           <button
             type="button"
@@ -22,8 +22,8 @@
 
   @if (commandOptionsView().length > 0) {
     <div class="active-options">
-      @for (opt of commandOptionsView(); track opt.key; let i = $index) {
-        <div class="option-row" [style.--row-index]="i">
+      @for (opt of commandOptionsView(); track opt.key) {
+        <div class="option-row">
           <div class="option-key-container">
             <span class="option-key truncate" [attr.title]="opt.description | translate">{{
               opt.key
@@ -41,26 +41,27 @@
               @case ('string') {
                 <mat-form-field class="option-value-field no-subscript">
                   <input
+                    #stringInput
                     matInput
                     [value]="opt.stringValue"
-                    (input)="updateOption(opt.key, $any($event.target).value)"
-                    placeholder="value"
+                    (input)="updateOption(opt.key, stringInput.value)"
                   />
                 </mat-form-field>
               }
               @case ('number') {
                 <mat-form-field class="option-value-field no-subscript">
                   <input
+                    #numberInput
                     matInput
                     type="number"
                     [value]="opt.stringValue"
-                    (input)="updateNumberOption(opt.key, $any($event.target).value)"
+                    (input)="updateNumberOption(opt.key, numberInput.value)"
                     placeholder="0"
                   />
                 </mat-form-field>
               }
               @case ('array') {
-                <div class="option-chip-field no-subscript">
+                <div class="pill-group option-chip-field">
                   @for (chip of opt.arrayValue; track $index; let ci = $index) {
                     <div appPill>
                       <span>{{ chip }}</span>
@@ -84,8 +85,8 @@
                     <button
                       type="button"
                       class="action-button"
-                      matIconButton
                       [disabled]="!arrayInput.value"
+                      [attr.aria-label]="'wizards.remoteConfig.addValue' | translate"
                       (click)="handleArrayChipKeydown(opt.key, $event, arrayInput)"
                     >
                       <mat-icon svgIcon="plus"></mat-icon>
@@ -95,11 +96,11 @@
               }
             }
             <button
-              matIconButton
               type="button"
               class="action-button"
               (click)="removeOption(opt.key)"
               [attr.title]="'wizards.remoteConfig.removeOption' | translate"
+              [attr.aria-label]="'wizards.remoteConfig.removeOption' | translate"
             >
               <mat-icon svgIcon="trash" />
             </button>
@@ -114,9 +115,10 @@
       <mat-label>{{ 'wizards.remoteConfig.optionKey' | translate }}</mat-label>
       <mat-icon matPrefix svgIcon="terminal" class="field-icon" />
       <input
+        #keyInput
         matInput
         [value]="newOptionKey()"
-        (input)="newOptionKey.set($any($event.target).value)"
+        (input)="newOptionKey.set(keyInput.value)"
         (keydown.enter)="addCustomOption()"
         [placeholder]="'wizards.remoteConfig.optionKeyPlaceholder' | translate"
       />

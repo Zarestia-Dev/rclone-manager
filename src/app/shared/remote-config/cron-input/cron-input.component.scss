@@ -19,12 +19,12 @@
 // Preset Cards Grid
 .preset-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
   gap: var(--space-md);
 }
 
 .preset-card {
-  flex-direction: column !important;
+  flex-direction: column;
   padding: var(--space-md);
   box-shadow: var(--ring-border);
   border-radius: var(--radius-sm);
@@ -79,65 +79,23 @@
 }
 
 .inline-field {
-  min-width: 140px;
-  max-width: 200px;
+  min-width: 8.75rem;
+  max-width: 12.5rem;
 }
 
-// Schedule Preview
-.schedule-preview {
-  padding: var(--space-md);
-  margin: var(--space-md);
-  background: rgba(var(--accent-color-rgb), 0.08);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--ring-accent);
-}
-
-.preview-header {
+.next-run {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
-  margin-bottom: var(--space-xs);
-
-  .preview-title {
-    font-size: var(--font-size-base);
-    font-weight: 600;
-    color: var(--window-fg-color);
-  }
-}
-
-.preview-content {
-  margin-bottom: var(--space-xs);
-}
-
-.preview-description {
-  font-size: var(--font-size-xl);
-  font-weight: 500;
-  color: var(--window-fg-color);
-  margin-bottom: var(--space-xxs);
-}
-
-.preview-next-runs {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xxs);
-}
-
-.next-run-item {
+  margin: var(--space-md) var(--space-md) var(--space-xs);
   font-size: var(--font-size-md);
   color: var(--dim-color);
-}
 
-.preview-technical {
-  padding-top: var(--space-xs);
-  border-top: 1px solid var(--border-color);
-
-  code {
-    font-family: var(--font-mono);
-    font-size: var(--font-size-sm);
-    color: var(--dim-color);
-    background: var(--shadow-color);
-    padding: var(--space-xxs) var(--space-xs);
-    border-radius: var(--radius-xxs);
+  mat-icon {
+    flex: none;
+    width: var(--icon-size-sm);
+    height: var(--icon-size-sm);
+    font-size: var(--icon-size-sm);
   }
 }
 
@@ -145,7 +103,7 @@
 
 .advanced-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(11.25rem, 1fr));
   gap: var(--space-md);
 }
 
@@ -156,14 +114,14 @@
 }
 
 // Responsive
-@media (max-width: 768px) {
+@container (max-width: 48rem) {
   .preset-cards {
-    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
   }
 
   .inline-field {
     flex: 1 1 auto;
-    min-width: 120px;
+    min-width: 7.5rem;
   }
 
   .advanced-fields {

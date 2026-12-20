@@ -16,8 +16,8 @@ import { LogicalSize, getCurrentWindow } from '@tauri-apps/api/window';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSelectModule } from '@angular/material/select';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatExpansionModule } from '@angular/material/expansion';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSidenavModule, MatDrawerMode } from '@angular/material/sidenav';
 import { RemoteConfigStepComponent } from '../../../../shared/remote-config/remote-config-step/remote-config-step.component';
 import { FlagConfigStepComponent } from '../../../../shared/remote-config/flag-config-step/flag-config-step.component';
@@ -154,7 +154,7 @@ export class RemoteConfigModalComponent {
     if (compact) {
       effect(() => {
         if (this.pickingType()) {
-          this.dialogRef.updateSize('min(95vw, 38rem)', 'min(90vh, 26rem)');
+          this.dialogRef.updateSize('min(95vw, 38rem)', 'min(90vh, 29rem)');
         } else if (
           this.state.interactiveFlowState().isActive ||
           (this.state.currentStep() === 1 && !this.isSidebarOpen())

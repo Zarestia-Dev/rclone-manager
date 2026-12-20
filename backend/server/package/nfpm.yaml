@@ -16,8 +16,6 @@ license: GPL-3.0-or-later
 description: |-
   User-friendly web interface for rclone, with a system tray.
   Opens in the browser; needs no GTK, WebKit or display server.
-recommends:
-  - rclone
 contents:
   - src: backend/target/package/rclone-manager-server
     dst: /usr/bin/rclone-manager-server
@@ -83,7 +81,6 @@ overrides:
       - dbus
       - hicolor-icon-theme
     recommends:
-      - "rclone: for cloud storage operations"
       - "fuse3: for mounting remote filesystems"
     conflicts:
       - rclone-manager-headless

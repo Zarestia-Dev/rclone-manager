@@ -26,25 +26,22 @@
 @if (folder) {
   <div class="path-list">
     <div class="path-item-row mount-path-row" data-tone="purple">
-      <mat-form-field class="path-input-field">
-        <input
-          #folderInput
-          matInput
-          [formControl]="pathControl()"
-          [placeholder]="'wizards.appOperation.enterDestPath' | translate"
-          [attr.aria-label]="'wizards.appOperation.destinationPath' | translate"
-          [cdkMenuTriggerFor]="locked ? null : folderMenu"
-          #folderTrigger="cdkMenuTriggerFor"
-          (cdkMenuOpened)="openFolderBrowser()"
-          (input)="typeFolderPath($event, folderInput)"
-          (paste)="pasteFolderPath($event, folderInput)"
-        />
-      </mat-form-field>
+      <input
+        class="path-input-field"
+        #folderInput
+        [formControl]="pathControl()"
+        [placeholder]="'wizards.appOperation.enterDestPath' | translate"
+        [attr.aria-label]="'wizards.appOperation.destinationPath' | translate"
+        [cdkMenuTriggerFor]="locked ? null : folderMenu"
+        #folderTrigger="cdkMenuTriggerFor"
+        (cdkMenuOpened)="openFolderBrowser()"
+        (input)="typeFolderPath($event, folderInput)"
+        (paste)="pasteFolderPath($event, folderInput)"
+      />
       <div class="action-suffix">
         @if (status?.state === 'exists' && !folderPathInvalid()) {
           <button
-            matIconButton
-            class="mount-use-parent"
+            class="action-button mount-use-parent"
             type="button"
             [disabled]="locked"
             [attr.title]="'wizards.appOperation.mountUseParent' | translate"
@@ -55,8 +52,7 @@
           </button>
         }
         <button
-          matIconButton
-          class="mount-parent-picker"
+          class="action-button mount-parent-picker"
           type="button"
           [disabled]="folderPickerDisabled() || locked"
           [attr.title]="'wizards.appOperation.mountParentFolder' | translate"

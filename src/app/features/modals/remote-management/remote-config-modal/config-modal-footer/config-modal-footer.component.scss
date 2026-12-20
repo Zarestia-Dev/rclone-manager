@@ -45,10 +45,10 @@
     gap: var(--space-xs);
 
     button {
-      width: 100% !important;
-      margin: 0 !important;
-      padding: 0 var(--space-sm) !important;
-      height: 44px !important;
+      width: 100%;
+      margin: 0;
+      padding: 0 var(--space-sm);
+      height: 44px;
 
       &.cancel-btn,
       &:not(.back-btn):not(.next-btn) {

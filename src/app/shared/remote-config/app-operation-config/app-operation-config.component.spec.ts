@@ -259,7 +259,7 @@ describe('OperationConfigComponent', () => {
   const pressPicker = async (which: 'first' | 'last'): Promise<void> => {
     const fields = fixture.nativeElement.querySelectorAll('app-path-field');
     const field = which === 'first' ? fields[0] : fields[fields.length - 1];
-    (field.querySelector('.mat-mdc-icon-button') as HTMLButtonElement).click();
+    (field.querySelector('button.action-button') as HTMLButtonElement).click();
     await fixture.whenStable();
   };
 
@@ -300,6 +300,19 @@ describe('OperationConfigComponent', () => {
       ).toBe(canEnable);
     }
   );
+
+  it('keeps only the notes of a matched section while searching', () => {
+    backendServiceMock.isAndroid.mockReturnValue(true);
+    const { form } = setupComponent('mount', 'example', true);
+    expect(component.warningBanners()).toContain('wizards.appOperation.completionNote');
+    expect(component.warningBanners()).toContain('mount.androidRootWarning');
+
+    fixture.componentRef.setInput('searchQuery', 'chunk');
+    fixture.detectChanges();
+    expect(form).toBeTruthy();
+    expect(component.warningBanners()).toEqual([]);
+    expect(component.infoBanners()).toEqual([]);
+  });
 
   it('warns that a non-SAF mount needs root only when rclone itself runs on Android', () => {
     setupComponent('mount', 'example', false);

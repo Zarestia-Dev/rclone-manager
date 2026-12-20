@@ -3,14 +3,12 @@
   [attr.aria-busy]="isLoading() || isLoadingServeFields()"
   [inert]="isLoading() || isLoadingServeFields()"
 >
-  <!-- Serve fields loading indicator -->
   @if (isServe() && isLoadingServeFields() && !dynamicFlagFields().length) {
     <app-config-form-skeleton
       [label]="'wizards.remoteConfig.loadingServeOptions' | translate: { type: serveTypeValue() }"
     />
   }
 
-  <!-- FUSE allow-other warning banner -->
   @if (isMount() && isAllowOtherEnabled()) {
     <app-alert-banner
       [title]="'wizards.remoteConfig.allowOtherWarning.title' | translate"
@@ -21,19 +19,11 @@
     />
   }
 
-  <!-- Dynamic flag fields -->
   @if (dynamicFlagFields().length) {
     <div class="dynamic-fields-header">
       <span class="fields-count">
-        @if (showWindowsMountTarget()) {
-          {{
-            'wizards.remoteConfig.advancedSettingsCount'
-              | translate: { count: dynamicFieldBindings().length }
-          }}
-        } @else {
-          {{ dynamicFieldBindings().length }}
-          {{ 'wizards.remoteConfig.fields' | translate }}
-        }
+        {{ 'wizards.remoteConfig.fields' | translate }}
+        <span appPill size="xs" tone="dim">{{ dynamicFieldBindings().length }}</span>
       </span>
       <button
         type="button"

@@ -28,7 +28,7 @@
     ::ng-deep .mat-mdc-list-item {
       &.completed:not(.mdc-list-item--activated) {
         .mat-mdc-list-item-icon {
-          color: var(--primary-color) !important;
+          color: var(--primary-color);
           opacity: 0.6;
         }
 

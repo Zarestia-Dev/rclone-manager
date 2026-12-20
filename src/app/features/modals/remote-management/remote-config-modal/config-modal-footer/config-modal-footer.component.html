@@ -15,9 +15,8 @@
   }
   @if (state.currentStep() > 1 && !state.editTarget() && !flow.isActive) {
     <button
-      matButton="filled"
+      matButton="tonal"
       class="back-btn"
-      data-tone="accent"
       [disabled]="state.isAuthInProgress()"
       (click)="prevStep.emit()"
       animate.enter="fade-in-out-enter"
@@ -104,9 +103,8 @@
     !flow.isActive
   ) {
     <button
-      matButton="filled"
+      matButton="tonal"
       class="next-btn"
-      data-tone="accent"
       (click)="nextStep.emit()"
       [disabled]="state.isNextDisabled()"
       animate.enter="fade-in-out-enter"

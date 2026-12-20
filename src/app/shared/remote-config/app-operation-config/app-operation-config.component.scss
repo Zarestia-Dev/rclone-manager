@@ -113,73 +113,52 @@ app-alert-banner {
   align-items: stretch;
   min-width: 0;
 
-  .url-field {
-    flex: 2;
-    min-width: calc(var(--space-2xl) * 5);
+  input.url-field {
+    min-width: 10rem;
   }
 
-  .filename-field {
-    flex: 1;
-    min-width: calc(var(--space-2xl) * 4);
+  input.filename-field {
+    min-width: 8rem;
     border-left: 1px solid var(--border-color);
   }
 }
 
 @container (max-width: 40rem) {
-  // The URL rows are the only path rows of this view; the path fields lay themselves out.
   .copyurl-inputs-wrapper {
-    grid-column: 1 / span 2;
-    grid-row: 2;
-    flex: none;
     flex-direction: column;
 
-    // Spelled like the shared row's own rule (`.path-item-row mat-form-field.path-input-field`,
-    // which sets `flex: 1`) so that these win: a field with `flex: 1` ignores its height.
-    .copyurl-row & mat-form-field.path-input-field {
+    // A field with `flex: 1` ignores its height, so the stacked fields drop it.
+    > input.path-input-field {
       flex: none;
-      height: calc(var(--space-2xl) + var(--space-xl));
+      height: var(--field-height);
     }
 
-    .copyurl-row & mat-form-field.filename-field {
+    > input.filename-field {
       border-left: none;
       border-top: 1px solid var(--border-color);
     }
   }
 
-  .copyurl-row {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    grid-template-rows: auto auto;
-    height: auto;
+  // The type and the remove button share the first row; the fields take the whole width below.
+  .path-item-row.copyurl-row > .path-type-selector {
+    grid-row: 1;
+  }
 
-    // The label spans the whole header and stays centred; the remove button sits on the same
-    // row at its end, over the label's empty side, instead of pushing the label to one side.
-    > .path-type-selector {
-      grid-column: 1 / span 2;
-      grid-row: 1;
-      justify-content: center;
-      border-right: none;
-      border-bottom: 1px solid var(--border-color);
-      padding: var(--space-xs) var(--space-md);
-    }
+  .path-item-row.copyurl-row > .copyurl-inputs-wrapper {
+    grid-column: 1 / span 2;
+    grid-row: 2;
+  }
 
-    > .action-suffix {
-      grid-column: 2;
-      grid-row: 1;
-      align-self: center;
-    }
+  .copyurl-row > .action-suffix {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
   }
 }
 
-// ── Path row wrapper & status badge ──────────────────────────────────────────
+// ── Path rows ────────────────────────────────────────────────────────────────
 .mount-parent-picker {
   align-self: flex-start;
-}
-
-.mount-target-hint {
-  color: var(--dim-color);
-  font-size: var(--font-size-sm);
-  margin: 0;
 }
 
 .path-row-wrapper {
@@ -187,18 +166,6 @@ app-alert-banner {
   flex-direction: column;
   width: 100%;
   border-bottom: 1px solid var(--border-color);
-
-  > .app-pill {
-    > mat-icon {
-      flex: none;
-    }
-
-    > span {
-      min-inline-size: 0;
-      white-space: normal;
-      overflow-wrap: anywhere;
-    }
-  }
 
   &:last-child {
     border-bottom: none;

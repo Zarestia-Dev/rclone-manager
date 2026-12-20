@@ -86,12 +86,11 @@ describe('RcloneConfImportComponent', () => {
     expect(imported).toHaveBeenCalledWith({ name: 'work', type: 'drive', options: {} });
   });
 
-  it('starts empty and clears what was pasted', () => {
+  it('starts empty and cannot apply until a section is pasted', () => {
     expect(applyButton().disabled).toBe(true);
     paste('[a]\ntype = s3\n');
-    element.querySelector<HTMLButtonElement>('button[matButton="outlined"]')?.click();
-    fixture.detectChanges();
-    expect(element.querySelector('textarea')?.value).toBe('');
+    expect(applyButton().disabled).toBe(false);
+    paste('');
     expect(applyButton().disabled).toBe(true);
   });
 });

@@ -34,7 +34,6 @@ import {
   windowsMountFolderTarget,
 } from '../../utils/path.utils';
 import { MatInputModule } from '@angular/material/input';
-import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -82,7 +81,6 @@ interface MountTargetDraft {
     CdkMenuModule,
     CdkOverlayAutoposDirective,
     ReactiveFormsModule,
-    MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
