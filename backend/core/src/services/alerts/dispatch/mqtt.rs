@@ -112,7 +112,6 @@ fn build_mqtt_options(action: &MqttAction) -> MqttOptions {
     }
 
     if action.use_tls {
-        use rumqttc::tokio_rustls::rustls;
         // Read from the system once: every message opens a connection of its own.
         static TLS: std::sync::LazyLock<std::sync::Arc<rustls::ClientConfig>> =
             std::sync::LazyLock::new(|| {
@@ -122,9 +121,9 @@ fn build_mqtt_options(action: &MqttAction) -> MqttOptions {
                         log::warn!("Failed to add a native cert to MQTT root store: {e}");
                     }
                 }
-                // reqwest builds on aws-lc-rs and the server on ring, so rustls cannot pick
-                // a process default and `ClientConfig::builder()` would panic.
-                let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
+                // Other TLS clients may initialize a different provider, so choose one
+                // explicitly instead of relying on rustls' process default.
+                let provider = std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider());
                 std::sync::Arc::new(
                     rustls::ClientConfig::builder_with_provider(provider)
                         .with_safe_default_protocol_versions()

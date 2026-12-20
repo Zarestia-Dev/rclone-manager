@@ -82,7 +82,7 @@ async fn serve(
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     if let Some((cert, key)) = tls {
         info!("🔒 TLS enabled — https://{addr}");
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         let config = RustlsConfig::from_pem_file(cert, key)
             .await
             .map_err(|e| format!("Failed to load TLS config: {e}"))?;
