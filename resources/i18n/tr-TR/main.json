@@ -3663,6 +3663,8 @@
       "reload": "Yeniden Yükle",
       "addToSendTo": "Dosya Yöneticisi Sağ Tık Menüsüne Ekle",
       "removeFromSendTo": "Dosya Yöneticisi Sağ Tık Menüsünden Kaldır",
+      "download": "İndir",
+      "downloadZip": "ZIP Olarak İndir",
       "copyLocation": "Konumu Kopyala",
       "selectAll": "Tümünü Seç",
       "removeBookmark": "Yer İmini Kaldır",
