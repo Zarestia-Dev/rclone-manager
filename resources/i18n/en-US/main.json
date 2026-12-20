@@ -3663,6 +3663,8 @@
       "reload": "Reload",
       "addToSendTo": "Add to File Manager Menu",
       "removeFromSendTo": "Remove from File Manager Menu",
+      "download": "Download",
+      "downloadZip": "Download as ZIP",
       "copyLocation": "Copy Location",
       "selectAll": "Select All",
       "removeBookmark": "Remove Bookmark",
