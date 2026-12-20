@@ -3613,6 +3613,8 @@
       "reload": "重新載入",
       "addToSendTo": "新增至檔案瀏覽器右鍵選單",
       "removeFromSendTo": "從檔案瀏覽器右鍵選單移除",
+      "download": "下載",
+      "downloadZip": "下載為 ZIP 檔案",
       "copyLocation": "複製位置",
       "selectAll": "全選",
       "removeBookmark": "移除書籤",
