@@ -1,6 +1,6 @@
 {
   "name": "rclone-manager",
-  "version": "0.3.9-beta.1",
+  "version": "0.3.9",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",

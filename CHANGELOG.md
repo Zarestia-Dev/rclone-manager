@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.9] - 2026-12-21
+
 ### Added
 
 - **Download Files and Folders as ZIP** — In the file browser, select one or more items, then right-click them or open **Path options**. **Download** saves a single file. **Download as ZIP** puts folders or several items into one ZIP, each under its own name and with its subfolders and empty folders. The ZIP is built as a job, which you can follow and stop in the job list. In the app, you choose where to save it. In the web UI, the browser download starts at once and the server sends the ZIP while it writes it, so nothing is stored on the server and the browser cannot show the total size. This works with server files and rclone remotes, including in Docker. In the app, files on this computer with the Local backend are left out; use **Compress** for them. ([#465](https://github.com/Zarestia-Dev/rclone-manager/issues/465))

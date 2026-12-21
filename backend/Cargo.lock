@@ -4822,7 +4822,7 @@ checksum = "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
 
 [[package]]
 name = "rclone-manager"
-version = "0.3.9-beta.1"
+version = "0.3.9"
 dependencies = [
  "async-trait",
  "block2",
@@ -4864,7 +4864,7 @@ dependencies = [
 
 [[package]]
 name = "rclone-manager-core"
-version = "0.3.9-beta.1"
+version = "0.3.9"
 dependencies = [
  "async-trait",
  "auto-launch",
@@ -4920,7 +4920,7 @@ dependencies = [
 
 [[package]]
 name = "rclone-manager-server"
-version = "0.3.9-beta.1"
+version = "0.3.9"
 dependencies = [
  "async-stream",
  "async-trait",

@@ -104,6 +104,65 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.3.9" date="2026-12-21">
+      <description>
+        <p>Added</p>
+        <ul>
+          <li>Download as ZIP: Select files or folders in the file browser and download them as one ZIP. The ZIP is built as a job you can follow and stop.</li>
+          <li>Import a single remote from a pasted rclone.conf section in Add New Remote.</li>
+          <li>Visible columns and grid captions in the file browser, and sorting by type.</li>
+          <li>Move tabs and resize panes from the keyboard.</li>
+          <li>Sync and Copy profiles on Windows can read from a Volume Shadow Copy (VSS) snapshot.</li>
+          <li>Remotes defined by RCLONE_CONFIG_ environment variables appear in the remote list (read-only).</li>
+          <li>Browse for paths in the Rclone Flags window and the remote editor.</li>
+          <li>Search by flag understands command-line spellings such as --transfers and RCLONE_TRANSFERS.</li>
+          <li>Notice for rclone's shared client ID on Google Drive, Google Photos, Google Cloud Storage, OneDrive, Huawei Drive and Zoho remotes.</li>
+          <li>Four delete modes for profiles, Quick Runs and workflow steps, including purge and removing empty folders.</li>
+          <li>Docker: choose the file browser's Home folder inside a mounted volume.</li>
+          <li>Edit the rclone config file, with a check before the file is replaced and a restore if the backend cannot load it.</li>
+          <li>Copy and paste remote sections in the config editor.</li>
+          <li>Safeguards for the config file: confirmation before deleting, renaming or moving it, and encryption status in the backend's security settings.</li>
+          <li>Optional sync at boot on Windows, before anyone signs in, through a scheduled task.</li>
+          <li>Server packages for 32-bit Linux (x86, ARMv7 and ARMv6).</li>
+        </ul>
+        <p>Changed</p>
+        <ul>
+          <li>Keyboard navigation in the file browser: a single Tab stop for the file list, with the arrow keys, Shift and Home or End.</li>
+          <li>Fewer requests when browsing remotes; file hashes and remote folder sizes are calculated on request.</li>
+          <li>Folder listings can be cancelled per pane, and command responses are compressed for browsers that support gzip.</li>
+          <li>Large text files open in pages and can be edited at any size.</li>
+          <li>Rename Multiple checks for names already in use and frees each name before reusing it.</li>
+          <li>Updated interface translations and Brazilian Portuguese help for rclone options and providers.</li>
+          <li>Settings are shown as rows with a description and a control, and changes that need a restart collect in one bar.</li>
+          <li>Backend and global options that rclone does not apply per profile are left out.</li>
+          <li>One Add New Remote dialog combines the quick and detailed setup.</li>
+          <li>The built-in rclone of the Android app can use another config file.</li>
+          <li>Code editors keep their view settings: wrap lines, line numbers and font size.</li>
+        </ul>
+        <p>Removed</p>
+        <ul>
+          <li>Updates for 0.3.6 and older through Tauri: those versions now update by hand.</li>
+        </ul>
+        <p>Fixed</p>
+        <ul>
+          <li>Existing delete profiles with remove empty directories enabled now use delete files and empty folders.</li>
+          <li>Rclone is installed during setup even when GitHub refuses the version lookup.</li>
+          <li>Failed file operations show the translated reason.</li>
+          <li>Path macros work when USER and USERNAME are unset.</li>
+          <li>The RC console no longer requires a path for config/usefile with reload.</li>
+          <li>Linux packages no longer install a distribution rclone, which can be too old.</li>
+          <li>Text no longer shows through the line numbers of a code editor.</li>
+          <li>Android file browser: a long press starts a selection, and the top and bottom bars handle multiple items.</li>
+          <li>Editing or cloning a remote no longer saves an OAuth token that rclone has already replaced.</li>
+          <li>Unmounted remotes no longer come back in the Android Files app, and several remotes opened at once keep their mounts.</li>
+          <li>Config password is passed only to rclone, not to scripts or other programs the app starts.</li>
+          <li>Server tray icon appears after sign-in and after an update, and disappears when turned off.</li>
+          <li>Sliding menus no longer shift sideways on Linux.</li>
+          <li>MQTT alerts over TLS work in the server.</li>
+          <li>A downloaded update is read back from the verified cache when it is applied.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.8" date="2026-12-07">
       <description>
         <p>Added</p>
