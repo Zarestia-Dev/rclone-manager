@@ -112,10 +112,14 @@ export class NautilusActionsService {
     }
   }
 
-  async downloadItem(item: FileBrowserItem): Promise<void> {
-    const { remoteName, isLocal } = this._resolveItemRemoteInfo(item);
+  /** One file is saved as it is; folders and several items as one ZIP. All share one remote. */
+  async downloadItems(items: FileBrowserItem[]): Promise<void> {
+    const { remoteName, isLocal } = this._resolveItemRemoteInfo(items[0]);
+    const entries = items.map(item => item.entry);
     try {
-      await this.downloadService.download(remoteName, item.entry, isLocal);
+      await (entries.length > 1
+        ? this.downloadService.downloadZip(remoteName, entries, isLocal)
+        : this.downloadService.download(remoteName, entries[0], isLocal));
     } catch {
       // DownloadService already reported the failure.
     }

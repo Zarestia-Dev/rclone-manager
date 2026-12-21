@@ -103,6 +103,7 @@ pub fn dispatch_invoke(invoke: tauri::ipc::Invoke<tauri::Wry>) -> bool {
         crate::native::files::get_files_location,
         crate::native::files::get_save_file_location,
         crate::native::files::download_file,
+        crate::native::files::download_zip,
         crate::native::theme::set_theme,
         #[cfg(desktop)]
         crate::desktop::debug::open_devtools,

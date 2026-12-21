@@ -19,7 +19,6 @@ export class FileViewerService extends TauriBaseService {
   private readonly vault = inject(VaultService);
   private readonly navigationHistory = inject(NavigationHistoryService);
   private overlayRef: OverlayRef | null = null;
-  private openGeneration = 0;
   private releaseHistory: (() => void) | null = null;
 
   constructor() {
@@ -30,7 +29,6 @@ export class FileViewerService extends TauriBaseService {
   }
 
   private close(): void {
-    this.openGeneration++;
     const releaseHistory = this.releaseHistory;
     this.releaseHistory = null;
     const overlayRef = this.overlayRef;
@@ -64,13 +62,10 @@ export class FileViewerService extends TauriBaseService {
     if (!this.vault.isAccessible()) return;
     const item = items[currentIndex];
     if (!item) return;
-    const generation = ++this.openGeneration;
-    const fileUrl = await this.generateUrl(item, remoteName, isLocal);
-    if (generation !== this.openGeneration || !this.vault.isAccessible()) return;
     await this.attachModalOverlay({
       items,
       currentIndex,
-      url: fileUrl,
+      url: this.generateUrl(item, remoteName, isLocal),
       isLocal,
       remoteName,
     });
@@ -147,7 +142,7 @@ export class FileViewerService extends TauriBaseService {
     }
   }
 
-  async getAudioCover(item: Entry, remoteName: string, isLocal: boolean): Promise<string | null> {
+  getAudioCover(item: Entry, remoteName: string, isLocal: boolean): string {
     const path = item.Path;
 
     if (isLocal) {
@@ -171,16 +166,16 @@ export class FileViewerService extends TauriBaseService {
     }
   }
 
-  async generateUrl(item: Entry, remoteName: string, isLocal: boolean): Promise<string> {
+  generateUrl(item: Entry, remoteName: string, isLocal: boolean): string {
     return this.generateUrlFromPath(item.Path, remoteName, isLocal);
   }
 
-  async resolveRelativePath(
+  resolveRelativePath(
     baseItem: Entry,
     remoteName: string,
     isLocal: boolean,
     relativePath: string
-  ): Promise<string> {
+  ): string {
     if (/^(?:[a-z]+:|\/|#)/i.test(relativePath)) return relativePath;
 
     try {
@@ -195,11 +190,7 @@ export class FileViewerService extends TauriBaseService {
     }
   }
 
-  private async generateUrlFromPath(
-    path: string,
-    remoteName: string,
-    isLocal: boolean
-  ): Promise<string> {
+  private generateUrlFromPath(path: string, remoteName: string, isLocal: boolean): string {
     if (isLocal) {
       const fullPath = pathUtils.joinPath(remoteName, path);
 

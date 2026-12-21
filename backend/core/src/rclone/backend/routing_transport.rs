@@ -2,7 +2,6 @@ use crate::context::AppHandle;
 use async_trait::async_trait;
 use serde_json::Value;
 use std::sync::Arc;
-use tokio::io::AsyncRead;
 
 use crate::rclone::backend::BackendManager;
 use crate::rclone::backend::http_transport::RcHttpBackend;
@@ -100,14 +99,20 @@ impl RcloneTransport for RoutingTransport {
         &self,
         remote: &str,
         path: &str,
-        range: Option<(u64, Option<u64>)>,
-    ) -> Result<Box<dyn AsyncRead + Unpin + Send>, BackendError> {
+        offset: u64,
+        count: u64,
+    ) -> Result<Vec<u8>, BackendError> {
         #[cfg(feature = "librclone")]
         {
             if self.use_librclone().await {
-                return self.lib_transport.read_file(remote, path, range).await;
+                return self
+                    .lib_transport
+                    .read_file(remote, path, offset, count)
+                    .await;
             }
         }
-        self.http_transport.read_file(remote, path, range).await
+        self.http_transport
+            .read_file(remote, path, offset, count)
+            .await
     }
 }

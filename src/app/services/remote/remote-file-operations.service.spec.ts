@@ -442,4 +442,25 @@ describe('RemoteFileOperationsService archives', () => {
       expect.objectContaining({ source: 'drive:a.zip', group: undefined })
     );
   });
+
+  it('sends the content of a saved file as base64, not as a list of numbers', async () => {
+    const bytes = new Uint8Array(70_000).map((_, i) => i % 256);
+    await service.uploadFileSimple('drive:', 'dir', 'a.bin', bytes);
+    const sent = invoke.mock.calls.find(([command]) => command === 'upload_file')?.[1];
+    expect(sent).toEqual({
+      remote: 'drive:',
+      path: 'dir',
+      name: 'a.bin',
+      content: expect.any(String),
+    });
+    expect(Uint8Array.from(atob(sent.content), c => c.charCodeAt(0))).toEqual(bytes);
+  });
+
+  it('sends an empty file as an empty string', async () => {
+    await service.uploadFileSimple('drive:', '', 'empty.txt', new Uint8Array());
+    expect(invoke).toHaveBeenCalledWith(
+      'upload_file',
+      expect.objectContaining({ name: 'empty.txt', content: '' })
+    );
+  });
 });

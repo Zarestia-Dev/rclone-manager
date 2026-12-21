@@ -20,6 +20,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { HttpClient, HttpHeaders, HttpErrorResponse } from '@angular/common/http';
 import { MatIconModule } from '@angular/material/icon';
+import { MatSliderModule } from '@angular/material/slider';
 import { catchError, filter, takeUntil } from 'rxjs/operators';
 import { Subject, of, firstValueFrom } from 'rxjs';
 import { generatePrefixedId } from 'src/app/shared/utils';
@@ -27,9 +28,11 @@ import { marked } from 'marked';
 
 // CodeMirror Imports
 import { EditorView, basicSetup } from 'codemirror';
-import { EditorState, Extension, Compartment } from '@codemirror/state';
+import { EditorState, Extension, Compartment, Prec, StateEffect } from '@codemirror/state';
+import { keymap } from '@codemirror/view';
 import { StreamLanguage } from '@codemirror/language';
 import { closeSearchPanel, searchPanelOpen } from '@codemirror/search';
+import { CdkMenuModule } from '@angular/cdk/menu';
 import { CodeEditorToolbarComponent } from 'src/app/shared/components/code-editor-toolbar/code-editor-toolbar.component';
 import { codeEditorExtensions } from 'src/app/shared/components/code-editor-toolbar/code-editor.extensions';
 
@@ -45,32 +48,58 @@ import { FileViewerService } from 'src/app/services/ui/file-viewer.service';
 import { IconService } from 'src/app/services/ui/icon.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
 import { FormatFileSizePipe } from '@app/pipes';
+import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
+import { PAGE_BYTES, TextWindow, decodePage, unitSize, type KnownEdges } from './paged-text';
+import {
+  TEXT_ENCODINGS,
+  UnencodableCharacterError,
+  encodingLabel,
+  isMultiByteEncoding,
+  type TextEncodingName,
+} from 'src/app/shared/utils/text-encodings.util';
 import { Entry, FilePickerResult, ArchiveListItem } from '@app/types';
 
 import {
   isServerMode,
   isMobile,
 } from 'src/app/services/infrastructure/platform/api-client.service';
-import type { DetectedSignature, HexDumpRow } from 'src/app/shared/utils/binary-signature.util';
+import type {
+  DetectedSignature,
+  HexDumpRow,
+  SaveChange,
+  TextEncodingInfo,
+  TextFile,
+} from 'src/app/shared/utils/binary-signature.util';
 import { prepareHtmlPreview } from 'src/app/shared/utils/html-preview.util';
 
-/** The largest file the viewer reads whole as text, to show or edit; a larger one is read in pages. */
+/** A text file up to this size is read whole when it is opened; a larger one is read in pages. */
 const MAX_TEXT_BYTES = 8 * 1024 * 1024;
+/** Opening a file this large for editing asks first: all of it goes into memory. */
+const LARGE_EDIT_BYTES = 32 * 1024 * 1024;
+/** The encoding a text file is taken to have until its first bytes say otherwise. */
+const UTF8: TextEncodingInfo = { encoding: 'utf-8', bomLength: 0 };
+/** What the user is told before editing a file that saving does not write back as it was. */
+const SAVE_CHANGE_MESSAGES = {
+  lineBreaks: 'fileBrowser.fileViewer.saveChangeLineBreaks',
+  characters: 'fileBrowser.fileViewer.saveChangeCharacters',
+  encoding: 'fileBrowser.fileViewer.saveChangeEncoding',
+} as const;
 /** What the viewer reads of a binary file: enough to tell what it is. */
 const PREVIEW_BYTES = 64 * 1024;
-/** What the viewer reads of a large text file at a time, as the editor scrolls toward its end. */
-const PAGE_BYTES = 1024 * 1024;
 
 @Component({
   selector: 'app-file-viewer-modal',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    CdkMenuModule,
     MatButtonModule,
     MatIconModule,
+    MatSliderModule,
     FormatFileSizePipe,
     TranslatePipe,
     CodeEditorToolbarComponent,
   ],
+  providers: [FormatFileSizePipe],
   templateUrl: './file-viewer-modal.component.html',
   styleUrls: ['./file-viewer-modal.component.scss'],
 })
@@ -98,12 +127,25 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
   private readonly pathService = inject(PathService);
   private readonly jobManagementService = inject(JobManagementService);
   private readonly fileSystemService = inject(FileSystemService);
+  private readonly backendTranslation = inject(BackendTranslationService);
+  private readonly formatSize = inject(FormatFileSizePipe);
 
   private readonly readJobGroup = `ui/file-viewer/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   private activeProbeImg: HTMLImageElement | null = null;
   private lastRenderedText: string | null = null;
   private lastRenderedHtml: string | null = null;
-  private htmlPreviewGeneration = 0;
+  /** How the open text file is encoded; it is saved the same way, with its BOM. */
+  private readonly fileEncoding = signal<TextEncodingInfo>(UTF8);
+  /** The line break of the open text file: the editor holds `\n`, a file of `\r\n` is saved as it was. */
+  private lineBreak: TextFile['lineBreak'] = '\n';
+  /** What saving the open file changes besides the user's edits: its text is not restored byte for byte. */
+  private saveChange: SaveChange | null = null;
+  /** All the bytes of the open text file, once they are read whole: another encoding reads them again. */
+  private fileBytes: Uint8Array | null = null;
+  /** The encodings to choose from, and the one the open file is read in. */
+  readonly encodings = TEXT_ENCODINGS;
+  readonly encodingName = computed(() => this.fileEncoding().encoding);
+  readonly encodingLabel = computed(() => encodingLabel(this.encodingName()));
 
   public currentUrl = signal<string>('');
   public readonly detectedSignature = signal<DetectedSignature | null>(null);
@@ -173,9 +215,6 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
     if (this.data.isDirectUrl) {
       return false;
     }
-    if (this.currentItem()?.IsDir) {
-      return this.isServer();
-    }
     return this.isServer() || !this.data.isLocal || this.backendService.activeBackend() !== 'Local';
   });
   isNativeOpenVisible = computed(() => {
@@ -188,7 +227,6 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
   isLoading = signal(true);
   isDownloading = signal(false);
   isOpeningNative = signal(false);
-  isLoadingCover = signal(false);
   parsedArchiveItems = signal<ArchiveListItem[]>([]);
   isExtracting = signal(false);
   archiveError = signal<string | null>(null);
@@ -196,19 +234,32 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
 
   // Editing state
   isEditing = signal(false);
-  /** A text file too large to open whole is read in pages, and cannot be edited. */
+  /** A large text file is read through a window of pages until it is opened for editing. */
   isPaged = signal(false);
-  private pagedOffset = 0;
-  private pagedDecoder: TextDecoder | null = null;
+  /** The part of a paged file the editor holds, in bytes of the file. */
+  readonly windowStart = signal(0);
+  readonly windowEnd = signal(0);
+  /** Where the window starts, in thousandths of the file: the slider's position. */
+  readonly pagePosition = computed(() =>
+    Math.round((this.windowStart() * 1000) / (this.fileSize() || 1))
+  );
+  /** True while a large file is read whole to be edited. */
+  readonly isPreparingEdit = signal(false);
+  private textWindow: TextWindow | null = null;
   private isLoadingPage = false;
+  /** A page could not be read: the editor asks again only once the reader has left the edge. */
+  private pageReadFailed = false;
+  /** Counts the page reads; a read whose number is no longer the latest was overtaken. */
+  private pageRequest = 0;
+  /** The editor's text as of the last time it was read; see `currentEdit`. */
   editContent = signal('');
+  private editChanged = false;
 
   // Markdown preview
   showMarkdownPreview = signal(false);
   renderedMarkdown = signal<SafeHtml>('');
   readonly showHtmlPreview = signal(false);
   readonly renderedHtml = signal<SafeHtml>('');
-  readonly isPreparingPreview = signal(false);
   readonly isPreviewing = computed(() => this.showMarkdownPreview() || this.showHtmlPreview());
   readonly isHtmlFile = computed(() => /\.(?:html?|xhtml|xht|shtml)$/i.test(this.fileName()));
   readonly canPreviewText = computed(() => this.isMarkdownFile() || this.isHtmlFile());
@@ -226,6 +277,8 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
   readonly codeLanguage = computed(() => this.fileName().split('.').pop()?.toUpperCase() ?? '');
   private readonly readOnlyCompartment = new Compartment();
   private readonly editableCompartment = new Compartment();
+  /** Hides the line numbers while the window does not start at the file's start: they would be wrong. */
+  private readonly lineNumbersCompartment = new Compartment();
 
   // Cancel pending requests when component updates or destroys
   private cancelCurrentRequest$ = new Subject<void>();
@@ -247,7 +300,6 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
       this.slideAnimationFrame = null;
     }
     this.loadGeneration++;
-    this.htmlPreviewGeneration++;
     this.cancelProbeImg();
     this.cancelCurrentRequest$.next();
     this.cancelCurrentRequest$.complete();
@@ -285,29 +337,72 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
   /**
    * Start editing the current file
    */
-  startEditing(): void {
+  async startEditing(): Promise<void> {
+    if (this.isPaged()) {
+      if (!(await this.readWholeFile())) return;
+    } else if (this.saveChange && !(await this.confirmSaveChange())) {
+      return;
+    }
     this.editContent.set(this.textContent());
+    this.editChanged = false;
     this.isEditing.set(true);
     this.resetPreview();
     this.setEditorReadOnly(false, this.editContent());
   }
 
-  /**
-   * Cancel editing
-   */
-  cancelEditing(): void {
+  /** Leaves editing; changes that were not saved are given up only when the user agrees. */
+  async cancelEditing(): Promise<void> {
+    if (this.hasUnsavedEdits() && !(await this.confirmDiscard())) return;
     this.isEditing.set(false);
     this.editContent.set('');
+    this.editChanged = false;
     this.resetPreview();
     this.setEditorReadOnly(true, this.textContent());
   }
 
-  /** Leaves any preview, and drops one that is still being prepared. */
+  /** Leaves any preview. */
   private resetPreview(): void {
     this.showMarkdownPreview.set(false);
     this.showHtmlPreview.set(false);
-    this.htmlPreviewGeneration++;
-    this.isPreparingPreview.set(false);
+  }
+
+  /** The text being edited. The editor is read only when asked: a large file is not copied on every key. */
+  private currentEdit(): string {
+    if (this.editorView && this.editChanged) {
+      this.editContent.set(this.editorView.state.doc.toString());
+      this.editChanged = false;
+    }
+    return this.editContent();
+  }
+
+  /**
+   * Reads a text file's bytes in `encoding` and returns its text as the editor holds it. Saving
+   * writes the text back in the same encoding and with the same line breaks; `saveChange` says
+   * what differs from the file when it does not come back as it was.
+   */
+  private decodeFile(bytes: Uint8Array, encoding = binaryUtil.detectTextEncoding(bytes)): string {
+    const file = binaryUtil.readTextFile(bytes, encoding);
+    this.fileEncoding.set(encoding);
+    this.lineBreak = file.lineBreak;
+    this.saveChange = file.saveChange;
+    return file.text;
+  }
+
+  /** Reads the file again in another encoding; a large file is read in pages when each of its characters is one byte. */
+  async changeEncoding(name: TextEncodingName): Promise<void> {
+    if (name === this.encodingName() || this.isEditing()) return;
+    const generation = this.loadGeneration;
+    // A file cut into pages cannot be cut anywhere in an encoding with more bytes for a character.
+    if (this.isPaged() && !isMultiByteEncoding(name)) {
+      this.fileEncoding.set({ encoding: name, bomLength: 0 });
+      await this.jumpTo(this.windowStart());
+      return;
+    }
+    const bytes = this.fileBytes ?? (await this.fetchWholeFile());
+    if (!bytes || generation !== this.loadGeneration) return;
+    const text = this.decodeFile(bytes, binaryUtil.textEncodingFor(bytes, name));
+    this.showWholeFile(bytes, text);
+    this.setEditorReadOnly(true, text);
   }
 
   private setEditorReadOnly(readOnly: boolean, content?: string): void {
@@ -351,12 +446,23 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
       codeEditorExtensions(this.translate),
       this.editableCompartment.of(EditorView.editable.of(!readOnly)),
       this.readOnlyCompartment.of(EditorState.readOnly.of(readOnly)),
+      this.lineNumbersCompartment.of([]),
+      // Copying a large document on every key would stall the editor: it is read when needed.
       EditorView.updateListener.of(update => {
-        if (update.docChanged && this.isEditing()) {
-          this.editContent.set(update.state.doc.toString());
-        }
+        if (update.docChanged && this.isEditing()) this.editChanged = true;
       }),
     ];
+    if (this.isPaged()) {
+      // The ends of the file are not in the editor, so the keys for them ask the file.
+      extensions.push(
+        Prec.highest(
+          keymap.of([
+            { key: 'Mod-End', run: (): boolean => this.jumpFromKey(true) },
+            { key: 'Mod-Home', run: (): boolean => this.jumpFromKey(false) },
+          ])
+        )
+      );
+    }
 
     // Lazy-load the language extension matching the file extension.
     // Only the actually needed language pack is dynamically imported,
@@ -376,52 +482,238 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
     });
     this.codeEditor.set(this.editorView);
     if (this.isPaged()) {
-      this.editorView.scrollDOM.addEventListener('scroll', () => this.loadPageIfNearEnd());
+      this.editorView.scrollDOM.addEventListener('scroll', () => this.loadPagesAroundViewport());
     }
   }
 
-  /** Reads the next page of a paged file once the editor has scrolled close to what is loaded. */
-  private loadPageIfNearEnd(): void {
+  /** Reads the next or the previous page of a paged file once the editor is scrolled close to what it holds. */
+  private loadPagesAroundViewport(): void {
     const dom = this.editorView?.scrollDOM;
-    if (dom && dom.scrollHeight - dom.scrollTop - dom.clientHeight < dom.clientHeight * 3) {
-      void this.loadNextPage();
-    }
+    const textWindow = this.textWindow;
+    if (!dom || !textWindow || !this.isPaged() || this.isLoadingPage) return;
+    const margin = dom.clientHeight * 3;
+    const nearEnd =
+      !textWindow.atEnd && dom.scrollHeight - dom.scrollTop - dom.clientHeight < margin;
+    const nearStart = !textWindow.atStart && dom.scrollTop < margin;
+    if (!nearEnd && !nearStart) this.pageReadFailed = false;
+    else if (!this.pageReadFailed) void this.loadPage(nearEnd);
   }
 
-  async loadNextPage(): Promise<void> {
-    const size = this.fileSize() ?? 0;
-    if (!this.pagedDecoder || this.isLoadingPage || this.pagedOffset >= size) return;
+  /** Adds the page after (or before) the window, and lets go of the page at its other end when it is full. */
+  async loadPage(forward: boolean): Promise<void> {
+    const textWindow = this.textWindow;
+    const view = this.editorView;
+    if (!textWindow || !view || this.isLoadingPage) return;
     const generation = this.loadGeneration;
+    const request = ++this.pageRequest;
     this.isLoadingPage = true;
     try {
-      const end = Math.min(this.pagedOffset + PAGE_BYTES, size) - 1;
+      const start = forward ? textWindow.end : Math.max(0, textWindow.start - PAGE_BYTES);
+      const end = forward
+        ? Math.min(textWindow.end + PAGE_BYTES, textWindow.size)
+        : textWindow.start;
+      const read = await this.readPage(
+        start,
+        end,
+        { start: forward || start === 0, end: !forward || end >= textWindow.size },
+        textWindow.size
+      );
+      if (!read || request !== this.pageRequest || generation !== this.loadGeneration) return;
+      // A server that sends nothing more ends the file.
+      if (forward && read.page.end <= textWindow.end) textWindow.size = textWindow.end;
+      const length = view.state.doc.length;
+      // Text put in front of the first line the reader sees must not push it out of view; at the
+      // very start of the document the editor's own scroll anchor stays in front of the new text.
+      const bounds = view.scrollDOM.getBoundingClientRect();
+      const topLine = forward
+        ? 0
+        : view.posAtCoords({ x: bounds.left + bounds.width / 2, y: bounds.top }, false);
+      const cut = forward ? textWindow.append(read.page) : textWindow.prepend(read.page);
+      view.dispatch({
+        changes: forward
+          ? [...(cut ? [{ from: 0, to: cut }] : []), { from: length, insert: read.text }]
+          : [{ from: 0, insert: read.text }, ...(cut ? [{ from: length - cut, to: length }] : [])],
+        effects: [
+          ...this.windowEffects(textWindow),
+          ...(forward
+            ? []
+            : [EditorView.scrollIntoView(topLine + read.text.length, { y: 'start', yMargin: 0 })]),
+        ],
+      });
+      this.windowStart.set(textWindow.start);
+      this.windowEnd.set(textWindow.end);
+    } catch (err) {
+      this.pageFailed(err);
+      return;
+    } finally {
+      if (request === this.pageRequest) this.isLoadingPage = false;
+    }
+    requestAnimationFrame(() => this.loadPagesAroundViewport());
+  }
+
+  /** Shows the part of a paged file at `offset`; an offset at or past the end shows the end. */
+  async jumpTo(offset: number): Promise<void> {
+    const view = this.editorView;
+    const size = this.fileSize() ?? 0;
+    if (!view || !this.isPaged()) return;
+    const toEnd = offset >= size;
+    // A UTF-16 page starts at a code unit.
+    const unit = unitSize(this.fileEncoding().encoding);
+    const from = toEnd ? Math.max(0, size - PAGE_BYTES) : Math.max(0, Math.floor(offset));
+    const start = from - (from % unit);
+    // Aligning moved the start back, so the end of the file is asked for as it is.
+    const end = toEnd ? size : Math.min(start + PAGE_BYTES, size);
+    const generation = this.loadGeneration;
+    const request = ++this.pageRequest;
+    this.isLoadingPage = true;
+    this.pageReadFailed = false;
+    try {
+      const read = await this.readPage(start, end, { start: start === 0, end: end >= size }, size);
+      if (!read || request !== this.pageRequest || generation !== this.loadGeneration) return;
+      const textWindow = new TextWindow(size);
+      textWindow.reset(read.page);
+      this.textWindow = textWindow;
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: read.text },
+        selection: { anchor: toEnd ? read.text.length : 0 },
+        effects: this.windowEffects(textWindow),
+        scrollIntoView: true,
+      });
+      this.windowStart.set(textWindow.start);
+      this.windowEnd.set(textWindow.end);
+    } catch (err) {
+      this.pageFailed(err);
+      return;
+    } finally {
+      if (request === this.pageRequest) this.isLoadingPage = false;
+    }
+    requestAnimationFrame(() => this.loadPagesAroundViewport());
+  }
+
+  /** The slider: `permille` thousandths into the file. */
+  jumpToPosition(permille: number): void {
+    void this.jumpTo(Math.floor(((this.fileSize() ?? 0) * permille) / 1000));
+  }
+
+  /** Ctrl+End and Ctrl+Home; false leaves the key to the editor when it already holds that end of the file. */
+  private jumpFromKey(toEnd: boolean): boolean {
+    const textWindow = this.textWindow;
+    if (!textWindow || (toEnd ? textWindow.atEnd : textWindow.atStart)) return false;
+    void this.jumpTo(toEnd ? textWindow.size : 0);
+    return true;
+  }
+
+  private async readPage(
+    start: number,
+    end: number,
+    known: KnownEdges,
+    size: number
+  ): Promise<ReturnType<typeof decodePage> | null> {
+    const body = await firstValueFrom(
+      this.http
+        .get(this.rawUrl(), {
+          headers: new HttpHeaders({ Range: `bytes=${start}-${end - 1}` }),
+          responseType: 'arraybuffer',
+        })
+        .pipe(takeUntil(this.cancelCurrentRequest$)),
+      { defaultValue: null }
+    );
+    return body
+      ? decodePage(new Uint8Array(body), start, known, size, this.fileEncoding().encoding)
+      : null;
+  }
+
+  /** Line numbers count from the window's start: only right while that is the file's start. */
+  private windowEffects(textWindow: TextWindow): StateEffect<unknown>[] {
+    return [
+      this.lineNumbersCompartment.reconfigure(
+        textWindow.atStart ? [] : EditorView.editorAttributes.of({ class: 'cm-window-offset' })
+      ),
+    ];
+  }
+
+  private pageFailed(err: unknown): void {
+    this.pageReadFailed = true;
+    console.warn('Failed to read a page of the file:', err);
+    this.notificationService.showError(
+      this.translate.instant('fileBrowser.fileViewer.errorLoadFile', { name: this.fileName() })
+    );
+  }
+
+  /**
+   * Reads all of a paged file, so that it can be edited; a large one asks first, as it takes
+   * memory and time. False when the user declined or the file could not be read.
+   */
+  private async readWholeFile(): Promise<boolean> {
+    const bytes = await this.fetchWholeFile();
+    if (!bytes) return false;
+    const generation = this.loadGeneration;
+    const text = this.decodeFile(
+      bytes,
+      binaryUtil.textEncodingFor(bytes, this.fileEncoding().encoding)
+    );
+    if (this.saveChange && !(await this.confirmSaveChange())) return false;
+    if (generation !== this.loadGeneration) return false;
+    this.showWholeFile(bytes, text);
+    return true;
+  }
+
+  /** All the bytes of a paged file; null when the user declined, the read failed or the viewer moved on. */
+  private async fetchWholeFile(): Promise<Uint8Array | null> {
+    const size = this.fileSize() ?? 0;
+    if (size >= LARGE_EDIT_BYTES && !(await this.confirmLargeEdit(size))) return null;
+    const generation = this.loadGeneration;
+    this.isPreparingEdit.set(true);
+    try {
       const body = await firstValueFrom(
         this.http
-          .get(this.rawUrl(), {
-            headers: new HttpHeaders({ Range: `bytes=${this.pagedOffset}-${end}` }),
-            responseType: 'arraybuffer',
-          })
+          .get(this.rawUrl(), { responseType: 'arraybuffer' })
           .pipe(takeUntil(this.cancelCurrentRequest$)),
         { defaultValue: null }
       );
-      if (!body || generation !== this.loadGeneration) return;
-      const bytes = new Uint8Array(body);
-      // A server that sends nothing more ends the file.
-      this.pagedOffset = bytes.length ? this.pagedOffset + bytes.length : size;
-      const text = this.pagedDecoder.decode(bytes, { stream: this.pagedOffset < size });
-      this.editorView?.dispatch({
-        changes: { from: this.editorView.state.doc.length, insert: text },
-      });
+      return body && generation === this.loadGeneration ? new Uint8Array(body) : null;
     } catch (err) {
-      console.warn('Failed to read the next page of the file:', err);
-      this.notificationService.showError(
-        this.translate.instant('fileBrowser.fileViewer.errorLoadFile', { name: this.fileName() })
-      );
-      return;
+      this.pageFailed(err);
+      return null;
     } finally {
-      if (generation === this.loadGeneration) this.isLoadingPage = false;
+      this.isPreparingEdit.set(false);
     }
-    this.loadPageIfNearEnd();
+  }
+
+  /** The file is held whole from now on, so its line numbers are right again. */
+  private showWholeFile(bytes: Uint8Array, text: string): void {
+    this.fileBytes = bytes;
+    this.textContent.set(text);
+    this.isPaged.set(false);
+    this.textWindow = null;
+    this.editorView?.dispatch({ effects: this.lineNumbersCompartment.reconfigure([]) });
+  }
+
+  /** Asks before editing a file that saving cannot write back as it was read. */
+  private confirmSaveChange(): Promise<boolean> {
+    return this.notificationService.confirmModal(
+      'fileBrowser.fileViewer.saveChangeTitle',
+      this.translate.instant(SAVE_CHANGE_MESSAGES[this.saveChange ?? 'lineBreaks'], {
+        name: this.fileName(),
+        encoding: encodingLabel(this.fileEncoding().encoding),
+      }),
+      'common.continue',
+      'common.cancel',
+      { color: 'warn', icon: 'warning' }
+    );
+  }
+
+  private confirmLargeEdit(size: number): Promise<boolean> {
+    return this.notificationService.confirmModal(
+      'fileBrowser.fileViewer.loadWholeFileTitle',
+      this.translate.instant('fileBrowser.fileViewer.loadWholeFileMessage', {
+        name: this.fileName(),
+        size: this.formatSize.transform(size),
+      }),
+      'common.continue',
+      'common.cancel',
+      { color: 'warn', icon: 'warning' }
+    );
   }
 
   private async loadLanguageExtension(ext: string): Promise<Extension | null> {
@@ -503,9 +795,13 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
       const dirPath = pathUtils.getDirname(item.Path);
       const filename = pathUtils.getFilename(item.Path);
 
-      const content = new TextEncoder().encode(this.editContent());
+      const text = this.currentEdit();
+      const content = binaryUtil.writeTextFile(text, this.lineBreak, this.fileEncoding());
       await this.remoteOps.uploadFileSimple(this.fsName, dirPath, filename, content);
 
+      // The file is now what was written: another encoding reads these bytes, and nothing is lost.
+      if (this.fileBytes) this.fileBytes = content;
+      this.saveChange = null;
       this.textContent.set(this.editContent());
       this.lastRenderedText = null;
       this.isEditing.set(false);
@@ -514,15 +810,19 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
       console.error('Failed to save file:', error);
       this.notificationService.showError(
         this.translate.instant('fileBrowser.fileViewer.saveError'),
-        error instanceof Error ? error.message : String(error)
+        error instanceof UnencodableCharacterError
+          ? this.translate.instant('fileBrowser.fileViewer.unencodableCharacter', {
+              character: error.character,
+              encoding: encodingLabel(error.encoding),
+            })
+          : this.backendTranslation.translateBackendMessage(error)
       );
     } finally {
       this.isSaving.set(false);
     }
   }
 
-  async togglePreview(): Promise<void> {
-    if (this.isPreparingPreview()) return;
+  togglePreview(): void {
     if (!this.isHtmlFile()) return this.toggleMarkdownPreview();
     if (this.showHtmlPreview()) {
       this.showHtmlPreview.set(false);
@@ -531,103 +831,64 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
     }
     const item = this.currentItem();
     if (!item) return;
-    const content = this.isEditing() ? this.editContent() : this.textContent();
-    const generation = ++this.htmlPreviewGeneration;
-    this.isPreparingPreview.set(true);
-    try {
-      if (this.lastRenderedHtml !== content) {
-        const html = await prepareHtmlPreview(content, path =>
+    const content = this.isEditing() ? this.currentEdit() : this.textContent();
+    if (this.lastRenderedHtml !== content) {
+      const html = prepareHtmlPreview(content, path =>
+        this.fileViewerService.resolveRelativePath(
+          item,
+          this.data.remoteName,
+          this.data.isLocal,
+          path
+        )
+      );
+      // This value is used only in the iframe with a static, fully restricted sandbox.
+      this.renderedHtml.set(this.sanitizer.bypassSecurityTrustHtml(html));
+      this.lastRenderedHtml = content;
+    }
+    this.showHtmlPreview.set(true);
+    this.updatePreviewEditor();
+  }
+
+  /** Toggle Markdown while retaining an unsaved edit when returning to source. */
+  toggleMarkdownPreview(): void {
+    const previewText = this.isEditing() ? this.currentEdit() : this.textContent();
+    if (!this.showMarkdownPreview() && previewText) {
+      const item = this.currentItem();
+      if (!item) return;
+
+      if (this.lastRenderedText !== previewText || !this.renderedMarkdown()) {
+        const resolve = (path: string): string =>
           this.fileViewerService.resolveRelativePath(
             item,
             this.data.remoteName,
             this.data.isLocal,
             path
+          );
+        const content = previewText
+          // Markdown images: ![alt](path)
+          .replace(
+            /!\[([^\]]*)\]\((?!https?:\/\/)([^)]+)\)/g,
+            (_, alt: string, path: string) => `![${alt}](${resolve(path)})`
           )
-        );
-        if (this.destroyed || generation !== this.htmlPreviewGeneration) return;
-        if (content !== (this.isEditing() ? this.editContent() : this.textContent())) return;
-        // This value is used only in the iframe with a static, fully restricted sandbox.
-        this.renderedHtml.set(this.sanitizer.bypassSecurityTrustHtml(html));
-        this.lastRenderedHtml = content;
-      }
-      this.showHtmlPreview.set(true);
-      this.updatePreviewEditor();
-    } finally {
-      if (generation === this.htmlPreviewGeneration) this.isPreparingPreview.set(false);
-    }
-  }
-
-  /** Toggle Markdown while retaining an unsaved edit when returning to source. */
-  async toggleMarkdownPreview(): Promise<void> {
-    const previewText = this.isEditing() ? this.editContent() : this.textContent();
-    if (!this.showMarkdownPreview() && previewText) {
-      const item = this.currentItem();
-      if (!item) return;
-
-      const currentText = previewText;
-      if (this.lastRenderedText !== currentText || !this.renderedMarkdown()) {
-        let content = currentText;
-        const resolveCache = new Map<string, Promise<string>>();
-
-        const resolveRelative = (path: string): Promise<string> => {
-          let cached = resolveCache.get(path);
-          if (!cached) {
-            cached = this.fileViewerService.resolveRelativePath(
-              item,
-              this.data.remoteName,
-              this.data.isLocal,
-              path
-            );
-            resolveCache.set(path, cached);
-          }
-          return cached;
-        };
-
-        const replaceAsync = async (
-          str: string,
-          regex: RegExp,
-          asyncFn: (match: string, ...args: string[]) => Promise<string>
-        ): Promise<string> => {
-          const promises: Promise<string>[] = [];
-          str.replace(regex, (match, ...args) => {
-            promises.push(asyncFn(match, ...args));
-            return match;
-          });
-          const data = await Promise.all(promises);
-          return str.replace(regex, () => data.shift() ?? '');
-        };
-
-        // Markdown Images: ![alt](path)
-        content = await replaceAsync(
-          content,
-          /!\[([^\]]*)\]\((?!https?:\/\/)([^)]+)\)/g,
-          async (_, alt, path) => `![${alt}](${await resolveRelative(path)})`
-        );
-
-        // Markdown Links: [text](path)
-        content = await replaceAsync(
-          content,
-          /\[([^\]]+)\]\((?!https?:\/\/)([^)]+)\)/g,
-          async (_, text, path) => `[${text}](${await resolveRelative(path)})`
-        );
-
-        // HTML Images: <img src="path">
-        content = await replaceAsync(
-          content,
-          /<img([^>]*)\ssrc=["']([^"']+)["']/gi,
-          async (_, attrs, path) => `<img${attrs} src="${await resolveRelative(path)}"`
-        );
-
-        // HTML Links: <a href="path">
-        content = await replaceAsync(
-          content,
-          /<a([^>]*)\shref=["']([^"']+)["']/gi,
-          async (_, attrs, path) => `<a${attrs} href="${await resolveRelative(path)}"`
-        );
+          // Markdown links: [text](path)
+          .replace(
+            /\[([^\]]+)\]\((?!https?:\/\/)([^)]+)\)/g,
+            (_, text: string, path: string) => `[${text}](${resolve(path)})`
+          )
+          // HTML images: <img src="path">
+          .replace(
+            /<img([^>]*)\ssrc=["']([^"']+)["']/gi,
+            (_, attrs: string, path: string) => `<img${attrs} src="${resolve(path)}"`
+          )
+          // HTML links: <a href="path">
+          .replace(
+            /<a([^>]*)\shref=["']([^"']+)["']/gi,
+            (_, attrs: string, path: string) => `<a${attrs} href="${resolve(path)}"`
+          );
 
         const html = this.sanitizer.sanitize(SecurityContext.HTML, marked.parse(content) as string);
         this.renderedMarkdown.set(this.sanitizer.bypassSecurityTrustHtml(html ?? ''));
-        this.lastRenderedText = currentText;
+        this.lastRenderedText = previewText;
       }
     }
 
@@ -639,7 +900,7 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
     if (!this.isPreviewing()) {
       this.safeInitEditor(
         !this.isEditing(),
-        this.isEditing() ? this.editContent() : this.textContent()
+        this.isEditing() ? this.currentEdit() : this.textContent()
       );
     } else if (this.editorView) {
       // Destroy editor when showing preview to save resources and avoid state desync
@@ -870,7 +1131,15 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
     this.lastRenderedHtml = null;
     this.resetPreview();
     this.isPaged.set(false);
-    this.pagedDecoder = null;
+    this.textWindow = null;
+    this.fileEncoding.set(UTF8);
+    this.lineBreak = '\n';
+    this.saveChange = null;
+    this.fileBytes = null;
+    this.windowStart.set(0);
+    this.windowEnd.set(0);
+    this.isPreparingEdit.set(false);
+    this.pageRequest++;
     this.isLoadingPage = false;
     this.renderedHtml.set('');
     this.detectedSignature.set(null);
@@ -881,9 +1150,9 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
     this.textContent.set('');
     this.folderSize.set(null);
     this.coverImage.set(null);
-    this.isLoadingCover.set(false);
     this.isEditing.set(false);
     this.editContent.set('');
+    this.editChanged = false;
     this.parsedArchiveItems.set([]);
     this.archiveError.set(null);
     this.errorMessage.set(null);
@@ -898,8 +1167,7 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
       }
       const url = this.data.isDirectUrl
         ? this.data.url
-        : await this.fileViewerService.generateUrl(item, this.data.remoteName, this.data.isLocal);
-      if (!isCurrent()) return;
+        : this.fileViewerService.generateUrl(item, this.data.remoteName, this.data.isLocal);
       const type = this.fileCategory();
 
       this.currentFileType.set(type);
@@ -1030,14 +1298,25 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
                 this.currentFileType.set('text');
                 const partial = paged && res.status === 206 && uint8.length < size;
                 this.isPaged.set(partial);
+                let text: string;
                 if (partial) {
-                  this.pagedOffset = uint8.length;
-                  this.pagedDecoder = new TextDecoder();
+                  this.fileEncoding.set(binaryUtil.detectTextEncoding(uint8));
+                  const first = decodePage(
+                    uint8,
+                    0,
+                    { start: true, end: false },
+                    size,
+                    this.fileEncoding().encoding
+                  );
+                  this.textWindow = new TextWindow(size);
+                  this.textWindow.reset(first.page);
+                  this.windowEnd.set(first.page.end);
+                  text = first.text;
+                } else {
+                  text = this.decodeFile(uint8);
+                  this.fileBytes = uint8;
+                  this.textContent.set(text);
                 }
-                const text = this.pagedDecoder
-                  ? this.pagedDecoder.decode(uint8, { stream: true })
-                  : binaryUtil.decodeText(uint8);
-                this.textContent.set(text);
                 // Initialize CodeMirror in read-only mode
                 this.safeInitEditor(true, text);
               }
@@ -1047,28 +1326,11 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
         return;
       }
 
-      if (this.currentFileType() === 'audio') {
-        const item = this.currentItem();
-        if (item) {
-          const targetPath = item.Path;
-          this.isLoadingCover.set(true);
-          try {
-            const cover = await this.fileViewerService.getAudioCover(
-              item,
-              this.data.remoteName,
-              this.data.isLocal
-            );
-            if (this.isStillViewing(targetPath, generation)) {
-              this.coverImage.set(cover);
-            }
-          } catch (err) {
-            console.warn('Failed to extract audio cover:', err);
-          } finally {
-            if (this.isStillViewing(targetPath, generation)) {
-              this.isLoadingCover.set(false);
-            }
-          }
-        }
+      const audio = this.currentItem();
+      if (this.currentFileType() === 'audio' && audio) {
+        this.coverImage.set(
+          this.fileViewerService.getAudioCover(audio, this.data.remoteName, this.data.isLocal)
+        );
       }
 
       if (this.currentFileType() === 'archive') {
@@ -1211,7 +1473,7 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
 
   /** True while an edit would be lost by leaving the file: moving on or closing the viewer. */
   hasUnsavedEdits(): boolean {
-    return this.isEditing() && this.editContent() !== this.textContent();
+    return this.isEditing() && this.currentEdit() !== this.textContent();
   }
 
   confirmDiscard(): Promise<boolean> {

@@ -4,6 +4,12 @@ import {
   extractLnkTargets,
   extractLnkSummary,
   decodeText,
+  detectTextEncoding,
+  decodeTextAs,
+  encodeText,
+  textEncodingFor,
+  readTextFile,
+  writeTextFile,
   repairText,
   generateHexDump,
   inspectBinary,
@@ -111,6 +117,120 @@ describe('binary-signature.util', () => {
     it('decodes UTF-16LE BOM', () => {
       const bytes = new Uint8Array([0xff, 0xfe, 0x41, 0x00, 0x42, 0x00]);
       expect(decodeText(bytes)).toBe('AB');
+    });
+
+    it('detects the encoding of the first bytes', () => {
+      expect(detectTextEncoding(new Uint8Array([0xef, 0xbb, 0xbf, 0x41]))).toEqual({
+        encoding: 'utf-8',
+        bomLength: 3,
+      });
+      expect(detectTextEncoding(new Uint8Array([0xff, 0xfe, 0x41, 0x00]))).toEqual({
+        encoding: 'utf-16le',
+        bomLength: 2,
+      });
+      expect(detectTextEncoding(new Uint8Array([0xfe, 0xff, 0x00, 0x41]))).toEqual({
+        encoding: 'utf-16be',
+        bomLength: 2,
+      });
+      // UTF-16 without a BOM: half of the bytes are zero.
+      expect(detectTextEncoding(new Uint8Array([0x41, 0, 0x42, 0, 0x43, 0]))).toEqual({
+        encoding: 'utf-16le',
+        bomLength: 0,
+      });
+      expect(detectTextEncoding(new Uint8Array([0, 0x41, 0, 0x42, 0, 0x43]))).toEqual({
+        encoding: 'utf-16be',
+        bomLength: 0,
+      });
+      expect(detectTextEncoding(new TextEncoder().encode('plain'))).toEqual({
+        encoding: 'utf-8',
+        bomLength: 0,
+      });
+      expect(detectTextEncoding(new Uint8Array())).toEqual({ encoding: 'utf-8', bomLength: 0 });
+    });
+
+    it('encodes a text the way its file was encoded, so that saving does not change it', () => {
+      const utf16 = (text: string, little: boolean, bom: boolean): Uint8Array => {
+        const bytes: number[] = bom ? [little ? 0xff : 0xfe, little ? 0xfe : 0xff] : [];
+        for (let i = 0; i < text.length; i++) {
+          const code = text.charCodeAt(i);
+          bytes.push(...(little ? [code & 0xff, code >> 8] : [code >> 8, code & 0xff]));
+        }
+        return Uint8Array.from(bytes);
+      };
+      const text = 'aé€😀b\nç';
+      const ascii = 'abc\nxyz';
+      const files = [
+        new TextEncoder().encode(text),
+        Uint8Array.from([0xef, 0xbb, 0xbf, ...new TextEncoder().encode(text)]),
+        utf16(text, true, true),
+        utf16(text, false, true),
+        // Without a BOM only plain text is recognised as UTF-16.
+        utf16(ascii, true, false),
+        utf16(ascii, false, false),
+      ];
+      for (const file of files) {
+        expect(encodeText(decodeText(file), detectTextEncoding(file))).toEqual(file);
+      }
+    });
+
+    it('reads and writes the bytes in the encoding the user chose', () => {
+      const bytes = Uint8Array.from([0x61, 0xf0, 0xfe, 0x0a]);
+      const info = textEncodingFor(bytes, 'windows-1254');
+      expect(info).toEqual({ encoding: 'windows-1254', bomLength: 0 });
+      expect(decodeTextAs(bytes, info)).toBe('ağş\n');
+      expect(encodeText('ağş\n', info)).toEqual(bytes);
+      // The same bytes in UTF-8 are not text: this is what the choice is for.
+      expect(decodeText(bytes)).toContain('\uFFFD');
+    });
+
+    it('skips a BOM only in the encoding that has it', () => {
+      const bom = Uint8Array.from([0xef, 0xbb, 0xbf, 0x61]);
+      expect(textEncodingFor(bom, 'utf-8').bomLength).toBe(3);
+      expect(textEncodingFor(bom, 'windows-1252').bomLength).toBe(0);
+      expect(textEncodingFor(bom, 'utf-16le').bomLength).toBe(0);
+    });
+
+    describe('readTextFile and writeTextFile', () => {
+      const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
+      const utf8 = { encoding: 'utf-8', bomLength: 0 } as const;
+
+      it('gives the editor \\n and remembers a file whose breaks are all \\r\\n', () => {
+        const crlf = readTextFile(bytesOf('a\r\nb\r\n'), utf8);
+        expect(crlf).toEqual({ text: 'a\nb\n', lineBreak: '\r\n', saveChange: null });
+        expect(writeTextFile('a\nB\n', crlf.lineBreak, utf8)).toEqual(bytesOf('a\r\nB\r\n'));
+        const lf = readTextFile(bytesOf('a\nb\n'), utf8);
+        expect(lf).toEqual({ text: 'a\nb\n', lineBreak: '\n', saveChange: null });
+      });
+
+      it('says when saving changes the line breaks', () => {
+        expect(readTextFile(bytesOf('a\r\nb\nc'), utf8).saveChange).toBe('lineBreaks');
+        expect(readTextFile(bytesOf('a\rb'), utf8).saveChange).toBe('lineBreaks');
+        expect(readTextFile(bytesOf('a\r\nb\nc'), utf8).text).toBe('a\nb\nc');
+      });
+
+      it('says when saving replaces bytes that are not text', () => {
+        const file = readTextFile(Uint8Array.of(0x61, 0xf0, 0x0a), utf8);
+        expect(file.saveChange).toBe('characters');
+      });
+
+      it('says when an encoding does not write the bytes back as they were', () => {
+        // 0xFA 0x4A is a second code for a character that has an earlier one in Shift_JIS.
+        const first = readTextFile(Uint8Array.of(0x82, 0xb1), {
+          encoding: 'shift_jis',
+          bomLength: 0,
+        });
+        expect(first.saveChange).toBeNull();
+        const second = readTextFile(Uint8Array.of(0xfa, 0x4a), {
+          encoding: 'shift_jis',
+          bomLength: 0,
+        });
+        expect(second.saveChange).toBe('encoding');
+        const latin = readTextFile(Uint8Array.of(0x61, 0xf0, 0xfe), {
+          encoding: 'windows-1254',
+          bomLength: 0,
+        });
+        expect(latin).toEqual({ text: 'ağş', lineBreak: '\n', saveChange: null });
+      });
     });
 
     it('repairs legacy null text strings', () => {

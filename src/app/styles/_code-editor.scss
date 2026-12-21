@@ -59,6 +59,12 @@
       display: none !important;
     }
 
+    // The window of a large file does not start at the file's start: its line numbers would be
+    // wrong. Not the class above, which the toolbar's line number switch owns.
+    &.cm-window-offset .cm-lineNumbers {
+      display: none !important;
+    }
+
     .cm-activeLine,
     .cm-activeLineGutter {
       background: var(--bg-elevated-2);

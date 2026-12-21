@@ -197,3 +197,17 @@ id>`, each part percent-encoded, `-` for none, `<starter>` one of `p:<profile>`,
   a chain of copies that the app ran in the background (it lives in the process).
 - Profiles have no ids, so a renamed profile keeps its old name on a job that was already
   running.
+
+# File viewer: large PDF and image on desktop and mobile
+
+On the server a PDF or image streams to the browser. In the desktop and mobile app the
+`rclone://` and `local-asset://` protocols (`desktop/src/native/protocol.rs`) can only answer
+with a whole `Vec<u8>`, and a request without a `Range` header (PDF, image) asks for the whole
+file, so a very large file is read into memory. On Android Wry also copies the body into a Java
+`byte[]` (`wry-0.58.2/src/android/binding.rs`), so the heap can run out.
+
+- [ ] Decide how a file above a size is shown: offer to open it in the default app instead of
+      the viewer, give pdf.js a `Range` transport, or serve the files over a loopback HTTP
+      server on desktop (that also fixes audio and video on WebKitGTK).
+- [ ] Until then the 64 MiB `NATIVE_BODY_BUDGET_BYTES` only bounds how many bodies are in memory
+      at once, not the size of one.

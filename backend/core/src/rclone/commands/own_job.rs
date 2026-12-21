@@ -188,6 +188,13 @@ impl OwnJob {
         &self.token
     }
 
+    /// Sets what the job moves in all, for a job that lists its files after it started.
+    pub fn set_totals(&self, total_bytes: u64, total_files: usize) {
+        let mut progress = self.progress.lock();
+        progress.total_bytes = total_bytes;
+        progress.total_files = total_files;
+    }
+
     /// How many files failed so far.
     pub fn failed_files(&self) -> usize {
         self.progress.lock().errors.len()
@@ -246,19 +253,16 @@ impl OwnJob {
     }
 
     /// Copies one file from `reader` into `writer` until it is done, fails, or the user stops
-    /// the job (a stalled read included). `check` runs before each chunk is written and can
-    /// refuse to go on.
+    /// the job (a stalled read included).
     pub async fn copy_file(
         &self,
         file: FileCopy,
         reader: &mut (impl AsyncRead + Unpin),
         writer: &mut (impl AsyncWrite + Unpin),
-        mut check: impl FnMut() -> Result<(), String>,
     ) -> Result<u64, CopyError> {
         let transfer = self.begin(file);
         let copy = copy_in_chunks(reader, writer, |bytes| {
             transfer.bytes.store(bytes, Ordering::Relaxed);
-            check()
         });
         let result = self
             .run(async {
@@ -398,6 +402,31 @@ mod tests {
         )
     }
 
+    /// A target that refuses every write.
+    struct FailingWriter;
+
+    impl tokio::io::AsyncWrite for FailingWriter {
+        fn poll_write(
+            self: std::pin::Pin<&mut Self>,
+            _: &mut std::task::Context<'_>,
+            _: &[u8],
+        ) -> std::task::Poll<std::io::Result<usize>> {
+            std::task::Poll::Ready(Err(std::io::Error::other("disk full")))
+        }
+        fn poll_flush(
+            self: std::pin::Pin<&mut Self>,
+            _: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::task::Poll::Ready(Ok(()))
+        }
+        fn poll_shutdown(
+            self: std::pin::Pin<&mut Self>,
+            _: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::task::Poll::Ready(Ok(()))
+        }
+    }
+
     fn file(size: u64) -> FileCopy {
         FileCopy {
             name: "a.bin".into(),
@@ -415,7 +444,7 @@ mod tests {
         assert!(cache.own_jobs.lock().contains_key(&id));
         let mut written = Vec::new();
         let copied = job
-            .copy_file(file(5), &mut &b"12345"[..], &mut written, || Ok(()))
+            .copy_file(file(5), &mut &b"12345"[..], &mut written)
             .await
             .unwrap();
         assert_eq!((copied, written.as_slice()), (5, &b"12345"[..]));
@@ -442,21 +471,16 @@ mod tests {
         let job = OwnJob::start(&app, "Local", metadata(), true, 5, 1).await;
         let (id, cache) = (job.id(), job.cache.clone());
         let refused = job
-            .copy_file(file(5), &mut &b"12345"[..], &mut Vec::new(), || {
-                Err("vault locked".into())
-            })
+            .copy_file(file(5), &mut &b"12345"[..], &mut FailingWriter)
             .await;
         assert!(refused.is_err());
         assert_eq!(
-            job.finish(Some("vault locked".into())).await.unwrap_err(),
-            "vault locked"
+            job.finish(Some("disk full".into())).await.unwrap_err(),
+            "disk full"
         );
         let failed = cache.get_job(id).await.unwrap();
         assert_eq!(failed.status, JobStatus::Failed);
-        assert_eq!(
-            failed.stats.unwrap()["completed"][0]["error"],
-            "vault locked"
-        );
+        assert_eq!(failed.stats.unwrap()["completed"][0]["error"], "disk full");
     }
 
     #[tokio::test]
@@ -468,7 +492,7 @@ mod tests {
         let (_writer, mut stalled) = tokio::io::duplex(8);
         let run = async {
             let copied = job
-                .copy_file(file(100), &mut stalled, &mut Vec::new(), || Ok(()))
+                .copy_file(file(100), &mut stalled, &mut Vec::new())
                 .await;
             assert!(copied.is_err());
             job.finish(Some("stopped".into())).await

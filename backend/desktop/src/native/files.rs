@@ -3,6 +3,7 @@ use crate::context::BackendContext;
 use crate::services::paths::AppPaths;
 use crate::services::settings::access;
 use crate::utils::io::file_stream::open_asset;
+use crate::utils::io::remote_archive::{ArchiveItem, create_zip};
 use crate::utils::io::staged_file::{CopyError, StagedFile};
 use crate::utils::json_helpers::build_full_path;
 use crate::utils::types::jobs::JobType;
@@ -15,7 +16,6 @@ use std::fmt::Display;
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager, Window};
 use tauri_plugin_dialog::DialogExt;
-use tokio::io::AsyncWriteExt;
 
 /// Preview files of remote documents, below the cache directory.
 const TEMP_VIEWS_DIR: &str = "temp_views";
@@ -89,13 +89,8 @@ async fn pick_folder(
     if let Some(path) = initial_path {
         dialog = dialog.set_directory(path);
     }
-    let selected = blocking_dialog(move || {
-        dialog
-            .set_title("Select Folder")
-            .blocking_pick_folder()
-            .map(|path| path.to_string())
-    })
-    .await?;
+    let selected =
+        blocking_dialog(move || dialog.blocking_pick_folder().map(|path| path.to_string())).await?;
     // The dialog can stay open for minutes; the checks below touch the filesystem.
     access::require_session(app.backend(), revision)?;
 
@@ -225,16 +220,7 @@ fn open_in_file_manager(_app: &AppHandle, path: &str) -> Result<(), String> {
 
 #[cfg(not(target_os = "android"))]
 fn open_in_file_manager(app: &AppHandle, path: &str) -> Result<(), String> {
-    use tauri_plugin_opener::OpenerExt;
-    if !Path::new(path).exists() {
-        return Err(rclone_manager_core::localized_error!(
-            "backendErrors.file.notFound",
-            "path" => path
-        ));
-    }
-    app.opener()
-        .open_path(path, None::<String>)
-        .map_err(open_failed)
+    open_local_file(app, path).map(drop)
 }
 
 /// Hands `path` to the operating system's default application for it.
@@ -254,35 +240,30 @@ fn open_with_default_app(_app: &AppHandle, _path: &str) -> Result<(), String> {
 
 // Previews
 
-/// Opens a file in its default application and returns the local path that was opened.
-/// Remote files are first copied into a private preview directory.
+/// Opens a file in its default application and returns the local path that was opened. An
+/// empty `remote` names a file on this machine; a remote file is first copied into a private
+/// preview directory.
 #[tauri::command]
 pub async fn open_file_natively(
     app: AppHandle,
     remote: String,
     path: String,
-    file_name: String,
-    is_local: bool,
     origin: Option<Origin>,
 ) -> Result<String, String> {
     let revision = access::revision(app.backend());
     with_file_access(&app, revision, async {
-        if is_local {
-            open_local_file(&app, &remote, &path)
+        if remote.is_empty() {
+            open_local_file(&app, &path)
         } else {
-            preview_remote_file(&app, revision, remote, path, &file_name, origin).await
+            preview_remote_file(&app, remote, path, origin).await
         }
     })
     .await
 }
 
-/// For local files the "remote" is the folder and the path is relative to it.
-fn local_file_path(folder: &str, path: &str) -> PathBuf {
-    PathBuf::from(folder).join(path)
-}
-
-fn open_local_file(app: &AppHandle, folder: &str, path: &str) -> Result<String, String> {
-    let full_path = local_file_path(folder, path);
+fn open_local_file(app: &AppHandle, path: &str) -> Result<String, String> {
+    // Rebuilt from its parts, so Windows gets its own separators.
+    let full_path: PathBuf = Path::new(path).components().collect();
     if !full_path.exists() {
         return Err(rclone_manager_core::localized_error!(
             "backendErrors.file.notFound",
@@ -296,9 +277,9 @@ fn open_local_file(app: &AppHandle, folder: &str, path: &str) -> Result<String, 
     Ok(full_path.to_string())
 }
 
-/// The last component of `file_name`, so a preview can never leave its directory.
-fn preview_file_name(file_name: &str) -> &str {
-    Path::new(file_name)
+/// The last component of `path`, so a preview can never leave its directory.
+fn preview_file_name(path: &str) -> &str {
+    Path::new(path)
         .file_name()
         .and_then(|name| name.to_str())
         .unwrap_or(DEFAULT_PREVIEW_NAME)
@@ -306,10 +287,8 @@ fn preview_file_name(file_name: &str) -> &str {
 
 async fn preview_remote_file(
     app: &AppHandle,
-    revision: Option<u64>,
     remote: String,
     path: String,
-    file_name: &str,
     origin: Option<Origin>,
 ) -> Result<String, String> {
     let cache_dir = temp_views_dir(app)?;
@@ -320,41 +299,19 @@ async fn preview_remote_file(
     // Each preview keeps its original filename in an isolated directory: two remotes
     // (or concurrent opens) must not overwrite the same cached file.
     let preview_directory = create_preview_directory(cache_dir).await?;
-    let destination = preview_directory.path().join(preview_file_name(file_name));
-    let destination_str = destination
+    let destination = preview_directory.path().join(preview_file_name(&path));
+    let destination = destination
         .to_str()
-        .ok_or_else(|| rclone_manager_core::localized_error!("backendErrors.file.invalidPath"))?;
-
-    let transport = crate::rclone::commands::common::transport(app.backend());
-    let source = open_asset(transport, &remote, &path)
-        .await
-        .map_err(io_error)?;
-    let size = source.total();
-    let mut reader = source.into_reader(0, size).await.map_err(io_error)?;
-
-    let mut file = tokio::fs::File::create(&destination)
-        .await
-        .map_err(io_error)?;
-    // An opened file leaves no job behind unless it fails: it has nowhere to be found again.
-    let (job, copy) = download_job(app, &remote, &path, "", size, origin, true).await;
-    let result = async {
-        job.copy_file(copy, &mut reader, &mut file, || {
-            access::require_session(app.backend(), revision)
-        })
-        .await
-        .map_err(copy_error)?;
-        file.flush().await.map_err(io_error)?;
-        access::require_session(app.backend(), revision)
-    }
-    .await;
-    job.finish(result.err()).await?;
+        .ok_or_else(|| rclone_manager_core::localized_error!("backendErrors.file.invalidPath"))?
+        .to_owned();
+    save_to_destination(app, remote, path, &destination, origin, true).await?;
 
     // The external application may still be reading it after this command returns.
     // Startup/shutdown cleanup owns successful preview directories.
     let _ = preview_directory.keep();
 
-    open_with_default_app(app, destination_str)?;
-    Ok(destination_str.to_string())
+    open_with_default_app(app, &destination)?;
+    Ok(destination)
 }
 
 async fn create_preview_directory(cache_dir: PathBuf) -> Result<tempfile::TempDir, String> {
@@ -395,36 +352,6 @@ pub fn remove_temp_views(cache_dir: &Path) {
 
 // Downloads
 
-/// Lists a download of `path` on `remote` into `destination` (empty for a file opened in another
-/// app) among the jobs of the active engine, and names the file it copies.
-async fn download_job(
-    app: &AppHandle,
-    remote: &str,
-    path: &str,
-    destination: &str,
-    size: u64,
-    origin: Option<Origin>,
-    transient: bool,
-) -> (OwnJob, FileCopy) {
-    let backend = app.backend().state::<BackendManager>().get_active().await;
-    let (folder, name) = path.rsplit_once('/').unwrap_or(("", path));
-    let metadata = JobMetadata::new(
-        remote,
-        JobType::Download,
-        vec![build_full_path(remote, path)],
-        destination,
-    )
-    .with_origin(origin);
-    let job = OwnJob::start(app.backend(), &backend.name, metadata, transient, size, 1).await;
-    let copy = FileCopy {
-        name: name.to_string(),
-        src_fs: build_full_path(remote, folder),
-        dst_fs: destination_folder(destination),
-        size,
-    };
-    (job, copy)
-}
-
 /// The folder a download lands in; a content URI names no folder.
 fn destination_folder(destination: &str) -> String {
     if destination.contains("://") {
@@ -436,70 +363,113 @@ fn destination_folder(destination: &str) -> String {
         .unwrap_or_default()
 }
 
+/// Copies a file of `remote` (a path on this machine when it is empty) to `destination`.
 #[tauri::command]
 pub async fn download_file(
     app: AppHandle,
     remote: String,
     path: String,
     destination: String,
-    is_local: bool,
     origin: Option<Origin>,
 ) -> Result<(), String> {
     let revision = access::revision(app.backend());
     with_file_access(
         &app,
         revision,
-        save_to_destination(&app, revision, remote, path, destination, is_local, origin),
+        save_to_destination(&app, remote, path, &destination, origin, false),
     )
     .await
 }
 
+/// Copies the file as a job of the active engine. A `transient` job, a file opened in another
+/// app, is listed only while it runs or when it fails: it has nowhere to be found again.
 async fn save_to_destination(
     app: &AppHandle,
-    revision: Option<u64>,
     remote: String,
     path: String,
-    destination: String,
-    is_local: bool,
+    destination: &str,
     origin: Option<Origin>,
+    transient: bool,
 ) -> Result<(), String> {
-    // Local files are addressed through rclone as a bare path.
-    let (remote, path) = if is_local {
-        (
-            String::new(),
-            local_file_path(&remote, &path)
-                .to_string_lossy()
-                .into_owned(),
-        )
-    } else {
-        (remote, path)
-    };
-
     let transport = crate::rclone::commands::common::transport(app.backend());
     let source = open_asset(transport, &remote, &path)
         .await
         .map_err(io_error)?;
     let size = source.total();
     let mut reader = source.into_reader(0, size).await.map_err(io_error)?;
-    let mut target = open_destination(&destination).await?;
+    let mut target = open_destination(destination).await?;
 
-    let (job, copy) = download_job(app, &remote, &path, &destination, size, origin, false).await;
+    let backend = app.backend().state::<BackendManager>().get_active().await;
+    let listed_destination = if transient { "" } else { destination };
+    let metadata = JobMetadata::new(
+        remote.as_str(),
+        JobType::Download,
+        vec![build_full_path(&remote, &path)],
+        listed_destination,
+    )
+    .with_origin(origin);
+    let job = OwnJob::start(app.backend(), &backend.name, metadata, transient, size, 1).await;
+    let (folder, name) = path
+        .rfind(['/', '\\'])
+        .map_or(("", path.as_str()), |at| (&path[..at], &path[at + 1..]));
+    let copy = FileCopy {
+        name: name.to_string(),
+        src_fs: build_full_path(&remote, folder),
+        dst_fs: destination_folder(listed_destination),
+        size,
+    };
+    // A download that has begun is finished even if the vault locks meanwhile; the lock is
+    // checked before it starts (`with_file_access`), so nothing new is asked for.
     let result = async {
-        job.copy_file(copy, &mut reader, target.writer(), || {
-            access::require_session(app.backend(), revision)
-        })
-        .await
-        .map_err(copy_error)?;
+        job.copy_file(copy, &mut reader, target.writer())
+            .await
+            .map_err(copy_error)?;
         drop(reader);
-        access::require_session(app.backend(), revision)?;
         target
-            .commit(Path::new(&destination))
+            .commit(Path::new(destination))
             .await
             .map_err(io_error)
     }
     .await;
     job.finish(result.err()).await
 }
+
+/// Writes the items, all of `remote` (local paths when it is empty), into one ZIP at
+/// `destination`, as a job. The message about the files that could not be added to it, if
+/// there were any.
+#[tauri::command]
+pub async fn download_zip(
+    app: AppHandle,
+    remote: String,
+    items: Vec<ArchiveItem>,
+    destination: String,
+) -> Result<Option<String>, String> {
+    let revision = access::revision(app.backend());
+    with_file_access(&app, revision, async {
+        let mut target = open_destination(&destination).await?;
+        let file = target.writer().try_clone().await.map_err(io_error)?;
+        let file = file.into_std().await;
+        let (_, skipped) = create_zip(
+            app.backend(),
+            revision,
+            remote,
+            items,
+            destination.clone(),
+            |_| std::io::BufWriter::with_capacity(ZIP_BUFFER_BYTES, file),
+        )
+        .await?;
+        target
+            .commit(Path::new(&destination))
+            .await
+            .map_err(io_error)?;
+        Ok(skipped)
+    })
+    .await
+}
+
+/// What the ZIP collects before it writes to the file: its members come out in pieces of
+/// a few kilobytes.
+const ZIP_BUFFER_BYTES: usize = 256 * 1024;
 
 /// Content URIs on Android are written in place: storage providers offer no portable
 /// atomic replacement. Everything else keeps the old file until the new one is complete.
@@ -586,18 +556,6 @@ mod tests {
         for unusable in ["", "..", "/"] {
             assert_eq!(preview_file_name(unusable), DEFAULT_PREVIEW_NAME);
         }
-    }
-
-    #[test]
-    fn local_files_resolve_inside_their_folder_unless_the_path_is_absolute() {
-        assert_eq!(
-            local_file_path("/data", "a/b.txt"),
-            Path::new("/data/a/b.txt")
-        );
-        assert_eq!(
-            local_file_path("/data", "/etc/hosts"),
-            Path::new("/etc/hosts")
-        );
     }
 
     #[test]

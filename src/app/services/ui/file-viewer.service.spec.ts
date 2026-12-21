@@ -111,22 +111,6 @@ describe('FileViewerService media URLs', () => {
     expect(releaseHistory).toHaveBeenCalledTimes(1);
   });
 
-  it('does not replace a newer viewer when an earlier URL resolves late', async () => {
-    const { service, overlayRef } = setupViewer();
-    let resolveOld!: (url: string) => void;
-    vi.spyOn(service, 'generateUrl').mockReturnValueOnce(
-      new Promise(resolve => {
-        resolveOld = resolve;
-      })
-    );
-    const first = service.open([item('old.mp3')], 0, 'drive:', false);
-    await service.openDirectUrl('https://example.com/new.mp4');
-    resolveOld('http://localhost/old.mp3');
-    await first;
-    expect(overlayRef.attach).toHaveBeenCalledTimes(1);
-    expect(openLayer).toHaveBeenCalledTimes(1);
-  });
-
   it('ignores late close events from a replaced viewer', async () => {
     const { service, overlayRef, closeViewer, backdrop } = setupViewer();
     await service.openDirectUrl('https://example.com/first.mp4');
@@ -208,11 +192,11 @@ describe('FileViewerService media URLs', () => {
   it('round trips special characters through HTTP query parameters exactly once', async () => {
     const service = TestBed.inject(FileViewerService);
     const path = 'müzik/a #?&+%20.mp3';
-    const url = new URL(await service.generateUrl(item(path), 'remote%20:', false), 'http://host');
+    const url = new URL(service.generateUrl(item(path), 'remote%20:', false), 'http://host');
     expect(url.searchParams.get('path')).toBe(path);
     expect(url.searchParams.get('remote')).toBe('remote%20:');
     expect(convertFileSrc).not.toHaveBeenCalled();
-    const local = new URL(await service.generateUrl(item(path), '/home/user', true), 'http://host');
+    const local = new URL(service.generateUrl(item(path), '/home/user', true), 'http://host');
     expect(local.searchParams.get('path')).toBe(`/home/user/${path}`);
   });
 
@@ -230,14 +214,12 @@ describe('FileViewerService media URLs', () => {
       );
       const service = TestBed.inject(FileViewerService);
       const file = item('müzik/a #?&+%20.mp3');
-      const remote = new URL(await service.generateUrl(file, 'drive:', false));
+      const remote = new URL(service.generateUrl(file, 'drive:', false));
       expect(decodeURIComponent(remote.pathname)).toBe(`/drive/${file.Path}`);
       expect(remote.protocol).toBe(mode === 'custom' ? 'rclone:' : `${mode}:`);
-      const local = new URL(await service.generateUrl(file, '/home/user', true));
+      const local = new URL(service.generateUrl(file, '/home/user', true));
       expect(decodeURIComponent(local.pathname)).toBe(`/home/user/${file.Path}`);
-      const coverUrl = await service.getAudioCover(file, 'drive:', false);
-      expect(coverUrl).not.toBeNull();
-      const cover = new URL(coverUrl ?? '');
+      const cover = new URL(service.getAudioCover(file, 'drive:', false));
       expect(decodeURIComponent(cover.pathname)).toBe(`/remote/drive:/${file.Path}`);
       expect(cover.protocol).toBe(mode === 'custom' ? 'audio-cover:' : `${mode}:`);
     }

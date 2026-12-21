@@ -31,6 +31,7 @@ describe('Nautilus action refresh destination', () => {
   };
   const bookmarks = { isSaved: vi.fn(() => false), toggleItem: vi.fn() };
   const download = vi.fn();
+  const downloadZip = vi.fn();
   const viewer = { open: vi.fn() };
   const fileOps = {
     openNewFolderDialog: vi.fn(),
@@ -50,7 +51,7 @@ describe('Nautilus action refresh destination', () => {
         NautilusActionsService,
         { provide: NautilusTabService, useValue: tab },
         { provide: NautilusFileOperationsService, useValue: fileOps },
-        { provide: DownloadService, useValue: { download } },
+        { provide: DownloadService, useValue: { download, downloadZip } },
         { provide: FileViewerService, useValue: viewer },
         { provide: NautilusService, useValue: bookmarks },
         { provide: ModalService, useValue: modal },
@@ -58,6 +59,7 @@ describe('Nautilus action refresh destination', () => {
           provide: PathService,
           useValue: {
             extractName: (path: string): string => path.split(/[\\/]/).filter(Boolean).pop() ?? '',
+            normalizeRemoteForRclone: (name: string): string => `${name}:`,
           },
         },
         ...[
@@ -76,11 +78,17 @@ describe('Nautilus action refresh destination', () => {
 
   it('downloads the selected local folder even when the active tab is a remote', async () => {
     const entry = { ...createMinimalEntry('Documents'), IsDir: true };
-    await service.downloadItem({
-      entry,
-      meta: { remote: '/home/', isLocal: true, remoteType: 'local' },
-    });
+    await service.downloadItems([
+      { entry, meta: { remote: '/home/', isLocal: true, remoteType: 'local' } },
+    ]);
     expect(download).toHaveBeenCalledExactlyOnceWith('/home/', entry, true);
+  });
+
+  it('downloads several items as one ZIP', async () => {
+    const meta = { remote: 'drive', isLocal: false, remoteType: 'drive' };
+    const entries = [createMinimalEntry('a.txt'), createMinimalEntry('b.txt')];
+    await service.downloadItems(entries.map(entry => ({ entry, meta })));
+    expect(downloadZip).toHaveBeenCalledExactlyOnceWith('drive:', entries, false);
   });
 
   it.each(['photos/旅行 & family', 'Documents', 'photos/'])(

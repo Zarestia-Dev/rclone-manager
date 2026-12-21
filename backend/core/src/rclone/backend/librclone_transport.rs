@@ -1,6 +1,4 @@
-use crate::utils::io::file_stream::{
-    FILE_CHUNK_SIZE, decode_file_chunk, file_metadata, file_reader,
-};
+use crate::utils::io::file_stream::decode_file_chunk;
 use async_trait::async_trait;
 use serde_json::{Map, Value};
 
@@ -39,30 +37,11 @@ impl RcloneTransport for RcloneLibBackend {
         &self,
         remote: &str,
         path: &str,
-        range: Option<(u64, Option<u64>)>,
-    ) -> Result<Box<dyn tokio::io::AsyncRead + Unpin + Send>, BackendError> {
+        offset: u64,
+        count: u64,
+    ) -> Result<Vec<u8>, BackendError> {
         // This transport always addresses the in-process local engine. Routing
         // decisions belong to RoutingTransport, including during backend switches.
-        let (offset, count) = read_bounds(range)?;
-        let offset = offset.unwrap_or(0);
-        if count.is_none_or(|count| count > FILE_CHUNK_SIZE as i64) {
-            let transport: std::sync::Arc<dyn RcloneTransport> = std::sync::Arc::new(self.clone());
-            let version = file_metadata(transport.as_ref(), remote, path).await?;
-            let length = version
-                .size
-                .saturating_sub(offset as u64)
-                .min(count.map_or(u64::MAX, |count| count as u64));
-            return Ok(Box::new(file_reader(
-                transport,
-                remote.to_owned(),
-                path.to_owned(),
-                offset as u64,
-                length,
-                Some(version),
-            )));
-        }
-        let count =
-            count.ok_or_else(|| BackendError::Stream("Missing bounded file range".into()))?;
         let (remote, path) = crate::utils::io::file_stream::file_location(remote, path);
         let full_path = crate::utils::json_helpers::build_full_path(remote, path);
         let token = uuid::Uuid::new_v4().to_string();
@@ -81,9 +60,7 @@ impl RcloneTransport for RcloneLibBackend {
             )
             .await;
         cancel.armed = false;
-        let response = response?;
-        let bytes = decode_file_chunk(&response, count as u64)?;
-        Ok(Box::new(std::io::Cursor::new(bytes)))
+        decode_file_chunk(&response?, count)
     }
 }
 
@@ -111,47 +88,5 @@ impl Drop for CancelFileRead {
                 log::warn!("Failed to cancel media read: {error}");
             }
         });
-    }
-}
-
-fn read_bounds(
-    range: Option<(u64, Option<u64>)>,
-) -> Result<(Option<i64>, Option<i64>), BackendError> {
-    let Some((start, end)) = range else {
-        return Ok((None, None));
-    };
-    let invalid = || BackendError::Other("Invalid file range".into());
-    let offset = i64::try_from(start).map_err(|_| invalid())?;
-    let count = end
-        .map(|end| {
-            end.checked_sub(start)
-                .and_then(|value| value.checked_add(1))
-                .and_then(|value| i64::try_from(value).ok())
-                .ok_or_else(invalid)
-        })
-        .transpose()?;
-    Ok((Some(offset), count))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn read_bounds_rejects_wrapping_or_negative_ranges() {
-        assert_eq!(read_bounds(None).unwrap(), (None, None));
-        assert_eq!(read_bounds(Some((10, None))).unwrap(), (Some(10), None));
-        assert_eq!(
-            read_bounds(Some((10, Some(19)))).unwrap(),
-            (Some(10), Some(10))
-        );
-        for range in [
-            (10, Some(9)),
-            (u64::MAX, None),
-            (0, Some(u64::MAX)),
-            (0, Some(i64::MAX as u64)),
-        ] {
-            assert!(read_bounds(Some(range)).is_err());
-        }
     }
 }

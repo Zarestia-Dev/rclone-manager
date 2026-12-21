@@ -29,7 +29,6 @@
           ) | translate
         "
         (click)="togglePreview(); $event.stopPropagation()"
-        [disabled]="isPreparingPreview()"
         [attr.aria-label]="
           (isPreviewing()
             ? 'fileBrowser.fileViewer.showRawText'
@@ -37,14 +36,27 @@
           ) | translate
         "
       >
-        <mat-icon
-          [svgIcon]="isPreparingPreview() ? 'spinner' : isPreviewing() ? 'code' : 'eye'"
-        ></mat-icon>
+        <mat-icon [svgIcon]="isPreviewing() ? 'code' : 'eye'"></mat-icon>
+      </button>
+    }
+
+    <!-- Encoding -->
+    @if (!data.isDirectUrl && currentFileType() === 'text') {
+      <button
+        matButton
+        type="button"
+        [cdkMenuTriggerFor]="encodingMenu"
+        [disabled]="isEditing() || isPreparingEdit() || isPreviewing()"
+        [attr.title]="'fileBrowser.fileViewer.encoding' | translate"
+        [attr.aria-label]="('fileBrowser.fileViewer.encoding' | translate) + ': ' + encodingLabel()"
+        (click)="$event.stopPropagation()"
+      >
+        {{ encodingLabel() }}
       </button>
     }
 
     <!-- Edit Actions -->
-    @if (!data.isDirectUrl && currentFileType() === 'text' && !isPaged()) {
+    @if (!data.isDirectUrl && currentFileType() === 'text') {
       @if (isEditing()) {
         <button
           matIconButton
@@ -72,10 +84,15 @@
         <button
           matIconButton
           [attr.title]="'fileBrowser.fileViewer.edit' | translate"
+          [disabled]="isPreparingEdit()"
           (click)="startEditing(); $event.stopPropagation()"
           [attr.aria-label]="'fileBrowser.fileViewer.edit' | translate"
         >
-          <mat-icon svgIcon="pen"></mat-icon>
+          @if (isPreparingEdit()) {
+            <mat-icon svgIcon="spinner"></mat-icon>
+          } @else {
+            <mat-icon svgIcon="pen"></mat-icon>
+          }
         </button>
       }
     }
@@ -112,7 +129,8 @@
       </button>
     }
 
-    @if (isDownloadVisible()) {
+    <!-- Download and close wait while editing: the file is saved or the edit is cancelled first -->
+    @if (isDownloadVisible() && !isEditing()) {
       <button
         matIconButton
         [attr.title]="'fileBrowser.fileViewer.download' | translate: { name: fileName() }"
@@ -127,14 +145,16 @@
         }
       </button>
     }
-    <button
-      matIconButton
-      [attr.title]="'fileBrowser.fileViewer.closeViewer' | translate"
-      (click)="closeViewer.emit(); $event.stopPropagation()"
-      [attr.aria-label]="'fileBrowser.fileViewer.closeViewer' | translate"
-    >
-      <mat-icon svgIcon="circle-xmark"></mat-icon>
-    </button>
+    @if (!isEditing()) {
+      <button
+        matIconButton
+        [attr.title]="'fileBrowser.fileViewer.closeViewer' | translate"
+        (click)="closeViewer.emit(); $event.stopPropagation()"
+        [attr.aria-label]="'fileBrowser.fileViewer.closeViewer' | translate"
+      >
+        <mat-icon svgIcon="circle-xmark"></mat-icon>
+      </button>
+    }
   </div>
 </div>
 
@@ -248,9 +268,7 @@
     @case ('audio') {
       <div class="audio-container">
         <div class="audio-icon-wrapper">
-          @if (isLoadingCover()) {
-            <mat-icon svgIcon="spinner" class="colorful-spinner"></mat-icon>
-          } @else if (coverImage()) {
+          @if (coverImage()) {
             <img [src]="coverImage()" [alt]="fileName()" (error)="coverImage.set(null)" />
           } @else {
             <mat-icon
@@ -342,6 +360,25 @@
       } @else {
         <div class="text-editor-surface">
           <app-code-editor-toolbar [editor]="codeEditor()" [language]="codeLanguage()" />
+          @if (isPaged()) {
+            <div class="paged-position">
+              <mat-slider min="0" max="1000" step="1">
+                <input
+                  matSliderThumb
+                  [value]="pagePosition()"
+                  (change)="jumpToPosition($any($event.target).valueAsNumber)"
+                  [attr.title]="'fileBrowser.fileViewer.filePosition' | translate"
+                  [attr.aria-label]="'fileBrowser.fileViewer.filePosition' | translate"
+                />
+              </mat-slider>
+              <span class="paged-range">
+                {{ windowStart() | formatFileSize }} – {{ windowEnd() | formatFileSize }}
+              </span>
+              <span class="paged-note">
+                {{ 'fileBrowser.fileViewer.pagedSearchNote' | translate }}
+              </span>
+            </div>
+          }
           <div #editorContainer class="code-mirror"></div>
         </div>
       }
@@ -539,3 +576,29 @@
     <span class="nav-spacer"></span>
   }
 </div>
+
+<ng-template #encodingMenu>
+  <div
+    class="material-context-menu limited"
+    cdkMenu
+    role="menu"
+    [attr.aria-label]="'fileBrowser.fileViewer.encoding' | translate"
+  >
+    @for (encoding of encodings; track encoding.name) {
+      <button
+        class="menu-item"
+        cdkMenuItemRadio
+        [cdkMenuItemChecked]="encoding.name === encodingName()"
+        (cdkMenuItemTriggered)="changeEncoding(encoding.name)"
+      >
+        <span class="item-label">{{ encoding.label }}</span>
+        @if (encoding.hint) {
+          <span class="shortcut">{{ encoding.hint }}</span>
+        }
+        @if (encoding.name === encodingName()) {
+          <mat-icon svgIcon="check-circle" class="selection-icon"></mat-icon>
+        }
+      </button>
+    }
+  </div>
+</ng-template>

@@ -614,7 +614,25 @@ pub async fn upload_local_drop_paths(
     .await
 }
 
+/// Writes a file whose bytes arrive base64-encoded: a JSON list of numbers would make a large
+/// file several times its size and run into the server's request limit.
 pub async fn upload_file(
+    app: AppHandle,
+    remote: String,
+    path: String,
+    name: String,
+    content: String,
+) -> Result<String, String> {
+    use base64::Engine as _;
+    let content = base64::engine::general_purpose::STANDARD
+        .decode(content)
+        .map_err(
+            |e| crate::localized_error!("backendErrors.request.failed", "error" => e.to_string()),
+        )?;
+    upload_bytes(app, remote, path, name, content).await
+}
+
+pub async fn upload_bytes(
     app: AppHandle,
     remote: String,
     path: String,

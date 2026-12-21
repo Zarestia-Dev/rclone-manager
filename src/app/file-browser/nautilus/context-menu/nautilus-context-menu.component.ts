@@ -21,6 +21,7 @@ import { NautilusFileOperationsService } from 'src/app/services/ui/nautilus-file
 import { NautilusSettingsService } from 'src/app/services/ui/nautilus-settings.service';
 import { NautilusSelectionService } from 'src/app/services/ui/nautilus-selection.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
+import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
 import {
   isMobile,
   isServerMode,
@@ -57,6 +58,7 @@ export class NautilusContextMenuComponent {
   public readonly settings = inject(NautilusSettingsService);
   protected readonly selectionSvc = inject(NautilusSelectionService);
   protected readonly pathService = inject(PathService);
+  private readonly backendService = inject(BackendService);
 
   protected readonly isServer = isServerMode();
   /** The backend registers Send To entries on desktop only; a phone browser still reaches a desktop server. */
@@ -91,9 +93,20 @@ export class NautilusContextMenuComponent {
   // Computeds
   protected readonly activeSelectionCount = computed(() => this.tabSvc.activeSelection().size);
 
-  protected readonly downloadItem = computed(() => {
-    if (!this.isServer || this.isPickerMode() || this.activeSelectionCount() !== 1) return null;
-    return this.selectionSvc.getSelectedItemsList(this.getActiveFiles())[0];
+  /**
+   * The selection that can be downloaded: one file, or folders and files of one remote (a ZIP).
+   * The app's own files are left out; they are on this computer already.
+   */
+  protected readonly downloadItems = computed(() => {
+    if (this.isPickerMode() || this.activeSelectionCount() === 0) return null;
+    const items = this.selectionSvc.getSelectedItemsList(this.getActiveFiles());
+    const first = items[0]?.meta;
+    const mixed = items.some(
+      ({ meta }) => meta.remote !== first.remote || meta.isLocal !== first.isLocal
+    );
+    const onThisComputer =
+      !this.isServer && first?.isLocal && this.backendService.activeBackend() === 'Local';
+    return first && !mixed && !onThisComputer ? items : null;
   });
 
   protected readonly supportsPublicLink = this.actions.supportsPublicLink;

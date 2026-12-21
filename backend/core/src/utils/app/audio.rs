@@ -8,14 +8,16 @@ use lofty::probe::Probe;
 use tokio::io::AsyncReadExt;
 
 use crate::rclone::backend::RcloneTransport;
-use crate::utils::io::file_stream::pin_file_transport;
-use crate::utils::io::http_helpers::MAX_AUDIO_COVER_PROBE_BYTES;
+use crate::utils::io::file_stream::open_asset;
 
 /// Result of a picture extraction
 pub struct PictureData {
     pub data: Vec<u8>,
     pub mime_type: String,
 }
+
+/// How much of an audio file is read for its embedded cover at most.
+const MAX_AUDIO_COVER_PROBE_BYTES: u64 = 10 * 1024 * 1024;
 
 static COVER_TASKS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
 static COVER_INPUTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
@@ -88,25 +90,16 @@ pub async fn extract_remote_cover(
         .acquire()
         .await
         .map_err(|_| RemoteCoverError::Unavailable)?;
-    let transport = pin_file_transport(transport)
+    let source = open_asset(transport, remote, path)
         .await
-        .map_err(|error| RemoteCoverError::Transport(error.to_string()))?;
-    let reader = transport
-        .read_file(
-            remote,
-            path,
-            Some((0, Some(MAX_AUDIO_COVER_PROBE_BYTES - 1))),
-        )
+        .map_err(RemoteCoverError::Transport)?;
+    let length = source.total().min(MAX_AUDIO_COVER_PROBE_BYTES);
+    let mut reader = source
+        .into_reader(0, length)
         .await
         .map_err(|error| RemoteCoverError::Transport(error.to_string()))?;
     let mut bytes = Vec::new();
-    if reader
-        .take(MAX_AUDIO_COVER_PROBE_BYTES)
-        .read_to_end(&mut bytes)
-        .await
-        .is_err()
-        || bytes.is_empty()
-    {
+    if reader.read_to_end(&mut bytes).await.is_err() || bytes.is_empty() {
         return Ok(None);
     }
     let extension = Path::new(path)
@@ -164,7 +157,7 @@ fn probe_picture<R: std::io::Read + std::io::Seek>(
 ) -> Option<PictureData> {
     let reader = ProbeReader {
         reader,
-        remaining: crate::utils::io::http_helpers::MAX_AUDIO_COVER_PROBE_BYTES,
+        remaining: MAX_AUDIO_COVER_PROBE_BYTES,
         cancel,
     };
     let mut probe = Probe::new(reader);
@@ -220,27 +213,27 @@ mod tests {
         }
         async fn rpc(
             &self,
-            _: &str,
+            endpoint: &str,
             _: Option<&serde_json::Value>,
         ) -> Result<serde_json::Value, crate::rclone::backend::transport::BackendError> {
-            unreachable!("cover extraction only reads bytes")
+            assert_eq!(endpoint, "operations/stat");
+            match self.0 {
+                Ok(bytes) => Ok(serde_json::json!({"item": {"Size": bytes.len()}})),
+                Err(()) => Err(
+                    crate::rclone::backend::transport::BackendError::NotConnected("offline".into()),
+                ),
+            }
         }
         async fn read_file(
             &self,
             _: &str,
             _: &str,
-            range: Option<(u64, Option<u64>)>,
-        ) -> Result<
-            Box<dyn tokio::io::AsyncRead + Unpin + Send>,
-            crate::rclone::backend::transport::BackendError,
-        > {
-            assert_eq!(range, Some((0, Some(MAX_AUDIO_COVER_PROBE_BYTES - 1))));
-            match self.0 {
-                Ok(bytes) => Ok(Box::new(Cursor::new(bytes))),
-                Err(()) => Err(
-                    crate::rclone::backend::transport::BackendError::NotConnected("offline".into()),
-                ),
-            }
+            offset: u64,
+            count: u64,
+        ) -> Result<Vec<u8>, crate::rclone::backend::transport::BackendError> {
+            let bytes = self.0.unwrap();
+            assert_eq!((offset, count), (0, bytes.len() as u64));
+            Ok(bytes.to_vec())
         }
     }
 

@@ -1,8 +1,8 @@
 /** Prepare a static document for an opaque-origin, sandboxed srcdoc iframe. */
-export async function prepareHtmlPreview(
+export function prepareHtmlPreview(
   source: string,
-  resolveRelativeUrl: (path: string) => Promise<string>
-): Promise<string> {
+  resolveRelativeUrl: (path: string) => string
+): string {
   const doc = new DOMParser().parseFromString(source, 'text/html');
   // Keep HTML/CSS presentation while removing active content and document redirects.
   doc
@@ -15,29 +15,21 @@ export async function prepareHtmlPreview(
     }
   }
 
-  const cache = new Map<string, Promise<string>>();
-  const resolve = (url: string): Promise<string> => {
-    if (!url || /^(?:[a-z][a-z\d+.-]*:|\/)/i.test(url)) return Promise.resolve(url);
-    if (url.startsWith('#')) return Promise.resolve(`about:srcdoc${url}`);
-    let pending = cache.get(url);
-    if (!pending) {
-      pending = resolveRelativeUrl(url).catch(() => '');
-      cache.set(url, pending);
-    }
-    return pending;
+  const resolve = (url: string): string => {
+    if (!url || /^(?:[a-z][a-z\d+.-]*:|\/)/i.test(url)) return url;
+    if (url.startsWith('#')) return `about:srcdoc${url}`;
+    return resolveRelativeUrl(url);
   };
   const resources: [string, string][] = [
     ['img[src], video[src], audio[src], source[src]', 'src'],
     ['video[poster]', 'poster'],
     ['link[rel~="stylesheet"][href], a[href]', 'href'],
   ];
-  await Promise.all(
-    resources.flatMap(([selector, attribute]) =>
-      [...doc.querySelectorAll(selector)].map(async element => {
-        element.setAttribute(attribute, await resolve(element.getAttribute(attribute) ?? ''));
-      })
-    )
-  );
+  for (const [selector, attribute] of resources) {
+    for (const element of doc.querySelectorAll(selector)) {
+      element.setAttribute(attribute, resolve(element.getAttribute(attribute) ?? ''));
+    }
+  }
   // srcset needs a dedicated parser. Do not let unresolved candidates request app URLs.
   doc.querySelectorAll('[srcset]').forEach(element => element.removeAttribute('srcset'));
   const policy = doc.createElement('meta');

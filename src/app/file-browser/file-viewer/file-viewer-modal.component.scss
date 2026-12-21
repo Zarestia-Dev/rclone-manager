@@ -31,7 +31,7 @@
       .file-name {
         font-size: var(--font-size-base);
         font-weight: 500;
-        max-width: 50vw;
+        max-width: min(50vw, 100%);
         line-height: 1.3;
       }
 
@@ -60,6 +60,12 @@
       display: flex;
       gap: var(--space-xs);
       align-items: center;
+
+      // The name of the file gives way, not the buttons.
+      button {
+        flex-shrink: 0;
+        white-space: nowrap;
+      }
     }
   }
 
@@ -287,6 +293,33 @@
     .code-mirror {
       flex: 1;
       min-height: 0;
+    }
+
+    // Where in a large file the editor is, and a way to go elsewhere.
+    .paged-position {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-md);
+      padding-inline: var(--space-md);
+      border-bottom: 1px solid var(--border-color);
+      font-size: var(--font-size-sm);
+      color: var(--dim-color);
+
+      mat-slider {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .paged-range {
+        flex-shrink: 0;
+      }
+
+      .paged-note {
+        flex-basis: 100%;
+        padding-bottom: var(--space-xs);
+        margin-top: calc(-1 * var(--space-xs));
+      }
     }
   }
 
@@ -623,6 +656,13 @@
         .file-info {
           display: none;
         }
+      }
+
+      // The encoding is a small label here, not a wide button: the name keeps the room.
+      .header-actions button[matButton] {
+        min-width: 0;
+        --mat-button-text-horizontal-padding: var(--space-xs);
+        --mat-button-text-label-text-size: var(--font-size-md);
       }
     }
 

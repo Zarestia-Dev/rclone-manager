@@ -26,14 +26,14 @@ use crate::utils::io::http_helpers::{
 };
 use crate::utils::types::state::RcloneState;
 
-// Wry's native protocol response owns its full body. Range requests remain
-// bounded separately; large full downloads use the disk-streaming command.
-const MAX_BUFFERED_ASSET_BYTES: u64 = 64 * 1024 * 1024;
-
-// A shared budget bounds simultaneous Rust-side response buffers as well as
-// each individual response. Hold the permit through responder.respond().
+// Wry's native protocol response owns its full body, so a ranged response is cut to one
+// chunk and the browser asks for the next. A response without a range is the whole file.
+//
+// A shared budget bounds simultaneous Rust-side response buffers. A body larger than the
+// budget waits until it can hold all of it. Hold the permit through responder.respond().
+const NATIVE_BODY_BUDGET_BYTES: u64 = 64 * 1024 * 1024;
 static NATIVE_BODY_BUDGET: tokio::sync::Semaphore =
-    tokio::sync::Semaphore::const_new(MAX_BUFFERED_ASSET_BYTES as usize);
+    tokio::sync::Semaphore::const_new(NATIVE_BODY_BUDGET_BYTES as usize);
 type AssetResponse = (
     Response<Vec<u8>>,
     Option<tokio::sync::SemaphorePermit<'static>>,
@@ -43,9 +43,8 @@ async fn body_permit(length: u64) -> Result<Option<tokio::sync::SemaphorePermit<
     if length == 0 {
         return Ok(None);
     }
-    let count = u32::try_from(length).map_err(|e| e.to_string())?;
     NATIVE_BODY_BUDGET
-        .acquire_many(count)
+        .acquire_many(length.min(NATIVE_BODY_BUDGET_BYTES) as u32)
         .await
         .map(Some)
         .map_err(|e| e.to_string())
@@ -188,7 +187,6 @@ fn handle_rclone(core: CoreHandle, request: Request<Vec<u8>>, responder: VaultRe
     let (remote_part, path_part) = rest.split_once('/').unwrap_or((rest, ""));
     let remote = decode_remote_name(remote_part);
     let path = url_decode(path_part);
-    debug!("🔍 Parsed remote: '{remote}', path: '{path}'");
 
     let range = range_header(&request);
     let head = request.method() == Method::HEAD;
@@ -203,11 +201,10 @@ fn handle_rclone(core: CoreHandle, request: Request<Vec<u8>>, responder: VaultRe
 fn handle_local_asset(core: CoreHandle, request: Request<Vec<u8>>, responder: VaultResponder) {
     let uri = request.uri().to_string();
     let path = normalize_asset_path(url_decode(strip_protocol_prefix(&uri, "local-asset")));
-    debug!("🔍 Final decoded path: '{path}'");
 
     // SECURITY: refuse basic path traversal.
     if has_parent_path_component(&path) {
-        error!("❌ Path traversal attempt blocked: '{path}'");
+        error!("Path traversal attempt blocked: '{path}'");
         responder.respond(error_response(403, "Path traversal denied"));
         return;
     }
@@ -235,7 +232,7 @@ async fn android_storage_alias(path: String) -> String {
     path
 }
 
-/// Bound native response bodies before reading; HEAD reports metadata without a body.
+/// Picks the part of the file a response carries; HEAD reports metadata without a body.
 fn asset_response_builder(
     mime: &str,
     range: Option<&str>,
@@ -271,13 +268,6 @@ fn asset_response_builder(
                 length,
             )
         }
-        Ok(None) if !head && total > MAX_BUFFERED_ASSET_BYTES => (
-            builder
-                .status(StatusCode::PAYLOAD_TOO_LARGE)
-                .header(header::CONTENT_LENGTH, 0),
-            0,
-            0,
-        ),
         Ok(None) => (
             builder.status(200).header(header::CONTENT_LENGTH, total),
             0,
@@ -304,7 +294,10 @@ async fn asset_response(
         return Ok((builder.body(Vec::new()).map_err(|e| e.to_string())?, None));
     }
     let permit = body_permit(length).await?;
-    let mut bytes = Vec::with_capacity(length as usize);
+    let mut bytes = Vec::new();
+    bytes
+        .try_reserve_exact(usize::try_from(length).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
     source
         .into_reader(start, length)
         .await
@@ -375,31 +368,29 @@ mod tests {
 
     #[tokio::test]
     async fn simultaneous_native_responses_share_one_buffer_budget() {
-        let permit = body_permit(MAX_BUFFERED_ASSET_BYTES).await.unwrap();
+        let permit = body_permit(NATIVE_BODY_BUDGET_BYTES).await.unwrap();
+        assert!(NATIVE_BODY_BUDGET.try_acquire_many(1).is_err());
+        drop(permit);
+        // A body larger than the budget holds all of it instead of failing.
+        let permit = body_permit(NATIVE_BODY_BUDGET_BYTES * 4).await.unwrap();
         assert!(NATIVE_BODY_BUDGET.try_acquire_many(1).is_err());
         drop(permit);
         assert!(
             NATIVE_BODY_BUDGET
-                .try_acquire_many(MAX_BUFFERED_ASSET_BYTES as u32)
+                .try_acquire_many(NATIVE_BODY_BUDGET_BYTES as u32)
                 .is_ok()
         );
         assert!(body_permit(0).await.unwrap().is_none());
     }
 
     #[test]
-    fn large_full_native_responses_do_not_allocate_the_file() {
-        let total = MAX_BUFFERED_ASSET_BYTES + 1;
+    fn full_responses_carry_the_whole_file_and_ranges_one_chunk() {
+        let total = NATIVE_BODY_BUDGET_BYTES * 3;
         for range in [None, Some("garbage"), Some("bytes=0-1,4-5")] {
-            let (builder, _, length) = asset_response_builder("video/mp4", range, total, false);
-            assert_eq!(length, 0);
-            let response = builder.body(()).unwrap();
-            assert_eq!(response.status(), 413);
-            assert_eq!(response.headers()[header::CONTENT_LENGTH], "0");
+            let (builder, start, length) = asset_response_builder("video/mp4", range, total, false);
+            assert_eq!((start, length), (0, total));
+            assert_eq!(builder.body(()).unwrap().status(), 200);
         }
-        let (builder, _, length) =
-            asset_response_builder("video/mp4", None, MAX_BUFFERED_ASSET_BYTES, false);
-        assert_eq!(length, MAX_BUFFERED_ASSET_BYTES);
-        assert_eq!(builder.body(()).unwrap().status(), 200);
         let (builder, _, length) =
             asset_response_builder("video/mp4", Some("bytes=0-"), total, false);
         assert_eq!(length, FILE_CHUNK_SIZE);
@@ -468,11 +459,9 @@ mod tests {
             &self,
             _: &str,
             _: &str,
-            _: Option<(u64, Option<u64>)>,
-        ) -> Result<
-            Box<dyn tokio::io::AsyncRead + Unpin + Send>,
-            crate::rclone::backend::transport::BackendError,
-        > {
+            _: u64,
+            _: u64,
+        ) -> Result<Vec<u8>, crate::rclone::backend::transport::BackendError> {
             unreachable!("local files are read directly")
         }
     }

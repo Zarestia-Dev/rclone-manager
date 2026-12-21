@@ -476,7 +476,7 @@ export class RemoteFileOperationsService extends TauriBaseService {
       remote,
       path,
       name,
-      content: Array.from(content),
+      content: await toBase64(content),
     });
   }
 
@@ -871,4 +871,15 @@ export class RemoteFileOperationsService extends TauriBaseService {
       group: options.group,
     });
   }
+}
+
+/** The bytes as base64: the way a large file goes to the backend inside a JSON request. */
+function toBase64(bytes: Uint8Array): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    // A data URL is `data:<type>;base64,<data>`.
+    reader.onload = (): void => resolve((reader.result as string).split(',', 2)[1]);
+    reader.onerror = (): void => reject(reader.error);
+    reader.readAsDataURL(new Blob([bytes as BlobPart]));
+  });
 }

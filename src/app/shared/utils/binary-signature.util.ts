@@ -1,3 +1,10 @@
+import {
+  UnencodableCharacterError,
+  encodeLegacy,
+  isLegacyEncoding,
+  type TextEncodingName,
+} from './text-encodings.util';
+
 export type DetectedFormat =
   'sqlite' | 'pe_executable' | 'elf' | 'macho' | 'pdf' | 'lnk' | 'unknown';
 
@@ -347,26 +354,25 @@ export function repairText(content: string): string {
   return content;
 }
 
-/**
- * Decodes textual data (Uint8Array, ArrayBuffer, or string) with proper encoding detection.
- */
-export function decodeText(content: string | Uint8Array | ArrayBuffer): string {
-  if (!content) return '';
-  if (typeof content === 'string') return repairText(content);
-  const bytes = toUint8Array(content);
-  if (bytes.length === 0) return '';
+/** How a text file is encoded, and how many bytes of its start are a byte order mark. */
+export interface TextEncodingInfo {
+  encoding: TextEncodingName;
+  bomLength: number;
+}
 
+/** What the first bytes of a text file say about its encoding: a BOM, UTF-16 without one, or UTF-8. */
+export function detectTextEncoding(bytes: Uint8Array): TextEncodingInfo {
   // 1. UTF-8 BOM: EF BB BF
   if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
-    return new TextDecoder('utf-8').decode(bytes.subarray(3));
+    return { encoding: 'utf-8', bomLength: 3 };
   }
   // 2. UTF-16LE BOM: FF FE
   if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
-    return new TextDecoder('utf-16le').decode(bytes.subarray(2));
+    return { encoding: 'utf-16le', bomLength: 2 };
   }
   // 3. UTF-16BE BOM: FE FF
   if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
-    return new TextDecoder('utf-16be').decode(bytes.subarray(2));
+    return { encoding: 'utf-16be', bomLength: 2 };
   }
 
   // 4. Inspect for UTF-16 text without BOM
@@ -384,16 +390,111 @@ export function decodeText(content: string | Uint8Array | ArrayBuffer): string {
 
   const nullRatio = nullCount / maxCheck;
   if (nullRatio >= 0.35 && nullRatio <= 0.65) {
-    if (oddNulls / nullCount > 0.85) {
-      return new TextDecoder('utf-16le').decode(bytes);
-    }
-    if (evenNulls / nullCount > 0.85) {
-      return new TextDecoder('utf-16be').decode(bytes);
-    }
+    if (oddNulls / nullCount > 0.85) return { encoding: 'utf-16le', bomLength: 0 };
+    if (evenNulls / nullCount > 0.85) return { encoding: 'utf-16be', bomLength: 0 };
   }
 
   // 5. Standard UTF-8
-  return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+  return { encoding: 'utf-8', bomLength: 0 };
+}
+
+/**
+ * Decodes textual data (Uint8Array, ArrayBuffer, or string) with proper encoding detection.
+ */
+export function decodeText(content: string | Uint8Array | ArrayBuffer): string {
+  if (!content) return '';
+  if (typeof content === 'string') return repairText(content);
+  const bytes = toUint8Array(content);
+  if (bytes.length === 0) return '';
+  return decodeTextAs(bytes, detectTextEncoding(bytes));
+}
+
+/** The text of `bytes` read in the encoding the user (or `detectTextEncoding`) chose. */
+export function decodeTextAs(bytes: Uint8Array, { encoding, bomLength }: TextEncodingInfo): string {
+  return new TextDecoder(encoding).decode(bytes.subarray(bomLength));
+}
+
+/** How the bytes are read when the user picks `encoding`: a BOM of that encoding is still skipped. */
+export function textEncodingFor(bytes: Uint8Array, encoding: TextEncodingName): TextEncodingInfo {
+  const detected = detectTextEncoding(bytes);
+  return { encoding, bomLength: detected.encoding === encoding ? detected.bomLength : 0 };
+}
+
+/** The inverse of `decodeText`: the text in the encoding its file had, with its BOM if it had one. */
+export function encodeText(text: string, { encoding, bomLength }: TextEncodingInfo): Uint8Array {
+  if (isLegacyEncoding(encoding)) return encodeLegacy(text, encoding);
+  if (encoding === 'utf-8') {
+    const body = new TextEncoder().encode(text);
+    if (!bomLength) return body;
+    const bytes = new Uint8Array(bomLength + body.length);
+    bytes.set([0xef, 0xbb, 0xbf]);
+    bytes.set(body, bomLength);
+    return bytes;
+  }
+  const little = encoding === 'utf-16le';
+  const offset = bomLength / 2;
+  const bytes = new Uint8Array((offset + text.length) * 2);
+  const put = (index: number, unit: number): void => {
+    bytes[index * 2] = little ? unit & 0xff : unit >> 8;
+    bytes[index * 2 + 1] = little ? unit >> 8 : unit & 0xff;
+  };
+  if (offset) put(0, 0xfeff);
+  for (let i = 0; i < text.length; i++) put(offset + i, text.charCodeAt(i));
+  return bytes;
+}
+
+/** What saving does to a text file that it does not write back as it was read. */
+export type SaveChange = 'lineBreaks' | 'characters' | 'encoding';
+
+/** A text file as the editor holds it, and what is needed to write it back. */
+export interface TextFile {
+  /** Every line break is `\n`. */
+  text: string;
+  /** The line break saving writes: a file whose breaks are all `\r\n` keeps them, any other gets `\n`. */
+  lineBreak: '\n' | '\r\n';
+  /** Set when saving the text unedited would not give the file's bytes again. */
+  saveChange: SaveChange | null;
+}
+
+/** Reads the text of `bytes` in `info`, and finds out whether saving writes it back as it was. */
+export function readTextFile(bytes: Uint8Array, info: TextEncodingInfo): TextFile {
+  const raw = decodeTextAs(bytes, info);
+  const crlf = /\r\n/.test(raw) && !/(?<!\r)\n|\r(?!\n)/.test(raw);
+  const lineBreak = crlf ? '\r\n' : '\n';
+  const text = raw.replace(/\r\n?/g, '\n');
+  // A file that really holds U+FFFD asks too, which is rare and harmless. The Unicode
+  // encodings come back as they were unless one of these holds; the others are tried.
+  let saveChange: SaveChange | null = null;
+  if (raw.includes('\uFFFD')) saveChange = 'characters';
+  else if (!crlf && raw.includes('\r')) saveChange = 'lineBreaks';
+  else if (isLegacyEncoding(info.encoding) && !writesBack(bytes, text, lineBreak, info)) {
+    saveChange = 'encoding';
+  }
+  return { text, lineBreak, saveChange };
+}
+
+/** The bytes of a file whose text the editor holds: its line breaks and encoding come back. */
+export function writeTextFile(
+  text: string,
+  lineBreak: TextFile['lineBreak'],
+  info: TextEncodingInfo
+): Uint8Array {
+  return encodeText(lineBreak === '\n' ? text : text.replaceAll('\n', lineBreak), info);
+}
+
+function writesBack(
+  bytes: Uint8Array,
+  text: string,
+  lineBreak: TextFile['lineBreak'],
+  info: TextEncodingInfo
+): boolean {
+  try {
+    const saved = writeTextFile(text, lineBreak, info);
+    return saved.length === bytes.length && saved.every((byte, index) => byte === bytes[index]);
+  } catch (error) {
+    if (error instanceof UnencodableCharacterError) return false;
+    throw error;
+  }
 }
 
 /**

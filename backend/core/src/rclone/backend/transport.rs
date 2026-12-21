@@ -64,8 +64,8 @@ pub trait RcloneTransport: Send + Sync {
 
     async fn rpc(&self, endpoint: &str, payload: Option<&Value>) -> Result<Value, BackendError>;
 
-    /// Open a pull-driven reader when the backend supports a real stream.
-    /// Buffered RPC transports fall back to bounded read_file calls.
+    /// Open a pull-driven reader of the inclusive `range` when the backend supports a real
+    /// stream. Otherwise the caller reads the range in `read_file` chunks.
     async fn open_file_stream(
         &self,
         _remote: &str,
@@ -87,10 +87,12 @@ pub trait RcloneTransport: Send + Sync {
         }
     }
 
+    /// Reads `count` bytes from `offset` through `operations/getfile`.
     async fn read_file(
         &self,
         remote: &str,
         path: &str,
-        range: Option<(u64, Option<u64>)>,
-    ) -> Result<Box<dyn AsyncRead + Unpin + Send>, BackendError>;
+        offset: u64,
+        count: u64,
+    ) -> Result<Vec<u8>, BackendError>;
 }

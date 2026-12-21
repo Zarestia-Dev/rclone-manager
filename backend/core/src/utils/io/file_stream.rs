@@ -5,7 +5,11 @@ use std::sync::Arc;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeekExt};
 use tokio_util::io::StreamReader;
 
+/// The most one `operations/getfile` call returns.
 pub const FILE_CHUNK_SIZE: u64 = 2 * 1024 * 1024;
+
+/// How much of an open stream or file is read at a time.
+const STREAM_CHUNK_SIZE: u64 = 64 * 1024;
 
 /// Call once before stat so metadata and byte reads share the same backend.
 pub async fn pin_file_transport(
@@ -54,6 +58,17 @@ pub struct FileVersion {
     modified: Option<String>,
 }
 
+impl FileVersion {
+    /// The version an `operations/stat` item describes, if it has a size.
+    pub fn of(item: &serde_json::Value) -> Option<Self> {
+        Some(Self {
+            size: item["Size"].as_u64()?,
+            id: item["ID"].as_str().map(str::to_owned),
+            modified: item["ModTime"].as_str().map(str::to_owned),
+        })
+    }
+}
+
 pub async fn file_metadata(
     transport: &dyn RcloneTransport,
     remote: &str,
@@ -73,14 +88,7 @@ pub async fn file_metadata(
             "Permission denied: cannot stream a directory".into(),
         ));
     }
-    let size = item["Size"]
-        .as_u64()
-        .ok_or_else(|| BackendError::Other("File size unavailable".into()))?;
-    Ok(FileVersion {
-        size,
-        id: item["ID"].as_str().map(str::to_owned),
-        modified: item["ModTime"].as_str().map(str::to_owned),
-    })
+    FileVersion::of(item).ok_or_else(|| BackendError::Other("File size unavailable".into()))
 }
 
 struct FileReadState {
@@ -89,39 +97,23 @@ struct FileReadState {
     path: String,
     offset: u64,
     remaining: u64,
-    version: Option<FileVersion>,
-    initialized: bool,
+    /// Whether the file is checked for a change once its last bytes are read.
+    verify: bool,
+    version: FileVersion,
+    opened: bool,
     reader: Option<Box<dyn AsyncRead + Unpin + Send>>,
-    checked: tokio::time::Instant,
 }
 
-impl FileReadState {
-    async fn verify_version(&mut self) -> std::io::Result<()> {
-        let current = file_metadata(self.transport.as_ref(), &self.remote, &self.path)
-            .await
-            .map_err(std::io::Error::other)?;
-        if self
-            .version
-            .as_ref()
-            .is_some_and(|version| version != &current)
-        {
-            return Err(std::io::Error::other("File changed during streaming"));
-        }
-        self.version = Some(current);
-        self.checked = tokio::time::Instant::now();
-        Ok(())
-    }
-}
-
-/// HTTP streams keep one connection; RPC reads stay bounded. Dropping this
-/// reader drops the active HTTP body and prevents subsequent RPC chunks.
+/// Reads `length` bytes from `start` of the file `version` describes. HTTP streams keep one
+/// connection; RPC reads stay bounded. Dropping this reader drops the active HTTP body and
+/// prevents subsequent RPC chunks.
 pub fn file_reader(
     transport: Arc<dyn RcloneTransport>,
     remote: String,
     path: String,
     start: u64,
     length: u64,
-    version: Option<FileVersion>,
+    version: FileVersion,
 ) -> impl AsyncRead + Unpin + Send {
     let state = FileReadState {
         transport,
@@ -129,67 +121,57 @@ pub fn file_reader(
         path,
         offset: start,
         remaining: length,
+        // A read of one chunk is one request: checking the file again afterwards adds nothing.
+        verify: length > FILE_CHUNK_SIZE,
         version,
-        initialized: false,
+        opened: false,
         reader: None,
-        checked: tokio::time::Instant::now(),
     };
     let chunks = stream::try_unfold(state, |mut state| async move {
         if state.remaining == 0 {
             return Ok(None);
         }
-        if !state.initialized {
-            let end = state
-                .offset
-                .checked_add(state.remaining)
-                .and_then(|end| end.checked_sub(1))
-                .ok_or_else(|| {
-                    std::io::Error::new(std::io::ErrorKind::InvalidInput, "File range overflow")
-                })?;
-            state.verify_version().await?;
-            state.initialized = true;
+        if !state.opened {
+            state.opened = true;
+            let end = state.offset + state.remaining - 1;
             state.reader = state
                 .transport
                 .open_file_stream(&state.remote, &state.path, (state.offset, end))
                 .await
                 .map_err(std::io::Error::other)?;
-        } else if state.checked.elapsed() >= std::time::Duration::from_secs(1) {
-            state.verify_version().await?;
         }
         let count = state.remaining.min(if state.reader.is_some() {
-            64 * 1024
+            STREAM_CHUNK_SIZE
         } else {
             FILE_CHUNK_SIZE
         });
-        let next_offset = state.offset.checked_add(count).ok_or_else(|| {
-            std::io::Error::new(std::io::ErrorKind::InvalidInput, "File range overflow")
-        })?;
-        let mut bytes = Vec::with_capacity(count as usize);
-        if let Some(reader) = &mut state.reader {
+        let bytes = if let Some(reader) = &mut state.reader {
+            let mut bytes = Vec::with_capacity(count as usize);
             reader.take(count).read_to_end(&mut bytes).await?;
+            bytes
         } else {
-            let mut reader = state
+            state
                 .transport
-                .read_file(
-                    &state.remote,
-                    &state.path,
-                    Some((state.offset, Some(next_offset - 1))),
-                )
+                .read_file(&state.remote, &state.path, state.offset, count)
                 .await
-                .map_err(std::io::Error::other)?;
-            (&mut reader).take(count).read_to_end(&mut bytes).await?;
-        }
+                .map_err(std::io::Error::other)?
+        };
         if bytes.len() as u64 != count {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::UnexpectedEof,
                 "File changed or truncated during streaming",
             ));
         }
-        state.offset = next_offset;
+        state.offset += count;
         state.remaining -= count;
-        // Check again before exposing the last bytes, including same-size edits.
-        if state.remaining == 0 {
-            state.verify_version().await?;
+        // Check before exposing the last bytes, also for edits that keep the size.
+        if state.remaining == 0 && state.verify {
+            let current = file_metadata(state.transport.as_ref(), &state.remote, &state.path)
+                .await
+                .map_err(std::io::Error::other)?;
+            if current != state.version {
+                return Err(std::io::Error::other("File changed during streaming"));
+            }
         }
         Ok(Some((std::io::Cursor::new(bytes), state)))
     });
@@ -208,7 +190,7 @@ pub fn local_file_reader(
             if remaining == 0 {
                 return Ok(None);
             }
-            let count = remaining.min(64 * 1024);
+            let count = remaining.min(STREAM_CHUNK_SIZE);
             let mut bytes = Vec::with_capacity(count as usize);
             (&mut file).take(count).read_to_end(&mut bytes).await?;
             if bytes.len() as u64 != count {
@@ -277,12 +259,7 @@ impl AssetSource {
                 path,
                 version,
             } => Ok(Box::new(file_reader(
-                transport,
-                remote,
-                path,
-                start,
-                length,
-                Some(version),
+                transport, remote, path, start, length, version,
             ))),
         }
     }
@@ -301,10 +278,7 @@ pub async fn open_asset(
     let transport = pin_file_transport(transport)
         .await
         .map_err(|e| e.to_string())?;
-    if remote.is_empty()
-        && transport.shares_host_filesystem()
-        && let Some(local) = open_local_regular_file(path).await?
-    {
+    if let Some(local) = open_local(transport.as_ref(), remote, path).await? {
         return Ok(local);
     }
     let version = file_metadata(transport.as_ref(), remote, path)
@@ -316,6 +290,36 @@ pub async fn open_asset(
         path: path.to_string(),
         version,
     })
+}
+
+/// [`open_asset`] for a file a listing described: `transport` is already pinned
+/// ([`pin_file_transport`]) and `version` is what the listing said, so nothing is asked again.
+pub async fn open_listed(
+    transport: Arc<dyn RcloneTransport>,
+    remote: &str,
+    path: &str,
+    version: FileVersion,
+) -> Result<AssetSource, String> {
+    if let Some(local) = open_local(transport.as_ref(), remote, path).await? {
+        return Ok(local);
+    }
+    Ok(AssetSource::Remote {
+        transport,
+        remote: remote.to_string(),
+        path: path.to_string(),
+        version,
+    })
+}
+
+async fn open_local(
+    transport: &dyn RcloneTransport,
+    remote: &str,
+    path: &str,
+) -> Result<Option<AssetSource>, String> {
+    if remote.is_empty() && transport.shares_host_filesystem() {
+        return open_local_regular_file(path).await;
+    }
+    Ok(None)
 }
 
 /// `Ok(None)` when the file cannot be opened here, so the caller may try rclone.
@@ -364,6 +368,7 @@ mod tests {
         reads: Mutex<Vec<(u64, Option<u64>)>>,
         truncate: bool,
         streaming: bool,
+        stats: std::sync::atomic::AtomicUsize,
     }
     #[async_trait::async_trait]
     impl RcloneTransport for Transport {
@@ -389,26 +394,31 @@ mod tests {
             _payload: Option<&serde_json::Value>,
         ) -> Result<serde_json::Value, BackendError> {
             assert_eq!(endpoint, "operations/stat");
+            self.stats.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             Ok(self.size.lock().unwrap().clone())
         }
         async fn read_file(
             &self,
             _: &str,
             _: &str,
-            range: Option<(u64, Option<u64>)>,
-        ) -> Result<Box<dyn AsyncRead + Unpin + Send>, BackendError> {
-            let (start, end) = range.unwrap();
-            self.reads.lock().unwrap().push((start, end));
-            let end = end.unwrap();
-            let bytes: Vec<u8> = (start..=end).map(|n| (n % 251) as u8).collect();
-            let bytes = if self.truncate {
+            offset: u64,
+            count: u64,
+        ) -> Result<Vec<u8>, BackendError> {
+            let end = offset + count - 1;
+            self.reads.lock().unwrap().push((offset, Some(end)));
+            let bytes: Vec<u8> = (offset..=end).map(|n| (n % 251) as u8).collect();
+            Ok(if self.truncate {
                 bytes[..bytes.len() - 1].to_vec()
             } else {
                 bytes
-            };
-            Ok(Box::new(std::io::Cursor::new(bytes)))
+            })
         }
     }
+    /// The version the test transport reports, as a caller reads it before streaming.
+    async fn version(t: &dyn RcloneTransport) -> FileVersion {
+        file_metadata(t, "remote:", "file").await.unwrap()
+    }
+
     fn transport(size: serde_json::Value, truncate: bool) -> Arc<Transport> {
         Arc::new(Transport {
             size: Mutex::new(if size.is_null() {
@@ -419,6 +429,7 @@ mod tests {
             reads: Mutex::new(vec![]),
             truncate,
             streaming: false,
+            stats: Default::default(),
         })
     }
 
@@ -450,6 +461,22 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn only_a_read_of_more_than_one_chunk_checks_the_file_again() {
+        for (length, checks) in [(FILE_CHUNK_SIZE, 0), (FILE_CHUNK_SIZE + 1, 1)] {
+            let t = transport(
+                serde_json::json!({"item": {"Size": FILE_CHUNK_SIZE * 2, "ModTime": "first"}}),
+                false,
+            );
+            let v = version(t.as_ref()).await;
+            let before = t.stats.load(std::sync::atomic::Ordering::SeqCst);
+            let mut reader = file_reader(t.clone(), "remote:".into(), "file".into(), 0, length, v);
+            reader.read_to_end(&mut vec![]).await.unwrap();
+            let after = t.stats.load(std::sync::atomic::Ordering::SeqCst);
+            assert_eq!(after - before, checks, "{length} bytes");
+        }
+    }
+
+    #[tokio::test]
     async fn streaming_backend_opens_once_for_a_multi_chunk_file() {
         let length = FILE_CHUNK_SIZE + 17;
         let t = Arc::new(Transport {
@@ -457,8 +484,10 @@ mod tests {
             reads: Mutex::new(vec![]),
             truncate: false,
             streaming: true,
+            stats: Default::default(),
         });
-        let mut reader = file_reader(t.clone(), "remote:".into(), "file".into(), 0, length, None);
+        let v = version(t.as_ref()).await;
+        let mut reader = file_reader(t.clone(), "remote:".into(), "file".into(), 0, length, v);
         let mut bytes = vec![];
         reader.read_to_end(&mut bytes).await.unwrap();
         assert_eq!(bytes.len() as u64, length);
@@ -471,13 +500,14 @@ mod tests {
             serde_json::json!({"item": {"Size": FILE_CHUNK_SIZE + 17, "ID": "file", "ModTime": "first"}}),
             false,
         );
+        let v = version(t.as_ref()).await;
         let mut reader = file_reader(
             t.clone(),
             "remote:".into(),
             "file".into(),
             0,
             FILE_CHUNK_SIZE + 17,
-            None,
+            v,
         );
         reader.read_u8().await.unwrap();
         t.size.lock().unwrap()["item"]["ModTime"] = serde_json::json!("replaced");
@@ -515,10 +545,11 @@ mod tests {
             &self,
             remote: &str,
             path: &str,
-            range: Option<(u64, Option<u64>)>,
-        ) -> Result<Box<dyn AsyncRead + Unpin + Send>, BackendError> {
+            offset: u64,
+            count: u64,
+        ) -> Result<Vec<u8>, BackendError> {
             let active = self.active.lock().unwrap().clone();
-            active.read_file(remote, path, range).await
+            active.read_file(remote, path, offset, count).await
         }
     }
 
@@ -534,11 +565,10 @@ mod tests {
         });
         let pinned = pin_file_transport(routing.clone()).await.unwrap();
         let path = "music/şarkı #1.mp3";
-        let size = file_metadata(pinned.as_ref(), "remote:", path)
+        let v = file_metadata(pinned.as_ref(), "remote:", path)
             .await
-            .unwrap()
-            .size;
-        let mut reader = file_reader(pinned, "remote:".into(), path.into(), 0, size, None);
+            .unwrap();
+        let mut reader = file_reader(pinned, "remote:".into(), path.into(), 0, v.size, v);
         assert_eq!(reader.read_u8().await.unwrap(), 0);
         *routing.active.lock().unwrap() = replacement.clone();
         reader.read_to_end(&mut vec![]).await.unwrap();
@@ -596,13 +626,14 @@ mod tests {
     async fn streams_exact_bytes_in_bounded_chunks() {
         let t = transport(serde_json::Value::Null, false);
         let length = FILE_CHUNK_SIZE + 17;
+        let v = version(t.as_ref()).await;
         let mut reader = file_reader(
             t.clone(),
             "remote:".into(),
             "file.mp4".into(),
             123,
             length,
-            None,
+            v,
         );
         assert!(t.reads.lock().unwrap().is_empty());
         let mut bytes = vec![];
@@ -624,36 +655,27 @@ mod tests {
     #[tokio::test]
     async fn dropping_reader_stops_future_chunks_and_empty_files_do_not_read() {
         let t = transport(serde_json::Value::Null, false);
+        let v = version(t.as_ref()).await;
         let mut reader = file_reader(
             t.clone(),
             "".into(),
             "file".into(),
             0,
             FILE_CHUNK_SIZE * 3,
-            None,
+            v.clone(),
         );
         reader.read_u8().await.unwrap();
         drop(reader);
         assert_eq!(t.reads.lock().unwrap().len(), 1);
-        let mut empty = file_reader(t.clone(), "".into(), "empty".into(), 0, 0, None);
+        let mut empty = file_reader(t.clone(), "".into(), "empty".into(), 0, 0, v);
         assert_eq!(empty.read(&mut [0]).await.unwrap(), 0);
         assert_eq!(t.reads.lock().unwrap().len(), 1);
     }
     #[tokio::test]
-    async fn overflowing_ranges_fail_before_reading_the_backend() {
-        let t = transport(serde_json::Value::Null, false);
-        let mut reader = file_reader(t.clone(), "".into(), "file".into(), u64::MAX, 2, None);
-        assert_eq!(
-            reader.read_u8().await.unwrap_err().kind(),
-            std::io::ErrorKind::InvalidInput
-        );
-        assert!(t.reads.lock().unwrap().is_empty());
-    }
-
-    #[tokio::test]
     async fn truncated_chunks_fail_instead_of_silently_corrupting_media() {
         let t = transport(serde_json::Value::Null, true);
-        let mut reader = file_reader(t, "".into(), "file".into(), 0, 100, None);
+        let v = version(t.as_ref()).await;
+        let mut reader = file_reader(t, "".into(), "file".into(), 0, 100, v);
         assert_eq!(
             reader.read_to_end(&mut vec![]).await.unwrap_err().kind(),
             std::io::ErrorKind::UnexpectedEof
@@ -738,9 +760,10 @@ mod tests {
             &self,
             remote: &str,
             path: &str,
-            range: Option<(u64, Option<u64>)>,
-        ) -> Result<Box<dyn AsyncRead + Unpin + Send>, BackendError> {
-            self.0.read_file(remote, path, range).await
+            offset: u64,
+            count: u64,
+        ) -> Result<Vec<u8>, BackendError> {
+            self.0.read_file(remote, path, offset, count).await
         }
     }
 

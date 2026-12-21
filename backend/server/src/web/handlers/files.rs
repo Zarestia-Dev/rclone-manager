@@ -1,8 +1,8 @@
 //! File operation handlers (streaming, etc.)
 
 use axum::{
-    body::Body,
-    extract::{Query, State},
+    body::{Body, Bytes},
+    extract::{Form, Query, State},
     http::{
         HeaderMap, Method, StatusCode,
         header::{
@@ -13,17 +13,22 @@ use axum::{
     response::{IntoResponse, Response},
 };
 
+use futures::{SinkExt, Stream, StreamExt};
 use serde::Deserialize;
-use tokio_util::io::ReaderStream;
+use tokio_util::{io::ReaderStream, task::AbortOnDropHandle};
 
 use super::common::{classify_failure, reject_parent_components};
 use crate::utils::io::file_stream::{AssetSource, open_asset};
 use crate::utils::io::http_helpers::{
     content_disposition, ensure_remote_colon, normalize_asset_path, resolve_byte_range,
 };
-use crate::utils::io::remote_archive::create_directory_zip;
+use crate::utils::io::remote_archive::{ArchiveItem, create_zip};
 use crate::utils::types::state::RcloneState;
 use crate::web::state::{AppError, WebServerState};
+
+/// The readers produce 64 KiB chunks; `ReaderStream`'s default of 4 KiB would cut each one
+/// into 16 frames.
+const BODY_FRAME_SIZE: usize = 64 * 1024;
 
 #[derive(Deserialize)]
 pub struct StreamRemoteFileQuery {
@@ -59,66 +64,130 @@ pub async fn stream_remote_file_handler(
     .await
 }
 
-#[derive(Deserialize)]
-pub struct ArchiveQuery {
-    remote: Option<String>,
-    path: String,
-}
-
+/// A form, as the page submits it: `name=a.zip&remote=drive:&dir=a/folder&file=a/notes.txt`,
+/// the selected folders and files, all of one remote, or local paths without `remote`. A
+/// form body, not a query, for a selection of hundreds of files is longer than a proxy takes.
 pub async fn stream_archive_handler(
     State(state): State<WebServerState>,
-    method: Method,
-    Query(query): Query<ArchiveQuery>,
+    Form(query): Form<Vec<(String, String)>>,
 ) -> Result<Response, AppError> {
-    if method == Method::HEAD {
-        return Ok(StatusCode::METHOD_NOT_ALLOWED.into_response());
-    }
-    reject_parent_components(&query.path)?;
     let invalid_path = || {
         AppError::BadRequest(rclone_manager_core::localized_error!(
             "backendErrors.file.invalidPath"
         ))
     };
-    let (remote, path) = if let Some(remote) = query.remote {
-        let name = remote.strip_suffix(':').unwrap_or(&remote);
-        if name.is_empty() || name.contains([':', '/', '\\', ',']) {
-            return Err(invalid_path());
+    let mut remote = String::new();
+    let mut filename = String::new();
+    let mut items = Vec::new();
+    for (key, value) in query {
+        match key.as_str() {
+            "remote" => {
+                let name = value.strip_suffix(':').unwrap_or(&value);
+                if name.is_empty() || name.contains([':', '/', '\\', ',']) {
+                    return Err(invalid_path());
+                }
+                remote = ensure_remote_colon(name);
+            }
+            "name" => filename = value,
+            "dir" | "file" => {
+                reject_parent_components(&value)?;
+                items.push(ArchiveItem {
+                    path: value,
+                    is_dir: key == "dir",
+                });
+            }
+            _ => {}
         }
-        (ensure_remote_colon(name), query.path)
-    } else {
-        let path = normalize_asset_path(query.path);
-        // Local paths become rclone's fs. Never accept a backend specification here.
-        let drive = matches!(
-            path.as_bytes(),
-            [b'a'..=b'z' | b'A'..=b'Z', b':', b'/' | b'\\', ..]
-        );
-        if !path.starts_with('/') && !drive {
-            return Err(invalid_path());
+    }
+    if remote.is_empty() {
+        for item in &mut items {
+            item.path = normalize_asset_path(std::mem::take(&mut item.path));
+            // Local paths become rclone's fs. Never accept a backend specification here.
+            let drive = matches!(
+                item.path.as_bytes(),
+                [b'a'..=b'z' | b'A'..=b'Z', b':', b'/' | b'\\', ..]
+            );
+            if !item.path.starts_with('/') && !drive {
+                return Err(invalid_path());
+            }
         }
-        (String::new(), path)
-    };
-    let name = path
-        .rsplit(['/', '\\'])
-        .find(|part| !part.is_empty())
-        .ok_or_else(invalid_path)?;
-    let filename = format!("{name}.zip");
-    let transport = state.app_handle.state::<RcloneState>().transport.clone();
-    let file = create_directory_zip(transport, remote, path)
+    }
+    if items.is_empty() || filename.is_empty() {
+        return Err(invalid_path());
+    }
+    // The ZIP is sent while it is written: nothing waits for the whole archive, and no disk
+    // holds a copy of it.
+    let (sender, chunks) = futures::channel::mpsc::channel(4);
+    let app = state.app_handle.clone();
+    let name = filename.clone();
+    // The job runs on a task of its own: a client that stops reading must not hold back its
+    // end, which is what the user's stop waits for. Dropping the body (the client left) aborts it.
+    let job = AbortOnDropHandle::new(rclone_manager_core::utils::spawn(async move {
+        let revision = rclone_manager_core::services::settings::access::revision(&app);
+        create_zip(&app, revision, remote, items, name, |stop| {
+            std::io::BufWriter::with_capacity(BODY_FRAME_SIZE, ChannelWriter { sender, stop })
+        })
         .await
-        .map_err(|error| classify_failure(error.to_string()))?;
-    let length = file.metadata().await.map_err(AppError::internal)?.len();
+        .map(drop)
+    }));
+    // The answer starts at once: the listing of a large folder takes as long as it takes, and a
+    // failure ends the body, which the browser shows as a failed download (and the job as failed).
     Ok((
         StatusCode::OK,
         [
             (CONTENT_TYPE, "application/zip".to_owned()),
-            (CONTENT_LENGTH, length.to_string()),
             (CONTENT_DISPOSITION, content_disposition(true, &filename)),
             (CACHE_CONTROL, "no-store".to_owned()),
             (X_CONTENT_TYPE_OPTIONS, "nosniff".to_owned()),
         ],
-        Body::from_stream(ReaderStream::new(file)),
+        Body::from_stream(zip_body(job, chunks)),
     )
         .into_response())
+}
+
+/// Hands what the ZIP writer writes to the response body.
+struct ChannelWriter {
+    sender: futures::channel::mpsc::Sender<Bytes>,
+    /// Cancelled when the user stops the job.
+    stop: tokio_util::sync::CancellationToken,
+}
+
+impl std::io::Write for ChannelWriter {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        let chunk = Bytes::copy_from_slice(buf);
+        // Waits while the client is behind, which can be for as long as it likes: stopping the
+        // job ends the wait, and a client that is gone ends the job. (Not `Interrupted`: that
+        // one is tried again.)
+        futures::executor::block_on(async {
+            tokio::select! {
+                () = self.stop.cancelled() => Err(std::io::ErrorKind::ConnectionAborted),
+                sent = self.sender.send(chunk) => sent.map_err(|_| std::io::ErrorKind::BrokenPipe),
+            }
+        })?;
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// The chunks the ZIP job writes into `chunks`, ending with its error if it fails.
+fn zip_body(
+    job: AbortOnDropHandle<Result<(), String>>,
+    mut chunks: futures::channel::mpsc::Receiver<Bytes>,
+) -> impl Stream<Item = Result<Bytes, String>> {
+    async_stream::stream! {
+        while let Some(chunk) = chunks.next().await {
+            yield Ok(chunk);
+        }
+        // The writer is gone: the ZIP is complete, or the job failed or was stopped.
+        match job.await {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => yield Err(error),
+            Err(error) => yield Err(error.to_string()),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -216,7 +285,7 @@ async fn respond(
         ],
         sandbox,
         range.map(|(start, end)| [(CONTENT_RANGE, format!("bytes {start}-{end}/{total}"))]),
-        Body::from_stream(ReaderStream::new(reader)),
+        Body::from_stream(ReaderStream::with_capacity(reader, BODY_FRAME_SIZE)),
     )
         .into_response())
 }
@@ -253,28 +322,25 @@ mod tests {
             &self,
             _: &str,
             _: &str,
-            range: Option<(u64, Option<u64>)>,
-        ) -> Result<
-            Box<dyn tokio::io::AsyncRead + Unpin + Send>,
-            crate::rclone::backend::transport::BackendError,
-        > {
-            let (start, end) = range.unwrap();
-            Ok(Box::new(std::io::Cursor::new(
-                (start..=end.unwrap())
-                    .map(|n| (n % 251) as u8)
-                    .collect::<Vec<_>>(),
-            )))
+            offset: u64,
+            count: u64,
+        ) -> Result<Vec<u8>, crate::rclone::backend::transport::BackendError> {
+            Ok((offset..offset + count).map(|n| (n % 251) as u8).collect())
         }
     }
     fn media_router() -> axum::Router {
+        router_for(std::sync::Arc::new(MediaTransport)).0
+    }
+
+    fn router_for(
+        transport: std::sync::Arc<dyn crate::rclone::backend::RcloneTransport>,
+    ) -> (axum::Router, rclone_manager_core::context::AppHandle) {
         use std::sync::Arc;
         let app = rclone_manager_core::context::AppHandle::default();
-        app.manage(RcloneState::new(
-            Default::default(),
-            Arc::new(MediaTransport),
-        ));
+        app.manage(RcloneState::new(Default::default(), transport));
+        app.manage(rclone_manager_core::rclone::backend::BackendManager::new());
         let mut state = WebServerState::new(
-            app,
+            app.clone(),
             Arc::new(crate::services::bridge::EventBridge::new(8, None)),
             Some("unused".into()),
             false,
@@ -285,53 +351,190 @@ mod tests {
                 std::time::Instant::now() + std::time::Duration::from_secs(60),
             ),
         ])));
-        crate::web::routes::build_api_router(state)
+        (crate::web::routes::build_api_router(state), app)
+    }
+
+    const LARGE_FILE: u64 = 3 * 1024 * 1024;
+
+    /// One file that deflate cannot shrink, larger than the response channel can hold.
+    struct LargeFile;
+    #[async_trait::async_trait]
+    impl crate::rclone::backend::RcloneTransport for LargeFile {
+        async fn kind(&self) -> crate::rclone::backend::transport::TransportKind {
+            crate::rclone::backend::transport::TransportKind::HttpDaemon
+        }
+        async fn rpc(
+            &self,
+            _: &str,
+            _: Option<&serde_json::Value>,
+        ) -> Result<serde_json::Value, crate::rclone::backend::transport::BackendError> {
+            Ok(serde_json::json!({"item": {"Size": LARGE_FILE, "IsDir": false}}))
+        }
+        async fn read_file(
+            &self,
+            _: &str,
+            _: &str,
+            offset: u64,
+            count: u64,
+        ) -> Result<Vec<u8>, crate::rclone::backend::transport::BackendError> {
+            // splitmix64 of the position
+            Ok((offset..offset + count)
+                .map(|n| {
+                    let mut x = n.wrapping_add(0x9E37_79B9_7F4A_7C15);
+                    x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+                    x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+                    (x ^ (x >> 31)) as u8
+                })
+                .collect())
+        }
+    }
+
+    /// The form the page submits to download a ZIP.
+    fn archive_request(form: &str) -> axum::http::Request<Body> {
+        axum::http::Request::builder()
+            .method("POST")
+            .uri("/stream/archive")
+            .header("Cookie", "session=media-session")
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .body(Body::from(form.to_owned()))
+            .unwrap()
+    }
+
+    fn large_archive_request() -> axum::http::Request<Body> {
+        archive_request("remote=drive&name=big.zip&file=big.bin")
     }
 
     #[tokio::test]
-    async fn remote_archive_route_returns_a_zip() {
+    async fn an_archive_larger_than_the_channel_streams_complete_without_a_length() {
+        use tower::ServiceExt;
+        let (router, _) = router_for(std::sync::Arc::new(LargeFile));
+        let response = router.oneshot(large_archive_request()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert!(!response.headers().contains_key(CONTENT_LENGTH));
+        let bytes = axum::body::to_bytes(response.into_body(), 8 << 20)
+            .await
+            .unwrap();
+        // More than the channel (four chunks and one per sender) and the writer's buffer hold.
+        assert!(bytes.len() > 6 * BODY_FRAME_SIZE, "{} bytes", bytes.len());
+        assert!(bytes.starts_with(b"PK\x03\x04"));
+        assert!(bytes[bytes.len() - 22..].starts_with(b"PK\x05\x06"));
+    }
+
+    #[tokio::test]
+    async fn a_client_that_leaves_stops_the_archive_job() {
+        use crate::utils::types::jobs::JobStatus;
+        use tower::ServiceExt;
+        let (router, app) = router_for(std::sync::Arc::new(LargeFile));
+        let response = router.oneshot(large_archive_request()).await.unwrap();
+        let mut body = response.into_body().into_data_stream();
+        assert!(body.next().await.unwrap().is_ok());
+        drop(body);
+        let jobs = app
+            .state::<rclone_manager_core::rclone::backend::BackendManager>()
+            .job_cache_for("Local");
+        for _ in 0..100 {
+            if jobs
+                .get_jobs()
+                .await
+                .iter()
+                .all(|job| job.status != JobStatus::Running)
+            {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        panic!("the archive job kept running after the client left");
+    }
+
+    #[tokio::test]
+    async fn stopping_the_job_ends_an_archive_whose_client_stopped_reading() {
+        use crate::utils::types::jobs::JobStatus;
+        use tower::ServiceExt;
+        let (router, app) = router_for(std::sync::Arc::new(LargeFile));
+        let response = router.oneshot(large_archive_request()).await.unwrap();
+        let mut body = response.into_body().into_data_stream();
+        assert!(body.next().await.unwrap().is_ok());
+        let jobs = app
+            .state::<rclone_manager_core::rclone::backend::BackendManager>()
+            .job_cache_for("Local");
+        let id = loop {
+            if let Some(job) = jobs.get_jobs().await.first() {
+                break job.jobid;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        };
+        // The body is not read on: the channel fills up and the ZIP writer waits for it.
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            rclone_manager_core::rclone::commands::job::stop_job(app.clone(), id),
+        )
+        .await
+        .expect("the stop reached the waiting write")
+        .ok();
+        assert_eq!(jobs.get_jobs().await[0].status, JobStatus::Stopped);
+    }
+
+    #[tokio::test]
+    async fn remote_archive_route_returns_a_zip_with_the_given_name() {
         use tower::ServiceExt;
 
+        for (query, name) in [
+            ("name=music.zip&dir=music", "music.zip"),
+            (
+                "name=%C5%9Fark%C4%B1.zip&dir=music&file=music%2F%C5%9Fark%C4%B1%20%23%2B%25.mp3",
+                "şarkı.zip",
+            ),
+        ] {
+            let response = media_router()
+                .oneshot(archive_request(&format!("remote=drive%2520%3A&{query}")))
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::OK, "{query}");
+            assert_eq!(response.headers()[CONTENT_TYPE], "application/zip");
+            assert_eq!(
+                response.headers()[CONTENT_DISPOSITION],
+                content_disposition(true, name).as_str()
+            );
+
+            let bytes = axum::body::to_bytes(response.into_body(), 4096)
+                .await
+                .unwrap();
+            assert!(bytes.starts_with(b"PK\x03\x04"));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_selection_longer_than_a_proxy_takes_as_a_query_is_accepted() {
+        use tower::ServiceExt;
+        let files: String = (0..300)
+            .map(|n| format!("&file=music%2Ftrack%20number%20{n}.mp3"))
+            .collect();
+        assert!(files.len() > 8 * 1024);
         let response = media_router()
-            .oneshot(
-                axum::http::Request::builder()
-                    .uri("/stream/archive?remote=drive%2520%3A&path=music")
-                    .header("Cookie", "session=media-session")
-                    .body(axum::body::Body::empty())
-                    .unwrap(),
-            )
+            .oneshot(archive_request(&format!(
+                "remote=drive%2520%3A&name=a.zip{files}"
+            )))
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        assert_eq!(response.headers()[CONTENT_TYPE], "application/zip");
-        assert_eq!(
-            response.headers()[CONTENT_DISPOSITION],
-            "attachment; filename=\"music.zip\"; filename*=UTF-8''music.zip"
-        );
-
-        let bytes = axum::body::to_bytes(response.into_body(), 1024)
-            .await
-            .unwrap();
-        assert!(bytes.starts_with(b"PK\x03\x04"));
     }
 
     #[tokio::test]
     async fn rejects_invalid_archive_locations_before_listing() {
         use tower::ServiceExt;
         for (query, status) in [
-            ("path=drive:folder", StatusCode::BAD_REQUEST),
-            ("remote=:local:&path=folder", StatusCode::BAD_REQUEST),
-            ("path=/tmp/../private", StatusCode::FORBIDDEN),
-            ("remote=drive:&path=", StatusCode::BAD_REQUEST),
+            ("name=a.zip&dir=drive:folder", StatusCode::BAD_REQUEST),
+            (
+                "name=a.zip&remote=:local:&dir=folder",
+                StatusCode::BAD_REQUEST,
+            ),
+            ("name=a.zip&file=/tmp/../private", StatusCode::FORBIDDEN),
+            ("name=a.zip&remote=drive:", StatusCode::BAD_REQUEST),
+            ("remote=drive:&dir=folder", StatusCode::BAD_REQUEST),
         ] {
             let response = media_router()
-                .oneshot(
-                    axum::http::Request::builder()
-                        .uri(format!("/stream/archive?{query}"))
-                        .header("Cookie", "session=media-session")
-                        .body(Body::empty())
-                        .unwrap(),
-                )
+                .oneshot(archive_request(query))
                 .await
                 .unwrap();
             assert_eq!(response.status(), status, "{query}");

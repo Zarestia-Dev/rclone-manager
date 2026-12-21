@@ -701,11 +701,9 @@ mod tests {
             &self,
             _: &str,
             _: &str,
-            _: Option<(u64, Option<u64>)>,
-        ) -> Result<
-            Box<dyn tokio::io::AsyncRead + Unpin + Send>,
-            crate::rclone::backend::BackendError,
-        > {
+            _: u64,
+            _: u64,
+        ) -> Result<Vec<u8>, crate::rclone::backend::BackendError> {
             Err(crate::rclone::backend::BackendError::Other("unused".into()))
         }
     }

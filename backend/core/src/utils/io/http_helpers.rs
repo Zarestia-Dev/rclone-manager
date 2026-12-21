@@ -6,9 +6,6 @@
 
 use http::StatusCode;
 
-/// Maximum number of bytes to probe from the start of an audio file when extracting embedded cover artwork (10 MB).
-pub const MAX_AUDIO_COVER_PROBE_BYTES: u64 = 10 * 1024 * 1024;
-
 /// Reject parent directory components without rejecting names such as `track..mp3`.
 pub fn has_parent_path_component(path: &str) -> bool {
     path.split(['/', '\\']).any(|component| component == "..")
@@ -25,19 +22,11 @@ pub fn strip_protocol_prefix<'a>(uri: &'a str, scheme: &str) -> &'a str {
             return rest;
         }
     }
-    if let Some(after_http) = uri.strip_prefix("http://")
-        && let Some(after_scheme) = after_http.strip_prefix(scheme)
-        && let Some(rest) = after_scheme.strip_prefix(".localhost")
-    {
-        return rest;
-    }
-    if let Some(after_https) = uri.strip_prefix("https://")
-        && let Some(after_scheme) = after_https.strip_prefix(scheme)
-        && let Some(rest) = after_scheme.strip_prefix(".localhost")
-    {
-        return rest;
-    }
-    uri
+    uri.strip_prefix("http://")
+        .or_else(|| uri.strip_prefix("https://"))
+        .and_then(|rest| rest.strip_prefix(scheme))
+        .and_then(|rest| rest.strip_prefix(".localhost"))
+        .unwrap_or(uri)
 }
 
 /// Strips custom protocol prefixes and trims any leading slash.
@@ -138,11 +127,7 @@ pub fn resolve_byte_range(
 /// Maps an error message to a suitable HTTP status code.
 pub fn classify_error_status(err_msg: &str) -> StatusCode {
     let lower = err_msg.to_lowercase();
-    if lower.contains("not found")
-        || lower.contains("directory not found")
-        || lower.contains("object not found")
-        || lower.contains("item not found")
-    {
+    if lower.contains("not found") {
         StatusCode::NOT_FOUND
     } else if lower.contains("being used by another process")
         || lower.contains("locked")

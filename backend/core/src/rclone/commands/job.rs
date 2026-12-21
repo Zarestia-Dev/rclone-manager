@@ -337,11 +337,17 @@ impl JobMetadata {
         run: Run,
         automation_run: bool,
     ) -> NotificationEvent {
+        // A job on local paths has no remote; the notification names what it is about.
+        let remote = if self.remote_name.is_empty() {
+            self.source.join(", ")
+        } else {
+            self.remote_name.clone()
+        };
         NotificationEvent::Job(
             JobEvent {
                 target: Target {
                     backend,
-                    remote: self.remote_name.clone(),
+                    remote,
                     profile: self.profile_name().map(str::to_string),
                 },
                 origin: self.resolved_origin(),
@@ -1659,6 +1665,16 @@ mod tests {
         assert!(adoptable_job(&status(true, &group)).is_none());
         assert!(adoptable_job(&status(false, "job/7")).is_none());
         assert!(adoptable_job(&json!({"error": "job not found", "status": 500})).is_none());
+    }
+
+    #[test]
+    fn a_job_on_local_paths_is_announced_by_its_source() {
+        let metadata = JobMetadata::new("", JobType::Download, vec!["/data/a.txt".into()], "/tmp");
+        let shown = format!(
+            "{:?}",
+            metadata.notification("Local".into(), Run::Started, false)
+        );
+        assert!(shown.contains("remote: \"/data/a.txt\""), "{shown}");
     }
 
     #[test]

@@ -9,7 +9,7 @@ use crate::rclone::backend::routing_transport::RoutingTransport;
 use crate::rclone::backend::{BackendManager, RcloneTransport};
 use crate::rclone::endpoints::{config, fscache, operations};
 use crate::rclone::queries::system::config_path_of;
-use crate::utils::io::file_stream::{file_location, file_reader};
+use crate::utils::io::file_stream::{FileVersion, file_location, file_reader};
 use base64::Engine;
 use crypto_secretbox::aead::{Aead, AeadCore, KeyInit, OsRng};
 use crypto_secretbox::{Key, Nonce, XSalsa20Poly1305};
@@ -237,7 +237,7 @@ impl ConfigFile {
 async fn upload(app: &AppHandle, path: &str, data: &[u8]) -> Result<(), String> {
     let (dir, name) = file_location("", path);
     // `copy_links`, as when reading: the config may be a link to a file.
-    crate::rclone::commands::upload::upload_file(
+    crate::rclone::commands::upload::upload_bytes(
         app.clone(),
         format!(":local,copy_links:{dir}"),
         String::new(),
@@ -487,7 +487,7 @@ async fn read_daemon_file(
             Some(&json!({
                 "fs": fs,
                 "remote": file,
-                "opt": { "noModTime": true, "noMimeType": true },
+                "opt": { "noMimeType": true },
             })),
         )
         .await
@@ -496,11 +496,9 @@ async fn read_daemon_file(
     if item.is_null() {
         return Ok(Vec::new());
     }
-    let size = item["Size"]
-        .as_u64()
-        .ok_or_else(|| "file size unavailable".to_owned())?;
+    let version = FileVersion::of(item).ok_or_else(|| "file size unavailable".to_owned())?;
     let mut data = Vec::new();
-    file_reader(transport, fs, file.to_owned(), 0, size, None)
+    file_reader(transport, fs, file.to_owned(), 0, version.size, version)
         .read_to_end(&mut data)
         .await
         .map_err(|e| e.to_string())?;
@@ -731,20 +729,16 @@ b5Uk6mE3cUn5Wb8xiWYnVBAxXUirAaEG1PO/GIDiO9274AO+Yj790BwJA4d2y7lNkmHt4nJwIsoueFvU
             &self,
             remote: &str,
             path: &str,
-            range: Option<(u64, Option<u64>)>,
-        ) -> Result<
-            Box<dyn tokio::io::AsyncRead + Unpin + Send>,
-            crate::rclone::backend::BackendError,
-        > {
+            offset: u64,
+            count: u64,
+        ) -> Result<Vec<u8>, crate::rclone::backend::BackendError> {
             assert!(remote.starts_with(":local,copy_links:"), "{remote}");
             assert!(!path.contains(['/', '\\']), "{path}");
             let data = self.data.clone().unwrap();
-            let (start, end) = range.unwrap();
             // getfile refuses more than its limit in one answer.
-            let end = end.unwrap().min(data.len() as u64 - 1);
-            assert!(end - start < 2 * 1024 * 1024);
-            let chunk = data[start as usize..=end as usize].to_vec();
-            Ok(Box::new(std::io::Cursor::new(chunk)))
+            assert!(count <= 2 * 1024 * 1024);
+            let end = (offset + count - 1).min(data.len() as u64 - 1);
+            Ok(data[offset as usize..=end as usize].to_vec())
         }
     }
 

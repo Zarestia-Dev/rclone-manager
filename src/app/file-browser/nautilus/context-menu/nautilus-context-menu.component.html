@@ -43,6 +43,8 @@
                   'nautilus.contextMenu.renameMultiple' | translate
                 }}</span>
               </button>
+
+              <ng-container *ngTemplateOutlet="downloadAction; injector: 'outlet'" />
             } @else {
               <!-- Single Selection Mode -->
               @if (actions.contextMenuItem()?.entry?.IsDir) {
@@ -247,11 +249,13 @@
 </ng-template>
 
 <ng-template #downloadAction>
-  @if (downloadItem(); as item) {
-    <button class="menu-item" cdkMenuItem (click)="actions.downloadItem(item)">
+  @if (downloadItems(); as items) {
+    <button class="menu-item" cdkMenuItem (click)="actions.downloadItems(items)">
       <span class="item-label">{{
-        (item.entry.IsDir ? 'nautilus.contextMenu.downloadZip' : 'nautilus.contextMenu.download')
-          | translate
+        (items.length === 1 && !items[0].entry.IsDir
+          ? 'nautilus.contextMenu.download'
+          : 'nautilus.contextMenu.downloadZip'
+        ) | translate
       }}</span>
     </button>
   }

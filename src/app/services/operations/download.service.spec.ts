@@ -16,6 +16,7 @@ describe('DownloadService', () => {
   let notificationServiceMock: {
     showInfo: ReturnType<typeof vi.fn>;
     showSuccess: ReturnType<typeof vi.fn>;
+    showWarning: ReturnType<typeof vi.fn>;
     showError: ReturnType<typeof vi.fn>;
   };
   let fileViewerServiceMock: {
@@ -30,10 +31,11 @@ describe('DownloadService', () => {
     notificationServiceMock = {
       showInfo: vi.fn(),
       showSuccess: vi.fn(),
+      showWarning: vi.fn(),
       showError: vi.fn(),
     };
     fileViewerServiceMock = {
-      generateUrl: vi.fn().mockResolvedValue('https://example.com/file.txt'),
+      generateUrl: vi.fn().mockReturnValue('https://example.com/file.txt'),
     };
 
     TestBed.configureTestingModule({
@@ -88,7 +90,6 @@ describe('DownloadService', () => {
         remote: 'my-remote',
         path: 'folder/file.txt',
         destination: '/home/user/Downloads/file.txt',
-        isLocal: false,
         origin: 'filemanager',
       });
       expect(notificationServiceMock.showInfo).toHaveBeenCalled();
@@ -105,6 +106,59 @@ describe('DownloadService', () => {
       ).rejects.toThrow('Disk full');
 
       expect(notificationServiceMock.showError).toHaveBeenCalled();
+    });
+  });
+
+  describe('ZIP downloads in Tauri mode', () => {
+    beforeEach(() => {
+      Object.defineProperty(service, 'isTauri', { value: true, configurable: true });
+    });
+
+    it('writes a folder where the user chose, named after it', async () => {
+      apiClientMock.invoke.mockResolvedValueOnce('/home/user/My Docs.zip');
+      await service.download('drive:', { ...createMinimalEntry('a/My Docs'), IsDir: true }, false);
+
+      expect(apiClientMock.invoke).toHaveBeenCalledWith('get_save_file_location', {
+        defaultName: 'My Docs.zip',
+      });
+      expect(apiClientMock.invoke).toHaveBeenCalledWith('download_zip', {
+        remote: 'drive:',
+        items: [{ path: 'a/My Docs', isDir: true }],
+        destination: '/home/user/My Docs.zip',
+      });
+      expect(notificationServiceMock.showSuccess).toHaveBeenCalledOnce();
+    });
+
+    it('warns instead of reporting success when files were left out of the ZIP', async () => {
+      apiClientMock.invoke
+        .mockResolvedValueOnce('/home/user/My Docs.zip')
+        .mockResolvedValueOnce('{"key":"backendErrors.file.archiveFilesFailed"}');
+      await service.download('drive:', { ...createMinimalEntry('a/My Docs'), IsDir: true }, false);
+
+      expect(notificationServiceMock.showWarning).toHaveBeenCalledOnce();
+      expect(notificationServiceMock.showSuccess).not.toHaveBeenCalled();
+    });
+
+    it('names several items after their folder and sends local items as full paths', async () => {
+      apiClientMock.invoke.mockResolvedValueOnce(null);
+      const entries = [createMinimalEntry('photos/a.jpg'), createMinimalEntry('photos/b.jpg')];
+      await service.downloadZip('/home/user', entries, true);
+
+      expect(apiClientMock.invoke).toHaveBeenCalledWith('get_save_file_location', {
+        defaultName: 'photos.zip',
+      });
+      expect(apiClientMock.invoke).not.toHaveBeenCalledWith('download_zip', expect.anything());
+
+      apiClientMock.invoke.mockResolvedValueOnce('/tmp/photos.zip');
+      await service.downloadZip('/home/user', entries, true);
+      expect(apiClientMock.invoke).toHaveBeenLastCalledWith('download_zip', {
+        remote: '',
+        items: [
+          { path: '/home/user/photos/a.jpg', isDir: false },
+          { path: '/home/user/photos/b.jpg', isDir: false },
+        ],
+        destination: '/tmp/photos.zip',
+      });
     });
   });
 
@@ -127,22 +181,59 @@ describe('DownloadService', () => {
     });
 
     it.each([
-      ['/api/stream?path=%2Fdata%2FMy%20Docs', '', true],
-      ['/api/stream/remote?remote=drive%3A&path=My%20Docs', 'drive', false],
-    ] as const)('preserves the location when archiving %s', async (rawUrl, remote, isLocal) => {
-      fileViewerServiceMock.generateUrl.mockResolvedValueOnce(rawUrl);
-      const click = vi
-        .spyOn(HTMLAnchorElement.prototype, 'click')
+      [
+        '/data/',
+        true,
+        [
+          ['name', 'data.zip'],
+          ['dir', '/data/My Docs'],
+          ['file', '/data/a+b.txt'],
+        ],
+      ],
+      [
+        'drive:',
+        false,
+        [
+          ['name', 'drive.zip'],
+          ['remote', 'drive:'],
+          ['dir', 'My Docs'],
+          ['file', 'a+b.txt'],
+        ],
+      ],
+    ] as const)('asks the server for one ZIP of %s items', async (remote, isLocal, params) => {
+      const submit = vi
+        .spyOn(HTMLFormElement.prototype, 'submit')
         .mockImplementation(() => undefined);
-      const entry = { ...createMinimalEntry('My Docs'), IsDir: true };
-      await service.download(remote, entry, isLocal);
+      await service.downloadZip(
+        remote,
+        [{ ...createMinimalEntry('My Docs'), IsDir: true }, createMinimalEntry('a+b.txt')],
+        isLocal
+      );
 
-      expect(fileViewerServiceMock.generateUrl).toHaveBeenCalledWith(entry, remote, isLocal);
-      const link = click.mock.instances[0] as HTMLAnchorElement;
-      const url = new URL(link.href);
-      expect(url.pathname).toBe('/api/stream/archive');
-      expect(url.search).toBe(new URL(rawUrl, window.location.origin).search);
-      expect(link.download).toBe('My Docs.zip');
+      const form = submit.mock.instances[0] as HTMLFormElement;
+      expect(form.method).toBe('post');
+      expect(new URL(form.action).pathname).toBe('/api/stream/archive');
+      const fields = [...form.elements].map(input => {
+        const field = input as HTMLInputElement;
+        return [field.name, field.value];
+      });
+      expect(fields).toEqual(params);
+      // The answer goes to a frame nobody sees, so a failure leaves the page where it is.
+      expect(document.querySelector(`iframe[name="${form.target}"]`)).not.toBeNull();
+    });
+
+    it('downloads a single folder as a ZIP', async () => {
+      const submit = vi
+        .spyOn(HTMLFormElement.prototype, 'submit')
+        .mockImplementation(() => undefined);
+      await service.download('drive:', { ...createMinimalEntry('My Docs'), IsDir: true }, false);
+      const form = submit.mock.instances[0] as HTMLFormElement;
+      const dirs = [...form.elements]
+        .map(input => input as HTMLInputElement)
+        .filter(input => input.name === 'dir')
+        .map(input => input.value);
+      expect(dirs).toEqual(['My Docs']);
+      expect(fileViewerServiceMock.generateUrl).not.toHaveBeenCalled();
     });
   });
 
@@ -180,8 +271,6 @@ describe('DownloadService', () => {
       expect(apiClientMock.invoke).toHaveBeenCalledWith('open_file_natively', {
         remote: 'remote',
         path: 'path/file.txt',
-        fileName: 'file.txt',
-        isLocal: false,
         origin: 'filemanager',
       });
       expect(notificationServiceMock.showInfo).toHaveBeenCalled();
@@ -190,13 +279,12 @@ describe('DownloadService', () => {
     it('shareFileNatively calls open_file_natively with action share', async () => {
       apiClientMock.invoke.mockResolvedValueOnce('/tmp/cached_file.txt');
 
-      await service.shareFileNatively('remote', 'path/file.txt', 'file.txt', false);
+      await service.shareFileNatively('/home/user/', 'path/file.txt', 'file.txt', true);
 
+      // A local file goes by its full path, without a remote.
       expect(apiClientMock.invoke).toHaveBeenCalledWith('open_file_natively', {
-        remote: 'remote',
-        path: 'path/file.txt',
-        fileName: 'file.txt',
-        isLocal: false,
+        remote: '',
+        path: '/home/user/path/file.txt',
         origin: 'filemanager',
       });
       expect(notificationServiceMock.showInfo).toHaveBeenCalled();

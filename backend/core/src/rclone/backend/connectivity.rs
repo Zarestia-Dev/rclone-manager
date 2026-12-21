@@ -117,8 +117,9 @@ mod tests {
             &self,
             _remote: &str,
             _path: &str,
-            _range: Option<(u64, Option<u64>)>,
-        ) -> Result<Box<dyn tokio::io::AsyncRead + Unpin + Send>, BackendError> {
+            _: u64,
+            _: u64,
+        ) -> Result<Vec<u8>, BackendError> {
             panic!("health checks must not read files")
         }
     }

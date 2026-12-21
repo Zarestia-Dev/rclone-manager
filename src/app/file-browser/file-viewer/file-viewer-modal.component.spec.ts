@@ -81,9 +81,9 @@ describe('FileViewerModalComponent', () => {
   beforeEach(async () => {
     fileViewerServiceMock = {
       setActiveFileName: vi.fn(),
-      generateUrl: vi.fn().mockResolvedValue('http://localhost/resolved-url'),
-      resolveRelativePath: vi.fn().mockResolvedValue('http://localhost/resolved-path'),
-      getAudioCover: vi.fn().mockResolvedValue(null),
+      generateUrl: vi.fn().mockReturnValue('http://localhost/resolved-url'),
+      resolveRelativePath: vi.fn().mockReturnValue('http://localhost/resolved-path'),
+      getAudioCover: vi.fn().mockReturnValue(''),
     };
 
     downloadServiceMock = {
@@ -112,6 +112,7 @@ describe('FileViewerModalComponent', () => {
     remoteOpsMock = {
       getSize: vi.fn().mockResolvedValue({ count: 1, bytes: 1024 }),
       archiveList: vi.fn().mockResolvedValue({ success: true, items: [] }),
+      uploadFileSimple: vi.fn().mockResolvedValue(undefined),
     };
 
     nautilusServiceMock = {
@@ -172,35 +173,10 @@ describe('FileViewerModalComponent', () => {
   });
 
   describe('Component Initialization & Computed Properties', () => {
-    it('ignores a late URL from the previous file', async () => {
-      component.data.items = [
-        mockItems[1],
-        { ...mockItems[1], Path: 'second.jpg', Name: 'second.jpg' },
-      ];
-      let resolveOld!: (url: string) => void;
-      let started!: () => void;
-      const start = new Promise<void>(resolve => {
-        started = resolve;
-      });
-      vi.mocked(fileViewerServiceMock.generateUrl)
-        .mockImplementationOnce(() => {
-          started();
-          return new Promise(resolve => {
-            resolveOld = resolve;
-          });
-        })
-        .mockResolvedValue('http://localhost/second.jpg');
-      const first = component.updateData();
-      await start;
-      component.currentIndex.set(1);
-      await component.updateData();
-      resolveOld('http://localhost/old.jpg');
-      await first;
-      expect(component.currentUrl()).toBe('http://localhost/second.jpg');
-    });
-
     it('shows an error when the URL of the file cannot be made', async () => {
-      vi.mocked(fileViewerServiceMock.generateUrl).mockRejectedValueOnce(new Error('no server'));
+      vi.mocked(fileViewerServiceMock.generateUrl).mockImplementationOnce(() => {
+        throw new Error('no server');
+      });
 
       await component.updateData();
 
@@ -238,8 +214,15 @@ describe('FileViewerModalComponent', () => {
       }
 
       /** A stand-in for the editor, which the test does not build. */
-      function fakeEditor(): { dispatch: Mock } {
-        const editor = { dispatch: vi.fn(), destroy: vi.fn(), state: { doc: { length: 7 } } };
+      function fakeEditor(): { dispatch: Mock; scrollDOM: object } {
+        const editor = {
+          dispatch: vi.fn(),
+          destroy: vi.fn(),
+          state: { doc: { length: 7 } },
+          scrollDOM: { getBoundingClientRect: (): object => ({ left: 0, width: 100, top: 0 }) },
+          // The first line in view is the one at 3 characters.
+          posAtCoords: (): number => 3,
+        };
         (component as unknown as { editorView: unknown }).editorView = editor;
         return editor;
       }
@@ -253,62 +236,435 @@ describe('FileViewerModalComponent', () => {
         expect(component.textContent()).toBe('hello world\n');
       });
 
-      it('is read in pages, not editable, when it is too large', async () => {
+      /** Opens a small file, changes its text in the editor and saves; returns the bytes that were saved. */
+      async function editAndSave(content: string | number[], edited: string): Promise<number[]> {
+        await open(1024, content);
+        await component.startEditing();
+        component.editContent.set(edited);
+        await component.saveChanges();
+        const saved = (remoteOpsMock.uploadFileSimple as Mock).mock.lastCall?.[3] as Uint8Array;
+        return Array.from(saved);
+      }
+      const codes = (text: string): number[] => Array.from(text, c => c.charCodeAt(0));
+
+      it('saves a file of \\r\\n line breaks with \\r\\n again', async () => {
+        await open(1024, 'a\r\nb\r\n');
+        expect(component.textContent()).toBe('a\nb\n');
+        expect(await editAndSave('a\r\nb\r\n', 'a\nB\n')).toEqual(codes('a\r\nB\r\n'));
+      });
+
+      it('saves a file of \\n line breaks as the editor holds it, without asking', async () => {
+        expect(await editAndSave('a\nb\n', 'a\nB\n')).toEqual(codes('a\nB\n'));
+        expect(notificationServiceMock.confirmModal).not.toHaveBeenCalled();
+      });
+
+      describe('in another encoding', () => {
+        const latin = [0x61, 0xf0, 0xfe, 0x0a];
+        const savedBytes = (): number[] =>
+          Array.from((remoteOpsMock.uploadFileSimple as Mock).mock.lastCall?.[3] as Uint8Array);
+
+        it('is read again in the encoding the user picks, and saved in it', async () => {
+          await open(1024, latin);
+          expect(component.encodingName()).toBe('utf-8');
+          expect(component.textContent()).toContain('\uFFFD');
+
+          await component.changeEncoding('windows-1254');
+
+          expect(component.encodingName()).toBe('windows-1254');
+          expect(component.textContent()).toBe('ağş\n');
+          await component.startEditing();
+          expect(component.isEditing()).toBe(true);
+          expect(notificationServiceMock.confirmModal).not.toHaveBeenCalled();
+          component.editContent.set('ağşı\n');
+          await component.saveChanges();
+          expect(savedBytes()).toEqual([0x61, 0xf0, 0xfe, 0xfd, 0x0a]);
+        });
+
+        it('reads what was saved, not the bytes the file had before, when the encoding changes again', async () => {
+          await open(1024, latin);
+          await component.changeEncoding('windows-1254');
+          await component.startEditing();
+          component.editContent.set('ağşı\n');
+          await component.saveChanges();
+
+          await component.changeEncoding('windows-1252');
+
+          expect(component.textContent()).toBe('aðþý\n');
+        });
+
+        it('does not save a character that the encoding does not have', async () => {
+          await open(1024, latin);
+          await component.changeEncoding('windows-1252');
+          await component.startEditing();
+          component.editContent.set('ş');
+
+          await component.saveChanges();
+
+          expect(remoteOpsMock.uploadFileSimple).not.toHaveBeenCalled();
+          expect(notificationServiceMock.showError).toHaveBeenCalledWith(
+            'fileBrowser.fileViewer.saveError',
+            expect.stringContaining('unencodableCharacter')
+          );
+        });
+
+        it('is edited without a question when it comes back as it was', async () => {
+          await open(1024, [0x82, 0xb1, 0x0a]);
+          await component.changeEncoding('shift_jis');
+          expect(component.textContent()).toBe('こ\n');
+
+          await component.startEditing();
+
+          expect(notificationServiceMock.confirmModal).not.toHaveBeenCalled();
+          expect(component.isEditing()).toBe(true);
+        });
+
+        it('asks when two byte sequences stand for one character, as in Shift_JIS', async () => {
+          // 0xFA4A and 0x8754 are both the Roman numeral one; saving writes the second.
+          await open(1024, [0xfa, 0x4a, 0x0a]);
+          await component.changeEncoding('shift_jis');
+
+          await component.startEditing();
+
+          expect(notificationServiceMock.confirmModal).toHaveBeenCalledWith(
+            'fileBrowser.fileViewer.saveChangeTitle',
+            expect.stringContaining('saveChangeEncoding'),
+            'common.continue',
+            'common.cancel',
+            expect.anything()
+          );
+          expect(component.isEditing()).toBe(false);
+        });
+
+        it('cannot be changed while the file is being edited', async () => {
+          await open(1024);
+          await component.startEditing();
+
+          await component.changeEncoding('windows-1254');
+
+          expect(component.encodingName()).toBe('utf-8');
+        });
+
+        it('is read in pages again when each character is one byte', async () => {
+          await open(LARGE);
+          fakeEditor();
+
+          const changed = component.changeEncoding('windows-1254');
+          const request = http().expectOne('http://localhost/resolved-url');
+          expect(request.request.headers.get('Range')).toBe(`bytes=0-${MIB - 1}`);
+          request.flush(bytesOf([0xf0, 0x0a]), PARTIAL);
+          await changed;
+
+          expect(component.isPaged()).toBe(true);
+          expect(component.encodingName()).toBe('windows-1254');
+          expect(component.windowEnd()).toBe(2);
+        });
+
+        it('reads a large file whole when a character takes several bytes', async () => {
+          await open(LARGE);
+          fakeEditor();
+
+          const changed = component.changeEncoding('shift_jis');
+          const request = http().expectOne('http://localhost/resolved-url');
+          expect(request.request.headers.has('Range')).toBe(false);
+          request.flush(bytesOf([0x82, 0xb1]));
+          await changed;
+
+          expect(component.isPaged()).toBe(false);
+          expect(component.textContent()).toBe('こ');
+        });
+
+        it('stays as it was when the whole file cannot be read', async () => {
+          await open(LARGE);
+
+          const changed = component.changeEncoding('shift_jis');
+          http().expectOne('http://localhost/resolved-url').error(new ProgressEvent('error'));
+          await changed;
+
+          expect(component.isPaged()).toBe(true);
+          expect(component.encodingName()).toBe('utf-8');
+        });
+      });
+
+      describe('a file that saving cannot write back as it was read', () => {
+        const asked = (key: string): void =>
+          expect(notificationServiceMock.confirmModal).toHaveBeenCalledWith(
+            'fileBrowser.fileViewer.saveChangeTitle',
+            expect.stringContaining(key),
+            'common.continue',
+            'common.cancel',
+            expect.anything()
+          );
+
+        it('asks about mixed line breaks, and saves them as \\n once the user agrees', async () => {
+          (notificationServiceMock.confirmModal as Mock).mockResolvedValue(true);
+          expect(await editAndSave('a\r\nb\n', 'a\nB\n')).toEqual(codes('a\nB\n'));
+          asked('saveChangeLineBreaks');
+        });
+
+        it('asks about a lone \\r, and stays read only when declined', async () => {
+          await open(1024, 'a\rb\r');
+
+          await component.startEditing();
+
+          asked('saveChangeLineBreaks');
+          expect(component.isEditing()).toBe(false);
+        });
+
+        it('asks about bytes that are not valid text', async () => {
+          await open(1024, [0x61, 0xe9, 0x62]);
+
+          await component.startEditing();
+
+          asked('saveChangeCharacters');
+          expect(component.isEditing()).toBe(false);
+        });
+
+        it('asks after a large file is read whole, and then stays paged when declined', async () => {
+          await open(LARGE);
+
+          const started = component.startEditing();
+          http().expectOne('http://localhost/resolved-url').flush(bytesOf('a\r\nb\n'));
+          await started;
+
+          asked('saveChangeLineBreaks');
+          expect(component.isEditing()).toBe(false);
+          expect(component.isPaged()).toBe(true);
+        });
+      });
+
+      it('saves a UTF-16 file in UTF-16, with its BOM', async () => {
+        const saved = await editAndSave([0xff, 0xfe, 0x61, 0x00, 0x0a, 0x00], 'b\n');
+        expect(saved).toEqual([0xff, 0xfe, 0x62, 0x00, 0x0a, 0x00]);
+      });
+
+      it('reads a large UTF-16 file in pages that start and end on a character', async () => {
+        await open(LARGE, [0xff, 0xfe, 0x61, 0x00, 0x3d]);
+        const editor = fakeEditor();
+
+        expect(component.windowEnd()).toBe(4);
+        const next = component.loadPage(true);
+        const request = http().expectOne('http://localhost/resolved-url');
+        expect(request.request.headers.get('Range')).toBe('bytes=4-1048579');
+        request.flush(bytesOf([0x62, 0x00]), PARTIAL);
+        await next;
+
+        expect(editor.dispatch).toHaveBeenCalledWith(
+          expect.objectContaining({ changes: [{ from: 7, insert: 'b' }] })
+        );
+      });
+
+      const PARTIAL = { status: 206, statusText: 'Partial Content' };
+      const MIB = 1024 * 1024;
+      const http = (): HttpTestingController => TestBed.inject(HttpTestingController);
+
+      it('is read in pages when it is too large', async () => {
         const request = await open(LARGE);
 
         expect(request.request.headers.get('Range')).toBe('bytes=0-1048575');
         expect(component.currentFileType()).toBe('text');
         expect(component.isPaged()).toBe(true);
-        expect(component.textContent()).toBe('hello world\n');
+        expect(component.windowStart()).toBe(0);
+        expect(component.windowEnd()).toBe(12);
       });
 
       it('appends the next page where the last one ended', async () => {
         await open(LARGE);
         const editor = fakeEditor();
 
-        const next = component.loadNextPage();
-        const request = TestBed.inject(HttpTestingController).expectOne(
-          'http://localhost/resolved-url'
-        );
+        const next = component.loadPage(true);
+        const request = http().expectOne('http://localhost/resolved-url');
         expect(request.request.headers.get('Range')).toBe('bytes=12-1048587');
-        request.flush(bytesOf('more\n'), { status: 206, statusText: 'Partial Content' });
+        request.flush(bytesOf('more\n'), PARTIAL);
         await next;
 
-        expect(editor.dispatch).toHaveBeenCalledWith({ changes: { from: 7, insert: 'more\n' } });
+        expect(editor.dispatch).toHaveBeenCalledWith(
+          expect.objectContaining({ changes: [{ from: 7, insert: 'more\n' }] })
+        );
+        expect(component.windowEnd()).toBe(17);
+      });
+
+      it('inserts the line breaks of a page the way the editor counts them', async () => {
+        await open(LARGE);
+        const editor = fakeEditor();
+
+        const next = component.loadPage(true);
+        http().expectOne('http://localhost/resolved-url').flush(bytesOf('a\r\nb\r\n'), PARTIAL);
+        await next;
+
+        // The editor holds one character for each \r\n, and so does the window.
+        expect(editor.dispatch).toHaveBeenCalledWith(
+          expect.objectContaining({ changes: [{ from: 7, insert: 'a\nb\n' }] })
+        );
+        expect(component.windowEnd()).toBe(12 + 6);
       });
 
       it('keeps a character that a page boundary cuts in two', async () => {
         await open(LARGE, [0x61, 0xc3]);
         const editor = fakeEditor();
 
-        expect(component.textContent()).toBe('a');
-        const next = component.loadNextPage();
-        TestBed.inject(HttpTestingController)
-          .expectOne('http://localhost/resolved-url')
-          .flush(bytesOf([0xa9]), { status: 206, statusText: 'Partial Content' });
+        expect(component.windowEnd()).toBe(1);
+        const next = component.loadPage(true);
+        const request = http().expectOne('http://localhost/resolved-url');
+        expect(request.request.headers.get('Range')).toBe('bytes=1-1048576');
+        request.flush(bytesOf([0xc3, 0xa9]), PARTIAL);
         await next;
 
-        expect(editor.dispatch).toHaveBeenCalledWith({ changes: { from: 7, insert: 'é' } });
+        expect(editor.dispatch).toHaveBeenCalledWith(
+          expect.objectContaining({ changes: [{ from: 7, insert: 'é' }] })
+        );
       });
 
       it('reads one page at a time', async () => {
         await open(LARGE);
-        const http = TestBed.inject(HttpTestingController);
+        fakeEditor();
 
-        const first = component.loadNextPage();
-        void component.loadNextPage();
-        http
-          .expectOne('http://localhost/resolved-url')
-          .flush(bytesOf('x'), { status: 206, statusText: 'Partial Content' });
+        const first = component.loadPage(true);
+        void component.loadPage(true);
+        http().expectOne('http://localhost/resolved-url').flush(bytesOf('x'), PARTIAL);
         await first;
+      });
+
+      it('does not ask again for a page that failed until the reader has left the edge', async () => {
+        await open(LARGE);
+        const editor = fakeEditor();
+        const dom = editor.scrollDOM as Record<string, number>;
+        const scrolled = (top: number): void => {
+          Object.assign(dom, { clientHeight: 100, scrollHeight: 1000, scrollTop: top });
+          (component as unknown as { loadPagesAroundViewport(): void }).loadPagesAroundViewport();
+        };
+
+        const failed = component.loadPage(true);
+        http().expectOne('http://localhost/resolved-url').error(new ProgressEvent('error'));
+        await failed;
+        expect(notificationServiceMock.showError).toHaveBeenCalledOnce();
+
+        scrolled(890);
+        http().expectNone('http://localhost/resolved-url');
+
+        scrolled(0);
+        scrolled(900);
+        http().expectOne('http://localhost/resolved-url').flush(bytesOf('x'), PARTIAL);
       });
 
       it('reads no page of a file that was read whole', async () => {
         await open(1024);
 
-        await component.loadNextPage();
+        await component.loadPage(true);
 
-        TestBed.inject(HttpTestingController).expectNone('http://localhost/resolved-url');
+        http().expectNone('http://localhost/resolved-url');
+      });
+
+      it('jumps to a place in the file, and goes on from there in both directions', async () => {
+        await open(LARGE);
+        const editor = fakeEditor();
+
+        const jump = component.jumpTo(5 * MIB);
+        const request = http().expectOne('http://localhost/resolved-url');
+        expect(request.request.headers.get('Range')).toBe(`bytes=${5 * MIB}-${6 * MIB - 1}`);
+        request.flush(bytesOf('middle\n'), PARTIAL);
+        await jump;
+
+        expect(editor.dispatch).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            changes: { from: 0, to: 7, insert: 'middle\n' },
+            selection: { anchor: 0 },
+          })
+        );
+        expect(component.windowStart()).toBe(5 * MIB);
+
+        const before = component.loadPage(false);
+        const earlier = http().expectOne('http://localhost/resolved-url');
+        expect(earlier.request.headers.get('Range')).toBe(`bytes=${4 * MIB}-${5 * MIB - 1}`);
+        earlier.flush(bytesOf('before\n'), PARTIAL);
+        await before;
+
+        expect(editor.dispatch).toHaveBeenLastCalledWith(
+          expect.objectContaining({ changes: [{ from: 0, insert: 'before\n' }] })
+        );
+        // The line the reader was on stays in view: 3 characters into the old text, after the new.
+        expect(editor.dispatch.mock.lastCall?.[0].effects).toHaveLength(2);
+        expect(component.windowStart()).toBe(4 * MIB);
+      });
+
+      it('jumps to the end with the cursor on the last line', async () => {
+        await open(LARGE);
+        const editor = fakeEditor();
+
+        const jump = component.jumpTo(LARGE);
+        const request = http().expectOne('http://localhost/resolved-url');
+        expect(request.request.headers.get('Range')).toBe(`bytes=${LARGE - MIB}-${LARGE - 1}`);
+        request.flush(bytesOf('last\n'), PARTIAL);
+        await jump;
+
+        expect(editor.dispatch).toHaveBeenLastCalledWith(
+          expect.objectContaining({ selection: { anchor: 5 } })
+        );
+        expect(component.windowEnd()).toBe(LARGE - MIB + 5);
+      });
+
+      it('is read whole when it is edited, and then behaves like any text file', async () => {
+        await open(LARGE);
+
+        const started = component.startEditing();
+        const request = http().expectOne('http://localhost/resolved-url');
+        expect(request.request.headers.has('Range')).toBe(false);
+        expect(component.isPreparingEdit()).toBe(true);
+        request.flush(bytesOf('the whole file\n'));
+        await started;
+
+        expect(notificationServiceMock.confirmModal).not.toHaveBeenCalled();
+        expect(component.isPaged()).toBe(false);
+        expect(component.isEditing()).toBe(true);
+        expect(component.isPreparingEdit()).toBe(false);
+        expect(component.editContent()).toBe('the whole file\n');
+      });
+
+      it('asks before it reads a very large file for editing, and stays as it was when declined', async () => {
+        await open(40 * MIB);
+
+        await component.startEditing();
+
+        expect(notificationServiceMock.confirmModal).toHaveBeenCalledOnce();
+        http().expectNone('http://localhost/resolved-url');
+        expect(component.isEditing()).toBe(false);
+        expect(component.isPaged()).toBe(true);
+      });
+
+      it('reads a very large file for editing once the user agrees', async () => {
+        (notificationServiceMock.confirmModal as Mock).mockResolvedValueOnce(true);
+        await open(40 * MIB);
+        // The first change detection runs ngOnInit, which reads the first page once more.
+        fixture.detectChanges();
+        await new Promise(resolve => setTimeout(resolve));
+        http()
+          .expectOne(r => r.headers.get('Range') === 'bytes=0-1048575')
+          .flush(bytesOf('hello\n'), PARTIAL);
+        await new Promise(resolve => setTimeout(resolve));
+
+        const started = component.startEditing();
+        // The question is answered first; the read follows.
+        await new Promise(resolve => setTimeout(resolve));
+        const request = http().expectOne(
+          r => r.url === 'http://localhost/resolved-url' && !r.headers.has('Range')
+        );
+        request.flush(bytesOf('big\n'));
+        await started;
+
+        expect(component.isEditing()).toBe(true);
+        expect(component.editContent()).toBe('big\n');
+      });
+
+      it('stays paged and shows an error when the whole file cannot be read', async () => {
+        await open(LARGE);
+
+        const started = component.startEditing();
+        http().expectOne('http://localhost/resolved-url').error(new ProgressEvent('error'));
+        await started;
+
+        expect(component.isEditing()).toBe(false);
+        expect(component.isPaged()).toBe(true);
+        expect(component.isPreparingEdit()).toBe(false);
+        expect(notificationServiceMock.showError).toHaveBeenCalled();
       });
 
       it('gets a hex preview when its first bytes are binary, however large it is', async () => {
@@ -718,9 +1074,37 @@ describe('FileViewerModalComponent', () => {
       expect(component.editContent()).toBe('Original content');
       expect(component.showMarkdownPreview()).toBe(false);
 
-      component.cancelEditing();
+      void component.cancelEditing();
       expect(component.isEditing()).toBe(false);
       expect(component.editContent()).toBe('');
+      expect(notificationServiceMock.confirmModal).not.toHaveBeenCalled();
+    });
+
+    describe('cancelling an edit that was changed', () => {
+      beforeEach(async () => {
+        component.textContent.set('Original content');
+        await component.startEditing();
+        component.editContent.set('Changed content');
+      });
+
+      it('stays in the editor, with the changes, when the user does not agree', async () => {
+        (notificationServiceMock.confirmModal as Mock).mockResolvedValueOnce(false);
+
+        await component.cancelEditing();
+
+        expect(notificationServiceMock.confirmModal).toHaveBeenCalledOnce();
+        expect(component.isEditing()).toBe(true);
+        expect(component.editContent()).toBe('Changed content');
+      });
+
+      it('gives the changes up when the user agrees', async () => {
+        (notificationServiceMock.confirmModal as Mock).mockResolvedValueOnce(true);
+
+        await component.cancelEditing();
+
+        expect(component.isEditing()).toBe(false);
+        expect(component.textContent()).toBe('Original content');
+      });
     });
   });
 
@@ -749,11 +1133,11 @@ describe('FileViewerModalComponent', () => {
 
     it('opens HTML preview and toggles back to source', async () => {
       openHtml();
-      await component.togglePreview();
+      component.togglePreview();
       expect(component.showHtmlPreview()).toBe(true);
       expect(component.isPreviewing()).toBe(true);
       expect(component.renderedHtml()).toBeTruthy();
-      await component.togglePreview();
+      component.togglePreview();
       expect(component.showHtmlPreview()).toBe(false);
     });
 
@@ -761,39 +1145,19 @@ describe('FileViewerModalComponent', () => {
       openHtml();
       component.startEditing();
       component.editContent.set('<h1>Draft</h1>');
-      await component.togglePreview();
-      await component.togglePreview();
+      component.togglePreview();
+      component.togglePreview();
       expect(component.isEditing()).toBe(true);
       expect(component.editContent()).toBe('<h1>Draft</h1>');
       expect(component.textContent()).toBe('<h1>Merhaba</h1>');
     });
-
-    it('ignores an HTML preview that finishes after cancellation', async () => {
-      openHtml();
-      component.textContent.set('<img src="slow.png">');
-      let finish!: (url: string) => void;
-      vi.mocked(fileViewerServiceMock.resolveRelativePath).mockReturnValueOnce(
-        new Promise(resolve => {
-          finish = resolve;
-        })
-      );
-      const pending = component.togglePreview();
-      component.cancelEditing();
-      finish('https://example.test/slow.png');
-      await pending;
-      expect(component.showHtmlPreview()).toBe(false);
-      expect(component.isPreparingPreview()).toBe(false);
-    });
   });
 
   describe('Download Action', () => {
-    it('offers folder downloads only in the browser', () => {
+    it('offers folder downloads of remotes in the app too', () => {
       component.data.items = [{ ...mockItems[0], IsDir: true }];
       component.data.isLocal = false;
-      const server = signal(false);
-      component.isServer = server;
-      expect(component.isDownloadVisible()).toBe(false);
-      server.set(true);
+      component.isServer = signal(false);
       expect(component.isDownloadVisible()).toBe(true);
     });
 
@@ -1026,6 +1390,33 @@ describe('FileViewerModalComponent', () => {
 
       expect(mockDestroy).toHaveBeenCalled();
       expect((component as unknown as { editorView: unknown }).editorView).toBeNull();
+    });
+  });
+
+  describe('header while editing', () => {
+    const labels = (): string[] =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.header-actions button')
+      ).map(button => button.getAttribute('aria-label') ?? '');
+
+    it('keeps download and close away until the edit is saved or cancelled', () => {
+      fixture.detectChanges();
+      component.currentFileType.set('text');
+      fixture.detectChanges();
+      expect(labels().join()).toContain('closeViewer');
+      expect(labels().join()).toContain('encoding');
+
+      component.isEditing.set(true);
+      fixture.detectChanges();
+
+      expect(labels().join()).not.toContain('closeViewer');
+      expect(labels().join()).not.toContain('download');
+      // The encoding it is saved in stays in view.
+      expect(labels().join()).toContain('encoding');
+
+      component.isEditing.set(false);
+      fixture.detectChanges();
+      expect(labels().join()).toContain('closeViewer');
     });
   });
 

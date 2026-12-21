@@ -221,7 +221,7 @@ pub(crate) mod tests {
         app_with_transport(directory, None)
     }
 
-    fn app_with_transport(
+    pub(crate) fn app_with_transport(
         directory: &Path,
         transport: Option<Arc<dyn crate::rclone::backend::RcloneTransport>>,
     ) -> (AppHandle, Arc<VaultAccess>) {
@@ -281,11 +281,9 @@ pub(crate) mod tests {
             &self,
             _remote: &str,
             _path: &str,
-            _range: Option<(u64, Option<u64>)>,
-        ) -> Result<
-            Box<dyn tokio::io::AsyncRead + Unpin + Send>,
-            crate::rclone::backend::BackendError,
-        > {
+            _: u64,
+            _: u64,
+        ) -> Result<Vec<u8>, crate::rclone::backend::BackendError> {
             Err(crate::rclone::backend::BackendError::Other("unused".into()))
         }
     }
