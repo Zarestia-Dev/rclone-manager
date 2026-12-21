@@ -94,6 +94,8 @@ describe('Nautilus external folder drops', () => {
           useValue: {
             normalizeExplorerRoot: (root: ExplorerRoot): string => `${root.name}:`,
             joinPath: (...segments: string[]): string => segments.filter(Boolean).join('/'),
+            getFullDisplayPath: (root: ExplorerRoot, path: string): string =>
+              `${root.name}:${path}`,
           },
         },
         {
