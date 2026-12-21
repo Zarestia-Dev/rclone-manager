@@ -132,6 +132,18 @@ const NAUTILUS_SHORTCUTS: ShortcutDefinition[] = [
     categoryKey: 'shortcuts.categories.fileBrowserNautilus',
   },
   {
+    actionId: 'nautilus.undo',
+    keys: 'Ctrl + Z',
+    descriptionKey: 'shared.codeEditor.undo',
+    categoryKey: 'shortcuts.categories.fileBrowserNautilus',
+  },
+  {
+    actionId: 'nautilus.redo',
+    keys: 'Ctrl + Shift + Z / Ctrl + Y',
+    descriptionKey: 'shared.codeEditor.redo',
+    categoryKey: 'shortcuts.categories.fileBrowserNautilus',
+  },
+  {
     actionId: 'nautilus.delete',
     keys: 'Delete',
     descriptionKey: 'nautilus.contextMenu.delete',

@@ -33,6 +33,8 @@ describe('NautilusKeyboardDirective', () => {
     activeSelection,
     refresh: vi.fn(),
     toggleSplit: vi.fn(),
+    isSplitEnabled: signal(true),
+    switchPane: vi.fn(),
   };
   const fileOps = { copyItems: vi.fn(), cutItems: vi.fn(), clearClipboard: vi.fn() };
   const selectionSvc = { clearSelection: vi.fn() };
@@ -73,6 +75,7 @@ describe('NautilusKeyboardDirective', () => {
       isPickerMode: vi.fn(() => false),
       isSearchMode: vi.fn(() => false),
       navigateToSegment: vi.fn(),
+      focusFiles: vi.fn(),
     };
     directive.register(callbacks as unknown as KeyboardCallbacks);
   });
@@ -95,6 +98,17 @@ describe('NautilusKeyboardDirective', () => {
   it('splits the view with Ctrl+/', () => {
     press('/', { ctrlKey: true });
     expect(tabSvc.toggleSplit).toHaveBeenCalledOnce();
+  });
+
+  it('moves to the other pane and its files with Ctrl+I, only while the view is split', () => {
+    press('i', { ctrlKey: true });
+    expect(tabSvc.switchPane).toHaveBeenCalledExactlyOnceWith(0);
+    expect(callbacks.focusFiles).toHaveBeenCalledOnce();
+
+    tabSvc.isSplitEnabled.set(false);
+    press('i', { ctrlKey: true });
+    expect(tabSvc.switchPane).toHaveBeenCalledOnce();
+    tabSvc.isSplitEnabled.set(true);
   });
 
   it('copies what the file browser says is selected', () => {

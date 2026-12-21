@@ -23,6 +23,8 @@ export interface KeyboardCallbacks {
   isPickerMode: Signal<boolean>;
   isSearchMode?: Signal<boolean>;
   navigateToSegment: (index: number) => void;
+  /** Moves focus to the files of the active pane. */
+  focusFiles: () => void;
 }
 
 @Directive({
@@ -298,6 +300,13 @@ export class NautilusKeyboardDirective {
     if (matchesShortcut('Ctrl + /', event)) {
       event.preventDefault();
       this.tabSvc.toggleSplit();
+      return true;
+    }
+
+    if (matchesShortcut('Ctrl + I', event) && this.tabSvc.isSplitEnabled()) {
+      event.preventDefault();
+      this.tabSvc.switchPane(this.tabSvc.activePaneIndex() === 0 ? 1 : 0);
+      this.callbacks.focusFiles();
       return true;
     }
 

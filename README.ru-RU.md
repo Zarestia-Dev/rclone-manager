@@ -35,7 +35,7 @@
     <img src="https://img.shields.io/badge/📚_Документация_Wiki-blue?style=flat-square" alt="Документация">
   </a>
   <a href="https://github.com/Zarestia-Dev/rclone-manager/releases">
-    <img src="https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat-square&color=2ec27e" alt="Последний выпуск">
+    <img src="https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?filter=v*&style=flat-square&color=2ec27e" alt="Последний выпуск">
   </a>
   <a href="https://github.com/Zarestia-Dev/rclone-manager/releases">
     <img src="https://img.shields.io/github/downloads/Zarestia-Dev/rclone-manager/total?style=flat-square&color=e66100" alt="Загрузки">
@@ -109,7 +109,7 @@
 | **AUR**             | [![Версия AUR](https://img.shields.io/aur/version/rclone-manager?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager)                                   | `yay -S rclone-manager`                                                                                                                    |
 | **AUR (Git)**       | [![Версия AUR](https://img.shields.io/aur/version/rclone-manager-git?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager-git)                           | `yay -S rclone-manager-git`                                                                                                                |
 | **Flathub**         | [![Flathub](https://img.shields.io/flathub/v/io.github.zarestia_dev.rclone-manager?style=flat&label=&color=2ec27e)](https://flathub.org/apps/io.github.zarestia_dev.rclone-manager)    | `flatpak install io.github.zarestia_dev.rclone-manager`                                                                                    |
-| **Прямая загрузка** | [![Выпуск GitHub](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) | [Последние выпуски: .deb, .rpm, .pkg.tar.zst, .AppImage и переносимый ZIP](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
+| **Прямая загрузка** | [![Выпуск GitHub](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?filter=v*&style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) | [Последние выпуски: .deb, .rpm, .pkg.tar.zst, .AppImage и переносимый ZIP](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
 
 > 📚 **Руководство:** [Установка в Linux](https://hakanismail.info/zarestia/rclone-manager/docs/installation-linux) - устранение проблем с Flatpak, снимками и другими компонентами.
 
@@ -117,8 +117,8 @@
 
 | Источник            | Версия                                                                                                                                                                                                        | Команда установки или загрузка                                                                             |
 | :------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------- |
-| **Homebrew**        | [![Версия Homebrew](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/homebrew-zarestia/blob/main/Casks/rclone-manager.rb) | `brew tap Zarestia-Dev/zarestia && brew trust Zarestia-Dev/zarestia && brew install --cask rclone-manager` |
-| **Прямая загрузка** | [![Выпуск GitHub](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                        | [DMG или переносимое приложение в ZIP](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)     |
+| **Homebrew**        | [![Версия Homebrew](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?filter=v*&style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/homebrew-zarestia/blob/main/Casks/rclone-manager.rb) | `brew tap Zarestia-Dev/zarestia && brew trust Zarestia-Dev/zarestia && brew install --cask rclone-manager` |
+| **Прямая загрузка** | [![Выпуск GitHub](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?filter=v*&style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                        | [DMG или переносимое приложение в ZIP](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)     |
 
 > 📚 **Руководство:** [Установка в macOS](https://hakanismail.info/zarestia/rclone-manager/docs/installation-macos) - настройка macFUSE и устранение блокировок Gatekeeper.
 
@@ -129,7 +129,7 @@
 | **Winget**          | [![Версия Winget](https://img.shields.io/winget/v/RClone-Manager.rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/microsoft/winget-pkgs/tree/master/manifests/r/RClone-Manager/rclone-manager) | `winget install RClone-Manager.rclone-manager`                                                            |
 | **Chocolatey**      | [![Версия Chocolatey](https://img.shields.io/chocolatey/v/rclone-manager?style=flat&label=&color=2ec27e)](https://community.chocolatey.org/packages/rclone-manager)                                              | `choco install rclone-manager`                                                                            |
 | **Scoop**           | [![Версия Scoop](https://img.shields.io/scoop/v/rclone-manager?bucket=extras&style=flat&label=&color=2ec27e)](https://github.com/ScoopInstaller/Extras/blob/master/bucket/rclone-manager.json)                   | `scoop bucket add extras && scoop install rclone-manager`                                                 |
-| **Прямая загрузка** | [![Выпуск GitHub](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                           | [Установщик EXE, MSI или переносимый ZIP](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
+| **Прямая загрузка** | [![Выпуск GitHub](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?filter=v*&style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                           | [Установщик EXE, MSI или переносимый ZIP](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
 
 > 📚 **Руководство:** [Установка в Windows](https://hakanismail.info/zarestia/rclone-manager/docs/installation-windows) - требования WinFsp для монтирования и сведения о SmartScreen.
 
@@ -137,7 +137,7 @@
 
 | Источник            | Версия                                                                                                                                                                                 | Команда установки или загрузка                                                                                      |
 | :------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------ |
-| **Прямая загрузка** | [![Выпуск GitHub](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) | [Скачать APK (arm64-v8a, armeabi-v7a, x86_64, x86)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
+| **Прямая загрузка** | [![Выпуск GitHub](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?filter=v*&style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) | [Скачать APK (arm64-v8a, armeabi-v7a, x86_64, x86)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
 
 > 📱 **Storage Access Framework (SAF):** включает встроенный `DocumentsProvider` (`RcloneDocumentsProvider`) и VFS-мост монтирования, открывая доступ к удалённым хранилищам для системного проводника Android и сторонних приложений без root-прав и `/dev/fuse`.
 >

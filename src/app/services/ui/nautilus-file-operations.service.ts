@@ -322,10 +322,12 @@ export class NautilusFileOperationsService {
       return;
     }
 
+    const shownDestination = this.pathService.getFullDisplayPath(dstRemote, dstPath);
     const choices = await this.resolveConflicts(
       mode,
       normalizedDst,
       dstPath,
+      shownDestination,
       incoming.map(({ item, inPlace }) => ({
         name: item.entry.Name,
         isDir: !!item.entry.IsDir,
@@ -348,7 +350,7 @@ export class NautilusFileOperationsService {
 
     // Within one remote rclone copies and moves on the server, where the options do not apply.
     const options = transferItems.some(item => item.remote !== normalizedDst)
-      ? await this.pickTransferOptions(mode, transferItems.length, normalizedDst + dstPath, [
+      ? await this.pickTransferOptions(mode, transferItems.length, shownDestination, [
           normalizedDst,
           ...transferItems.map(item => item.remote),
         ])
@@ -409,6 +411,7 @@ export class NautilusFileOperationsService {
     operation: 'copy' | 'move' | 'upload',
     dstFs: string,
     dstPath: string,
+    destination: string,
     incoming: IncomingItem[]
   ): Promise<ConflictChoices | null> {
     let existing;
@@ -455,7 +458,7 @@ export class NautilusFileOperationsService {
       this.modalService
         .openTransferConflicts({
           operation,
-          destination: dstFs + dstPath,
+          destination,
           total: incoming.length,
           conflicts,
           taken: [...taken],
@@ -791,7 +794,8 @@ export class NautilusFileOperationsService {
       const name = topName(dir);
       if (name && !picked.has(name)) picked.set(name, { name, isDir: true });
     }
-    const choices = await this.resolveConflicts('upload', normalized, currentPath, [
+    const destination = this.pathService.getFullDisplayPath(remote, currentPath);
+    const choices = await this.resolveConflicts('upload', normalized, currentPath, destination, [
       ...picked.values(),
     ]);
     if (!choices) return false;
@@ -803,7 +807,7 @@ export class NautilusFileOperationsService {
     const options = await this.pickTransferOptions(
       'upload',
       sendFiles.length || sendDirs.length,
-      normalized + currentPath,
+      destination,
       [normalized]
     );
     if (options === null) return false;
@@ -1082,17 +1086,21 @@ export class NautilusFileOperationsService {
     const normalized = this.pathService.normalizeExplorerRoot(remote);
     try {
       const picked = await this.remoteOps.localPathInfo(paths);
-      const choices = await this.resolveConflicts('upload', normalized, currentPath, picked);
+      const destination = this.pathService.getFullDisplayPath(remote, currentPath);
+      const choices = await this.resolveConflicts(
+        'upload',
+        normalized,
+        currentPath,
+        destination,
+        picked
+      );
       if (!choices) return false;
       const sendPaths = paths.filter((_, i) => choices[picked[i].name]?.action !== 'skip');
       if (!sendPaths.length) return false;
 
-      const options = await this.pickTransferOptions(
-        'upload',
-        sendPaths.length,
-        normalized + currentPath,
-        [normalized]
-      );
+      const options = await this.pickTransferOptions('upload', sendPaths.length, destination, [
+        normalized,
+      ]);
       if (options === null) return false;
       // Id 0 means every file was kept as it was there: the upload still succeeded.
       await this.remoteOps.uploadLocalDropPaths(

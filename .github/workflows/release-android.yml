@@ -139,6 +139,10 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
+      # create-update-manifest.cjs signs each APK with the Tauri CLI (`tauri signer sign`).
+      - name: Install Frontend Dependencies
+        run: npm ci
+
       - name: Get Version
         id: get_version
         run: node scripts/release-version.cjs backend/desktop/tauri.conf.json

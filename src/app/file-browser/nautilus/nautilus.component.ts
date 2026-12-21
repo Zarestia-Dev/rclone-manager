@@ -596,6 +596,7 @@ export class NautilusComponent implements OnInit {
       isPickerMode: this.isPickerMode,
       isSearchMode: this.isSearchMode,
       navigateToSegment: index => this.navigateToSegment(index),
+      focusFiles: () => this.skipToFiles(),
     });
   }
 

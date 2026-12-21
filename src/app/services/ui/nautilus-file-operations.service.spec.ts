@@ -396,6 +396,26 @@ describe('Nautilus shared upload operations', () => {
       expect(service.canUndo()).toBe(false);
     });
 
+    it('names a local destination by its path, with the separator between folder and name', async () => {
+      const home: ExplorerRoot = {
+        name: '/home/user',
+        label: 'Home',
+        isLocal: true,
+        type: 'local',
+      };
+      getRemotePaths.mockResolvedValueOnce({ list: [{ Name: 'a.txt', IsDir: false }] });
+      answer(undefined);
+      await service.performFileOperations([fileItem('nas', 'a.txt')], home, 'Documents', 'copy');
+      expect(openTransferConflicts.mock.calls[0][0].destination).toBe('/home/user/Documents');
+
+      isWindows.set(true);
+      getRemotePaths.mockResolvedValueOnce({ list: [{ Name: 'a.txt', IsDir: false }] });
+      answer(undefined);
+      const drive: ExplorerRoot = { name: 'C:\\', label: 'C:', isLocal: true, type: 'local' };
+      await service.performFileOperations([fileItem('nas', 'a.txt')], drive, 'Users/me', 'copy');
+      expect(openTransferConflicts.mock.calls[1][0].destination).toBe('C:\\Users\\me');
+    });
+
     it('compares names as the destination does, in any case where it ignores case', async () => {
       getRemotePaths.mockResolvedValue({
         list: [
