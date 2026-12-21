@@ -174,6 +174,7 @@ Se ejecuta en un servidor, un NAS u otro equipo y se usa desde el navegador. Doc
 - 🌍 **Traducciones:** Únete al [Proyecto en Crowdin](https://crowdin.com/project/rclone-manger) o lee la [Guía de traducción](CONTRIBUTING.md#adding-translations).
 - 🐛 **Errores y funciones:** Abre un [problema](https://github.com/Zarestia-Dev/rclone-manager/issues) o consulta el [Tablero del proyecto](https://github.com/users/Zarestia-Dev/projects/2).
 - 🔧 **Cambios en el código:** Lee [CONTRIBUTING.md](CONTRIBUTING.md) antes de enviar un Pull Request.
+- 👥 **Colaboradores:** Consulta [CONTRIBUTORS.md](CONTRIBUTORS.md) para ver a todas las personas que han ayudado a crear RClone Manager.
 
 ---
 

@@ -129,6 +129,13 @@ jobs:
         with:
           node-version: lts/*
 
+      # The command-line tools setup-android installs need JDK 17; the runner's default is 11.
+      - name: Setup Java (JDK 17)
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 

@@ -174,6 +174,7 @@
 - 🌍 **翻译:** 加入 [Crowdin 项目](https://crowdin.com/project/rclone-manger) 或阅读 [翻译指南](CONTRIBUTING.md#adding-translations)。
 - 🐛 **错误与功能:** 提交 [Issue](https://github.com/Zarestia-Dev/rclone-manager/issues) 或查看 [项目看板](https://github.com/users/Zarestia-Dev/projects/2)。
 - 🔧 **代码更改:** 请在提交 Pull Request 之前阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。
+- 👥 **贡献者:** 查看 [CONTRIBUTORS.md](CONTRIBUTORS.md)，了解所有为 RClone Manager 做出贡献的人。
 
 ---
 

@@ -174,6 +174,7 @@ Her türlü katkıyı memnuniyetle karşılıyoruz!
 - 🌍 **Çeviriler:** [Crowdin Projesi](https://crowdin.com/project/rclone-manger)'ne katılın veya [Çeviri Kılavuzu](CONTRIBUTING.md#adding-translations)'nu okuyun.
 - 🐛 **Hatalar & Özellikler:** Bir [Sorun (Issue)](https://github.com/Zarestia-Dev/rclone-manager/issues) açın veya [Proje Panosu](https://github.com/users/Zarestia-Dev/projects/2)'nu kontrol edin.
 - 🔧 **Kod Değişiklikleri:** Pull Request göndermeden önce lütfen [CONTRIBUTING.md](CONTRIBUTING.md) dosyasını okuyun.
+- 👥 **Katkıda Bulunanlar:** RClone Manager'a katkıda bulunan herkesi görmek için [CONTRIBUTORS.md](CONTRIBUTORS.md) dosyasına göz atın.
 
 ---
 

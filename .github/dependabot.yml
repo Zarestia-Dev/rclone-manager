@@ -1,0 +1,15 @@
+# One pull request a month for outdated GitHub Actions in .github/workflows.
+# Workflows use major tags (@v7), so this only opens a pull request for a new major version.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: 'ci'

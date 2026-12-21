@@ -174,6 +174,7 @@
 - 🌍 **翻訳:** [Crowdin プロジェクト](https://crowdin.com/project/rclone-manger) に参加するか、[翻訳ガイド](CONTRIBUTING.md#adding-translations) をご覧ください。
 - 🐛 **バグ & 機能リクエスト:** [Issue](https://github.com/Zarestia-Dev/rclone-manager/issues) を作成するか、[プロジェクトボード](https://github.com/users/Zarestia-Dev/projects/2) を確認してください。
 - 🔧 **コードの変更:** プルリクエストを送信する前に [CONTRIBUTING.md](CONTRIBUTING.md) をご確認ください。
+- 👥 **コントリビューター:** RClone Manager の開発に協力してくださった皆さんの一覧は [CONTRIBUTORS.md](CONTRIBUTORS.md) をご覧ください。
 
 ---
 
