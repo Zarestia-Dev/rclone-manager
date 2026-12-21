@@ -17,29 +17,29 @@ system tray whenever a desktop session is there to show it; macOS builds have no
 tray. The server replaces the RClone Manager Headless app (0.3.6 and older); see
 [Moving from RClone Manager Headless](#moving-from-rclone-manager-headless).
 
-`release-server.yml` builds everything in the `server-v<version>` release (`headless-v<version>` up to 0.3.7):
+Each [`server-v<version>` release](https://github.com/Zarestia-Dev/rclone-manager/releases?q=server-v) has these downloads:
 
-- **Server:** `rclone-manager-server-<version>-<os>-<x64|arm64>.zip`. It contains the
+- **Server:** `rclone-manager-server-<version>-<os>-<arch>.zip`. It contains the
   `rclone-manager-server` executable (`.exe` on Windows), `LICENSE`, a short
   `README.txt` and, on Linux, the systemd service template. The executable embeds
   the UI, translations, and HTML templates. The same ZIP is used for downloads and
   updates; the updater extracts only the executable.
-- **Server packages:** `rclone-manager-server-<version>-linux-<x64|arm64>.deb`,
+- **Server packages:** `rclone-manager-server-<version>-linux-<arch>.deb`,
   `….rpm`, `….pkg.tar.zst` (Arch Linux, with the systemd service and its user, as
-  the AUR package) and `rclone-manager-server-<version>-windows-<x64|arm64>-setup.exe`
-  (per user, no administrator rights) or `rclone-manager-server-<version>-windows-<x64|arm64>.msi`
+  the AUR package) and `rclone-manager-server-<version>-windows-<arch>-setup.exe`
+  (per user, no administrator rights) or `rclone-manager-server-<version>-windows-<arch>.msi`
   (for all users; installing and every update ask for administrator approval).
   The tray shows over D-Bus on Linux and needs no other library; without a desktop
   session the server runs without it. The DEB, RPM and Arch package update through
   `pkexec`, which asks for the administrator password in the desktop session.
 
-Server packages target Linux, Windows, and macOS on x86_64 and aarch64.
+`<arch>` is `x64` or `arm64`; Linux also has `x86`, `armv7` and `armv6`. macOS has
+the ZIP only; the packages are for Linux and Windows.
 Download the ZIP for your operating system and processor, extract it, and run
 `./rclone-manager-server` (`.\rclone-manager-server.exe` on Windows).
 Linux executables require glibc 2.35+ and the D-Bus runtime library; mounting also
 requires FUSE. They are not static binaries for Alpine/musl.
-The Dockerfile builds the pure server.
-See [platform TODOs](https://github.com/Zarestia-Dev/rclone-manager/blob/master/backend/TODO.md) for additional targets still under review.
+The Docker image runs the same server, for x64 and arm64.
 
 ## Quick start with Docker
 
@@ -54,6 +54,8 @@ docker run -d \
   -v rclone-manager-data:/data \
   ghcr.io/zarestia-dev/rclone-manager:latest
 ```
+
+Or download [`docker-compose.yml`](../../docker-compose.yml) and run `docker compose up -d`.
 
 Open `http://localhost:8080` on the Docker host. For access from another computer,
 use `-p 8080:8080` and configure authentication and HTTPS as described in the
@@ -93,14 +95,12 @@ ssh -L 8080:127.0.0.1:8080 user@your-server
 
 Then open `http://localhost:8080` on your computer.
 
-Cloud-provider OAuth is different: Rclone's callback server listens on
-`127.0.0.1:53682` inside the container, so `-p 53682:53682` cannot reach it. Either:
-
-- run the container with `--network host` and also forward the callback port,
-  `ssh -L 8080:127.0.0.1:8080 -L 53682:127.0.0.1:53682 user@your-server`, or
-- answer **No** to "Use web browser to automatically authenticate?" while creating
-  the remote, run the `rclone authorize "<provider>"` command it shows on a machine
-  with a browser, and paste the resulting token back.
+Signing in to a cloud provider (Google Drive, OneDrive, Dropbox, …) needs no extra
+port. When you create the remote, the app shows the provider's sign-in link; open it,
+sign in, and the provider sends your browser to an address that cannot load
+(for example `http://127.0.0.1:53682/?code=…`). Copy that page's whole address and paste it back
+into the app. Publishing port 53682 would not help: Rclone's sign-in server listens on
+the container's `127.0.0.1` only.
 
 ## Build and run the pure server
 
@@ -226,7 +226,7 @@ package, Windows setup and MSI are made from `backend/server/package/` by
 
 ## Downloads and updates
 
-- [GitHub releases](https://github.com/Zarestia-Dev/rclone-manager/releases): check the server release description and its package requirements.
+- [GitHub releases](https://github.com/Zarestia-Dev/rclone-manager/releases?q=server-v): check the server release description and its package requirements.
 - [Container registry](https://github.com/Zarestia-Dev/rclone-manager/pkgs/container/rclone-manager): Docker images.
 - [Installation guide](https://hakanismail.info/zarestia/rclone-manager/docs/installation-server): deployment and service setup.
 
@@ -237,6 +237,8 @@ docker compose pull
 docker compose up -d
 ```
 
-For standalone deployments, stop the service, replace the binary, then restart it. Preserve your data,
-configuration, and credential files. Rclone engine updates are separate from
-updates to RClone Manager itself.
+The ZIP and the server packages update themselves from the app; the AUR package
+updates with `yay -Syu`. When a ZIP executable is owned by root, stop the service,
+replace the binary, then restart it. Preserve your data, configuration, and
+credential files. Rclone engine updates are separate from updates to RClone
+Manager itself.

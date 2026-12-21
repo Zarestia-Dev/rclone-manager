@@ -21,7 +21,7 @@
 
 <p align="center">
   <b>Rclone uzak bağlantılarını stil ve kolaylıkla yönetmek için güçlü, çapraz platform bir GUI.</b><br>
-  <i>Angular 22 + Tauri ile yapıldı · Linux • Windows • macOS • Android (Beta) • ARM Desteği</i>
+  <i>Angular 22 + Tauri ile yapıldı · Linux • Windows • macOS • Android (Beta) • Sunucu (Docker) • ARM Desteği</i>
 </p>
 
 <p align="center">
@@ -64,7 +64,7 @@
 - ⚙️ **Bağlama ve Sunma:** Kolay bağlama kontrolleri ve sunma yönetimi (WebDAV, SFTP, HTTP, FTP).
 - 🔄 **Görev İzleyici:** Gerçek zamanlı aktarım izleme ve bant genişliği kontrolü.
 - 📱 **Android SAF & DocumentsProvider:** Root veya FUSE gerektirmeden Depolama Erişim Çerçevesi (SAF) ve yerleşik VFS bağlama köprüsüyle bulut remotes'larına sistem dosya seçicilerinden doğrudan erişin.
-- 🌐 **Sunucu Modu:** VPS/NAS sunucularında GUI olmadan bir web sunucusu olarak çalıştırmak için [RClone Manager Server](backend/server/README.md) sürümüne göz atın!
+- 🌐 **Sunucu Modu:** Docker veya sunucu paketleriyle bir sunucuda, NAS'ta ya da VPS'te çalıştırın ve tarayıcınızdan kullanın. Bkz. [Sunucu ve Docker](#sunucu-ve-docker).
 
 ---
 
@@ -104,12 +104,12 @@ RClone Manager'ı tercih ettiğiniz paket yöneticisini kullanarak yükleyin vey
 
 ### Linux
 
-| Kaynak               | Sürüm                                                                                                                                                                               | Kurulum Komutu / İndirme                                                                                                |
-| :------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------- |
-| **AUR**              | [![AUR Sürümü](https://img.shields.io/aur/version/rclone-manager?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager)                                | `yay -S rclone-manager`                                                                                                 |
-| **AUR (Git)**        | [![AUR Sürümü](https://img.shields.io/aur/version/rclone-manager-git?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager-git)                        | `yay -S rclone-manager-git`                                                                                             |
-| **Flathub**          | [![Flathub](https://img.shields.io/flathub/v/io.github.zarestia_dev.rclone-manager?style=flat&label=&color=2ec27e)](https://flathub.org/apps/io.github.zarestia_dev.rclone-manager) | `flatpak install io.github.zarestia_dev.rclone-manager`                                                                 |
-| **Doğrudan İndirme** | [![Son Sürüm](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)  | [Son Sürümler (.deb, .rpm, .AppImage, Portable tar.gz)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
+| Kaynak               | Sürüm                                                                                                                                                                               | Kurulum Komutu / İndirme                                                                                                              |
+| :------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------ |
+| **AUR**              | [![AUR Sürümü](https://img.shields.io/aur/version/rclone-manager?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager)                                | `yay -S rclone-manager`                                                                                                               |
+| **AUR (Git)**        | [![AUR Sürümü](https://img.shields.io/aur/version/rclone-manager-git?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager-git)                        | `yay -S rclone-manager-git`                                                                                                           |
+| **Flathub**          | [![Flathub](https://img.shields.io/flathub/v/io.github.zarestia_dev.rclone-manager?style=flat&label=&color=2ec27e)](https://flathub.org/apps/io.github.zarestia_dev.rclone-manager) | `flatpak install io.github.zarestia_dev.rclone-manager`                                                                               |
+| **Doğrudan İndirme** | [![Son Sürüm](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)  | [Son Sürümler (.deb, .rpm, .pkg.tar.zst, .AppImage, Taşınabilir ZIP)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
 
 > 📚 **Kılavuz:** [Wiki: Kurulum - Linux](https://hakanismail.info/zarestia/rclone-manager/docs/installation-linux) (Flatpak sorun giderme vb.)
 
@@ -118,18 +118,18 @@ RClone Manager'ı tercih ettiğiniz paket yöneticisini kullanarak yükleyin vey
 | Kaynak               | Sürüm                                                                                                                                                                                                         | Kurulum Komutu / İndirme                                                                                   |
 | :------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------- |
 | **Homebrew**         | [![Homebrew Sürümü](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/homebrew-zarestia/blob/main/Casks/rclone-manager.rb) | `brew tap Zarestia-Dev/zarestia && brew trust Zarestia-Dev/zarestia && brew install --cask rclone-manager` |
-| **Doğrudan İndirme** | [![Son Sürüm](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                            | [DMG Yükleyici](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                            |
+| **Doğrudan İndirme** | [![Son Sürüm](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                            | [DMG, Taşınabilir uygulama ZIP](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)            |
 
 > 📚 **Kılavuz:** [Wiki: Kurulum - macOS](https://hakanismail.info/zarestia/rclone-manager/docs/installation-macos) (macFUSE & Gatekeeper düzeltmeleri)
 
 ### Windows
 
-| Kaynak               | Sürüm                                                                                                                                                                                                            | Kurulum Komutu / İndirme                                                                      |
-| :------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------- |
-| **Winget**           | [![Winget Sürümü](https://img.shields.io/winget/v/RClone-Manager.rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/microsoft/winget-pkgs/tree/master/manifests/r/RClone-Manager/rclone-manager) | `winget install RClone-Manager.rclone-manager`                                                |
-| **Chocolatey**       | [![Chocolatey Sürümü](https://img.shields.io/chocolatey/v/rclone-manager?style=flat&label=&color=2ec27e)](https://community.chocolatey.org/packages/rclone-manager)                                              | `choco install rclone-manager`                                                                |
-| **Scoop**            | [![Scoop Sürümü](https://img.shields.io/scoop/v/rclone-manager?bucket=extras&style=flat&label=&color=2ec27e)](https://github.com/ScoopInstaller/Extras/blob/master/bucket/rclone-manager.json)                   | `scoop bucket add extras && scoop install rclone-manager`                                     |
-| **Doğrudan İndirme** | [![Son Sürüm](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                               | [Yükleyici / Taşınabilir EXE](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
+| Kaynak               | Sürüm                                                                                                                                                                                                            | Kurulum Komutu / İndirme                                                                            |
+| :------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------- |
+| **Winget**           | [![Winget Sürümü](https://img.shields.io/winget/v/RClone-Manager.rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/microsoft/winget-pkgs/tree/master/manifests/r/RClone-Manager/rclone-manager) | `winget install RClone-Manager.rclone-manager`                                                      |
+| **Chocolatey**       | [![Chocolatey Sürümü](https://img.shields.io/chocolatey/v/rclone-manager?style=flat&label=&color=2ec27e)](https://community.chocolatey.org/packages/rclone-manager)                                              | `choco install rclone-manager`                                                                      |
+| **Scoop**            | [![Scoop Sürümü](https://img.shields.io/scoop/v/rclone-manager?bucket=extras&style=flat&label=&color=2ec27e)](https://github.com/ScoopInstaller/Extras/blob/master/bucket/rclone-manager.json)                   | `scoop bucket add extras && scoop install rclone-manager`                                           |
+| **Doğrudan İndirme** | [![Son Sürüm](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                               | [Kurulum EXE, MSI, Taşınabilir ZIP](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
 
 > 📚 **Kılavuz:** [Wiki: Kurulum - Windows](https://hakanismail.info/zarestia/rclone-manager/docs/installation-windows) (WinFsp bağlama gereksinimleri & SmartScreen)
 
@@ -143,7 +143,19 @@ RClone Manager'ı tercih ettiğiniz paket yöneticisini kullanarak yükleyin vey
 >
 > 📚 **Kılavuz:** [Wiki: Android Desteği (Beta)](https://hakanismail.info/zarestia/rclone-manager/docs/configuration-android) (Go motoru / librclone detayları, SAF sağlayıcısı & kurulum)
 
-> 🛠️ **Sistem Gereksinimleri:** Sürücüleri bağlamak WinFsp (Windows), macFUSE (macOS) veya FUSE3 (Linux) gerektirir. Rclone eksikse otomatik olarak indirilir. Bkz. [Wiki: Sistem Gereksinimleri](https://hakanismail.info/zarestia/rclone-manager/docs/Installation#%EF%B8%8F-dependencies).
+### Sunucu ve Docker
+
+Bir sunucuda, NAS'ta veya başka bir bilgisayarda çalışır ve tarayıcıdan kullanılır. Başlamanın en kolay yolu Docker'dır; sunucu paketleri Linux ve Windows masaüstlerinde sistem tepsisinde bir simge gösterir.
+
+| Kaynak               | Sürüm                                                                                                                                                                                                                  | Kurulum Komutu / İndirme                                                                                                                                              |
+| :------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Docker**           | [![Server Release](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?filter=server-v*&style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/pkgs/container/rclone-manager) | [docker-compose.yml](docker-compose.yml) ile `docker compose up -d` veya bkz. [Docker ile hızlı başlangıç](backend/server/README.md#quick-start-with-docker)          |
+| **AUR**              | [![AUR Version](https://img.shields.io/aur/version/rclone-manager-server?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager-server)                                                    | `yay -S rclone-manager-server`                                                                                                                                        |
+| **Doğrudan İndirme** | [![Server Release](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?filter=server-v*&style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases?q=server-v)           | [Sunucu Sürümleri (.deb, .rpm, .pkg.tar.zst, Kurulum EXE, MSI, Linux, Windows ve macOS için ZIP)](https://github.com/Zarestia-Dev/rclone-manager/releases?q=server-v) |
+
+> 📚 **Kılavuz:** [RClone Manager Server](backend/server/README.md) (Docker birimleri, kimlik doğrulama, HTTPS, systemd hizmeti, ters proxy) · [Wiki: Kurulum - Sunucu](https://hakanismail.info/zarestia/rclone-manager/docs/installation-server)
+
+> 🛠️ **Sistem Gereksinimleri:** Sürücüleri bağlamak WinFsp (Windows), macFUSE (macOS) veya FUSE3 (Linux) gerektirir. Rclone eksikse otomatik olarak indirilir; Android uygulamasında zaten yerleşiktir. Bkz. [Wiki: Sistem Gereksinimleri](https://hakanismail.info/zarestia/rclone-manager/docs/Installation#%EF%B8%8F-dependencies).
 
 ---
 
@@ -151,7 +163,7 @@ RClone Manager'ı tercih ettiğiniz paket yöneticisini kullanarak yükleyin vey
 
 - **Kaynaktan Derleme:** [Derleme Kılavuzu](https://hakanismail.info/zarestia/rclone-manager/docs/building) sayfasına bakın.
 - **Kod Kalitesi:** Tarz kuralları için [LINTING.md](LINTING.md) dosyasına bakın.
-- **Sorun Giderme:** [Sorun Giderme Wiki](https://hakanismail.info/zarestia/rclone-manager/docs/troubleshooting) sayfamızı ziyaret edin veya platforma özel notlar için [ISSUES.md](ISSUES.md) dosyasını okuyun.
+- **Sorun Giderme:** [Sorun Giderme Wiki](https://hakanismail.info/zarestia/rclone-manager/docs/troubleshooting) sayfamızı ziyaret edin.
 
 ---
 

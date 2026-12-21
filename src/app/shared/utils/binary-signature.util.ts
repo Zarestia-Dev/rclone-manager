@@ -456,17 +456,21 @@ export interface TextFile {
   saveChange: SaveChange | null;
 }
 
+/** `raw` with every line break as `\n`, and the break saving writes back (see `TextFile`). */
+export function splitLineBreaks(raw: string): Pick<TextFile, 'text' | 'lineBreak'> {
+  const crlf = /\r\n/.test(raw) && !/(?<!\r)\n|\r(?!\n)/.test(raw);
+  return { text: raw.replace(/\r\n?/g, '\n'), lineBreak: crlf ? '\r\n' : '\n' };
+}
+
 /** Reads the text of `bytes` in `info`, and finds out whether saving writes it back as it was. */
 export function readTextFile(bytes: Uint8Array, info: TextEncodingInfo): TextFile {
   const raw = decodeTextAs(bytes, info);
-  const crlf = /\r\n/.test(raw) && !/(?<!\r)\n|\r(?!\n)/.test(raw);
-  const lineBreak = crlf ? '\r\n' : '\n';
-  const text = raw.replace(/\r\n?/g, '\n');
+  const { text, lineBreak } = splitLineBreaks(raw);
   // A file that really holds U+FFFD asks too, which is rare and harmless. The Unicode
   // encodings come back as they were unless one of these holds; the others are tried.
   let saveChange: SaveChange | null = null;
   if (raw.includes('\uFFFD')) saveChange = 'characters';
-  else if (!crlf && raw.includes('\r')) saveChange = 'lineBreaks';
+  else if (lineBreak === '\n' && raw.includes('\r')) saveChange = 'lineBreaks';
   else if (isLegacyEncoding(info.encoding) && !writesBack(bytes, text, lineBreak, info)) {
     saveChange = 'encoding';
   }

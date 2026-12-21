@@ -21,7 +21,7 @@
 
 <p align="center">
   <b>一个强大且跨平台的 GUI，用于以时尚、轻松的方式管理 Rclone 远程连接。</b><br>
-  <i>使用 Angular 22 + Tauri 构建 · 支持 Linux • Windows • macOS • Android (测试版) • ARM</i>
+  <i>使用 Angular 22 + Tauri 构建 · 支持 Linux • Windows • macOS • Android (测试版) • 服务器 (Docker) • ARM</i>
 </p>
 
 <p align="center">
@@ -64,7 +64,7 @@
 - ⚙️ **挂载与服务:** 简便的挂载控制和服务管理（WebDAV、SFTP、HTTP、FTP）。
 - 🔄 **任务监视器:** 实时传输监控和带宽控制。
 - 📱 **Android SAF 与 DocumentsProvider:** 通过存储访问框架 (SAF) 和内置 VFS 挂载桥，无需 Root 或 FUSE 即可在系统文件选择器中原生访问云端远程存储。
-- 🌐 **服务器模式:** 访问 [RClone Manager Server](backend/server/README.md) 在 VPS/NAS 上将其作为 Web 服务器运行！
+- 🌐 **服务器模式:** 通过 Docker 或服务器安装包在服务器、NAS 或 VPS 上运行，并在浏览器中使用。参见 [服务器与 Docker](#服务器与-docker)。
 
 ---
 
@@ -104,12 +104,12 @@
 
 ### Linux
 
-| 来源          | 版本                                                                                                                                                                                    | 安装命令 / 下载                                                                                                     |
-| :------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------ |
-| **AUR**       | [![AUR 版本](https://img.shields.io/aur/version/rclone-manager?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager)                                      | `yay -S rclone-manager`                                                                                             |
-| **AUR (Git)** | [![AUR 版本](https://img.shields.io/aur/version/rclone-manager-git?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager-git)                              | `yay -S rclone-manager-git`                                                                                         |
-| **Flathub**   | [![Flathub](https://img.shields.io/flathub/v/io.github.zarestia_dev.rclone-manager?style=flat&label=&color=2ec27e)](https://flathub.org/apps/io.github.zarestia_dev.rclone-manager)     | `flatpak install io.github.zarestia_dev.rclone-manager`                                                             |
-| **直接下载**  | [![GitHub Release](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) | [最新版本 (.deb, .rpm, .AppImage, Portable tar.gz)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
+| 来源          | 版本                                                                                                                                                                                    | 安装命令 / 下载                                                                                                              |
+| :------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------- |
+| **AUR**       | [![AUR 版本](https://img.shields.io/aur/version/rclone-manager?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager)                                      | `yay -S rclone-manager`                                                                                                      |
+| **AUR (Git)** | [![AUR 版本](https://img.shields.io/aur/version/rclone-manager-git?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager-git)                              | `yay -S rclone-manager-git`                                                                                                  |
+| **Flathub**   | [![Flathub](https://img.shields.io/flathub/v/io.github.zarestia_dev.rclone-manager?style=flat&label=&color=2ec27e)](https://flathub.org/apps/io.github.zarestia_dev.rclone-manager)     | `flatpak install io.github.zarestia_dev.rclone-manager`                                                                      |
+| **直接下载**  | [![GitHub Release](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) | [最新版本 (.deb, .rpm, .pkg.tar.zst, .AppImage, 便携式 ZIP)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
 
 > 📚 **指南:** [Wiki: 安装 - Linux](https://hakanismail.info/zarestia/rclone-manager/docs/installation-linux)（Flatpak 问题排查、Snap 等）
 
@@ -118,18 +118,18 @@
 | 来源         | 版本                                                                                                                                                                                                        | 安装命令 / 下载                                                                                            |
 | :----------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------- |
 | **Homebrew** | [![Homebrew 版本](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/homebrew-zarestia/blob/main/Casks/rclone-manager.rb) | `brew tap Zarestia-Dev/zarestia && brew trust Zarestia-Dev/zarestia && brew install --cask rclone-manager` |
-| **直接下载** | [![GitHub Release](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                     | [DMG 安装包](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                               |
+| **直接下载** | [![GitHub Release](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                     | [DMG、便携式应用 ZIP](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                      |
 
 > 📚 **指南:** [Wiki: 安装 - macOS](https://hakanismail.info/zarestia/rclone-manager/docs/installation-macos)（macFUSE 与 Gatekeeper 修复）
 
 ### Windows
 
-| 来源           | 版本                                                                                                                                                                                                           | 安装命令 / 下载                                                                       |
-| :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------ |
-| **Winget**     | [![Winget 版本](https://img.shields.io/winget/v/RClone-Manager.rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/microsoft/winget-pkgs/tree/master/manifests/r/RClone-Manager/rclone-manager) | `winget install RClone-Manager.rclone-manager`                                        |
-| **Chocolatey** | [![Chocolatey 版本](https://img.shields.io/chocolatey/v/rclone-manager?style=flat&label=&color=2ec27e)](https://community.chocolatey.org/packages/rclone-manager)                                              | `choco install rclone-manager`                                                        |
-| **Scoop**      | [![Scoop 版本](https://img.shields.io/scoop/v/rclone-manager?bucket=extras&style=flat&label=&color=2ec27e)](https://github.com/ScoopInstaller/Extras/blob/master/bucket/rclone-manager.json)                   | `scoop bucket add extras && scoop install rclone-manager`                             |
-| **直接下载**   | [![GitHub Release](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                        | [安装包 / 便携式 EXE](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
+| 来源           | 版本                                                                                                                                                                                                           | 安装命令 / 下载                                                                                 |
+| :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------- |
+| **Winget**     | [![Winget 版本](https://img.shields.io/winget/v/RClone-Manager.rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/microsoft/winget-pkgs/tree/master/manifests/r/RClone-Manager/rclone-manager) | `winget install RClone-Manager.rclone-manager`                                                  |
+| **Chocolatey** | [![Chocolatey 版本](https://img.shields.io/chocolatey/v/rclone-manager?style=flat&label=&color=2ec27e)](https://community.chocolatey.org/packages/rclone-manager)                                              | `choco install rclone-manager`                                                                  |
+| **Scoop**      | [![Scoop 版本](https://img.shields.io/scoop/v/rclone-manager?bucket=extras&style=flat&label=&color=2ec27e)](https://github.com/ScoopInstaller/Extras/blob/master/bucket/rclone-manager.json)                   | `scoop bucket add extras && scoop install rclone-manager`                                       |
+| **直接下载**   | [![GitHub Release](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                        | [安装程序 EXE、MSI、便携式 ZIP](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
 
 > 📚 **指南:** [Wiki: 安装 - Windows](https://hakanismail.info/zarestia/rclone-manager/docs/installation-windows)（WinFsp 挂载要求与 SmartScreen）
 
@@ -143,7 +143,19 @@
 >
 > 📚 **指南:** [Wiki: Android 支持 (测试版)](https://hakanismail.info/zarestia/rclone-manager/docs/configuration-android) (Go 引擎 / librclone 详细信息、SAF 提供程序及配置)
 
-> 🛠️ **系统要求:** 挂载驱动器需要 WinFsp (Windows)、macFUSE (macOS) 或 FUSE3 (Linux)。如果缺失，Rclone 本身会自动下载。参见 [Wiki: 系统要求](https://hakanismail.info/zarestia/rclone-manager/docs/Installation#%EF%B8%8F-dependencies)。
+### 服务器与 Docker
+
+运行在服务器、NAS 或另一台电脑上，通过浏览器使用。Docker 是最简单的入门方式；服务器安装包会在 Linux 和 Windows 桌面的系统托盘中显示图标。
+
+| 来源         | 版本                                                                                                                                                                                                                   | 安装命令 / 下载                                                                                                                                                       |
+| :----------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Docker**   | [![Server Release](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?filter=server-v*&style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/pkgs/container/rclone-manager) | 使用 [docker-compose.yml](docker-compose.yml) 运行 `docker compose up -d`，或参见 [使用 Docker 快速开始](backend/server/README.md#quick-start-with-docker)            |
+| **AUR**      | [![AUR Version](https://img.shields.io/aur/version/rclone-manager-server?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager-server)                                                    | `yay -S rclone-manager-server`                                                                                                                                        |
+| **直接下载** | [![Server Release](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?filter=server-v*&style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases?q=server-v)           | [服务器版本 (.deb, .rpm, .pkg.tar.zst, 安装程序 EXE, MSI, 适用于 Linux、Windows 和 macOS 的 ZIP)](https://github.com/Zarestia-Dev/rclone-manager/releases?q=server-v) |
+
+> 📚 **指南:** [RClone Manager Server](backend/server/README.md)（Docker 卷、身份验证、HTTPS、systemd 服务、反向代理）· [Wiki: 安装 - 服务器](https://hakanismail.info/zarestia/rclone-manager/docs/installation-server)
+
+> 🛠️ **系统要求:** 挂载驱动器需要 WinFsp (Windows)、macFUSE (macOS) 或 FUSE3 (Linux)。如果缺失，Rclone 本身会自动下载；Android 应用已内置 Rclone。参见 [Wiki: 系统要求](https://hakanismail.info/zarestia/rclone-manager/docs/Installation#%EF%B8%8F-dependencies)。
 
 ---
 
@@ -151,7 +163,7 @@
 
 - **从源码构建:** 参考 [构建指南](https://hakanismail.info/zarestia/rclone-manager/docs/building)。
 - **代码质量:** 访问 [LINTING.md](LINTING.md) 获取样式指南。
-- **问题排查:** 访问我们的 [问题排查 Wiki](https://hakanismail.info/zarestia/rclone-manager/docs/troubleshooting) 或阅读 [ISSUES.md](ISSUES.md) 以获取平台特定的说明。
+- **问题排查:** 访问我们的 [问题排查 Wiki](https://hakanismail.info/zarestia/rclone-manager/docs/troubleshooting)。
 
 ---
 

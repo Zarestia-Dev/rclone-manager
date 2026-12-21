@@ -21,7 +21,7 @@
 
 <p align="center">
   <b>Una interfaz gráfica potente y multiplataforma para gestionar remotos de Rclone con estilo y facilidad.</b><br>
-  <i>Creado con Angular 22 + Tauri · Soporte para Linux • Windows • macOS • Android (Beta) • ARM</i>
+  <i>Creado con Angular 22 + Tauri · Soporte para Linux • Windows • macOS • Android (Beta) • Servidor (Docker) • ARM</i>
 </p>
 
 <p align="center">
@@ -64,7 +64,7 @@
 - ⚙️ **Montar y Servir:** Controles de montaje sencillos y gestión de servidores (WebDAV, SFTP, HTTP, FTP).
 - 🔄 **Monitor de trabajos:** Supervisión de transferencias y control de ancho de banda en tiempo real.
 - 📱 **Android SAF y DocumentsProvider:** Acceda a almacenamientos remotos en la nube de forma nativa desde los selectores de archivos del sistema mediante Storage Access Framework y un puente de montaje VFS sin necesidad de root ni FUSE.
-- 🌐 **Modo servidor:** ¡Consulta [RClone Manager Server](backend/server/README.md) para ejecutarlo como servidor web en VPS/NAS!
+- 🌐 **Modo servidor:** Ejecútalo en un servidor, NAS o VPS con Docker o los paquetes del servidor y úsalo desde el navegador. Consulta [Servidor y Docker](#servidor-y-docker).
 
 ---
 
@@ -104,12 +104,12 @@ Instala RClone Manager usando tu gestor de paquetes preferido, o descarga los bi
 
 ### Linux
 
-| Origen               | Versión                                                                                                                                                                                 | Comando de instalación / Descarga                                                                                            |
-| :------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------- |
-| **AUR**              | [![Versión AUR](https://img.shields.io/aur/version/rclone-manager?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager)                                   | `yay -S rclone-manager`                                                                                                      |
-| **AUR (Git)**        | [![Versión AUR](https://img.shields.io/aur/version/rclone-manager-git?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager-git)                           | `yay -S rclone-manager-git`                                                                                                  |
-| **Flathub**          | [![Flathub](https://img.shields.io/flathub/v/io.github.zarestia_dev.rclone-manager?style=flat&label=&color=2ec27e)](https://flathub.org/apps/io.github.zarestia_dev.rclone-manager)     | `flatpak install io.github.zarestia_dev.rclone-manager`                                                                      |
-| **Descarga directa** | [![Última versión](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) | [Últimas versiones (.deb, .rpm, .AppImage, Portable tar.gz)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
+| Origen               | Versión                                                                                                                                                                                 | Comando de instalación / Descarga                                                                                                       |
+| :------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
+| **AUR**              | [![Versión AUR](https://img.shields.io/aur/version/rclone-manager?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager)                                   | `yay -S rclone-manager`                                                                                                                 |
+| **AUR (Git)**        | [![Versión AUR](https://img.shields.io/aur/version/rclone-manager-git?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager-git)                           | `yay -S rclone-manager-git`                                                                                                             |
+| **Flathub**          | [![Flathub](https://img.shields.io/flathub/v/io.github.zarestia_dev.rclone-manager?style=flat&label=&color=2ec27e)](https://flathub.org/apps/io.github.zarestia_dev.rclone-manager)     | `flatpak install io.github.zarestia_dev.rclone-manager`                                                                                 |
+| **Descarga directa** | [![Última versión](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) | [Últimas versiones (.deb, .rpm, .pkg.tar.zst, .AppImage, ZIP portable)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
 
 > 📚 **Guía:** [Wiki: Instalación - Linux](https://hakanismail.info/zarestia/rclone-manager/docs/installation-linux) (resolución de problemas con Flatpak, snap, etc.)
 
@@ -118,18 +118,18 @@ Instala RClone Manager usando tu gestor de paquetes preferido, o descarga los bi
 | Origen               | Versión                                                                                                                                                                                                           | Comando de instalación / Descarga                                                                          |
 | :------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------- |
 | **Homebrew**         | [![Versión de Homebrew](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/homebrew-zarestia/blob/main/Casks/rclone-manager.rb) | `brew tap Zarestia-Dev/zarestia && brew trust Zarestia-Dev/zarestia && brew install --cask rclone-manager` |
-| **Descarga directa** | [![Última versión](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                           | [Instalador DMG](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                           |
+| **Descarga directa** | [![Última versión](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                           | [DMG, app portable en ZIP](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                 |
 
 > 📚 **Guía:** [Wiki: Instalación - macOS](https://hakanismail.info/zarestia/rclone-manager/docs/installation-macos) (soluciones para macFUSE y Gatekeeper)
 
 ### Windows
 
-| Origen               | Versión                                                                                                                                                                                                              | Comando de instalación / Descarga                                                           |
-| :------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------ |
-| **Winget**           | [![Versión de Winget](https://img.shields.io/winget/v/RClone-Manager.rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/microsoft/winget-pkgs/tree/master/manifests/r/RClone-Manager/rclone-manager) | `winget install RClone-Manager.rclone-manager`                                              |
-| **Chocolatey**       | [![Versión de Chocolatey](https://img.shields.io/chocolatey/v/rclone-manager?style=flat&label=&color=2ec27e)](https://community.chocolatey.org/packages/rclone-manager)                                              | `choco install rclone-manager`                                                              |
-| **Scoop**            | [![Versión de Scoop](https://img.shields.io/scoop/v/rclone-manager?bucket=extras&style=flat&label=&color=2ec27e)](https://github.com/ScoopInstaller/Extras/blob/master/bucket/rclone-manager.json)                   | `scoop bucket add extras && scoop install rclone-manager`                                   |
-| **Descarga directa** | [![Última versión](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                              | [Instalador / EXE Portable](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
+| Origen               | Versión                                                                                                                                                                                                              | Comando de instalación / Descarga                                                                   |
+| :------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------- |
+| **Winget**           | [![Versión de Winget](https://img.shields.io/winget/v/RClone-Manager.rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/microsoft/winget-pkgs/tree/master/manifests/r/RClone-Manager/rclone-manager) | `winget install RClone-Manager.rclone-manager`                                                      |
+| **Chocolatey**       | [![Versión de Chocolatey](https://img.shields.io/chocolatey/v/rclone-manager?style=flat&label=&color=2ec27e)](https://community.chocolatey.org/packages/rclone-manager)                                              | `choco install rclone-manager`                                                                      |
+| **Scoop**            | [![Versión de Scoop](https://img.shields.io/scoop/v/rclone-manager?bucket=extras&style=flat&label=&color=2ec27e)](https://github.com/ScoopInstaller/Extras/blob/master/bucket/rclone-manager.json)                   | `scoop bucket add extras && scoop install rclone-manager`                                           |
+| **Descarga directa** | [![Última versión](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                              | [Instalador EXE, MSI, ZIP portable](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
 
 > 📚 **Guía:** [Wiki: Instalación - Windows](https://hakanismail.info/zarestia/rclone-manager/docs/installation-windows) (requisitos de montaje de WinFsp y SmartScreen)
 
@@ -143,7 +143,19 @@ Instala RClone Manager usando tu gestor de paquetes preferido, o descarga los bi
 >
 > 📚 **Guía:** [Wiki: Soporte para Android (Beta)](https://hakanismail.info/zarestia/rclone-manager/docs/configuration-android) (Detalles del motor Go / librclone, proveedor SAF y configuración)
 
-> 🛠️ **Requisitos del sistema:** Montar unidades requiere WinFsp (Windows), macFUSE (macOS) o FUSE3 (Linux). Rclone se descarga automáticamente si no se encuentra en el sistema. Consulta [Wiki: Requisitos del sistema](https://hakanismail.info/zarestia/rclone-manager/docs/Installation#%EF%B8%8F-dependencies).
+### Servidor y Docker
+
+Se ejecuta en un servidor, un NAS u otro equipo y se usa desde el navegador. Docker es la forma más sencilla de empezar; los paquetes del servidor muestran un icono en la bandeja del sistema en los escritorios Linux y Windows.
+
+| Origen               | Versión                                                                                                                                                                                                                | Comando de instalación / Descarga                                                                                                                                             |
+| :------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Docker**           | [![Server Release](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?filter=server-v*&style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/pkgs/container/rclone-manager) | `docker compose up -d` con [docker-compose.yml](docker-compose.yml), o consulta [Inicio rápido con Docker](backend/server/README.md#quick-start-with-docker)                  |
+| **AUR**              | [![AUR Version](https://img.shields.io/aur/version/rclone-manager-server?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager-server)                                                    | `yay -S rclone-manager-server`                                                                                                                                                |
+| **Descarga directa** | [![Server Release](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?filter=server-v*&style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases?q=server-v)           | [Versiones del servidor (.deb, .rpm, .pkg.tar.zst, instalador EXE, MSI, ZIP para Linux, Windows y macOS)](https://github.com/Zarestia-Dev/rclone-manager/releases?q=server-v) |
+
+> 📚 **Guía:** [RClone Manager Server](backend/server/README.md) (volúmenes de Docker, autenticación, HTTPS, servicio systemd, proxies inversos) · [Wiki: Instalación - Servidor](https://hakanismail.info/zarestia/rclone-manager/docs/installation-server)
+
+> 🛠️ **Requisitos del sistema:** Montar unidades requiere WinFsp (Windows), macFUSE (macOS) o FUSE3 (Linux). Rclone se descarga automáticamente si no se encuentra en el sistema; la app de Android ya lo incluye. Consulta [Wiki: Requisitos del sistema](https://hakanismail.info/zarestia/rclone-manager/docs/Installation#%EF%B8%8F-dependencies).
 
 ---
 
@@ -151,7 +163,7 @@ Instala RClone Manager usando tu gestor de paquetes preferido, o descarga los bi
 
 - **Compilar desde el código fuente:** Consulta la [Guía de compilación](https://hakanismail.info/zarestia/rclone-manager/docs/building).
 - **Calidad del código:** Visita [LINTING.md](LINTING.md) para conocer las pautas de estilo.
-- **Solución de problemas:** Visita nuestra [Wiki de solución de problemas](https://hakanismail.info/zarestia/rclone-manager/docs/troubleshooting) o lee [ISSUES.md](ISSUES.md) para notas específicas de cada plataforma.
+- **Solución de problemas:** Visita nuestra [Wiki de solución de problemas](https://hakanismail.info/zarestia/rclone-manager/docs/troubleshooting).
 
 ---
 

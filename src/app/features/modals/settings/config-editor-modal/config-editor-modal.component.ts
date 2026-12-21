@@ -50,6 +50,7 @@ import { NotificationService } from 'src/app/services/ui/notification.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
 import { isServerMode } from 'src/app/services/infrastructure/platform/api-client.service';
 import { syncResponsiveSidebar } from 'src/app/shared/utils/responsive.util';
+import { splitLineBreaks, type TextFile } from 'src/app/shared/utils/binary-signature.util';
 import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
 import { CodeEditorToolbarComponent } from 'src/app/shared/components/code-editor-toolbar/code-editor-toolbar.component';
 import { codeEditorExtensions } from 'src/app/shared/components/code-editor-toolbar/code-editor.extensions';
@@ -197,6 +198,8 @@ export class ConfigEditorModalComponent implements OnInit, OnDestroy {
   /** The password the file was opened with; the save encrypts with it again. */
   private openedWith: string | undefined;
   private readonly savedText = signal('');
+  /** The line break of the file: the editor holds `\n`, a file of `\r\n` is saved as it was. */
+  private lineBreak: TextFile['lineBreak'] = '\n';
   /** The text to put in the editor; an object, so that the same text again still shows. */
   private readonly editorText = signal<{ text: string } | null>(null);
   private readonly editorContainer = viewChild<ElementRef<HTMLDivElement>>('editorContainer');
@@ -350,7 +353,7 @@ export class ConfigEditorModalComponent implements OnInit, OnDestroy {
     this.saving.set(true);
     this.saveError.set('');
     try {
-      const content = view.state.doc.toString();
+      const content = view.state.doc.toString().replaceAll('\n', this.lineBreak);
       await this.backendService.writeConfigFile(content, file.revision, this.openedWith);
       this.dialogRef.close(true);
     } catch (error) {
@@ -397,7 +400,9 @@ export class ConfigEditorModalComponent implements OnInit, OnDestroy {
     void this.close();
   }
 
-  private showEditor(content: string): void {
+  private showEditor(raw: string): void {
+    const { text: content, lineBreak } = splitLineBreaks(raw);
+    this.lineBreak = lineBreak;
     this.savedText.set(content);
     this.text.set(content);
     this.cursorSection.set(null);

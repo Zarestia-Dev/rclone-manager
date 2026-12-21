@@ -10,6 +10,7 @@ use crate::rclone::backend::{BackendManager, RcloneTransport};
 use crate::rclone::endpoints::{config, fscache, operations};
 use crate::rclone::queries::system::config_path_of;
 use crate::utils::io::file_stream::{FileVersion, file_location, file_reader};
+use crate::utils::json_helpers::normalize_windows_path;
 use base64::Engine;
 use crypto_secretbox::aead::{Aead, AeadCore, KeyInit, OsRng};
 use crypto_secretbox::{Key, Nonce, XSalsa20Poly1305};
@@ -178,7 +179,8 @@ impl ConfigFile {
 
     fn display_path(&self) -> String {
         match self {
-            Self::Local(path) => path.to_string_lossy().into_owned(),
+            // Windows canonical paths start with `\\?\`, which the user never typed.
+            Self::Local(path) => normalize_windows_path(&path.to_string_lossy()).to_owned(),
             Self::Daemon { path, .. } => path.clone(),
         }
     }
@@ -758,6 +760,14 @@ b5Uk6mE3cUn5Wb8xiWYnVBAxXUirAaEG1PO/GIDiO9274AO+Yj790BwJA4d2y7lNkmHt4nJwIsoueFvU
             .await
             .unwrap();
         assert!(read.is_empty());
+    }
+
+    #[test]
+    fn a_local_file_shows_without_the_windows_canonical_prefix() {
+        let file = ConfigFile::Local(PathBuf::from(r"\\?\C:\Users\me\rclone.conf"));
+        assert_eq!(file.display_path(), r"C:\Users\me\rclone.conf");
+        let file = ConfigFile::Local(PathBuf::from("/home/me/.config/rclone/rclone.conf"));
+        assert_eq!(file.display_path(), "/home/me/.config/rclone/rclone.conf");
     }
 
     #[tokio::test]

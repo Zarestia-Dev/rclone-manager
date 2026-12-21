@@ -169,6 +169,24 @@ describe('ConfigEditorModalComponent', () => {
     expect(dialogRef.close).toHaveBeenCalledWith(true);
   });
 
+  it('saves a file of \\r\\n line breaks with \\r\\n, and an undone edit leaves it unchanged', async () => {
+    await create({ ...plain, content: '[drive]\r\ntype = drive\r\n' });
+    const view = editor();
+    view.dispatch({ changes: { from: 0, insert: 'x' } });
+    view.dispatch({ changes: { from: 0, to: 1, insert: '' } });
+    expect(component.dirty()).toBe(false);
+
+    view.dispatch({ changes: { from: view.state.doc.length, insert: '[b]\ntype = local\n' } });
+    backend.writeConfigFile.mockResolvedValue('rev-2');
+    await component.save();
+
+    expect(backend.writeConfigFile).toHaveBeenCalledWith(
+      '[drive]\r\ntype = drive\r\n[b]\r\ntype = local\r\n',
+      'rev-1',
+      undefined
+    );
+  });
+
   it('keeps the edits and offers a refresh when the file changed on disk', async () => {
     await create(plain);
     const view = editor();

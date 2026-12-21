@@ -21,7 +21,7 @@
 
 <p align="center">
   <b>Výkonné multiplatformové grafické rozhranie na štýlovú a jednoduchú správu vzdialených úložísk Rclone.</b><br>
-  <i>Postavené na Angular 22 + Tauri · Linux • Windows • macOS • Android (Beta) • podpora ARM</i>
+  <i>Postavené na Angular 22 + Tauri · Linux • Windows • macOS • Android (Beta) • Server (Docker) • podpora ARM</i>
 </p>
 
 <p align="center">
@@ -64,7 +64,7 @@
 - ⚙️ **Pripojenie a servery:** Jednoduché ovládanie pripojení a správa serverov (WebDAV, SFTP, HTTP, FTP).
 - 🔄 **Sledovanie úloh:** Sledovanie prenosov v reálnom čase a riadenie šírky pásma.
 - 📱 **Android SAF a DocumentsProvider:** Natívny prístup k cloudovým úložiskám v systémových výberoch súborov cez Storage Access Framework a interný most pripojenia VFS bez root.
-- 🌐 **Režim servera:** Spúšťajte na VPS/NAS pomocou [RClone Manager Server](backend/server/README.md). Dokumentácia servera a šablóna služby pre Linux sa nachádzajú v `backend/server/`.
+- 🌐 **Režim servera:** Spúšťajte na serveri, NAS alebo VPS cez Docker alebo serverové balíky a používajte z prehliadača. Pozri [Server a Docker](#server-a-docker).
 
 ---
 
@@ -104,12 +104,12 @@ Nainštalujte RClone Manager pomocou preferovaného správcu balíkov alebo si s
 
 ### Linux
 
-| Zdroj                 | Verzia                                                                                                                                                                                  | Príkaz na inštaláciu / stiahnutie                                                                                            |
-| :-------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------- |
-| **AUR**               | [![AUR Version](https://img.shields.io/aur/version/rclone-manager?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager)                                   | `yay -S rclone-manager`                                                                                                      |
-| **AUR (Git)**         | [![AUR Version](https://img.shields.io/aur/version/rclone-manager-git?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager-git)                           | `yay -S rclone-manager-git`                                                                                                  |
-| **Flathub**           | [![Flathub](https://img.shields.io/flathub/v/io.github.zarestia_dev.rclone-manager?style=flat&label=&color=2ec27e)](https://flathub.org/apps/io.github.zarestia_dev.rclone-manager)     | `flatpak install io.github.zarestia_dev.rclone-manager`                                                                      |
-| **Priame stiahnutie** | [![GitHub Release](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) | [Najnovšie vydania (.deb, .rpm, .AppImage, prenosný tar.gz)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
+| Zdroj                 | Verzia                                                                                                                                                                                  | Príkaz na inštaláciu / stiahnutie                                                                                                       |
+| :-------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
+| **AUR**               | [![AUR Version](https://img.shields.io/aur/version/rclone-manager?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager)                                   | `yay -S rclone-manager`                                                                                                                 |
+| **AUR (Git)**         | [![AUR Version](https://img.shields.io/aur/version/rclone-manager-git?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager-git)                           | `yay -S rclone-manager-git`                                                                                                             |
+| **Flathub**           | [![Flathub](https://img.shields.io/flathub/v/io.github.zarestia_dev.rclone-manager?style=flat&label=&color=2ec27e)](https://flathub.org/apps/io.github.zarestia_dev.rclone-manager)     | `flatpak install io.github.zarestia_dev.rclone-manager`                                                                                 |
+| **Priame stiahnutie** | [![GitHub Release](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) | [Najnovšie vydania (.deb, .rpm, .pkg.tar.zst, .AppImage, prenosný ZIP)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
 
 > 📚 **Návod:** [Wiki: Inštalácia – Linux](https://hakanismail.info/zarestia/rclone-manager/docs/installation-linux) (riešenie problémov s Flatpakom, snapshotmi atď.)
 
@@ -118,18 +118,18 @@ Nainštalujte RClone Manager pomocou preferovaného správcu balíkov alebo si s
 | Zdroj                 | Verzia                                                                                                                                                                                                         | Príkaz na inštaláciu / stiahnutie                                                                          |
 | :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------- |
 | **Homebrew**          | [![Homebrew Version](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/homebrew-zarestia/blob/main/Casks/rclone-manager.rb) | `brew tap Zarestia-Dev/zarestia && brew trust zarestia-dev/zarestia && brew install --cask rclone-manager` |
-| **Priame stiahnutie** | [![GitHub Release](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                        | [Inštalátor DMG](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                           |
+| **Priame stiahnutie** | [![GitHub Release](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                        | [DMG, prenosná aplikácia v ZIP](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)            |
 
 > 📚 **Návod:** [Wiki: Inštalácia – macOS](https://hakanismail.info/zarestia/rclone-manager/docs/installation-macos) (riešenia pre macFUSE a Gatekeeper)
 
 ### Windows
 
-| Zdroj                 | Verzia                                                                                                                                                                                                            | Príkaz na inštaláciu / stiahnutie                                                           |
-| :-------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------ |
-| **Winget**            | [![Winget Version](https://img.shields.io/winget/v/RClone-Manager.rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/microsoft/winget-pkgs/tree/master/manifests/r/RClone-Manager/rclone-manager) | `winget install RClone-Manager.rclone-manager`                                              |
-| **Chocolatey**        | [![Chocolatey Version](https://img.shields.io/chocolatey/v/rclone-manager?style=flat&label=&color=2ec27e)](https://community.chocolatey.org/packages/rclone-manager)                                              | `choco install rclone-manager`                                                              |
-| **Scoop**             | [![Scoop Version](https://img.shields.io/scoop/v/rclone-manager?bucket=extras&style=flat&label=&color=2ec27e)](https://github.com/ScoopInstaller/Extras/blob/master/bucket/rclone-manager.json)                   | `scoop bucket add extras && scoop install rclone-manager`                                   |
-| **Priame stiahnutie** | [![GitHub Release](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                           | [Inštalátor / prenosný EXE](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
+| Zdroj                 | Verzia                                                                                                                                                                                                            | Príkaz na inštaláciu / stiahnutie                                                                   |
+| :-------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------- |
+| **Winget**            | [![Winget Version](https://img.shields.io/winget/v/RClone-Manager.rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/microsoft/winget-pkgs/tree/master/manifests/r/RClone-Manager/rclone-manager) | `winget install RClone-Manager.rclone-manager`                                                      |
+| **Chocolatey**        | [![Chocolatey Version](https://img.shields.io/chocolatey/v/rclone-manager?style=flat&label=&color=2ec27e)](https://community.chocolatey.org/packages/rclone-manager)                                              | `choco install rclone-manager`                                                                      |
+| **Scoop**             | [![Scoop Version](https://img.shields.io/scoop/v/rclone-manager?bucket=extras&style=flat&label=&color=2ec27e)](https://github.com/ScoopInstaller/Extras/blob/master/bucket/rclone-manager.json)                   | `scoop bucket add extras && scoop install rclone-manager`                                           |
+| **Priame stiahnutie** | [![GitHub Release](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                           | [Inštalátor EXE, MSI, prenosný ZIP](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
 
 > 📚 **Návod:** [Wiki: Inštalácia – Windows](https://hakanismail.info/zarestia/rclone-manager/docs/installation-windows) (požiadavky WinFsp na pripájanie a SmartScreen)
 
@@ -143,7 +143,19 @@ Nainštalujte RClone Manager pomocou preferovaného správcu balíkov alebo si s
 >
 > 📚 **Návod:** [Wiki: Podpora Androidu (Beta)](https://hakanismail.info/zarestia/rclone-manager/docs/configuration-android) (podrobnosti o jadre Go / librclone, poskytovateľ SAF a nastavenie)
 
-> 🛠️ **Systémové požiadavky:** Pripájanie jednotiek vyžaduje WinFsp (Windows), macFUSE (macOS) alebo FUSE3 (Linux). Samotný Rclone sa v prípade potreby stiahne automaticky. Pozri [Wiki: Systémové požiadavky](https://hakanismail.info/zarestia/rclone-manager/docs/Installation#%EF%B8%8F-dependencies).
+### Server a Docker
+
+Beží na serveri, NAS alebo inom počítači a ovláda sa z prehliadača. Najjednoduchšie je začať s Dockerom; serverové balíky zobrazujú na pracovných plochách Linuxu a Windows ikonu v systémovej lište.
+
+| Zdroj                 | Verzia                                                                                                                                                                                                                 | Príkaz na inštaláciu / stiahnutie                                                                                                                                     |
+| :-------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Docker**            | [![Server Release](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?filter=server-v*&style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/pkgs/container/rclone-manager) | `docker compose up -d` so súborom [docker-compose.yml](docker-compose.yml) alebo pozri [Rýchly štart s Dockerom](backend/server/README.md#quick-start-with-docker)    |
+| **AUR**               | [![AUR Version](https://img.shields.io/aur/version/rclone-manager-server?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager-server)                                                    | `yay -S rclone-manager-server`                                                                                                                                        |
+| **Priame stiahnutie** | [![Server Release](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?filter=server-v*&style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases?q=server-v)           | [Vydania servera (.deb, .rpm, .pkg.tar.zst, inštalátor EXE, MSI, ZIP pre Linux, Windows a macOS)](https://github.com/Zarestia-Dev/rclone-manager/releases?q=server-v) |
+
+> 📚 **Návod:** [RClone Manager Server](backend/server/README.md) (zväzky Dockeru, overovanie, HTTPS, služba systemd, reverzné proxy) · [Wiki: Inštalácia – Server](https://hakanismail.info/zarestia/rclone-manager/docs/installation-server)
+
+> 🛠️ **Systémové požiadavky:** Pripájanie jednotiek vyžaduje WinFsp (Windows), macFUSE (macOS) alebo FUSE3 (Linux). Samotný Rclone sa v prípade potreby stiahne automaticky; aplikácia pre Android ho má zabudovaný. Pozri [Wiki: Systémové požiadavky](https://hakanismail.info/zarestia/rclone-manager/docs/Installation#%EF%B8%8F-dependencies).
 
 ---
 
@@ -151,7 +163,7 @@ Nainštalujte RClone Manager pomocou preferovaného správcu balíkov alebo si s
 
 - **Zostavenie zo zdrojového kódu:** Pozri [návod na zostavenie](https://hakanismail.info/zarestia/rclone-manager/docs/building).
 - **Kvalita kódu:** Pravidlá štýlu nájdete v [LINTING.md](LINTING.md).
-- **Riešenie problémov:** Navštívte [wiki o riešení problémov](https://hakanismail.info/zarestia/rclone-manager/docs/troubleshooting) alebo si prečítajte [ISSUES.md](ISSUES.md) s poznámkami pre jednotlivé platformy.
+- **Riešenie problémov:** Navštívte [wiki o riešení problémov](https://hakanismail.info/zarestia/rclone-manager/docs/troubleshooting).
 
 ---
 
