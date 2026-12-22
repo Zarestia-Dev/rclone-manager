@@ -7,38 +7,67 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe } from '@ngx-translate/core';
 import { filter, merge } from 'rxjs';
 import { EventListenersService } from 'src/app/services/infrastructure/system/event-listeners.service';
+import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import {
   BootSyncStatus,
   WindowsBootSyncService,
 } from 'src/app/services/operations/windows-boot-sync.service';
+import {
+  AlertBannerComponent,
+  AlertSeverity,
+  SEVERITY_TONE,
+} from 'src/app/shared/components/alert-banner/alert-banner.component';
+import { SettingGroupComponent } from 'src/app/shared/components/setting-group/setting-group.component';
+import { SettingRowComponent } from 'src/app/shared/components/setting-row/setting-row.component';
+import { CopyToClipboardDirective } from 'src/app/shared/directives/copy-to-clipboard.directive';
+
+/** One line of the task's state: what it says, and how much it asks of the user. */
+interface BootSyncNotice {
+  key: string;
+  severity: AlertSeverity;
+  /** A heading for the line, such as "Last run". */
+  label?: string;
+}
 
 @Component({
   selector: 'app-windows-boot-sync',
   imports: [
+    AlertBannerComponent,
+    CopyToClipboardDirective,
     MatButtonModule,
     MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
+    NgTemplateOutlet,
     ReactiveFormsModule,
+    SettingGroupComponent,
+    SettingRowComponent,
     TranslatePipe,
   ],
   templateUrl: './windows-boot-sync.component.html',
+  styleUrl: './windows-boot-sync.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WindowsBootSyncComponent {
   readonly remote = input.required<string>();
   readonly profile = input.required<string>();
   protected readonly boot = inject(WindowsBootSyncService);
+  private readonly fileSystem = inject(FileSystemService);
   protected readonly status = signal<BootSyncStatus | null>(null);
   protected readonly configuring = signal(false);
   protected readonly pending = signal(false);
+  protected readonly showPassword = signal(false);
+  protected readonly severityTone = SEVERITY_TONE;
   protected readonly configPath = new FormControl('', { nonNullable: true });
   protected readonly configPassword = new FormControl('', { nonNullable: true });
   private readonly selection = computed(() => ({
@@ -48,62 +77,80 @@ export class WindowsBootSyncComponent {
   }));
   private readGeneration = 0;
 
-  protected readonly approvalMessage = computed(() => {
+  private readonly approvalNotice = computed((): BootSyncNotice | null => {
     switch (this.status()?.approvalState) {
       case 'current':
-        return 'wizards.bootSync.approvalCurrent';
+        return { key: 'wizards.bootSync.approvalCurrent', severity: 'success' };
       case 'reapprovalRequired':
-        return 'wizards.bootSync.needsApproval';
+        return { key: 'wizards.bootSync.needsApproval', severity: 'warning' };
       case 'invalid':
-        return 'wizards.bootSync.approvalInvalid';
+        return { key: 'wizards.bootSync.approvalInvalid', severity: 'error' };
       default:
         return null;
     }
   });
 
-  protected readonly taskMessage = computed(() => {
+  private readonly taskNotice = computed((): BootSyncNotice | null => {
     switch (this.status()?.taskState) {
       case 'missing':
-        return 'wizards.bootSync.taskMissing';
+        return { key: 'wizards.bootSync.taskMissing', severity: 'info' };
       case 'mismatch':
-        return 'wizards.bootSync.taskMismatch';
+        return { key: 'wizards.bootSync.taskMismatch', severity: 'error' };
       case 'disabled':
-        return 'wizards.bootSync.taskDisabled';
+        return { key: 'wizards.bootSync.taskDisabled', severity: 'warning' };
       case 'unavailable':
-        return 'wizards.bootSync.taskUnavailable';
+        return { key: 'wizards.bootSync.taskUnavailable', severity: 'warning' };
       default:
         return null;
     }
   });
 
-  protected readonly resultMessage = computed(() => {
+  private readonly resultNotice = computed((): BootSyncNotice | null => {
     const result = this.status()?.taskResult;
     if (result === null || result === undefined) return null;
+    const notice = (key: string, severity: AlertSeverity): BootSyncNotice => ({
+      key,
+      severity,
+      label: 'wizards.bootSync.lastRun',
+    });
     switch (result >>> 0) {
       case 0:
-        return 'wizards.bootSync.completed';
+        return notice('wizards.bootSync.completed', 'success');
       case 0x41301:
       case 47:
-        return 'wizards.bootSync.running';
+        return notice('wizards.bootSync.running', 'info');
       case 0x41303:
-        return 'wizards.bootSync.notRun';
+        return notice('wizards.bootSync.notRun', 'info');
       case 0x80070569:
-        return 'wizards.bootSync.batchLogonDenied';
+        return notice('wizards.bootSync.batchLogonDenied', 'error');
       case 0x8007052e:
       case 0x80070532:
       case 0x80070773:
-        return 'wizards.bootSync.checkCredentials';
+        return notice('wizards.bootSync.checkCredentials', 'error');
       case 41:
-        return 'backendErrors.bootSync.standardAccountRequired';
+        return notice('backendErrors.bootSync.standardAccountRequired', 'error');
       case 43:
       case 44:
-        return 'wizards.bootSync.approvalRejected';
+        return notice('wizards.bootSync.approvalRejected', 'error');
       case 45:
-        return 'wizards.bootSync.configUnavailable';
+        return notice('wizards.bootSync.configUnavailable', 'error');
       default:
-        return 'wizards.bootSync.failed';
+        return notice('wizards.bootSync.failed', 'error');
     }
   });
+
+  private readonly notices = computed(() =>
+    [this.approvalNotice(), this.taskNotice(), this.resultNotice()].filter(
+      (notice): notice is BootSyncNotice => notice !== null
+    )
+  );
+  /** What is in order is a line under the title; what needs the user is a banner. */
+  protected readonly statusLines = computed(() =>
+    this.notices().filter(({ severity }) => severity === 'success' || severity === 'info')
+  );
+  protected readonly problems = computed(() =>
+    this.notices().filter(({ severity }) => severity === 'warning' || severity === 'error')
+  );
 
   constructor() {
     const events = inject(EventListenersService);
@@ -121,6 +168,7 @@ export class WindowsBootSyncComponent {
     effect(() => {
       this.selection();
       this.configuring.set(false);
+      this.showPassword.set(false);
       this.status.set(null);
       this.configPath.reset();
       this.configPassword.reset();
@@ -157,7 +205,18 @@ export class WindowsBootSyncComponent {
 
   protected cancelSetup(): void {
     this.configuring.set(false);
+    this.showPassword.set(false);
     this.configPassword.reset();
+  }
+
+  /** The configuration file is on the Windows host, so the picker of that host chooses it. */
+  protected async browseConfig(): Promise<void> {
+    try {
+      const path = await this.fileSystem.selectFile(this.configPath.value.trim() || undefined);
+      if (path) this.configPath.setValue(path);
+    } catch {
+      // The picker was closed without a choice.
+    }
   }
 
   protected async reapprove(): Promise<void> {

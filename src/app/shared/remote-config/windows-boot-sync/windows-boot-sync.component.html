@@ -1,83 +1,201 @@
 @if (status(); as current) {
   @if (current.supported) {
-    <div class="detail-section">
-      <h3 class="section-title">{{ 'wizards.bootSync.title' | translate }}</h3>
-      @if (current.prepared) {
-        <p>{{ 'wizards.bootSync.importTask' | translate }}</p>
-        <mat-form-field>
-          <mat-label>{{ 'wizards.bootSync.taskFile' | translate }}</mat-label>
-          <input matInput readonly [value]="current.taskPath ?? ''" />
-        </mat-form-field>
+    <app-setting-group>
+      <!-- The setup button goes under the text: beside it, a long label leaves the text no room. -->
+      <app-setting-row
+        [layout]="current.prepared ? 'inline' : 'block'"
+        [title]="'wizards.bootSync.title' | translate"
+        [subtitle]="'wizards.bootSync.description' | translate"
+      >
+        @if (current.prepared && statusLines().length > 0) {
+          <ul caption class="status-lines">
+            @for (line of statusLines(); track line.key) {
+              <li role="status" [attr.data-tone]="severityTone[line.severity]">
+                <mat-icon
+                  [svgIcon]="line.severity === 'success' ? 'check-circle' : 'circle-info'"
+                />
+                <span>
+                  @if (line.label) {
+                    <strong>{{ line.label | translate }}</strong>
+                  }
+                  {{ line.key | translate }}
+                </span>
+              </li>
+            }
+          </ul>
+        }
+        @if (current.prepared) {
+          <button
+            type="button"
+            class="action-button"
+            [disabled]="pending()"
+            [attr.title]="'wizards.bootSync.refresh' | translate"
+            [attr.aria-label]="'wizards.bootSync.refresh' | translate"
+            (click)="refresh()"
+          >
+            <mat-icon svgIcon="refresh" />
+          </button>
+        } @else if (boot.canConfigure && !configuring()) {
+          <button matButton="tonal" type="button" (click)="configuring.set(true)">
+            {{ 'wizards.bootSync.configure' | translate }}
+          </button>
+        }
+      </app-setting-row>
+
+      @if (!current.prepared && configuring()) {
+        <app-setting-row
+          layout="block"
+          [title]="'wizards.bootSync.configPath' | translate"
+          [subtitle]="'wizards.bootSync.consent' | translate"
+        >
+          <mat-form-field subscriptSizing="dynamic">
+            <input
+              matInput
+              spellcheck="false"
+              [formControl]="configPath"
+              [attr.aria-label]="'wizards.bootSync.configPath' | translate"
+            />
+            <button
+              matSuffix
+              type="button"
+              class="action-button"
+              [disabled]="pending()"
+              [attr.title]="'common.browse' | translate"
+              [attr.aria-label]="'common.browse' | translate"
+              (click)="browseConfig()"
+            >
+              <mat-icon svgIcon="folder-open" />
+            </button>
+          </mat-form-field>
+        </app-setting-row>
+        <app-setting-row layout="field" [title]="'wizards.bootSync.configPassword' | translate">
+          <mat-form-field subscriptSizing="dynamic">
+            <input
+              matInput
+              autocomplete="off"
+              [type]="showPassword() ? 'text' : 'password'"
+              [formControl]="configPassword"
+              [attr.aria-label]="'wizards.bootSync.configPassword' | translate"
+            />
+            <button
+              matSuffix
+              type="button"
+              class="action-button"
+              [attr.title]="(showPassword() ? 'common.hide' : 'common.show') | translate"
+              [attr.aria-label]="(showPassword() ? 'common.hide' : 'common.show') | translate"
+              [attr.aria-pressed]="showPassword()"
+              (click)="showPassword.set(!showPassword())"
+            >
+              <mat-icon [svgIcon]="showPassword() ? 'eye-slash' : 'eye'" />
+            </button>
+          </mat-form-field>
+        </app-setting-row>
+      }
+    </app-setting-group>
+
+    @if (current.prepared) {
+      @for (problem of problems(); track problem.key) {
+        <app-alert-banner
+          [severity]="problem.severity"
+          [title]="problem.label ? (problem.label | translate) : ''"
+          [description]="problem.key | translate"
+        />
+      }
+      <app-setting-group>
+        <app-setting-row
+          layout="block"
+          [title]="'wizards.bootSync.taskFile' | translate"
+          [subtitle]="'wizards.bootSync.importTask' | translate"
+        >
+          <ng-container
+            [ngTemplateOutlet]="taskValue"
+            [ngTemplateOutletContext]="{ $implicit: current.taskPath }"
+          />
+        </app-setting-row>
         @if (current.taskDetails; as task) {
-          <mat-form-field>
-            <mat-label>{{ 'wizards.bootSync.accountSid' | translate }}</mat-label>
-            <input matInput readonly [value]="task.accountSid" />
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>{{ 'wizards.bootSync.taskCommand' | translate }}</mat-label>
-            <input matInput readonly [value]="task.command" [title]="task.command" />
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>{{ 'wizards.bootSync.taskArguments' | translate }}</mat-label>
-            <input matInput readonly [value]="task.arguments" [title]="task.arguments" />
-          </mat-form-field>
-          <p>{{ 'wizards.bootSync.taskPrivileges' | translate }}</p>
-          <p>{{ 'wizards.bootSync.taskPolicy' | translate: { seconds: task.bootDelaySecs } }}</p>
+          <app-setting-row
+            layout="block"
+            [title]="'wizards.bootSync.accountSid' | translate"
+            [subtitle]="'wizards.bootSync.taskPrivileges' | translate"
+          >
+            <ng-container
+              [ngTemplateOutlet]="taskValue"
+              [ngTemplateOutletContext]="{ $implicit: task.accountSid }"
+            />
+          </app-setting-row>
+          <app-setting-row layout="block" [title]="'wizards.bootSync.taskCommand' | translate">
+            <ng-container
+              [ngTemplateOutlet]="taskValue"
+              [ngTemplateOutletContext]="{ $implicit: task.command }"
+            />
+          </app-setting-row>
+          <app-setting-row
+            layout="block"
+            [title]="'wizards.bootSync.taskArguments' | translate"
+            [subtitle]="'wizards.bootSync.taskPolicy' | translate: { seconds: task.bootDelaySecs }"
+          >
+            <ng-container
+              [ngTemplateOutlet]="taskValue"
+              [ngTemplateOutletContext]="{ $implicit: task.arguments }"
+            />
+          </app-setting-row>
         }
-        @if (approvalMessage(); as message) {
-          <p role="status">{{ message | translate }}</p>
-        }
-        @if (taskMessage(); as message) {
-          <p role="status">{{ message | translate }}</p>
-        }
-        @if (resultMessage(); as message) {
-          <p role="status">
-            <strong>{{ 'wizards.bootSync.lastRun' | translate }}</strong>
-            {{ message | translate }}
-          </p>
-        }
-        <button matButton type="button" (click)="refresh()">
-          {{ 'wizards.bootSync.refresh' | translate }}
-        </button>
-        @if (boot.canConfigure) {
+      </app-setting-group>
+      @if (boot.canConfigure) {
+        <div class="actions">
           @if (
             current.approvalState !== 'invalid' &&
             (current.taskState === 'matching' ||
               current.taskState === 'missing' ||
               current.taskState === 'disabled')
           ) {
-            <button matButton type="button" [disabled]="pending()" (click)="reapprove()">
+            <button matButton="tonal" type="button" [disabled]="pending()" (click)="reapprove()">
               {{ 'wizards.bootSync.reapprove' | translate }}
             </button>
           }
-          <button matButton type="button" [disabled]="pending()" (click)="forget()">
+          <button matButton="outlined" type="button" [disabled]="pending()" (click)="forget()">
             {{ 'wizards.bootSync.clearApproval' | translate }}
           </button>
-        }
-      } @else if (boot.canConfigure) {
-        @if (configuring()) {
-          <p>{{ 'wizards.bootSync.consent' | translate }}</p>
-          <p>{{ 'wizards.bootSync.verifyRemoteTargets' | translate }}</p>
-          <mat-form-field>
-            <mat-label>{{ 'wizards.bootSync.configPath' | translate }}</mat-label>
-            <input matInput [formControl]="configPath" />
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>{{ 'wizards.bootSync.configPassword' | translate }}</mat-label>
-            <input matInput type="password" autocomplete="off" [formControl]="configPassword" />
-          </mat-form-field>
-          <button matButton="filled" type="button" [disabled]="pending()" (click)="prepare()">
-            {{ 'wizards.bootSync.approve' | translate }}
-          </button>
-          <button matButton type="button" [disabled]="pending()" (click)="cancelSetup()">
-            {{ 'common.cancel' | translate }}
-          </button>
-        } @else {
-          <button matButton="outlined" type="button" (click)="configuring.set(true)">
-            {{ 'wizards.bootSync.configure' | translate }}
-          </button>
-        }
+        </div>
       }
-    </div>
+    } @else if (configuring()) {
+      <app-alert-banner
+        severity="warning"
+        [description]="'wizards.bootSync.verifyRemoteTargets' | translate"
+      />
+      <div class="actions">
+        <button matButton type="button" [disabled]="pending()" (click)="cancelSetup()">
+          {{ 'common.cancel' | translate }}
+        </button>
+        <button
+          matButton="filled"
+          type="button"
+          [disabled]="pending() || !configPath.value.trim() || !configPassword.value"
+          (click)="prepare()"
+        >
+          {{ 'wizards.bootSync.approve' | translate }}
+        </button>
+      </div>
+    } @else if (!boot.canConfigure) {
+      <app-alert-banner
+        severity="info"
+        [description]="'backendErrors.bootSync.secureConnectionRequired' | translate"
+      />
+    }
   }
 }
+
+<ng-template #taskValue let-value>
+  <div class="task-value">
+    <code class="code-chip">{{ value }}</code>
+    <button
+      type="button"
+      class="action-button"
+      [appCopyToClipboard]="value"
+      [attr.title]="'common.copy' | translate"
+      [attr.aria-label]="'common.copy' | translate"
+    >
+      <mat-icon svgIcon="copy" />
+    </button>
+  </div>
+</ng-template>

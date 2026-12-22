@@ -216,6 +216,12 @@ export class OperationConfigComponent {
       this.matchesSearch(['vss', 'snapshot', 'locked', 'backup'], ['wizards.appOperation.vssTitle'])
   );
 
+  /** How to set up the helper matters once the profile uses VSS: its jobs fail without it. */
+  protected readonly showVssSetup = computed(() => {
+    this.formVersion();
+    return this.opFormGroup().get('useVss')?.value === true && !this.vss.status()?.ready;
+  });
+
   async enableVssHelper(): Promise<void> {
     try {
       await this.vss.enable();

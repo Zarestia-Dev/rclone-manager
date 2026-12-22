@@ -4,6 +4,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventListenersService } from 'src/app/services/infrastructure/system/event-listeners.service';
+import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { WindowsBootSyncService } from 'src/app/services/operations/windows-boot-sync.service';
 import { WindowsBootSyncComponent } from './windows-boot-sync.component';
 
@@ -12,13 +13,16 @@ describe(WindowsBootSyncComponent.name, () => {
   const prepare = vi.fn();
   const forget = vi.fn();
   const reapprove = vi.fn();
+  const selectFile = vi.fn();
   const backendName = signal('Local');
+  const service = { status, prepare, forget, reapprove, backendName, canConfigure: true };
   let engineStatus: Subject<{ status: string }>;
   let remoteSettings: Subject<string>;
 
   beforeEach(() => {
     vi.resetAllMocks();
     backendName.set('Local');
+    service.canConfigure = true;
     engineStatus = new Subject();
     remoteSettings = new Subject();
     TestBed.configureTestingModule({
@@ -34,8 +38,9 @@ describe(WindowsBootSyncComponent.name, () => {
         },
         {
           provide: WindowsBootSyncService,
-          useValue: { status, prepare, forget, reapprove, backendName, canConfigure: true },
+          useValue: service,
         },
+        { provide: FileSystemService, useValue: { selectFile } },
       ],
     });
   });
@@ -76,9 +81,10 @@ describe(WindowsBootSyncComponent.name, () => {
       taskResult: -2147023511,
     });
     const fixture = await render();
-    expect(fixture.nativeElement.querySelector('[role=status]')?.textContent).toContain(
-      'wizards.bootSync.batchLogonDenied'
-    );
+    const banner: HTMLElement | null = fixture.nativeElement.querySelector('app-alert-banner');
+    expect(banner?.getAttribute('role')).toBe('alert');
+    expect(banner?.textContent).toContain('wizards.bootSync.lastRun');
+    expect(banner?.textContent).toContain('wizards.bootSync.batchLogonDenied');
     expect(prepare).not.toHaveBeenCalled();
   });
 
@@ -97,13 +103,16 @@ describe(WindowsBootSyncComponent.name, () => {
     });
     const fixture = await render();
     const host: HTMLElement = fixture.nativeElement;
-    expect(Array.from(host.querySelectorAll('input'), input => input.value)).toEqual([
+    expect(host.querySelector('input')).toBeNull();
+    expect(
+      Array.from(host.querySelectorAll('.task-value code'), code => code.textContent?.trim())
+    ).toEqual([
       'C:\\Fixture\\task.xml',
       'S-1-5-21-1-2-3-1000',
       'C:\\Trusted Install\\app.exe',
       '--run-windows-boot-sync "C:\\Fixture"',
     ]);
-    expect(host.querySelector('[role=status]')?.textContent?.trim()).toBe(
+    expect(host.querySelector('app-alert-banner[role=alert]')?.textContent).toContain(
       'wizards.bootSync.taskMismatch'
     );
     expect(host.textContent).toContain('wizards.bootSync.taskPolicy');
@@ -133,6 +142,7 @@ describe(WindowsBootSyncComponent.name, () => {
       input.value = value;
       input.dispatchEvent(new Event('input'));
     }
+    fixture.detectChanges();
     button('wizards.bootSync.approve').click();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -156,13 +166,17 @@ describe(WindowsBootSyncComponent.name, () => {
       .mockResolvedValue({ ...result, approvalState: 'reapprovalRequired' });
     const fixture = await render();
     const host: HTMLElement = fixture.nativeElement;
-    expect(host.textContent).toContain('wizards.bootSync.approvalCurrent');
+    expect(host.querySelector('.status-lines')?.textContent).toContain(
+      'wizards.bootSync.approvalCurrent'
+    );
     remoteSettings.next('Another remote');
     expect(status).toHaveBeenCalledTimes(1);
     engineStatus.next({ status: 'ready' });
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(host.textContent).toContain('wizards.bootSync.needsApproval');
+    expect(host.querySelector('app-alert-banner')?.textContent).toContain(
+      'wizards.bootSync.needsApproval'
+    );
     expect(host.textContent).toContain('wizards.bootSync.lastRun');
     expect(host.textContent).toContain('wizards.bootSync.completed');
     remoteSettings.next('Archive');
@@ -195,5 +209,56 @@ describe(WindowsBootSyncComponent.name, () => {
     expect(fixture.componentInstance['pending']()).toBe(false);
     expect(clear.disabled).toBe(false);
     expect(status).toHaveBeenCalledTimes(1);
+  });
+  it('waits for both fields before it approves', async () => {
+    status.mockResolvedValue({ supported: true, prepared: false });
+    const fixture = await render();
+    const host: HTMLElement = fixture.nativeElement;
+    const find = (key: string): HTMLButtonElement | undefined =>
+      Array.from(host.querySelectorAll('button')).find(node => node.textContent.includes(key));
+    find('wizards.bootSync.configure')?.click();
+    fixture.detectChanges();
+    expect(find('wizards.bootSync.approve')?.disabled).toBe(true);
+    const [path] = host.querySelectorAll('input');
+    path.value = 'C:\\Fixture\\rclone.conf';
+    path.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(find('wizards.bootSync.approve')?.disabled).toBe(true);
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it('fills in the configuration chosen in the picker and keeps the path when it is closed', async () => {
+    status.mockResolvedValue({ supported: true, prepared: false });
+    selectFile
+      .mockResolvedValueOnce('C:\\Fixture\\boot.conf')
+      .mockRejectedValueOnce(new Error('File selection cancelled'));
+    const fixture = await render();
+    const host: HTMLElement = fixture.nativeElement;
+    const find = (key: string): HTMLButtonElement | undefined =>
+      Array.from(host.querySelectorAll('button')).find(
+        node => node.textContent.includes(key) || node.getAttribute('title') === key
+      );
+    find('wizards.bootSync.configure')?.click();
+    fixture.detectChanges();
+    const [path] = host.querySelectorAll('input');
+    for (let pick = 0; pick < 2; pick++) {
+      find('common.browse')?.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(path.value).toBe('C:\\Fixture\\boot.conf');
+    }
+    expect(selectFile).toHaveBeenLastCalledWith('C:\\Fixture\\boot.conf');
+  });
+
+  it('asks for HTTPS instead of offering setup over plain HTTP', async () => {
+    service.canConfigure = false;
+    status.mockResolvedValue({ supported: true, prepared: false });
+    const fixture = await render();
+    const host: HTMLElement = fixture.nativeElement;
+    expect(host.textContent).toContain('wizards.bootSync.title');
+    expect(host.textContent).not.toContain('wizards.bootSync.configure');
+    expect(host.querySelector('app-alert-banner')?.textContent).toContain(
+      'backendErrors.bootSync.secureConnectionRequired'
+    );
   });
 });

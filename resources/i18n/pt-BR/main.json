@@ -1389,6 +1389,7 @@
   "wizards": {
     "bootSync": {
       "title": "Sincronização antes do login no Windows",
+      "description": "Executa esta sincronização na inicialização por meio de uma tarefa agendada do Windows, antes de qualquer login.",
       "importTask": "A conta da tarefa pode modificar o XML. Antes de salvar, compare estes valores no Agendador de Tarefas e verifique se o programa pertence à sua instalação.",
       "taskFile": "Arquivo XML da tarefa",
       "completed": "A sincronização na inicialização foi concluída.",

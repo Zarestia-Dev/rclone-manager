@@ -1389,6 +1389,7 @@
   "wizards": {
     "bootSync": {
       "title": "Sync before Windows sign-in",
+      "description": "Run this Sync at startup through a Windows scheduled task, before anyone signs in.",
       "importTask": "The XML is writable by the task account. In Task Scheduler, compare these values with the imported task and confirm the executable belongs to your installation before saving.",
       "taskFile": "Task XML file",
       "completed": "The boot Sync completed.",

@@ -1374,6 +1374,7 @@
   "wizards": {
     "bootSync": {
       "title": "在登入 Windows 前同步",
+      "description": "在任何人登入前，透過 Windows 排程工作於開機時執行此同步。",
       "importTask": "工作帳戶可以修改 XML。儲存前，請在工作排程器中核對這些值，並確認程式屬於你的安裝。",
       "taskFile": "工作 XML 檔案",
       "completed": "開機同步已完成。",

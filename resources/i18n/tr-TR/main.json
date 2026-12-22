@@ -1389,6 +1389,7 @@
   "wizards": {
     "bootSync": {
       "title": "Windows oturum açmadan önce eşitle",
+      "description": "Bu eşitlemeyi başlangıçta, kimse oturum açmadan önce bir Windows zamanlanmış göreviyle çalıştırır.",
       "importTask": "Görevin hesabı XML dosyasını değiştirebilir. Kaydetmeden önce bu değerleri Görev Zamanlayıcı’da karşılaştırın ve programın kurulumunuza ait olduğunu doğrulayın.",
       "taskFile": "Görev XML dosyası",
       "completed": "Başlangıç eşitlemesi tamamlandı.",

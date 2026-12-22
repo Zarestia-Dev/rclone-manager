@@ -1,0 +1,64 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+
+  // With nothing to show (another platform, or before the status is read), it takes no room.
+  &:empty {
+    display: none;
+  }
+}
+
+// The task's state in order: a line under the title, in the colour of its severity.
+.status-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  margin: var(--space-xs) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-sm);
+
+  li {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-xs);
+  }
+
+  mat-icon {
+    flex: none;
+    width: var(--icon-size-sm);
+    height: var(--icon-size-sm);
+    font-size: var(--icon-size-sm);
+    color: var(--tone);
+  }
+
+  strong {
+    font-weight: 600;
+  }
+}
+
+// A value to compare with Task Scheduler: selectable, wrapped, and copied with one click.
+.task-value {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+
+  code {
+    flex: 1;
+    min-width: 0;
+    padding-block: var(--space-xxs);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-sm);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-xs);
+}

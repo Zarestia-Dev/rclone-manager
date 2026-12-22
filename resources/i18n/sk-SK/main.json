@@ -1404,6 +1404,7 @@
   "wizards": {
     "bootSync": {
       "title": "Synchronizácia pred prihlásením do Windows",
+      "description": "Spustí túto synchronizáciu pri štarte cez naplánovanú úlohu Windows, ešte predtým, než sa niekto prihlási.",
       "importTask": "Účet úlohy môže súbor XML upraviť. Pred uložením úlohy porovnaj tieto hodnoty v Plánovači úloh a over, že program patrí k tvojej inštalácii.",
       "taskFile": "Súbor XML úlohy",
       "completed": "Synchronizácia pri štarte sa dokončila.",

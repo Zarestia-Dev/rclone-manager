@@ -1389,6 +1389,7 @@
   "wizards": {
     "bootSync": {
       "title": "Sincronización antes de iniciar sesión en Windows",
+      "description": "Ejecuta esta sincronización al arrancar mediante una tarea programada de Windows, antes de que nadie inicie sesión.",
       "importTask": "La cuenta de la tarea puede modificar el XML. Antes de guardar, compara estos valores en el Programador de tareas y comprueba que el programa pertenece a tu instalación.",
       "taskFile": "Archivo XML de la tarea",
       "completed": "La sincronización al arrancar terminó.",

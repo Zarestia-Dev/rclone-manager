@@ -1389,6 +1389,7 @@
   "wizards": {
     "bootSync": {
       "title": "Synchronisation avant la connexion à Windows",
+      "description": "Exécute cette synchronisation au démarrage via une tâche planifiée Windows, avant toute connexion.",
       "importTask": "Le compte de la tâche peut modifier le fichier XML. Avant d’enregistrer, comparez ces valeurs dans le Planificateur de tâches et vérifiez que le programme appartient à votre installation.",
       "taskFile": "Fichier XML de la tâche",
       "completed": "La synchronisation au démarrage est terminée.",

@@ -281,25 +281,45 @@ describe('OperationConfigComponent', () => {
     [true, false, 'wizards.appOperation.vssServerHelperSetupHelp'],
     [true, true, 'wizards.appOperation.vssHelperSetupHelp'],
   ])(
-    'shows the setup guidance for eligibility %s and desktop setup %s',
+    'shows the setup guidance for eligibility %s and desktop setup %s once VSS is on',
     async (allowed, canEnable, hint) => {
       vssSupported.set(true);
       vssStatus.set(null);
       vssSetupAllowed.set(allowed);
       vssCanEnableFromUi.set(canEnable);
-      setupComponent('sync', 'example', false);
+      const { form } = setupComponent('sync', 'example', false);
       await settle();
 
-      const section = control('mat-slide-toggle[formControlName="useVss"]')?.closest(
-        '.detail-section'
-      );
-      expect(section?.textContent).toContain(hint);
-      const buttons = Array.from(section?.querySelectorAll('button') ?? []);
+      const host: HTMLElement = fixture.nativeElement;
+      const guidance = (): string =>
+        Array.from(host.querySelectorAll('app-alert-banner'), banner => banner.textContent).join();
+      expect(guidance()).not.toContain(hint);
+
+      form.get('useVss')?.setValue(true);
+      await settle();
+      expect(guidance()).toContain(hint);
+      const buttons = Array.from(host.querySelectorAll('app-alert-banner button'));
       expect(
         buttons.some(button => button.textContent?.includes('wizards.appOperation.vssHelperEnable'))
       ).toBe(canEnable);
     }
   );
+
+  it('shows that the helper is enabled under the VSS switch', async () => {
+    vssSupported.set(true);
+    vssStatus.set({ ready: true, busy: false });
+    const { form } = setupComponent('sync', 'example', false);
+    form.get('useVss')?.setValue(true);
+    await settle();
+
+    const row = control('mat-slide-toggle[formControlName="useVss"]')?.closest('app-setting-row');
+    expect(row?.textContent).toContain('wizards.appOperation.vssHelperReady');
+    const banners = Array.from(
+      fixture.nativeElement.querySelectorAll('app-alert-banner') as NodeListOf<HTMLElement>,
+      banner => banner.textContent
+    ).join();
+    expect(banners).not.toContain('vss');
+  });
 
   it('keeps only the notes of a matched section while searching', () => {
     backendServiceMock.isAndroid.mockReturnValue(true);

@@ -864,14 +864,23 @@ export class NautilusComponent implements OnInit {
       this.isPickerMode() && item.entry.IsDir && this.pickerOptions().selection === 'files';
     const toggling = this.isSelecting() && !folderIsNotPickable;
     const modifiers = toggling ? TOGGLE_SELECTION : (event as MouseEvent);
-    this.selectionSvc.handleItemClick(item, modifiers, index, paneIndex, files);
 
     // On mobile, a tap outside a selection navigates/opens immediately.
-    if (this.isMobile() && !modifiers.ctrlKey && !modifiers.shiftKey) {
-      if (item.entry.IsDir || !this.isPickerMode() || !this.pickerOptions().multi) {
-        this.navigateTo(item);
-      }
+    const opens =
+      this.isMobile() &&
+      !modifiers.ctrlKey &&
+      !modifiers.shiftKey &&
+      (item.entry.IsDir || !this.isPickerMode() || !this.pickerOptions().multi);
+
+    // A tap that opens an item while browsing does not select it: on a phone any selection is the
+    // selection mode, which would still be on, with the file marked, when its viewer closes.
+    if (opens && !this.isPickerMode()) {
+      if (this.tabSvc.activePaneIndex() !== paneIndex) this.tabSvc.switchPane(paneIndex);
+    } else {
+      this.selectionSvc.handleItemClick(item, modifiers, index, paneIndex, files);
     }
+
+    if (opens) this.navigateTo(item);
   }
 
   /**

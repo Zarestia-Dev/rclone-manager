@@ -447,16 +447,23 @@ describe('Nautilus tap on a phone', () => {
       isPickerMode?: boolean;
       isMobile?: boolean;
       selection?: 'files' | 'folders' | 'both';
+      multi?: boolean;
+      activePane?: 0 | 1;
     }
-  ): { handleItemClick: ReturnType<typeof vi.fn>; navigateTo: ReturnType<typeof vi.fn> } {
+  ): {
+    handleItemClick: ReturnType<typeof vi.fn>;
+    navigateTo: ReturnType<typeof vi.fn>;
+    switchPane: ReturnType<typeof vi.fn>;
+  } {
     const context = {
       getActivePaneFiles: vi.fn(() => [item]),
       selectionSvc: { handleItemClick: vi.fn() },
+      tabSvc: { activePaneIndex: (): number => state.activePane ?? 0, switchPane: vi.fn() },
       isMobile: (): boolean => state.isMobile ?? true,
       isSelecting: (): boolean => state.isSelecting,
       isPickerMode: (): boolean => state.isPickerMode ?? false,
       pickerOptions: (): { multi: boolean; selection?: string } => ({
-        multi: true,
+        multi: state.multi ?? true,
         selection: state.selection,
       }),
       navigateTo: vi.fn(),
@@ -466,16 +473,36 @@ describe('Nautilus tap on a phone', () => {
       item,
       new MouseEvent('click'),
       0,
-      0
+      1
     );
     return {
       handleItemClick: context.selectionSvc.handleItemClick,
       navigateTo: context.navigateTo,
+      switchPane: context.tabSvc.switchPane,
     };
   }
 
-  it('opens the item when nothing is selected', () => {
-    const { handleItemClick, navigateTo } = tap(file, { isSelecting: false });
+  it.each([file, folder])(
+    'opens $entry.Path without selecting it when nothing is selected',
+    item => {
+      const { handleItemClick, navigateTo } = tap(item, { isSelecting: false, activePane: 1 });
+      expect(handleItemClick).not.toHaveBeenCalled();
+      expect(navigateTo).toHaveBeenCalledWith(item);
+    }
+  );
+
+  it('moves to the pane of the item it opens', () => {
+    const { switchPane, navigateTo } = tap(file, { isSelecting: false, activePane: 0 });
+    expect(switchPane).toHaveBeenCalledWith(1);
+    expect(navigateTo).toHaveBeenCalledWith(file);
+  });
+
+  it('selects the file a single-item picker opens', () => {
+    const { handleItemClick, navigateTo } = tap(file, {
+      isSelecting: false,
+      isPickerMode: true,
+      multi: false,
+    });
     expect(handleItemClick.mock.calls[0][1]).toBeInstanceOf(MouseEvent);
     expect(navigateTo).toHaveBeenCalledWith(file);
   });

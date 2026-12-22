@@ -44,8 +44,14 @@
   }
 }
 
-app-alert-banner {
+app-alert-banner,
+.vss-group {
   margin-top: var(--space-sm);
+}
+
+// The helper's status sits under the explanation, as a caption of the VSS row.
+.vss-ready {
+  margin-top: var(--space-xs);
 }
 
 // ── Automation accordion ──────────────────────────────────────────────────────

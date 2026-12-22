@@ -1374,6 +1374,7 @@
   "wizards": {
     "bootSync": {
       "title": "在登录 Windows 前同步",
+      "description": "在任何人登录前，通过 Windows 计划任务在启动时运行此同步。",
       "importTask": "任务账户可以修改 XML。保存前，请在任务计划程序中核对这些值，并确认程序属于你的安装。",
       "taskFile": "任务 XML 文件",
       "completed": "启动同步已完成。",
