@@ -3,8 +3,8 @@ use super::state::{ApiResponse, WebServerState};
 use axum::{
     extract::State,
     http::{
-        HeaderMap, StatusCode,
-        header::{AUTHORIZATION, COOKIE, SET_COOKIE, WWW_AUTHENTICATE},
+        HeaderMap, HeaderValue, StatusCode,
+        header::{AUTHORIZATION, CONNECTION, COOKIE, SET_COOKIE, WWW_AUTHENTICATE},
     },
     middleware::Next,
     response::{IntoResponse, Json, Response},
@@ -14,6 +14,12 @@ const SESSION_TTL: std::time::Duration = std::time::Duration::from_secs(86400);
 
 /// How soon a long-lived response notices that its session ended.
 pub(super) const SESSION_RECHECK: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Largest request body read before answering a rejected request.
+const MAX_DRAINED_BODY: usize = 64 * 1024;
+
+/// How long a rejected request may take to send that body.
+const DRAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// Attached to requests authenticated by a session cookie, so long-lived
 /// responses can stop when the session ends.
@@ -109,12 +115,34 @@ pub async fn auth_middleware(
     if wrong_password {
         tokio::time::sleep(state.failed_logins.record()).await;
     }
-    (
+    unauthorized(request).await
+}
+
+/// Rejects a request without breaking its keep-alive connection.
+///
+/// hyper closes a connection whose request body was left unread, without saying
+/// so. A reverse proxy that pools connections then fails its next request on it
+/// (EOF or broken pipe, shown as 500/502). Reading a small body first keeps the
+/// connection usable; a larger or slower one gets `Connection: close` instead.
+async fn unauthorized(request: axum::extract::Request) -> Response {
+    let drained = tokio::time::timeout(
+        DRAIN_TIMEOUT,
+        axum::body::to_bytes(request.into_body(), MAX_DRAINED_BODY),
+    )
+    .await
+    .is_ok_and(|body| body.is_ok());
+    let mut response = (
         StatusCode::UNAUTHORIZED,
         [(WWW_AUTHENTICATE, "Basic realm=\"RClone Manager\"")],
         "Unauthorized",
     )
-        .into_response()
+        .into_response();
+    if !drained {
+        response
+            .headers_mut()
+            .insert(CONNECTION, HeaderValue::from_static("close"));
+    }
+    response
 }
 
 /// Browsers drop `Secure` cookies on plain HTTP, so only set it when the
@@ -236,5 +264,96 @@ mod tests {
             let response = call(router.clone(), header).await;
             assert_eq!(response, (StatusCode::UNAUTHORIZED, "Unauthorized".into()));
         }
+    }
+
+    /// Reads one HTTP/1.1 response with a `content-length` body; returns its head.
+    async fn read_response(stream: &mut tokio::net::TcpStream) -> String {
+        use tokio::io::AsyncReadExt;
+        let mut buf = Vec::new();
+        let mut chunk = [0u8; 1024];
+        loop {
+            let n = stream.read(&mut chunk).await.unwrap();
+            assert!(n > 0, "server closed the connection");
+            buf.extend_from_slice(&chunk[..n]);
+            let text = String::from_utf8_lossy(&buf).into_owned();
+            if let Some(end) = text.find("\r\n\r\n") {
+                let head = text[..end].to_ascii_lowercase();
+                let length: usize = head
+                    .lines()
+                    .find_map(|line| line.strip_prefix("content-length: "))
+                    .map_or(0, |value| value.trim().parse().unwrap());
+                if buf.len() >= end + 4 + length {
+                    return head;
+                }
+            }
+        }
+    }
+
+    /// A reverse proxy sends the request head and body separately and reuses the
+    /// connection afterwards. A rejected request must leave the connection usable
+    /// (or say `Connection: close`), or the proxy's next request on it fails.
+    #[tokio::test]
+    async fn rejected_request_keeps_the_connection_reusable() {
+        use tokio::io::AsyncWriteExt;
+        let state = WebServerState::new(
+            AppHandle::default(),
+            Arc::new(EventBridge::new(1, None)),
+            Some("dXNlcjpwYXNz".into()),
+            false,
+        );
+        let app = Router::new()
+            .route("/", axum::routing::post(|| async { "ok" }))
+            .layer(from_fn_with_state(state, auth_middleware));
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(
+            axum_server::from_tcp(listener)
+                .unwrap()
+                .serve(app.into_make_service()),
+        );
+
+        let body = br#"{"command":"get_jobs","args":{}}"#;
+        let head = format!(
+            "POST / HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+            body.len()
+        );
+        let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+        stream.set_nodelay(true).unwrap();
+        for attempt in 0..2 {
+            stream.write_all(head.as_bytes()).await.unwrap();
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            stream.write_all(body).await.unwrap();
+            let response = read_response(&mut stream).await;
+            assert!(
+                response.starts_with("http/1.1 401"),
+                "{attempt}: {response}"
+            );
+            assert!(
+                !response.contains("connection: close"),
+                "{attempt}: {response}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn rejected_request_with_a_large_body_says_connection_close() {
+        let state = WebServerState::new(
+            AppHandle::default(),
+            Arc::new(EventBridge::new(1, None)),
+            Some("dXNlcjpwYXNz".into()),
+            false,
+        );
+        let response = protected(state)
+            .oneshot(
+                Request::builder()
+                    .uri("/")
+                    .body(Body::from(vec![b'a'; MAX_DRAINED_BODY + 1]))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(response.headers()[CONNECTION], "close");
     }
 }
