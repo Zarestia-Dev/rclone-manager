@@ -15,6 +15,7 @@ describe('AndroidKeepAliveService', () => {
   let mockBridge: {
     isBatteryOptimizationIgnored: ReturnType<typeof vi.fn>;
     requestIgnoreBatteryOptimizations: ReturnType<typeof vi.fn>;
+    requestNotifications: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
@@ -27,6 +28,7 @@ describe('AndroidKeepAliveService', () => {
     mockBridge = {
       isBatteryOptimizationIgnored: vi.fn().mockReturnValue(true),
       requestIgnoreBatteryOptimizations: vi.fn(),
+      requestNotifications: vi.fn(),
     };
 
     vi.stubGlobal('__rclone__', mockBridge);
@@ -73,6 +75,16 @@ describe('AndroidKeepAliveService', () => {
     mockBridge.isBatteryOptimizationIgnored.mockReturnValue(true);
     service.refreshBatteryOptimizationStatus();
     expect(service.showBatteryOptimizationPrompt()).toBe(false);
+  });
+
+  it('asks for the notification permission when keep-alive is turned on, not at start', () => {
+    service.initialize();
+    keepAliveSetting.next({ value: true });
+    keepAliveSetting.next({ value: false });
+    expect(mockBridge.requestNotifications).not.toHaveBeenCalled();
+
+    keepAliveSetting.next({ value: true });
+    expect(mockBridge.requestNotifications).toHaveBeenCalledOnce();
   });
 
   it('remembers a dismissed battery prompt', () => {

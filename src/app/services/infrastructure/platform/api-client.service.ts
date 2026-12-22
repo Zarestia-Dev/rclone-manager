@@ -42,6 +42,26 @@ export const isAndroid = (): boolean => {
   }
 };
 
+/** What `MainActivity.kt` offers the page; an app older than the page may lack a method. */
+export interface AndroidBridge {
+  getPendingSharedFiles?: () => string;
+  getPendingRoute?: () => string;
+  pickUploadFiles?: (folder: boolean) => boolean;
+  clearSharedFiles?: (paths: string) => void;
+  setSystemTheme?: (isDark: boolean) => void;
+  isBatteryOptimizationIgnored?: () => boolean;
+  requestIgnoreBatteryOptimizations?: () => void;
+  requestNotifications?: () => void;
+  isAllFilesAccessGranted?: () => boolean;
+  requestAllFilesAccess?: () => void;
+  openLocalFile?: (path: string) => void;
+  shareFile?: (path: string) => void;
+}
+
+/** Undefined everywhere but in the Android app. */
+export const androidBridge = (): AndroidBridge | undefined =>
+  (window as Window & { __rclone__?: AndroidBridge }).__rclone__;
+
 @Injectable({ providedIn: 'root' })
 export class ApiClientService {
   private readonly http = inject(HttpClient);

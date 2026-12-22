@@ -18,7 +18,9 @@ use crate::utils::types::remotes::OperationType;
 use crate::utils::types::remotes::ProfileParams;
 use crate::utils::types::starter::{self, Starter};
 
-use super::common::{CommonConfigParams, OperationContext, parse_common_config, redact_value};
+use super::common::{
+    CommonConfigParams, OperationContext, drop_global_options, parse_common_config, redact_value,
+};
 
 /// Parameters for starting a serve instance
 #[derive(Debug, serde::Deserialize, Clone)]
@@ -97,6 +99,7 @@ impl ServeParams {
             .with_filter_options(self.filter_options.as_ref())
             .with_backend_options(self.backend_options.as_ref());
         builder.with_runtime_remote_options(self.runtime_remote_options.as_ref())?;
+        drop_global_options(builder.as_map_mut());
         Ok(builder.build())
     }
 }

@@ -4,18 +4,10 @@ import { NautilusService } from '../ui/nautilus.service';
 import { FilePickerConfig, FilePickerResult, LocalDrive } from '@app/types';
 import { PathService } from '../infrastructure/platform/path.service';
 import { filter, firstValueFrom } from 'rxjs';
-import { isMobile } from '../infrastructure/platform/api-client.service';
+import { androidBridge, isMobile } from '../infrastructure/platform/api-client.service';
 import { BackendService } from '../infrastructure/system/backend.service';
 import { generatePrefixedId } from 'src/app/shared/utils';
 import { mountDriveLetter } from '../../shared/utils/path.utils';
-
-interface AndroidUploadPicker {
-  pickUploadFiles?: (folder: boolean) => boolean;
-  clearSharedFiles?: (paths: string) => void;
-}
-
-const getBridge = (): AndroidUploadPicker | undefined =>
-  (window as Window & { __rclone__?: AndroidUploadPicker }).__rclone__;
 
 type AndroidUploadPick =
   { stage: 'copying'; count: number } | { stage: 'done'; paths: string[]; failed: number };
@@ -200,7 +192,7 @@ export class FileSystemService extends TauriBaseService {
   /** Removes the copies the Android picker made of `paths`. */
   releaseUploadPaths(paths: string[]): void {
     // Only the Android picker hands out copies; the app removes nothing outside their folder.
-    if (this.isTauri && isMobile()) getBridge()?.clearSharedFiles?.(JSON.stringify(paths));
+    if (this.isTauri && isMobile()) androidBridge()?.clearSharedFiles?.(JSON.stringify(paths));
   }
 
   /**
@@ -210,7 +202,7 @@ export class FileSystemService extends TauriBaseService {
    * place.)
    */
   private pickOnAndroid(folder: boolean): Promise<string[]> {
-    const bridge = getBridge();
+    const bridge = androidBridge();
     if (!bridge?.pickUploadFiles) return Promise.resolve([]);
     return new Promise(resolve => {
       const onPick = (event: Event): void => {
@@ -263,15 +255,10 @@ export class FileSystemService extends TauriBaseService {
       }
     }
 
-    if (isMobile()) {
-      const isInternalAppPath =
-        path.startsWith('/data/') ||
-        path.startsWith('/data/user/') ||
-        path.includes('com.rclone.manager');
-      if (isInternalAppPath) {
-        const { remote, remainder } = this.pathService.splitLocalPath(path);
-        return this.nautilusService.newNautilusWindow(remote, remainder);
-      }
+    // The app's own folders, which the system file manager may not read.
+    if (isMobile() && (path.startsWith('/data/') || path.includes('com.rclone.manager'))) {
+      const { remote, remainder } = this.pathService.splitLocalPath(path);
+      return this.nautilusService.newNautilusWindow(remote, remainder);
     }
 
     try {

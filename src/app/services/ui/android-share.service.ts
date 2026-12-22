@@ -1,15 +1,7 @@
-import { DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { NautilusService } from './nautilus.service';
-import { isMobile } from '../infrastructure/platform/api-client.service';
-
-interface AndroidNativeBridge {
-  getPendingSharedFiles?: () => string;
-  getPendingRoute?: () => string;
-  clearSharedFiles?: (paths: string) => void;
-}
-
-const getBridge = (): AndroidNativeBridge | undefined =>
-  (window as Window & { __rclone__?: AndroidNativeBridge }).__rclone__;
+import { DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { VaultService } from '../security/vault.service';
+import { AppNavigationService } from './app-navigation.service';
+import { androidBridge, isMobile } from '../infrastructure/platform/api-client.service';
 
 /**
  * Handles the Android "Share" intent flow:
@@ -19,22 +11,40 @@ const getBridge = (): AndroidNativeBridge | undefined =>
  * `android-share-files` CustomEvent (warm start). This service:
  *   1. Stores the pending paths in a signal.
  *   2. Opens the Nautilus file browser so the user can navigate to the
- *      destination remote/folder.
+ *      destination remote/folder, once the app has started and is unlocked.
  *   3. The NautilusComponent reads `pendingSharedPaths` and shows a
  *      confirmation banner; once the user confirms, upload starts.
  */
 @Injectable({ providedIn: 'root' })
 export class AndroidShareService {
   private readonly destroyRef = inject(DestroyRef);
-  private readonly nautilusService = inject(NautilusService);
+  private readonly navigation = inject(AppNavigationService);
+  private readonly vault = inject(VaultService);
 
   /** Absolute local paths of files shared into the app from other apps. */
   readonly pendingSharedPaths = signal<string[]>([]);
 
   readonly uploading = signal(false);
 
+  /** A share or app shortcut asked for the file browser, which may not be able to open yet. */
+  private readonly browserRequested = signal(false);
+
   private initialized = false;
   private activePaths = new Set<string>();
+
+  constructor() {
+    effect(() => {
+      if (!this.browserRequested() || !this.navigation.ready() || !this.vault.isAccessible()) {
+        return;
+      }
+      this.browserRequested.set(false);
+      untracked(() => {
+        this.navigation.openWorkspace('nautilus').catch(error => {
+          console.error('[AndroidShareService] Failed to open the file browser:', error);
+        });
+      });
+    });
+  }
 
   /** Call once from AppComponent to start listening for share events. */
   initialize(): void {
@@ -47,16 +57,14 @@ export class AndroidShareService {
       const pending = this.readPendingFiles();
       if (!received && !pending) return;
 
-      // Open Nautilus so the user can pick the destination remote/folder.
-      // newNautilusWindow() falls back to openBrowserOverlay() on mobile.
-      void this.nautilusService.newNautilusWindow(null, null);
+      this.browserRequested.set(true);
     };
 
     const onNavigate = (event: Event): void => {
       const detail = (event as CustomEvent<{ route: string }>).detail;
-      if (detail?.route === 'nautilus') {
-        void this.nautilusService.newNautilusWindow(null, null);
-      }
+      // Kotlin also queues the route; taking it keeps a later reload from opening it again.
+      const queued = this.takePendingRoute();
+      if (detail?.route === 'nautilus' || queued === 'nautilus') this.browserRequested.set(true);
     };
     window.addEventListener('android-share-files', onShare);
     window.addEventListener('android-navigate-route', onNavigate);
@@ -66,7 +74,9 @@ export class AndroidShareService {
     });
 
     // Check for pending cold start share files or route queued in Kotlin
-    this.checkPendingColdStart();
+    const pendingFiles = this.readPendingFiles();
+    const route = this.takePendingRoute();
+    if (pendingFiles || route === 'nautilus') this.browserRequested.set(true);
   }
 
   async uploadPending(upload: (paths: string[]) => Promise<boolean>): Promise<boolean> {
@@ -97,7 +107,7 @@ export class AndroidShareService {
   private clearCachedPaths(paths: string[]): void {
     if (!paths.length) return;
     try {
-      getBridge()?.clearSharedFiles?.(JSON.stringify(paths));
+      androidBridge()?.clearSharedFiles?.(JSON.stringify(paths));
     } catch (error) {
       console.error('[AndroidShareService] Failed to clean shared files:', error);
     }
@@ -115,7 +125,7 @@ export class AndroidShareService {
 
   private readPendingFiles(): boolean {
     try {
-      const raw = getBridge()?.getPendingSharedFiles?.();
+      const raw = androidBridge()?.getPendingSharedFiles?.();
       return raw ? this.addPendingPaths(JSON.parse(raw)) : false;
     } catch (error) {
       console.error('[AndroidShareService] Failed to parse pending shared files:', error);
@@ -123,24 +133,12 @@ export class AndroidShareService {
     }
   }
 
-  private checkPendingColdStart(): void {
-    const bridge = getBridge();
-    if (!bridge) return;
-
-    if (this.readPendingFiles()) {
-      void this.nautilusService.newNautilusWindow(null, null);
-    }
-
-    // Pull any route intent queued during cold start (e.g. App Shortcut)
-    if (bridge.getPendingRoute) {
-      try {
-        const route = bridge.getPendingRoute();
-        if (route === 'nautilus') {
-          void this.nautilusService.newNautilusWindow(null, null);
-        }
-      } catch (err) {
-        console.error('[AndroidShareService] Failed to read pending route:', err);
-      }
+  private takePendingRoute(): string | undefined {
+    try {
+      return androidBridge()?.getPendingRoute?.();
+    } catch (error) {
+      console.error('[AndroidShareService] Failed to read pending route:', error);
+      return undefined;
     }
   }
 }

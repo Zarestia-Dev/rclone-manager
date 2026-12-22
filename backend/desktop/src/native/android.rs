@@ -7,7 +7,7 @@ use clap::Parser;
 use jni::{
     EnvUnowned,
     objects::{JClass, JString},
-    sys::{jboolean, jstring},
+    sys::jboolean,
 };
 use rclone_manager_core::context::{AppHandle as CoreHandle, Host};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
@@ -41,11 +41,12 @@ impl Host for AndroidHost {
 
     fn exit(&self, code: i32) {
         // Tauri 2.12 exits once the activity is destroyed, which keep-alive would otherwise
-        // turn into a preserved, config-change-like destruction.
-        crate::rclone::backend::saf_bridge::request_quit();
+        // turn into a preserved, config-change-like destruction. An activity that is already
+        // gone will not be destroyed again, so Tauri would wait forever.
+        let finishing = crate::rclone::backend::saf_bridge::request_quit();
         match TAURI.get() {
-            Some(app) => app.exit(code),
-            None => std::process::exit(code),
+            Some(app) if finishing => app.exit(code),
+            _ => std::process::exit(code),
         }
     }
 
@@ -123,24 +124,17 @@ pub(crate) fn attach(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> 
     Ok(())
 }
 
-fn read_string(env: &mut jni::Env, value: jstring) -> String {
-    unsafe { JString::from_raw(env, value) }
-        .mutf8_chars(env)
-        .map(Into::into)
-        .unwrap_or_default()
-}
-
 /// Called by the boot service. No page is open, so the poller idles until one attaches.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn Java_com_rclone_manager_RcloneSafBridge_nativeStartCore<'local>(
     mut env_unowned: EnvUnowned<'local>,
     _class: JClass<'local>,
-    data_dir: jstring,
-    cache_dir: jstring,
+    data_dir: JString<'local>,
+    cache_dir: JString<'local>,
 ) {
     let _ = env_unowned.with_env(|env| {
-        let data_dir = read_string(env, data_dir).into();
-        let cache_dir = read_string(env, cache_dir).into();
+        let data_dir = data_dir.try_to_string(env)?.into();
+        let cache_dir = cache_dir.try_to_string(env)?.into();
         match start(data_dir, cache_dir) {
             Ok(core) => {
                 // A locked vault stops initialization before its own sync.
@@ -196,10 +190,10 @@ fn saf_mount_point(fs: &str) -> Option<String> {
 pub unsafe extern "C" fn Java_com_rclone_manager_RcloneSafBridge_nativeNotifyVfsCreated<'local>(
     mut env_unowned: EnvUnowned<'local>,
     _class: JClass<'local>,
-    fs: jstring,
+    fs: JString<'local>,
 ) {
     let _ = env_unowned.with_env(|env| {
-        let fs = read_string(env, fs);
+        let fs = fs.try_to_string(env)?;
         let Some(mount_point) = saf_mount_point(&fs) else {
             return Ok::<(), jni::errors::Error>(());
         };

@@ -20,7 +20,7 @@ pub(super) fn install(path: &std::path::Path, payload: &[u8]) -> Result<InstallO
         path.to_str().ok_or_else(|| {
             crate::localized_error!("backendErrors.updater.invalidStagingDirectory")
         })?,
-    )? {
+    ) {
         0 => Ok(InstallOutcome::AwaitingUser),
         1 => Err(crate::localized_error!(
             "backendErrors.updater.androidInstallPermission"

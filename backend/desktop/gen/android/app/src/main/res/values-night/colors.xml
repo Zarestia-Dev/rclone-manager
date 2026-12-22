@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The window-bg-color of src/custom-theme.scss. -->
+    <color name="window_background">#222226</color>
+</resources>

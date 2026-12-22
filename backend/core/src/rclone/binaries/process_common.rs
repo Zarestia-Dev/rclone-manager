@@ -169,6 +169,9 @@ pub async fn build_rclone_process_command(
     append_user_flags_from_app(app, &mut args)?;
 
     command.args(args);
+    // rclone 1.77 turns `core/command` off by default, and archives and cryptcheck run through
+    // it. As a variable, because an older rclone does not start with a flag it does not know.
+    command.env("RCLONE_RC_ENABLE_COMMAND", "true");
     let mut command = apply_rclone_environment(app, command).await?;
 
     // After the user's own RCLONE_* variables, so the generated credentials still win,

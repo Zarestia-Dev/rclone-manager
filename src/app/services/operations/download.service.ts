@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
+import { androidBridge } from '../infrastructure/platform/api-client.service';
 import { FileViewerService } from '../ui/file-viewer.service';
 import { Entry, Origin } from '@app/types';
 import * as pathUtils from 'src/app/shared/utils/path.utils';
@@ -197,20 +198,8 @@ export class DownloadService extends TauriBaseService {
       });
 
       // On Android, trigger the Kotlin bridge (FileProvider ACTION_VIEW or ACTION_SEND).
-      const bridge = (
-        window as Window & {
-          __rclone__?: {
-            openLocalFile?: (p: string) => void;
-            shareFile?: (p: string) => void;
-          };
-        }
-      ).__rclone__;
-
-      if (action === 'open' && bridge?.openLocalFile) {
-        bridge.openLocalFile(localPath);
-      } else if (action === 'share' && bridge?.shareFile) {
-        bridge.shareFile(localPath);
-      }
+      if (action === 'open') androidBridge()?.openLocalFile?.(localPath);
+      else androidBridge()?.shareFile?.(localPath);
       // On desktop, Rust handles opening directly when action === 'open'.
     } catch (err) {
       console.error(`Failed to execute native ${action} action:`, err);

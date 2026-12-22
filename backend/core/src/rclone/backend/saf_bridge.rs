@@ -1,30 +1,13 @@
-static JAVA_VM: std::sync::OnceLock<jni::JavaVM> = std::sync::OnceLock::new();
-static BRIDGE_CLASS: std::sync::OnceLock<jni::objects::Global<jni::objects::JClass>> =
-    std::sync::OnceLock::new();
+use jni::objects::{Global, JByteArray, JClass, JObject, JString, JValue};
+use jni::signature::MethodSignature;
+use jni::strings::JNIStr;
+use jni::{EnvUnowned, jni_sig, jni_str};
+use std::sync::OnceLock;
 
-pub fn install_update_apk(path: &str) -> Result<i32, String> {
-    let vm = JAVA_VM.get().ok_or("Java VM not initialized")?;
-    let cls = BRIDGE_CLASS.get().ok_or("Android bridge not initialized")?;
-    vm.attach_current_thread(|env| {
-        use jni::{jni_sig, jni_str};
-        let path = env.new_string(path)?;
-        let cls: &jni::objects::JClass = cls.as_ref();
-        let result = env.call_static_method(
-            cls,
-            jni_str!("installUpdateApk"),
-            jni_sig!("(Ljava/lang/String;)I"),
-            &[(&path).into()],
-        );
-        match result {
-            Ok(result) => result.i(),
-            Err(error) => {
-                env.exception_clear();
-                Err(error)
-            }
-        }
-    })
-    .map_err(|e| e.to_string())
-}
+use crate::rclone::backend::rclone_ffi;
+
+static JAVA_VM: OnceLock<jni::JavaVM> = OnceLock::new();
+static BRIDGE_CLASS: OnceLock<Global<JClass>> = OnceLock::new();
 
 fn cache_java_vm(env: &mut jni::Env) {
     if JAVA_VM.get().is_none()
@@ -33,7 +16,6 @@ fn cache_java_vm(env: &mut jni::Env) {
         let _ = JAVA_VM.set(vm);
     }
     if BRIDGE_CLASS.get().is_none() {
-        use jni::jni_str;
         if let Ok(cls) = env.find_class(jni_str!("com/rclone/manager/RcloneSafBridge")) {
             if let Ok(global) = env.new_global_ref(&cls) {
                 let _ = BRIDGE_CLASS.set(global);
@@ -47,7 +29,7 @@ fn cache_java_vm(env: &mut jni::Env) {
 /// Runs `call` against the cached `RcloneSafBridge` class. `None` when the bridge is not
 /// initialized yet or the call failed; a Java exception the call raised is cleared.
 fn with_bridge<R>(
-    call: impl FnOnce(&mut jni::Env, &jni::objects::JClass) -> Result<R, jni::errors::Error>,
+    call: impl FnOnce(&mut jni::Env, &JClass) -> Result<R, jni::errors::Error>,
 ) -> Option<R> {
     let (vm, cls) = (JAVA_VM.get()?, BRIDGE_CLASS.get()?);
     vm.attach_current_thread(|env| {
@@ -57,51 +39,76 @@ fn with_bridge<R>(
         }
         result
     })
+    .inspect_err(|error| log::error!("Android bridge call failed: {error}"))
     .ok()
 }
 
-pub fn is_network_metered() -> bool {
+/// Calls a static `void` method of the bridge with primitive arguments.
+fn call_void(name: &JNIStr, sig: &MethodSignature<'_, '_>, args: &[JValue]) {
+    with_bridge(|env, cls| env.call_static_method(cls, name, sig, args).map(|_| ()));
+}
+
+/// Calls a static method without arguments that answers true or false; a failed call is false.
+fn call_bool(name: &JNIStr) -> bool {
+    with_bridge(|env, cls| env.call_static_method(cls, name, jni_sig!("()Z"), &[])?.z())
+        .unwrap_or(false)
+}
+
+/// Calls a bridge method that takes one string and reports whether it opened something.
+fn open_string(name: &JNIStr, value: &str) -> bool {
     with_bridge(|env, cls| {
-        use jni::{jni_sig, jni_str};
-        env.call_static_method(cls, jni_str!("isNetworkMetered"), jni_sig!("()Z"), &[])?
-            .z()
+        let value = env.new_string(value)?;
+        env.call_static_method(
+            cls,
+            name,
+            jni_sig!("(Ljava/lang/String;)Z"),
+            &[(&value).into()],
+        )?
+        .z()
     })
     .unwrap_or(false)
+}
+
+/// Opens the system's installer for the APK. 0: it opened, 1: the permission to install apps
+/// was asked for first, -1: the package was refused.
+pub fn install_update_apk(path: &str) -> i32 {
+    with_bridge(|env, cls| {
+        let path = env.new_string(path)?;
+        env.call_static_method(
+            cls,
+            jni_str!("installUpdateApk"),
+            jni_sig!("(Ljava/lang/String;)I"),
+            &[(&path).into()],
+        )?
+        .i()
+    })
+    .unwrap_or(-1)
+}
+
+pub fn is_network_metered() -> bool {
+    call_bool(jni_str!("isNetworkMetered"))
 }
 
 /// Registers the Android network callback that reports metered changes to
 /// `utils::io::network::on_metered_changed`.
 pub fn start_network_monitor() -> bool {
-    with_bridge(|env, cls| {
-        use jni::{jni_sig, jni_str};
-        env.call_static_method(cls, jni_str!("startNetworkMonitor"), jni_sig!("()Z"), &[])?
-            .z()
-    })
-    .unwrap_or(false)
+    call_bool(jni_str!("startNetworkMonitor"))
 }
 
-/// Stops keep-alive and finishes the activity for a user quit, so Tauri's event loop
-/// sees the window destroyed and ends the process.
-pub fn request_quit() {
-    with_bridge(|env, cls| {
-        use jni::{jni_sig, jni_str};
-        env.call_static_method(cls, jni_str!("requestQuit"), jni_sig!("()V"), &[])
-            .map(|_| ())
-    });
+/// Stops keep-alive and finishes the activity for a user quit, so Tauri's event loop sees the
+/// window destroyed and ends the process. False when there is no activity whose end it could
+/// see.
+pub fn request_quit() -> bool {
+    call_bool(jni_str!("requestQuit"))
 }
 
 pub fn notify_roots_changed() {
-    call_void(
-        jni::jni_str!("notifyRootsChanged"),
-        &jni::jni_sig!("()V"),
-        &[],
-    );
+    call_void(jni_str!("notifyRootsChanged"), &jni_sig!("()V"), &[]);
 }
 
 pub fn update_mounted_remotes(remotes: &[crate::utils::types::remotes::MountedRemote]) {
     let json_str = serde_json::to_string(remotes).unwrap_or_else(|_| "[]".to_string());
     with_bridge(|env, cls| {
-        use jni::{jni_sig, jni_str};
         let jstr = env.new_string(&json_str)?;
         env.call_static_method(
             cls,
@@ -116,7 +123,6 @@ pub fn update_mounted_remotes(remotes: &[crate::utils::types::remotes::MountedRe
 /// The mounts last sent to the documents provider, which it keeps across process restarts.
 pub fn stored_mounted_remotes() -> Vec<crate::utils::types::remotes::MountedRemote> {
     with_bridge(|env, cls| {
-        use jni::{jni_sig, jni_str, objects::JString};
         let value = env
             .call_static_method(
                 cls,
@@ -133,95 +139,37 @@ pub fn stored_mounted_remotes() -> Vec<crate::utils::types::remotes::MountedRemo
 }
 
 pub fn open_saf_remote(remote_name: &str) -> bool {
-    open_with_string_arg(remote_name, |env, cls, arg| {
-        use jni::{jni_sig, jni_str};
-        env.call_static_method(
-            cls,
-            jni_str!("openSafRemote"),
-            jni_sig!("(Ljava/lang/String;)Z"),
-            &[arg.into()],
-        )?
-        .z()
-    })
+    open_string(jni_str!("openSafRemote"), remote_name)
 }
 
 pub fn open_local_path(path: &str) -> bool {
-    open_with_string_arg(path, |env, cls, arg| {
-        use jni::{jni_sig, jni_str};
-        env.call_static_method(
-            cls,
-            jni_str!("openLocalPath"),
-            jni_sig!("(Ljava/lang/String;)Z"),
-            &[arg.into()],
-        )?
-        .z()
-    })
+    open_string(jni_str!("openLocalPath"), path)
 }
 
-/// Calls a bridge method that takes one string and reports whether it opened something.
-fn open_with_string_arg(
-    value: &str,
-    call: impl FnOnce(
-        &mut jni::Env,
-        &jni::objects::JClass,
-        &jni::objects::JString,
-    ) -> Result<bool, jni::errors::Error>,
-) -> bool {
+pub fn open_content_uri_fd(uri: &str, mode: &str) -> Result<std::os::fd::RawFd, String> {
     with_bridge(|env, cls| {
-        let arg = env.new_string(value)?;
-        call(env, cls, &arg)
-    })
-    .unwrap_or(false)
-}
-
-pub fn open_content_uri_fd(uri_str: &str, mode: &str) -> Result<std::os::fd::RawFd, String> {
-    let Some(vm) = JAVA_VM.get() else {
-        return Err("Java VM not initialized".to_string());
-    };
-    let Some(g_cls) = BRIDGE_CLASS.get() else {
-        return Err("RcloneSafBridge class not cached".to_string());
-    };
-    let mut raw_fd: i32 = -1;
-    let attach_res = vm.attach_current_thread(|env| {
-        use jni::{jni_sig, jni_str};
-        let cls: &jni::objects::JClass = g_cls.as_ref();
-        let j_uri = env.new_string(uri_str)?;
-        let j_mode = env.new_string(mode)?;
-        let res = env.call_static_method(
+        let uri = env.new_string(uri)?;
+        let mode = env.new_string(mode)?;
+        env.call_static_method(
             cls,
             jni_str!("openContentUriFd"),
             jni_sig!("(Ljava/lang/String;Ljava/lang/String;)I"),
-            &[(&j_uri).into(), (&j_mode).into()],
-        )?;
-        raw_fd = res.i()?;
-        Ok::<(), jni::errors::Error>(())
-    });
-
-    if let Err(e) = attach_res {
-        return Err(format!("JNI error opening content URI: {e}"));
-    }
-
-    if raw_fd < 0 {
-        return Err(format!("Failed to open content URI fd for {uri_str}"));
-    }
-
-    Ok(raw_fd)
+            &[(&uri).into(), (&mode).into()],
+        )?
+        .i()
+    })
+    .filter(|fd| *fd >= 0)
+    .ok_or_else(|| format!("Failed to open {uri}"))
 }
 
 /// Whether the app's activity is in front, so the user is looking at it.
 pub fn is_app_in_foreground() -> bool {
-    with_bridge(|env, cls| {
-        use jni::{jni_sig, jni_str};
-        env.call_static_method(cls, jni_str!("isAppInForeground"), jni_sig!("()Z"), &[])?
-            .z()
-    })
-    .unwrap_or(false)
+    call_bool(jni_str!("isAppInForeground"))
 }
 
 /// Posts a regular notification from Kotlin, which works with or without an activity.
 pub fn show_notification(title: &str, body: &str) -> bool {
     with_bridge(|env, cls| {
-        use jni::{jni_sig, jni_str};
         let title = env.new_string(title)?;
         let body = env.new_string(body)?;
         env.call_static_method(
@@ -249,7 +197,6 @@ pub fn sync_keep_alive(
     percent: i32,
 ) {
     with_bridge(|env, cls| {
-        use jni::{jni_sig, jni_str, objects::JValue};
         let text = env.new_string(text)?;
         let progress = env.new_string(progress)?;
         env.call_static_method(
@@ -270,21 +217,12 @@ pub fn sync_keep_alive(
     });
 }
 
-/// Calls a static `void` method of the bridge with primitive arguments.
-fn call_void(
-    name: &jni::strings::JNIStr,
-    sig: &jni::signature::MethodSignature<'_, '_>,
-    args: &[jni::objects::JValue],
-) {
-    with_bridge(|env, cls| env.call_static_method(cls, name, sig, args).map(|_| ()));
-}
-
 /// The next scheduled run in epoch milliseconds, or 0 for none; Android sets an alarm for it.
 pub fn set_schedule_wakeup(at_millis: i64) {
     call_void(
-        jni::jni_str!("setScheduleWakeup"),
-        &jni::jni_sig!("(J)V"),
-        &[jni::objects::JValue::Long(at_millis)],
+        jni_str!("setScheduleWakeup"),
+        &jni_sig!("(J)V"),
+        &[JValue::Long(at_millis)],
     );
 }
 
@@ -292,9 +230,9 @@ pub fn set_schedule_wakeup(at_millis: i64) {
 /// unlocked in the app; the keep-alive notification says so.
 pub fn set_vault_locked(locked: bool) {
     call_void(
-        jni::jni_str!("setVaultLocked"),
-        &jni::jni_sig!("(Z)V"),
-        &[jni::objects::JValue::Bool(locked)],
+        jni_str!("setVaultLocked"),
+        &jni_sig!("(Z)V"),
+        &[JValue::Bool(locked)],
     );
 }
 
@@ -302,203 +240,130 @@ pub fn set_vault_locked(locked: bool) {
 /// read the settings.
 pub fn set_start_on_boot(start_on_boot: bool) {
     call_void(
-        jni::jni_str!("setStartOnBoot"),
-        &jni::jni_sig!("(Z)V"),
-        &[jni::objects::JValue::Bool(start_on_boot)],
+        jni_str!("setStartOnBoot"),
+        &jni_sig!("(Z)V"),
+        &[JValue::Bool(start_on_boot)],
     );
 }
 
 /// Whether a folder watcher has changes waiting for their run; the device stays awake meanwhile.
 pub fn set_watch_pending(pending: bool) {
     call_void(
-        jni::jni_str!("setWatchPending"),
-        &jni::jni_sig!("(Z)V"),
-        &[jni::objects::JValue::Bool(pending)],
+        jni_str!("setWatchPending"),
+        &jni_sig!("(Z)V"),
+        &[JValue::Bool(pending)],
     );
 }
 
-mod jni_impl {
-    use jni::EnvUnowned;
-    use jni::objects::JClass;
-    use jni::sys::jstring;
+#[unsafe(no_mangle)]
+pub extern "C" fn Java_com_rclone_manager_RcloneSafBridge_nativeInitSaf<'local>(
+    mut env_unowned: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    context: JObject<'local>,
+    files_dir: JString<'local>,
+    cache_dir: JString<'local>,
+) {
+    env_unowned
+        .with_env(|env| {
+            cache_java_vm(env);
+            rustls_platform_verifier::android::init_with_env(env, context)?;
+            // The provider calls this before every operation.
+            if rclone_ffi::is_configured() {
+                return Ok(());
+            }
+            let data_dir = std::path::PathBuf::from(files_dir.try_to_string(env)?);
+            let cache_dir = std::path::PathBuf::from(cache_dir.try_to_string(env)?);
+            // The Local backend's config file, also when the app has not started.
+            let config = rclone_ffi::config_file(&data_dir);
+            let _ = std::fs::create_dir_all(&cache_dir);
 
-    use crate::rclone::backend::rclone_ffi;
+            if let Err(error) = rclone_ffi::configure_default_paths(&config, &cache_dir) {
+                log::error!("SAF librclone initialization failed: {error}");
+            }
+            // The chosen file cannot be opened, so the app's own file is in use: the
+            // stored roots belong to the chosen one, and a remote of the same name here is
+            // another account.
+            if rclone_ffi::config_choice(&data_dir).is_some_and(|chosen| chosen != config) {
+                update_mounted_remotes(&[]);
+            }
 
-    #[unsafe(no_mangle)]
-    pub unsafe extern "C" fn Java_com_rclone_manager_RcloneSafBridge_nativeInitSaf<'local>(
-        mut env_unowned: EnvUnowned<'local>,
-        _class: JClass<'local>,
-        context: jni::objects::JObject<'local>,
-        files_dir: jstring,
-        cache_dir: jstring,
-    ) {
-        env_unowned
-            .with_env(|env| {
-                super::cache_java_vm(env);
-                rustls_platform_verifier::android::init_with_env(env, context)?;
-                let dir_jstr = unsafe { jni::objects::JString::from_raw(env, files_dir) };
-                let dir_str: String = dir_jstr
-                    .mutf8_chars(env)
-                    .map(Into::into)
-                    .unwrap_or_default();
-                let path = std::path::PathBuf::from(&dir_str);
+            Ok::<(), jni::errors::Error>(())
+        })
+        .resolve::<jni::errors::ThrowRuntimeExAndDefault>();
+}
 
-                let cache_jstr = unsafe { jni::objects::JString::from_raw(env, cache_dir) };
-                let cache_str: String = cache_jstr
-                    .mutf8_chars(env)
-                    .map(Into::into)
-                    .unwrap_or_default();
-                let cache_path = std::path::PathBuf::from(&cache_str);
-                // The provider calls this before every operation.
-                if rclone_ffi::is_configured() {
-                    return Ok(());
-                }
-                // The Local backend's config file, also when the app has not started.
-                let conf_path = rclone_ffi::config_file(&path);
-                let _ = std::fs::create_dir_all(&cache_path);
+#[unsafe(no_mangle)]
+pub extern "C" fn Java_com_rclone_manager_RcloneSafBridge_nativeRpc<'local>(
+    mut env_unowned: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    endpoint: JString<'local>,
+    json_payload: JString<'local>,
+) -> JString<'local> {
+    env_unowned
+        .with_env(|env| {
+            let endpoint = endpoint.try_to_string(env)?;
+            let payload = json_payload.try_to_string(env)?;
+            let answer = rclone_ffi::rpc_raw(&endpoint, &payload)
+                .unwrap_or_else(|e| serde_json::json!({ "error": e.to_string() }).to_string());
+            env.new_string(answer)
+        })
+        .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
+}
 
-                if let Err(error) = rclone_ffi::configure_default_paths(&conf_path, &cache_path) {
-                    log::error!("SAF librclone initialization failed: {error}");
-                }
-                // The chosen file cannot be opened, so the app's own file is in use: the
-                // stored roots belong to the chosen one, and a remote of the same name here is
-                // another account.
-                if rclone_ffi::config_choice(&path).is_some_and(|chosen| chosen != conf_path) {
-                    super::update_mounted_remotes(&[]);
-                }
+#[unsafe(no_mangle)]
+pub extern "C" fn Java_com_rclone_manager_RcloneSafBridge_nativeOnMeteredChanged<'local>(
+    _env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    is_metered: jni::sys::jboolean,
+) {
+    crate::utils::io::network::on_metered_changed(is_metered);
+}
 
-                Ok::<(), jni::errors::Error>(())
+// Both calls below go through a buffer of their own: they can block on the network, so they
+// must not run inside a critical array section, which keeps the runtime from moving objects.
+
+/// Fills `data` from the open file; the bytes read, or -1 when the read failed.
+#[unsafe(no_mangle)]
+pub extern "C" fn Java_com_rclone_manager_RcloneSafBridge_nativeVfsRead<'local>(
+    mut env_unowned: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    handle_id: i64,
+    offset: i64,
+    count: i32,
+    data: JByteArray<'local>,
+) -> i32 {
+    env_unowned
+        .with_env(|env| {
+            let mut buffer = vec![0i8; count as usize];
+            let read =
+                unsafe { RcloneVfsRead(handle_id, offset, count, buffer.as_mut_ptr().cast()) };
+            if read > 0 {
+                data.set_region(env, 0, &buffer[..read as usize])?;
+            }
+            Ok::<i32, jni::errors::Error>(read)
+        })
+        .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
+}
+
+/// Writes the first `count` bytes of `data`; the bytes written, or -1 when the write failed.
+#[unsafe(no_mangle)]
+pub extern "C" fn Java_com_rclone_manager_RcloneSafBridge_nativeVfsWrite<'local>(
+    mut env_unowned: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    handle_id: i64,
+    offset: i64,
+    count: i32,
+    data: JByteArray<'local>,
+) -> i32 {
+    env_unowned
+        .with_env(|env| {
+            let mut buffer = vec![0i8; count as usize];
+            data.get_region(env, 0, &mut buffer)?;
+            Ok::<i32, jni::errors::Error>(unsafe {
+                RcloneVfsWrite(handle_id, offset, count, buffer.as_ptr().cast())
             })
-            .resolve::<jni::errors::ThrowRuntimeExAndDefault>();
-    }
-
-    #[unsafe(no_mangle)]
-    pub unsafe extern "C" fn Java_com_rclone_manager_RcloneSafBridge_nativeRpc<'local>(
-        mut env_unowned: EnvUnowned<'local>,
-        _class: JClass<'local>,
-        endpoint: jstring,
-        json_payload: jstring,
-    ) -> jstring {
-        let mut raw_res: jstring = std::ptr::null_mut();
-        let _ = env_unowned.with_env(|env| {
-            super::cache_java_vm(env);
-            let endpoint_jstr = unsafe { jni::objects::JString::from_raw(env, endpoint) };
-            let endpoint_str: String = endpoint_jstr
-                .mutf8_chars(env)
-                .map(Into::into)
-                .unwrap_or_default();
-
-            let payload_jstr = unsafe { jni::objects::JString::from_raw(env, json_payload) };
-            let payload_str: String = payload_jstr
-                .mutf8_chars(env)
-                .map(Into::into)
-                .unwrap_or_default();
-
-            let res_json = match rclone_ffi::rpc_raw(&endpoint_str, &payload_str) {
-                Ok(val) => val,
-                Err(e) => serde_json::json!({ "error": e.to_string() }).to_string(),
-            };
-
-            if let Ok(jstr) = env.new_string(res_json) {
-                raw_res = jstr.into_raw();
-            }
-            Ok::<(), jni::errors::Error>(())
-        });
-        raw_res
-    }
-
-    #[unsafe(no_mangle)]
-    pub unsafe extern "C" fn Java_com_rclone_manager_RcloneSafBridge_nativeOnMeteredChanged<
-        'local,
-    >(
-        _env: EnvUnowned<'local>,
-        _class: JClass<'local>,
-        is_metered: jni::sys::jboolean,
-    ) {
-        crate::utils::io::network::on_metered_changed(is_metered);
-    }
-
-    #[unsafe(no_mangle)]
-    pub unsafe extern "C" fn Java_com_rclone_manager_RcloneSafBridge_nativeVfsRead<'local>(
-        mut env_unowned: EnvUnowned<'local>,
-        _class: JClass<'local>,
-        handle_id: jni::sys::jlong,
-        offset: jni::sys::jlong,
-        count: jni::sys::jint,
-        byte_array: jni::sys::jbyteArray,
-    ) -> jni::sys::jint {
-        let mut bytes_read: jni::sys::jint = -1;
-        let _ = env_unowned.with_env(|env| {
-            if byte_array.is_null() || count <= 0 {
-                return Ok::<(), jni::errors::Error>(());
-            }
-
-            let raw_env = env.get_raw();
-            let get_array_len = unsafe { (**raw_env).v1_1.GetArrayLength };
-            let array_len = unsafe { get_array_len(raw_env, byte_array) };
-            if (count as usize) > (array_len as usize) {
-                return Ok::<(), jni::errors::Error>(());
-            }
-
-            // The read can block on the network, so it must not run inside a critical array
-            // section, which keeps the runtime from moving objects until it is released.
-            let mut buffer = vec![0u8; count as usize];
-            bytes_read =
-                unsafe { super::RcloneVfsRead(handle_id, offset, count, buffer.as_mut_ptr()) };
-            if bytes_read > 0 {
-                let set_region = unsafe { (**raw_env).v1_1.SetByteArrayRegion };
-                unsafe {
-                    set_region(
-                        raw_env,
-                        byte_array,
-                        0,
-                        bytes_read.min(count),
-                        buffer.as_ptr().cast(),
-                    );
-                }
-            }
-
-            Ok::<(), jni::errors::Error>(())
-        });
-        bytes_read
-    }
-
-    #[unsafe(no_mangle)]
-    pub unsafe extern "C" fn Java_com_rclone_manager_RcloneSafBridge_nativeVfsWrite<'local>(
-        mut env_unowned: EnvUnowned<'local>,
-        _class: JClass<'local>,
-        handle_id: jni::sys::jlong,
-        offset: jni::sys::jlong,
-        count: jni::sys::jint,
-        byte_array: jni::sys::jbyteArray,
-    ) -> jni::sys::jint {
-        let mut bytes_written: jni::sys::jint = -1;
-        let _ = env_unowned.with_env(|env| {
-            if byte_array.is_null() || count <= 0 {
-                return Ok::<(), jni::errors::Error>(());
-            }
-
-            let raw_env = env.get_raw();
-            let get_array_len = unsafe { (**raw_env).v1_1.GetArrayLength };
-            let array_len = unsafe { get_array_len(raw_env, byte_array) };
-            if (count as usize) > (array_len as usize) {
-                return Ok::<(), jni::errors::Error>(());
-            }
-
-            // Copy out first: the write can block on the network, so it must not run inside a
-            // critical array section.
-            let mut buffer = vec![0u8; count as usize];
-            let get_region = unsafe { (**raw_env).v1_1.GetByteArrayRegion };
-            unsafe {
-                get_region(raw_env, byte_array, 0, count, buffer.as_mut_ptr().cast());
-            }
-            bytes_written =
-                unsafe { super::RcloneVfsWrite(handle_id, offset, count, buffer.as_ptr()) };
-
-            Ok::<(), jni::errors::Error>(())
-        });
-        bytes_written
-    }
+        })
+        .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
 
 unsafe extern "C" {

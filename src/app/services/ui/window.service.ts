@@ -12,7 +12,7 @@ import {
 } from 'src/app/shared/utils';
 import { AppSettingsService } from '../settings/app-settings.service';
 import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
-import { isMobile } from '../infrastructure/platform/api-client.service';
+import { androidBridge, isMobile } from '../infrastructure/platform/api-client.service';
 import { EventListenersService } from '../infrastructure/system/event-listeners.service';
 
 export type ResizeDirection =
@@ -80,7 +80,7 @@ export class WindowService extends TauriBaseService {
           if (this._theme() === 'system') {
             const resolvedTheme: 'light' | 'dark' = isDark ? 'dark' : 'light';
             document.documentElement.setAttribute('class', resolvedTheme);
-            this.updateNativeBridge(isDark);
+            androidBridge()?.setSystemTheme?.(isDark);
           }
         });
 
@@ -338,7 +338,7 @@ export class WindowService extends TauriBaseService {
         theme === 'system' ? (isSystemDark ? 'dark' : 'light') : theme;
 
       document.documentElement.setAttribute('class', resolvedTheme);
-      this.updateNativeBridge(resolvedTheme === 'dark');
+      androidBridge()?.setSystemTheme?.(resolvedTheme === 'dark');
 
       await this.invokeCommand('set_theme', {
         theme,
@@ -347,17 +347,5 @@ export class WindowService extends TauriBaseService {
     } catch (error) {
       console.error('Failed to apply theme:', error);
     }
-  }
-
-  private updateNativeBridge(isDark: boolean): void {
-    const bridge = (
-      window as Window & {
-        __rclone__?: {
-          setSystemTheme?: (isDark: boolean) => void;
-        };
-      }
-    ).__rclone__;
-
-    bridge?.setSystemTheme?.(isDark);
   }
 }

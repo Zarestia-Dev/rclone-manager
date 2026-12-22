@@ -18,6 +18,8 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import java.util.concurrent.atomic.AtomicBoolean
 
 class RcloneKeepAliveService : Service() {
@@ -95,6 +97,15 @@ class RcloneKeepAliveService : Service() {
       if (isServiceRunning.get()) dispatchNotificationUpdate()
     }
 
+    /**
+     * Called when the app comes to the front. Android never shows a notification posted before
+     * the user allowed them, so the one of a service started before that is posted again.
+     */
+    fun showNotificationOnceAllowed() {
+      val service = instance ?: return
+      if (service.postedWhileBlocked && service.notificationsAllowed()) service.refreshNotification()
+    }
+
     fun setWatchPending(pending: Boolean) {
       watchPending = pending
       refreshLocks()
@@ -132,13 +143,6 @@ class RcloneKeepAliveService : Service() {
       }
     }
 
-    /** Called by the frontend; [forceKeepAlive] is the keep-alive setting. */
-    fun startService(context: Context, forceKeepAlive: Boolean = false) {
-      setKeepAliveRequested(context, forceKeepAlive)
-      isAppRequested.set(true)
-      launch(context)
-    }
-
     /**
      * Called by the boot receiver. The service starts the backend, which then reports what is
      * running through [sync].
@@ -174,7 +178,9 @@ class RcloneKeepAliveService : Service() {
         return
       }
       if (!isServiceRunning.get() || !isAppRequested.get() || isKeepAliveRequested.get() != keepAlive) {
-        startService(context, keepAlive)
+        setKeepAliveRequested(context, keepAlive)
+        isAppRequested.set(true)
+        launch(context)
       }
       updateNotification(
         NotificationState(
@@ -199,21 +205,17 @@ class RcloneKeepAliveService : Service() {
         val intent = Intent(context, RcloneKeepAliveService::class.java).apply {
           action = startAction
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-          context.startForegroundService(intent)
-        } else {
-          context.startService(intent)
-        }
+        ContextCompat.startForegroundService(context, intent)
       } catch (e: Throwable) {
         Logger.error("Failed to start RcloneKeepAliveService: ${e.message}")
       }
     }
 
     /**
-     * [force] means the frontend no longer needs the service; without it the last document was
-     * closed, which must not stop a service the frontend still uses.
+     * [force] means the backend no longer needs the service; without it the last document was
+     * closed, which must not stop a service the backend still uses.
      */
-    fun stopService(context: Context, force: Boolean = true) {
+    fun stopService(context: Context, force: Boolean) {
       try {
         if (force) {
           // Nothing runs any more: a later restart must not report work from before.
@@ -327,6 +329,11 @@ class RcloneKeepAliveService : Service() {
     }
   }
 
+  private var postedWhileBlocked = false
+
+  private fun notificationsAllowed(): Boolean =
+    NotificationManagerCompat.from(this).areNotificationsEnabled()
+
   private fun refreshNotification() {
     if (!isForeground) return
     if (getSystemService(PowerManager::class.java)?.isInteractive == false) {
@@ -334,6 +341,7 @@ class RcloneKeepAliveService : Service() {
       return
     }
     updateWaiting = false
+    postedWhileBlocked = !notificationsAllowed()
     try {
       getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, buildNotification())
     } catch (e: Throwable) {
@@ -386,7 +394,7 @@ class RcloneKeepAliveService : Service() {
     super.onTaskRemoved(rootIntent)
     Logger.info("RcloneKeepAliveService: onTaskRemoved triggered (app swiped from recent apps)")
     // The activity keeps the Rust window while this service runs, so stopping here would leave
-    // the backend without its foreground service; the frontend stops it once its work is done.
+    // it without its foreground service; the backend stops it once its work is done.
     if (isNeeded()) {
       Logger.info("RcloneKeepAliveService: Still needed, preserving background process and locks")
       if (!isForeground) {
@@ -557,6 +565,7 @@ class RcloneKeepAliveService : Service() {
   )
 
   private fun promoteToForeground() {
+    postedWhileBlocked = !notificationsAllowed()
     try {
       val notification = buildNotification()
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -584,12 +593,7 @@ class RcloneKeepAliveService : Service() {
 
   private fun stopForegroundSafely() {
     isForeground = false
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-      stopForeground(STOP_FOREGROUND_REMOVE)
-    } else {
-      @Suppress("DEPRECATION")
-      stopForeground(true)
-    }
+    stopForeground(STOP_FOREGROUND_REMOVE)
   }
 
   override fun onDestroy() {

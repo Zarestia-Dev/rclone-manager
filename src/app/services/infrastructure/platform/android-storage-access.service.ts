@@ -2,18 +2,10 @@ import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent } from 'rxjs';
 import { TauriBaseService } from './tauri-base.service';
-import { isAndroid } from './api-client.service';
+import { androidBridge, isAndroid } from './api-client.service';
 import { LocalStorageService } from '../../ui/state/local-storage.service';
 
-export interface AndroidNativeStorageBridge {
-  isAllFilesAccessGranted?: () => boolean;
-  requestAllFilesAccess?: () => void;
-}
-
 const STORAGE_PROMPT_DISMISSED_KEY = 'android.storagePromptDismissed';
-
-const getBridge = (): AndroidNativeStorageBridge | undefined =>
-  (window as Window & { __rclone__?: AndroidNativeStorageBridge }).__rclone__;
 
 @Injectable({
   providedIn: 'root',
@@ -55,7 +47,7 @@ export class AndroidStorageAccessService extends TauriBaseService {
   }
 
   refreshAllFilesAccess(): void {
-    const bridge = getBridge();
+    const bridge = androidBridge();
     if (!bridge?.isAllFilesAccessGranted) return;
     try {
       this.isAllFilesAccessGranted.set(bridge.isAllFilesAccessGranted());
@@ -66,7 +58,7 @@ export class AndroidStorageAccessService extends TauriBaseService {
 
   requestAllFilesAccess(): void {
     try {
-      getBridge()?.requestAllFilesAccess?.();
+      androidBridge()?.requestAllFilesAccess?.();
     } catch (err) {
       console.error('[AndroidStorageAccessService] Failed to request all files access:', err);
     }

@@ -1,4 +1,5 @@
-use log::{debug, error, info};
+use log::{debug, error, info, warn};
+use serde_json::{Map, Value, json};
 
 use crate::{
     rclone::{commands::system::bandwidth_limit, queries::flags::set_rclone_options_bulk},
@@ -46,9 +47,63 @@ pub async fn apply_backend_settings(app_handle: &crate::context::AppHandle) -> R
     if let Some(obj) = backend_options.as_object()
         && !obj.is_empty()
     {
-        set_rclone_options_bulk(app_handle.clone(), backend_options).await?;
+        if let Err(error) =
+            set_rclone_options_bulk(app_handle.clone(), backend_options.clone()).await
+        {
+            // rclone sets all of them or none, so one it refuses must not cost the others.
+            warn!("Saved RClone options refused together, applying them one by one: {error}");
+            for (block, name, option) in single_options(obj) {
+                if let Err(error) = set_rclone_options_bulk(app_handle.clone(), option).await {
+                    error!("RClone option {block}.{name} was not applied: {error}");
+                }
+            }
+            return Ok(());
+        }
         info!("✅ RClone backend settings applied successfully");
     }
 
     Ok(())
+}
+
+/// Each saved option as an `options/set` payload of its own, with its block and name.
+fn single_options(blocks: &Map<String, Value>) -> Vec<(&str, &str, Value)> {
+    blocks
+        .iter()
+        .filter_map(|(block, options)| Some((block, options.as_object()?)))
+        .flat_map(|(block, options)| {
+            options.iter().map(move |(name, value)| {
+                (
+                    block.as_str(),
+                    name.as_str(),
+                    json!({ block.as_str(): { name.as_str(): value } }),
+                )
+            })
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saved_options_split_into_one_payload_each() {
+        let saved = json!({
+            "main": {"MetadataMapper": ["x"], "Transfers": 8},
+            "vfs": {"CacheMode": "full"},
+            "broken": false,
+        });
+        let payloads: Vec<Value> = single_options(saved.as_object().unwrap())
+            .into_iter()
+            .map(|(_, _, payload)| payload)
+            .collect();
+        assert_eq!(
+            payloads,
+            [
+                json!({"main": {"MetadataMapper": ["x"]}}),
+                json!({"main": {"Transfers": 8}}),
+                json!({"vfs": {"CacheMode": "full"}}),
+            ]
+        );
+    }
 }

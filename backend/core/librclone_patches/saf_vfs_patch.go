@@ -4,7 +4,6 @@ import "C"
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -265,18 +264,6 @@ func init() {
 		Help:  "Opens a VFS file handle for reading or writing.",
 	})
 	rc.Add(rc.Call{
-		Path:  "vfs/stream/read",
-		Fn:    rcVfsRead,
-		Title: "Read chunk from VFS handle.",
-		Help:  "Reads bytes at specified offset from open VFS handle.",
-	})
-	rc.Add(rc.Call{
-		Path:  "vfs/stream/write",
-		Fn:    rcVfsWrite,
-		Title: "Write chunk to VFS handle.",
-		Help:  "Writes bytes at specified offset to open VFS handle.",
-	})
-	rc.Add(rc.Call{
 		Path:  "vfs/stream/close",
 		Fn:    rcVfsClose,
 		Title: "Close VFS handle.",
@@ -291,8 +278,8 @@ func init() {
 	rc.Add(rc.Call{
 		Path:  "vfs/stream/forget",
 		Fn:    rcVfsForget,
-		Title: "Forget VFS cache for a remote.",
-		Help:  "Flushes directory and file cache for specified remote.",
+		Title: "Read a directory of a VFS again.",
+		Help:  "Marks one directory stale, after it was changed on the remote without the VFS.",
 	})
 }
 
@@ -551,68 +538,6 @@ func vfsOpenFlags(mode string) int {
 	return flags
 }
 
-func rcVfsRead(ctx context.Context, in rc.Params) (out rc.Params, err error) {
-	handleID, err := in.GetInt64("handle_id")
-	if err != nil {
-		return nil, err
-	}
-	offset, _ := in.GetInt64("offset")
-	count, _ := in.GetInt64("count")
-	if count <= 0 || count > 4*1024*1024 {
-		count = 512 * 1024
-	}
-
-	vfsHandleMutex.Lock()
-	entry, ok := vfsHandles[handleID]
-	vfsHandleMutex.Unlock()
-	if !ok {
-		return nil, errors.New("invalid handle id")
-	}
-
-	buf := make([]byte, count)
-	n, err := entry.handle.ReadAt(buf, offset)
-	if err != nil && err != io.EOF {
-		return nil, err
-	}
-
-	encoded := base64.StdEncoding.EncodeToString(buf[:n])
-	return rc.Params{
-		"bytes_read": n,
-		"data":       encoded,
-	}, nil
-}
-
-func rcVfsWrite(ctx context.Context, in rc.Params) (out rc.Params, err error) {
-	handleID, err := in.GetInt64("handle_id")
-	if err != nil {
-		return nil, err
-	}
-	offset, _ := in.GetInt64("offset")
-	dataStr, err := in.GetString("data")
-	if err != nil {
-		return nil, err
-	}
-
-	data, err := base64.StdEncoding.DecodeString(dataStr)
-	if err != nil {
-		return nil, err
-	}
-
-	vfsHandleMutex.Lock()
-	entry, ok := vfsHandles[handleID]
-	vfsHandleMutex.Unlock()
-	if !ok {
-		return nil, errors.New("invalid handle id")
-	}
-
-	n, err := entry.handle.WriteAt(data, offset)
-	if err != nil && err != io.EOF {
-		return nil, err
-	}
-
-	return rc.Params{"bytes_written": n}, nil
-}
-
 func rcVfsClose(ctx context.Context, in rc.Params) (out rc.Params, err error) {
 	handleID, err := in.GetInt64("handle_id")
 	if err != nil {
@@ -659,31 +584,20 @@ func safVFSBusy() bool {
 	return false
 }
 
+// rcVfsForget marks a directory stale that the app changed on the remote directly. A VFS that does
+// not exist has nothing cached.
 func rcVfsForget(ctx context.Context, in rc.Params) (out rc.Params, err error) {
-	fsName, _ := in.GetString("fs")
-	if fsName != "" {
-		vfsMutex.Lock()
-		instance, _ := findMatchingVFS(fsName)
-		vfsMutex.Unlock()
-		if instance != nil {
-			if root, err := instance.Root(); err == nil && root != nil {
-				root.ForgetAll()
-			}
-			_ = instance.CleanUp()
-		}
-	} else {
-		vfsMutex.Lock()
-		var instances []*vfs.VFS
-		for _, inst := range vfsInstances {
-			instances = append(instances, inst)
-		}
-		vfsMutex.Unlock()
-		for _, inst := range instances {
-			if root, err := inst.Root(); err == nil && root != nil {
-				root.ForgetAll()
-			}
-			_ = inst.CleanUp()
-		}
+	fsName, err := in.GetString("fs")
+	if err != nil {
+		return nil, err
+	}
+	remotePath, _ := in.GetString("remote")
+
+	vfsMutex.Lock()
+	instance, _ := findMatchingVFS(fsName)
+	vfsMutex.Unlock()
+	if instance != nil {
+		markDirStale(instance, remotePath)
 	}
 	return rc.Params{"success": true}, nil
 }

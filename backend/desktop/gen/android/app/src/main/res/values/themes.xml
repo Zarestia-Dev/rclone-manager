@@ -3,6 +3,7 @@
     <style name="Theme.rclone_manager" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <!-- Customize your theme here. -->
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">@color/window_background</item>
     </style>
 
     <!-- Shows only a dialog over whatever is on screen. -->

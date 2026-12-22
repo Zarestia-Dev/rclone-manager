@@ -16,6 +16,8 @@ import android.os.ProxyFileDescriptorCallback
 import android.os.SystemClock
 import android.os.storage.StorageManager
 import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
+import android.provider.DocumentsContract.Root
 import android.provider.DocumentsProvider
 import android.util.LruCache
 import android.webkit.MimeTypeMap
@@ -24,8 +26,11 @@ import org.json.JSONObject
 import android.system.ErrnoException
 import android.system.OsConstants
 import java.io.FileNotFoundException
+import java.time.OffsetDateTime
+import java.time.format.DateTimeParseException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutionException
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
@@ -50,43 +55,44 @@ internal fun numberedName(displayName: String, isDir: Boolean, n: Int): String {
   return "${displayName.substring(0, dot)} ($n)${displayName.substring(dot)}"
 }
 
+/** Splits "remote:/path" into the remote's name and the path without outer slashes. */
+internal fun parseDocumentId(documentId: String): Pair<String, String> =
+  documentId.substringBefore(":/") to documentId.substringAfter(":/", "").trim('/')
+
+internal fun documentIdOf(remote: String, path: String): String = "$remote:/$path"
+
+internal fun childPath(parent: String, name: String): String = if (parent.isEmpty()) name else "$parent/$name"
+
+internal fun parentPath(path: String): String = path.substringBeforeLast('/', "")
+
 class RcloneDocumentsProvider : DocumentsProvider() {
 
   companion object {
     private val DEFAULT_ROOT_PROJECTION: Array<String> = arrayOf(
-      DocumentsContract.Root.COLUMN_ROOT_ID,
-      DocumentsContract.Root.COLUMN_FLAGS,
-      DocumentsContract.Root.COLUMN_ICON,
-      DocumentsContract.Root.COLUMN_TITLE,
-      DocumentsContract.Root.COLUMN_SUMMARY,
-      DocumentsContract.Root.COLUMN_DOCUMENT_ID,
-      DocumentsContract.Root.COLUMN_MIME_TYPES
+      Root.COLUMN_ROOT_ID,
+      Root.COLUMN_FLAGS,
+      Root.COLUMN_ICON,
+      Root.COLUMN_TITLE,
+      Root.COLUMN_SUMMARY,
+      Root.COLUMN_DOCUMENT_ID,
+      Root.COLUMN_MIME_TYPES
     )
 
     private val DEFAULT_DOCUMENT_PROJECTION: Array<String> = arrayOf(
-      DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-      DocumentsContract.Document.COLUMN_MIME_TYPE,
-      DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-      DocumentsContract.Document.COLUMN_LAST_MODIFIED,
-      DocumentsContract.Document.COLUMN_FLAGS,
-      DocumentsContract.Document.COLUMN_SIZE
+      Document.COLUMN_DOCUMENT_ID,
+      Document.COLUMN_MIME_TYPE,
+      Document.COLUMN_DISPLAY_NAME,
+      Document.COLUMN_LAST_MODIFIED,
+      Document.COLUMN_FLAGS,
+      Document.COLUMN_SIZE
     )
 
-    // Predefined SAF Flag Masks
-    private const val DIR_DEFAULT_FLAGS =
-      DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE or
-        DocumentsContract.Document.FLAG_SUPPORTS_DELETE or
-        DocumentsContract.Document.FLAG_SUPPORTS_REMOVE or
-        DocumentsContract.Document.FLAG_SUPPORTS_RENAME or
-        DocumentsContract.Document.FLAG_SUPPORTS_COPY or
-        DocumentsContract.Document.FLAG_SUPPORTS_MOVE
-
-    private const val FILE_BASE_FLAGS =
-      DocumentsContract.Document.FLAG_SUPPORTS_DELETE or
-        DocumentsContract.Document.FLAG_SUPPORTS_REMOVE or
-        DocumentsContract.Document.FLAG_SUPPORTS_RENAME or
-        DocumentsContract.Document.FLAG_SUPPORTS_COPY or
-        DocumentsContract.Document.FLAG_SUPPORTS_MOVE
+    private const val CHANGE_FLAGS =
+      Document.FLAG_SUPPORTS_DELETE or
+        Document.FLAG_SUPPORTS_REMOVE or
+        Document.FLAG_SUPPORTS_RENAME or
+        Document.FLAG_SUPPORTS_COPY or
+        Document.FLAG_SUPPORTS_MOVE
 
     // A read blocks its thread on the network, so one thread for every open file would let a
     // single slow stream stall all the others.
@@ -109,39 +115,41 @@ class RcloneDocumentsProvider : DocumentsProvider() {
 
     private val listings = LruCache<String, Listing>(32)
     private val loading = ConcurrentHashMap<String, Future<JSONArray?>>()
-    private val listExecutor: java.util.concurrent.ExecutorService by lazy {
+    private val listExecutor: ExecutorService by lazy {
       Executors.newFixedThreadPool(4) { r ->
         Thread(r, "RcloneListWorker").apply { isDaemon = true }
       }
     }
-    private val asyncCloseExecutor: java.util.concurrent.ExecutorService by lazy {
-      java.util.concurrent.Executors.newFixedThreadPool(2) { r ->
+    private val asyncCloseExecutor: ExecutorService by lazy {
+      Executors.newFixedThreadPool(2) { r ->
         Thread(r, "RcloneAsyncCloseWorker").apply { isDaemon = true }
       }
     }
   }
 
-  private fun isReadOnlyTarget(info: JSONObject?): Boolean {
-    return info?.optBoolean("IsReadOnly", false) == true || info?.optBoolean("ReadOnly", false) == true
+  /** Adds the row of an entry as rclone lists it, below [path] of [remote]. */
+  private fun MatrixCursor.addDocument(remote: String, path: String, item: JSONObject) {
+    val name = item.getString("Name")
+    val isDir = item.optBoolean("IsDir")
+    val mimeType = if (isDir) Document.MIME_TYPE_DIR else item.optString("MimeType").ifEmpty { mimeTypeOf(name) }
+    var flags = CHANGE_FLAGS or if (isDir) Document.FLAG_DIR_SUPPORTS_CREATE else Document.FLAG_SUPPORTS_WRITE
+    if (isThumbnailSupported(mimeType)) flags = flags or Document.FLAG_SUPPORTS_THUMBNAIL
+
+    newRow()
+      .add(Document.COLUMN_DOCUMENT_ID, documentIdOf(remote, path))
+      .add(Document.COLUMN_MIME_TYPE, mimeType)
+      .add(Document.COLUMN_DISPLAY_NAME, name)
+      .add(Document.COLUMN_LAST_MODIFIED, parseModTime(item.optString("ModTime")))
+      .add(Document.COLUMN_FLAGS, flags)
+      // Google Docs and some folders have no known size.
+      .add(Document.COLUMN_SIZE, item.optLong("Size", -1L).takeIf { it >= 0 && !isDir })
   }
 
-  private fun getDocumentFlags(isDir: Boolean, mimeType: String, isReadOnly: Boolean = false): Int {
-    if (isDir) {
-      return if (isReadOnly) {
-        DocumentsContract.Document.FLAG_SUPPORTS_COPY
-      } else {
-        DIR_DEFAULT_FLAGS
-      }
+  private fun MatrixCursor.addDocuments(remote: String, items: JSONArray?) {
+    for (i in 0 until (items?.length() ?: 0)) {
+      val item = items!!.getJSONObject(i)
+      addDocument(remote, item.getString("Path"), item)
     }
-
-    var flags = if (isReadOnly) DocumentsContract.Document.FLAG_SUPPORTS_COPY else FILE_BASE_FLAGS
-    if (!isReadOnly) {
-      flags = flags or DocumentsContract.Document.FLAG_SUPPORTS_WRITE
-    }
-    if (isThumbnailSupported(mimeType)) {
-      flags = flags or DocumentsContract.Document.FLAG_SUPPORTS_THUMBNAIL
-    }
-    return flags
   }
 
   private inline fun <R> withParcelableException(block: () -> R): R {
@@ -161,56 +169,45 @@ class RcloneDocumentsProvider : DocumentsProvider() {
     }
   }
 
-  private fun parseModTime(modTimeStr: String?): Long {
-    if (modTimeStr.isNullOrEmpty()) return System.currentTimeMillis()
+  /** Null, "unknown" to the file manager, without a time or on Android 7, which cannot parse it. */
+  private fun parseModTime(modTime: String): Long? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
     return try {
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        java.time.OffsetDateTime.parse(modTimeStr).toInstant().toEpochMilli()
-      } else {
-        System.currentTimeMillis()
-      }
-    } catch (_: Exception) {
-      System.currentTimeMillis()
+      OffsetDateTime.parse(modTime).toInstant().toEpochMilli()
+    } catch (_: DateTimeParseException) {
+      null
     }
   }
 
-  private fun getAuthority(): String {
-    val pkg = context?.packageName ?: "com.rclone.manager"
-    return "$pkg.documents"
-  }
+  private val authority: String get() = "${context!!.packageName}.documents"
 
   // Providers are created on the main thread whenever the process starts, including for the
   // boot receiver and the keep-alive service, so the native libraries load on first use instead.
   override fun onCreate(): Boolean = true
 
   private fun ensureInit() {
-    context?.let { RcloneSafBridge.ensureInitialized(it.applicationContext) }
+    RcloneSafBridge.ensureInitialized(context!!)
   }
 
   override fun queryRoots(projection: Array<out String>?): Cursor = withParcelableException {
     ensureInit()
-    val authority = getAuthority()
     val result = MatrixCursor(projection ?: DEFAULT_ROOT_PROJECTION)
-    try {
-      result.setNotificationUri(context?.contentResolver, DocumentsContract.buildRootsUri(authority))
-    } catch (_: Exception) {}
-    val roots = RcloneSafBridge.getSafRoots()
+    result.setNotificationUri(context!!.contentResolver, DocumentsContract.buildRootsUri(authority))
 
-    for (root in roots) {
+    for (root in RcloneSafBridge.getSafRoots()) {
       val row = result.newRow()
-      val docId = "${root.remoteName}:/"
-      row.add(DocumentsContract.Root.COLUMN_ROOT_ID, root.remoteName)
+      row.add(Root.COLUMN_ROOT_ID, root.remoteName)
       row.add(
-        DocumentsContract.Root.COLUMN_FLAGS,
-        DocumentsContract.Root.FLAG_SUPPORTS_CREATE or
-          DocumentsContract.Root.FLAG_SUPPORTS_SEARCH or
-          DocumentsContract.Root.FLAG_SUPPORTS_IS_CHILD
+        Root.COLUMN_FLAGS,
+        Root.FLAG_SUPPORTS_CREATE or
+          Root.FLAG_SUPPORTS_SEARCH or
+          Root.FLAG_SUPPORTS_IS_CHILD
       )
-      row.add(DocumentsContract.Root.COLUMN_ICON, R.mipmap.ic_launcher)
-      row.add(DocumentsContract.Root.COLUMN_TITLE, root.remoteName)
-      row.add(DocumentsContract.Root.COLUMN_SUMMARY, root.source)
-      row.add(DocumentsContract.Root.COLUMN_DOCUMENT_ID, docId)
-      row.add(DocumentsContract.Root.COLUMN_MIME_TYPES, "*/*")
+      row.add(Root.COLUMN_ICON, R.mipmap.ic_launcher)
+      row.add(Root.COLUMN_TITLE, root.remoteName)
+      row.add(Root.COLUMN_SUMMARY, root.source)
+      row.add(Root.COLUMN_DOCUMENT_ID, documentIdOf(root.remoteName, ""))
+      row.add(Root.COLUMN_MIME_TYPES, "*/*")
     }
 
     return result
@@ -218,48 +215,26 @@ class RcloneDocumentsProvider : DocumentsProvider() {
 
   override fun queryDocument(documentId: String, projection: Array<out String>?): Cursor = withParcelableException {
     ensureInit()
-    val authority = getAuthority()
     val result = MatrixCursor(projection ?: DEFAULT_DOCUMENT_PROJECTION)
-    try {
-      result.setNotificationUri(context?.contentResolver, DocumentsContract.buildDocumentUri(authority, documentId))
-    } catch (_: Exception) {}
-    val (remote, path) = parseDocId(documentId)
+    result.setNotificationUri(context!!.contentResolver, DocumentsContract.buildDocumentUri(authority, documentId))
+    val (remote, path) = parseDocumentId(documentId)
 
-    if (path.isEmpty() || path == "/") {
-      val row = result.newRow()
-      row.add(DocumentsContract.Document.COLUMN_DOCUMENT_ID, documentId)
-      row.add(DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.MIME_TYPE_DIR)
-      row.add(DocumentsContract.Document.COLUMN_DISPLAY_NAME, remote)
-      row.add(DocumentsContract.Document.COLUMN_LAST_MODIFIED, System.currentTimeMillis())
-      row.add(DocumentsContract.Document.COLUMN_FLAGS, DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE)
-      row.add(DocumentsContract.Document.COLUMN_SIZE, 0L)
-      return result
-    }
-
-    val info = RcloneSafBridge.getFileInfo(remote, path)
-    val row = result.newRow()
-    val isDir = info?.optBoolean("IsDir", false) ?: false
-    val name = info?.optString("Name")?.ifEmpty { path.substringAfterLast('/') } ?: path.substringAfterLast('/')
-    val size = info?.optLong("Size", 0L) ?: 0L
-    val modTime = parseModTime(info?.optString("ModTime"))
-    val mimeType = if (isDir) {
-      DocumentsContract.Document.MIME_TYPE_DIR
+    if (path.isEmpty()) {
+      result.newRow()
+        .add(Document.COLUMN_DOCUMENT_ID, documentId)
+        .add(Document.COLUMN_MIME_TYPE, Document.MIME_TYPE_DIR)
+        .add(Document.COLUMN_DISPLAY_NAME, remote)
+        .add(Document.COLUMN_FLAGS, Document.FLAG_DIR_SUPPORTS_CREATE)
     } else {
-      val rawMime = info?.optString("MimeType", "") ?: ""
-      if (rawMime.isNotEmpty()) rawMime else getMimeTypeFromPath(name)
+      result.addDocument(remote, path, requireInfo(documentId))
     }
-
-    val isReadOnly = isReadOnlyTarget(info)
-    val flags = getDocumentFlags(isDir, mimeType, isReadOnly)
-
-    row.add(DocumentsContract.Document.COLUMN_DOCUMENT_ID, documentId)
-    row.add(DocumentsContract.Document.COLUMN_MIME_TYPE, mimeType)
-    row.add(DocumentsContract.Document.COLUMN_DISPLAY_NAME, name)
-    row.add(DocumentsContract.Document.COLUMN_LAST_MODIFIED, modTime)
-    row.add(DocumentsContract.Document.COLUMN_FLAGS, flags)
-    row.add(DocumentsContract.Document.COLUMN_SIZE, size)
-
     return result
+  }
+
+  /** What the remote says about a document; one it does not have is an error, not an empty file. */
+  private fun requireInfo(documentId: String): JSONObject {
+    val (remote, path) = parseDocumentId(documentId)
+    return RcloneSafBridge.getFileInfo(remote, path) ?: throw FileNotFoundException("$documentId not found")
   }
 
   override fun queryChildDocuments(
@@ -268,48 +243,12 @@ class RcloneDocumentsProvider : DocumentsProvider() {
     sortOrder: String?
   ): Cursor = withParcelableException {
     ensureInit()
-    val (remote, path) = parseDocId(parentDocumentId)
-    val notifyUri = DocumentsContract.buildChildDocumentsUri(getAuthority(), parentDocumentId)
-    val loaded = loadCached(listingKey(parentDocumentId), notifyUri) {
-      RcloneSafBridge.listDirectory(remote, path)
-    }
-    val list = loaded.items ?: JSONArray()
+    val (remote, path) = parseDocumentId(parentDocumentId)
+    val notifyUri = DocumentsContract.buildChildDocumentsUri(authority, parentDocumentId)
+    val loaded = loadCached(documentIdOf(remote, path), notifyUri) { RcloneSafBridge.listDirectory(remote, path) }
     val result = loaded.toCursor(projection, notifyUri)
-
-    for (i in 0 until list.length()) {
-      val item = list.optJSONObject(i) ?: continue
-      val isDir = item.optBoolean("IsDir", false)
-      val name = item.optString("Name", "")
-      val itemPath = item.optString("Path", name)
-      val size = item.optLong("Size", 0L)
-      val modTime = parseModTime(item.optString("ModTime"))
-      val docId = "$remote:/$itemPath"
-
-      val rawMime = item.optString("MimeType", "")
-      val mimeType = if (isDir) {
-        DocumentsContract.Document.MIME_TYPE_DIR
-      } else {
-        if (rawMime.isNotEmpty()) rawMime else getMimeTypeFromPath(name)
-      }
-
-      val isReadOnly = isReadOnlyTarget(item)
-      val flags = getDocumentFlags(isDir, mimeType, isReadOnly)
-
-      val row = result.newRow()
-      row.add(DocumentsContract.Document.COLUMN_DOCUMENT_ID, docId)
-      row.add(DocumentsContract.Document.COLUMN_MIME_TYPE, mimeType)
-      row.add(DocumentsContract.Document.COLUMN_DISPLAY_NAME, name)
-      row.add(DocumentsContract.Document.COLUMN_LAST_MODIFIED, modTime)
-      row.add(DocumentsContract.Document.COLUMN_FLAGS, flags)
-      row.add(DocumentsContract.Document.COLUMN_SIZE, size)
-    }
-
+    result.addDocuments(remote, loaded.items)
     return result
-  }
-
-  private fun listingKey(documentId: String): String {
-    val (remote, path) = parseDocId(documentId)
-    return "$remote:/${path.trim('/')}"
   }
 
   /** [items] is null when loading failed; [isLoading] while it still runs in the background. */
@@ -348,11 +287,7 @@ class RcloneDocumentsProvider : DocumentsProvider() {
           items
         } finally {
           loading.remove(key)
-          try {
-            context?.contentResolver?.notifyChange(notifyUri, null)
-          } catch (_: Exception) {
-            // Ignore notification errors
-          }
+          context!!.contentResolver.notifyChange(notifyUri, null)
         }
       }
     }
@@ -363,66 +298,45 @@ class RcloneDocumentsProvider : DocumentsProvider() {
       result.setExtras(Bundle().apply { putBoolean(DocumentsContract.EXTRA_LOADING, true) })
     } else if (items == null) {
       result.setExtras(Bundle().apply {
-        putString(DocumentsContract.EXTRA_ERROR, context?.getString(R.string.saf_folder_load_failed))
+        putString(DocumentsContract.EXTRA_ERROR, context!!.getString(R.string.saf_folder_load_failed))
       })
     }
-    try {
-      result.setNotificationUri(context?.contentResolver, notifyUri)
-    } catch (_: Exception) {}
+    result.setNotificationUri(context!!.contentResolver, notifyUri)
     return result
   }
 
   override fun isChildDocument(parentDocumentId: String, documentId: String): Boolean = withParcelableException {
-    val (parentRemote, parentPath) = parseDocId(parentDocumentId)
-    val (docRemote, docPath) = parseDocId(documentId)
-
-    if (parentRemote != docRemote) return false
-    val cleanParent = parentPath.trim('/')
-    val cleanDoc = docPath.trim('/')
-
-    if (cleanParent.isEmpty()) return true
-    return cleanDoc.startsWith("$cleanParent/")
+    val (parentRemote, parent) = parseDocumentId(parentDocumentId)
+    val (remote, path) = parseDocumentId(documentId)
+    return parentRemote == remote && (parent.isEmpty() || path.startsWith("$parent/"))
   }
 
-  override fun copyDocument(sourceDocumentId: String, targetParentDocumentId: String): String = withParcelableException {
-    ensureInit()
-    val (srcRemote, srcPath) = parseDocId(sourceDocumentId)
-    val (dstRemote, dstParentPath) = parseDocId(targetParentDocumentId)
-    val fileName = srcPath.substringAfterLast('/')
-    val dstPath = if (dstParentPath.isEmpty() || dstParentPath == "/") fileName else "${dstParentPath.trimEnd('/')}/$fileName"
-
-    val info = RcloneSafBridge.getFileInfo(srcRemote, srcPath)
-    val isDir = info?.optBoolean("IsDir", false) ?: srcPath.endsWith('/')
-
-    val success = RcloneSafBridge.copyItem(srcRemote, srcPath, dstRemote, dstPath, isDir)
-    if (!success) throw FileNotFoundException("Failed to copy document $sourceDocumentId to $targetParentDocumentId")
-
-    val newDocId = "$dstRemote:/$dstPath"
-    notifyParentChanged(targetParentDocumentId)
-    return newDocId
-  }
+  override fun copyDocument(sourceDocumentId: String, targetParentDocumentId: String): String =
+    withParcelableException {
+      transferDocument(move = false, sourceDocumentId, targetParentDocumentId)
+    }
 
   override fun moveDocument(
     sourceDocumentId: String,
     sourceParentDocumentId: String,
     targetParentDocumentId: String
   ): String = withParcelableException {
+    transferDocument(move = true, sourceDocumentId, targetParentDocumentId)
+  }
+
+  private fun transferDocument(move: Boolean, sourceDocumentId: String, targetParentDocumentId: String): String {
     ensureInit()
-    val (srcRemote, srcPath) = parseDocId(sourceDocumentId)
-    val (dstRemote, dstParentPath) = parseDocId(targetParentDocumentId)
-    val fileName = srcPath.substringAfterLast('/')
-    val dstPath = if (dstParentPath.isEmpty() || dstParentPath == "/") fileName else "${dstParentPath.trimEnd('/')}/$fileName"
+    val (srcRemote, srcPath) = parseDocumentId(sourceDocumentId)
+    val (dstRemote, dstParent) = parseDocumentId(targetParentDocumentId)
+    val isDir = requireInfo(sourceDocumentId).optBoolean("IsDir")
+    val dstPath = uniqueChildPath(dstRemote, dstParent, srcPath.substringAfterLast('/'), isDir)
 
-    val info = RcloneSafBridge.getFileInfo(srcRemote, srcPath)
-    val isDir = info?.optBoolean("IsDir", false) ?: srcPath.endsWith('/')
-
-    val success = RcloneSafBridge.moveItemAcrossRemotes(srcRemote, srcPath, dstRemote, dstPath, isDir)
-    if (!success) throw FileNotFoundException("Failed to move document $sourceDocumentId to $targetParentDocumentId")
-
-    val newDocId = "$dstRemote:/$dstPath"
-    notifyParentChanged(sourceParentDocumentId)
-    notifyParentChanged(targetParentDocumentId)
-    return newDocId
+    if (!RcloneSafBridge.transferItem(move, srcRemote, srcPath, dstRemote, dstPath, isDir)) {
+      throw FileNotFoundException("Failed to transfer $sourceDocumentId to $targetParentDocumentId")
+    }
+    if (move) notifyChildrenChanged(srcRemote, parentPath(srcPath))
+    notifyChildrenChanged(dstRemote, dstParent)
+    return documentIdOf(dstRemote, dstPath)
   }
 
   override fun findDocumentPath(
@@ -430,21 +344,14 @@ class RcloneDocumentsProvider : DocumentsProvider() {
     childDocumentId: String
   ): DocumentsContract.Path? = withParcelableException {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
-    val (remote, path) = parseDocId(childDocumentId)
-    val pathSegments = mutableListOf<String>()
-    pathSegments.add("$remote:/")
-
-    val parts = path.trim('/').split('/')
-    var current = ""
-    for (part in parts) {
-      if (part.isEmpty()) continue
-      current = if (current.isEmpty()) part else "$current/$part"
-      pathSegments.add("$remote:/$current")
-    }
+    val (remote, path) = parseDocumentId(childDocumentId)
+    val pathSegments = mutableListOf(documentIdOf(remote, ""))
+    path.split('/').filter { it.isNotEmpty() }.runningReduce(::childPath)
+      .mapTo(pathSegments) { documentIdOf(remote, it) }
 
     if (parentDocumentId == null) return DocumentsContract.Path(remote, pathSegments)
     // Relative to a parent, the path starts there and names no root.
-    val start = pathSegments.indexOf(listingKey(parentDocumentId))
+    val start = pathSegments.indexOf(parentDocumentId)
     if (start < 0) throw FileNotFoundException("$childDocumentId is not inside $parentDocumentId")
     return DocumentsContract.Path(null, pathSegments.subList(start, pathSegments.size))
   }
@@ -455,43 +362,14 @@ class RcloneDocumentsProvider : DocumentsProvider() {
     projection: Array<out String>?
   ): Cursor = withParcelableException {
     ensureInit()
-    val notifyUri = DocumentsContract.buildSearchDocumentsUri(getAuthority(), rootId, query)
+    val notifyUri = DocumentsContract.buildSearchDocumentsUri(authority, rootId, query)
     // A recursive search takes longer than a listing, so it is loaded like one. The key cannot
     // collide with a listing's "remote:/path".
     val loaded = loadCached("\u0000search\u0000$rootId\u0000$query", notifyUri) {
       RcloneSafBridge.searchFiles(rootId, query)
     }
-    val items = loaded.items ?: JSONArray()
     val result = loaded.toCursor(projection, notifyUri)
-
-    for (i in 0 until items.length()) {
-      val item = items.optJSONObject(i) ?: continue
-      val isDir = item.optBoolean("IsDir", false)
-      val name = item.optString("Name", "")
-      val itemPath = item.optString("Path", name)
-      val size = item.optLong("Size", 0L)
-      val modTime = parseModTime(item.optString("ModTime"))
-      val docId = "$rootId:/$itemPath"
-
-      val rawMime = item.optString("MimeType", "")
-      val mimeType = if (isDir) {
-        DocumentsContract.Document.MIME_TYPE_DIR
-      } else {
-        if (rawMime.isNotEmpty()) rawMime else getMimeTypeFromPath(name)
-      }
-
-      val isReadOnly = isReadOnlyTarget(item)
-      val flags = getDocumentFlags(isDir, mimeType, isReadOnly)
-
-      val row = result.newRow()
-      row.add(DocumentsContract.Document.COLUMN_DOCUMENT_ID, docId)
-      row.add(DocumentsContract.Document.COLUMN_MIME_TYPE, mimeType)
-      row.add(DocumentsContract.Document.COLUMN_DISPLAY_NAME, name)
-      row.add(DocumentsContract.Document.COLUMN_LAST_MODIFIED, modTime)
-      row.add(DocumentsContract.Document.COLUMN_FLAGS, flags)
-      row.add(DocumentsContract.Document.COLUMN_SIZE, size)
-    }
-
+    result.addDocuments(rootId, loaded.items)
     return result
   }
 
@@ -501,100 +379,62 @@ class RcloneDocumentsProvider : DocumentsProvider() {
     displayName: String
   ): String = withParcelableException {
     ensureInit()
-    val (remote, parentPath) = parseDocId(parentDocumentId)
-    val isDir = mimeType == DocumentsContract.Document.MIME_TYPE_DIR
-    val childPath = uniqueChildPath(remote, parentPath, displayName, isDir)
+    val (remote, parent) = parseDocumentId(parentDocumentId)
+    val isDir = mimeType == Document.MIME_TYPE_DIR
+    val path = uniqueChildPath(remote, parent, displayName, isDir)
 
     if (isDir) {
-      val success = RcloneSafBridge.createDirectory(remote, childPath)
-      if (!success) throw FileNotFoundException("Failed to create dir $childPath")
+      if (!RcloneSafBridge.createDirectory(remote, path)) throw FileNotFoundException("Failed to create dir $path")
     } else {
-      val openRes = RcloneSafBridge.openVfsFile(remote, childPath, "w")
-        ?: throw FileNotFoundException("Failed to create file $childPath")
-      val handleId = openRes.optLong("handle_id", -1L)
-      if (handleId != -1L) {
-        RcloneSafBridge.closeVfsFile(handleId)
-      }
+      val handle = RcloneSafBridge.openVfsFile(remote, path, "w")
+        ?: throw FileNotFoundException("Failed to create file $path")
+      RcloneSafBridge.closeVfsFile(handle.getLong("handle_id"))
     }
-
-    val newDocId = "$remote:/$childPath"
-    notifyParentChanged(parentDocumentId)
-    return newDocId
+    // The VFS made the file itself and uploads it later; the remote does not have it yet.
+    notifyChildrenChanged(remote, parent, changedRemote = isDir)
+    return documentIdOf(remote, path)
   }
 
   /**
    * Picks "name (1).ext" and so on when the name is taken, as the provider contract asks;
-   * creating over an existing file would hand its contents to the caller to overwrite.
+   * creating, copying, moving or renaming over an existing file would lose its contents.
    */
-  private fun uniqueChildPath(remote: String, parentPath: String, displayName: String, isDir: Boolean): String {
-    val parent = parentPath.trim('/')
-    fun pathOf(name: String) = if (parent.isEmpty()) name else "$parent/$name"
-    if (RcloneSafBridge.getFileInfo(remote, pathOf(displayName)) == null) return pathOf(displayName)
-
-    for (n in 1..MAX_NAME_ATTEMPTS) {
-      val candidate = pathOf(numberedName(displayName, isDir, n))
-      if (RcloneSafBridge.getFileInfo(remote, candidate) == null) return candidate
-    }
-    throw FileNotFoundException("No free name for $displayName")
-  }
+  private fun uniqueChildPath(remote: String, parent: String, displayName: String, isDir: Boolean): String =
+    (0..MAX_NAME_ATTEMPTS).asSequence()
+      .map { n -> childPath(parent, if (n == 0) displayName else numberedName(displayName, isDir, n)) }
+      .firstOrNull { RcloneSafBridge.getFileInfo(remote, it) == null }
+      ?: throw FileNotFoundException("No free name for $displayName")
 
   override fun deleteDocument(documentId: String): Unit = withParcelableException {
     ensureInit()
-    val (remote, path) = parseDocId(documentId)
+    val (remote, path) = parseDocumentId(documentId)
+    // A document that is already gone counts as deleted.
     val info = RcloneSafBridge.getFileInfo(remote, path)
-    if (info == null && path.isNotEmpty()) {
-      // File/folder is already deleted or not found. Treat as success.
-      val parentPath = path.substringBeforeLast('/', "")
-      val parentDocId = if (parentPath.isEmpty()) "$remote:/" else "$remote:/$parentPath"
-      notifyParentChanged(parentDocId)
-      return@withParcelableException
+    if (info != null && !RcloneSafBridge.deleteItem(remote, path, info.optBoolean("IsDir"))) {
+      throw FileNotFoundException("Failed to delete $documentId")
     }
-
-    val isDir = info?.optBoolean("IsDir", false) ?: path.endsWith('/')
-
-    val success = RcloneSafBridge.deleteItem(remote, path, isDir)
-    if (!success) {
-      val checkAgain = RcloneSafBridge.getFileInfo(remote, path)
-      if (checkAgain != null) {
-        throw FileNotFoundException("Failed to delete $documentId")
-      }
-    }
-
-    val parentPath = path.substringBeforeLast('/', "")
-    val parentDocId = if (parentPath.isEmpty()) "$remote:/" else "$remote:/$parentPath"
-    notifyParentChanged(parentDocId)
+    notifyChildrenChanged(remote, parentPath(path))
   }
 
-  override fun removeDocument(documentId: String, parentDocumentId: String): Unit = withParcelableException {
+  override fun removeDocument(documentId: String, parentDocumentId: String) {
     deleteDocument(documentId)
-    try {
-      val authority = getAuthority()
-      val documentUri = DocumentsContract.buildDocumentUri(authority, documentId)
-      context?.revokeUriPermission(
-        documentUri,
-        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-      )
-    } catch (e: Exception) {
-      // Ignore permission revocation errors
-    }
+    // The system does this after a delete, but not after a remove.
+    revokeDocumentPermission(documentId)
   }
 
   override fun renameDocument(documentId: String, displayName: String): String = withParcelableException {
     ensureInit()
-    val (remote, path) = parseDocId(documentId)
-    val parentPath = path.substringBeforeLast('/', "")
-    val newPath = if (parentPath.isEmpty()) displayName else "$parentPath/$displayName"
+    val (remote, path) = parseDocumentId(documentId)
+    val parent = parentPath(path)
+    if (childPath(parent, displayName) == path) return documentId
+    val isDir = requireInfo(documentId).optBoolean("IsDir")
+    val newPath = uniqueChildPath(remote, parent, displayName, isDir)
 
-    val info = RcloneSafBridge.getFileInfo(remote, path)
-    val isDir = info?.optBoolean("IsDir", false) ?: path.endsWith('/')
-
-    val success = RcloneSafBridge.renameItem(remote, path, newPath, isDir)
-    if (!success) throw FileNotFoundException("Failed to rename $documentId")
-
-    val newDocId = "$remote:/$newPath"
-    val parentDocId = if (parentPath.isEmpty()) "$remote:/" else "$remote:/$parentPath"
-    notifyParentChanged(parentDocId)
-    return newDocId
+    if (!RcloneSafBridge.transferItem(move = true, remote, path, remote, newPath, isDir)) {
+      throw FileNotFoundException("Failed to rename $documentId")
+    }
+    notifyChildrenChanged(remote, parent)
+    return documentIdOf(remote, newPath)
   }
 
   override fun openDocument(
@@ -602,73 +442,55 @@ class RcloneDocumentsProvider : DocumentsProvider() {
     mode: String,
     signal: CancellationSignal?
   ): ParcelFileDescriptor = withParcelableException {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+      throw FileNotFoundException("Opening remote files needs Android 8")
+    }
     signal?.throwIfCanceled()
     ensureInit()
-    val (remote, path) = parseDocId(documentId)
+    val (remote, path) = parseDocumentId(documentId)
     val pfdMode = ParcelFileDescriptor.parseMode(mode)
-    val modeStr = vfsOpenMode(pfdMode)
-
-    val handleInfo = RcloneSafBridge.openVfsFile(remote, path, modeStr)
+    val handle = RcloneSafBridge.openVfsFile(remote, path, vfsOpenMode(pfdMode))
       ?: throw FileNotFoundException("Could not open document $documentId")
+    val handleId = handle.getLong("handle_id")
+    val fileSize = handle.getLong("size")
 
-    val handleId = handleInfo.optLong("handle_id", -1L)
-    val fileSize = handleInfo.optLong("size", 0L)
-
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      val storageManager = context?.getSystemService(StorageManager::class.java)
-      if (storageManager != null) {
-        val isClosed = AtomicBoolean(false)
-        val closeHandleOnce = {
-          if (isClosed.compareAndSet(false, true)) {
-            asyncCloseExecutor.execute {
-              RcloneSafBridge.closeVfsFile(handleId)
-            }
-          }
-        }
-
-        val callback = object : ProxyFileDescriptorCallback() {
-          override fun onGetSize(): Long = fileSize
-
-          override fun onRead(offset: Long, size: Int, data: ByteArray): Int {
-            val n = RcloneSafBridge.readVfsFile(handleId, offset, size, data)
-            if (n < 0) {
-              throw ErrnoException("onRead", OsConstants.EIO)
-            }
-            return n
-          }
-
-          override fun onWrite(offset: Long, size: Int, data: ByteArray): Int {
-            val n = RcloneSafBridge.writeVfsFile(handleId, offset, data, size)
-            if (n < 0) {
-              throw ErrnoException("onWrite", OsConstants.EIO)
-            }
-            return n
-          }
-
-          override fun onFsync() {
-            // Handled automatically on close
-          }
-
-          override fun onRelease() {
-            closeHandleOnce()
-          }
-        }
-
-        signal?.setOnCancelListener {
-          closeHandleOnce()
-        }
-
-        try {
-          return storageManager.openProxyFileDescriptor(pfdMode, callback, pickProxyHandler())
-        } catch (e: Exception) {
-          closeHandleOnce()
-          throw FileNotFoundException("Failed to open proxy file descriptor for $documentId: ${e.message}")
-        }
+    val isClosed = AtomicBoolean(false)
+    val closeHandleOnce = {
+      if (isClosed.compareAndSet(false, true)) {
+        asyncCloseExecutor.execute { RcloneSafBridge.closeVfsFile(handleId) }
       }
     }
 
-    RcloneSafBridge.closeVfsFile(handleId)
-    throw FileNotFoundException("Unsupported Android API version for SAF streaming proxy")
+    val callback = object : ProxyFileDescriptorCallback() {
+      override fun onGetSize(): Long = fileSize
+
+      override fun onRead(offset: Long, size: Int, data: ByteArray): Int {
+        val n = RcloneSafBridge.readVfsFile(handleId, offset, size, data)
+        if (n < 0) throw ErrnoException("onRead", OsConstants.EIO)
+        return n
+      }
+
+      override fun onWrite(offset: Long, size: Int, data: ByteArray): Int {
+        val n = RcloneSafBridge.writeVfsFile(handleId, offset, data, size)
+        if (n < 0) throw ErrnoException("onWrite", OsConstants.EIO)
+        return n
+      }
+
+      // The file uploads once it is closed. Without this override, fsync fails.
+      override fun onFsync() = Unit
+
+      override fun onRelease() = closeHandleOnce()
+    }
+
+    signal?.setOnCancelListener { closeHandleOnce() }
+
+    try {
+      return context!!.getSystemService(StorageManager::class.java)
+        .openProxyFileDescriptor(pfdMode, callback, pickProxyHandler())
+    } catch (e: Exception) {
+      closeHandleOnce()
+      throw FileNotFoundException("Failed to open proxy file descriptor for $documentId: ${e.message}")
+    }
   }
 
   override fun openDocumentThumbnail(
@@ -676,49 +498,26 @@ class RcloneDocumentsProvider : DocumentsProvider() {
     sizeHint: Point?,
     signal: CancellationSignal?
   ): AssetFileDescriptor? = withParcelableException {
-    signal?.throwIfCanceled()
-    ensureInit()
-    val (remote, path) = parseDocId(documentId)
-    val info = RcloneSafBridge.getFileInfo(remote, path)
-    val name = info?.optString("Name")?.ifEmpty { path.substringAfterLast('/') } ?: path.substringAfterLast('/')
-    val mimeType = info?.optString("MimeType")?.ifEmpty { getMimeTypeFromPath(name) } ?: getMimeTypeFromPath(name)
-
-    if (!isThumbnailSupported(mimeType)) {
-      return null
-    }
-
-    return try {
-      val pfd = openDocument(documentId, "r", signal)
-      AssetFileDescriptor(pfd, 0, AssetFileDescriptor.UNKNOWN_LENGTH)
-    } catch (e: Exception) {
-      null
-    }
+    if (!isThumbnailSupported(mimeTypeOf(documentId))) return null
+    return AssetFileDescriptor(openDocument(documentId, "r", signal), 0, AssetFileDescriptor.UNKNOWN_LENGTH)
   }
 
   // The thumbnail is the file itself, which the file manager can only decode for images; for
   // video, audio and PDF it would open a remote stream per item for nothing.
   private fun isThumbnailSupported(mimeType: String): Boolean = mimeType.startsWith("image/")
 
-  private fun notifyParentChanged(parentDocumentId: String) {
-    listings.remove(listingKey(parentDocumentId))
-    try {
-      val ctx = context ?: return
-      val parentUri = DocumentsContract.buildChildDocumentsUri(getAuthority(), parentDocumentId)
-      ctx.contentResolver.notifyChange(parentUri, null)
-    } catch (e: Exception) {
-      // Ignore notification errors
-    }
+  /**
+   * Makes file managers list the folder again. [changedRemote] is false for a change made
+   * through the VFS, which knows it already.
+   */
+  private fun notifyChildrenChanged(remote: String, path: String, changedRemote: Boolean = true) {
+    if (changedRemote) RcloneSafBridge.forgetDirectory(remote, path)
+    val documentId = documentIdOf(remote, path)
+    listings.remove(documentId)
+    context!!.contentResolver.notifyChange(DocumentsContract.buildChildDocumentsUri(authority, documentId), null)
   }
 
-  private fun parseDocId(documentId: String): Pair<String, String> {
-    val idx = documentId.indexOf(":/")
-    if (idx == -1) return Pair(documentId, "")
-    return Pair(documentId.substring(0, idx), documentId.substring(idx + 2))
-  }
-
-  private fun getMimeTypeFromPath(name: String): String {
-    val ext = name.substringAfterLast('.', "").lowercase()
-    if (ext.isEmpty()) return "application/octet-stream"
-    return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
-  }
+  private fun mimeTypeOf(name: String): String =
+    MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
+      ?: "application/octet-stream"
 }

@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Android: Sharing and the File Manager Shortcut on a Cold Start** — Sharing files to the app, or opening the file manager from the app icon's menu, while the app was closed only showed the main screen. The file browser now opens as soon as the app has started, or once the vault is unlocked.
+- **Mounts, Serves and Jobs Refused by rclone 1.77** — rclone 1.77 refuses a call that sets an option it only reads process-wide, and new remotes were saved with one of them (`max_buffer_memory`). These options never had an effect on a single mount or job. They are now left out, also for profiles that already contain them.
+- **Archives and Cryptcheck With rclone 1.77** — rclone 1.77 turns off the command these use unless it is enabled at start. The app now enables it for its own local engine. For a remote backend, start rclone with `--rc-enable-command`.
+- **Saved Rclone Flags With rclone 1.77** — One saved flag that rclone refuses, such as `metadata_mapper`, no longer keeps the other saved flags from being applied at start.
+- **Android: Quit Left the App Running** — If the app had been swiped away while it kept running in the background, **Quit** in its notification did not end it, and opening it again stayed on "Shutting Down". Quit now always ends the app.
+- **Android: White Screen After Going Back** — With running in the background turned off, leaving the app with the Back button and opening it again could show an empty white screen.
+- **Android: No Notification After the First Start** — The notification for running in the background stayed hidden until the app was started again if you allowed notifications after it had started. It now appears as soon as you allow them. If you refused notifications, turning the background setting on asks for them again.
+- **Android: Theme Stuck After Reopening** — After the app was swiped away and opened again while it kept running, the **System** theme no longer followed the phone's light and dark mode. It now does, also for a change made while the app was closed.
+- **White Flash at Start in Dark Mode** — The window now starts in the system's light or dark colours instead of always starting white.
+- **Android: Shared Files Lost During an Upload** — Swiping the app away and opening it again deleted the copies of files shared to it, even while they were still uploading.
+- **Android: Remotes in the Files App** — Copying, moving or renaming onto a name that already exists now keeps both items instead of replacing the old one. Moving or copying a folder keeps its empty subfolders, folders on remotes such as SFTP open at the right place, and a remote that is not mounted is refused for every action.
+
 ## [0.3.9] - 2026-12-21
 
 ### Added

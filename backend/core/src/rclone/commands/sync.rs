@@ -14,8 +14,8 @@ use crate::utils::types::remotes::ProfileParams;
 use crate::utils::types::starter::Starter;
 
 use super::common::{
-    ResolvedProfile, backend_os, connect_path, is_directory, parse_fs, remote_connections,
-    split_file_path,
+    ResolvedProfile, backend_os, connect_path, drop_global_options, is_directory, parse_fs,
+    remote_connections, split_file_path,
 };
 use super::index::{move_index_options, narrow_to_changes};
 use super::job::{JobMetadata, SubmitJobOptions};
@@ -273,6 +273,13 @@ impl GenericTransferParams {
         }
         builder.with_backend_options(backend_opts.as_ref());
         builder.with_runtime_remote_options(self.runtime_remote_options.as_ref())?;
+        // These two may run as a command of their own, where the global options do work.
+        if !matches!(
+            self.transfer_type,
+            OperationType::Archivecreate | OperationType::Cryptcheck
+        ) {
+            drop_global_options(builder.as_map_mut());
+        }
         Ok(builder.build())
     }
 
@@ -470,6 +477,7 @@ pub(crate) async fn build_special_transfer_payload(
     if backend.is_librclone_local() {
         let object = body.as_object_mut().ok_or_else(|| invalid_option("body"))?;
         object.remove("_path");
+        drop_global_options(object);
         return Ok((endpoint, body));
     }
     let transport = RoutingTransport::for_backend(app.clone(), backend.clone());
@@ -2643,6 +2651,7 @@ mod tests {
                 .arg("--config")
                 .arg(&config)
                 .args(["rcd", "--rc-no-auth", "--rc-addr", &address])
+                .env("RCLONE_RC_ENABLE_COMMAND", "true")
                 .stdout(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
                 .spawn()

@@ -1,13 +1,15 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { AndroidShareService } from './android-share.service';
-import { NautilusService } from './nautilus.service';
+import { AppNavigationService } from './app-navigation.service';
+import { VaultService } from '../security/vault.service';
 
 describe('AndroidShareService', () => {
   let service: AndroidShareService;
-  let mockNautilusService: {
-    newNautilusWindow: ReturnType<typeof vi.fn>;
-  };
+  const ready = signal(true);
+  const accessible = signal(true);
+  const openWorkspace = vi.fn();
   let mockBridge: {
     getPendingSharedFiles: ReturnType<typeof vi.fn>;
     getPendingRoute: ReturnType<typeof vi.fn>;
@@ -15,9 +17,9 @@ describe('AndroidShareService', () => {
   };
 
   beforeEach(() => {
-    mockNautilusService = {
-      newNautilusWindow: vi.fn().mockResolvedValue(undefined),
-    };
+    ready.set(true);
+    accessible.set(true);
+    openWorkspace.mockReset().mockResolvedValue(undefined);
 
     mockBridge = {
       getPendingSharedFiles: vi.fn().mockReturnValue('[]'),
@@ -32,7 +34,11 @@ describe('AndroidShareService', () => {
     );
 
     TestBed.configureTestingModule({
-      providers: [AndroidShareService, { provide: NautilusService, useValue: mockNautilusService }],
+      providers: [
+        AndroidShareService,
+        { provide: AppNavigationService, useValue: { ready, openWorkspace } },
+        { provide: VaultService, useValue: { isAccessible: accessible } },
+      ],
     });
 
     service = TestBed.inject(AndroidShareService);
@@ -55,7 +61,8 @@ describe('AndroidShareService', () => {
       '/cache/shared_files/photo1.jpg',
       '/cache/shared_files/photo2.jpg',
     ]);
-    expect(mockNautilusService.newNautilusWindow).toHaveBeenCalledWith(null, null);
+    TestBed.tick();
+    expect(openWorkspace).toHaveBeenCalledExactlyOnceWith('nautilus');
   });
 
   it('should initialize and open Nautilus when cold start route is nautilus', () => {
@@ -64,7 +71,45 @@ describe('AndroidShareService', () => {
     service.initialize();
 
     expect(mockBridge.getPendingRoute).toHaveBeenCalled();
-    expect(mockNautilusService.newNautilusWindow).toHaveBeenCalledWith(null, null);
+    TestBed.tick();
+    expect(openWorkspace).toHaveBeenCalledExactlyOnceWith('nautilus');
+  });
+
+  it.each(['share', 'shortcut'])(
+    'keeps a cold start %s until the app is unlocked and has started',
+    source => {
+      ready.set(false);
+      accessible.set(false);
+      if (source === 'share') mockBridge.getPendingSharedFiles.mockReturnValue('["photo.jpg"]');
+      else mockBridge.getPendingRoute.mockReturnValue('nautilus');
+      service.initialize();
+      TestBed.tick();
+      expect(openWorkspace).not.toHaveBeenCalled();
+
+      accessible.set(true);
+      TestBed.tick();
+      expect(openWorkspace).not.toHaveBeenCalled();
+
+      ready.set(true);
+      TestBed.tick();
+      expect(openWorkspace).toHaveBeenCalledExactlyOnceWith('nautilus');
+
+      // Locking and unlocking later does not open it again.
+      accessible.set(false);
+      TestBed.tick();
+      accessible.set(true);
+      TestBed.tick();
+      expect(openWorkspace).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('takes the queued route of a warm start so a reload does not open it again', () => {
+    service.initialize();
+    mockBridge.getPendingRoute.mockClear();
+    window.dispatchEvent(new CustomEvent('android-navigate-route', { detail: { route: 'other' } }));
+    TestBed.tick();
+    expect(mockBridge.getPendingRoute).toHaveBeenCalledOnce();
+    expect(openWorkspace).not.toHaveBeenCalled();
   });
 
   it('should handle runtime android-share-files CustomEvent during warm start', () => {
@@ -78,7 +123,8 @@ describe('AndroidShareService', () => {
     );
 
     expect(service.pendingSharedPaths()).toEqual(['/cache/shared_files/incoming.pdf']);
-    expect(mockNautilusService.newNautilusWindow).toHaveBeenCalledWith(null, null);
+    TestBed.tick();
+    expect(openWorkspace).toHaveBeenCalledExactlyOnceWith('nautilus');
   });
 
   it('should ignore android-share-files event with empty paths', () => {
@@ -102,7 +148,8 @@ describe('AndroidShareService', () => {
       })
     );
 
-    expect(mockNautilusService.newNautilusWindow).toHaveBeenCalledWith(null, null);
+    TestBed.tick();
+    expect(openWorkspace).toHaveBeenCalledExactlyOnceWith('nautilus');
   });
 
   it('cleans only successfully uploaded paths', async () => {
@@ -180,7 +227,7 @@ describe('AndroidShareService', () => {
     service.initialize();
     TestBed.resetTestingModule();
     window.dispatchEvent(new CustomEvent('android-share-files', { detail: { paths: ['late'] } }));
-    expect(mockNautilusService.newNautilusWindow).not.toHaveBeenCalled();
+    expect(openWorkspace).not.toHaveBeenCalled();
   });
 
   it('should clear pending paths and call native clearSharedFiles on cancel', () => {

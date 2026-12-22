@@ -236,11 +236,7 @@ export class AppComponent implements OnInit {
           return;
         }
 
-        if (
-          this.nautilusService.targetPath() ||
-          this.nautilusService.selectedNautilusRemote() ||
-          this.androidShareService.pendingSharedPaths().length > 0
-        ) {
+        if (this.nautilusService.targetPath() || this.nautilusService.selectedNautilusRemote()) {
           return;
         }
 
@@ -252,11 +248,7 @@ export class AppComponent implements OnInit {
   }
 
   private async applyDefaultView(): Promise<void> {
-    if (
-      this.nautilusService.targetPath() ||
-      this.nautilusService.selectedNautilusRemote() ||
-      this.androidShareService.pendingSharedPaths().length > 0
-    ) {
+    if (this.nautilusService.targetPath() || this.nautilusService.selectedNautilusRemote()) {
       return;
     }
 

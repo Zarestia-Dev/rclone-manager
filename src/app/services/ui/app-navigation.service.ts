@@ -25,6 +25,8 @@ export class AppNavigationService {
   private readonly flowOverlay = inject(FlowOverlayService);
   private readonly mainOverlay = inject(MainUiOverlayService);
   private readonly started = signal(false);
+  /** Whether the base view and the history are set up, so a workspace can be opened on them. */
+  readonly ready = this.started.asReadonly();
   private readonly restoringWorkspace = signal(false);
   private workspaceRequest = 0;
   private restoreRequest = 0;

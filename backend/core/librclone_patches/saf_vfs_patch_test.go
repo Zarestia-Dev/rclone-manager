@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/base64"
 	"os"
 	"path/filepath"
 	"testing"
@@ -17,8 +16,6 @@ func TestVfsEndpointsRegistration(t *testing.T) {
 		"vfs/stream/list",
 		"vfs/stream/stat",
 		"vfs/stream/open",
-		"vfs/stream/read",
-		"vfs/stream/write",
 		"vfs/stream/close",
 		"vfs/stream/forget",
 		"vfs/stream/busy",
@@ -52,18 +49,9 @@ func TestVfsStreamOpenReadWriteClose(t *testing.T) {
 	}
 
 	// 2. Write content
-	b64Data := base64.StdEncoding.EncodeToString([]byte(content))
-	writeRes, err := rcVfsWrite(context.Background(), rc.Params{
-		"handle_id": handleID,
-		"offset":    int64(0),
-		"data":      b64Data,
-	})
-	if err != nil {
-		t.Fatalf("rcVfsWrite failed: %v", err)
-	}
-	bytesWritten, _ := writeRes["bytes_written"].(int)
-	if bytesWritten != len(content) {
-		t.Errorf("expected %d bytes written, got %d", len(content), bytesWritten)
+	data := []byte(content)
+	if n := RcloneVfsWrite(handleID, 0, int32(len(data)), &data[0]); int(n) != len(data) {
+		t.Fatalf("expected %d bytes written, got %d", len(data), n)
 	}
 
 	// 3. Close write handle
@@ -95,23 +83,12 @@ func TestVfsStreamOpenReadWriteClose(t *testing.T) {
 	}
 
 	// 5. Read chunk from offset 0
-	readRes, err := rcVfsRead(context.Background(), rc.Params{
-		"handle_id": readHandleID,
-		"offset":    int64(0),
-		"count":     int64(len(content)),
-	})
-	if err != nil {
-		t.Fatalf("rcVfsRead failed: %v", err)
+	got := make([]byte, len(content))
+	if n := RcloneVfsRead(readHandleID, 0, int32(len(got)), &got[0]); int(n) != len(got) {
+		t.Fatalf("expected %d bytes read, got %d", len(got), n)
 	}
-
-	readDataB64, _ := readRes["data"].(string)
-	decodedBytes, err := base64.StdEncoding.DecodeString(readDataB64)
-	if err != nil {
-		t.Fatalf("failed to decode base64 read data: %v", err)
-	}
-
-	if string(decodedBytes) != content {
-		t.Errorf("expected read content %q, got %q", content, string(decodedBytes))
+	if string(got) != content {
+		t.Errorf("expected read content %q, got %q", content, got)
 	}
 
 	// 6. Close read handle
@@ -158,13 +135,44 @@ func TestVfsStreamListAndStat(t *testing.T) {
 	if !ok || len(list) < 2 {
 		t.Fatalf("expected at least 2 entries in list, got %v", listRes)
 	}
+}
 
-	// 3. Forget cache
-	forgetRes, err := rcVfsForget(context.Background(), rc.Params{
-		"fs": tmpDir,
-	})
-	if err != nil || forgetRes["success"] != true {
-		t.Fatalf("rcVfsForget failed: %v", err)
+// Names are checked and files changed through rclone calls on the remote, so the VFS has to be
+// told, or a new folder does not exist for it and a renamed one still does.
+func TestVfsStreamForgetShowsChangesOfTheRemote(t *testing.T) {
+	tmpDir := t.TempDir()
+	stat := func() error {
+		_, err := rcVfsStat(context.Background(), rc.Params{"fs": tmpDir, "remote": "sub/new"})
+		return err
+	}
+	if err := os.Mkdir(filepath.Join(tmpDir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if stat() == nil {
+		t.Fatal("folder exists before it was created")
+	}
+	if err := os.Mkdir(filepath.Join(tmpDir, "sub", "new"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if stat() == nil {
+		t.Fatal("the VFS saw the change by itself, so this test proves nothing")
+	}
+	forget := func() {
+		t.Helper()
+		if _, err := rcVfsForget(context.Background(), rc.Params{"fs": tmpDir, "remote": "sub"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	forget()
+	if err := stat(); err != nil {
+		t.Fatalf("new folder is not visible: %v", err)
+	}
+	if err := os.Remove(filepath.Join(tmpDir, "sub", "new")); err != nil {
+		t.Fatal(err)
+	}
+	forget()
+	if stat() == nil {
+		t.Fatal("removed folder is still visible")
 	}
 }
 
@@ -420,12 +428,9 @@ func TestVfsStreamTruncatingOverwriteDropsOldTail(t *testing.T) {
 			t.Fatalf("open %q: %v", mode, err)
 		}
 		handleID := res["handle_id"].(int64)
-		if _, err := rcVfsWrite(context.Background(), rc.Params{
-			"handle_id": handleID,
-			"offset":    int64(0),
-			"data":      base64.StdEncoding.EncodeToString([]byte(content)),
-		}); err != nil {
-			t.Fatalf("write %q: %v", mode, err)
+		data := []byte(content)
+		if n := RcloneVfsWrite(handleID, 0, int32(len(data)), &data[0]); int(n) != len(data) {
+			t.Fatalf("write %q: %d bytes written", mode, n)
 		}
 		if _, err := rcVfsClose(context.Background(), rc.Params{"handle_id": handleID}); err != nil {
 			t.Fatalf("close %q: %v", mode, err)
@@ -518,12 +523,9 @@ func TestVfsBusyUntilWriteBackUploaded(t *testing.T) {
 		t.Fatalf("rcVfsOpen write failed: %v", err)
 	}
 	handleID := openRes["handle_id"].(int64)
-	if _, err := rcVfsWrite(context.Background(), rc.Params{
-		"handle_id": handleID,
-		"offset":    int64(0),
-		"data":      base64.StdEncoding.EncodeToString([]byte("uploaded after close")),
-	}); err != nil {
-		t.Fatalf("rcVfsWrite failed: %v", err)
+	data := []byte("uploaded after close")
+	if n := RcloneVfsWrite(handleID, 0, int32(len(data)), &data[0]); int(n) != len(data) {
+		t.Fatalf("%d bytes written", n)
 	}
 	if _, err := rcVfsClose(context.Background(), rc.Params{"handle_id": handleID}); err != nil {
 		t.Fatalf("rcVfsClose failed: %v", err)

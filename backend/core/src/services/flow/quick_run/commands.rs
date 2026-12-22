@@ -583,7 +583,8 @@ mod tests {
 
         let obj = body.as_object().unwrap();
         assert_eq!(obj.get("value_of_rclone").unwrap(), "mapped_val");
-        assert_eq!(obj.get("bwlimit").unwrap(), "10M");
+        // Saved with the quick run, but rclone takes it only process-wide.
+        assert!(obj.get("bwlimit").is_none());
         assert_eq!(obj.get("dry_run").unwrap(), true);
     }
 

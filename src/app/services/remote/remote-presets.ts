@@ -38,7 +38,6 @@ const BASE_PRESET: PresetValues = {
   },
   backend: {
     buffer_size: '32M',
-    max_buffer_memory: '2G',
     log_level: 'INFO',
     transfers: 8,
   },

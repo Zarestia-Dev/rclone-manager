@@ -34,4 +34,19 @@ class RcloneDocumentsProviderTest {
     assertEquals(".hidden (1)", numberedName(".hidden", isDir = false, n = 1))
     assertEquals("my.folder (3)", numberedName("my.folder", isDir = true, n = 3))
   }
+
+  @Test fun splitsDocumentIds() {
+    assertEquals("drive" to "", parseDocumentId("drive:/"))
+    assertEquals("drive" to "docs/a.txt", parseDocumentId("drive:/docs/a.txt"))
+    assertEquals("drive" to "docs", parseDocumentId("drive:/docs/"))
+    assertEquals("drive" to "a:/b", parseDocumentId("drive:/a:/b"))
+    assertEquals("drive" to "", parseDocumentId("drive"))
+  }
+
+  @Test fun walksPaths() {
+    assertEquals("a", childPath("", "a"))
+    assertEquals("docs/a", childPath("docs", "a"))
+    assertEquals("", parentPath("a"))
+    assertEquals("docs/sub", parentPath("docs/sub/a"))
+  }
 }

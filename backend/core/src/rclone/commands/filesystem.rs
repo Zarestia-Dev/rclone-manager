@@ -6,7 +6,7 @@ use crate::context::AppHandle;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::rclone::commands::common::RclonePayloadBuilder;
+use crate::rclone::commands::common::{RclonePayloadBuilder, drop_global_options};
 use crate::rclone::commands::job::{
     JobMetadata, SubmitJobOptions, run_job, submit_job_with_options,
 };
@@ -349,6 +349,7 @@ impl TransferOptions {
         builder
             .with_filter_options(block("filter").as_ref())
             .with_backend_options(block("backend").as_ref());
+        drop_global_options(builder.as_map_mut());
         Self {
             options: std::mem::take(builder.as_map_mut()),
             remotes: block("remotes").unwrap_or_default(),
@@ -808,7 +809,7 @@ mod tests {
             "copy": {"check_first": true, "--max-transfer": "1G"},
             "move": {"delete_empty_src_dirs": true},
             "filter": {"exclude": ["*.tmp"], "MinSize": "1k"},
-            "backend": {"transfers": 8, "LowLevelRetries": 20, "BwLimit": ""},
+            "backend": {"transfers": 8, "LowLevelRetries": 20, "BwLimit": "1M", "max_buffer_memory": "2G"},
             "sync": {"track_renames": true},
         });
         let copy = TransferOptions::from_values(&values, TransferMode::Copy);

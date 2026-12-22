@@ -1,7 +1,9 @@
 package com.rclone.manager
 
-import android.content.Context
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.os.Build
@@ -13,17 +15,23 @@ import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.MimeTypeMap
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
+import androidx.core.content.IntentCompat
+import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.lang.ref.WeakReference
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -55,7 +63,7 @@ class MainActivity : TauriActivity() {
       current?.get()?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true
 
     // Kept outside the activity: the page holds on to the bridge object it loaded with, which
-    // keep-alive may have replaced with a newer activity since.
+    // a newer activity may have replaced since.
     private val pendingSharedPaths = mutableListOf<String>()
     private var pendingRoute: String? = null
     /** Set while the system picker of an upload is open, so a second request waits for it. */
@@ -66,11 +74,14 @@ class MainActivity : TauriActivity() {
     }
 
     /**
-     * Tauri's plugins keep the activity they were loaded with, which keep-alive may have
-     * replaced since, so its own finish would miss the activity hosting the window.
+     * Tauri's plugins keep the activity they were loaded with, which a newer one may have
+     * replaced since, so its own finish would miss the activity hosting the window. Returns
+     * false when no activity exists.
      */
-    fun finishForQuit() {
-      current?.get()?.let { activity -> activity.runOnUiThread { activity.finishAndRemoveTask() } }
+    fun finishForQuit(): Boolean {
+      val activity = current?.get() ?: return false
+      activity.runOnUiThread { activity.finishAndRemoveTask() }
+      return true
     }
   }
 
@@ -90,10 +101,8 @@ class MainActivity : TauriActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
-    val isNightMode = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-    val windowInsetsController = WindowCompat.getInsetsController(window, window.decorView)
-    windowInsetsController.isAppearanceLightStatusBars = !isNightMode
-    windowInsetsController.isAppearanceLightNavigationBars = !isNightMode
+    val nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+    applyBarIcons(isDark = nightMode == Configuration.UI_MODE_NIGHT_YES)
 
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
       override fun handleOnBackPressed() {
@@ -101,21 +110,17 @@ class MainActivity : TauriActivity() {
         if (webView != null && webView.canGoBack()) {
           webView.goBack()
         } else {
-          if (RcloneKeepAliveService.isRunning()) {
-            moveTaskToBack(true)
-          } else {
-            finish()
-          }
+          moveTaskToBack(true)
         }
       }
     })
 
     RcloneSafBridge.ensureInitialized(applicationContext)
 
-    // Request permissions and clean up temporary cache directories only on clean cold start
     if (savedInstanceState == null) {
       requestAppPermissions()
-      cleanupTempDirs()
+      // A window that outlived its activity may still be uploading these.
+      if (sAppWebView == null) sharedFilesDir().deleteRecursively()
     }
 
     super.onCreate(savedInstanceState)
@@ -129,6 +134,7 @@ class MainActivity : TauriActivity() {
       (cached.parent as? ViewGroup)?.removeView(cached)
       setContentView(cached)
       appWebView = cached
+      updateCachedWebView(resources.configuration)
       cached.addJavascriptInterface(this, "__rclone__")
       cached.onResume()
       cached.resumeTimers()
@@ -136,27 +142,39 @@ class MainActivity : TauriActivity() {
     lastActivityId = id
 
     handleShareIntent(intent)
-    handleOpenSystemFilesIntent(intent)
     handleRouteIntent(intent)
   }
 
-  // While keep-alive runs, the Rust window and WebView outlive this activity so the backend
-  // keeps serving; tao and wry only keep them when the destruction looks like a config change.
-  private fun preservesRustWindow(): Boolean =
-    !RcloneSafBridge.quitRequested && RcloneKeepAliveService.isRunning()
+  // The Rust window and WebView outlive this activity until the user quits: Tauri creates its
+  // window once per process, so without it a later activity would stay blank. tao and wry only
+  // keep them when the destruction looks like a config change.
+  private fun preservesRustWindow(): Boolean = !RcloneSafBridge.quitRequested
 
-  override fun isChangingConfigurations(): Boolean {
-    if (preservesRustWindow()) {
-      return true
-    }
-    return super.isChangingConfigurations()
+  override fun isChangingConfigurations(): Boolean =
+    preservesRustWindow() || super.isChangingConfigurations()
+
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    updateCachedWebView(newConfig)
+  }
+
+  // A WebView keeps the context of the activity it was created in, and Android stops updating
+  // that one when it is destroyed. A carried-over page would stay in the old light or dark mode.
+  private fun updateCachedWebView(config: Configuration) {
+    val webView = appWebView ?: return
+    if (webView.context === this) return
+    @Suppress("DEPRECATION")
+    webView.resources.updateConfiguration(config, resources.displayMetrics)
+    // The page's mode comes from the theme, which keeps its old values until it is rebased.
+    ResourcesCompat.ThemeCompat.rebase(webView.context.theme)
+    webView.dispatchConfigurationChanged(config)
   }
 
   override fun onPause() {
     super.onPause()
     // Hides the page, which fires visibilitychange and slows the status polling, without
     // pausing JavaScript. Wry only does this for the WebView it created, not for one that
-    // keep-alive carried over from an earlier activity.
+    // was carried over from an earlier activity.
     appWebView?.onPause()
     // Work the page started must not stall while the service keeps the process alive.
     if (!RcloneKeepAliveService.isRunning()) {
@@ -168,13 +186,14 @@ class MainActivity : TauriActivity() {
     super.onResume()
     appWebView?.onResume()
     appWebView?.resumeTimers()
+    RcloneKeepAliveService.showNotificationOnceAllowed()
   }
 
   override fun onDestroy() {
     if (current?.get() === this) current = null
     appWebView?.removeJavascriptInterface("__rclone__")
     if (preservesRustWindow()) {
-      Logger.info("MainActivity: Keep-alive active, detaching WebView but preserving in memory")
+      Logger.info("MainActivity: Detaching the WebView for the next activity")
       (appWebView?.parent as? ViewGroup)?.removeView(appWebView)
       appWebView = null
       super.onDestroy()
@@ -185,48 +204,19 @@ class MainActivity : TauriActivity() {
     super.onDestroy()
   }
 
-  private fun cleanupTempDirs() {
-    try {
-      File(cacheDir, "temp_views").deleteRecursively()
-      File(cacheDir, "shared_files").deleteRecursively()
-    } catch (e: Exception) {
-      e.printStackTrace()
-    }
-  }
-
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     handleShareIntent(intent)
-    handleOpenSystemFilesIntent(intent)
     handleRouteIntent(intent)
   }
 
   private fun handleRouteIntent(intent: Intent?) {
-    if (intent == null) return
-    val route = intent.getStringExtra("route") ?: return
+    val route = intent?.getStringExtra("route") ?: return
     intent.removeExtra("route")
-    if (route.isNotEmpty()) {
-      synchronized(pendingSharedPaths) {
-        pendingRoute = route
-      }
-      notifyNavigateRoute(route)
+    synchronized(pendingSharedPaths) {
+      pendingRoute = route
     }
-  }
-
-  private fun notifyNavigateRoute(route: String) {
-    val escaped = route.replace("\\", "\\\\").replace("\"", "\\\"")
-    dispatchPageEvent("android-navigate-route", "{route:\"$escaped\"}")
-  }
-
-  private fun handleOpenSystemFilesIntent(intent: Intent?) {
-    if (intent == null) return
-    if (intent.action == "com.rclone.manager.OPEN_SYSTEM_FILES") {
-      val remoteName = intent.getStringExtra("remote") ?: return
-      intent.action = null
-      openSystemFileBrowserWithCallback(remoteName) {
-        moveTaskToBack(true)
-      }
-    }
+    dispatchPageEvent("android-navigate-route", "{route:${JSONObject.quote(route)}}")
   }
 
   /**
@@ -237,6 +227,8 @@ class MainActivity : TauriActivity() {
     super.onWebViewCreate(webView)
     sAppWebView = webView
     appWebView = webView
+    // White by default, which flashes on a dark screen until the page is drawn.
+    webView.setBackgroundColor(getColor(R.color.window_background))
     webView.addJavascriptInterface(this, "__rclone__")
   }
 
@@ -245,8 +237,8 @@ class MainActivity : TauriActivity() {
   // ---------------------------------------------------------------------------
 
   /**
-   * Handles incoming ACTION_SEND / ACTION_SEND_MULTIPLE intents from other apps.
-   * Copies the shared content to app cache asynchronously and notifies Angular via a CustomEvent or queue.
+   * Handles what other apps share: copies it into the cache off the main thread, then queues
+   * the copies for the page and tells it.
    */
   private fun handleShareIntent(intent: Intent?) {
     val action = intent?.action ?: return
@@ -254,14 +246,8 @@ class MainActivity : TauriActivity() {
 
     val uris = mutableListOf<Uri>()
 
-    // 1. Check EXTRA_STREAM (compat across all Android versions)
     if (action == Intent.ACTION_SEND) {
-      val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-      } else {
-        @Suppress("DEPRECATION")
-        intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-      }
+      val uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
       if (uri != null) {
         uris.add(uri)
       } else {
@@ -274,17 +260,11 @@ class MainActivity : TauriActivity() {
           return
         }
       }
-    } else if (action == Intent.ACTION_SEND_MULTIPLE) {
-      val list = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
-      } else {
-        @Suppress("DEPRECATION")
-        intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
-      }
-      if (list != null) uris.addAll(list)
+    } else {
+      IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let { uris.addAll(it) }
     }
 
-    // 2. Also check ClipData (modern Android 10+ standard used by Google Photos, Samsung Gallery, etc.)
+    // Galleries put the shared items here, sometimes only here.
     val clipData = intent.clipData
     if (clipData != null) {
       for (i in 0 until clipData.itemCount) {
@@ -295,10 +275,9 @@ class MainActivity : TauriActivity() {
       }
     }
 
-    // Clear intent action so activity re-creations (e.g. rotation) don't re-trigger
+    // A recreated activity gets the same intent again.
     intent.action = null
 
-    // Run file copying in background executor to prevent UI thread lock / ANR on large files
     shareExecutor.execute { queueSharedFiles(uris.mapNotNull { resolveContentUri(it) }) }
   }
 
@@ -307,7 +286,7 @@ class MainActivity : TauriActivity() {
     synchronized(pendingSharedPaths) {
       pendingSharedPaths.addAll(paths)
     }
-    notifyShareFiles(paths)
+    dispatchPageEvent("android-share-files", "{paths:${JSONArray(paths)}}")
   }
 
   private fun saveSharedText(text: String, subject: String?): String? {
@@ -422,7 +401,7 @@ class MainActivity : TauriActivity() {
   }
 
   private fun copyDocumentChildren(tree: Uri, parentId: String, target: File) {
-    if (!target.mkdirs() && !target.isDirectory) throw java.io.IOException("Cannot create ${target.name}")
+    if (!target.mkdirs() && !target.isDirectory) throw IOException("Cannot create ${target.name}")
     val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
     val columns = arrayOf(
       DocumentsContract.Document.COLUMN_DOCUMENT_ID,
@@ -440,7 +419,7 @@ class MainActivity : TauriActivity() {
         val modified = if (cursor.isNull(3)) null else cursor.getLong(3).takeIf { it > 0 }
         entries.add(Child(id, name, isDir, modified))
       }
-    } ?: throw java.io.IOException("Cannot list ${target.name}")
+    } ?: throw IOException("Cannot list ${target.name}")
     for (entry in entries) {
       val child = File(target, entry.name)
       if (entry.isDir) {
@@ -448,7 +427,7 @@ class MainActivity : TauriActivity() {
       } else {
         val uri = DocumentsContract.buildDocumentUriUsingTree(tree, entry.id)
         val input = contentResolver.openInputStream(uri)
-          ?: throw java.io.IOException("Cannot open ${entry.name}")
+          ?: throw IOException("Cannot open ${entry.name}")
         input.use { source -> FileOutputStream(child).use { output -> source.copyTo(output) } }
         // The upload carries the file's own modification time, not the copy's.
         entry.modified?.let { child.setLastModified(it) }
@@ -462,11 +441,6 @@ class MainActivity : TauriActivity() {
 
   private fun notifyUploadPick(detail: String) {
     dispatchPageEvent("android-upload-picked", detail)
-  }
-
-  /** Dispatches `android-share-files` CustomEvent to Angular with a list of local paths. */
-  private fun notifyShareFiles(paths: List<String>) {
-    dispatchPageEvent("android-share-files", "{paths:${JSONArray(paths)}}")
   }
 
   /** Dispatches the CustomEvent `name` to the page; `detail` is a JavaScript expression. */
@@ -566,39 +540,60 @@ class MainActivity : TauriActivity() {
   @JavascriptInterface
   fun setSystemTheme(isDark: Boolean) {
     val activity = current?.get() ?: this
-    activity.runOnUiThread {
-      val windowInsetsController = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
-      windowInsetsController.isAppearanceLightStatusBars = !isDark
-      windowInsetsController.isAppearanceLightNavigationBars = !isDark
+    activity.runOnUiThread { activity.applyBarIcons(isDark) }
+  }
+
+  private fun applyBarIcons(isDark: Boolean) {
+    WindowCompat.getInsetsController(window, window.decorView).apply {
+      isAppearanceLightStatusBars = !isDark
+      isAppearanceLightNavigationBars = !isDark
     }
   }
 
   @JavascriptInterface
-  fun isBatteryOptimizationIgnored(): Boolean {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-      val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-      return pm?.isIgnoringBatteryOptimizations(packageName) ?: true
-    }
-    return true
-  }
+  fun isBatteryOptimizationIgnored(): Boolean =
+    getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
 
   @JavascriptInterface
   fun requestIgnoreBatteryOptimizations() {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-      try {
-        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-        if (pm != null && !pm.isIgnoringBatteryOptimizations(packageName)) {
-          val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-            data = Uri.parse("package:$packageName")
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-          }
-          startActivity(intent)
-        }
-      } catch (e: Exception) {
-        Logger.error("requestIgnoreBatteryOptimizations failed: ${e.message}")
-      }
+    try {
+      startActivity(settingsIntent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS))
+    } catch (e: Exception) {
+      Logger.error("requestIgnoreBatteryOptimizations failed: ${e.message}")
     }
   }
+
+  /**
+   * Asks for the notification permission. Android shows its dialog only until the user has
+   * refused twice; after that, and before Android 13, the app's notification settings open.
+   */
+  @JavascriptInterface
+  fun requestNotifications() {
+    if (NotificationManagerCompat.from(this).areNotificationsEnabled()) return
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+      shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+    ) {
+      runOnUiThread { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100) }
+      return
+    }
+    try {
+      startActivity(
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+          Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        } else {
+          settingsIntent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        }
+      )
+    } catch (e: Exception) {
+      Logger.error("requestNotifications failed: ${e.message}")
+    }
+  }
+
+  /** A settings screen for this app. */
+  private fun settingsIntent(action: String): Intent =
+    Intent(action, Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
   @JavascriptInterface
   fun isAllFilesAccessGranted(): Boolean =
@@ -608,10 +603,7 @@ class MainActivity : TauriActivity() {
   fun requestAllFilesAccess() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
     try {
-      startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-        data = Uri.parse("package:$packageName")
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      })
+      startActivity(settingsIntent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION))
     } catch (e: Exception) {
       try {
         // Some devices only offer the list of all apps.
@@ -640,42 +632,6 @@ class MainActivity : TauriActivity() {
     }
   }
 
-  @JavascriptInterface
-  fun openSystemFileBrowser(remoteName: String) {
-    openSystemFileBrowserWithCallback(remoteName, null)
-  }
-
-  fun openSystemFileBrowserWithCallback(remoteName: String, onComplete: (() -> Unit)? = null) {
-    runOnUiThread {
-      try {
-        val authority = "$packageName.documents"
-        val rootUri = if (remoteName.isNotBlank()) {
-          DocumentsContract.buildRootUri(authority, remoteName)
-        } else {
-          DocumentsContract.buildRootsUri(authority)
-        }
-
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-          setDataAndType(rootUri, DocumentsContract.Root.MIME_TYPE_ITEM)
-          addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        if (intent.resolveActivity(packageManager) != null) {
-          startActivity(intent)
-        } else {
-          val browseIntent = Intent("android.provider.action.BROWSE").apply {
-            data = rootUri
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-          }
-          startActivity(browseIntent)
-        }
-        onComplete?.invoke()
-      } catch (e: Exception) {
-        Logger.error("openSystemFileBrowser error: ${e.message}")
-      }
-    }
-  }
-
-
   /**
    * Opens the Android share sheet for a locally cached file.
    * Angular calls this after Rust streams the remote file to app cache.
@@ -701,35 +657,19 @@ class MainActivity : TauriActivity() {
   private fun getMimeType(path: String): String {
     val ext = path.substringAfterLast('.', "").lowercase()
     if (ext.isEmpty()) return "*/*"
-    return android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
+    return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
   }
 
-  // ---------------------------------------------------------------------------
-  // Storage permission & asset helpers (unchanged from original)
-  // ---------------------------------------------------------------------------
-
+  // All files access on Android 11+ is asked for from a banner (requestAllFilesAccess) instead of
+  // opening the system settings on every start until it is granted.
   private fun requestAppPermissions() {
-    val runtimePermissions = mutableListOf<String>()
-
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-        runtimePermissions.add(android.Manifest.permission.POST_NOTIFICATIONS)
+    val missing = buildList {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+        add(Manifest.permission.READ_EXTERNAL_STORAGE)
+        add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
       }
-    }
-
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-      if (checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-        runtimePermissions.add(android.Manifest.permission.READ_EXTERNAL_STORAGE)
-      }
-      if (checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-        runtimePermissions.add(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
-      }
-    }
-
-    if (runtimePermissions.isNotEmpty()) {
-      requestPermissions(runtimePermissions.toTypedArray(), 100)
-    }
-    // All files access on Android 11+ is asked for from a banner (requestAllFilesAccess) instead
-    // of opening the system settings on every start until it is granted.
+    }.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+    if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 100)
   }
 }

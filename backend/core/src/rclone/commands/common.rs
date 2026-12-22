@@ -215,6 +215,35 @@ pub struct CommonConfigParams {
     pub runtime_remote_options: Option<HashMap<String, Value>>,
 }
 
+/// rclone's options that only work process-wide, without separators as [`drop_global_options`]
+/// compares them. Set on one call they never did anything, and from 1.77 rclone refuses the call.
+const GLOBAL_ONLY_OPTIONS: [&str; 7] = [
+    "bwlimit",
+    "fscacheexpireduration",
+    "fscacheexpireinterval",
+    "maxbuffermemory",
+    "tpslimit",
+    "tpslimitburst",
+    "usemmap",
+];
+
+/// Leaves the [`GLOBAL_ONLY_OPTIONS`] a profile was saved with (new remotes were given
+/// `max_buffer_memory`) out of an RC call, under their flag name or their `_config` name.
+pub(crate) fn drop_global_options(body: &mut serde_json::Map<String, Value>) {
+    let keep = |key: &String, _: &mut Value| {
+        let name = key.replace(['_', '-'], "").to_ascii_lowercase();
+        let global = GLOBAL_ONLY_OPTIONS.contains(&name.as_str());
+        if global {
+            log::warn!("Option {key} only works process-wide; it is left out of this call");
+        }
+        !global
+    };
+    body.retain(keep);
+    if let Some(config) = body.get_mut("_config").and_then(Value::as_object_mut) {
+        config.retain(keep);
+    }
+}
+
 /// Builder for constructing rclone RC command payloads with uniform config layering.
 ///
 /// Handles:
@@ -1585,6 +1614,33 @@ mod tests {
         assert!(obj.get("vfs").is_none());
         assert!(obj.get("filter").is_none());
         assert!(obj.get("backend").is_none());
+    }
+
+    #[test]
+    fn global_options_are_left_out_of_a_call_under_every_name() {
+        let mut body = json!({
+            "fs": "drive:",
+            "max_buffer_memory": "2G",
+            "use-mmap": true,
+            "bwlimit_file": "1M",
+            "buffer_size": "32M",
+            "_config": {
+                "BwLimit": "1M", "TPSLimit": 10, "TPSLimitBurst": 2, "MaxBufferMemory": -1,
+                "FsCacheExpireDuration": "1m", "fs_cache_expire_interval": "1m", "Transfers": 4
+            },
+            "vfsOpt": {"CacheMode": "full"}
+        });
+        drop_global_options(body.as_object_mut().unwrap());
+        assert_eq!(
+            body,
+            json!({
+                "fs": "drive:",
+                "bwlimit_file": "1M",
+                "buffer_size": "32M",
+                "_config": {"Transfers": 4},
+                "vfsOpt": {"CacheMode": "full"}
+            })
+        );
     }
 
     #[test]

@@ -20,7 +20,9 @@ use crate::{
 
 use crate::rclone::backend::{routing_transport::RoutingTransport, types::Backend};
 
-use super::common::{CommonConfigParams, OperationContext, backend_os, parse_common_config};
+use super::common::{
+    CommonConfigParams, OperationContext, backend_os, drop_global_options, parse_common_config,
+};
 
 /// Parameters for mounting a remote filesystem
 #[derive(Debug, serde::Deserialize, Clone)]
@@ -126,6 +128,7 @@ impl MountParams {
             .with_filter_options(self.filter_options.as_ref())
             .with_backend_options(self.backend_options.as_ref());
         builder.with_runtime_remote_options(self.runtime_remote_options.as_ref())?;
+        drop_global_options(builder.as_map_mut());
         Ok(builder.build())
     }
 }
