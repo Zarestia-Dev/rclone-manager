@@ -16,7 +16,7 @@ pub async fn check_links(
     max_retries: usize,
     retry_delay_secs: u64,
 ) -> Result<CheckResult, String> {
-    let client = reqwest::Client::builder()
+    let client = crate::utils::http_client::client_builder()
         .timeout(std::time::Duration::from_secs(10))
         .build()
         .map_err(|e| e.to_string())?;

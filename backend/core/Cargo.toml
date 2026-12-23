@@ -33,6 +33,7 @@ url = "2"
 handlebars = "6"
 rumqttc = "0.25"
 rustls-native-certs = "0.8"
+webpki-root-certs = "1"
 rustls = { workspace = true }
 lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "tokio1", "tokio1-rustls-tls", "builder", "hostname"] }
 sys-locale = "0.3"

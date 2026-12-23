@@ -6,6 +6,7 @@ pub mod cron;
 pub mod dbus;
 pub mod format;
 pub mod github_client;
+pub mod http_client;
 pub mod i18n;
 pub mod io;
 pub mod json_helpers;

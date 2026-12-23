@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 fn client() -> Result<&'static reqwest::Client, String> {
     static CLIENT: std::sync::LazyLock<Result<reqwest::Client, String>> =
         std::sync::LazyLock::new(|| {
-            crate::utils::github_client::detect_stalls(reqwest::Client::builder())
+            crate::utils::github_client::detect_stalls(crate::utils::http_client::client_builder())
                 .user_agent("rclone-manager-updater")
                 .redirect(reqwest::redirect::Policy::custom(|attempt| {
                     if attempt.url().scheme() != "https" || attempt.previous().len() >= 5 {
