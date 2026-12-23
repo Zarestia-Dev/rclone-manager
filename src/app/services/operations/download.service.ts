@@ -1,8 +1,10 @@
-import { inject, Injectable } from '@angular/core';
+import { DestroyRef, inject, Injectable } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
 import { androidBridge } from '../infrastructure/platform/api-client.service';
+import { EventListenersService } from '../infrastructure/system/event-listeners.service';
 import { FileViewerService } from '../ui/file-viewer.service';
-import { Entry, Origin } from '@app/types';
+import { Entry, JOB_STATUS, JobChangeEvent, Origin } from '@app/types';
 import * as pathUtils from 'src/app/shared/utils/path.utils';
 
 /** How the app's commands name a file: a local file by its full path, without a remote. */
@@ -13,6 +15,11 @@ function source(remote: string, path: string, isLocal: boolean): { remote: strin
 @Injectable({ providedIn: 'root' })
 export class DownloadService extends TauriBaseService {
   private readonly fileViewerService = inject(FileViewerService);
+  private readonly eventListeners = inject(EventListenersService);
+  private readonly destroyRef = inject(DestroyRef);
+  /** The ZIPs the browser is saving, by file name, and how many of each. */
+  private readonly browserZips = new Map<string, number>();
+  private watchingBrowserZips = false;
 
   async download(
     remote: string,
@@ -68,12 +75,50 @@ export class DownloadService extends TauriBaseService {
       if (fs) params.set('remote', fs);
       for (const { path, isDir } of items) params.append(isDir ? 'dir' : 'file', path);
       const url = `${this.apiClient.getApiBase()}/stream/archive`;
+      this.watchBrowserZip(fileName);
       this.submitInBrowser(new URL(url, window.location.origin), params);
       return;
     }
     await this.saveAs(fileName, destination =>
       this.invokeCommand<string | null>('download_zip', { remote: fs, items, destination })
     );
+  }
+
+  /**
+   * When a ZIP job is stopped or fails, the server ends the answer early, but a browser may still
+   * keep the file as a finished download (Chromium does about half the time). The end of the job
+   * is the only reliable sign, so the user is told there that the saved file is incomplete.
+   */
+  private watchBrowserZip(fileName: string): void {
+    this.browserZips.set(fileName, (this.browserZips.get(fileName) ?? 0) + 1);
+    if (this.watchingBrowserZips) return;
+    this.watchingBrowserZips = true;
+    this.eventListeners
+      .listenToJobCacheChanged()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(event => this.onBrowserZipEnded(event));
+  }
+
+  private onBrowserZipEnded({ job, ended }: JobChangeEvent): void {
+    if (!ended || job?.job_type !== 'download' || job.origin !== 'filemanager') return;
+    const name = job.destination;
+    const pending = this.browserZips.get(name);
+    if (!pending) return;
+    if (pending > 1) this.browserZips.set(name, pending - 1);
+    else this.browserZips.delete(name);
+
+    if (job.status === JOB_STATUS.Stopped) {
+      this.notificationService.showError(
+        this.translate.instant('fileBrowser.fileViewer.zipStopped', { name })
+      );
+    } else if (job.status === JOB_STATUS.Failed) {
+      this.notificationService.showError(
+        this.translate.instant('fileBrowser.fileViewer.zipFailed', {
+          name,
+          error: this.backendTranslation.translateBackendMessage(job.error ?? ''),
+        })
+      );
+    }
   }
 
   /**
