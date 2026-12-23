@@ -41,7 +41,28 @@
     color: var(--warn-color);
     background: rgba(var(--warn-color-rgb), 0.08);
     box-shadow: inset 0 0 0 1px rgba(var(--warn-color-rgb), 0.25);
-    cursor: help;
+
+    .reason {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+// The button stands beside the reason, or below it over the full width when there is no room.
+.error-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+
+  .inline-status {
+    flex: 999 1 260px;
+  }
+
+  button {
+    flex: 1 0 auto;
   }
 }
 

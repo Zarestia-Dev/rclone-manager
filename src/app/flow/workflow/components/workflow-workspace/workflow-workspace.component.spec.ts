@@ -6,6 +6,7 @@ import { WorkflowStateService } from '../../../../services/flow/workflow-state.s
 import { WorkflowEngineService } from '../../../../services/flow/workflow-engine.service';
 import { WorkflowStorageService } from '../../../../services/flow/workflow-storage.service';
 import { RemoteFacadeService } from '../../../../services/facade/remote-facade.service';
+import { AppSettingsService } from '../../../../services/settings/app-settings.service';
 import { NotificationService } from '../../../../services/ui/notification.service';
 import { provideTranslateService } from '@ngx-translate/core';
 import { WorkflowDefinition, WorkflowTemplate } from '../../types/workflow.types';
@@ -19,6 +20,7 @@ describe('WorkflowWorkspaceComponent', () => {
   let notificationService: NotificationService;
   let presets: ReturnType<typeof signal<WorkflowTemplate[]>>;
   let executing: ReturnType<typeof signal<boolean>>;
+  const mascotShown = signal(false);
 
   beforeEach(async () => {
     presets = signal<WorkflowTemplate[]>([]);
@@ -100,6 +102,7 @@ describe('WorkflowWorkspaceComponent', () => {
     stateService = TestBed.inject(WorkflowStateService);
     storageService = TestBed.inject(WorkflowStorageService);
     notificationService = TestBed.inject(NotificationService);
+    Object.assign(TestBed.inject(AppSettingsService), { isMascotShown: mascotShown });
     fixture = TestBed.createComponent(WorkflowWorkspaceComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -120,6 +123,19 @@ describe('WorkflowWorkspaceComponent', () => {
     expect(pills?.textContent).toContain(recipe.nameKey);
     fixture.detectChanges();
     expect(storageService.loadPresetTemplates).toHaveBeenCalledOnce();
+  });
+
+  it('is greeted by Tia, or by the workflow icon without it', () => {
+    const empty = fixture.nativeElement.querySelector('.workflow-empty-state') as HTMLElement;
+    expect(empty.querySelector('app-mascot')).toBeNull();
+    expect(empty.querySelector('.workflow-empty-state-icon-ring')).toBeTruthy();
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    mascotShown.set(true);
+    fixture.detectChanges();
+    expect(empty.querySelector('app-mascot')).toBeTruthy();
+    expect(empty.querySelector('.workflow-empty-state-icon-ring')).toBeNull();
+    mascotShown.set(false);
+    vi.unstubAllGlobals();
   });
 
   it('keeps manual workflow creation available when template loading fails', async () => {

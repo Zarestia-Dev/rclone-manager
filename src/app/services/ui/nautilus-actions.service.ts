@@ -3,7 +3,6 @@ import { RemoteManagementService } from '../remote/remote-management.service';
 import { inject, Injectable, signal, computed } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
-import { RemoteFileOperationsService } from 'src/app/services/remote/remote-file-operations.service';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
@@ -12,7 +11,6 @@ import { NautilusService } from 'src/app/services/ui/nautilus.service';
 import { NautilusFileOperationsService } from './nautilus-file-operations.service';
 import { NautilusTabService } from './nautilus-tab.service';
 import { NautilusSelectionService } from './nautilus-selection.service';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { firstValueFrom } from 'rxjs';
 import { FileViewerService } from './file-viewer.service';
 import { DownloadService } from 'src/app/services/operations/download.service';
@@ -24,7 +22,6 @@ export class NautilusActionsService {
   private readonly fileOps = inject(NautilusFileOperationsService);
   private readonly translate = inject(TranslateService);
   private readonly notificationService = inject(NotificationService);
-  private readonly remoteOps = inject(RemoteFileOperationsService);
   private readonly pathSvc = inject(PathService);
   private readonly remoteMetadata = inject(RemoteManagementService);
   private readonly remoteFacadeSvc = inject(RemoteFacadeService);
@@ -32,7 +29,6 @@ export class NautilusActionsService {
   private readonly nautilusService = inject(NautilusService);
   private readonly modalService = inject(ModalService);
   private readonly downloadService = inject(DownloadService);
-  private readonly clipboard = inject(Clipboard);
 
   readonly contextMenuItem = signal<FileBrowserItem | null>(null);
 
@@ -339,27 +335,7 @@ export class NautilusActionsService {
   async copyPublicLink(): Promise<void> {
     const { item, remoteName } = this._resolveItemRemoteInfo();
     if (!item || !remoteName) return;
-
-    try {
-      const result = await this.remoteOps.getPublicLink(remoteName, item.entry.Path);
-      if (result && result.url) {
-        const success = this.clipboard.copy(result.url);
-        if (success) {
-          this.notificationService.showSuccess(this.translate.instant('common.copied'));
-        } else {
-          this.notificationService.showError(this.translate.instant('common.copyFailed'));
-        }
-      } else {
-        this.notificationService.showError(
-          this.translate.instant('fileBrowser.properties.failGetLink')
-        );
-      }
-    } catch (err) {
-      console.error('Failed to get public link:', err);
-      this.notificationService.showError(
-        this.translate.instant('fileBrowser.properties.failGetLink')
-      );
-    }
+    await this.remoteFacadeSvc.copyPublicLink(remoteName, item.entry.Path);
   }
 
   async createFolderWithSelectedItems(): Promise<void> {

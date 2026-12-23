@@ -310,6 +310,16 @@ export class RemoteFileOperationsService extends TauriBaseService {
     });
   }
 
+  /** Files and folders by name, anywhere in the remote. Slow on a large one; stop it by `group`. */
+  async findItems(
+    remote: string,
+    query: string,
+    source?: Origin,
+    group?: string
+  ): Promise<{ list: Entry[]; total: number }> {
+    return this.invokeCommand('find_items', { remote, query, origin: source, group });
+  }
+
   async transferItems(
     items: FsTransferItem[],
     dstRemote: string,

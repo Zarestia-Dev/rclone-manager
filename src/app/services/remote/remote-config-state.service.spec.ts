@@ -1121,6 +1121,16 @@ describe('RemoteConfigStateService', () => {
     expect(service.activeFieldsReady()).toBe(true);
   });
 
+  it('starts a new remote with the type it was opened for', async () => {
+    vi.mocked(TestBed.inject(RemoteManagementService).getRemotes).mockResolvedValue(['crypt']);
+    await service.init({ remoteType: 'crypt' });
+    expect(service.remoteTypeSignal()).toBe('crypt');
+    expect(service.remoteForm.get('name')?.value).toBe('crypt-1');
+    expect(
+      TestBed.inject(RemoteManagementService).getRemoteConfigFields
+    ).toHaveBeenCalledExactlyOnceWith('crypt');
+  });
+
   it('retries every failed metadata resource before clearing the failure state', async () => {
     service.initProfiles({ remoteType: 'drive' });
     service.editTarget.set('vfs');

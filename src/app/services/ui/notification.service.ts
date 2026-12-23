@@ -81,6 +81,11 @@ export class NotificationService {
     });
   }
 
+  /** Closes the open message when it says `text`, because something else on the screen does now. */
+  withdraw(text: string): void {
+    if (this.current?.message.includes(text)) this.current.ref.dismiss();
+  }
+
   /** A message that repeats the open one, or a good-news one that would wipe a fresh problem. */
   private isRedundant(
     open: NonNullable<NotificationService['current']>,

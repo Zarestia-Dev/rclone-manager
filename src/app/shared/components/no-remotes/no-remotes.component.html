@@ -1,0 +1,64 @@
+@if (mascotShown()) {
+  <button
+    type="button"
+    class="tia"
+    data-tone="primary"
+    [class.wishing]="wishing()"
+    (click)="openTia()"
+    [attr.title]="'modals.tia.title' | translate"
+    [attr.aria-label]="'modals.tia.title' | translate"
+  >
+    <svg class="cloud" viewBox="0 0 96 60" aria-hidden="true" focusable="false">
+      <path
+        d="M26 52 C14 52 6 44 6 34 C6 25 13 18 22 17 C26 9 35 4 46 4 C59 4 69 12 72 23 C82 23 90 29 90 38 C90 46 83 52 74 52 Z"
+      />
+    </svg>
+    <app-mascot [mood]="mood()" />
+  </button>
+  <h2>{{ 'modals.tia.welcome.title' | translate }}</h2>
+  <p>
+    {{
+      (place() === 'main' ? 'modals.tia.welcome.main' : 'modals.tia.welcome.quickRun') | translate
+    }}
+  </p>
+} @else {
+  <img src="assets/rclone-manager.svg" alt="" />
+  <h2>{{ 'home.emptyState.title' | translate }}</h2>
+  <p>{{ 'home.emptyState.description' | translate }}</p>
+}
+
+<div class="actions">
+  <button
+    matButton="filled"
+    data-tone="primary"
+    type="button"
+    (click)="addRemote()"
+    (pointerenter)="onWish(true)"
+    (pointerleave)="onWish(false)"
+    (focus)="onWish(true)"
+    (blur)="onWish(false)"
+  >
+    <mat-icon svgIcon="plus"></mat-icon>
+    {{ 'modals.remoteConfig.title.add' | translate }}
+  </button>
+  <button matButton type="button" (click)="importBackup()">
+    <mat-icon svgIcon="download"></mat-icon>
+    {{ 'titlebar.menu.import' | translate }}
+  </button>
+</div>
+
+<button
+  type="button"
+  appPill
+  [tone]="connected() ? null : 'warn'"
+  (click)="manageBackends()"
+  [attr.title]="'shared.overviewHeader.manageBackends' | translate"
+>
+  <mat-icon svgIcon="server"></mat-icon>
+  <span class="truncate">{{ backend() }}</span>
+  <span>·</span>
+  <span>{{
+    (connected() ? 'modals.backend.status.connected' : 'modals.backend.status.engineOffline')
+      | translate
+  }}</span>
+</button>

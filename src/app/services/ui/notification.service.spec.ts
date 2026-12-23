@@ -90,6 +90,17 @@ describe('NotificationService', () => {
     expect(snackBar.open).toHaveBeenCalledTimes(2);
   });
 
+  it('withdraws the open message when something else says the same', () => {
+    const dismiss = vi.fn();
+    snackBar.open.mockReturnValue({ afterDismissed: () => dismissed, dismiss });
+    service.withdraw('No connection.');
+    service.showError('Could not start photos: No connection.');
+    service.withdraw('Disk full.');
+    expect(dismiss).not.toHaveBeenCalled();
+    service.withdraw('No connection.');
+    expect(dismiss).toHaveBeenCalledOnce();
+  });
+
   it('uses the given action and duration', () => {
     service.showSuccess('done', 'Undo', 8000);
     expect(snackBar.open).toHaveBeenLastCalledWith('done', 'Undo', { duration: 8000 });

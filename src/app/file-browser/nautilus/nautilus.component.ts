@@ -31,8 +31,10 @@ import { CdkMenuModule } from '@angular/cdk/menu';
 
 import { NautilusService } from 'src/app/services/ui/nautilus.service';
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
+import { ModalService } from 'src/app/services/ui/modal.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
+import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { RemoteManagementService } from 'src/app/services/remote/remote-management.service';
 import { isServerMode } from 'src/app/services/infrastructure/platform/api-client.service';
 import {
@@ -132,7 +134,9 @@ export class NautilusComponent implements OnInit {
   private readonly keyboard = inject(NautilusKeyboardDirective);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly dialog = inject(MatDialog);
+  private readonly modalService = inject(ModalService);
   private readonly remoteMetadata = inject(RemoteManagementService);
+  private readonly remoteFacade = inject(RemoteFacadeService);
 
   protected readonly nautilusService = inject(NautilusService);
   private readonly uiStateService = inject(UiStateService);
@@ -312,7 +316,7 @@ export class NautilusComponent implements OnInit {
       files: this.files(),
       selection: this.tabSvc.selectedItems(),
       loading: this.tabSvc.isLoading(),
-      error: this.tabSvc.errorState(),
+      ...this.describeError(this.tabSvc.errorState()),
       starredMode: this.tabSvc.starredMode(),
     };
     if (!this.tabSvc.isSplitEnabled()) return [left];
@@ -329,10 +333,19 @@ export class NautilusComponent implements OnInit {
         files: this.filesRight(),
         selection: this.tabSvc.selectedItemsRight(),
         loading: this.tabSvc.isLoadingRight(),
-        error: this.tabSvc.errorStateRight(),
+        ...this.describeError(this.tabSvc.errorStateRight()),
         starredMode: this.tabSvc.starredModeRight(),
       },
     ];
+  });
+
+  /** The remote Tia can search through; the search here looks only in the open folder. */
+  protected readonly searchableRemote = computed(() => {
+    const remote = this.tabSvc.activeRemote();
+    if (!remote || remote.isLocal || this.tabSvc.activeStarredMode() || this.isPickerMode()) {
+      return null;
+    }
+    return remote.name;
   });
 
   /**
@@ -1004,6 +1017,25 @@ export class NautilusComponent implements OnInit {
     this.releaseSearchHistory = undefined;
     this.isSearchMode.set(false);
     this.searchFilter.set('');
+  }
+
+  private describeError(error: string | null): Pick<PaneViewModel, 'error' | 'signInRemote'> {
+    return {
+      error: error && this.backendTranslation.translateBackendMessage(error),
+      signInRemote: this.remoteFacade.remoteToSignIn(error),
+    };
+  }
+
+  protected async signInAgain(remote: string, pane: 0 | 1): Promise<void> {
+    await this.remoteFacade.signInAgain(remote);
+    this.tabSvc.refresh(pane);
+  }
+
+  /** Tia looks for the same words in the whole remote. The folder shows all its files again. */
+  protected searchRemote(remote: string): void {
+    const query = this.searchFilter().trim();
+    this.closeSearchMode();
+    this.modalService.openTia({ remote, query });
   }
 
   onSidebarSidenavAction(action: 'close' | 'toggle'): void {

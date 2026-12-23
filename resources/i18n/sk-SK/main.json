@@ -457,7 +457,8 @@
       "addHeader": "Pridať hlavičku"
     },
     "noRulesHint": "Zatiaľ nie sú nakonfigurované žiadne pravidlá výstrah. Vytvorte pravidlo, aby ste dostávali upozornenia.",
-    "noActionsHint": "Zatiaľ nie sú nakonfigurované žiadne akcie výstrah. Vytvorte akciu, ktorá určí, ako sa budú výstrahy doručovať."
+    "noActionsHint": "Zatiaľ nie sú nakonfigurované žiadne akcie výstrah. Vytvorte akciu, ktorá určí, ako sa budú výstrahy doručovať.",
+    "unusedAction": "„{{name}}“ zatiaľ nič nerobí, pretože ju nepoužíva žiadne pravidlo. Pridajte ju do pravidla."
   },
   "settings": {
     "resetAll": {
@@ -536,6 +537,14 @@
       "start_on_boot": {
         "label": "Spustiť pri zapnutí",
         "description": "Spustí RClone Manager na pozadí pri zapnutí telefónu, aby sa vykonali profily s automatickým spustením a plány. Niektorí výrobcovia (Xiaomi, Huawei, Oppo, …) navyše vyžadujú povoliť automatické spúšťanie tejto aplikácie v systémových nastaveniach. Zamknutý trezor zostane zamknutý, kým aplikáciu neotvoríte."
+      },
+      "show_mascot": {
+        "label": "Zobraziť maskota",
+        "description": "Zobrazuje Tiu, malého maskota, v rohu hlavného okna. Kliknutím na ňu môžete hľadať v celej aplikácii."
+      },
+      "show_mascot_tips": {
+        "label": "Zobrazovať tipy od Tie",
+        "description": "Tia vám najviac raz denne navrhne, čo môžete urobiť ďalej, a povie vám, čo sa dokončilo, kým ste boli preč."
       }
     },
     "core": {
@@ -689,10 +698,6 @@
       }
     },
     "wizard": {
-      "show_mascot": {
-        "label": "Zobraziť maskota",
-        "description": "Zobrazuje Tiu, malého maskota, v rohu hlavného okna. Predvolene vypnuté."
-      },
       "after_remote": {
         "label": "Zobraziť sprievodcu nastavením po pridaní cloudu",
         "description": "Otvorí sprievodcu „Čo chcete urobiť?“, keď dokončíte pridávanie nového cloudu."
@@ -2918,6 +2923,75 @@
         "MetricsHTTP": "Nastavenia HTTP pre metriky"
       }
     },
+    "tia": {
+      "title": "Hľadať s Tiou",
+      "placeholder": "Hľadať vzdialené úložiská, profily, nastavenia...",
+      "commands": "Príkazy",
+      "searchFilesIn": "Hľadať súbory v {{remote}}",
+      "filePlaceholder": "Názov súboru alebo priečinka, potom Enter",
+      "fileHint": "Napríklad „správa 2026“ alebo „*.pdf“. Prehľadávam celé vzdialené úložisko, takže pri veľkom to môže chvíľu trvať.",
+      "searching": "Hľadá sa v {{remote}}... Pri veľkom vzdialenom úložisku to môže chvíľu trvať.",
+      "showInFolder": "Zobraziť v priečinku",
+      "welcome": {
+        "title": "Ahoj, ja som Tia!",
+        "main": "Pridajme váš prvý cloud. Potom vám pomôžem zálohovať súbory, synchronizovať priečinky alebo ho otvoriť ako disk.",
+        "quickRun": "Rýchle spustenie spustí úlohu jedným kliknutím. Potrebuje na to cloud alebo server, preto ho najprv pridajme."
+      },
+      "away": {
+        "title": "Kým ste boli preč",
+        "one": "Kým ste boli preč, dokončilo sa: „{{name}}“.",
+        "finished": {
+          "one": "Kým ste boli preč, dokončila sa {{count}} úloha.",
+          "few": "Kým ste boli preč, dokončili sa {{count}} úlohy.",
+          "other": "Kým ste boli preč, dokončilo sa {{count}} úloh."
+        },
+        "failed": {
+          "one": "{{count}} úloha zlyhala.",
+          "few": "{{count}} úlohy zlyhali.",
+          "other": "{{count}} úloh zlyhalo."
+        }
+      },
+      "problems": {
+        "title": "Vyžaduje pozornosť",
+        "label": "Problém, ktorý našla Tia",
+        "failed": "Niečo sa nepodarilo: „{{name}}“.",
+        "missed": "„{{name}}“ sa nespustilo podľa plánu, pretože aplikácia bola zatvorená.",
+        "missedAt": "Plánovaný čas: {{time}}",
+        "signIn": "Prihláste sa znova do {{remote}}, aby sa „{{name}}“ mohlo spustiť.",
+        "signInAgain": "Prihlásiť sa znova",
+        "tryAgain": "Je to opravené? Potom spustime „{{name}}“ znova.",
+        "showAll": "Zobraziť všetky problémy"
+      },
+      "tips": {
+        "label": "Tip od Tie",
+        "show": "Zobraziť tip",
+        "next": "Ďalší tip",
+        "turnOff": "Vypnúť tipy",
+        "hide": "Skryť Tiu",
+        "search": "Kliknite na mňa a nájdete čokoľvek: vzdialené úložisko, profil, nastavenie alebo súbor v cloude.",
+        "keys": "{{shortcut}} urobí to isté.",
+        "setUp": "Úložisko {{remote}} je pripojené. Chcete doň zálohovať súbory, synchronizovať priečinok alebo ho otvoriť ako disk? Pomôžem vám s nastavením.",
+        "link": "{{remote}} umožňuje zdieľať súbory odkazom. V prehliadači súborov otvorte ponuku súboru a vyberte „{{action}}“.",
+        "automation": "Profil „{{profile}}“ sa môže spúšťať aj sám: podľa plánu, pri zmene súborov alebo pri spustení aplikácie. Zapnete to v jeho nastaveniach.",
+        "alerts": "Môžem vám dať vedieť, keď niečo zlyhá, aj keď nie ste pri počítači: e-mailom, cez Telegram, WhatsApp a ďalšie služby.",
+        "flow": "Spúšťate rovnaké úlohy jednu po druhej? Spojte ich do pracovného postupu a spustite všetky jedným kliknutím.",
+        "start": "Nastaviť",
+        "startup": "Automatizácie bežia, len kým je aplikácia otvorená. Nechajte ju spúšťať spolu s týmto zariadením a žiadna sa nevynechá.",
+        "drive": "Cloud sa dá otvoriť ako priečinok v tomto počítači. Súbory sa stiahnu, až keď ich otvoríte.",
+        "filesApp": "Cloud sa môže zobraziť v aplikácii Súbory v telefóne. Súbory sa stiahnu, až keď ich otvoríte.",
+        "compare": "Chcete mať istotu, že sa skopírovalo všetko? Môžem porovnať priečinok s jeho kópiou a ukázať vám, čo chýba alebo sa líši.",
+        "devices": "Používate rovnaké súbory vo viacerých zariadeniach, napríklad poznámky? Môžem udržiavať priečinok všade rovnaký, so zmenami v oboch smeroch.",
+        "tv": "Máte v cloude filmy alebo fotky? Môžete ich otvoriť v televízore alebo v ktoromkoľvek telefóne doma.",
+        "share": "Fotky a súbory sem môžete posielať aj z iných aplikácií: ťuknite tam na „Zdieľať“, vyberte RClone Manager a potom priečinok.",
+        "split": "Môžete si zobraziť dva cloudy vedľa seba a presúvať súbory myšou z jedného do druhého. V prehliadači súborov otvorte „{{menu}}“ a vyberte „{{action}}“.",
+        "sendTo": "Súbory môžete posielať do cloudu priamo zo správcu súborov vo vašom počítači. V prehliadači súborov aplikácie otvorte cieľový priečinok, kliknite pravým tlačidlom na prázdne miesto a vyberte „{{action}}“.",
+        "templates": "Potrebuje viac profilov rovnaké možnosti? Uložte ich raz ako šablónu a použite ju vo všetkých.",
+        "crypt": "Súbory sa dajú pred nahratím zašifrovať, aby ich v cloude nemohol čítať nikto iný. Pridajte na to vzdialené úložisko typu „crypt“.",
+        "vault": "Používa toto zariadenie aj niekto iný? Trezor uzamkne aplikáciu heslom a zašifruje jej nastavenia.",
+        "backends": "Beží rclone aj na NAS alebo na inom počítači? Pripojte sa k nemu a spravujte jeho úlohy odtiaľto.",
+        "backup": "Uložte si vzdialené úložiská, profily a nastavenia do súboru, aby ste ich mohli obnoviť na inom počítači."
+      }
+    },
     "rcConsole": {
       "title": "Konzola RC",
       "suggestions": "Návrhy",
@@ -4283,6 +4357,7 @@
       "ioError": "Chyba vstupu/výstupu: {{error}}",
       "archiveFilesFailed": "Súbory, ktoré sa nepodarilo pridať do ZIP: {{count}}",
       "intoItself": "Priečinok „{{name}}“ nemožno skopírovať ani presunúť do seba samého.",
+      "noStorageAccess": "Aplikácia nevidí všetky súbory v priečinku „{{path}}“. Povoľte prístup ku všetkým súborom v nastaveniach systému Android.",
       "noItems": "Nebola vybraná žiadna položka."
     },
     "upload": {
@@ -4431,7 +4506,7 @@
     "remote": {
       "oauthFailed": "Overenie OAuth zlyhalo alebo nebolo dokončené",
       "oauthPortInUse": "Port na prihlásenie cez OAuth sa už používa",
-      "authExpired": "Overenie vzdialeného úložiska vypršalo alebo je neplatné. Overte vzdialené úložisko znova.",
+      "authExpired": "Prihlásenie vypršalo alebo už nie je platné.",
       "quotaExceeded": "Prekročený limit požiadaviek API alebo kvóta úložiska vzdialeného úložiska. Skúste to neskôr.",
       "networkError": "Vzdialený server je nedostupný. Skontrolujte sieťové pripojenie a adresu vzdialeného úložiska.",
       "notFound": "Cieľový priečinok alebo súbor sa vo vzdialenom úložisku nenašiel.",

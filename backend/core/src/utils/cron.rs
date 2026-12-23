@@ -1,6 +1,6 @@
 //! Cron expression checks and next-run times shared by the scheduler, the cache and the commands.
 
-use chrono::{Local, Utc};
+use chrono::{Local, Timelike, Utc};
 use tokio_cron_scheduler::JobBuilder;
 
 pub fn validate_enabled_cron(enabled: bool, expression: Option<&str>) -> Result<(), String> {
@@ -47,10 +47,18 @@ pub fn get_next_run(cron_expr: &str) -> Result<chrono::DateTime<Utc>, String> {
     Ok(next_local.with_timezone(&Utc))
 }
 
+/// The last time a 5-field cron expression came due, on the full second.
+pub fn get_previous_run(cron_expr: &str) -> Option<chrono::DateTime<Utc>> {
+    let cron = croner::parser::CronParser::new().parse(cron_expr).ok()?;
+    let previous = cron.find_previous_occurrence(&Local::now(), false).ok()?;
+    // croner keeps the fraction of the second it is asked at.
+    previous.with_timezone(&Utc).with_nanosecond(0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::{Datelike, Timelike};
+    use chrono::Datelike;
 
     #[test]
     fn enabled_cron_requires_a_valid_expression() {
@@ -106,6 +114,16 @@ mod tests {
         assert_eq!(local.hour(), 0);
         assert_eq!(local.day(), 1);
         assert_eq!(local.month(), 1);
+    }
+
+    #[test]
+    fn the_previous_run_is_the_last_one_that_came_due() {
+        let now = Utc::now();
+        let previous = get_previous_run("* * * * *").unwrap();
+        assert!(previous <= Utc::now() && now - previous < chrono::TimeDelta::minutes(2));
+        assert_eq!((previous.second(), previous.nanosecond()), (0, 0));
+        assert!(get_previous_run("0 0 1 1 *").unwrap() < now);
+        assert!(get_previous_run("not-valid").is_none());
     }
 
     #[test]

@@ -277,13 +277,31 @@
       <mat-icon svgIcon="circle-exclamation"></mat-icon>
       <span>{{ 'nautilus.errors.connectionFailed' | translate }}</span>
       <p>{{ error() }}</p>
-      <button matButton="outlined" (click)="refresh.emit()">
-        {{ 'common.retry' | translate }}
-      </button>
+      @if (signInRemote(); as remote) {
+        <button matButton="filled" data-tone="primary" (click)="signIn.emit(remote)">
+          {{ 'modals.tia.problems.signInAgain' | translate }}
+        </button>
+      } @else {
+        <button matButton="outlined" (click)="refresh.emit()">
+          {{ 'common.retry' | translate }}
+        </button>
+      }
     </div>
   } @else if (files().length === 0 && !loading()) {
     <div class="empty-state">
-      @if (starredMode()) {
+      @if (filtered()) {
+        @if (mascotShown() && searchableRemote()) {
+          <app-mascot mood="lost" />
+        } @else {
+          <mat-icon svgIcon="search"></mat-icon>
+        }
+        <span>{{ 'shared.codeEditor.noResults' | translate }}</span>
+        @if (searchableRemote(); as remote) {
+          <button matButton="tonal" (click)="searchRemote.emit(remote)">
+            {{ 'modals.tia.searchFilesIn' | translate: { remote } }}
+          </button>
+        }
+      } @else if (starredMode()) {
         <mat-icon svgIcon="star"></mat-icon>
         <span>{{ 'nautilus.empty.noStarred' | translate }}</span>
       } @else {

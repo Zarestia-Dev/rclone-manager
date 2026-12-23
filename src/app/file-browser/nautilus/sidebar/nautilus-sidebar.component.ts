@@ -213,6 +213,7 @@ export class NautilusSidebarComponent {
   // Handlers
   onToggleSearch(): void {
     this.toggleSearch.emit();
+    this._closeSidenavOnMobile();
   }
 
   onSelectRemote(remote: ExplorerRoot): void {

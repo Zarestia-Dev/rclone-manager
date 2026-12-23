@@ -1,9 +1,8 @@
-// The clouds to choose from, inside the greeting.
+// The clouds to choose from.
 .remote-row {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-xs);
-  margin-top: var(--space-sm);
 
   // A long cloud name wraps inside its pill instead of running out of the dialog.
   .app-pill {

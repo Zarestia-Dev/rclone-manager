@@ -1,20 +1,10 @@
 import { VaultService } from '../../services/security/vault.service';
 import { Directive, HostListener, inject } from '@angular/core';
-import { TranslateService } from '@ngx-translate/core';
 import { MatDialog } from '@angular/material/dialog';
 
 // Services
-import { MountManagementService } from 'src/app/services/operations/mount-management.service';
-import { ServeManagementService } from 'src/app/services/operations/serve-management.service';
-import { NautilusService } from 'src/app/services/ui/nautilus.service';
-import { WindowService } from 'src/app/services/ui/window.service';
-import { BackupRestoreUiService } from 'src/app/services/settings/backup-restore-ui.service';
+import { AppCommandsService } from 'src/app/services/ui/app-commands.service';
 import { OnboardingStateService } from 'src/app/services/ui/state/onboarding-state.service';
-import { NotificationService } from 'src/app/services/ui/notification.service';
-import { ModalService } from 'src/app/services/ui/modal.service';
-import { FlowOverlayService } from 'src/app/services/ui/flow-overlay.service';
-import { AppNavigationService } from 'src/app/services/ui/app-navigation.service';
-import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 import {
   findKeyboardShortcutTarget,
   isInputFocused,
@@ -27,42 +17,9 @@ import { MAIN_SHORTCUTS, getShortcutsForContext } from '../models/shortcut-defin
 })
 export class ShortcutHandlerDirective {
   private readonly vaultService = inject(VaultService);
-  private readonly translate = inject(TranslateService);
   private readonly dialog = inject(MatDialog);
-  private readonly modalService = inject(ModalService);
-  private readonly notificationService = inject(NotificationService);
-  private readonly windowService = inject(WindowService);
+  private readonly commands = inject(AppCommandsService);
   private readonly onboardingStateService = inject(OnboardingStateService);
-  private readonly mountManagementService = inject(MountManagementService);
-  private readonly serveManagementService = inject(ServeManagementService);
-  private readonly nautilusService = inject(NautilusService);
-  private readonly backupRestoreUiService = inject(BackupRestoreUiService);
-  private readonly flowOverlayService = inject(FlowOverlayService);
-  private readonly navigation = inject(AppNavigationService);
-  private readonly uiStateService = inject(UiStateService);
-
-  private readonly actionMap: Record<string, () => void | Promise<void>> = {
-    'app.quit': () => this.quitApplication(),
-    'app.toggleFileBrowser': () => this.toggleFileBrowser(),
-    'app.showShortcuts': () => this.showKeyboardShortcuts(),
-    'app.forceRefreshMountedRemotes': () => this.forceRefreshMountedRemotes(),
-    'app.forceRefreshServes': () => this.forceRefreshServes(),
-    'app.createNewRemote': () => {
-      this.modalService.openRemoteConfig();
-    },
-    'app.loadConfiguration': () => this.loadConfiguration(),
-    'app.exportConfiguration': () => this.exportConfiguration(),
-    'app.openPreferences': () => this.openPreferences(),
-    'app.openFlags': () => this.openRcloneFlags(),
-    'app.openRcConsole': () => this.openRcConsole(),
-    'app.openTemplateManager': () => this.openTemplateManager(),
-    'app.openVault': () => this.openVault(),
-    'app.openAlerts': () => this.openAlerts(),
-    'app.openConfigEditor': () => {
-      this.modalService.openConfigEditor();
-    },
-    'app.toggleFlowOverlay': () => this.toggleFlowOverlay(),
-  };
 
   @HostListener('window:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent): void {
@@ -94,11 +51,7 @@ export class ShortcutHandlerDirective {
 
   private handleShortcut(event: KeyboardEvent): boolean {
     const matched = MAIN_SHORTCUTS.find(s => matchesShortcut(s.keys, event));
-    if (matched && this.actionMap[matched.actionId]) {
-      void this.actionMap[matched.actionId]();
-      return true;
-    }
-    return false;
+    return !!matched && this.commands.run(matched.actionId);
   }
 
   private isCriticalShortcut(event: KeyboardEvent): boolean {
@@ -141,92 +94,5 @@ export class ShortcutHandlerDirective {
    */
   private isFileViewerOpen(): boolean {
     return document.querySelector('app-file-viewer-modal') !== null;
-  }
-
-  private async quitApplication(): Promise<void> {
-    try {
-      await this.windowService.quitApplication();
-    } catch (error) {
-      this.notificationService.showError(this.translate.instant('shortcuts.quitError', { error }));
-    }
-  }
-
-  private toggleFileBrowser(): void {
-    this.nautilusService.toggleNautilusOverlay();
-  }
-
-  private async forceRefreshMountedRemotes(): Promise<void> {
-    try {
-      await this.mountManagementService.forceCheckMountedRemotes();
-      this.notificationService.showSuccess(
-        this.translate.instant('shortcuts.mountsRefreshSuccess')
-      );
-    } catch (error) {
-      this.notificationService.showError(
-        this.translate.instant('shortcuts.mountsRefreshError', { error })
-      );
-    }
-  }
-
-  private async forceRefreshServes(): Promise<void> {
-    try {
-      await this.serveManagementService.forceCheckServes();
-      this.notificationService.showSuccess(
-        this.translate.instant('shortcuts.servesRefreshSuccess')
-      );
-    } catch (error) {
-      this.notificationService.showError(
-        this.translate.instant('shortcuts.servesRefreshError', { error })
-      );
-    }
-  }
-
-  private showKeyboardShortcuts(): void {
-    if (this.flowOverlayService.isOpen()) {
-      this.modalService.openKeyboardShortcuts({ context: 'flow' });
-    } else if (this.nautilusService.isBrowserOverlayOpen()) {
-      this.modalService.openKeyboardShortcuts({ context: 'nautilus' });
-    } else {
-      this.modalService.openKeyboardShortcuts({ context: 'main' });
-    }
-  }
-
-  private loadConfiguration(): void {
-    this.backupRestoreUiService.launchRestoreFlow();
-  }
-
-  private exportConfiguration(): void {
-    this.modalService.openExport();
-  }
-
-  private openPreferences(): void {
-    this.modalService.openPreferences();
-  }
-
-  private openRcloneFlags(): void {
-    this.modalService.openRcloneFlags();
-  }
-
-  private openRcConsole(): void {
-    this.modalService.openRcConsole();
-  }
-
-  private openTemplateManager(): void {
-    this.modalService.openTemplateManager({ mode: 'manage' });
-  }
-
-  private openVault(): void {
-    this.modalService.openVault();
-  }
-
-  private openAlerts(): void {
-    this.modalService.openAlerts();
-  }
-
-  private toggleFlowOverlay(): void {
-    if (this.flowOverlayService.isOpen()) this.flowOverlayService.closeOverlay();
-    // A window that is Flow itself has no overlay to open or close.
-    else if (this.uiStateService.activeWorkspace() !== 'flow')
-      void this.navigation.openWorkspace('flow');
   }
 }

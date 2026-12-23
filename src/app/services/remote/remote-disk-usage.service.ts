@@ -125,7 +125,8 @@ export class RemoteDiskUsageService extends TauriBaseService {
       return {
         loading: false,
         error: true,
-        errorMessage: this.backendTranslation.translateBackendMessage(error),
+        // As the backend sent it; the panel translates it.
+        errorMessage: error instanceof Error ? error.message : String(error),
       };
     }
   }

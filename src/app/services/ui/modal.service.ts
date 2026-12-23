@@ -7,7 +7,7 @@ import {
   MatDialogRef,
   MAT_DIALOG_DATA,
 } from '@angular/material/dialog';
-import { Subject, Observable, from, of, switchMap, take } from 'rxjs';
+import { Subject, Observable, finalize, from, of, switchMap, take } from 'rxjs';
 import type {
   TransferOptionValues,
   TransferOptionsModalData,
@@ -61,6 +61,8 @@ export interface RemoteConfigModalOptions {
   initialProfile?: PendingProfile;
   /** Return to the wizard after creation, at the start or with its earlier choices. */
   wizardResume?: WizardResume | 'start';
+  /** Saves the remote as it is once it is loaded, which signs in to it again. */
+  signIn?: boolean;
 }
 
 /** What a wizard that was closed to add a cloud has chosen so far, so it can carry on afterwards. */
@@ -71,11 +73,24 @@ export interface WizardResume {
   answers: WizardAnswers;
 }
 
+export interface AlertsModalOptions {
+  /** The tab it opens on; the history without it. */
+  tab?: 'history' | 'rules' | 'actions';
+}
+
+/** A file search the panel starts with. */
+export interface TiaModalOptions {
+  remote: string;
+  query: string;
+}
+
 export interface WizardModalOptions {
   /** The remote the wizard starts with, for example the one that was just created. */
   remoteName?: string;
   /** Carries on with the choices of a wizard that was closed to add this remote. */
   resume?: WizardResume;
+  /** What the user wants to do. Without `remoteName` it asks for the cloud first when there are several. */
+  goal?: WizardGoalId;
 }
 
 export interface ExportModalOptions {
@@ -288,6 +303,8 @@ export class ModalService extends TauriBaseService {
   }
 
   private readonly loaders: Record<string, () => Promise<Type<unknown>>> = {
+    tia: () =>
+      import('../../features/modals/tia/tia-modal.component').then(m => m.TiaModalComponent),
     wizard: () =>
       import('../../features/modals/wizard/wizard-modal.component').then(
         m => m.WizardModalComponent
@@ -634,6 +651,7 @@ export class ModalService extends TauriBaseService {
       cloneFrom: options.cloneFrom,
       initialProfile: options.initialProfile,
       wizardResume: options.wizardResume,
+      signIn: options.signIn,
     };
     const picksType = !options.remoteName && !options.cloneFrom && !options.remoteType;
     return this.openModal(
@@ -730,14 +748,14 @@ export class ModalService extends TauriBaseService {
 
   openWizard<TResult = unknown>(options: WizardModalOptions = {}): DialogRefLike<TResult> {
     // A wizard that was closed to add a cloud continues only with the cloud that was added.
-    const { remoteName, resume } = options;
+    const { remoteName, resume, goal } = options;
     const carriesOn = !!resume && !!remoteName && remoteName !== resume.remoteName;
     return this.openModal(
       'wizard',
       {
         ...CONFIG_MODAL_SIZE,
         disableClose: true,
-        data: { remoteName, resume: carriesOn ? resume : undefined },
+        data: { remoteName, goal, resume: carriesOn ? resume : undefined },
       },
       {
         title: this.translate.instant('modals.wizard.title'),
@@ -745,6 +763,28 @@ export class ModalService extends TauriBaseService {
         height: 768,
       }
     );
+  }
+
+  private readonly tiaOpen = signal(false);
+  /** Tia is in its search panel, so the main window does not show it a second time. */
+  readonly isTiaOpen = this.tiaOpen.asReadonly();
+
+  /** Tia's search over the whole app. It is always a dialog of the window it was opened in. */
+  openTia(options?: TiaModalOptions): void {
+    this.tiaOpen.set(true);
+    this.openModal('tia', {
+      width: '640px',
+      maxWidth: 'calc(100vw - 24px)',
+      position: { top: '8vh' },
+      panelClass: 'tia-panel',
+      // On a phone the keyboard would cover what the panel lists.
+      autoFocus: isMobile() ? 'dialog' : 'input',
+      ariaLabel: this.translate.instant('modals.tia.title'),
+      data: options,
+    })
+      .afterClosed()
+      .pipe(finalize(() => this.tiaOpen.set(false)))
+      .subscribe();
   }
 
   openBackend<TResult = unknown>(data?: BackendModalData): DialogRefLike<TResult> {
@@ -759,8 +799,14 @@ export class ModalService extends TauriBaseService {
     );
   }
 
-  /** The app's preferences, or with `nautilus` the file browser's on their own. */
-  openPreferences<TResult = unknown>(category?: 'nautilus'): DialogRefLike<TResult> {
+  /**
+   * The app's preferences, or with `nautilus` the file browser's on their own. With `search` they
+   * open on the settings that answer it.
+   */
+  openPreferences<TResult = unknown>(
+    category?: 'nautilus',
+    search?: string
+  ): DialogRefLike<TResult> {
     const title = category ? 'modals.preferences.fileBrowserTitle' : 'modals.preferences.title';
     return this.openModal(
       'preferences',
@@ -769,7 +815,7 @@ export class ModalService extends TauriBaseService {
         disableClose: true,
         // The header shows the tabs instead of a title on wide windows.
         ariaLabel: this.translate.instant(title),
-        data: category ? { category, title } : undefined,
+        data: category ? { category, title, search } : { search },
       },
       { title: this.translate.instant(title), width: 680, height: 600, suffix: category }
     );
@@ -827,7 +873,7 @@ export class ModalService extends TauriBaseService {
     });
   }
 
-  openAlerts<TResult = unknown>(): DialogRefLike<TResult> {
+  openAlerts<TResult = unknown>(options?: AlertsModalOptions): DialogRefLike<TResult> {
     return this.openModal(
       'alerts',
       {
@@ -835,6 +881,7 @@ export class ModalService extends TauriBaseService {
         maxWidth: '1200px',
         height: '85vh',
         disableClose: true,
+        data: options,
       },
       {
         title: this.translate.instant('alerts.title'),

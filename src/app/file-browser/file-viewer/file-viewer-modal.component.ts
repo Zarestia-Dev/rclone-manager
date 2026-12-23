@@ -1208,7 +1208,9 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
     } catch (err) {
       if (!isCurrent()) return;
       console.error('Failed to update data:', err);
-      this.errorMessage.set(this.extractErrorMessage(err));
+      this.errorMessage.set(
+        this.backendTranslation.translateBackendMessage(this.extractErrorMessage(err))
+      );
       this.currentFileType.set('error');
       this.isLoading.set(false);
     }
@@ -1266,7 +1268,9 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
             catchError(err => {
               console.warn('Browser cannot render file:', err);
               this.currentFileType.set('error');
-              this.errorMessage.set(this.extractErrorMessage(err));
+              this.errorMessage.set(
+                this.backendTranslation.translateBackendMessage(this.extractErrorMessage(err))
+              );
               return of(null);
             })
           )
@@ -1355,7 +1359,7 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
         } catch (err) {
           if (!this.isStillViewing(targetPath, generation)) return;
           console.error('Failed to list archive:', err);
-          this.archiveError.set(err instanceof Error ? err.message : String(err));
+          this.archiveError.set(this.backendTranslation.translateBackendMessage(err));
           this.parsedArchiveItems.set([]);
         } finally {
           if (this.isStillViewing(targetPath, generation)) {

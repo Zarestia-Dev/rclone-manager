@@ -28,6 +28,8 @@ describe('GeneralDetailComponent controls', () => {
   const workflows = signal<unknown[]>([]);
   const listWorkflowsUsingRemote = vi.fn();
   const jobs = signal<JobInfo[]>([]);
+  const remoteToSignIn = vi.fn();
+  const signInAgain = vi.fn();
   const remoteNames = new Set(['remote', 'other']);
   const pathService = {
     isLocalPath: (path: string): boolean => pathUtils.isLocalPath(path, remoteNames),
@@ -55,7 +57,7 @@ describe('GeneralDetailComponent controls', () => {
         provideTranslateService(),
         {
           provide: RemoteFacadeService,
-          useValue: { selectedRemote, actionInProgress, jobs },
+          useValue: { selectedRemote, actionInProgress, jobs, remoteToSignIn, signInAgain },
         },
         { provide: AutomationService, useValue: { automations } },
         { provide: WorkflowStorageService, useValue: { workflows, listWorkflowsUsingRemote } },
@@ -107,6 +109,28 @@ describe('GeneralDetailComponent controls', () => {
       remoteName: 'remote',
       profileName: 'default',
     });
+  });
+
+  it('lets Disk Usage sign in again and then reads it anew', async () => {
+    remoteToSignIn.mockReturnValue('base');
+    selectedRemote.update(
+      remote =>
+        ({ ...remote, status: { ...remote.status, diskUsage: { errorMessage: 'e' } } }) as Remote
+    );
+    fixture.detectChanges();
+    const panel = fixture.nativeElement.querySelector('app-disk-usage-panel');
+    expect(panel.signInRemote).toBe('base');
+    expect(remoteToSignIn).toHaveBeenLastCalledWith('e');
+
+    const retry = vi.spyOn(fixture.componentInstance.retryDiskUsage, 'emit');
+    let closed = (): void => undefined;
+    signInAgain.mockReturnValue(new Promise<void>(resolve => (closed = resolve)));
+    panel.dispatchEvent(new CustomEvent('signIn', { detail: 'base' }));
+    await Promise.resolve();
+    expect(signInAgain).toHaveBeenCalledOnce();
+    expect(retry).not.toHaveBeenCalled();
+    closed();
+    await vi.waitFor(() => expect(retry).toHaveBeenCalledOnce());
   });
 
   it('reflects a running action and stops the active profile', () => {

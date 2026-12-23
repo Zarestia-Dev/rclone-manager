@@ -156,7 +156,12 @@ pub fn map_rclone_error(raw_error: &str) -> Option<String> {
         || raw_lower.contains("failed to get token")
         || (raw_lower.contains("401") && raw_lower.contains("unauthorized"))
     {
-        return Some(crate::localized_error!("backendErrors.remote.authExpired"));
+        return Some(match remote_to_reconnect(trimmed) {
+            Some(remote) => {
+                crate::localized_error!("backendErrors.remote.authExpired", "remote" => remote)
+            }
+            None => crate::localized_error!("backendErrors.remote.authExpired"),
+        });
     }
 
     // Quota / Rate limiting (Google Drive, OneDrive, S3, Dropbox rate limits)
@@ -288,6 +293,16 @@ pub fn map_rclone_error(raw_error: &str) -> Option<String> {
     }
 
     None
+}
+
+/// The remote rclone asks to sign in to again (`rclone config reconnect drive:`). It is often not the
+/// one the job names: the other side, or the remote below a crypt or a union. Rclone writes a
+/// remote with options as `drive{hash}`, and some backends name none (`<remote name>`).
+fn remote_to_reconnect(raw_error: &str) -> Option<&str> {
+    let (_, rest) = raw_error.split_once("config reconnect ")?;
+    let (remote, _) = rest.split_once(':')?;
+    let name = remote.split('{').next()?;
+    (!name.is_empty() && !name.contains('<')).then_some(name)
 }
 
 /// Maps a job execution error to a localized message, falling back to the raw error.
@@ -455,10 +470,38 @@ mod tests {
     }
 
     #[test]
-    fn test_remote_empty_token_reconnect() {
-        let err = "failed to configure google photos: empty token found - please run \"rclone config reconnect googlephotos:\"";
-        let mapped = map_rclone_error(err);
-        assert_eq!(mapped, Some("backendErrors.remote.authExpired".to_string()));
+    fn an_expired_sign_in_names_the_remote_rclone_asks_for() {
+        for err in [
+            r#"failed to configure google photos: empty token found - please run "rclone config reconnect photos:""#,
+            r#"couldn't fetch token: invalid_grant: maybe token expired? - try refreshing with "rclone config reconnect photos{a1B2c}:""#,
+            "failed to get token - please run: rclone config reconnect photos: - unauthorized",
+        ] {
+            let mapped: serde_json::Value =
+                serde_json::from_str(&map_rclone_error(err).unwrap()).unwrap();
+            assert_eq!(
+                mapped,
+                serde_json::json!({
+                    "key": "backendErrors.remote.authExpired",
+                    "params": { "remote": "photos" },
+                }),
+                "{err}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_expired_sign_in_without_a_remote_name_stays_a_plain_key() {
+        for err in [
+            "no refresh token found - run `rclone config reconnect`",
+            "use the command: rclone config reconnect <remote name>: ",
+            r#"empty token found - please run "rclone config reconnect :drive:""#,
+        ] {
+            assert_eq!(
+                map_rclone_error(err),
+                Some("backendErrors.remote.authExpired".to_string()),
+                "{err}"
+            );
+        }
     }
 
     #[test]

@@ -6,6 +6,7 @@ use crate::rclone::commands::job_parser::JobOutcome;
 use crate::rclone::commands::mount::mount_remote_profile;
 use crate::rclone::commands::serve::start_serve_profile;
 use crate::rclone::commands::sync::start_resolved_profile_batch;
+use crate::rclone::engine::error_mapper::map_or_wrap_job_error;
 use crate::rclone::state::automations::AutomationsCache;
 use crate::services::settings::AppSettingsManager;
 use crate::utils::app::notification::{AutomationEvent, NotificationEvent, Run, Target, notify};
@@ -169,6 +170,7 @@ impl AutomationScheduler {
                     );
                     // This tick is due, so the alarm moves to the next one.
                     arm_wakeup(&*app_handle.state::<AutomationScheduler>().installed.lock().await);
+                    super::missed::keep_time(&app_handle).await;
 
                     match execute_automation(&automation_id, &app_handle, None).await {
                         Err(e) => error!("Automation execution failed {automation_id}: {e}"),
@@ -276,6 +278,7 @@ impl AutomationScheduler {
             }
         }
         arm_wakeup(&installed);
+        super::missed::keep_time(&app).await;
         Ok(())
     }
 
@@ -651,6 +654,7 @@ pub(crate) async fn finish_job_execution(
     let Some(execute_id) = execute_id else {
         return false;
     };
+    let error = map_or_wrap_job_error(outcome.error_msg.as_deref().unwrap_or_default());
     let Some(automation) = app
         .state::<AutomationsCache>()
         .update_execution(backend_name, execute_id, |automation| {
@@ -659,7 +663,7 @@ pub(crate) async fn finish_job_execution(
             } else if outcome.stopped {
                 automation.mark_stopped();
             } else {
-                automation.mark_failure(outcome.error_msg.clone().unwrap_or_default());
+                automation.mark_failure(error.clone());
             }
             automation.next_run = get_run_expr_or_none(automation.cron_expression.as_deref());
         })
@@ -676,7 +680,7 @@ pub(crate) async fn finish_job_execution(
     } else if outcome.stopped {
         Run::Stopped
     } else {
-        Run::Failed(outcome.error_msg.clone().unwrap_or_default())
+        Run::Failed(error)
     };
     notify(
         app,

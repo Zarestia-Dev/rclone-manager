@@ -68,7 +68,11 @@ describe('QuickRunService', () => {
         },
         {
           provide: JobManagementService,
-          useValue: { jobs: signal([]), refreshJobs: vi.fn() },
+          useValue: {
+            jobs: signal([]),
+            refreshJobs: vi.fn(),
+            trackStart: vi.fn((_id: string, start: () => Promise<unknown>) => start()),
+          },
         },
         {
           provide: MountManagementService,

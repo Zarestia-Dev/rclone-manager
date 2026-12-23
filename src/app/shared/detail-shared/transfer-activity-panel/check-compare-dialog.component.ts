@@ -20,6 +20,7 @@ import {
 } from './activity.utils';
 
 import { PillDirective } from '../../directives/pill.directive';
+import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 /** One file the user is asked about. */
 export interface CompareEntry {
   /** The file as the user knows it, shown at the top. */
@@ -71,6 +72,7 @@ type ChecksumStatus = 'idle' | 'loading' | 'none' | 'failed' | 'done';
 export class CheckCompareDialogComponent {
   private readonly dialogRef = inject(MatDialogRef<CheckCompareDialogComponent>);
   private readonly ops = inject(TransferOperationsService);
+  private readonly backendTranslation = inject(BackendTranslationService);
   protected readonly data = inject<CheckCompareData>(MAT_DIALOG_DATA);
 
   protected readonly labels = this.data.bisync
@@ -214,7 +216,7 @@ export class CheckCompareDialogComponent {
     } catch (error) {
       console.error('Failed to read the compared files:', error);
       if (this.index() === index) {
-        this.loadError.set(error instanceof Error ? error.message : String(error));
+        this.loadError.set(this.backendTranslation.translateBackendMessage(error));
       }
     }
   }
@@ -240,7 +242,7 @@ export class CheckCompareDialogComponent {
       this.checksumStatus.set(result ? 'done' : 'none');
     } catch (error) {
       if (this.index() !== index) return;
-      this.checksumError.set(error instanceof Error ? error.message : String(error));
+      this.checksumError.set(this.backendTranslation.translateBackendMessage(error));
       this.checksumStatus.set('failed');
     }
   }

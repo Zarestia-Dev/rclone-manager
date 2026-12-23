@@ -57,6 +57,8 @@ export interface PaneViewModel {
   selection: Set<string>;
   loading: boolean;
   error: string | null;
+  /** The remote to sign in to again, when that is what the error asks for. */
+  signInRemote: string | null;
   starredMode: boolean;
 }
 
@@ -943,7 +945,10 @@ export class NautilusTabService {
               }
 
               console.error('Error fetching files:', err);
-              const errStr = err?.message ?? this.translate.instant('nautilus.errors.loadFailed');
+              // As the backend sent it (Tauri rejects with a string); the view translates it.
+              const errStr =
+                (typeof err === 'string' ? err : err?.message) ||
+                this.translate.instant('nautilus.errors.loadFailed');
               return of({
                 tabId,
                 pane,

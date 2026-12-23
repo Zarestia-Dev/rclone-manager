@@ -722,6 +722,22 @@ fn rmdirs_after(delete: &Value) -> Value {
     payload
 }
 
+/// The first folder in Android's shared storage whose files decide what the transfer does: a source,
+/// or either side where both are compared.
+#[cfg(any(target_os = "android", test))]
+fn shared_storage_read(
+    transfer_type: OperationType,
+    target_pairs: &[(String, String)],
+) -> Option<&str> {
+    let reads_both = matches!(transfer_type, OperationType::Bisync | OperationType::Check);
+    target_pairs
+        .iter()
+        .flat_map(|(source, dest)| [Some(source), reads_both.then_some(dest)])
+        .flatten()
+        .map(String::as_str)
+        .find(|path| path.starts_with("/storage/") || path.starts_with("/sdcard"))
+}
+
 async fn submit_transfer_batch_inner(
     app: AppHandle,
     backend: Backend,
@@ -755,6 +771,19 @@ async fn submit_transfer_batch_inner(
         return Err(crate::localized_error!(
             "backendErrors.operations.singleSourceOnly",
             "operation" => format!("{transfer_type:?}")
+        ));
+    }
+
+    // Without this access the shared storage looks empty, so a sync would delete everything at the
+    // destination.
+    #[cfg(target_os = "android")]
+    if backend.is_local
+        && let Some(path) = shared_storage_read(transfer_type, &target_pairs)
+        && !crate::rclone::backend::saf_bridge::is_all_files_access_granted()
+    {
+        return Err(crate::localized_error!(
+            "backendErrors.file.noStorageAccess",
+            "path" => path
         ));
     }
 
@@ -1695,6 +1724,30 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn a_transfer_needs_storage_access_for_what_it_reads_on_the_device() {
+        let read = |operation, source: &str, dest: &str| {
+            let pairs = [
+                ("drive:docs".into(), "drive:copy".into()),
+                (source.into(), dest.into()),
+            ];
+            shared_storage_read(operation, &pairs).map(str::to_string)
+        };
+        let phone = "/storage/emulated/0/DCIM";
+
+        assert_eq!(
+            read(OperationType::Sync, phone, "drive:").as_deref(),
+            Some(phone)
+        );
+        assert!(read(OperationType::Copy, "/sdcard/DCIM", "drive:").is_some());
+        assert!(read(OperationType::Bisync, "drive:", phone).is_some());
+        assert!(read(OperationType::Check, "drive:", phone).is_some());
+
+        assert!(read(OperationType::Sync, "drive:", phone).is_none());
+        assert!(read(OperationType::Sync, "drive:storage/a", "drive:b").is_none());
+        assert!(read(OperationType::Copy, "/data/user/0/app/files", "drive:").is_none());
+    }
 
     fn special_params(operation: OperationType, dry_run: bool) -> GenericTransferParams {
         GenericTransferParams {

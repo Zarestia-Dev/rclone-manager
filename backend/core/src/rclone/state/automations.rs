@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::context::AppHandle;
+use chrono::{DateTime, TimeDelta, Utc};
 use log::info;
 use serde_json::Value;
 use tokio::sync::RwLock;
@@ -13,7 +14,7 @@ use crate::{
     },
     utils::{
         constants::{AUTOMATION_UPDATED, AUTOMATIONS_BULK_UPDATE, AUTOMATIONS_REMOTE_REMOVED},
-        cron::get_next_run,
+        cron::{get_next_run, get_previous_run},
         types::{
             automation::{Automation, AutomationArgs, AutomationStatus, DEFAULT_WATCH_DELAY},
             events::AUTOMATIONS_CACHE_CHANGED,
@@ -350,6 +351,7 @@ impl AutomationsCache {
             automation.status = match automation.status {
                 AutomationStatus::Enabled | AutomationStatus::Failed => {
                     automation.next_run = None;
+                    automation.missed_run = None;
                     AutomationStatus::Disabled
                 }
                 AutomationStatus::Disabled => {
@@ -364,6 +366,29 @@ impl AutomationsCache {
             };
         })
         .await
+    }
+
+    /// Notes on every schedule of the backend the run that came due after `kept`, the time until
+    /// which all of them were started. Returns how many there are.
+    pub async fn note_missed_runs(&self, backend_name: &str, kept: DateTime<Utc>) -> usize {
+        let mut missed = 0;
+        for automation in self.automations.write().await.values_mut() {
+            if !automation.should_schedule(backend_name) || made_up_soon(automation) {
+                continue;
+            }
+            let due = automation
+                .cron_expression
+                .as_deref()
+                .and_then(get_previous_run);
+            if let Some(due) = due.filter(|due| *due > kept) {
+                automation.missed_run = Some(due);
+                missed += 1;
+            }
+        }
+        if missed > 0 {
+            bridge::emit(AUTOMATIONS_CACHE_CHANGED, AUTOMATIONS_BULK_UPDATE);
+        }
+        missed
     }
 
     /// Remove a backend's remote-profile automations, preserving global definitions.
@@ -386,6 +411,14 @@ impl AutomationsCache {
         }
         removed
     }
+}
+
+/// Whether the automation runs within the hour anyway, so that a missed run is no loss.
+fn made_up_soon(automation: &Automation) -> bool {
+    automation.auto_start
+        || automation
+            .next_run
+            .is_none_or(|next| next - Utc::now() < TimeDelta::hours(1))
 }
 
 fn collect_automations_from_remote(
@@ -425,6 +458,9 @@ fn automation_config_changed(existing: &Automation, new: &Automation) -> bool {
 /// Takes the configuration of `new`. The status stays: the user's enabled/disabled choice
 /// is the source of truth in the cache.
 fn apply_config(existing: &mut Automation, new: &Automation) {
+    if existing.cron_expression != new.cron_expression {
+        existing.missed_run = None;
+    }
     existing.cron_expression = new.cron_expression.clone();
     existing.args = new.args.clone();
     existing.automation_type = new.automation_type;
@@ -1199,6 +1235,7 @@ mod tests {
             backend_name: "b".to_string(),
             last_run: None,
             next_run: None,
+            missed_run: None,
             last_error: None,
             current_job_id: None,
             execution_id: None,

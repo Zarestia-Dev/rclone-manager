@@ -21,7 +21,7 @@ describe('PreferencesModalComponent', () => {
   const saveSetting = vi.fn();
   const showError = vi.fn();
   const resetSetting = vi.fn();
-  const dialogData: { category?: string; title?: string } = {};
+  const dialogData: { category?: string; title?: string; search?: string } = {};
   /** The file browser's preferences, as its menu opens them. */
   const openFileBrowserPreferences = (): void => {
     dialogData.category = 'nautilus';
@@ -33,6 +33,7 @@ describe('PreferencesModalComponent', () => {
     saveSetting.mockReset().mockResolvedValue(undefined);
     delete dialogData.category;
     delete dialogData.title;
+    delete dialogData.search;
     TestBed.configureTestingModule({
       imports: [PreferencesModalComponent],
       providers: [
@@ -203,6 +204,14 @@ describe('PreferencesModalComponent', () => {
     );
 
     expect(row?.querySelector(selector)?.getAttribute('aria-label')).toBe(name);
+  });
+
+  it('opens on the search it was given', () => {
+    expect(component.searchVisible()).toBe(false);
+    dialogData.search = 'tray';
+    component = TestBed.createComponent(PreferencesModalComponent).componentInstance;
+    expect(component.searchVisible()).toBe(true);
+    expect(component.searchQuery()).toBe('tray');
   });
 
   it('shows why a setting could not be saved and puts the control back', async () => {

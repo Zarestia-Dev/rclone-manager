@@ -110,6 +110,7 @@ export interface DialogData {
   autoAddProfile?: boolean;
   cloneFrom?: string;
   initialProfile?: PendingProfile;
+  signIn?: boolean;
 }
 
 interface ProfileUsage {
@@ -964,10 +965,6 @@ export class RemoteConfigStateService {
       if (name && !Object.hasOwn(newProfiles[type], name)) this.profileFormOwners.set(type, name);
     }
 
-    if (this.isNewRemoteCreation() && dialogData?.remoteType) {
-      this.applyPresets(dialogData.remoteType);
-    }
-
     if (
       autoAddProfile &&
       editTarget &&
@@ -1584,7 +1581,15 @@ export class RemoteConfigStateService {
   }
 
   private async populateFormIfEditingOrCloning(): Promise<void> {
-    if (!this.initialConfig) return;
+    if (!this.initialConfig) {
+      // A new remote whose type is known already skips the list of types.
+      const type = this.dialogData().remoteType;
+      if (type) {
+        const name = findUniqueName(type, this.existingRemotes());
+        await this.populateRemoteForm({ name, type });
+      }
+      return;
+    }
     if (this.editTarget() === 'remote' || this.cloneTarget()) {
       const remoteSpecs = (this.initialConfig['config'] || this.initialConfig) as Record<
         string,

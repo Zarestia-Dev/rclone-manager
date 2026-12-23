@@ -1,38 +1,5 @@
 .done {
   align-items: center;
-  text-align: center;
-
-  h2 {
-    margin: 0;
-  }
-
-  .done-icon {
-    width: 64px;
-    height: 64px;
-    color: var(--tone);
-  }
-}
-
-// A short screen sits in the middle of the space, not at the top of an empty one.
-.done-removed {
-  flex: 1;
-  justify-content: center;
-}
-
-// A soft round badge in the colour of what happened, instead of a bare icon.
-.done-badge {
-  display: grid;
-  place-items: center;
-  width: 88px;
-  height: 88px;
-  color: var(--tone);
-  background: rgba(var(--tone-rgb), 0.12);
-  border-radius: 50%;
-
-  mat-icon {
-    width: 44px;
-    height: 44px;
-  }
 }
 
 .done-actions {

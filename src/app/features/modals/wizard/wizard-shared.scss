@@ -12,52 +12,6 @@
   animation: wizard-rise 0.3s ease-out backwards;
 }
 
-.wizard-heading,
-.wizard-hello h2 {
-  margin: 0;
-  font-weight: 500;
-}
-
-.wizard-heading {
-  font-size: var(--font-size-xl);
-}
-
-.wizard-hello {
-  display: flex;
-  gap: var(--space-md);
-  align-items: center;
-  padding: var(--space-md);
-  background: var(--bg-elevated-1);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-
-  h2 {
-    font-size: var(--font-size-2xl);
-  }
-
-  p {
-    margin: var(--space-xs) 0 0;
-    color: var(--dim-color);
-  }
-
-  .hello-tile {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 64px;
-    height: 64px;
-    background: var(--card-bg-color);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-
-    mat-icon {
-      width: 36px;
-      height: 36px;
-      color: var(--accent-color);
-    }
-  }
-}
-
 .hint {
   display: flex;
   gap: var(--space-sm);
@@ -75,13 +29,6 @@
   &[data-tone] {
     color: var(--tone);
   }
-}
-
-// The one line under the heading: readable at the size of the text around it, only quieter.
-.done-note {
-  margin: 0;
-  color: var(--dim-color);
-  font-size: var(--font-size-base);
 }
 
 .section-label {
@@ -195,6 +142,7 @@
   align-items: center;
   min-height: 88px;
   padding: var(--space-md);
+  font-family: inherit;
   text-align: start;
   color: var(--window-fg-color);
   background: var(--card-bg-color);
@@ -297,30 +245,10 @@
   font-size: var(--font-size-sm);
 }
 
-// ── Motion ──────────────────────────────────────────────────────────────────
-
 // ── Phones ──────────────────────────────────────────────────────────────────
 // 450px is where the dialog turns into a bottom sheet (`custom-theme.scss`).
 
 @media (max-width: 450px) {
-  .wizard-hello {
-    padding: var(--space-sm);
-
-    h2 {
-      font-size: var(--font-size-xl);
-    }
-
-    .hello-tile {
-      width: 48px;
-      height: 48px;
-
-      mat-icon {
-        width: 28px;
-        height: 28px;
-      }
-    }
-  }
-
   .detail-card {
     padding: var(--space-sm);
   }

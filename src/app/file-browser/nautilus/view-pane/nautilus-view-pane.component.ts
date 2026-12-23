@@ -24,6 +24,8 @@ import { MatTableModule } from '@angular/material/table';
 import { TranslatePipe } from '@ngx-translate/core';
 import { FormatFileSizePipe, FormatRelativeDatePipe } from '@app/pipes';
 import { IconService } from 'src/app/services/ui/icon.service';
+import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
+import { MascotComponent } from 'src/app/shared/components/mascot/mascot.component';
 import { NautilusService } from 'src/app/services/ui/nautilus.service';
 import { NautilusDragDropService } from 'src/app/services/ui/nautilus-drag-drop.service';
 import {
@@ -56,6 +58,7 @@ import { PillDirective } from '../../../shared/directives/pill.directive';
     FormatFileSizePipe,
     FormatRelativeDatePipe,
     PillDirective,
+    MascotComponent,
   ],
   templateUrl: './nautilus-view-pane.component.html',
   styleUrl: './nautilus-view-pane.component.scss',
@@ -68,6 +71,7 @@ export class NautilusViewPaneComponent implements OnDestroy {
   protected readonly dragDrop = inject(NautilusDragDropService);
   protected readonly iconService = inject(IconService);
   private readonly pathService = inject(PathService);
+  protected readonly mascotShown = inject(AppSettingsService).isMascotShown;
   protected readonly getShareInfo = getShareInfo;
 
   // --- Inputs ---
@@ -77,6 +81,12 @@ export class NautilusViewPaneComponent implements OnDestroy {
   public readonly isSplitEnabled = input.required<boolean>();
   public readonly loading = input.required<boolean>();
   public readonly error = input<string | null>(null);
+  /** The remote to sign in to again, when that is what the error asks for. */
+  public readonly signInRemote = input<string | null>(null);
+  /** The files are what a search in the folder left over. */
+  public readonly filtered = input<boolean>(false);
+  /** The remote to search as a whole when the folder has no match. */
+  public readonly searchableRemote = input<string | null>(null);
 
   public readonly layout = input.required<'grid' | 'list'>();
   public readonly iconSize = input.required<number>();
@@ -118,6 +128,8 @@ export class NautilusViewPaneComponent implements OnDestroy {
   public readonly toggleStar = output<FileBrowserItem>();
   public readonly toggleSort = output<string>();
   public readonly refresh = output<void>();
+  public readonly searchRemote = output<string>();
+  public readonly signIn = output<string>();
   public readonly cancelLoad = output<0 | 1>();
   public readonly updateSelection = output<Set<string>>();
 

@@ -120,6 +120,113 @@ pub async fn get_remote_paths(
     run_fs_query(&app, operations::LIST, json!(params), group, None).await
 }
 
+/// The most items a search hands to the UI; the number of all matches goes with them.
+const FOUND_ITEMS_LIMIT: usize = 200;
+
+/// What a search by name found in a remote.
+#[derive(Debug, Serialize)]
+pub struct FoundItems {
+    list: Vec<serde_json::Value>,
+    total: usize,
+}
+
+/// The parts of a name search: words, which a `*` separates like a space does.
+fn search_words(query: &str) -> Vec<String> {
+    query
+        .split(|c: char| c.is_whitespace() || c == '*')
+        .filter(|word| !word.is_empty())
+        .map(str::to_lowercase)
+        .collect()
+}
+
+/// The rclone glob of names that hold the words in this order, with anything between them.
+fn words_glob(words: &[String]) -> String {
+    let mut glob = String::from("*");
+    for word in words {
+        for c in word.chars() {
+            if matches!(c, '\\' | '?' | '[' | ']' | '{' | '}') {
+                glob.push('\\');
+            }
+            glob.push(c);
+        }
+        glob.push('*');
+    }
+    glob
+}
+
+/// What [`words_glob`] says of a file, for a folder: rclone's file filters let every folder pass.
+fn holds_words(name: &str, words: &[String]) -> bool {
+    let name = name.to_lowercase();
+    let mut rest = name.as_str();
+    words.iter().all(|word| match rest.find(word.as_str()) {
+        Some(at) => {
+            rest = &rest[at + word.len()..];
+            true
+        }
+        None => false,
+    })
+}
+
+/// Leaves out the folders that do not match, puts names that begin with the query first and cuts
+/// the list to [`FOUND_ITEMS_LIMIT`].
+fn matching_items(mut list: Vec<serde_json::Value>, words: &[String]) -> FoundItems {
+    list.retain(|item| {
+        item["IsDir"] != json!(true)
+            || holds_words(item["Name"].as_str().unwrap_or_default(), words)
+    });
+    let total = list.len();
+    list.sort_by_cached_key(|item| {
+        let name = item["Name"].as_str().unwrap_or_default().to_lowercase();
+        let path = item["Path"].as_str().unwrap_or_default().to_lowercase();
+        (!name.starts_with(&words[0]), path)
+    });
+    list.truncate(FOUND_ITEMS_LIMIT);
+    FoundItems { list, total }
+}
+
+/// Finds files and folders by name anywhere in a remote. It reads the whole remote, so it can take
+/// minutes; `stop_jobs_by_group` ends it.
+pub async fn find_items(
+    app: AppHandle,
+    remote: String,
+    query: String,
+    origin: Option<crate::utils::types::origin::Origin>,
+    group: Option<String>,
+) -> Result<FoundItems, String> {
+    debug!("🔎 Searching remote: {remote}");
+    let words = search_words(&query);
+    if words.is_empty() {
+        return Ok(FoundItems {
+            list: Vec::new(),
+            total: 0,
+        });
+    }
+
+    let mut params = create_fs_params(&remote, Some(""));
+    // The modification time costs an extra request for each file on some remotes.
+    params.insert(
+        "opt".to_string(),
+        json!({ "recurse": true, "noModTime": true, "noMimeType": true }),
+    );
+    params.insert(
+        "_filter".to_string(),
+        json!({ "IncludeRule": [words_glob(&words)], "IgnoreCase": true }),
+    );
+    let mut output = run_job(
+        app,
+        operations::LIST,
+        json!(params),
+        JobMetadata::for_query(remote.clone(), remote, JobType::List, origin, group),
+        None,
+    )
+    .await?;
+    let list = match output["list"].take() {
+        serde_json::Value::Array(list) => list,
+        _ => Vec::new(),
+    };
+    Ok(matching_items(list, &words))
+}
+
 fn detect_home_dir() -> Option<String> {
     #[cfg(windows)]
     {
@@ -984,6 +1091,60 @@ mod tests {
             requests
         });
         (app, server, directory)
+    }
+
+    #[test]
+    fn a_name_search_becomes_a_glob_of_its_words() {
+        let glob = |query: &str| words_glob(&search_words(query));
+        assert_eq!(glob("Invoice"), "*invoice*");
+        assert_eq!(glob("  my  file "), "*my*file*");
+        assert_eq!(glob("*.pdf"), "*.pdf*");
+        // Never `**`, which would match folders too.
+        assert_eq!(glob("a**b"), "*a*b*");
+        assert_eq!(glob("a[1]{b}?\\"), "*a\\[1\\]\\{b\\}\\?\\\\*");
+        assert!(search_words(" * ").is_empty());
+    }
+
+    #[test]
+    fn a_folder_matches_when_it_holds_the_words_in_order() {
+        let words = search_words("my photos");
+        assert!(holds_words("My_Old_Photos", &words));
+        assert!(!holds_words("Photos of my dog", &words));
+        assert!(!holds_words("my", &words));
+        // One letter cannot answer two words.
+        assert!(!holds_words("aa", &search_words("a a a")));
+        assert!(holds_words("Fotoğraflar", &search_words("ĞRAF")));
+    }
+
+    #[test]
+    fn a_search_drops_other_folders_and_puts_the_best_names_first() {
+        let item = |path: &str, is_dir: bool| {
+            let name = path.rsplit('/').next().unwrap();
+            json!({ "Path": path, "Name": name, "IsDir": is_dir })
+        };
+        let found = matching_items(
+            vec![
+                item("a/old report.pdf", false),
+                item("a", true),
+                item("z/Report 2026.pdf", false),
+                item("reports", true),
+            ],
+            &search_words("report"),
+        );
+        let paths: Vec<_> = found
+            .list
+            .iter()
+            .map(|i| i["Path"].as_str().unwrap())
+            .collect();
+        assert_eq!(paths, ["reports", "z/Report 2026.pdf", "a/old report.pdf"]);
+        assert_eq!(found.total, 3);
+
+        let many = (0..FOUND_ITEMS_LIMIT + 5)
+            .map(|i| item(&format!("report-{i}"), false))
+            .collect();
+        let found = matching_items(many, &search_words("report"));
+        assert_eq!(found.list.len(), FOUND_ITEMS_LIMIT);
+        assert_eq!(found.total, FOUND_ITEMS_LIMIT + 5);
     }
 
     #[tokio::test]

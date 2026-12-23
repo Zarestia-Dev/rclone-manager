@@ -13,12 +13,7 @@
 
 @let r = state.result();
 @if (state.undoState() === 'removed') {
-  <section class="wizard-step done done-removed">
-    <span class="done-badge" data-tone="dim">
-      <mat-icon svgIcon="trash" aria-hidden="true"></mat-icon>
-    </span>
-    <h2>{{ 'modals.wizard.undo.removedTitle' | translate }}</h2>
-    <p class="done-note">{{ 'modals.wizard.undo.removed' | translate }}</p>
+  <section class="wizard-step">
     <div class="done-actions">
       <button matButton="filled" data-tone="accent" (click)="state.startOver()">
         <mat-icon svgIcon="plus"></mat-icon>
@@ -29,24 +24,6 @@
   </section>
 } @else {
   <section class="wizard-step done">
-    <mat-icon
-      class="done-icon"
-      svgIcon="check-circle"
-      data-tone="primary"
-      aria-hidden="true"
-    ></mat-icon>
-    <h2>{{ 'modals.wizard.done.title' | translate }}</h2>
-    <p class="done-note">
-      {{
-        'modals.wizard.done.' + state.doneKey()
-          | translate
-            : {
-                path: r?.execution?.mountPoint || state.localLabel(),
-                name: state.shareName() || state.remoteName(),
-                port: state.servePort(),
-              }
-      }}
-    </p>
     @if (state.failureReason(); as reason) {
       <p class="failure-reason">
         {{ 'modals.wizard.done.failureReason' | translate: { reason } }}

@@ -130,6 +130,7 @@ export class PreferencesModalComponent {
   private readonly dialogData = inject(MAT_DIALOG_DATA, { optional: true }) as {
     category?: string;
     title?: string;
+    search?: string;
   } | null;
 
   settingsForm: FormGroup = this.fb.group({});
@@ -139,8 +140,8 @@ export class PreferencesModalComponent {
   readonly isLoading = signal(true);
   readonly selectedTabIndex = signal(0);
   readonly bottomTabs = signal(false);
-  readonly searchQuery = signal('');
-  readonly searchVisible = signal(false);
+  readonly searchQuery = signal(this.dialogData?.search ?? '');
+  readonly searchVisible = signal(!!this.dialogData?.search);
   readonly pendingRestartChanges = signal<Map<string, PendingChange>>(new Map());
   readonly enrichedOptions = signal<Record<string, SettingMetadata>>({});
 

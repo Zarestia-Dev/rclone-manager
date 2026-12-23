@@ -677,6 +677,20 @@ describe('Nautilus search mode', () => {
     expect(searchFilter()).toBe('');
   });
 
+  it('hands the words over to Tia and shows the folder again', () => {
+    const { self, isSearchMode, searchFilter } = searchContext();
+    const openTia = vi.fn();
+    Object.assign(self, { modalService: { openTia } });
+    NautilusComponent.prototype.toggleSearchMode.call(self);
+    searchFilter.set(' report ');
+
+    NautilusComponent.prototype['searchRemote'].call(self, 'gdrive');
+
+    expect(openTia).toHaveBeenCalledExactlyOnceWith({ remote: 'gdrive', query: 'report' });
+    expect(isSearchMode()).toBe(false);
+    expect(searchFilter()).toBe('');
+  });
+
   it('holds one layer per search however often it is toggled', () => {
     const { self, openLayer, release } = searchContext();
     for (let i = 0; i < 4; i++) NautilusComponent.prototype.toggleSearchMode.call(self);

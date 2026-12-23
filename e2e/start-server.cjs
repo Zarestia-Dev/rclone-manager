@@ -41,10 +41,11 @@ fs.writeFileSync(
   path.join(config, 'rclone.conf'),
   `[demo-local]\ntype = local\n\n[demo-alias]\ntype = alias\nremote = ${path.join(userHome, 'Documents')}\n`
 );
-// Start past onboarding; the onboarding test turns it back on through the API.
+// Start past onboarding; the onboarding test turns it back on through the API. Tia's tips come up by
+// themselves, so they are off except in the test about them.
 fs.writeFileSync(
   path.join(data, 'settings.json'),
-  JSON.stringify({ core: { completed_onboarding: true } })
+  JSON.stringify({ core: { completed_onboarding: true }, general: { show_mascot_tips: false } })
 );
 
 const server = spawn(binary, ['--port', port], {

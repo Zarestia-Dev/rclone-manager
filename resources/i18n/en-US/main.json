@@ -450,7 +450,8 @@
       "addHeader": "Add Header"
     },
     "noRulesHint": "No alert rules configured yet. Create a rule to receive notifications.",
-    "noActionsHint": "No alert actions configured yet. Create an action to define how alerts are delivered."
+    "noActionsHint": "No alert actions configured yet. Create an action to define how alerts are delivered.",
+    "unusedAction": "“{{name}}” does nothing yet, because no rule uses it. Add it to a rule."
   },
   "settings": {
     "resetAll": {
@@ -529,6 +530,14 @@
       "start_on_boot": {
         "label": "Start on Boot",
         "description": "Start RClone Manager in the background when the phone boots, to run auto-start profiles and schedules. Some manufacturers (Xiaomi, Huawei, Oppo, …) also require allowing autostart for this app in the system settings. A locked vault stays locked until you open the app."
+      },
+      "show_mascot": {
+        "label": "Show the mascot",
+        "description": "Shows Tia, the little mascot, in the corner of the main window. Click it to search the whole app."
+      },
+      "show_mascot_tips": {
+        "label": "Show Tia's tips",
+        "description": "Tia suggests something you can do next, at most once a day, and tells you what finished while you were away."
       }
     },
     "core": {
@@ -682,10 +691,6 @@
       }
     },
     "wizard": {
-      "show_mascot": {
-        "label": "Show the mascot",
-        "description": "Shows Tia, the little mascot, in the corner of the main window. Off by default."
-      },
       "after_remote": {
         "label": "Show the setup wizard after adding a cloud",
         "description": "Opens the “What do you want to do?” wizard when you finish adding a new cloud."
@@ -2892,6 +2897,73 @@
         "MetricsHTTP": "Metrics HTTP settings"
       }
     },
+    "tia": {
+      "title": "Search with Tia",
+      "placeholder": "Search remotes, profiles, settings...",
+      "commands": "Commands",
+      "searchFilesIn": "Search files in {{remote}}",
+      "filePlaceholder": "File or folder name, then Enter",
+      "fileHint": "For example “report 2026” or “*.pdf”. I look through the whole remote, so it can take a while on a large one.",
+      "searching": "Searching {{remote}}... This can take a while on a large remote.",
+      "showInFolder": "Show in folder",
+      "welcome": {
+        "title": "Hi, I'm Tia!",
+        "main": "Let's add your first cloud. After that I can help you back up files, keep folders in sync or open it like a drive.",
+        "quickRun": "A Quick Run starts a job with one click. It needs a cloud or server to work with, so let's add one first."
+      },
+      "away": {
+        "title": "While you were away",
+        "one": "“{{name}}” finished while you were away.",
+        "finished": {
+          "one": "While you were away, {{count}} job finished.",
+          "other": "While you were away, {{count}} jobs finished."
+        },
+        "failed": {
+          "one": "{{count}} job failed.",
+          "other": "{{count}} jobs failed."
+        }
+      },
+      "problems": {
+        "title": "Needs attention",
+        "label": "Problem found by Tia",
+        "failed": "Something went wrong with “{{name}}”.",
+        "missed": "“{{name}}” did not run as planned because the app was closed.",
+        "missedAt": "Planned time: {{time}}",
+        "signIn": "{{remote}} needs you to sign in again before “{{name}}” can run.",
+        "signInAgain": "Sign in again",
+        "tryAgain": "Is it fixed? Then let's run “{{name}}” again.",
+        "showAll": "Show all problems"
+      },
+      "tips": {
+        "label": "Tip from Tia",
+        "show": "Show a tip",
+        "next": "Next tip",
+        "turnOff": "Turn off tips",
+        "hide": "Hide Tia",
+        "search": "Click me to find anything: a remote, a profile, a setting or a file in your cloud.",
+        "keys": "{{shortcut}} does the same.",
+        "setUp": "{{remote}} is connected. Do you want to back up files to it, keep a folder in sync or open it like a drive? I will help you set it up.",
+        "link": "{{remote}} can share files with a link. In the file browser, open a file's menu and choose “{{action}}”.",
+        "automation": "The profile “{{profile}}” can also run by itself: on a schedule, when files change or when the app starts. You turn that on in its settings.",
+        "alerts": "I can let you know when something fails, even when you are away: by email, Telegram, WhatsApp and more.",
+        "flow": "Do you run the same jobs one after another? Put them in a workflow and start them all with one click.",
+        "start": "Set it up",
+        "startup": "Automations run only while the app is open. Let it start together with this device, so none of them is missed.",
+        "drive": "Your cloud can open like a folder on this computer. Files download only when you open them.",
+        "filesApp": "Your cloud can show up in the phone's Files app. Files download only when you open them.",
+        "compare": "Do you want to be sure that everything was copied? I can compare a folder with its copy and show you what is missing or different.",
+        "devices": "Do you use the same files on several devices, such as notes? I can keep a folder the same everywhere, with changes going both ways.",
+        "tv": "Do you have movies or photos in the cloud? You can open them on your TV or on any phone at home.",
+        "share": "You can also send photos and files here from other apps: tap “Share” there, choose RClone Manager and then the folder.",
+        "split": "You can see two clouds side by side and drag files from one to the other. In the file browser, open “{{menu}}” and choose “{{action}}”.",
+        "sendTo": "You can send files to the cloud right from your computer's file manager. In the app's file browser, open the folder they should go to, right-click an empty spot and choose “{{action}}”.",
+        "templates": "Do several profiles need the same options? Save them once as a template and use it in all of them.",
+        "crypt": "Your files can be encrypted before they are uploaded, so that nobody else can read them in the cloud. Add a remote of the type “crypt” for that.",
+        "vault": "Does anyone else use this device? With a password, the vault locks the app and encrypts its settings.",
+        "backends": "Does rclone also run on a NAS or another computer? Connect to it and manage its jobs from here.",
+        "backup": "Save your remotes, profiles and settings to a file, so you can bring them back on another computer."
+      }
+    },
     "rcConsole": {
       "title": "RC Console",
       "suggestions": "Suggestions",
@@ -4211,6 +4283,7 @@
       "ioError": "IO error: {{error}}",
       "archiveFilesFailed": "Files that could not be added to the ZIP: {{count}}",
       "intoItself": "The folder “{{name}}” cannot be copied or moved into itself.",
+      "noStorageAccess": "The app cannot see all files in “{{path}}”. Allow access to all files in the Android settings.",
       "noItems": "Nothing was selected."
     },
     "upload": {
@@ -4359,7 +4432,7 @@
     "remote": {
       "oauthFailed": "OAuth authentication failed or was not completed",
       "oauthPortInUse": "The OAuth sign-in port is already in use",
-      "authExpired": "Remote authentication expired or invalid. Please re-authenticate the remote.",
+      "authExpired": "The sign-in has expired or is no longer valid.",
       "quotaExceeded": "Remote storage API rate limit or storage quota exceeded. Please try again later.",
       "networkError": "Unable to reach the remote server. Please check your network connection and remote address.",
       "notFound": "Target directory or file was not found on the remote.",

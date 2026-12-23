@@ -493,6 +493,9 @@ tr.folder-drag-over > td {
   left: 50%;
   transform: translate(-50%, -50%);
   flex: none;
+  // From the middle on there is only half the pane, which would break its lines too early.
+  width: max-content;
+  max-width: 100%;
 }
 
 .lasso-selection {

@@ -263,6 +263,9 @@ export class GeneralDetailComponent {
   }));
 
   readonly diskUsageConfig = computed<DiskUsage>(() => this.selectedRemote().status.diskUsage);
+  protected readonly signInRemote = computed(() =>
+    this.remoteFacade.remoteToSignIn(this.diskUsageConfig().errorMessage)
+  );
 
   readonly jobsPanelConfig = computed<JobsPanelConfig>(() => ({
     jobs: this.jobs(),
@@ -317,6 +320,11 @@ export class GeneralDetailComponent {
         });
       }
     }
+  }
+
+  protected async signInAgain(remote: string): Promise<void> {
+    await this.remoteFacade.signInAgain(remote);
+    this.retryDiskUsage.emit();
   }
 
   onEditRemoteConfiguration(): void {

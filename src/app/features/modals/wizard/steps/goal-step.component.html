@@ -1,41 +1,23 @@
 <section class="wizard-step">
-  <div class="wizard-hello">
-    <span class="hello-tile">
-      <mat-icon
-        [svgIcon]="iconService.getIconName(state.remoteType())"
-        aria-hidden="true"
-      ></mat-icon>
-    </span>
-    <div>
-      <h2>
-        @if (state.data?.remoteName === state.remoteName()) {
-          {{ 'modals.wizard.hello.created' | translate: { remote: state.remoteName() } }}
-        } @else {
-          {{ 'modals.wizard.hello.default' | translate }}
-        }
-      </h2>
-      <p>{{ 'modals.wizard.hello.subtitle' | translate }}</p>
-      @if (state.remotes().length > 1) {
-        <div
-          class="remote-row"
-          role="group"
-          [attr.aria-label]="'modals.wizard.remoteLabel' | translate"
+  @if (state.remotes().length > 1) {
+    <div
+      class="remote-row"
+      role="group"
+      [attr.aria-label]="'modals.wizard.remoteLabel' | translate"
+    >
+      @for (remote of state.remotes(); track remote.name) {
+        <button
+          appPill
+          type="button"
+          [selected]="remote.name === state.remoteName()"
+          (click)="state.selectRemote(remote.name)"
         >
-          @for (remote of state.remotes(); track remote.name) {
-            <button
-              appPill
-              type="button"
-              [selected]="remote.name === state.remoteName()"
-              (click)="state.selectRemote(remote.name)"
-            >
-              <mat-icon [svgIcon]="iconService.getIconName(remote.type)"></mat-icon>
-              {{ remote.name }}
-            </button>
-          }
-        </div>
+          <mat-icon [svgIcon]="iconService.getIconName(remote.type)"></mat-icon>
+          {{ remote.name }}
+        </button>
       }
     </div>
-  </div>
+  }
 
   <div class="choice-grid">
     @for (card of cards(); track card.goal.id) {

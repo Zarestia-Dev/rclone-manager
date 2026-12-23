@@ -30,6 +30,7 @@ describe('ShortcutHandlerDirective', () => {
     openKeyboardShortcuts: ReturnType<typeof vi.fn>;
     openVault: ReturnType<typeof vi.fn>;
     openTemplateManager: ReturnType<typeof vi.fn>;
+    openTia: ReturnType<typeof vi.fn>;
   };
   let windowServiceSpy: { quitApplication: ReturnType<typeof vi.fn> };
   let nautilusServiceSpy: {
@@ -50,6 +51,7 @@ describe('ShortcutHandlerDirective', () => {
       openKeyboardShortcuts: vi.fn(),
       openVault: vi.fn(),
       openTemplateManager: vi.fn(),
+      openTia: vi.fn(),
     };
     windowServiceSpy = { quitApplication: vi.fn().mockResolvedValue(undefined) };
     nautilusServiceSpy = {
@@ -116,6 +118,11 @@ describe('ShortcutHandlerDirective', () => {
 
     window.dispatchEvent(event);
     expect(windowServiceSpy.quitApplication).toHaveBeenCalled();
+  });
+
+  it('opens Tia on Ctrl+K', () => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
+    expect(modalServiceSpy.openTia).toHaveBeenCalledOnce();
   });
 
   it('triggers toggleFileBrowser on Ctrl+B', () => {

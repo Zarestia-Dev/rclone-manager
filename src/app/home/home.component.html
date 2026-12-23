@@ -43,34 +43,7 @@
     <div #mainContent class="main-content workspace-scroll-region">
       <!-- Empty State -->
       @if (remotes().length === 0 && !isLoading()) {
-        <div class="no-remotes">
-          <!-- Logo with integrated Backend Indicator -->
-          <button
-            class="icon-container interactive"
-            (click)="openBackendModal()"
-            [attr.title]="'shared.overviewHeader.manageBackends' | translate"
-          >
-            <img
-              src="assets/rclone-manager.svg"
-              alt="RClone Manager Logo"
-              class="no-remotes-icon"
-            />
-            <span class="status-dot" [class]="backendStatusClass()" aria-hidden="true"></span>
-            <p class="backend-name">{{ activeBackend() }}</p>
-            <span class="cdk-visually-hidden">{{ backendStatusLabel() | translate }}</span>
-          </button>
-
-          <h2>{{ 'home.emptyState.title' | translate }}</h2>
-          <p>
-            {{ 'home.emptyState.description' | translate }}
-          </p>
-          <div class="no-remotes-actions">
-            <button matButton="filled" data-tone="primary" (click)="openRemoteConfigModal()">
-              <mat-icon svgIcon="plus"></mat-icon>
-              {{ 'modals.remoteConfig.title.add' | translate }}
-            </button>
-          </div>
-        </div>
+        <app-no-remotes place="main" />
       }
 
       <!-- Overview Components -->
@@ -164,9 +137,9 @@
         }
       }
     </div>
-    @if (showMascot()) {
+    @if (mascotShown() && remotes().length > 0) {
       @defer (on idle) {
-        <app-mascot />
+        <app-tia-corner />
       }
     }
   </mat-sidenav-content>
@@ -193,6 +166,11 @@
       <button class="menu-item" cdkMenuItem (click)="openRemoteAbout(activeRemote)">
         <span>{{ 'home.options.aboutRemote' | translate }}</span>
       </button>
+      @if (canSignInAgain(activeRemote)) {
+        <button class="menu-item" cdkMenuItem (click)="signInAgain(activeRemote.name)">
+          <span>{{ 'modals.tia.problems.signInAgain' | translate }}</span>
+        </button>
+      }
       @if (hasCleanUpFeature(activeRemote)) {
         <button class="menu-item danger-item" cdkMenuItem (click)="emptyTrash(activeRemote)">
           <span>{{ 'home.options.emptyTrash' | translate }}</span>

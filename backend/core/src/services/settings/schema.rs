@@ -154,6 +154,19 @@ pub struct GeneralSettings {
     )]
     #[cfg(target_os = "android")]
     pub start_on_boot: bool,
+
+    #[setting(
+        label = "settings.general.show_mascot.label",
+        description = "settings.general.show_mascot.description"
+    )]
+    pub show_mascot: bool,
+
+    #[setting(
+        label = "settings.general.show_mascot_tips.label",
+        description = "settings.general.show_mascot_tips.description",
+        depends_on = "general.show_mascot"
+    )]
+    pub show_mascot_tips: bool,
 }
 
 impl Default for GeneralSettings {
@@ -198,6 +211,8 @@ impl Default for GeneralSettings {
             keep_alive: true,
             #[cfg(target_os = "android")]
             start_on_boot: false,
+            show_mascot: true,
+            show_mascot_tips: true,
             language,
             default_view: "main_menu".to_string(),
             restrict: true,
@@ -392,12 +407,6 @@ pub struct WizardSettings {
         )
     )]
     pub destination: String,
-
-    #[setting(
-        label = "settings.wizard.show_mascot.label",
-        description = "settings.wizard.show_mascot.description"
-    )]
-    pub show_mascot: bool,
 }
 
 impl Default for WizardSettings {
@@ -405,7 +414,6 @@ impl Default for WizardSettings {
         Self {
             after_remote: true,
             destination: "auto".to_string(),
-            show_mascot: false,
         }
     }
 }
@@ -797,7 +805,24 @@ mod feature_tests {
             .unwrap();
         assert!(manager.get::<bool>("wizard.after_remote").unwrap());
         assert_eq!(manager.get::<String>("wizard.destination").unwrap(), "auto");
-        assert!(!manager.get::<bool>("wizard.show_mascot").unwrap());
+    }
+
+    #[test]
+    fn the_mascot_is_shown_also_with_a_file_that_kept_its_setting_with_the_wizard() {
+        let directory = tempfile::tempdir().unwrap();
+        std::fs::write(
+            directory.path().join("settings.json"),
+            r#"{"general": {"restrict": false}, "wizard": {"show_mascot": true}}"#,
+        )
+        .unwrap();
+        let manager = rcman::SettingsManager::builder("mascot", "1.0.0")
+            .with_config_dir(directory.path())
+            .with_schema::<super::AppSettings>()
+            .build()
+            .unwrap();
+        assert!(!manager.get::<bool>("general.restrict").unwrap());
+        assert!(manager.get::<bool>("general.show_mascot").unwrap());
+        assert!(manager.get::<bool>("general.show_mascot_tips").unwrap());
     }
 
     #[test]

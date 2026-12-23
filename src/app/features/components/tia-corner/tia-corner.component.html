@@ -1,0 +1,94 @@
+<div class="speech" aria-live="polite">
+  @if (message(); as message) {
+    <section
+      class="tia-balloon"
+      [attr.aria-label]="
+        (voice() === problems
+          ? 'modals.tia.problems.label'
+          : voice() === away
+            ? 'modals.tia.away.title'
+            : 'modals.tia.tips.label'
+        ) | translate
+      "
+      animate.enter="tia-balloon-enter"
+      animate.leave="tia-balloon-leave"
+    >
+      <div class="balloon-top">
+        <!-- Made anew for the next message, so its words come in like the first ones did -->
+        @for (words of [message]; track words.id + words.text) {
+          <div class="balloon-text">
+            <p>{{ words.text | translate: words.params }}</p>
+            @if (words.reason; as reason) {
+              <p class="reason">{{ reason }}</p>
+            }
+          </div>
+        }
+        <button
+          type="button"
+          class="action-button"
+          (click)="dismiss()"
+          [attr.title]="'common.close' | translate"
+          [attr.aria-label]="'common.close' | translate"
+        >
+          <mat-icon svgIcon="circle-xmark"></mat-icon>
+        </button>
+      </div>
+      <div class="balloon-actions">
+        <button matButton="filled" data-tone="primary" type="button" (click)="follow(message)">
+          <mat-icon [svgIcon]="message.icon"></mat-icon>
+          {{ message.action | translate }}
+        </button>
+        @if (problem(); as problem) {
+          @if (problems.problems().length > 1) {
+            <button matButton type="button" (click)="openTia()">
+              {{ 'modals.tia.problems.showAll' | translate }}
+            </button>
+          } @else {
+            <button matButton type="button" (click)="showDetails(problem)">
+              {{ 'common.viewDetails' | translate }}
+            </button>
+          }
+        } @else if (voice() === tips && tips.tips().length > 1) {
+          <button matButton type="button" (click)="tips.next()">
+            {{ 'modals.tia.tips.next' | translate }}
+          </button>
+        }
+        <button
+          type="button"
+          class="action-button ml-auto"
+          [cdkMenuTriggerFor]="menu"
+          [attr.title]="'common.moreActions' | translate"
+          [attr.aria-label]="'common.moreActions' | translate"
+        >
+          <mat-icon svgIcon="ellipsis-vertical"></mat-icon>
+        </button>
+      </div>
+    </section>
+  }
+</div>
+
+<button
+  #mascotButton
+  type="button"
+  class="mascot-button"
+  (click)="openTia()"
+  [attr.title]="'modals.tia.title' | translate"
+  [attr.aria-label]="'modals.tia.title' | translate"
+>
+  <app-mascot [mood]="mood()" [topic]="problem()?.run ?? message()?.id" />
+</button>
+
+<ng-template #menu>
+  <div class="material-context-menu" cdkMenu>
+    @if (!problem()) {
+      <button class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="turnOff()">
+        <mat-icon svgIcon="circle-xmark" class="menu-item-icon"></mat-icon>
+        <span class="menu-item-label">{{ 'modals.tia.tips.turnOff' | translate }}</span>
+      </button>
+    }
+    <button class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="tips.hideMascot()">
+      <mat-icon svgIcon="eye-slash" class="menu-item-icon"></mat-icon>
+      <span class="menu-item-label">{{ 'modals.tia.tips.hide' | translate }}</span>
+    </button>
+  </div>
+</ng-template>

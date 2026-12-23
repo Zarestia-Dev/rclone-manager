@@ -1,11 +1,20 @@
-import { expect, focused, openMainView, setOnboardingDone, test, type Page } from './fixtures';
+import {
+  expect,
+  focused,
+  invoke,
+  openMainView,
+  setOnboardingDone,
+  test,
+  type Page,
+} from './fixtures';
 
 // Keyboard flows: what has focus after every key. These need a real browser: jsdom can't
 // send keys into CDK overlays or move focus between them.
 
-async function press(page: Page, key: string, expected: string): Promise<void> {
+async function press(page: Page, key: string, expected: string | RegExp): Promise<void> {
   await page.keyboard.press(key);
-  await expect.poll(() => focused(page), { message: `focus after ${key}` }).toBe(expected);
+  const focus = expect.poll(() => focused(page), { message: `focus after ${key}` });
+  await (typeof expected === 'string' ? focus.toBe(expected) : focus.toMatch(expected));
 }
 
 test.describe('main view', () => {
@@ -19,6 +28,7 @@ test.describe('main view', () => {
     for (const item of ['Light theme', 'Dark theme']) {
       await press(page, 'ArrowDown', `menuitemradio "${item}"`);
     }
+    await press(page, 'ArrowDown', 'menuitem "Search with Tia"');
     await press(page, 'ArrowDown', 'menuitem "Import"');
     await press(page, 'ArrowDown', 'menuitem "Export"');
     await press(page, 'ArrowDown', 'menuitem "Preferences"');
@@ -39,6 +49,106 @@ test.describe('main view', () => {
     await page.getByRole('button', { name: 'Edit Layout' }).focus();
     await press(page, 'Control+Comma', 'button "Show search"');
     await press(page, 'Escape', 'button "Edit Layout"');
+  });
+
+  test('Tia finds a setting and opens it, and Escape gives focus back', async ({ page }) => {
+    await page.getByRole('button', { name: 'Edit Layout' }).focus();
+    await press(page, 'Control+k', 'textbox "Search with Tia"');
+    await page.keyboard.type('enable tray icon');
+    // The setting, and the offers to search the two remotes: the typing has been answered.
+    await expect(page.locator('app-tia-modal .result')).toHaveCount(3);
+    await press(page, 'ArrowDown', /^button "Enable Tray Icon/);
+    await press(page, 'ArrowUp', 'textbox "Search with Tia"');
+    await press(page, 'Escape', 'button "Edit Layout"');
+
+    await press(page, 'Control+k', 'textbox "Search with Tia"');
+    await page.keyboard.type('enable tray icon');
+    await page.keyboard.press('Enter');
+    const preferences = page.getByRole('dialog', { name: 'Preferences' });
+    await expect(preferences.getByRole('switch', { name: 'Enable Tray Icon' })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+  });
+
+  test('Tia finds a file in a remote, and the viewer gives focus back to it', async ({ page }) => {
+    await page.getByRole('button', { name: 'Edit Layout' }).focus();
+    await press(page, 'Control+k', 'textbox "Search with Tia"');
+    await page.keyboard.type('report');
+    await page.getByRole('button', { name: 'Search files in demo-alias' }).click();
+    const file = page.getByRole('button', { name: /^report\.txt demo-alias:/ });
+    await expect(file).toBeVisible();
+    await press(page, 'ArrowDown', /^button "report\.txt/);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('app-file-viewer-modal')).toBeVisible();
+    // Escape closes the viewer only, not the panel below it.
+    await press(page, 'Escape', /^button "report\.txt/);
+    await expect(page.locator('app-file-viewer-modal')).toHaveCount(0);
+
+    // Backspace in the empty box goes back to searching the app.
+    await page.getByRole('textbox', { name: 'Search with Tia' }).fill('');
+    await page.keyboard.press('Backspace');
+    await expect(page.getByRole('button', { name: /^Go Back/ })).toHaveCount(0);
+  });
+
+  test('Tia tells a tip that the keyboard can go through and close', async ({ page, request }) => {
+    const setTips = (value: boolean): Promise<unknown> =>
+      invoke(request, 'save_setting', { category: 'general', key: 'show_mascot_tips', value });
+    await setTips(true);
+    try {
+      await page.reload();
+      const tip = page.getByRole('region', { name: 'Tip from Tia' });
+      await expect(tip).toContainText('Click me to find anything');
+      await tip.getByRole('button', { name: 'Next tip' }).focus();
+      await press(page, 'Enter', 'button "Next tip"');
+      await expect(tip).toContainText('demo-');
+      await press(page, 'Escape', 'button "Search with Tia"');
+      await expect(tip).toHaveCount(0);
+    } finally {
+      await setTips(false);
+    }
+  });
+
+  test('Tia tells about a start that was refused and leads to the fix', async ({
+    page,
+    request,
+  }) => {
+    const saveCopies = (copyConfigs: object): Promise<unknown> =>
+      invoke(request, 'save_remote_settings', {
+        remoteName: 'demo-alias',
+        settings: { copyConfigs },
+        backendName: null,
+      });
+    await saveCopies({
+      holiday: { app: {}, rclone: { srcFs: 'demo-alias:not-there', dstFs: 'demo-alias:copy' } },
+    });
+    try {
+      await page.reload();
+      await page.getByRole('button', { name: 'Edit Layout' }).focus();
+      await press(page, 'Control+k', 'textbox "Search with Tia"');
+      await page.keyboard.type('holiday');
+      const result = page.locator('app-tia-modal .result', { hasText: 'holiday' }).first();
+      await result.getByRole('button', { name: 'Start Copy' }).click();
+
+      // Without a query the panel starts with what failed.
+      await page.getByRole('textbox', { name: 'Search with Tia' }).fill('');
+      await expect(page.locator('app-tia-modal')).toContainText('Needs attention');
+      await press(page, 'Escape', 'button "Edit Layout"');
+
+      const problem = page.getByRole('region', { name: 'Problem found by Tia' });
+      await expect(problem).toContainText('demo-alias · holiday');
+      await expect(problem).toContainText('not-there');
+      await problem.getByRole('button', { name: 'Edit Settings' }).focus();
+      await page.keyboard.press('Enter');
+      await expect(page.locator('app-remote-config-modal')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('app-remote-config-modal')).toHaveCount(0);
+
+      // Back from the settings it offers to run it again.
+      await problem.getByRole('button', { name: 'Retry' }).focus();
+      await press(page, 'Escape', 'button "Search with Tia"');
+      await expect(problem).toHaveCount(0);
+    } finally {
+      await saveCopies({});
+    }
   });
 
   test('app menu pages move with the arrow keys', async ({ page }) => {

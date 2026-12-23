@@ -71,6 +71,10 @@ pub struct Automation {
     /// Next scheduled run time
     pub next_run: Option<DateTime<Utc>>,
 
+    /// The scheduled time that passed while the app was not running, until the automation runs.
+    #[serde(default)]
+    pub missed_run: Option<DateTime<Utc>>,
+
     /// Last error message if automation failed
     pub last_error: Option<String>,
 
@@ -146,6 +150,7 @@ impl Automation {
             backend_name: backend_name.to_string(),
             last_run: None,
             next_run: None,
+            missed_run: None,
             last_error: None,
             current_job_id: None,
             execution_id: None,
@@ -252,6 +257,7 @@ impl Automation {
         self.execution_id = Some(uuid::Uuid::new_v4().to_string());
         self.current_job_id = None;
         self.last_run = Some(Utc::now());
+        self.missed_run = None;
         self.run_count += 1;
         Ok(())
     }
@@ -309,6 +315,7 @@ mod tests {
             backend_name: "Local".to_string(),
             last_run: None,
             next_run: None,
+            missed_run: None,
             last_error: None,
             current_job_id: None,
             execution_id: None,

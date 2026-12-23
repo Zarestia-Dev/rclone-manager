@@ -127,6 +127,17 @@ describe('NautilusSidebarComponent', () => {
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('gets out of the way of the search box on a phone', () => {
+    const close = vi.fn();
+    fixture.componentInstance.sidenavAction.subscribe(close);
+    one('mat-toolbar .header-start button').click();
+    expect(close).not.toHaveBeenCalled();
+    fixture.componentRef.setInput('isMobile', true);
+    fixture.detectChanges();
+    one('mat-toolbar .header-start button').click();
+    expect(close).toHaveBeenCalledExactlyOnceWith('close');
+  });
+
   it('asks a remote for its features only when its menu opens', async () => {
     expect(getFeatures).not.toHaveBeenCalled();
     (

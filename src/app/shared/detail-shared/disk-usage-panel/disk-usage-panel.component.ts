@@ -36,7 +36,10 @@ export class DiskUsagePanelComponent {
   };
 
   readonly config = input.required<DiskUsage>();
+  /** The remote to sign in to again, when that is what the error asks for. */
+  readonly signInRemote = input<string | null>(null);
   readonly retry = output<void>();
+  readonly signIn = output<string>();
 
   readonly usagePercentage = computed(() => {
     const cfg = this.config();

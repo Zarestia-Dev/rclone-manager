@@ -1250,6 +1250,32 @@ $contrast-line: color-mix(in srgb, var(--window-fg-color) 50%, transparent);
   }
 }
 
+// What Tia says: a balloon whose tail is the corner of a square, over the balloon's own border. The
+// component places the tail and turns it towards Tia.
+.tia-balloon {
+  position: relative;
+  background: var(--window-bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+
+  &::after {
+    content: "";
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    background: inherit;
+    border: inherit;
+    border-width: 0 1px 1px 0;
+  }
+}
+
+// Tia's search panel draws its own card and Tia sits on top of it, outside the card.
+.tia-panel .mat-mdc-dialog-surface {
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+}
+
 // ============================================================================
 // KEYBOARD FOCUS RING
 // ============================================================================

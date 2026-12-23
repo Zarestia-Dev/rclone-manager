@@ -46,7 +46,6 @@ describe('WizardState', () => {
     resolveDestination: vi.fn(),
     saveAfterRemote: vi.fn(),
     saveDestination: vi.fn(),
-    saveShowMascot: vi.fn(),
     portFree: vi.fn(),
     nextFreePort: vi.fn(),
     preview: vi.fn(),
@@ -172,7 +171,6 @@ describe('WizardState', () => {
     });
     wizard.saveAfterRemote.mockResolvedValue(undefined);
     wizard.saveDestination.mockResolvedValue(undefined);
-    wizard.saveShowMascot.mockResolvedValue(undefined);
     wizard.network.mockResolvedValue({ hostName: 'my-pc', addresses: ['192.168.1.20'] });
     wizard.portFree.mockResolvedValue(true);
     wizard.nextFreePort.mockResolvedValue(8081);
@@ -190,6 +188,26 @@ describe('WizardState', () => {
     expect((await create({ remoteName: 'onedrive' })).openedAfterCloud).toBe(true);
     TestBed.resetTestingModule();
     expect((await create()).openedAfterCloud).toBe(false);
+  });
+
+  it('goes straight on with a wish, unless there is a cloud to choose', async () => {
+    const several = await create({ goal: 'backup' });
+    expect(several.step()).toBe('goal');
+
+    TestBed.resetTestingModule();
+    const env = await wizard.loadEnvironment();
+    wizard.loadEnvironment.mockResolvedValue({ ...env, remotes: env.remotes.slice(0, 1) });
+    const single = await create({ goal: 'backup' });
+    expect(single.goalId()).toBe('backup');
+    expect(single.step()).not.toBe('goal');
+  });
+
+  it('goes straight on with a wish for a named cloud, and is no offer after adding one', async () => {
+    const component = await create({ goal: 'backup', remoteName: 'onedrive' });
+    expect(component.remoteName()).toBe('onedrive');
+    expect(component.goalId()).toBe('backup');
+    expect(component.step()).not.toBe('goal');
+    expect(component.openedAfterCloud).toBe(false);
   });
 
   it('falls back to the first remote and reports a failed load', async () => {
@@ -1091,14 +1109,6 @@ describe('WizardState', () => {
       component.setAfterRemote(false);
       expect(component.afterRemote()).toBe(false);
       expect(wizard.saveAfterRemote).toHaveBeenCalledWith(false);
-    });
-
-    it('saves whether the mascot is shown, off by default', async () => {
-      const component = await create();
-      expect(component.showMascot()).toBe(false);
-      component.setShowMascot(true);
-      expect(component.showMascot()).toBe(true);
-      expect(wizard.saveShowMascot).toHaveBeenCalledWith(true);
     });
 
     it('saves the destination and uses it for what the wizard sets up from now on', async () => {

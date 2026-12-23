@@ -13,6 +13,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -304,6 +305,12 @@ object RcloneSafBridge {
       Logger.error("ensureInitialized error: ${e.message}")
     }
   }
+
+  /** Without it Android leaves the files of other apps out of a folder's list, with no error. */
+  @JvmStatic
+  @Keep
+  fun isAllFilesAccessGranted(): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
 
   @JvmStatic
   @Keep

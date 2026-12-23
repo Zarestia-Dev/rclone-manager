@@ -180,4 +180,20 @@ describe('BackendTranslationService', () => {
       expect(translateServiceMock.instant).not.toHaveBeenCalledWith('0.3.5', undefined);
     });
   });
+
+  describe('parseLocalizedError', () => {
+    it('reads the key and parameters of a localized error', () => {
+      const error = { key: 'backendErrors.remote.authExpired', params: { remote: 'drive' } };
+      expect(service.parseLocalizedError(JSON.stringify(error))).toEqual(error);
+      expect(service.parseLocalizedError(' backendErrors.job.failed ')).toEqual({
+        key: 'backendErrors.job.failed',
+      });
+    });
+
+    it('finds none in other text', () => {
+      for (const text of [null, undefined, '', 'report.pdf', 'exit status 1', '{"a": 1}']) {
+        expect(service.parseLocalizedError(text)).toBeNull();
+      }
+    });
+  });
 });

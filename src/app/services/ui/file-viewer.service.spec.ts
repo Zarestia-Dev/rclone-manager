@@ -62,20 +62,24 @@ describe('FileViewerService media URLs', () => {
       attach: ReturnType<typeof vi.fn>;
       dispose: ReturnType<typeof vi.fn>;
       backdropClick: () => Observable<MouseEvent>;
+      keydownEvents: () => Observable<KeyboardEvent>;
     };
     closeViewer: EventEmitter<void>;
     backdrop: Subject<MouseEvent>;
+    keys: Subject<KeyboardEvent>;
     viewer: { hasUnsavedEdits: Mock; confirmDiscard: Mock };
   }
 
   function setupViewer(): ViewerSetup {
     const closeViewer = new EventEmitter<void>();
     const backdrop = new Subject<MouseEvent>();
+    const keys = new Subject<KeyboardEvent>();
     const viewer = { hasUnsavedEdits: vi.fn(() => false), confirmDiscard: vi.fn() };
     const overlayRef = {
       attach: vi.fn().mockReturnValue({ instance: { closeViewer, ...viewer } }),
       dispose: vi.fn(),
       backdropClick: (): Observable<MouseEvent> => backdrop.asObservable(),
+      keydownEvents: (): Observable<KeyboardEvent> => keys.asObservable(),
     };
     interface PositionStrategyMock {
       global: () => PositionStrategyMock;
@@ -97,6 +101,7 @@ describe('FileViewerService media URLs', () => {
       overlayRef,
       closeViewer,
       backdrop,
+      keys,
       viewer,
     };
   }
@@ -109,6 +114,13 @@ describe('FileViewerService media URLs', () => {
     openLayer.mock.calls[0][0]();
     expect(overlayRef.dispose).toHaveBeenCalledTimes(1);
     expect(releaseHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps its keys from the dialog that opened it', async () => {
+    const { service, keys } = setupViewer();
+    await service.openDirectUrl('https://example.com/video.mp4');
+    // The CDK gives a key to the topmost overlay that listens for keys.
+    expect(keys.observed).toBe(true);
   });
 
   it('ignores late close events from a replaced viewer', async () => {

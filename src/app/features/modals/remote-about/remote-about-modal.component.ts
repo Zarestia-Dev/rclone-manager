@@ -32,6 +32,7 @@ import {
 } from 'src/app/services/remote/utils/provider-metadata.utils';
 
 import { PillDirective } from '../../../shared/directives/pill.directive';
+import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 export interface MetadataItem {
   Help?: string;
   Type?: string;
@@ -73,6 +74,7 @@ export class RemoteAboutModalComponent implements OnInit {
   private readonly capacity = inject(RemoteDiskUsageService);
   private readonly remoteService = inject(RemoteManagementService);
   private readonly translate = inject(TranslateService);
+  private readonly backendTranslation = inject(BackendTranslationService);
   private readonly mapper = inject(RcloneValueMapperService);
   private readonly jobManagementService = inject(JobManagementService);
   public readonly iconService = inject(IconService);
@@ -222,7 +224,7 @@ export class RemoteAboutModalComponent implements OnInit {
       console.error('Error loading fs info:', error);
       if (!this.isDestroyed) {
         this.errorAbout.set(
-          `${this.translate.instant('fileBrowser.remoteAbout.error')} ${this.extractErrorMessage(error)}`
+          `${this.translate.instant('fileBrowser.remoteAbout.error')} ${this.backendTranslation.translateBackendMessage(error)}`
         );
       }
     } finally {
@@ -271,13 +273,6 @@ export class RemoteAboutModalComponent implements OnInit {
     } catch (err) {
       console.debug('Failed to stop remote about read jobs:', err);
     }
-  }
-
-  private extractErrorMessage(error: unknown): string {
-    if (!error) return '';
-    if (typeof error === 'string') return error;
-    if (error instanceof Error) return error.message;
-    return String(error);
   }
 
   close(): void {

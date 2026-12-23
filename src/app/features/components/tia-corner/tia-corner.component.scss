@@ -1,0 +1,70 @@
+// Bottom-right corner of the content, above the floating navigation on small screens. Clicks beside
+// Tia and its balloon go through to the page: only Tia's painted body takes them (see
+// mascot.component.scss).
+:host {
+  position: absolute;
+  right: var(--space-lg);
+  bottom: calc(var(--space-lg) + var(--workspace-navigation-clearance));
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  pointer-events: none;
+
+  @media (max-width: 599.98px) {
+    bottom: var(--workspace-navigation-clearance);
+  }
+}
+
+.mascot-button {
+  border-radius: var(--radius-lg);
+  pointer-events: none;
+}
+
+.tia-balloon {
+  box-sizing: border-box;
+  width: min(352px, calc(100vw - 2 * var(--space-lg)));
+  margin-bottom: var(--space-xs);
+  padding: var(--space-sm);
+  box-shadow: var(--shadow-popover);
+  pointer-events: auto;
+  // It grows out of Tia's head.
+  transform-origin: calc(100% - 40px) calc(100% + var(--space-xs));
+
+  &::after {
+    right: 34px;
+    bottom: -7px;
+    transform: rotate(45deg);
+  }
+}
+
+.balloon-top {
+  display: flex;
+  align-items: flex-start;
+}
+
+.balloon-text {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-xxs);
+  overflow-wrap: anywhere;
+  animation: tia-words-in 260ms ease-out;
+
+  p {
+    margin: 0;
+  }
+
+  .reason {
+    margin-top: var(--space-xxs);
+    color: var(--dim-color);
+    font-size: var(--font-size-sm);
+  }
+}
+
+.balloon-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
+}

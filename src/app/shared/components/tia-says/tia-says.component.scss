@@ -1,0 +1,26 @@
+:host {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-sm);
+}
+
+app-mascot {
+  flex: none;
+}
+
+.tia-balloon {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-md);
+
+  &::after {
+    right: -7px;
+    bottom: 24px;
+    transform: rotate(-45deg);
+  }
+
+  // Nobody to point at.
+  &:last-child::after {
+    display: none;
+  }
+}

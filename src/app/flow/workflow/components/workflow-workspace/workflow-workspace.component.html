@@ -123,9 +123,13 @@
     <!-- Empty State: No workflow loaded -->
     <div class="workflow-empty-state">
       <div class="workflow-empty-state-content">
-        <div class="workflow-empty-state-icon-ring">
-          <mat-icon svgIcon="workflow"></mat-icon>
-        </div>
+        @if (mascotShown()) {
+          <app-mascot mood="greeting" />
+        } @else {
+          <div class="workflow-empty-state-icon-ring">
+            <mat-icon svgIcon="workflow"></mat-icon>
+          </div>
+        }
 
         <h2 class="workflow-empty-state-title">
           {{ 'flow.workflow.emptyState.title' | translate }}

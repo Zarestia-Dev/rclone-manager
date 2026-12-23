@@ -454,6 +454,29 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  // --- Mascot (shared/components/mascot/mascot.component.scss) ---
+
+  // The eyes run along a line of text and jump back to its start.
+  @keyframes mascot-read {
+    0%,
+    100% {
+      transform: translate(-3.5px, 2px);
+    }
+    75% {
+      transform: translate(3px, 2px);
+    }
+  }
+
+  // --- Empty workspace (shared/components/no-remotes/no-remotes.component.scss) ---
+
+  // The cloud drifts in from the side.
+  @keyframes no-remotes-cloud-in {
+    from {
+      opacity: 0;
+      transform: translateX(-48px);
+    }
+  }
+
   // --- Backend modal (features/modals/settings/backend-modal/backend-modal.component.scss) ---
 
   @keyframes backend-pulse-dot {
@@ -628,6 +651,15 @@
     }
   }
 
+  // --- Tia's balloon (features/components/tia-corner/tia-corner.component.scss) ---
+
+  @keyframes tia-words-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
   // --- Workflow canvas (flow/workflow/components/workflow-canvas/workflow-canvas.component.scss) ---
 
   @keyframes workflow-canvas-wire-dash {
@@ -673,6 +705,22 @@
   }
 }
 
+// --- Tia's balloon (features/components/tia-corner/tia-corner.component.scss) ---
+
+@keyframes tia-balloon-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@keyframes tia-balloon-out {
+  to {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+
 // --- Mascot (shared/components/mascot/mascot.component.scss) ---
 
 // Shut quickly, stay shut a moment, open a little slower.
@@ -683,29 +731,42 @@
   }
 }
 
-// A quick swap at take-off and back before landing.
+// The eyes squeeze shut into a smile and open out of it again; one never shows through the other.
 @keyframes mascot-eyes-away {
   0%,
-  22%,
-  78%,
+  19% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  24% {
+    opacity: 1;
+    transform: scaleY(0.12);
+  }
+  24.01%,
+  75.99% {
+    opacity: 0;
+    transform: scaleY(0.12);
+  }
+  76% {
+    opacity: 1;
+    transform: scaleY(0.12);
+  }
+  81%,
   100% {
     opacity: 1;
-  }
-  30%,
-  70% {
-    opacity: 0;
+    transform: scaleY(1);
   }
 }
 
 @keyframes mascot-happy {
   0%,
-  22%,
-  78%,
+  23.99%,
+  76.01%,
   100% {
     opacity: 0;
   }
-  30%,
-  70% {
+  24%,
+  76% {
     opacity: 1;
   }
 }
@@ -764,21 +825,27 @@
 
 @keyframes mascot-eyes-away-bounce {
   0%,
-  70% {
+  74.99% {
     opacity: 0;
+    transform: scaleY(0.12);
+  }
+  75% {
+    opacity: 1;
+    transform: scaleY(0.12);
   }
   85%,
   100% {
     opacity: 1;
+    transform: scaleY(1);
   }
 }
 
 @keyframes mascot-happy-bounce {
   0%,
-  70% {
+  75% {
     opacity: 1;
   }
-  85%,
+  75.01%,
   100% {
     opacity: 0;
   }
@@ -888,6 +955,440 @@
   }
   75% {
     transform: rotate(3deg);
+  }
+}
+
+// Leans over on its feet while it waves.
+@keyframes mascot-lean {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg) scale(1, 1);
+  }
+  14%,
+  84% {
+    transform: translate(-2px, 0) rotate(-6deg) scale(1.01, 0.99);
+  }
+  28%,
+  56% {
+    transform: translate(-2px, 0) rotate(-4deg) scale(0.99, 1.02);
+  }
+  42%,
+  70% {
+    transform: translate(-2px, 0) rotate(-6deg) scale(1.01, 0.99);
+  }
+}
+
+// Three swings of a raised ear: up beside the head, out to the side, and back.
+@keyframes mascot-ear-wave {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  14%,
+  42%,
+  70% {
+    transform: rotate(22deg);
+  }
+  28%,
+  56% {
+    transform: rotate(-30deg);
+  }
+  84% {
+    transform: rotate(-12deg);
+  }
+}
+
+// Ducks, shoots up on its toes and settles.
+@keyframes mascot-perk {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1, 1);
+  }
+  15% {
+    transform: translate(0, 0) scale(1.06, 0.92);
+  }
+  35% {
+    transform: translate(0, -3px) scale(0.94, 1.1);
+  }
+  55% {
+    transform: translate(0, 0) scale(1.02, 0.98);
+  }
+}
+
+@keyframes mascot-ear-perk {
+  15% {
+    transform: rotate(-16deg);
+  }
+  35%,
+  60% {
+    transform: rotate(16deg);
+  }
+  80% {
+    transform: rotate(-3deg);
+  }
+}
+
+// Three rays flash up over the head.
+@keyframes mascot-spark {
+  0%,
+  22% {
+    opacity: 0;
+    transform: translate(0, 6px) scale(0.2);
+  }
+  40% {
+    opacity: 1;
+    transform: translate(0, -2px) scale(1.15);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(0, -2px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, -5px) scale(1);
+  }
+}
+
+// Two short nods.
+@keyframes mascot-nod {
+  0%,
+  50%,
+  100% {
+    transform: translate(0, 0) scale(1, 1);
+  }
+  25% {
+    transform: translate(0, 0) scale(1.04, 0.93);
+  }
+  75% {
+    transform: translate(0, 0) scale(1.03, 0.95);
+  }
+}
+
+// The face dips with it; both keep to the side Tia looks to.
+@keyframes mascot-face-nod {
+  0%,
+  50%,
+  100% {
+    transform: translate(calc(var(--look) * 4.5px), calc(var(--look-up) * -3px));
+  }
+  25% {
+    transform: translate(calc(var(--look) * 4.5px), calc(var(--look-up) * -3px + 7px));
+  }
+  75% {
+    transform: translate(calc(var(--look) * 4.5px), calc(var(--look-up) * -3px + 5px));
+  }
+}
+
+@keyframes mascot-ear-nod {
+  25% {
+    transform: rotate(-10deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+  75% {
+    transform: rotate(-7deg);
+  }
+}
+
+// Draws itself up with a breath and sinks down as it lets it out.
+@keyframes mascot-sigh {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1, 1);
+  }
+  28% {
+    transform: translate(0, 0) scale(0.97, 1.06);
+  }
+  62% {
+    transform: translate(0, 0) scale(1.08, 0.88);
+  }
+}
+
+@keyframes mascot-ear-sigh {
+  28% {
+    transform: rotate(12deg);
+  }
+  62% {
+    transform: rotate(-12deg);
+  }
+}
+
+// Ducks, then grows as tall as it can and holds it.
+@keyframes mascot-stretch {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1, 1);
+  }
+  16% {
+    transform: translate(0, 0) scale(1.08, 0.9);
+  }
+  42%,
+  62% {
+    transform: translate(0, 0) scale(0.9, 1.16);
+  }
+  80% {
+    transform: translate(0, 0) scale(1.05, 0.95);
+  }
+  91% {
+    transform: translate(0, 0) scale(0.99, 1.01);
+  }
+}
+
+@keyframes mascot-ear-stretch {
+  16% {
+    transform: rotate(-14deg);
+  }
+  42% {
+    transform: rotate(18deg);
+  }
+  52% {
+    transform: rotate(24deg);
+  }
+  62% {
+    transform: rotate(18deg);
+  }
+  80% {
+    transform: rotate(-14deg);
+  }
+  91% {
+    transform: rotate(5deg);
+  }
+}
+
+// Three little jumps, one for every clap of the ears.
+@keyframes mascot-cheer {
+  0%,
+  30%,
+  54%,
+  100% {
+    transform: translate(0, 0) scale(1, 1);
+  }
+  8% {
+    transform: translate(0, 0) scale(1.06, 0.93);
+  }
+  19%,
+  42%,
+  66% {
+    transform: translate(0, -7px) scale(0.97, 1.05);
+  }
+  80% {
+    transform: translate(0, 0) scale(1.06, 0.94);
+  }
+  91% {
+    transform: translate(0, 0) scale(0.99, 1.01);
+  }
+}
+
+// The leaves meet over the middle of the head and swing apart again.
+@keyframes mascot-ear-clap {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  8%,
+  30%,
+  54% {
+    transform: rotate(-12deg);
+  }
+  19%,
+  42%,
+  66% {
+    transform: rotate(34deg);
+  }
+  82% {
+    transform: rotate(-8deg);
+  }
+  92% {
+    transform: rotate(3deg);
+  }
+}
+
+@keyframes mascot-shadow-cheer {
+  0%,
+  30%,
+  54%,
+  100% {
+    transform: translateX(var(--lean)) scale(1, 1);
+    opacity: 1;
+  }
+  19%,
+  42%,
+  66% {
+    transform: translateX(var(--lean)) scale(0.78, 0.86);
+    opacity: 0.55;
+  }
+  80% {
+    transform: translateX(var(--lean)) scale(1.06, 1);
+  }
+}
+
+// Crouches, jumps, lands with a squash and bounces once more. In the air it rolls over (mascot-roll).
+@keyframes mascot-somersault {
+  0% {
+    transform: translate(0, 0) scale(1, 1);
+  }
+  12% {
+    transform: translate(0, 0) scale(1.1, 0.85);
+    animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1);
+  }
+  34% {
+    transform: translate(0, -30px) scale(0.98, 1.02);
+    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33);
+  }
+  56% {
+    transform: translate(0, 0) scale(1, 1);
+  }
+  62% {
+    transform: translate(0, 0) scale(1.12, 0.84);
+  }
+  76% {
+    transform: translate(0, -6px) scale(0.95, 1.07);
+  }
+  88% {
+    transform: translate(0, 0) scale(1.04, 0.96);
+  }
+  100% {
+    transform: translate(0, 0) scale(1, 1);
+  }
+}
+
+// Once round backwards between take-off and landing, at one speed: nothing in the air slows it.
+@keyframes mascot-roll {
+  0%,
+  13% {
+    transform: rotate(0deg);
+  }
+  55%,
+  100% {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes mascot-ear-somersault {
+  12% {
+    transform: rotate(8deg);
+  }
+  34% {
+    transform: rotate(-22deg);
+  }
+  62% {
+    transform: rotate(14deg);
+  }
+  76% {
+    transform: rotate(-12deg);
+  }
+  88% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes mascot-shadow-somersault {
+  12% {
+    transform: translateX(var(--lean)) scale(1.1, 1);
+  }
+  34% {
+    transform: translateX(var(--lean)) scale(0.55, 0.7);
+    opacity: 0.4;
+  }
+  62% {
+    transform: translateX(var(--lean)) scale(1.12, 1);
+  }
+  76% {
+    transform: translateX(var(--lean)) scale(0.85, 0.9);
+  }
+}
+
+// A leap from where Tia was last seen to where it stands now: it crouches until 18%, flies until 70%
+// and settles. The way there is a straight line at one speed...
+@keyframes mascot-leap {
+  0%,
+  18% {
+    transform: translate(var(--from-x), var(--from-y)) scale(var(--from-scale));
+  }
+  70%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+// ...and this is the parabola over it, the curve of a thrown ball. Its two halves are quadratic.
+@keyframes mascot-leap-arc {
+  0%,
+  18% {
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1);
+  }
+  44% {
+    transform: translateY(calc(-1 * var(--arc)));
+    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33);
+  }
+  70%,
+  100% {
+    transform: translateY(0);
+  }
+}
+
+// Crouches, stretches as it takes off and again before it lands, and squashes on the ground.
+@keyframes mascot-leap-body {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  16% {
+    transform: scale(1.14, 0.8);
+  }
+  26% {
+    transform: scale(0.9, 1.13);
+  }
+  46% {
+    transform: scale(1.02, 0.98);
+  }
+  66% {
+    transform: scale(0.94, 1.08);
+  }
+  75% {
+    transform: scale(1.14, 0.82);
+  }
+  88% {
+    transform: scale(0.97, 1.04);
+  }
+}
+
+// The ears trail behind: down on the way up, up on the way down, and they flop as it lands.
+@keyframes mascot-ear-leap {
+  16% {
+    transform: rotate(8deg);
+  }
+  28% {
+    transform: rotate(-26deg);
+  }
+  46% {
+    transform: rotate(-8deg);
+  }
+  64% {
+    transform: rotate(18deg);
+  }
+  77% {
+    transform: rotate(-18deg);
+  }
+  89% {
+    transform: rotate(6deg);
+  }
+}
+
+// There is no ground under it on the way.
+@keyframes mascot-shadow-leap {
+  0%,
+  16% {
+    opacity: 1;
+  }
+  20%,
+  66% {
+    opacity: 0;
+  }
+  74% {
+    opacity: 1;
   }
 }
 
@@ -1142,6 +1643,15 @@
   animation: zoomOverlayOut 180ms cubic-bezier(0.55, 0.06, 0.68, 0.19) forwards;
 }
 
+.tia-balloon-enter {
+  // After Tia's idea has begun; it overshoots a little.
+  animation: tia-balloon-in 320ms cubic-bezier(0.34, 1.4, 0.64, 1) 200ms backwards;
+}
+
+.tia-balloon-leave {
+  animation: tia-balloon-out 160ms ease-in forwards;
+}
+
 .fade-in-out-enter {
   animation: fadeIn 300ms ease-in-out forwards;
 }
@@ -1210,6 +1720,8 @@
   .slide-overlay-left-leave,
   .zoom-overlay-enter,
   .zoom-overlay-leave,
+  .tia-balloon-enter,
+  .tia-balloon-leave,
   .fade-in-out-enter,
   .fade-in-out-leave,
   .loading-spinner-enter,

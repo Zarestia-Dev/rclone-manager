@@ -1,0 +1,70 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+} from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { TranslatePipe } from '@ngx-translate/core';
+import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
+import { RcloneStatusService } from 'src/app/services/infrastructure/maintenance/rclone-status.service';
+import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
+import { AppCommandsService } from 'src/app/services/ui/app-commands.service';
+import { ModalService } from 'src/app/services/ui/modal.service';
+import { PillDirective } from 'src/app/shared/directives/pill.directive';
+import { MascotComponent, MascotMood } from '../mascot/mascot.component';
+
+/**
+ * A workspace without any remote: Tia says hello and shows the way to the first one. The cloud over
+ * its head is only an outline; it fills in while the button that adds one is pointed at.
+ */
+@Component({
+  selector: 'app-no-remotes',
+  imports: [MatButtonModule, MatIconModule, TranslatePipe, PillDirective, MascotComponent],
+  templateUrl: './no-remotes.component.html',
+  styleUrl: './no-remotes.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class NoRemotesComponent {
+  /** The workspace it stands in for, which decides what Tia says. */
+  readonly place = input.required<'main' | 'quickRun'>();
+
+  private readonly modal = inject(ModalService);
+  private readonly commands = inject(AppCommandsService);
+  private readonly status = inject(RcloneStatusService);
+  readonly backend = inject(BackendService).activeBackend;
+  readonly mascotShown = inject(AppSettingsService).isMascotShown;
+
+  readonly connected = computed(() => this.status.rcloneStatus() === 'active');
+
+  /** It greets once; after a look at the button it just waits. */
+  readonly mood = linkedSignal<MascotMood>(() => {
+    if (!this.connected()) return 'lost';
+    return this.place() === 'main' ? 'greeting' : 'telling';
+  });
+  readonly wishing = computed(() => this.mood() === 'attentive');
+
+  /** The button that adds a remote is pointed at, or no longer. */
+  onWish(wishing: boolean): void {
+    if (this.connected()) this.mood.set(wishing ? 'attentive' : 'idle');
+  }
+
+  openTia(): void {
+    this.modal.openTia();
+  }
+
+  addRemote(): void {
+    this.modal.openRemoteConfig();
+  }
+
+  importBackup(): void {
+    this.commands.run('app.loadConfiguration');
+  }
+
+  manageBackends(): void {
+    this.modal.openBackend();
+  }
+}

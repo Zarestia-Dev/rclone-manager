@@ -126,10 +126,9 @@ func dropVFSInstance(instance *vfs.VFS) {
 		_ = h.Close()
 	}
 
-	// 2. Flush on-disk cache if exists
-	_ = instance.CleanUp()
-
-	// 3. Shutdown VFS (stops polling goroutines, cancels ctx, removes from rclone active map)
+	// 2. Shutdown VFS (stops polling goroutines, cancels ctx, removes from rclone active map).
+	// Like rclone's own unmount this keeps the disk cache: files still waiting for their upload
+	// are uploaded when the remote is mounted again.
 	instance.Shutdown()
 }
 

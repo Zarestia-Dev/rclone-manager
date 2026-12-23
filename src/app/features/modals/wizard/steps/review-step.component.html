@@ -1,8 +1,6 @@
 @let p = state.plan();
 @if (p) {
   <section class="wizard-step">
-    <h2 class="wizard-heading">{{ 'modals.wizard.review.heading' | translate }}</h2>
-
     @if (state.sameSetup(); as same) {
       <app-alert-banner
         severity="info"

@@ -1,4 +1,4 @@
-// The frame: the progress bar, the first screen's skeleton and the wait while it saves.
+// The frame: the progress bar, Tia, the first screen's skeleton and the wait while it saves.
 
 footer {
   justify-content: space-between;
@@ -16,18 +16,49 @@ footer {
   }
 }
 
+app-tia-says {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+
+  h2 {
+    margin: 0;
+    font-size: var(--font-size-xl);
+    font-weight: 500;
+  }
+
+  p {
+    margin: var(--space-xs) 0 0;
+    color: var(--dim-color);
+  }
+
+  button {
+    margin-top: var(--space-sm);
+  }
+}
+
+.skeleton-title,
+.skeleton-subtitle {
+  display: block;
+}
+
+.skeleton-title {
+  width: 55%;
+  height: var(--space-md);
+}
+
+.skeleton-subtitle {
+  width: 85%;
+  height: var(--space-sm);
+  margin-top: var(--space-xs);
+}
+
 // The first step's boxes without their content; the shimmer comes from `.animate-shimmer`.
 .wizard-skeleton {
   .skeleton-box {
     display: block;
     flex: none;
     border-radius: var(--radius-sm);
-  }
-
-  .hello-skeleton {
-    width: 64px;
-    height: 64px;
-    border-radius: var(--radius-md);
   }
 
   .choice-skeleton {
@@ -43,16 +74,6 @@ footer {
     min-width: 0;
   }
 
-  .skeleton-title {
-    width: 55%;
-    height: var(--space-md);
-  }
-
-  .skeleton-subtitle {
-    width: 85%;
-    height: var(--space-sm);
-  }
-
   // Like the featured card of the real step: the first goal spans the whole row.
   .choice-card {
     pointer-events: none;
@@ -64,12 +85,10 @@ footer {
   }
 }
 
-.empty-state mat-progress-bar {
-  width: min(100%, 320px);
-}
-@media (max-width: 450px) {
-  .wizard-skeleton .hello-skeleton {
-    width: 48px;
-    height: 48px;
+.working {
+  gap: var(--space-sm);
+
+  p {
+    margin: 0;
   }
 }

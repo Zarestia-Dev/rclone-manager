@@ -1,5 +1,5 @@
 import { RemoteDiskUsageService } from 'src/app/services/remote/remote-disk-usage.service';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -19,11 +19,14 @@ import {
 } from '@app/types';
 import { QuickRunService } from 'src/app/services/flow/quick-run.service';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
+import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
 import { AppDetailComponent } from 'src/app/features/components/dashboard/app-detail/app-detail.component';
 import { GeneralDetailComponent } from 'src/app/features/components/dashboard/general-detail/general-detail.component';
+import { TiaCornerComponent } from 'src/app/features/components/tia-corner/tia-corner.component';
+import { NoRemotesComponent } from 'src/app/shared/components/no-remotes/no-remotes.component';
 import { QuickRunOverviewComponent } from '../quick-run-overview/quick-run-overview.component';
 
 /**
@@ -41,6 +44,8 @@ import { QuickRunOverviewComponent } from '../quick-run-overview/quick-run-overv
     AppDetailComponent,
     GeneralDetailComponent,
     QuickRunOverviewComponent,
+    NoRemotesComponent,
+    TiaCornerComponent,
   ],
   templateUrl: './quick-run-workspace.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -56,7 +61,15 @@ export class QuickRunWorkspaceComponent {
   readonly quickRuns = this.quickRunService.quickRuns;
   readonly selected = this.quickRunService.selected;
   readonly selectedRemote = this.remoteFacade.selectedRemote;
+  readonly mascotShown = inject(AppSettingsService).isMascotShown;
   readonly isTrayAvailable = this.uiStateService.isTrayAvailable;
+  /** Quick Runs whose remote is gone still show in the overview. */
+  readonly hasNoRemotes = computed(
+    () =>
+      !this.remoteFacade.loading() &&
+      !this.remoteFacade.orderedRemotes().length &&
+      !this.quickRuns().length
+  );
 
   isShowOnTray(qr: QuickRun): boolean {
     return isShownOnTray(qr.config);
@@ -162,6 +175,15 @@ export class QuickRunWorkspaceComponent {
 
   canEmptyTrash(remote: Remote): boolean {
     return this.remoteFacade.canEmptyTrash(remote);
+  }
+
+  canSignInAgain(remote: Remote): boolean {
+    return this.remoteFacade.canSignInAgain(remote);
+  }
+
+  async signInAgain(remoteName: string): Promise<void> {
+    await this.remoteFacade.signInAgain(remoteName);
+    this.onRetryDiskUsage();
   }
 
   async emptyTrash(remote: Remote): Promise<void> {

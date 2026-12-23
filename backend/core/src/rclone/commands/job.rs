@@ -11,6 +11,7 @@ use crate::rclone::backend::{
 };
 use crate::rclone::endpoints::core;
 use crate::rclone::endpoints::job;
+use crate::rclone::engine::error_mapper::map_or_wrap_job_error;
 use crate::rclone::state::automations::AutomationsCache;
 use crate::rclone::state::job_report::job_report;
 use crate::utils::app::notification::{JobEvent, NotificationEvent, Run, Target, notify};
@@ -534,9 +535,7 @@ pub async fn submit_job_with_options(
         Some(
             monitor_job(context, metadata, jobid, app)
                 .await
-                .map_err(|error| {
-                    crate::rclone::engine::error_mapper::map_or_wrap_job_error(&error)
-                })?,
+                .map_err(|error| map_or_wrap_job_error(&error))?,
         )
     } else {
         crate::utils::spawn(async move {
@@ -1126,7 +1125,7 @@ async fn persist_final_job_state(
             jobid,
             metadata.execute_id.as_deref(),
             outcome.success,
-            outcome.error_msg.clone(),
+            outcome.error_msg.as_deref().map(map_or_wrap_job_error),
             final_stats
                 .as_object()
                 .is_some_and(|stats| !stats.is_empty())
@@ -1187,9 +1186,7 @@ fn dispatch_job_completion_effects(
             LogLevel::Error,
             format!("{} Job {jobid} failed: {raw_err}", metadata.job_type),
         );
-        let error =
-            crate::rclone::engine::error_mapper::map_rclone_error(&raw_err).unwrap_or(raw_err);
-        send(Run::Failed(error));
+        send(Run::Failed(map_or_wrap_job_error(&raw_err)));
     } else {
         log(
             LogLevel::Info,
@@ -2024,7 +2021,7 @@ mod tests {
                         1 => {
                             assert_eq!(path, "/job/batch");
                             json!({"results": [
-                            {"finished": true, "success": success, "error": if success { "" } else { "transfer failed" }, "output": if batch { json!({"owner": "A", "results": [{"combined": ["+ new.txt", "- old.txt"]}]}) } else { json!({"owner": "A", "combined": ["+ new.txt", "- old.txt"]}) }},
+                            {"finished": true, "success": success, "error": if success { "" } else { "failed to get token - please run: rclone config reconnect gdrive: - unauthorized" }, "output": if batch { json!({"owner": "A", "results": [{"combined": ["+ new.txt", "- old.txt"]}]}) } else { json!({"owner": "A", "combined": ["+ new.txt", "- old.txt"]}) }},
                                 {"bytes": 123}, {"transferred": []}
                             ]})
                         }
@@ -2107,6 +2104,19 @@ mod tests {
             123
         );
         assert_eq!(a_cache.get_job(7).await.unwrap().execute_id, execution);
+        // What the user reads about the failure, on the job and on the automation that started it.
+        let expected_error = (!success).then(
+            || crate::localized_error!("backendErrors.remote.authExpired", "remote" => "gdrive"),
+        );
+        assert_eq!(a_cache.get_job(7).await.unwrap().error, expected_error);
+        assert_eq!(
+            automations
+                .get_automation(&automation_id)
+                .await
+                .unwrap()
+                .last_error,
+            expected_error
+        );
         // The reports rclone returned stay with the job on its own backend, whether it worked or not.
         let finished = a_cache.get_job(7).await.unwrap();
         assert_eq!(finished.report_counts.unwrap()["combined"], 2);

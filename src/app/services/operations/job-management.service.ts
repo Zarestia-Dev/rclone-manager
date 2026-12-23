@@ -9,6 +9,7 @@ import {
   Signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject } from 'rxjs';
 import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
 import {
   BatchApiLabel,
@@ -43,7 +44,7 @@ import {
  * The jobs whose end is announced to the user who started them: the result of these is rarely on
  * the screen they are looking at when the job ends. Uploads and downloads announce themselves.
  */
-const ANNOUNCED_TYPES: ReadonlySet<JobActionType> = new Set<JobActionType>([
+export const ANNOUNCED_TYPES: ReadonlySet<JobActionType> = new Set<JobActionType>([
   'copy',
   'move',
   'sync',
@@ -65,6 +66,17 @@ const ANNOUNCED_ORIGINS: ReadonlySet<Origin> = new Set<Origin>([
   'quickrun',
 ]);
 
+/** A start that failed before there was a job. */
+export interface RefusedStart {
+  /** ISO time. */
+  readonly at: string;
+  readonly error: unknown;
+}
+
+/** Names a profile among everything that can be started; a Quick Run is named by its id. */
+export const profileKey = (remote: string, type: string, profile: string): string =>
+  JSON.stringify([remote, type, profile]);
+
 @Injectable({
   providedIn: 'root',
 })
@@ -80,10 +92,18 @@ export class JobManagementService extends TauriBaseService {
     this._jobs().filter(job => job.origin === 'filemanager')
   );
 
+  private readonly _refusedStarts = signal<ReadonlyMap<string, RefusedStart>>(new Map());
+  /** The profiles and Quick Runs whose last start from here was refused, by `profileKey` or id. */
+  public readonly refusedStarts = this._refusedStarts.asReadonly();
+
   /** Metadata-only groups for remote status. Live telemetry is exposed by jobs. */
   public readonly jobsByRemote = computed(() => groupBy(this._jobs(), j => j.remote_name), {
     equal: areJobGroupsEqual,
   });
+
+  private readonly finished = new Subject<void>();
+  /** Work that the user started by hand has finished without an error. */
+  public readonly finished$ = this.finished.asObservable();
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly eventListeners = inject(EventListenersService);
@@ -131,6 +151,7 @@ export class JobManagementService extends TauriBaseService {
         this.selectedBackend = name;
         this.backendEpoch++;
         this._jobs.set([]);
+        this._refusedStarts.set(new Map());
         refresh();
       });
 
@@ -156,18 +177,22 @@ export class JobManagementService extends TauriBaseService {
     ) {
       return;
     }
-    const sources = [job.source].flat().filter(Boolean);
-    const what =
-      sources.length > 1
-        ? this.translate.instant('fileBrowser.operations.itemsCount', { count: sources.length })
-        : nameOf(sources[0] ?? job.destination ?? '');
+    this.finished.next();
     this.notificationService.showSuccess(
       this.translate.instant('fileBrowser.operations.finishedToast', {
         type: this.translate.instant(`fileBrowser.operations.types.${job.job_type}`),
-        what,
+        what: this.whatOf(job),
         status: this.translate.instant('fileBrowser.operations.completed'),
       })
     );
+  }
+
+  /** What a job worked on: the name of the one item, or how many there were. */
+  whatOf(job: JobInfo): string {
+    const sources = [job.source].flat().filter(Boolean);
+    return sources.length > 1
+      ? this.translate.instant('fileBrowser.operations.itemsCount', { count: sources.length })
+      : nameOf(sources[0] ?? job.destination ?? '');
   }
 
   /** Puts the job an event carries into the list, or takes it out, without loading the list. */
@@ -360,6 +385,21 @@ export class JobManagementService extends TauriBaseService {
       );
     } finally {
       this.statsDuringRefresh = undefined;
+    }
+  }
+
+  /** Runs a start and remembers when it is refused, until the same thing starts. */
+  async trackStart<T>(key: string, start: () => Promise<T>): Promise<T> {
+    try {
+      const result = await start();
+      if (this._refusedStarts().has(key)) {
+        this._refusedStarts.update(refused => new Map([...refused].filter(([k]) => k !== key)));
+      }
+      return result;
+    } catch (error) {
+      const refusal = { at: new Date().toISOString(), error };
+      this._refusedStarts.update(refused => new Map(refused).set(key, refusal));
+      throw error;
     }
   }
 

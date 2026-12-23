@@ -89,6 +89,12 @@
           <mat-icon svgIcon="info" class="menu-item-icon"></mat-icon>
           <span class="menu-item-label">{{ 'home.options.aboutRemote' | translate }}</span>
         </button>
+        @if (canSignInAgain(activeRemote)) {
+          <button class="menu-item" (click)="signInAgain(activeRemote.name)" cdkMenuItem>
+            <mat-icon svgIcon="key" class="menu-item-icon"></mat-icon>
+            <span class="menu-item-label">{{ 'modals.tia.problems.signInAgain' | translate }}</span>
+          </button>
+        }
         @if (canEmptyTrash(activeRemote)) {
           <button class="menu-item danger-item" (click)="emptyTrash(activeRemote)" cdkMenuItem>
             <mat-icon svgIcon="trash" class="menu-item-icon"></mat-icon>
@@ -120,6 +126,8 @@
         </button>
       </div>
     </ng-template>
+  } @else if (hasNoRemotes()) {
+    <app-no-remotes place="quickRun" />
   } @else {
     <app-quick-run-overview
       (openRemoteDetail)="openRemoteDetail($event)"
@@ -127,3 +135,8 @@
     />
   }
 </div>
+@if (mascotShown() && !hasNoRemotes()) {
+  @defer (on idle) {
+    <app-tia-corner />
+  }
+}

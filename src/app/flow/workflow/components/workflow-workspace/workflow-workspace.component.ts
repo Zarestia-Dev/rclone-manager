@@ -23,6 +23,8 @@ import { WorkflowStateService } from '../../../../services/flow/workflow-state.s
 import { WorkflowEngineService } from '../../../../services/flow/workflow-engine.service';
 import { WorkflowStorageService } from '../../../../services/flow/workflow-storage.service';
 import { WorkflowEventService } from '../../../../services/flow/workflow-event.service';
+import { AppSettingsService } from '../../../../services/settings/app-settings.service';
+import { MascotComponent } from '../../../../shared/components/mascot/mascot.component';
 import { WorkflowTemplate } from '../../types/workflow.types';
 import type { PillTone } from '@app/types';
 import {
@@ -46,6 +48,7 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
     WorkflowInspectorComponent,
     WorkflowRunSummaryComponent,
     PillDirective,
+    MascotComponent,
   ],
   templateUrl: './workflow-workspace.component.html',
   styleUrl: './workflow-workspace.component.scss',
@@ -56,6 +59,7 @@ export class WorkflowWorkspaceComponent {
   readonly engineService = inject(WorkflowEngineService);
   readonly storageService = inject(WorkflowStorageService);
   readonly eventService = inject(WorkflowEventService);
+  readonly mascotShown = inject(AppSettingsService).isMascotShown;
   private readonly destroyRef = inject(DestroyRef);
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
 

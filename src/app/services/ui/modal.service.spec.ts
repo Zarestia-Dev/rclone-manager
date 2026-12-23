@@ -8,7 +8,7 @@ import { VaultService } from '../security/vault.service';
 import { NavigationHistoryService } from './navigation-history.service';
 import { WizardResume, ModalService } from './modal.service';
 
-describe('ModalService intent wizard', () => {
+describe('ModalService dialogs', () => {
   const resume: WizardResume = {
     remoteName: 'drive',
     goal: 'migrate',
@@ -17,7 +17,7 @@ describe('ModalService intent wizard', () => {
   let service: ModalService;
   let openModal: ReturnType<typeof vi.fn>;
 
-  const wizardData = (): unknown => (openModal.mock.calls.at(-1)?.[1] as { data: unknown }).data;
+  const dialogData = (): unknown => (openModal.mock.calls.at(-1)?.[1] as { data: unknown }).data;
 
   beforeEach(() => {
     TestBed.resetTestingModule();
@@ -56,23 +56,43 @@ describe('ModalService intent wizard', () => {
 
   it('carries on with the choices when the added remote opens the wizard', () => {
     service.openWizard({ remoteName: 'onedrive', resume });
-    expect(wizardData()).toEqual({ remoteName: 'onedrive', resume });
+    expect(dialogData()).toEqual({ remoteName: 'onedrive', resume });
   });
 
   it('starts fresh when the wizard opens without a new remote', () => {
     service.openWizard({ resume });
-    expect(wizardData()).toEqual({ remoteName: undefined, resume: undefined });
+    expect(dialogData()).toEqual({ remoteName: undefined, resume: undefined });
   });
 
   it('does not carry on with a remote that was already in use', () => {
     service.openWizard({ remoteName: 'drive', resume });
-    expect(wizardData()).toEqual({ remoteName: 'drive', resume: undefined });
+    expect(dialogData()).toEqual({ remoteName: 'drive', resume: undefined });
   });
 
   it('starts an independent wizard without choices from a remote config dialog', () => {
     service.openRemoteConfig({ wizardResume: resume });
     service.openWizard({ remoteName: 'onedrive' });
-    expect(wizardData()).toEqual({ remoteName: 'onedrive', resume: undefined });
+    expect(dialogData()).toEqual({ remoteName: 'onedrive', resume: undefined });
+  });
+
+  it('knows whether Tia is in its panel', () => {
+    const closed = new Subject<void>();
+    openModal.mockReturnValue({ afterClosed: () => closed });
+    service.openTia();
+    expect(service.isTiaOpen()).toBe(true);
+    closed.complete();
+    expect(service.isTiaOpen()).toBe(false);
+    service.openTia({ remote: 'gdrive', query: 'report' });
+    expect(dialogData()).toEqual({ remote: 'gdrive', query: 'report' });
+  });
+
+  it('opens the preferences on what was searched for', () => {
+    service.openPreferences(undefined, 'Tray icon');
+    expect(dialogData()).toEqual({ search: 'Tray icon' });
+    service.openPreferences('nautilus', 'Hidden files');
+    expect(dialogData()).toEqual(
+      expect.objectContaining({ category: 'nautilus', search: 'Hidden files' })
+    );
   });
 });
 

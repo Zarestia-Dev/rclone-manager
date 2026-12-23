@@ -89,7 +89,7 @@ describe('RemoteDiskUsageService', () => {
     service.clear('drive');
     getDiskUsage.mockRejectedValueOnce(new Error('offline'));
     expect(await service.load('drive')).toBeNull();
-    expect(service.usage('drive')().errorMessage).toBe('Error: offline');
+    expect(service.usage('drive')().errorMessage).toBe('offline');
     await service.load('drive');
     expect(service.usage('drive')().total).toBe(100);
   });

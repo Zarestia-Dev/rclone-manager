@@ -1,0 +1,142 @@
+// The dialog's own surface is transparent (`tia-panel` in custom-theme.scss), so that Tia can sit
+// on the top edge of the card.
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+app-mascot {
+  flex-shrink: 0;
+  align-self: flex-end;
+  margin-right: var(--space-xl);
+  // Its feet, a little above the bottom of its box, rest on the card.
+  margin-bottom: -10px;
+  z-index: 1;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--window-bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--modal-radius);
+  box-shadow: var(--shadow-popover);
+}
+
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 1px solid var(--border-color);
+
+  > mat-icon {
+    flex-shrink: 0;
+    color: var(--dim-color);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: var(--space-xxs) 0;
+    border: none;
+    outline: none;
+    background: none;
+    color: var(--window-fg-color);
+    font: inherit;
+    font-size: var(--font-size-lg);
+
+    // What can be typed has to fit beside the chip and the buttons.
+    @media (max-width: 599.98px) {
+      font-size: var(--font-size-base);
+    }
+
+    &::placeholder {
+      color: var(--dim-color);
+    }
+  }
+}
+
+.results {
+  flex: 1;
+  min-height: 0;
+  // The panel starts at 8vh and ends above the bottom of the window; the rest is Tia and the box.
+  max-height: calc(84vh - 136px);
+  overflow-y: auto;
+  padding: var(--space-xs);
+}
+
+.group-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: var(--space-xs) var(--space-xs) var(--space-xxs);
+  color: var(--dim-color);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+
+.result {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  padding-right: var(--space-xs);
+  border-radius: var(--radius-xs);
+
+  &:hover,
+  &:focus-within {
+    background: var(--hover-bg-color);
+  }
+}
+
+// Enter opens the first result from the search box, so it is marked while the focus is there.
+.card:has(input:focus) .result.first {
+  background: var(--selected-bg-color);
+}
+
+.result-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding: var(--space-xs);
+  border-radius: inherit;
+  color: var(--window-fg-color);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  > mat-icon {
+    flex-shrink: 0;
+  }
+}
+
+.result-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.result-detail,
+.shortcut {
+  color: var(--dim-color);
+  font-size: var(--font-size-sm);
+}
+
+.file-hint {
+  margin: 0;
+  padding: var(--space-xs);
+  color: var(--dim-color);
+}
+
+.shortcut {
+  flex-shrink: 0;
+  font-weight: 700;
+}

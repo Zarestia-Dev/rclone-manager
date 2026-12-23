@@ -59,9 +59,6 @@
 
 @if (p) {
   <section class="wizard-step">
-    <h2 class="wizard-heading">{{ 'modals.wizard.when.heading' | translate }}</h2>
-    <p class="hint">{{ 'modals.wizard.when.subtitle' | translate }}</p>
-
     <div class="schedule-list">
       @if (state.scheduleOptions().watch) {
         <ng-container

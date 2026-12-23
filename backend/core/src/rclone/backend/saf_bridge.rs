@@ -85,6 +85,12 @@ pub fn install_update_apk(path: &str) -> i32 {
     .unwrap_or(-1)
 }
 
+/// Whether the app sees every file in the shared storage. Without this Android leaves the files of
+/// other apps out of a folder's list, with no error.
+pub fn is_all_files_access_granted() -> bool {
+    call_bool(jni_str!("isAllFilesAccessGranted"))
+}
+
 pub fn is_network_metered() -> bool {
     call_bool(jni_str!("isNetworkMetered"))
 }

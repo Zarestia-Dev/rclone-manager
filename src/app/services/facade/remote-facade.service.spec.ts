@@ -3,6 +3,7 @@ import { ApiClientService } from '../infrastructure/platform/api-client.service'
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { signal, computed, WritableSignal } from '@angular/core';
+import { Clipboard } from '@angular/cdk/clipboard';
 import { Subject, from, of } from 'rxjs';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { RemoteFeatures, VaultStatePayload, JobInfo } from '@app/types';
@@ -115,6 +116,7 @@ describe('RemoteFacadeService', () => {
             refreshJobs: vi.fn().mockResolvedValue([]),
             getActiveJobsForRemote: vi.fn().mockReturnValue([]),
             stopJobsByGroup: vi.fn().mockResolvedValue(undefined),
+            trackStart: vi.fn((_key: string, start: () => Promise<unknown>) => start()),
           },
         },
         {
@@ -141,6 +143,7 @@ describe('RemoteFacadeService', () => {
             getDiskUsage: vi.fn().mockResolvedValue({ total: 1000, used: 200, free: 800 }),
             cleanup: vi.fn().mockResolvedValue(undefined),
             generateIndex: vi.fn().mockResolvedValue(undefined),
+            getPublicLink: vi.fn(),
           },
         },
         { provide: AppSettingsService, useValue: mockAppSettingsService },
@@ -209,6 +212,8 @@ describe('RemoteFacadeService', () => {
           provide: BackendTranslationService,
           useValue: {
             translateBackendMessage: vi.fn((m: unknown) => String(m)),
+            parseLocalizedError: (m: string | null): unknown =>
+              m?.startsWith('{') ? JSON.parse(m) : null,
           },
         },
         {
@@ -225,7 +230,7 @@ describe('RemoteFacadeService', () => {
         },
         {
           provide: ModalService,
-          useValue: { openIndexCreate: vi.fn() },
+          useValue: { openIndexCreate: vi.fn(), openRemoteConfig: vi.fn() },
         },
       ],
     });
@@ -237,6 +242,53 @@ describe('RemoteFacadeService', () => {
     TestBed.tick();
     expect(service).toBeTruthy();
     expect(mockRemoteService.getAllRemoteConfigs).toHaveBeenCalled();
+  });
+
+  it('signs in again only to a remote that is set up here and has signed in before', async () => {
+    mockRemoteService.getAllRemoteConfigs.mockResolvedValue({
+      drive: { type: 'drive', token: '{}' },
+      disk: { type: 'local' },
+      env: { type: 'drive', token: '{}', source: 'environment' },
+    });
+    TestBed.tick();
+    await service.refreshAll();
+    const error = (remote?: string, key = 'backendErrors.remote.authExpired'): string =>
+      JSON.stringify({ key, params: { remote } });
+    expect(service.remoteToSignIn(error('drive'))).toBe('drive');
+    for (const other of [
+      error('gone'),
+      error('env'),
+      error(),
+      error('drive', 'backendErrors.remote.networkError'),
+      'token expired',
+      null,
+    ]) {
+      expect(service.remoteToSignIn(other)).toBeNull();
+    }
+    const canSignIn = ['drive', 'disk', 'env'].map(name => {
+      const remote = service.getRemote(name);
+      return remote && service.canSignInAgain(remote);
+    });
+    expect(canSignIn).toEqual([true, false, false]);
+
+    const closed = new Subject<void>();
+    const openRemoteConfig = vi
+      .mocked(TestBed.inject(ModalService).openRemoteConfig)
+      .mockReturnValue({ afterClosed: () => closed } as never);
+    let done = false;
+    const signIn = service.signInAgain('drive').then(() => (done = true));
+    await Promise.resolve();
+    expect(openRemoteConfig).toHaveBeenCalledExactlyOnceWith({
+      remoteName: 'drive',
+      remoteType: 'drive',
+      editTarget: 'remote',
+      signIn: true,
+    });
+    expect(done).toBe(false);
+    closed.next();
+    closed.complete();
+    await signIn;
+    expect(done).toBe(true);
   });
 
   it('defers startup until vault status is known and unlocked', async () => {
@@ -786,6 +838,37 @@ describe('RemoteFacadeService', () => {
         error: 'Access denied',
       });
       expect(TestBed.inject(NotificationService).showError).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('copyPublicLink', () => {
+    it('copies the link and says so, or says that it could not', async () => {
+      const { showSuccess, showError } = TestBed.inject(NotificationService);
+      const copy = vi.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(true);
+      const getLink = vi.mocked(TestBed.inject(RemoteFileOperationsService).getPublicLink);
+      getLink.mockResolvedValue({ url: 'https://example.com/a' });
+
+      await service.copyPublicLink('drive:', 'docs/a.txt');
+      expect(getLink).toHaveBeenCalledExactlyOnceWith('drive:', 'docs/a.txt');
+      expect(copy).toHaveBeenCalledExactlyOnceWith('https://example.com/a');
+      expect(showSuccess).toHaveBeenCalledOnce();
+
+      copy.mockReturnValue(false);
+      await service.copyPublicLink('drive:', 'docs/a.txt');
+      expect(showError).toHaveBeenCalledOnce();
+    });
+
+    it('reports a refused or empty link', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const { showError } = TestBed.inject(NotificationService);
+      const copy = vi.spyOn(TestBed.inject(Clipboard), 'copy');
+      const getLink = vi.mocked(TestBed.inject(RemoteFileOperationsService).getPublicLink);
+      getLink.mockRejectedValueOnce('denied').mockResolvedValueOnce({ url: '' });
+      await service.copyPublicLink('drive:', 'a');
+      await service.copyPublicLink('drive:', 'a');
+      expect(showError).toHaveBeenCalledTimes(2);
+      expect(copy).not.toHaveBeenCalled();
+      log.mockRestore();
     });
   });
 

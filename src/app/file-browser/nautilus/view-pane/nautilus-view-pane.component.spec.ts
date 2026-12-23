@@ -10,6 +10,7 @@ import { NautilusService } from 'src/app/services/ui/nautilus.service';
 import { NautilusDragDropService } from 'src/app/services/ui/nautilus-drag-drop.service';
 import { IconService } from 'src/app/services/ui/icon.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
+import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 
 function createMockItem(name: string, path = name): FileBrowserItem {
   return {
@@ -49,6 +50,8 @@ describe('NautilusViewPaneComponent (SRC-UX-003)', () => {
     hoveredFolderPaneIndex: signal<number | null>(null),
   };
 
+  const mascotShown = signal(true);
+
   const mockIconService = {
     getIconForEntry: vi.fn((): string => 'file'),
   };
@@ -72,6 +75,7 @@ describe('NautilusViewPaneComponent (SRC-UX-003)', () => {
         { provide: NautilusService, useValue: mockNautilusService },
         { provide: NautilusDragDropService, useValue: mockDragDrop },
         { provide: IconService, useValue: mockIconService },
+        { provide: AppSettingsService, useValue: { isMascotShown: mascotShown } },
         {
           provide: PathService,
           useValue: {
@@ -333,6 +337,40 @@ describe('NautilusViewPaneComponent (SRC-UX-003)', () => {
     flush();
     fixture.detectChanges();
     expect(component.selection().size).toBe(0);
+  });
+
+  describe('without anything to show', () => {
+    const empty = (): HTMLElement => fixture.nativeElement.querySelector('.empty-state');
+    const show = (inputs: Record<string, unknown>): void => {
+      fixture.componentRef.setInput('files', []);
+      Object.entries(inputs).forEach(([key, value]) => fixture.componentRef.setInput(key, value));
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      vi.stubGlobal('matchMedia', () => ({ matches: false }));
+      mascotShown.set(true);
+    });
+
+    it('calls a folder empty only when nothing was searched for', () => {
+      show({});
+      expect(empty().textContent).toContain('nautilus.empty.folderEmpty');
+      show({ filtered: true });
+      expect(empty().textContent).toContain('shared.codeEditor.noResults');
+      expect(empty().querySelector('button, app-mascot')).toBeNull();
+    });
+
+    it('offers to search the whole remote, with or without Tia', () => {
+      const searched = vi.fn();
+      component.searchRemote.subscribe(searched);
+      show({ filtered: true, searchableRemote: 'gdrive' });
+      expect(empty().querySelector('app-mascot')).toBeTruthy();
+      mascotShown.set(false);
+      fixture.detectChanges();
+      expect(empty().querySelector('app-mascot')).toBeNull();
+      empty().querySelector('button')?.click();
+      expect(searched).toHaveBeenCalledExactlyOnceWith('gdrive');
+    });
   });
 
   it('cancels an active file drag when the pane is destroyed', () => {
@@ -943,5 +981,22 @@ describe('NautilusViewPaneComponent (SRC-UX-003)', () => {
       );
       expect(captions).toEqual(['fileBrowser.properties.directory']);
     });
+  });
+
+  it('offers the way out of an error: to sign in again, or else to retry', () => {
+    const refresh = vi.spyOn(component.refresh, 'emit');
+    const signIn = vi.spyOn(component.signIn, 'emit');
+    const press = (): void =>
+      fixture.nativeElement.querySelector('.empty-state button[matButton]').click();
+    fixture.componentRef.setInput('files', []);
+    fixture.componentRef.setInput('error', 'No connection.');
+    fixture.detectChanges();
+    press();
+    expect(refresh).toHaveBeenCalledOnce();
+    fixture.componentRef.setInput('signInRemote', 'drive');
+    fixture.detectChanges();
+    press();
+    expect(signIn).toHaveBeenCalledExactlyOnceWith('drive');
+    expect(refresh).toHaveBeenCalledOnce();
   });
 });

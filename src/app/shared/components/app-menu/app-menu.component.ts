@@ -110,6 +110,10 @@ export class AppMenuComponent {
     return this.navigation.openWorkspace(target);
   }
 
+  openTia(): void {
+    this.modalService.openTia();
+  }
+
   openPreferencesModal(): void {
     this.modalService.openPreferences();
   }

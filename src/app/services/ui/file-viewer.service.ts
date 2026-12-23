@@ -109,6 +109,9 @@ export class FileViewerService extends TauriBaseService {
       positionStrategy: this.overlay.position().global().centerHorizontally().centerVertically(),
     });
     this.overlayRef = overlayRef;
+    // The viewer reads its keys from the window. Without a listener here, the overlay below it (a
+    // dialog that opened the viewer) would take Escape as its own.
+    overlayRef.keydownEvents().subscribe();
     // Closing asks first when an edit is not saved. Until the component is attached there is
     // nothing to ask about.
     let viewer: { hasUnsavedEdits(): boolean; confirmDiscard(): Promise<boolean> } | null = null;

@@ -1,14 +1,4 @@
 <section class="wizard-step">
-  <div class="wizard-hello">
-    <span class="hello-tile">
-      <mat-icon svgIcon="gear" aria-hidden="true"></mat-icon>
-    </span>
-    <div>
-      <h2>{{ 'modals.wizard.settings.title' | translate }}</h2>
-      <p>{{ 'modals.wizard.settings.subtitle' | translate }}</p>
-    </div>
-  </div>
-
   <div class="detail-card">
     <mat-slide-toggle
       data-tone="accent"
@@ -16,16 +6,6 @@
       (change)="state.setAfterRemote($event.checked)"
     >
       {{ 'modals.wizard.settings.afterRemote' | translate }}
-    </mat-slide-toggle>
-  </div>
-
-  <div class="detail-card">
-    <mat-slide-toggle
-      data-tone="accent"
-      [checked]="state.showMascot()"
-      (change)="state.setShowMascot($event.checked)"
-    >
-      {{ 'settings.wizard.show_mascot.label' | translate }}
     </mat-slide-toggle>
   </div>
 

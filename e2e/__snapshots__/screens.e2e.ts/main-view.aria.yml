@@ -26,3 +26,4 @@
     - button "Automations No automations"
     - button "Mounted Remotes No active mounts"
     - button "Running Serves No active serves"
+    - button "Search with Tia"

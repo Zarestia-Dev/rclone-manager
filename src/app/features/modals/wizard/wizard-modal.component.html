@@ -45,6 +45,26 @@
 }
 
 <main data-tone="accent" [attr.aria-busy]="s.isLoading()">
+  @let says = guide();
+  <app-tia-says [mood]="says?.mood ?? 'attentive'" [topic]="says?.title">
+    @if (says) {
+      <h2>{{ says.title | translate: says.params }}</h2>
+      @if (says.note) {
+        <p>{{ says.note | translate: says.params }}</p>
+      }
+      @if (s.loadFailed()) {
+        <button matButton (click)="s.load()">{{ 'common.retry' | translate }}</button>
+      } @else if (!s.remotes().length) {
+        <button matButton="filled" data-tone="primary" (click)="s.addRemote()">
+          {{ 'modals.remoteConfig.title.add' | translate }}
+        </button>
+      }
+    } @else {
+      <span class="skeleton-text animate-shimmer skeleton-title"></span>
+      <span class="skeleton-text animate-shimmer skeleton-subtitle"></span>
+    }
+  </app-tia-says>
+
   @if (s.isLoading()) {
     <!-- The first step's own boxes without their content, so nothing jumps when it loads. -->
     <section
@@ -52,13 +72,6 @@
       role="status"
       [attr.aria-label]="'common.loading' | translate"
     >
-      <div class="wizard-hello" aria-hidden="true">
-        <span class="skeleton-box animate-shimmer hello-skeleton"></span>
-        <div class="skeleton-lines">
-          <span class="skeleton-text animate-shimmer skeleton-title"></span>
-          <span class="skeleton-text animate-shimmer skeleton-subtitle"></span>
-        </div>
-      </div>
       <div class="choice-grid" aria-hidden="true">
         @for (goal of s.goals; track goal.id) {
           <div class="choice-card">
@@ -71,23 +84,9 @@
         }
       </div>
     </section>
-  } @else if (s.loadFailed()) {
-    <div class="empty-state">
-      <mat-icon svgIcon="circle-exclamation"></mat-icon>
-      <span>{{ 'modals.wizard.loadFailed' | translate }}</span>
-      <button matButton (click)="s.load()">{{ 'common.retry' | translate }}</button>
-    </div>
-  } @else if (!s.remotes().length) {
-    <div class="empty-state">
-      <mat-icon svgIcon="cloud"></mat-icon>
-      <span>{{ 'modals.wizard.noRemotes' | translate }}</span>
-      <button matButton="filled" data-tone="primary" (click)="s.addRemote()">
-        {{ 'modals.remoteConfig.title.add' | translate }}
-      </button>
-    </div>
-  } @else if (s.settingsOpen()) {
+  } @else if (s.remotes().length && s.settingsOpen()) {
     <app-wizard-settings-panel />
-  } @else {
+  } @else if (s.remotes().length) {
     @switch (s.step()) {
       @case ('goal') {
         <app-wizard-goal-step />
@@ -105,42 +104,33 @@
         <app-wizard-review-step />
       }
       @case ('working') {
-        @let job = s.workingJob();
-        @let firstRun = s.plan()?.firstRunResync && job;
-        <div class="empty-state">
-          <mat-icon svgIcon="spinner"></mat-icon>
-          <span>
-            {{
-              (firstRun ? 'modals.wizard.working.firstRun' : 'modals.wizard.working.saving')
-                | translate
-            }}
-          </span>
-          @if (firstRun && job) {
+        @let stats = s.plan()?.firstRunResync ? s.workingJob()?.stats : null;
+        <section class="wizard-step working">
+          @if (stats?.totalBytes; as total) {
+            <mat-progress-bar [value]="((stats?.bytes ?? 0) / total) * 100"></mat-progress-bar>
+          } @else {
+            <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+          }
+          @if (stats) {
             <p>
-              {{ job.stats.bytes | formatFileSize }}
-              @if (job.stats.totalBytes) {
-                / {{ job.stats.totalBytes | formatFileSize }}
+              {{ stats.bytes | formatFileSize }}
+              @if (stats.totalBytes) {
+                / {{ stats.totalBytes | formatFileSize }}
               }
-            </p>
-            <mat-progress-bar
-              [mode]="job.stats.totalBytes ? 'determinate' : 'indeterminate'"
-              [value]="job.stats.totalBytes ? (job.stats.bytes / job.stats.totalBytes) * 100 : 0"
-            ></mat-progress-bar>
-            @if (job.stats.elapsedTime > 0) {
-              <p>
+              @if (stats.elapsedTime > 0) {
+                ·
                 {{
                   'modals.wizard.preview.elapsed'
-                    | translate: { time: job.stats.elapsedTime | formatEta }
+                    | translate: { time: stats.elapsedTime | formatEta }
                 }}
-              </p>
-            }
+              }
+            </p>
             <p class="slow-note">
               <mat-icon svgIcon="circle-info" aria-hidden="true"></mat-icon>
               {{ 'modals.wizard.working.slowNote' | translate }}
             </p>
-            <p>{{ 'modals.wizard.working.canClose' | translate }}</p>
           }
-        </div>
+        </section>
       }
       @case ('done') {
         <app-wizard-done-step />

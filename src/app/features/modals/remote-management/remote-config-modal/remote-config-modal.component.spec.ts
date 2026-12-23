@@ -36,13 +36,16 @@ describe('RemoteConfigModalComponent', () => {
   let configForm: FormGroup;
   let activeStep: WritableSignal<EditTarget>;
   let isSaveDisabled: WritableSignal<boolean>;
+  let isEditingExisting: WritableSignal<boolean>;
   let close: ReturnType<typeof vi.fn>;
   let createRemote: ReturnType<typeof vi.fn>;
+  let editRemote: ReturnType<typeof vi.fn>;
   let submitAnswer: ReturnType<typeof vi.fn>;
   let standalone: boolean;
   let confirmModal: ReturnType<typeof vi.fn>;
   let openDialogs: unknown[];
   let remoteType: WritableSignal<string>;
+  let dialogData: { wizardResume?: unknown; signIn?: boolean };
   const wizardResume = { remoteName: 'old-drive', goal: 'migrate', answers: { keepOld: 'keep' } };
 
   beforeEach(() => {
@@ -58,13 +61,16 @@ describe('RemoteConfigModalComponent', () => {
     });
     activeStep = signal<EditTarget>('vfs');
     isSaveDisabled = signal(true);
+    isEditingExisting = signal(false);
     close = vi.fn();
     createRemote = vi.fn().mockResolvedValue(true);
+    editRemote = vi.fn().mockResolvedValue(true);
     submitAnswer = vi.fn().mockResolvedValue(false);
     standalone = false;
     confirmModal = vi.fn().mockResolvedValue(false);
     openDialogs = [];
     remoteType = signal('');
+    dialogData = { wizardResume };
     tauriWindow.setSize.mockClear();
     TestBed.configureTestingModule({
       providers: [
@@ -73,7 +79,7 @@ describe('RemoteConfigModalComponent', () => {
         { provide: MatDialogRef, useValue: { close, updateSize: vi.fn() } },
         { provide: MatDialog, useValue: { openDialogs } },
         { provide: ModalService, useValue: { isDialogStandalone: (): boolean => standalone } },
-        { provide: MAT_DIALOG_DATA, useValue: { wizardResume } },
+        { provide: MAT_DIALOG_DATA, useValue: dialogData },
         { provide: ElementRef, useValue: { nativeElement: host } },
         {
           provide: RemoteConfigStateService,
@@ -90,9 +96,12 @@ describe('RemoteConfigModalComponent', () => {
             init: vi.fn().mockResolvedValue(undefined),
             isInitializing: signal(true),
             loadFailed: signal(false),
+            initializationFailed: signal(false),
             isSaveDisabled,
-            isEditingExisting: signal(false),
+            isEditingExisting,
             isAuthCancelled: signal(false),
+            isAuthInProgress: signal(false),
+            currentRemoteName: signal('drive'),
             editTarget: signal(null),
             currentStep: signal(1),
             stepConfigs: signal([]),
@@ -105,6 +114,7 @@ describe('RemoteConfigModalComponent', () => {
           provide: RemoteCreationOrchestrator,
           useValue: {
             createRemote,
+            editRemote,
             submitInteractiveAnswer: submitAnswer,
             cancelAuth: vi.fn().mockResolvedValue(undefined),
           },
@@ -114,7 +124,7 @@ describe('RemoteConfigModalComponent', () => {
           useValue: { cancelAuth: vi.fn().mockResolvedValue(undefined) },
         },
         { provide: RemoteManagementService, useValue: {} },
-        { provide: NotificationService, useValue: { confirmModal } },
+        { provide: NotificationService, useValue: { confirmModal, showError: vi.fn() } },
       ],
     });
     component = TestBed.runInInjectionContext(() => new RemoteConfigModalComponent());
@@ -133,6 +143,44 @@ describe('RemoteConfigModalComponent', () => {
     await Promise.resolve();
     expect(tauriWindow.setSize).toHaveBeenCalledExactlyOnceWith({ width: 1024, height: 768 });
     expect(tauriWindow.center).toHaveBeenCalled();
+  });
+
+  it('saves by itself for a new sign-in, once the remote is loaded', async () => {
+    isSaveDisabled.set(false);
+    const open = async (): Promise<void> => {
+      TestBed.runInInjectionContext(() => new RemoteConfigModalComponent());
+      await vi.waitFor(() =>
+        expect(TestBed.inject(RemoteConfigStateService).isInitializing()).toBe(false)
+      );
+      await Promise.resolve();
+    };
+    await open();
+    expect(createRemote).not.toHaveBeenCalled();
+
+    dialogData.signIn = true;
+    TestBed.inject(RemoteConfigStateService).isInitializing.set(true);
+    vi.mocked(TestBed.inject(RemoteConfigStateService).init).mockRejectedValueOnce(new Error());
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await open();
+    expect(createRemote).not.toHaveBeenCalled();
+
+    TestBed.inject(RemoteConfigStateService).isInitializing.set(true);
+    await open();
+    expect(createRemote).toHaveBeenCalledOnce();
+  });
+
+  it('asks rclone to replace the token only for a new sign-in', async () => {
+    isSaveDisabled.set(false);
+    isEditingExisting.set(true);
+    await component.onSubmit();
+    expect(editRemote.mock.lastCall?.[0]).not.toHaveProperty('config_refresh_token');
+
+    dialogData.signIn = true;
+    await component.onSubmit();
+    expect(editRemote.mock.lastCall?.[0]).toMatchObject({
+      token: 'initial',
+      config_refresh_token: true,
+    });
   });
 
   it('updates template values when an operation form changes', () => {

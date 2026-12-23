@@ -1,0 +1,74 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-xl);
+  padding-top: clamp(32px, 14vh, 100px);
+  gap: var(--space-md);
+  text-align: center;
+
+  @media (max-width: 500px), (max-height: 500px) {
+    padding-top: var(--space-xl);
+  }
+}
+
+h2,
+p {
+  max-width: 460px;
+  margin: 0;
+}
+
+p {
+  color: var(--dim-color);
+}
+
+img {
+  width: 160px;
+  height: 160px;
+}
+
+// Only Tia's painted body takes the pointer (see mascot.component.scss).
+.tia {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: var(--radius-lg);
+  pointer-events: none;
+
+  app-mascot {
+    width: 144px;
+    height: 144px;
+  }
+}
+
+.cloud {
+  width: 84px;
+  // Up and to the side, where Tia looks when it has something to tell.
+  margin: 0 104px calc(-1 * var(--space-xs)) 0;
+  overflow: visible;
+  animation: no-remotes-cloud-in 900ms cubic-bezier(0.33, 1, 0.68, 1);
+
+  path {
+    fill: var(--tone);
+    fill-opacity: 0;
+    stroke: var(--dim-color);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 5 7;
+    transition: var(--transition-standard);
+    transition-property: fill-opacity, stroke;
+  }
+}
+
+.wishing .cloud path {
+  fill-opacity: 0.25;
+  stroke: var(--tone);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-xs);
+}

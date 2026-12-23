@@ -247,15 +247,17 @@ export class QuickRunService extends TauriBaseService {
 
     return await this.executeAction(id, 'start', async () => {
       try {
-        const result = await this.invokeWithNotification<OperationExecutionResult>(
-          'start_quick_run',
-          { quickRunId: id },
-          {
-            successKey: 'flow.quickRun.success.started',
-            successParams: { name: qr.name },
-            errorKey: 'flow.quickRun.errors.failedStart',
-            errorParams: { name: qr.name },
-          }
+        const result = await this.jobService.trackStart(id, () =>
+          this.invokeWithNotification<OperationExecutionResult>(
+            'start_quick_run',
+            { quickRunId: id },
+            {
+              successKey: 'flow.quickRun.success.started',
+              successParams: { name: qr.name },
+              errorKey: 'flow.quickRun.errors.failedStart',
+              errorParams: { name: qr.name },
+            }
+          )
         );
         await this.refreshOperationStates();
         return result;

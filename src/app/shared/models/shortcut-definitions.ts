@@ -21,6 +21,12 @@ export const MAIN_SHORTCUTS: ShortcutDefinition[] = [
     categoryKey: 'shortcuts.categories.application',
   },
   {
+    actionId: 'app.openTia',
+    keys: 'Ctrl + K',
+    descriptionKey: 'modals.tia.title',
+    categoryKey: 'shortcuts.categories.application',
+  },
+  {
     actionId: 'app.openPreferences',
     keys: 'Ctrl + ,',
     descriptionKey: 'shortcuts.actions.openPreferences',

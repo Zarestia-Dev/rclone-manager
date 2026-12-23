@@ -23,7 +23,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { CdkMenuModule } from '@angular/cdk/menu';
-import { MascotComponent } from '../shared/components/mascot/mascot.component';
+import { NoRemotesComponent } from '../shared/components/no-remotes/no-remotes.component';
+import { TiaCornerComponent } from '../features/components/tia-corner/tia-corner.component';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import {
@@ -47,8 +48,6 @@ import { NotificationService } from 'src/app/services/ui/notification.service';
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
-import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
-import { RcloneStatusService } from 'src/app/services/infrastructure/maintenance/rclone-status.service';
 import { LocalStorageService } from 'src/app/services/ui/state/local-storage.service';
 import { syncResponsiveSidebar } from 'src/app/shared/utils';
 import { quoteToken } from '../shared/utils/rc/rc-console.util';
@@ -73,11 +72,11 @@ import { KeyboardHintDirective } from 'src/app/shared/directives/keyboard-hint.d
     GeneralOverviewComponent,
     AppDetailComponent,
     AppOverviewComponent,
-    MascotComponent,
+    NoRemotesComponent,
+    TiaCornerComponent,
     TranslatePipe,
   ],
   templateUrl: './home.component.html',
-  styleUrls: ['./home.component.scss'],
 })
 export class HomeComponent {
   private readonly capacity = inject(RemoteDiskUsageService);
@@ -85,31 +84,14 @@ export class HomeComponent {
   private readonly uiStateService = inject(UiStateService);
   private readonly notificationService = inject(NotificationService);
   private readonly remoteFacadeService = inject(RemoteFacadeService);
-  private readonly backendService = inject(BackendService);
-  private readonly rcloneStatusService = inject(RcloneStatusService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly appSettings = inject(AppSettingsService);
+  readonly mascotShown = inject(AppSettingsService).isMascotShown;
 
-  readonly activeBackend = this.backendService.activeBackend;
   readonly isTrayAvailable = this.uiStateService.isTrayAvailable;
-  readonly showMascot = computed(
-    () => this.appSettings.options()?.['wizard.show_mascot']?.value === true
-  );
   readonly currentTab = this.uiStateService.currentTab;
   readonly remotes = this.remoteFacadeService.orderedRemotes;
   readonly jobs = this.remoteFacadeService.jobs;
   readonly runningServes = this.remoteFacadeService.runningServes;
-
-  readonly backendStatusClass = computed(() =>
-    this.rcloneStatusService.rcloneStatus() === 'active' ? 'connected' : 'disconnected'
-  );
-
-  /** The dot's meaning in words, for screen readers. */
-  readonly backendStatusLabel = computed(() =>
-    this.backendStatusClass() === 'connected'
-      ? 'modals.backend.status.connected'
-      : 'modals.backend.status.engineOffline'
-  );
 
   readonly selectedRemote = this.remoteFacadeService.selectedRemote;
   protected readonly isEnvironmentRemote = isEnvironmentRemote;
@@ -279,6 +261,15 @@ export class HomeComponent {
 
   hasCleanUpFeature(remote: Remote): boolean {
     return this.remoteFacadeService.canEmptyTrash(remote);
+  }
+
+  canSignInAgain(remote: Remote): boolean {
+    return this.remoteFacadeService.canSignInAgain(remote);
+  }
+
+  async signInAgain(remoteName: string): Promise<void> {
+    await this.remoteFacadeService.signInAgain(remoteName);
+    await this.handleRetryDiskUsage(remoteName);
   }
 
   async emptyTrash(remote: Remote): Promise<void> {

@@ -17,6 +17,12 @@
             - text: Restrict Values
             - paragraph: Restrict some specific values for security purposes (e.g., Token, Client ID, etc.)
             - switch "Restrict Values" [checked]
+            - text: Show the mascot
+            - paragraph: Shows Tia, the little mascot, in the corner of the main window. Click it to search the whole app.
+            - switch "Show the mascot" [checked]
+            - text: Show Tia's tips
+            - paragraph: Tia suggests something you can do next, at most once a day, and tells you what finished while you were away.
+            - switch "Show Tia's tips"
             - text: Start on Startup
             - paragraph: Automatically start the app when the system starts. A locked vault stays locked until you open the app.
             - switch "Start on Startup"

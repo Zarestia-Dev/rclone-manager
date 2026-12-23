@@ -89,6 +89,13 @@
     min-height: 0;
     overflow: auto;
     box-sizing: border-box;
+
+    // The last card can be scrolled clear of Tia, which stands on the corner of the page.
+    &:has(+ app-tia-corner)::after {
+      content: "";
+      display: block;
+      height: 80px;
+    }
   }
 
   .sidebar-button,
@@ -139,6 +146,10 @@
         content: "";
         display: block;
         height: var(--workspace-navigation-clearance);
+      }
+
+      &:has(+ app-tia-corner)::after {
+        height: calc(var(--workspace-navigation-clearance) + 64px);
       }
     }
   }

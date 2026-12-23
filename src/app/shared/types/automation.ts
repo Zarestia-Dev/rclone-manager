@@ -55,6 +55,9 @@ export interface Automation {
   /** Next scheduled run time */
   nextRun: string | null;
 
+  /** The scheduled time that passed while the app was not running, until the automation runs. */
+  missedRun?: string | null;
+
   /** Last error message if automation failed */
   lastError: string | null;
 

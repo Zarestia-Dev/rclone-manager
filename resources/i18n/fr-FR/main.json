@@ -450,7 +450,8 @@
       "addHeader": "Ajouter un en-tête"
     },
     "noRulesHint": "Aucune règle d'alerte configurée. Créez une règle pour recevoir des notifications.",
-    "noActionsHint": "Aucune action d'alerte configurée. Créez une action pour définir la distribution des alertes."
+    "noActionsHint": "Aucune action d'alerte configurée. Créez une action pour définir la distribution des alertes.",
+    "unusedAction": "« {{name}} » ne fait encore rien, car aucune règle ne l'utilise. Ajoutez-la à une règle."
   },
   "settings": {
     "resetAll": {
@@ -529,6 +530,14 @@
       "start_on_boot": {
         "label": "Lancer au démarrage du téléphone",
         "description": "Lance RClone Manager en arrière-plan au démarrage du téléphone pour exécuter les profils à démarrage automatique et les planifications. Certains fabricants (Xiaomi, Huawei, Oppo, …) exigent aussi d'autoriser le démarrage automatique de cette application dans les paramètres système. Un coffre verrouillé reste verrouillé tant que vous n'ouvrez pas l'application."
+      },
+      "show_mascot": {
+        "label": "Afficher la mascotte",
+        "description": "Affiche Tia, la petite mascotte, dans le coin de la fenêtre principale. Cliquez dessus pour rechercher dans toute l'application."
+      },
+      "show_mascot_tips": {
+        "label": "Afficher les conseils de Tia",
+        "description": "Tia vous propose une chose à faire ensuite, au plus une fois par jour, et vous dit ce qui s'est terminé en votre absence."
       }
     },
     "core": {
@@ -682,10 +691,6 @@
       }
     },
     "wizard": {
-      "show_mascot": {
-        "label": "Afficher la mascotte",
-        "description": "Affiche Tia, la petite mascotte, dans le coin de la fenêtre principale. Désactivée par défaut."
-      },
       "after_remote": {
         "label": "Afficher l'assistant de configuration après l'ajout d'un cloud",
         "description": "Ouvre l'assistant « Que voulez-vous faire ? » une fois le nouveau cloud ajouté."
@@ -2892,6 +2897,73 @@
         "MetricsHTTP": "Paramètres HTTP métriques"
       }
     },
+    "tia": {
+      "title": "Rechercher avec Tia",
+      "placeholder": "Rechercher un dépôt distant, un profil, un paramètre...",
+      "commands": "Commandes",
+      "searchFilesIn": "Rechercher des fichiers dans {{remote}}",
+      "filePlaceholder": "Nom du fichier ou du dossier, puis Entrée",
+      "fileHint": "Par exemple « rapport 2026 » ou « *.pdf ». Je parcours tout le dépôt distant : s'il est grand, cela peut prendre un moment.",
+      "searching": "Recherche dans {{remote}}... Cela peut prendre un moment sur un grand dépôt distant.",
+      "showInFolder": "Afficher dans le dossier",
+      "welcome": {
+        "title": "Bonjour, je suis Tia !",
+        "main": "Ajoutons votre premier cloud. Ensuite, je peux vous aider à sauvegarder vos fichiers, à garder des dossiers synchronisés ou à l'ouvrir comme un lecteur.",
+        "quickRun": "Une exécution rapide lance une tâche en un clic. Il lui faut un cloud ou un serveur, alors commençons par en ajouter un."
+      },
+      "away": {
+        "title": "En votre absence",
+        "one": "« {{name}} » s'est terminé en votre absence.",
+        "finished": {
+          "one": "En votre absence, {{count}} tâche s'est terminée.",
+          "other": "En votre absence, {{count}} tâches se sont terminées."
+        },
+        "failed": {
+          "one": "{{count}} tâche a échoué.",
+          "other": "{{count}} tâches ont échoué."
+        }
+      },
+      "problems": {
+        "title": "À vérifier",
+        "label": "Problème repéré par Tia",
+        "failed": "Un problème est survenu avec « {{name}} ».",
+        "missed": "« {{name}} » ne s'est pas exécuté comme prévu, car l'application était fermée.",
+        "missedAt": "Heure prévue : {{time}}",
+        "signIn": "Reconnectez-vous à {{remote}} pour que « {{name}} » puisse s'exécuter.",
+        "signInAgain": "Se reconnecter",
+        "tryAgain": "C'est réglé ? Alors relançons « {{name}} ».",
+        "showAll": "Afficher tous les problèmes"
+      },
+      "tips": {
+        "label": "Conseil de Tia",
+        "show": "Afficher un conseil",
+        "next": "Conseil suivant",
+        "turnOff": "Désactiver les conseils",
+        "hide": "Masquer Tia",
+        "search": "Cliquez sur moi pour tout trouver : un dépôt distant, un profil, un paramètre ou un fichier de votre cloud.",
+        "keys": "{{shortcut}} fait la même chose.",
+        "setUp": "{{remote}} est connecté. Voulez-vous y sauvegarder des fichiers, garder un dossier synchronisé ou l'ouvrir comme un lecteur ? Je vous aide à le configurer.",
+        "link": "{{remote}} permet de partager des fichiers par lien. Dans l'explorateur de fichiers, ouvrez le menu d'un fichier et choisissez « {{action}} ».",
+        "automation": "Le profil « {{profile}} » peut aussi s'exécuter tout seul : à heures fixes, quand des fichiers changent ou au démarrage de l'application. Cela s'active dans ses paramètres.",
+        "alerts": "Je peux vous prévenir en cas d'échec, même en votre absence : par e-mail, Telegram, WhatsApp et plus encore.",
+        "flow": "Vous lancez toujours les mêmes tâches l'une après l'autre ? Réunissez-les dans un flux de travail et lancez-les toutes en un clic.",
+        "start": "Configurer",
+        "startup": "Les automatisations ne s'exécutent que lorsque l'application est ouverte. Faites-la démarrer avec cet appareil pour n'en manquer aucune.",
+        "drive": "Votre cloud peut s'ouvrir comme un dossier sur cet ordinateur. Les fichiers ne sont téléchargés que lorsque vous les ouvrez.",
+        "filesApp": "Votre cloud peut apparaître dans l'app Fichiers du téléphone. Les fichiers ne sont téléchargés que lorsque vous les ouvrez.",
+        "compare": "Voulez-vous être sûr que tout a été copié ? Je peux comparer un dossier avec sa copie et vous montrer ce qui manque ou diffère.",
+        "devices": "Vous utilisez les mêmes fichiers sur plusieurs appareils, vos notes par exemple ? Je peux garder un dossier identique partout, avec des modifications dans les deux sens.",
+        "tv": "Vous avez des films ou des photos dans le cloud ? Vous pouvez les ouvrir sur votre TV ou sur n'importe quel téléphone de la maison.",
+        "share": "Vous pouvez aussi envoyer ici des photos et des fichiers depuis d'autres applications : touchez « Partager », choisissez RClone Manager, puis le dossier.",
+        "split": "Vous pouvez afficher deux clouds côte à côte et faire glisser des fichiers de l'un à l'autre. Dans l'explorateur de fichiers, ouvrez « {{menu}} » et choisissez « {{action}} ».",
+        "sendTo": "Vous pouvez envoyer des fichiers vers le cloud directement depuis le gestionnaire de fichiers de votre ordinateur. Dans l'explorateur de fichiers de l'application, ouvrez le dossier de destination, faites un clic droit sur un espace vide et choisissez « {{action}} ».",
+        "templates": "Plusieurs profils ont besoin des mêmes options ? Enregistrez-les une seule fois comme modèle et utilisez-le dans chacun d'eux.",
+        "crypt": "Vos fichiers peuvent être chiffrés avant leur envoi, pour que personne d'autre ne puisse les lire dans le cloud. Ajoutez pour cela un dépôt distant de type « crypt ».",
+        "vault": "Quelqu'un d'autre utilise cet appareil ? Le coffre-fort verrouille l'application avec un mot de passe et chiffre ses paramètres.",
+        "backends": "rclone fonctionne aussi sur un NAS ou un autre ordinateur ? Connectez-vous-y et gérez ses tâches d'ici.",
+        "backup": "Enregistrez vos dépôts distants, profils et paramètres dans un fichier pour les retrouver sur un autre ordinateur."
+      }
+    },
     "rcConsole": {
       "title": "Console RC",
       "suggestions": "Suggestions",
@@ -4211,6 +4283,7 @@
       "ioError": "IO erreur : {{error}}",
       "archiveFilesFailed": "Fichiers qui n'ont pas pu être ajoutés au ZIP : {{count}}",
       "intoItself": "Le dossier « {{name}} » ne peut pas être copié ou déplacé dans lui-même.",
+      "noStorageAccess": "L'application ne peut pas voir tous les fichiers de « {{path}} ». Autorisez l'accès à tous les fichiers dans les paramètres Android.",
       "noItems": "Aucun élément sélectionné."
     },
     "upload": {
@@ -4359,7 +4432,7 @@
     "remote": {
       "oauthFailed": "L'authentification OAuth a échoué ou n'a pas été terminée",
       "oauthPortInUse": "Le port de connexion OAuth est déjà utilisé",
-      "authExpired": "L'authentification du distant a expiré ou est invalide. Veuillez ré-authentifier le distant.",
+      "authExpired": "La connexion a expiré ou n'est plus valide.",
       "quotaExceeded": "Limite de débit d'API ou quota de stockage distant dépassé. Veuillez réessayer ultérieurement.",
       "networkError": "Impossible de joindre le serveur distant. Veuillez vérifier votre connexion et l'adresse distante.",
       "notFound": "Le répertoire ou fichier cible est introuvable sur le distant.",

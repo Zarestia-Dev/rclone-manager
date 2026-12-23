@@ -178,6 +178,7 @@ pub(super) async fn initialize_automations(
         Some(workflows),
     )
     .await?;
+    crate::services::automation::missed::note_missed_runs(&app_handle, &backend_name).await;
     scheduler_state.initialize(app_handle.clone()).await?;
     scheduler_state
         .reload_automations(app_handle.clone())

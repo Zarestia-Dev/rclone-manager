@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 use crate::rclone::backend::{BackendManager, RcloneTransport, types::Backend};
 use crate::rclone::endpoints::operations;
+use crate::rclone::engine::error_mapper::map_rclone_error;
 use crate::services::settings::AppSettingsManager;
 use crate::utils::json_helpers::{
     DEFAULT_PROFILE_NAME, find_profile, is_default_profile, resolve_profile_options,
@@ -145,16 +146,19 @@ pub async fn is_directory(
     let val = transport
         .rpc(operations::STAT, Some(&payload))
         .await
-        .map_err(
-            |error| crate::localized_error!("backendErrors.request.failed", "error" => error),
-        )?;
+        .map_err(|error| {
+            log::warn!("Could not read {fs_path}: {error}");
+            map_rclone_error(&error.to_string()).unwrap_or_else(
+                || crate::localized_error!("backendErrors.request.failed", "error" => error),
+            )
+        })?;
 
-    // rclone operations/stat returns { "item": { ... } } or { "item": null }
+    // rclone operations/stat returns { "item": { ... } }, or { "item": null } for a missing path
     let is_dir = val
         .get("item")
         .and_then(|item| item.get("IsDir"))
         .and_then(serde_json::Value::as_bool)
-        .ok_or_else(|| crate::localized_error!("backendErrors.rclone.invalidFlags", "error" => format!("Cannot determine source type: {fs_path}")))?;
+        .ok_or_else(|| crate::localized_error!("backendErrors.file.notFound", "path" => fs_path))?;
 
     Ok(is_dir)
 }
@@ -1260,7 +1264,8 @@ mod tests {
         );
     }
 
-    struct StatTransport(Option<Value>);
+    /// Answers with the value, or fails with the message.
+    struct StatTransport(Result<Value, &'static str>);
 
     #[async_trait::async_trait]
     impl RcloneTransport for StatTransport {
@@ -1274,10 +1279,10 @@ mod tests {
         ) -> Result<Value, crate::rclone::backend::BackendError> {
             self.0
                 .clone()
-                .ok_or_else(|| crate::rclone::backend::BackendError::Rpc {
+                .map_err(|message| crate::rclone::backend::BackendError::Rpc {
                     endpoint: "operations/stat".into(),
                     status: 403,
-                    message: "denied".into(),
+                    message: message.into(),
                 })
         }
         async fn read_file(
@@ -1296,7 +1301,7 @@ mod tests {
         for value in [true, false] {
             assert_eq!(
                 is_directory(
-                    &StatTransport(Some(json!({"item": {"IsDir": value}}))),
+                    &StatTransport(Ok(json!({"item": {"IsDir": value}}))),
                     "drive:path",
                     None,
                     false
@@ -1306,12 +1311,20 @@ mod tests {
                 value
             );
         }
-        for value in [None, Some(json!({"item": null})), Some(json!({}))] {
-            assert!(
-                is_directory(&StatTransport(value), "drive:path", None, false)
-                    .await
-                    .is_err()
-            );
+        for (answer, key) in [
+            (Err("denied"), "backendErrors.request.failed"),
+            // What rclone says about a remote whose sign-in ran out reaches the user in words.
+            (
+                Err(r#"empty token found - please run "rclone config reconnect drive:""#),
+                "backendErrors.remote.authExpired",
+            ),
+            (Ok(json!({"item": null})), "backendErrors.file.notFound"),
+            (Ok(json!({})), "backendErrors.file.notFound"),
+        ] {
+            let error = is_directory(&StatTransport(answer), "drive:path", None, false)
+                .await
+                .unwrap_err();
+            assert!(error.contains(key), "{error}");
         }
     }
 

@@ -134,7 +134,7 @@ export class WizardState {
   });
 
   /** The wizard opened by itself because a cloud was just added, not because the user asked for it. */
-  readonly openedAfterCloud = !!this.data?.remoteName;
+  readonly openedAfterCloud = !!this.data?.remoteName && !this.data.goal;
 
   // ── Environment ──────────────────────────────────────────────────────────
   readonly env = signal<WizardEnvironment | null>(null);
@@ -255,7 +255,6 @@ export class WizardState {
   readonly settingsOpen = signal(false);
   readonly afterRemote = signal(true);
   readonly destinationSetting = signal<WizardDestinationSetting>('auto');
-  readonly showMascot = signal(false);
 
   // ── When ─────────────────────────────────────────────────────────────────
   readonly scheduleStartup = signal(false);
@@ -639,7 +638,6 @@ export class WizardState {
       this.afterRemote.set(settings.afterRemote);
       this.destinationSetting.set(settings.setting);
       this.destination.set(settings.destination);
-      this.showMascot.set(settings.showMascot);
     });
   }
 
@@ -654,6 +652,7 @@ export class WizardState {
       const names = env.remotes.map(r => r.name);
       this.selectRemote(wanted && names.includes(wanted) ? wanted : (names[0] ?? ''));
       if (resume && this.remoteName() === resume.remoteName) this.carryOn(resume);
+      else if (this.data?.goal && (wanted || names.length === 1)) this.chooseGoal(this.data.goal);
       void this.refreshSetups(names);
     } catch (error) {
       this.loadFailed.set(true);
@@ -752,11 +751,6 @@ export class WizardState {
   setAfterRemote(value: boolean): void {
     this.afterRemote.set(value);
     void this.service.saveAfterRemote(value).catch(error => this.notifications.showError(error));
-  }
-
-  setShowMascot(value: boolean): void {
-    this.showMascot.set(value);
-    void this.service.saveShowMascot(value).catch(error => this.notifications.showError(error));
   }
 
   /** Remembers the choice, and uses it for what the wizard sets up from now on. */

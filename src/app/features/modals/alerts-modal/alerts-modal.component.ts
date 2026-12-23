@@ -1,16 +1,20 @@
-import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { AlertsModalOptions } from 'src/app/services/ui/modal.service';
 import { AlertService } from 'src/app/services/alerts/alert.service';
 import { EscapeCloseDirective } from 'src/app/shared/directives/escape-close.directive';
 import { PillDirective } from 'src/app/shared/directives/pill.directive';
 import { AlertHistoryComponent } from './history/alert-history.component';
 import { AlertRulesComponent } from './rules/alert-rules.component';
 import { AlertActionsComponent } from './actions/alert-actions.component';
+
+/** The tabs, in the order they are shown. */
+const ALERTS_TAB = { history: 0, rules: 1, actions: 2 } as const;
 
 @Component({
   selector: 'app-alerts-modal',
@@ -37,7 +41,7 @@ import { AlertActionsComponent } from './actions/alert-actions.component';
       </button>
     </header>
 
-    <mat-tab-group>
+    <mat-tab-group [(selectedIndex)]="tab">
       <mat-tab>
         <ng-template mat-tab-label>
           <mat-icon svgIcon="bell" class="tab-icon"></mat-icon>
@@ -77,7 +81,7 @@ import { AlertActionsComponent } from './actions/alert-actions.component';
           }
         </ng-template>
         <div class="tab-content">
-          <app-alert-actions></app-alert-actions>
+          <app-alert-actions (openRules)="tab.set(ALERTS_TAB.rules)"></app-alert-actions>
         </div>
       </mat-tab>
     </mat-tab-group>
@@ -106,6 +110,11 @@ export class AlertsModalComponent {
   private readonly dialogRef = inject(MatDialogRef<AlertsModalComponent>);
 
   readonly alerts = inject(AlertService);
+
+  protected readonly ALERTS_TAB = ALERTS_TAB;
+  protected readonly tab = signal<number>(
+    ALERTS_TAB[inject<AlertsModalOptions>(MAT_DIALOG_DATA)?.tab ?? 'history']
+  );
 
   close(): void {
     this.dialogRef.close();

@@ -6,6 +6,13 @@ $head-ease: cubic-bezier(0.45, -0.12, 0.25, 1.12);
 $shake: 1200ms;
 $hop: 620ms;
 $bounce: 560ms;
+$wave: 1500ms;
+$idea: 900ms;
+$nod: 640ms;
+$sigh: 1300ms;
+$somersault: 1250ms;
+$cheer: 1300ms;
+$stretch: 1500ms;
 // How fast a press squashes the body.
 $press: 120ms;
 // The long-press moods (HOLD_TIMELINE in the component): the cuddle's purr fills the cuddle, from
@@ -18,22 +25,27 @@ $heart: 1400ms;
 $size: 80px;
 $size-small: 64px;
 
-// Bottom-right corner of the nearest positioned container (the home drawer content), above the
-// floating navigation on small screens.
 :host {
-  position: absolute;
-  right: var(--space-lg);
-  bottom: calc(var(--space-lg) + var(--workspace-navigation-clearance));
   display: block;
   width: $size;
   height: $size;
   pointer-events: none;
 
   @media (max-width: 599.98px) {
-    bottom: var(--workspace-navigation-clearance);
     width: $size-small;
     height: $size-small;
   }
+
+  // Another Tia is on the page, and there is only one.
+  &.elsewhere {
+    visibility: hidden;
+  }
+}
+
+// Only a leap needs it: it holds the drawing, which then leaves the page for the top layer.
+.stage {
+  width: 100%;
+  height: 100%;
 }
 
 svg {
@@ -44,7 +56,7 @@ svg {
   touch-action: none;
 
   // data-look names where the mascot looks; --look is the sideways part (-1 left, 1 right) and
-  // --look-up is 1 when it looks up.
+  // --look-up is 1 when it looks up, -1 when it looks down.
   --look: 0;
   --look-up: 0;
 
@@ -58,6 +70,39 @@ svg {
 
   &[data-look^="up"] {
     --look-up: 1;
+  }
+
+  &[data-look^="down"] {
+    --look-up: -1;
+  }
+
+  // What a mood does to the ears (positive is pricked up, negative hangs down) and to how far the
+  // eyes are open.
+  --ear-mood: 0deg;
+  --eye-open: 1;
+
+  &[data-mood="attentive"],
+  &[data-mood="searching"] {
+    --ear-mood: 9deg;
+    --eye-open: 1.06;
+  }
+
+  &[data-mood="lost"] {
+    --ear-mood: -62deg;
+    --eye-open: 0.78;
+  }
+
+  &[data-mood="greeting"],
+  &[data-mood="telling"] {
+    --ear-mood: 6deg;
+  }
+}
+
+// It pricks up its ears at a pointer that comes to it, also when it hung them.
+@media (hover: hover) {
+  .motion:hover {
+    --ear-mood: 9deg;
+    --eye-open: 1.06;
   }
 }
 
@@ -91,6 +136,7 @@ svg {
 // drift while an ear flaps inside them: the body squashes on the ground under its middle, and
 // each ear swings from its root (0, 4 in the leaf's own frame).
 .motion,
+.roll,
 .turn,
 .ears,
 .eyes,
@@ -103,6 +149,11 @@ svg {
 .motion,
 .turn {
   transform-origin: 60px 106px;
+}
+
+// A somersault turns round the middle of the body.
+.roll {
+  transform-origin: 60px 73px;
 }
 
 .ears {
@@ -126,6 +177,7 @@ svg {
 .blush,
 .shadow,
 .flyleaf,
+.spark,
 .heart {
   transform-box: fill-box;
   transform-origin: 50% 50%;
@@ -265,6 +317,10 @@ svg {
   transition: transform $head-turn $head-ease;
 }
 
+.eye {
+  transform: scale(calc(1 - var(--toward) * 0.16), var(--eye-open));
+}
+
 .blush {
   // A cuddle makes the cheeks glow and spread.
   --blush-grow: 1;
@@ -302,7 +358,7 @@ svg {
 // Both ears tip the way the head turns, so the far ear leans out and the near one stands up; each
 // ear's own frame is mirrored, hence the side.
 .ear-turn {
-  transform: rotate(calc(var(--look) * var(--side) * -10deg));
+  transform: rotate(calc(var(--look) * var(--side) * -10deg + var(--ear-mood)));
   transition: transform $head-turn $head-ease;
 }
 
@@ -320,9 +376,30 @@ svg {
   animation: mascot-twitch 420ms ease-out;
 }
 
+// ---- Searching ----
+// The eyes run along what is being typed.
+
+[data-mood="searching"] .gaze {
+  animation: mascot-read 900ms ease-in-out infinite;
+}
+
+// ---- Smiling ----
+// The eyes squeeze shut into ( ^ ^ ), and open again before the move is over. A long move starts
+// smiling sooner and keeps at it, hence the longer animation that has already begun.
+
+@mixin smile($duration, $head-start: 0ms) {
+  .eyes {
+    animation: mascot-eyes-away $duration linear (-$head-start);
+  }
+
+  .happy {
+    animation: mascot-happy $duration linear (-$head-start);
+  }
+}
+
 // ---- Hopping ----
 
-.hopping {
+[data-body="hop"] {
   .motion {
     animation: mascot-hop $hop ease-in-out;
   }
@@ -335,20 +412,199 @@ svg {
     animation: mascot-shadow-hop $hop ease-in-out;
   }
 
-  // ( ^ ^ ) while in the air.
+  @include smile($hop);
+}
+
+// ---- Saying hello ----
+// It leans to one side and waves with the ear on the other, ( ^ ^ ) all the while.
+
+[data-body="wave"] {
+  .motion {
+    animation: mascot-lean $wave ease-in-out;
+  }
+
+  .ear-slot.right .ear {
+    animation: mascot-ear-wave $wave ease-in-out;
+  }
+
+  @include smile(1800ms, 180ms);
+}
+
+// ---- Having an idea ----
+
+.spark {
+  fill: none;
+  stroke: var(--yellow);
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0;
+}
+
+[data-body="idea"] {
+  .motion {
+    animation: mascot-perk $idea ease-out;
+  }
+
+  .ear {
+    animation: mascot-ear-perk $idea ease-out;
+  }
+
+  .spark {
+    animation: mascot-spark $idea ease-out;
+  }
+}
+
+// ---- Nodding ----
+
+[data-body="nod"] {
+  .motion {
+    animation: mascot-nod $nod ease-in-out;
+  }
+
+  .face {
+    animation: mascot-face-nod $nod ease-in-out;
+  }
+
+  .ear {
+    animation: mascot-ear-nod $nod ease-in-out;
+  }
+}
+
+// ---- Sighing ----
+// It breathes in, lets it all out with its eyes closed, and the ears go down with it.
+
+[data-body="sigh"] {
+  .motion {
+    animation: mascot-sigh $sigh ease-in-out;
+  }
+
+  .ear {
+    animation: mascot-ear-sigh $sigh ease-in-out;
+  }
+
   .eyes {
-    animation: mascot-eyes-away $hop linear;
+    animation: mascot-blink 620ms ease-in-out 420ms;
+  }
+}
+
+// ---- Stretching ----
+
+[data-body="stretch"] {
+  .motion {
+    animation: mascot-stretch $stretch ease-in-out;
+  }
+
+  .ear {
+    animation: mascot-ear-stretch $stretch ease-in-out;
+  }
+
+  @include smile($stretch);
+}
+
+// ---- Cheering ----
+// It claps the ears over its head three times, with a little jump each time, and throws some leaves.
+
+[data-body="cheer"] {
+  .motion {
+    animation: mascot-cheer $cheer ease-in-out;
+  }
+
+  .ear {
+    animation: mascot-ear-clap $cheer ease-in-out;
+  }
+
+  .shadow {
+    animation: mascot-shadow-cheer $cheer ease-in-out;
+  }
+
+  @include smile(1500ms, 150ms);
+}
+
+// ---- Turning a somersault ----
+
+[data-body="somersault"] {
+  .motion {
+    animation: mascot-somersault $somersault linear;
+  }
+
+  .roll {
+    animation: mascot-roll $somersault linear;
+  }
+
+  .ear {
+    animation: mascot-ear-somersault $somersault ease-in-out;
+  }
+
+  .shadow {
+    animation: mascot-shadow-somersault $somersault ease-in-out;
+  }
+
+  @include smile(1500ms, 150ms);
+}
+
+// ---- Leaping here from somewhere else ----
+// The component opens .stage as a popover for the leap, so nothing on the way covers, clips or fades
+// it. It stands where Tia lands and moves there in a straight line; the drawing in it rises and falls.
+
+.leaping {
+  // A leap that goes on from another one is in the air already: it starts after the crouch, which
+  // takes the first 18% of the keyframes.
+  --head-start: 0ms;
+
+  position: fixed;
+  inset: auto;
+  top: var(--to-y);
+  left: var(--to-x);
+  width: var(--to-size);
+  height: var(--to-size);
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: none;
+  background: none;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+  animation: mascot-leap var(--leap) linear var(--head-start);
+
+  &.airborne {
+    --head-start: calc(var(--leap) * -0.18);
+  }
+
+  // It makes for a landing place that moved (see follow in the component).
+  &.moved {
+    transition: 150ms ease-out;
+    transition-property: top, left;
+  }
+
+  svg {
+    animation: mascot-leap-arc var(--leap) linear var(--head-start);
+  }
+
+  .motion {
+    animation: mascot-leap-body var(--leap) ease-in-out var(--head-start);
+  }
+
+  .ear {
+    animation: mascot-ear-leap var(--leap) ease-in-out var(--head-start);
+  }
+
+  .shadow {
+    animation: mascot-shadow-leap var(--leap) linear var(--head-start);
+  }
+
+  .eyes {
+    animation: mascot-eyes-away var(--leap) linear var(--head-start);
   }
 
   .happy {
-    animation: mascot-happy $hop linear;
+    animation: mascot-happy var(--leap) linear var(--head-start);
   }
 }
 
 // ---- Pressed and bouncing back ----
 // The squash sits on .motion, outside the head turn, so a turned head stays turned while pressed.
 
-.pressed {
+[data-body="pressed"] {
   .motion {
     transform: translate(0, 0) scale(1.1, 0.86);
     transition: transform $press ease-out;
@@ -454,7 +710,7 @@ svg {
 }
 
 // Each bounce animation starts from the pressed pose, so letting go does not jump.
-.bouncing {
+[data-body="bounce"] {
   .motion {
     animation: mascot-bounce $bounce ease-out;
   }
@@ -517,7 +773,7 @@ svg {
   }
 }
 
-.shaking {
+[data-body="shake"] {
   .motion {
     animation: mascot-shake $shake ease-in-out;
   }
@@ -546,7 +802,10 @@ svg {
   .gust {
     animation: mascot-gust var(--period) linear var(--delay) 2 both;
   }
+}
 
+[data-body="shake"],
+[data-body="cheer"] {
   .flyleaf {
     animation: mascot-flyleaf 700ms ease-out var(--delay) both;
   }

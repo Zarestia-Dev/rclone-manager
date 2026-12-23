@@ -450,7 +450,8 @@
       "addHeader": "Añadir encabezado"
     },
     "noRulesHint": "Aún no hay reglas de alerta configuradas. Cree una regla para recibir notificaciones.",
-    "noActionsHint": "Aún no hay acciones de alerta configuradas. Cree una acción para definir cómo se entregan las alertas."
+    "noActionsHint": "Aún no hay acciones de alerta configuradas. Cree una acción para definir cómo se entregan las alertas.",
+    "unusedAction": "«{{name}}» todavía no hace nada porque ninguna regla la usa. Añádela a una regla."
   },
   "settings": {
     "resetAll": {
@@ -529,6 +530,14 @@
       "start_on_boot": {
         "label": "Iniciar con el teléfono",
         "description": "Inicia RClone Manager en segundo plano al arrancar el teléfono para ejecutar los perfiles de inicio automático y las programaciones. Algunos fabricantes (Xiaomi, Huawei, Oppo, …) también exigen permitir el inicio automático de esta aplicación en los ajustes del sistema. Una bóveda bloqueada permanece bloqueada hasta que abras la aplicación."
+      },
+      "show_mascot": {
+        "label": "Mostrar la mascota",
+        "description": "Muestra a Tia, la pequeña mascota, en la esquina de la ventana principal. Haz clic en ella para buscar en toda la aplicación."
+      },
+      "show_mascot_tips": {
+        "label": "Mostrar los consejos de Tia",
+        "description": "Tia te sugiere algo que puedes hacer a continuación, como máximo una vez al día, y te cuenta qué terminó mientras no estabas."
       }
     },
     "core": {
@@ -682,10 +691,6 @@
       }
     },
     "wizard": {
-      "show_mascot": {
-        "label": "Mostrar la mascota",
-        "description": "Muestra a Tia, la pequeña mascota, en la esquina de la ventana principal. Desactivada de forma predeterminada."
-      },
       "after_remote": {
         "label": "Mostrar el asistente de configuración al añadir una nube",
         "description": "Abre el asistente «¿Qué quieres hacer?» cuando terminas de añadir una nube nueva."
@@ -2892,6 +2897,73 @@
         "MetricsHTTP": "Configuraciones HTTP de métricas"
       }
     },
+    "tia": {
+      "title": "Buscar con Tia",
+      "placeholder": "Buscar remotos, perfiles, configuración...",
+      "commands": "Comandos",
+      "searchFilesIn": "Buscar archivos en {{remote}}",
+      "filePlaceholder": "Nombre del archivo o carpeta y Enter",
+      "fileHint": "Por ejemplo, «informe 2026» o «*.pdf». Busco en todo el remoto, así que puede tardar un poco si es grande.",
+      "searching": "Buscando en {{remote}}... Puede tardar un poco si el remoto es grande.",
+      "showInFolder": "Mostrar en la carpeta",
+      "welcome": {
+        "title": "¡Hola, soy Tia!",
+        "main": "Vamos a añadir tu primera nube. Después puedo ayudarte a hacer copias de seguridad, mantener carpetas sincronizadas o abrirla como una unidad.",
+        "quickRun": "Una Ejecución Rápida inicia una tarea con un clic. Necesita una nube o un servidor con el que trabajar, así que vamos a añadir uno primero."
+      },
+      "away": {
+        "title": "Mientras no estabas",
+        "one": "«{{name}}» terminó mientras no estabas.",
+        "finished": {
+          "one": "Mientras no estabas, terminó {{count}} tarea.",
+          "other": "Mientras no estabas, terminaron {{count}} tareas."
+        },
+        "failed": {
+          "one": "Falló {{count}} tarea.",
+          "other": "Fallaron {{count}} tareas."
+        }
+      },
+      "problems": {
+        "title": "Requiere atención",
+        "label": "Problema detectado por Tia",
+        "failed": "Algo ha ido mal con «{{name}}».",
+        "missed": "«{{name}}» no se ejecutó a su hora porque la aplicación estaba cerrada.",
+        "missedAt": "Hora prevista: {{time}}",
+        "signIn": "Tienes que volver a iniciar sesión en {{remote}} para que «{{name}}» pueda ejecutarse.",
+        "signInAgain": "Volver a iniciar sesión",
+        "tryAgain": "¿Ya está arreglado? Entonces volvamos a ejecutar «{{name}}».",
+        "showAll": "Mostrar todos los problemas"
+      },
+      "tips": {
+        "label": "Consejo de Tia",
+        "show": "Mostrar un consejo",
+        "next": "Siguiente consejo",
+        "turnOff": "Desactivar los consejos",
+        "hide": "Ocultar a Tia",
+        "search": "Haz clic en mí para encontrar lo que sea: un remoto, un perfil, un ajuste o un archivo de tu nube.",
+        "keys": "{{shortcut}} hace lo mismo.",
+        "setUp": "{{remote}} está conectado. ¿Quieres guardar copias de seguridad ahí, mantener una carpeta sincronizada o abrirlo como una unidad? Te ayudo a configurarlo.",
+        "link": "{{remote}} permite compartir archivos con un enlace. En el explorador de archivos, abre el menú de un archivo y elige «{{action}}».",
+        "automation": "El perfil «{{profile}}» también puede ejecutarse solo: según un horario, cuando cambien los archivos o al iniciar la aplicación. Se activa en su configuración.",
+        "alerts": "Puedo avisarte cuando algo falle, aunque no estés delante: por correo, Telegram, WhatsApp y más.",
+        "flow": "¿Ejecutas siempre las mismas tareas una tras otra? Ponlas en un flujo de trabajo e inícialas todas con un clic.",
+        "start": "Configurarlo",
+        "startup": "Las automatizaciones solo se ejecutan mientras la aplicación está abierta. Haz que se inicie junto con este dispositivo y no se perderá ninguna.",
+        "drive": "Tu nube puede abrirse como una carpeta en este ordenador. Los archivos solo se descargan cuando los abres.",
+        "filesApp": "Tu nube puede aparecer en la app Archivos del teléfono. Los archivos solo se descargan cuando los abres.",
+        "compare": "¿Quieres asegurarte de que se ha copiado todo? Puedo comparar una carpeta con su copia y mostrarte lo que falta o es diferente.",
+        "devices": "¿Usas los mismos archivos en varios dispositivos, por ejemplo tus notas? Puedo mantener una carpeta igual en todos, con cambios en ambos sentidos.",
+        "tv": "¿Tienes películas o fotos en la nube? Puedes abrirlas en la tele o en cualquier móvil de casa.",
+        "share": "También puedes enviar aquí fotos y archivos desde otras aplicaciones: toca «Compartir», elige RClone Manager y luego la carpeta.",
+        "split": "Puedes ver dos nubes una al lado de la otra y arrastrar archivos entre ellas. En el explorador de archivos, abre «{{menu}}» y elige «{{action}}».",
+        "sendTo": "Puedes enviar archivos a la nube directamente desde el administrador de archivos de tu ordenador. En el explorador de archivos de la aplicación, abre la carpeta de destino, haz clic derecho en un espacio vacío y elige «{{action}}».",
+        "templates": "¿Varios perfiles necesitan las mismas opciones? Guárdalas una vez como plantilla y úsala en todos ellos.",
+        "crypt": "Tus archivos se pueden cifrar antes de subirlos, para que nadie más pueda leerlos en la nube. Para ello, añade un remoto de tipo «crypt».",
+        "vault": "¿Alguien más usa este dispositivo? La bóveda bloquea la aplicación con una contraseña y cifra su configuración.",
+        "backends": "¿También usas rclone en un NAS o en otro ordenador? Conéctate a él y gestiona sus tareas desde aquí.",
+        "backup": "Guarda tus remotos, perfiles y ajustes en un archivo para poder recuperarlos en otro ordenador."
+      }
+    },
     "rcConsole": {
       "title": "Consola RC",
       "suggestions": "Sugerencias",
@@ -4211,6 +4283,7 @@
       "ioError": "Error de E\/S: {{error}}",
       "archiveFilesFailed": "Archivos que no se pudieron añadir al ZIP: {{count}}",
       "intoItself": "La carpeta «{{name}}» no se puede copiar ni mover dentro de sí misma.",
+      "noStorageAccess": "La aplicación no puede ver todos los archivos de «{{path}}». Permite el acceso a todos los archivos en los ajustes de Android.",
       "noItems": "No se seleccionó ningún elemento."
     },
     "upload": {
@@ -4359,7 +4432,7 @@
     "remote": {
       "oauthFailed": "La autenticación OAuth falló o no se completó",
       "oauthPortInUse": "El puerto de inicio de sesión OAuth ya está en uso",
-      "authExpired": "La autenticación remota ha expirado o no es válida. Vuelva a autenticar el almacenamiento remoto.",
+      "authExpired": "La sesión ha caducado o ya no es válida.",
       "quotaExceeded": "Límite de tasa de API o cuota de almacenamiento excedida. Inténtelo más tarde.",
       "networkError": "No se puede conectar con el servidor remoto. Verifique su red y dirección remota.",
       "notFound": "El directorio o archivo de destino no se encontró en el servidor remoto.",

@@ -32,6 +32,8 @@ describe('QuickRunWorkspaceComponent', () => {
 
   const activeRemotesSignal = signal<Remote[]>([{ name: 'gdrive', type: 'drive' } as Remote]);
 
+  const loadingSignal = signal(false);
+
   const mockRemoteFacade = {
     selectedRemote: selectedRemoteSignal,
     getRemote: (name: string): Remote | undefined =>
@@ -39,6 +41,8 @@ describe('QuickRunWorkspaceComponent', () => {
         r => r.name === name.replace(/:$/, '')
       ),
     activeRemotes: activeRemotesSignal,
+    orderedRemotes: orderedRemotesSignal,
+    loading: loadingSignal,
     canEmptyTrash: vi.fn(),
     emptyTrash: vi.fn().mockResolvedValue(true),
     cloneRemote: vi.fn().mockResolvedValue(undefined),
@@ -110,6 +114,18 @@ describe('QuickRunWorkspaceComponent', () => {
 
   it('should create the component', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('says there is no remote only when that is known and no Quick Run is left to show', () => {
+    expect(component.hasNoRemotes()).toBe(false);
+    orderedRemotesSignal.set([]);
+    expect(component.hasNoRemotes()).toBe(true);
+    quickRunsSignal.set([{ id: 'a' } as QuickRun]);
+    expect(component.hasNoRemotes()).toBe(false);
+    quickRunsSignal.set([]);
+    loadingSignal.set(true);
+    expect(component.hasNoRemotes()).toBe(false);
+    loadingSignal.set(false);
   });
 
   describe('getTargetRemote', () => {

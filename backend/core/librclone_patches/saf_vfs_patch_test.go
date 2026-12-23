@@ -547,3 +547,44 @@ func TestVfsBusyUntilWriteBackUploaded(t *testing.T) {
 		t.Fatalf("expected the file to be uploaded: %v", err)
 	}
 }
+
+func TestVfsUnmountKeepsPendingUploadForNextMount(t *testing.T) {
+	tmpDir := t.TempDir()
+	target := filepath.Join(tmpDir, "pending.txt")
+	openRes, err := rcVfsOpen(context.Background(), rc.Params{
+		"fs":     tmpDir,
+		"remote": "pending.txt",
+		"mode":   "w",
+	})
+	if err != nil {
+		t.Fatalf("rcVfsOpen write failed: %v", err)
+	}
+	handleID := openRes["handle_id"].(int64)
+	data := []byte("written before unmount")
+	if n := RcloneVfsWrite(handleID, 0, int32(len(data)), &data[0]); int(n) != len(data) {
+		t.Fatalf("%d bytes written", n)
+	}
+	if _, err := rcVfsClose(context.Background(), rc.Params{"handle_id": handleID}); err != nil {
+		t.Fatalf("rcVfsClose failed: %v", err)
+	}
+	// Unmounted within the write-back delay: nothing has reached the remote yet.
+	if _, err := rcVfsUnmount(context.Background(), rc.Params{"fs": tmpDir}); err != nil {
+		t.Fatalf("rcVfsUnmount failed: %v", err)
+	}
+
+	// The next VFS of the remote reloads the cache and uploads what is left in it.
+	if _, err := rcVfsList(context.Background(), rc.Params{"fs": tmpDir, "remote": ""}); err != nil {
+		t.Fatalf("rcVfsList failed: %v", err)
+	}
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		got, _ := os.ReadFile(target)
+		if string(got) == string(data) {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("pending upload was lost, remote holds %q", got)
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+}

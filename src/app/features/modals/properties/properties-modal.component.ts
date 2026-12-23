@@ -30,6 +30,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { generatePrefixedId, getShareInfo, ItemShareInfo } from '../../../shared/utils';
 
 import { PillDirective } from '../../../shared/directives/pill.directive';
+import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 @Component({
   selector: 'app-properties-modal',
   imports: [
@@ -68,6 +69,7 @@ export class PropertiesModalComponent implements OnInit {
   private readonly capacity = inject(RemoteDiskUsageService);
   protected readonly iconService = inject(IconService);
   private readonly translate = inject(TranslateService);
+  private readonly backendTranslation = inject(BackendTranslationService);
   private readonly remoteService = inject(RemoteManagementService);
   private readonly pathService = inject(PathService);
   private readonly jobManagementService = inject(JobManagementService);
@@ -357,7 +359,7 @@ export class PropertiesModalComponent implements OnInit {
       }
     } catch (err) {
       console.error('Failed to get public link:', err);
-      const errorMessage = err instanceof Error ? err.message : String(err);
+      const errorMessage = this.backendTranslation.translateBackendMessage(err);
       this.publicLinkError.set(`${this.translate.instant('common.error')}: ${errorMessage}`);
     } finally {
       this.loadingPublicLink.set(false);
@@ -385,7 +387,7 @@ export class PropertiesModalComponent implements OnInit {
       this.publicLinkUrl.set(null);
     } catch (err) {
       console.error('Failed to remove public link:', err);
-      const errorMessage = err instanceof Error ? err.message : String(err);
+      const errorMessage = this.backendTranslation.translateBackendMessage(err);
       this.publicLinkError.set(
         `${this.translate.instant('fileBrowser.properties.removeLink')} ${this.translate.instant(
           'common.error'
@@ -468,7 +470,7 @@ export class PropertiesModalComponent implements OnInit {
       }
     } catch (err) {
       console.error('Failed to calculate bulk hash:', err);
-      const errorMessage = err instanceof Error ? err.message : String(err);
+      const errorMessage = this.backendTranslation.translateBackendMessage(err);
       this.bulkHashError.set(`${this.translate.instant('common.error')}: ${errorMessage}`);
     } finally {
       this.calculatingBulkHash.set(false);

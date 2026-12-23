@@ -12,14 +12,6 @@
 </ng-template>
 @if (p) {
   <section class="wizard-step">
-    <h2 class="wizard-heading">{{ 'modals.wizard.where.heading' | translate }}</h2>
-
-    @if (state.whereAbout(); as about) {
-      <app-alert-banner severity="info" [title]="'modals.wizard.review.detailsTitle' | translate">
-        <p>{{ 'modals.wizard.about.where.' + about | translate }}</p>
-      </app-alert-banner>
-    }
-
     @if (state.showsLocal()) {
       <div class="detail-card">
         <ng-container

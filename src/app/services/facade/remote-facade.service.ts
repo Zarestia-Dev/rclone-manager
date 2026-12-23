@@ -11,10 +11,15 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Clipboard } from '@angular/cdk/clipboard';
 import { firstValueFrom, merge } from 'rxjs';
 import * as pathUtils from 'src/app/shared/utils/path.utils';
 import { VaultService } from '../security/vault.service';
-import { areJobListsEqual, JobManagementService } from '../operations/job-management.service';
+import {
+  areJobListsEqual,
+  JobManagementService,
+  profileKey,
+} from '../operations/job-management.service';
 import { MountManagementService } from '../operations/mount-management.service';
 import { ServeManagementService } from '../operations/serve-management.service';
 import { RemoteDiskUsageService } from '../remote/remote-disk-usage.service';
@@ -54,6 +59,7 @@ import {
   MountPathCollision,
   isProfileScoped,
   profileOf,
+  isEnvironmentRemote,
 } from '@app/types';
 import {
   buildRemoteProfileStatus,
@@ -93,6 +99,7 @@ export class RemoteFacadeService {
   private readonly notificationService = inject(NotificationService);
   private readonly modalService = inject(ModalService);
   private readonly translate = inject(TranslateService);
+  private readonly clipboard = inject(Clipboard);
   private readonly backendTranslation = inject(BackendTranslationService);
 
   private readonly vault = inject(VaultService);
@@ -472,6 +479,52 @@ export class RemoteFacadeService {
     }
   }
 
+  /** The remote an error asks to sign in to again; null when it asks for none that is set up here. */
+  remoteToSignIn(error: string | null | undefined): string | null {
+    const { key, params } = this.backendTranslation.parseLocalizedError(error) ?? {};
+    if (key !== 'backendErrors.remote.authExpired') return null;
+    const remote = this.getRemote(params?.['remote'] ?? '');
+    return remote && !isEnvironmentRemote(remote.config) ? remote.name : null;
+  }
+
+  /** The remote signs in on a page of its provider, and has done so before. */
+  canSignInAgain(remote: Remote): boolean {
+    return !!remote.config['token'] && !isEnvironmentRemote(remote.config);
+  }
+
+  /** Signs in to a remote again; the answer comes when the dialog has closed. */
+  async signInAgain(remoteName: string): Promise<void> {
+    await firstValueFrom(
+      this.modalService
+        .openRemoteConfig({
+          remoteName,
+          remoteType: this.getRemote(remoteName)?.type,
+          editTarget: 'remote',
+          signIn: true,
+        })
+        .afterClosed(),
+      { defaultValue: undefined }
+    );
+  }
+
+  /** Creates the public link of `path` in `root` (a remote with its colon) and copies it. */
+  async copyPublicLink(root: string, path: string): Promise<void> {
+    try {
+      const { url } = await this.remoteOpsService.getPublicLink(root, path);
+      if (!url) throw new Error('No link was returned');
+      if (this.clipboard.copy(url)) {
+        this.notificationService.showSuccess(this.translate.instant('common.copied'));
+      } else {
+        this.notificationService.showError(this.translate.instant('common.copyFailed'));
+      }
+    } catch (error) {
+      console.error('Failed to get public link:', error);
+      this.notificationService.showError(
+        this.translate.instant('fileBrowser.properties.failGetLink')
+      );
+    }
+  }
+
   /** The root rclone knows a remote by: a local path as it is, a remote with its colon. */
   private rootOf(remote: { name: string; isLocal?: boolean }): string {
     return remote.isLocal ? remote.name : this.pathService.normalizeRemoteForRclone(remote.name);
@@ -588,7 +641,10 @@ export class RemoteFacadeService {
     await this.executeAction(
       remoteName,
       opType as RemoteAction,
-      () => this.dispatchJobStart(opType, remoteName, profileName, source, noCache),
+      () =>
+        this.jobService.trackStart(profileKey(remoteName, opType, profileName), () =>
+          this.dispatchJobStart(opType, remoteName, profileName, source, noCache)
+        ),
       profileName,
       opType
     );

@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 
-interface LocalizedMessage {
+export interface LocalizedMessage {
   key: string;
   params?: Record<string, string>;
 }
@@ -73,6 +73,16 @@ export class BackendTranslationService {
 
     // 4. Return as-is (legacy English message or unknown format)
     return msgStr;
+  }
+
+  /** The key and parameters of a localized error; null for other text, such as rclone's own words. */
+  parseLocalizedError(message: string | null | undefined): LocalizedMessage | null {
+    if (!message) return null;
+    const key = message.trim();
+    return (
+      this.tryParseLocalizedError(message) ??
+      (key.startsWith('backendErrors.') && this.looksLikeTranslationKey(key) ? { key } : null)
+    );
   }
 
   private tryParseLocalizedError(message: string): LocalizedMessage | null {

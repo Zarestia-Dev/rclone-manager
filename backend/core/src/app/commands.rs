@@ -101,6 +101,7 @@ macro_rules! MASTER_COMMAND_LIST {
             (cancel_oauth, $crate::rclone::commands::system::cancel_oauth, [backend_name: String]);
             (submit_oauth_callback, $crate::rclone::commands::system::submit_oauth_callback, [address: String]);
             (get_remote_paths, $crate::rclone::queries::get_remote_paths, [remote: String, path: Option<String>, options: Option<$crate::utils::types::remotes::ListOptions>, origin: Option<$crate::utils::types::origin::Origin>, group: Option<String>]);
+            (find_items, $crate::rclone::queries::find_items, [remote: String, query: String, origin: Option<$crate::utils::types::origin::Origin>, group: Option<String>]);
             (run_garbage_collector, $crate::rclone::commands::system::run_garbage_collector, []);
             (get_fscache_entries, $crate::rclone::commands::system::get_fscache_entries, []);
             (clear_fscache, $crate::rclone::commands::system::clear_fscache, []);

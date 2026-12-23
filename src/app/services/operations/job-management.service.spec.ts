@@ -387,6 +387,15 @@ describe('JobManagementService', () => {
       });
     });
 
+    it('lets others know that it finished well', () => {
+      const finished = vi.fn();
+      service.finished$.subscribe(finished);
+      end({ status: 'Failed' });
+      expect(finished).not.toHaveBeenCalled();
+      end({});
+      expect(finished).toHaveBeenCalledOnce();
+    });
+
     it('counts the items of a job with several sources', () => {
       end({ source: ['drive:a', 'drive:b', 'drive:c'] });
 
@@ -429,6 +438,26 @@ describe('JobManagementService', () => {
       end(overrides, ended);
 
       expect(showSuccess).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('refused starts', () => {
+    const refuse = (key: string): Promise<unknown> =>
+      service.trackStart(key, () => Promise.reject(new Error('no sign-in')));
+
+    it('remembers a refused start until the same thing starts', async () => {
+      await expect(refuse('photos')).rejects.toThrow('no sign-in');
+      await expect(refuse('music')).rejects.toThrow();
+      expect(service.refusedStarts().get('photos')?.error).toEqual(new Error('no sign-in'));
+
+      await expect(service.trackStart('photos', async () => 7)).resolves.toBe(7);
+      expect([...service.refusedStarts().keys()]).toEqual(['music']);
+    });
+
+    it('forgets them with the backend they belong to', async () => {
+      await expect(refuse('photos')).rejects.toThrow();
+      backendSwitched$.next('NAS');
+      expect(service.refusedStarts().size).toBe(0);
     });
   });
 

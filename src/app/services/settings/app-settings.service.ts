@@ -28,6 +28,11 @@ export class AppSettingsService extends TauriBaseService {
     return setting?.value === true;
   });
 
+  /** Tia, the mascot, may be seen. */
+  public readonly isMascotShown = computed(
+    () => this._options()?.['general.show_mascot']?.value === true
+  );
+
   constructor() {
     super();
 

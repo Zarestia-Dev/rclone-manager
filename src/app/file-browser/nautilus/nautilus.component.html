@@ -191,6 +191,9 @@
           [isSplitEnabled]="tabSvc.isSplitEnabled()"
           [loading]="pane.loading"
           [error]="pane.error"
+          [signInRemote]="pane.signInRemote"
+          [filtered]="!!searchFilter().trim()"
+          [searchableRemote]="pane.index === tabSvc.activePaneIndex() ? searchableRemote() : null"
           [layout]="settings.layout()"
           [iconSize]="settings.iconSize()"
           [listRowHeight]="settings.listRowHeight()"
@@ -220,6 +223,8 @@
           (toggleStar)="nautilusService.toggleItem('starred', $event)"
           (toggleSort)="settings.toggleSort($event)"
           (refresh)="tabSvc.refresh(pane.index)"
+          (signIn)="signInAgain($event, pane.index)"
+          (searchRemote)="searchRemote($event)"
           (cancelLoad)="tabSvc.cancelLoad($event)"
           (updateSelection)="onUpdateSelection($event, pane.index)"
         ></app-nautilus-view-pane>

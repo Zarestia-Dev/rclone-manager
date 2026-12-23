@@ -38,9 +38,18 @@
         <span>{{ 'detailShared.diskUsage.notSupported' | translate }}</span>
       </div>
     } @else if (cfg.error) {
-      <div class="inline-status error" [title]="formattedErrorMessage()" role="alert">
-        <mat-icon svgIcon="circle-exclamation" aria-hidden="true"></mat-icon>
-        <span>{{ 'detailShared.diskUsage.errorLoading' | translate }}</span>
+      <div class="error-row">
+        <div class="inline-status error" role="alert">
+          <mat-icon svgIcon="circle-exclamation" aria-hidden="true"></mat-icon>
+          <span class="reason">{{
+            formattedErrorMessage() || ('detailShared.diskUsage.errorLoading' | translate)
+          }}</span>
+        </div>
+        @if (signInRemote(); as remote) {
+          <button matButton="filled" data-tone="primary" (click)="signIn.emit(remote)">
+            {{ 'modals.tia.problems.signInAgain' | translate }}
+          </button>
+        }
       </div>
     } @else {
       <div class="progress-track" [class.loading]="cfg.loading" aria-hidden="true">

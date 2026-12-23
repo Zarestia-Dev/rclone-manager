@@ -201,6 +201,9 @@ export class RemoteConfigModalComponent {
     } finally {
       this.state.isInitializing.set(false);
     }
+    if (this.dialogData?.signIn && this.hasInitialized() && !this.destroyRef.destroyed) {
+      await this.onSubmit();
+    }
   }
 
   async retryLoading(): Promise<void> {
@@ -275,6 +278,8 @@ export class RemoteConfigModalComponent {
 
     if (target === 'remote' || target === null) {
       const remoteData = this.state.cleanFormData(this.state.remoteForm.getRawValue());
+      // rclone keeps the token it is given, also an expired one, unless told to replace it.
+      if (this.dialogData?.signIn) remoteData['config_refresh_token'] = true;
       return this.orchestrator.editRemote(
         remoteData,
         () => (target === null ? this.state.saveRemoteProfiles(remoteName) : Promise.resolve(true)),

@@ -1,4 +1,11 @@
-import { Component, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
+import {
+  Component,
+  inject,
+  signal,
+  computed,
+  output,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { MatTableModule } from '@angular/material/table';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -12,6 +19,7 @@ import { AlertAction } from '@app/types';
 import { SearchContainerComponent } from 'src/app/shared/components/search-container/search-container.component';
 import { MatDialog } from '@angular/material/dialog';
 import { AlertActionEditorComponent } from './alert-action-editor/alert-action-editor.component';
+import { TiaSaysComponent } from 'src/app/shared/components/tia-says/tia-says.component';
 import { PillDirective } from '../../../../shared/directives/pill.directive';
 
 @Component({
@@ -24,6 +32,7 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
     TranslatePipe,
     SearchContainerComponent,
     PillDirective,
+    TiaSaysComponent,
   ],
   template: `
     <div class="list-container">
@@ -48,6 +57,16 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
         [searchText]="searchTerm()"
         (searchTextChange)="searchTerm.set($event)"
       ></app-search-container>
+
+      @if (unusedAction(); as action) {
+        <app-tia-says [topic]="action.id">
+          <p>{{ 'alerts.unusedAction' | translate: { name: action.name } }}</p>
+          <button matButton="tonal" (click)="openRules.emit()">
+            <mat-icon svgIcon="filter"></mat-icon>
+            {{ 'alerts.rules' | translate }}
+          </button>
+        </app-tia-says>
+      }
 
       <div class="table-wrap" [class.loading]="alerts.isLoading()">
         <!-- Loading -->
@@ -188,6 +207,14 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
       width: 136px;
     }
 
+    app-tia-says {
+      margin: 0 var(--space-md) var(--space-md);
+
+      p {
+        margin: 0 0 var(--space-sm);
+      }
+    }
+
     .action-name {
       font-weight: 600;
       font-size: var(--font-size-md);
@@ -202,6 +229,14 @@ export class AlertActionsComponent {
   private readonly notificationService = inject(NotificationService);
   private readonly backendTranslation = inject(BackendTranslationService);
   private readonly translate = inject(TranslateService);
+
+  readonly openRules = output<void>();
+
+  /** An action that no rule uses never runs; people add one and wait for a message in vain. */
+  readonly unusedAction = computed(() => {
+    const used = new Set(this.alerts.rules().flatMap(rule => rule.action_ids));
+    return this.alerts.actions().find(({ id, enabled }) => enabled && !used.has(id));
+  });
 
   readonly searchVisible = signal(false);
   readonly searchTerm = signal('');

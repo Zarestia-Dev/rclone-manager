@@ -450,7 +450,8 @@
       "addHeader": "Başlık Ekle"
     },
     "noRulesHint": "Henüz yapılandırılmış uyarı kuralı yok. Bildirim almak için bir kural oluşturun.",
-    "noActionsHint": "Henüz yapılandırılmış uyarı eylemi yok. Uyarıların nasıl iletileceğini belirlemek için bir eylem oluşturun."
+    "noActionsHint": "Henüz yapılandırılmış uyarı eylemi yok. Uyarıların nasıl iletileceğini belirlemek için bir eylem oluşturun.",
+    "unusedAction": "“{{name}}” henüz hiçbir kuralda kullanılmıyor, bu yüzden bir işe yaramıyor. Onu bir kurala ekle."
   },
   "settings": {
     "resetAll": {
@@ -529,6 +530,14 @@
       "start_on_boot": {
         "label": "Telefon açılınca çalıştır",
         "description": "Telefon açıldığında RClone Manager'ı arka planda başlatarak otomatik başlatma profillerini ve zamanlamaları çalıştırır. Bazı üreticiler (Xiaomi, Huawei, Oppo vb.) ayrıca sistem ayarlarında bu uygulama için otomatik başlatmaya izin verilmesini gerektirir. Kilitli kasa, uygulamayı açana kadar kilitli kalır."
+      },
+      "show_mascot": {
+        "label": "Maskotu göster",
+        "description": "Ana pencerenin köşesinde küçük maskot Tia'yı gösterir. Tia'ya tıklayarak tüm uygulamada arama yapabilirsiniz."
+      },
+      "show_mascot_tips": {
+        "label": "Tia'nın ipuçlarını göster",
+        "description": "Tia, sırada yapabileceğiniz bir şeyi günde en fazla bir kez önerir ve siz yokken tamamlananları söyler."
       }
     },
     "core": {
@@ -682,10 +691,6 @@
       }
     },
     "wizard": {
-      "show_mascot": {
-        "label": "Maskotu göster",
-        "description": "Ana pencerenin köşesinde küçük maskot Tia'yı gösterir. Varsayılan olarak kapalıdır."
-      },
       "after_remote": {
         "label": "Bulut eklendikten sonra kurulum sihirbazını göster",
         "description": "Yeni bir bulut eklemeyi bitirince “Ne yapmak istiyorsun?” sihirbazını açar."
@@ -2892,6 +2897,73 @@
         "MetricsHTTP": "Metrik HTTP ayarları"
       }
     },
+    "tia": {
+      "title": "Tia ile ara",
+      "placeholder": "Uzak bağlantı, profil, ayar ara...",
+      "commands": "Komutlar",
+      "searchFilesIn": "{{remote}} içinde dosya ara",
+      "filePlaceholder": "Dosya veya klasör adı, sonra Enter",
+      "fileHint": "Örneğin “rapor 2026” ya da “*.pdf”. Uzak bağlantının tamamına bakarım; büyükse biraz sürebilir.",
+      "searching": "{{remote}} aranıyor... Büyük bir uzak bağlantıda bu biraz sürebilir.",
+      "showInFolder": "Klasörde göster",
+      "welcome": {
+        "title": "Merhaba, ben Tia!",
+        "main": "Gel, ilk bulutunu ekleyelim. Sonra dosyalarını yedeklemene, klasörlerini eşitlemene ya da bulutunu bir sürücü gibi açmana yardım ederim.",
+        "quickRun": "Hızlı Çalıştırma, bir işi tek tıkla başlatır. Bunun için bir bulut ya da sunucu gerekiyor; gel, önce onu ekleyelim."
+      },
+      "away": {
+        "title": "Sen yokken",
+        "one": "Sen yokken “{{name}}” tamamlandı.",
+        "finished": {
+          "one": "Sen yokken {{count}} iş tamamlandı.",
+          "other": "Sen yokken {{count}} iş tamamlandı."
+        },
+        "failed": {
+          "one": "{{count}} iş başarısız oldu.",
+          "other": "{{count}} iş başarısız oldu."
+        }
+      },
+      "problems": {
+        "title": "İlgilenmen gerekenler",
+        "label": "Tia'nın fark ettiği sorun",
+        "failed": "“{{name}}” çalışırken bir sorun çıktı.",
+        "missed": "Uygulama kapalı olduğu için “{{name}}” zamanında çalışmadı.",
+        "missedAt": "Planlanan zaman: {{time}}",
+        "signIn": "{{remote}} için yeniden oturum açman gerekiyor. “{{name}}” ancak ondan sonra çalışabilir.",
+        "signInAgain": "Yeniden oturum aç",
+        "tryAgain": "Düzeldi mi? O zaman “{{name}}” işini yeniden çalıştıralım.",
+        "showAll": "Tüm sorunları göster"
+      },
+      "tips": {
+        "label": "Tia'dan ipucu",
+        "show": "Bir ipucu göster",
+        "next": "Sonraki ipucu",
+        "turnOff": "İpuçlarını kapat",
+        "hide": "Tia'yı gizle",
+        "search": "Bana tıklayarak her şeyi bulabilirsin: uzak bağlantı, profil, ayar ya da bulutundaki bir dosya.",
+        "keys": "{{shortcut}} da aynı işi yapar.",
+        "setUp": "{{remote}} bağlandı. Dosyalarını oraya yedeklemek mi, bir klasörü eşitlemek mi, yoksa onu bir sürücü gibi açmak mı istersin? Kurmana yardım ederim.",
+        "link": "{{remote}} dosyaları bağlantıyla paylaşabiliyor. Dosya Gezgini'nde bir dosyanın menüsünü aç ve “{{action}}” seçeneğini seç.",
+        "automation": "“{{profile}}” profili kendiliğinden de çalışabilir: belirli zamanlarda, dosyalar değişince ya da uygulama açılınca. Bunu profilin ayarlarından açabilirsin.",
+        "alerts": "Bir şey başarısız olursa sen başında değilken de haber verebilirim: e-posta, Telegram, WhatsApp ve başka yollarla.",
+        "flow": "Aynı işleri hep arka arkaya mı çalıştırıyorsun? Onları bir iş akışında topla, hepsini tek tıkla başlat.",
+        "start": "Kuralım",
+        "startup": "Otomasyonlar yalnızca uygulama açıkken çalışır. Uygulama bu cihazla birlikte açılırsa hiçbiri kaçmaz.",
+        "drive": "Bulutun bu bilgisayarda bir klasör gibi açılabilir. Dosyalar ancak sen açınca iner.",
+        "filesApp": "Bulutun telefonun Dosyalar uygulamasında görünebilir. Dosyalar ancak sen açınca iner.",
+        "compare": "Her şeyin kopyalandığından emin olmak ister misin? Bir klasörü kopyasıyla karşılaştırıp eksik ya da farklı olanları gösterebilirim.",
+        "devices": "Aynı dosyaları birkaç cihazda mı kullanıyorsun, mesela notlarını? Bir klasörü her yerde aynı tutabilirim; değişiklikler iki yönde de gider.",
+        "tv": "Bulutunda film ya da fotoğraf mı var? Onları TV'nde ya da evdeki herhangi bir telefonda açabilirsin.",
+        "share": "Başka uygulamalardan da buraya fotoğraf ve dosya gönderebilirsin: orada “Paylaş”a dokun, RClone Manager'ı, sonra da klasörü seç.",
+        "split": "İki bulutu yan yana görüp dosyaları birinden diğerine sürükleyebilirsin. Dosya Gezgini'nde “{{menu}}” menüsünü aç ve “{{action}}” seçeneğini seç.",
+        "sendTo": "Dosyaları bilgisayarının kendi dosya yöneticisinden doğrudan buluta gönderebilirsin. Uygulamadaki Dosya Gezgini'nde hedef klasörü aç, boş bir yere sağ tıkla ve “{{action}}” seçeneğini seç.",
+        "templates": "Birkaç profile aynı seçenekler mi gerekiyor? Onları bir kez şablon olarak kaydet, hepsinde kullan.",
+        "crypt": "Dosyaların yüklenmeden önce şifrelenebilir; böylece buluttayken onları başka kimse okuyamaz. Bunun için “crypt” türünde bir uzak bağlantı ekle.",
+        "vault": "Bu cihazı başkası da kullanıyor mu? Kasa, uygulamayı bir parolayla kilitler ve ayarlarını şifreler.",
+        "backends": "rclone bir NAS'ta ya da başka bir bilgisayarda da mı çalışıyor? Ona bağlan, işlerini buradan yönet.",
+        "backup": "Uzak bağlantılarını, profillerini ve ayarlarını bir dosyaya kaydet; başka bir bilgisayarda geri yükleyebilirsin."
+      }
+    },
     "rcConsole": {
       "title": "RC Konsolu",
       "suggestions": "Öneriler",
@@ -4211,6 +4283,7 @@
       "ioError": "Giriş\/Çıkış hatası: {{error}}",
       "archiveFilesFailed": "ZIP'e eklenemeyen dosyalar: {{count}}",
       "intoItself": "“{{name}}” klasörü kendi içine kopyalanamaz veya taşınamaz.",
+      "noStorageAccess": "Uygulama “{{path}}” içindeki tüm dosyaları göremiyor. Android ayarlarından tüm dosyalara erişime izin verin.",
       "noItems": "Hiçbir öğe seçilmedi."
     },
     "upload": {
@@ -4359,7 +4432,7 @@
     "remote": {
       "oauthFailed": "OAuth kimlik doğrulaması başarısız oldu veya tamamlanmadı",
       "oauthPortInUse": "OAuth oturum açma bağlantı noktası zaten kullanımda",
-      "authExpired": "Uzak bağlantı kimlik doğrulaması geçersiz veya süresi dolmuş. Lütfen bağlantıyı yeniden yetkilendirin.",
+      "authExpired": "Oturumun süresi dolmuş ya da oturum geçersiz.",
       "quotaExceeded": "Uzak depolama API hız sınırı veya depolama kotası aşıldı. Lütfen daha sonra tekrar deneyin.",
       "networkError": "Uzak sunucuya ulaşılamadı. Lütfen ağ bağlantınızı ve uzak bağlantı adresini kontrol edin.",
       "notFound": "Hedef dizin veya dosya uzak sunucuda bulunamadı.",
