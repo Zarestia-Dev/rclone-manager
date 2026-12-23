@@ -113,6 +113,39 @@ describe('SystemHealthService', () => {
     service = TestBed.inject(SystemHealthService);
   });
 
+  describe('why rclone cannot be used', () => {
+    const tooOld = JSON.stringify({
+      key: 'backendErrors.rclone.versionTooOld',
+      params: { version: '1.53.3-DEV', required: '1.76.0' },
+    });
+
+    it('keeps the reason when the system rclone is too old', async () => {
+      systemInfoMock.isRcloneAvailable.mockRejectedValue(tooOld);
+      expect(await service.checkRclone()).toBe(false);
+      expect(service.rcloneUnusableReason()).toBe(tooOld);
+    });
+
+    it('has no reason when rclone is simply missing', async () => {
+      systemInfoMock.isRcloneAvailable.mockRejectedValue(
+        JSON.stringify({ key: 'backendErrors.rclone.notFound', params: { path: 'rclone' } })
+      );
+      expect(await service.checkRclone()).toBe(false);
+      expect(service.rcloneUnusableReason()).toBeNull();
+    });
+
+    it('drops the reason once rclone works', async () => {
+      systemInfoMock.isRcloneAvailable.mockRejectedValueOnce(tooOld);
+      await service.checkRclone();
+      service.markRcloneInstalled();
+      expect(service.rcloneUnusableReason()).toBeNull();
+
+      systemInfoMock.isRcloneAvailable.mockRejectedValueOnce(tooOld);
+      await service.checkRclone();
+      await service.checkRclone();
+      expect(service.rcloneUnusableReason()).toBeNull();
+    });
+  });
+
   it('should initialize with default states and listen for skip_mount_plugin_check setting', () => {
     expect(service.rcloneInstalled()).toBeNull();
     expect(service.mountPluginInstalled()).toBeNull();
