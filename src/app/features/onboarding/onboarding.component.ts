@@ -17,7 +17,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { InstallationOptionsComponent } from '../../shared/components/installation-options/installation-options.component';
 import { PasswordManagerComponent } from '../../shared/components/password-manager/password-manager.component';
@@ -28,6 +28,7 @@ import { EventListenersService } from 'src/app/services/infrastructure/system/ev
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { RclonePasswordService } from 'src/app/services/security/rclone-password.service';
 import { SystemHealthService } from 'src/app/services/infrastructure/maintenance/system-health.service';
+import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 import { BackupRestoreUiService } from 'src/app/services/settings/backup-restore-ui.service';
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 import { BackendService } from '../../services/infrastructure/system/backend.service';
@@ -110,6 +111,15 @@ export class OnboardingComponent {
   readonly systemHealth = inject(SystemHealthService);
 
   readonly rcloneProgress = this.installationService.rcloneProgress;
+  private readonly translate = inject(TranslateService);
+  private readonly backendTranslation = inject(BackendTranslationService);
+
+  /** Why the rclone on this system cannot be used, so the install step is not a riddle. */
+  readonly rcloneUnusableMessage = computed(() => {
+    this.translate.currentLang();
+    const reason = this.systemHealth.rcloneUnusableReason();
+    return reason == null ? null : this.backendTranslation.translateBackendMessage(reason);
+  });
   readonly mountPluginProgress = this.installationService.mountPluginProgress;
 
   // ─── State ──────────────────────────────────────────────────────────────────

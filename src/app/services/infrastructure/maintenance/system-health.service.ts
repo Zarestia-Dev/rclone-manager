@@ -15,6 +15,11 @@ interface ActiveRepairSheet {
   type: RepairSheetType | RepairData['type'];
 }
 
+/** A missing rclone needs no explanation beyond the install step itself. */
+function isMissingRclone(error: unknown): boolean {
+  return String(error).includes('backendErrors.rclone.notFound');
+}
+
 @Injectable({ providedIn: 'root' })
 export class SystemHealthService {
   private readonly systemInfoService = inject(SystemInfoService);
@@ -34,6 +39,11 @@ export class SystemHealthService {
   private onboardingCompleted = false;
 
   readonly rcloneInstalled = signal<boolean | null>(null);
+  /**
+   * The backend error when an rclone was found but cannot be used (too old, or it does not run).
+   * `null` when rclone works or is simply missing.
+   */
+  readonly rcloneUnusableReason = signal<unknown>(null);
   readonly mountPluginInstalled = signal<boolean | null>(null);
   readonly configEncrypted = signal<boolean | null>(null);
   readonly passwordUnlocked = signal(false);
@@ -113,10 +123,12 @@ export class SystemHealthService {
     try {
       const installed = await this.systemInfoService.isRcloneAvailable();
       this.rcloneInstalled.set(installed);
+      this.rcloneUnusableReason.set(null);
       return installed;
     } catch (error) {
       console.error('Error checking rclone:', error);
       this.rcloneInstalled.set(false);
+      this.rcloneUnusableReason.set(isMissingRclone(error) ? null : error);
       return false;
     } finally {
       this.isCheckingRclone.set(false);
@@ -175,10 +187,12 @@ export class SystemHealthService {
 
   markRcloneInstalled(): void {
     this.rcloneInstalled.set(true);
+    this.rcloneUnusableReason.set(null);
   }
 
   reset(): void {
     this.rcloneInstalled.set(null);
+    this.rcloneUnusableReason.set(null);
     this.mountPluginInstalled.set(null);
     this.configEncrypted.set(null);
     this.passwordUnlocked.set(false);
