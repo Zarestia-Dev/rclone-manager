@@ -28,12 +28,16 @@
     @let info = rcloneInfo();
     @let mem = memoryUsage();
 
-    <div class="info-grid" role="grid">
+    <div
+      class="info-grid"
+      role="table"
+      [attr.aria-label]="'generalOverview.panels.system' | translate"
+    >
       <div class="info-item" role="row" [title]="'generalOverview.system.' + status | translate">
-        <span class="label truncate" role="gridcell">{{
+        <span class="label truncate" role="rowheader">{{
           'generalOverview.system.status' | translate
         }}</span>
-        <span class="value" [ngClass]="status" role="gridcell">
+        <span class="value" [ngClass]="status" role="cell">
           <div class="status-indicator-small" [ngClass]="status" aria-hidden="true"></div>
           <span class="value-text truncate">{{
             'generalOverview.system.' + status | translate
@@ -43,10 +47,10 @@
 
       @if (info?.version) {
         <div class="info-item" role="row" [title]="info?.version">
-          <span class="label truncate" role="gridcell">{{
+          <span class="label truncate" role="rowheader">{{
             'generalOverview.system.version' | translate
           }}</span>
-          <span class="value" role="gridcell">
+          <span class="value" role="cell">
             <mat-icon svgIcon="tag" class="item-icon" aria-hidden="true"></mat-icon>
             <span class="value-text truncate">{{ info?.version }}</span>
           </span>
@@ -55,10 +59,10 @@
 
       @if (info?.os) {
         <div class="info-item" role="row" [title]="platformDisplay()">
-          <span class="label truncate" role="gridcell">{{
+          <span class="label truncate" role="rowheader">{{
             'generalOverview.system.platform' | translate
           }}</span>
-          <span class="value" role="gridcell">
+          <span class="value" role="cell">
             <mat-icon [svgIcon]="platformIcon()" class="item-icon" aria-hidden="true"></mat-icon>
             <span class="value-text truncate">{{ platformDisplay() }}</span>
           </span>
@@ -67,10 +71,10 @@
 
       @if (rclonePID(); as pid) {
         <div class="info-item" role="row" [title]="'#' + pid">
-          <span class="label truncate" role="gridcell">{{
+          <span class="label truncate" role="rowheader">{{
             'generalOverview.system.pid' | translate
           }}</span>
-          <span class="value" role="gridcell">
+          <span class="value" role="cell">
             <mat-icon svgIcon="terminal" class="item-icon" aria-hidden="true"></mat-icon>
             <span class="value-text truncate">#{{ pid }}</span>
           </span>
@@ -79,10 +83,10 @@
 
       @if (info?.goVersion) {
         <div class="info-item" role="row" [title]="info?.goVersion">
-          <span class="label truncate" role="gridcell">{{
+          <span class="label truncate" role="rowheader">{{
             'generalOverview.system.goVersion' | translate
           }}</span>
-          <span class="value" role="gridcell">
+          <span class="value" role="cell">
             <mat-icon svgIcon="code" class="item-icon" aria-hidden="true"></mat-icon>
             <span class="value-text truncate">{{ info?.goVersion }}</span>
           </span>
@@ -94,10 +98,10 @@
         role="row"
         [title]="mem?.HeapAlloc ? (mem?.HeapAlloc | formatFileSize) : '-'"
       >
-        <span class="label truncate" role="gridcell">{{
+        <span class="label truncate" role="rowheader">{{
           'generalOverview.system.memoryUsage' | translate
         }}</span>
-        <span class="value" role="gridcell">
+        <span class="value" role="cell">
           <mat-icon svgIcon="memory" class="item-icon" aria-hidden="true"></mat-icon>
           <span class="value-text truncate">
             @if (mem?.HeapAlloc; as alloc) {
@@ -110,10 +114,10 @@
       </div>
 
       <div class="info-item" role="row" [title]="uptime() | formatTime">
-        <span class="label truncate" role="gridcell">{{
+        <span class="label truncate" role="rowheader">{{
           'generalOverview.system.uptime' | translate
         }}</span>
-        <span class="value" role="gridcell">
+        <span class="value" role="cell">
           <mat-icon svgIcon="clock" class="item-icon" aria-hidden="true"></mat-icon>
           <span class="value-text truncate">{{ uptime() | formatTime }}</span>
         </span>
@@ -121,8 +125,10 @@
 
       @if (totalCount() !== undefined) {
         <div class="info-item" role="row" [title]="totalCount()">
-          <span class="label truncate" role="gridcell">{{ totalCountLabelKey() | translate }}</span>
-          <span class="value" role="gridcell">
+          <span class="label truncate" role="rowheader">{{
+            totalCountLabelKey() | translate
+          }}</span>
+          <span class="value" role="cell">
             <mat-icon svgIcon="cloud" class="item-icon" aria-hidden="true"></mat-icon>
             <span class="value-text truncate">{{ totalCount() }}</span>
           </span>
@@ -131,10 +137,10 @@
 
       @if (activeJobsCount() !== undefined) {
         <div class="info-item" role="row" [title]="activeJobsCount()">
-          <span class="label truncate" role="gridcell">{{
+          <span class="label truncate" role="rowheader">{{
             'generalOverview.system.activeJobs' | translate
           }}</span>
-          <span class="value" [class.active]="(activeJobsCount() ?? 0) > 0" role="gridcell">
+          <span class="value" [class.active]="(activeJobsCount() ?? 0) > 0" role="cell">
             <mat-icon svgIcon="play" class="item-icon" aria-hidden="true"></mat-icon>
             <span class="value-text truncate">{{ activeJobsCount() }}</span>
           </span>

@@ -44,6 +44,9 @@
               <div class="text-content">
                 <h1 class="card-title">{{ card.title | translate }}</h1>
                 <p class="card-description">{{ card.content | translate }}</p>
+                @if (card.key === 'installRclone' && rcloneUnusableMessage(); as reason) {
+                  <p class="card-reason">{{ reason }}</p>
+                }
               </div>
 
               @switch (card.key) {
