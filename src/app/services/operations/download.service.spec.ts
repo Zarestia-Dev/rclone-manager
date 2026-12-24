@@ -6,6 +6,9 @@ import { DownloadService } from './download.service';
 import { ApiClientService } from '../infrastructure/platform/api-client.service';
 import { NotificationService } from '../ui/notification.service';
 import { FileViewerService } from '../ui/file-viewer.service';
+import { EventListenersService } from '../infrastructure/system/event-listeners.service';
+import { Observable, Subject } from 'rxjs';
+import { JobChangeEvent, JobInfo } from '@app/types';
 
 describe('DownloadService', () => {
   let service: DownloadService;
@@ -22,6 +25,7 @@ describe('DownloadService', () => {
   let fileViewerServiceMock: {
     generateUrl: ReturnType<typeof vi.fn>;
   };
+  let jobChanges: Subject<JobChangeEvent>;
 
   beforeEach(() => {
     apiClientMock = {
@@ -38,9 +42,16 @@ describe('DownloadService', () => {
       generateUrl: vi.fn().mockReturnValue('https://example.com/file.txt'),
     };
 
+    jobChanges = new Subject<JobChangeEvent>();
     TestBed.configureTestingModule({
       providers: [
         DownloadService,
+        {
+          provide: EventListenersService,
+          useValue: {
+            listenToJobCacheChanged: (): Observable<JobChangeEvent> => jobChanges.asObservable(),
+          },
+        },
         { provide: ApiClientService, useValue: apiClientMock },
         { provide: NotificationService, useValue: notificationServiceMock },
         { provide: FileViewerService, useValue: fileViewerServiceMock },
@@ -234,6 +245,61 @@ describe('DownloadService', () => {
         .map(input => input.value);
       expect(dirs).toEqual(['My Docs']);
       expect(fileViewerServiceMock.generateUrl).not.toHaveBeenCalled();
+    });
+
+    describe('the end of a ZIP the browser saves', () => {
+      const end = (job: Partial<JobInfo>): void =>
+        jobChanges.next({
+          jobId: 1,
+          backendName: 'Local',
+          ended: true,
+          job: {
+            jobid: 1,
+            job_type: 'download',
+            destination: 'My Docs.zip',
+            status: 'Completed',
+            origin: 'filemanager',
+            ...job,
+          } as JobInfo,
+        });
+
+      beforeEach(async () => {
+        vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => undefined);
+        await service.download('drive:', { ...createMinimalEntry('My Docs'), IsDir: true }, false);
+      });
+
+      // A browser may keep a ZIP whose answer broke off as if it were whole.
+      it('says the saved file is incomplete when the job was stopped', () => {
+        end({ status: 'Stopped' });
+        expect(notificationServiceMock.showError).toHaveBeenCalledWith(
+          'fileBrowser.fileViewer.zipStopped'
+        );
+      });
+
+      it('says why, and that the saved file is incomplete, when the job failed', () => {
+        end({ status: 'Failed', error: 'disk full' });
+        expect(notificationServiceMock.showError).toHaveBeenCalledWith(
+          'fileBrowser.fileViewer.zipFailed'
+        );
+      });
+
+      it('says nothing when the ZIP was written in full', () => {
+        end({ status: 'Completed' });
+        end({ status: 'Stopped' });
+        expect(notificationServiceMock.showError).not.toHaveBeenCalled();
+      });
+
+      it('leaves other jobs alone', () => {
+        end({ status: 'Stopped', destination: 'Other.zip' });
+        end({ status: 'Stopped', job_type: 'copy' });
+        jobChanges.next({ jobId: 1, backendName: 'Local', job: null });
+        jobChanges.next({
+          jobId: 1,
+          backendName: 'Local',
+          job: { job_type: 'download', destination: 'My Docs.zip', status: 'Stopped' } as JobInfo,
+        });
+        expect(notificationServiceMock.showError).not.toHaveBeenCalled();
+      });
     });
   });
 

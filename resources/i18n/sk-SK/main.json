@@ -2081,6 +2081,8 @@
       "errorUnexpected": "Vyskytla sa neočakávaná chyba",
       "errorLoadFile": "Načítanie {{name}} zlyhalo",
       "downloading": "Sťahuje sa {{name}}",
+      "zipStopped": "Sťahovanie {{name}} bolo zastavené. Súbor, ktorý prehliadač uložil, je neúplný; odstráňte ho.",
+      "zipFailed": "Sťahovanie {{name}} zlyhalo: {{error}}. Súbor, ktorý prehliadač uložil, je neúplný; odstráňte ho.",
       "save": "Uložiť",
       "edit": "Upraviť",
       "cancel": "Zrušiť",
