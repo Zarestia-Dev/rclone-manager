@@ -2,7 +2,7 @@ import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { NEVER, of } from 'rxjs';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { OnboardingComponent } from './onboarding.component';
 import { axeViolations } from 'src/testing/axe';
@@ -77,6 +77,7 @@ describe('OnboardingComponent', () => {
   let systemHealthMock: {
     isInitialized: ReturnType<typeof signal<boolean>>;
     rcloneInstalled: ReturnType<typeof signal<boolean>>;
+    rcloneUnusableReason: ReturnType<typeof signal<unknown>>;
     mountPluginInstalled: ReturnType<typeof signal<boolean>>;
     passwordRequired: ReturnType<typeof signal<boolean>>;
     skipMountPluginCheck: ReturnType<typeof signal<boolean>>;
@@ -149,6 +150,7 @@ describe('OnboardingComponent', () => {
     systemHealthMock = {
       isInitialized: signal(true),
       rcloneInstalled: signal(true),
+      rcloneUnusableReason: signal<unknown>(null),
       mountPluginInstalled: signal(true),
       passwordRequired: signal(false),
       skipMountPluginCheck: skipSignal,
@@ -376,6 +378,35 @@ describe('OnboardingComponent', () => {
           `#${toggle.getAttribute('aria-describedby')}`
         );
         expect(desc?.textContent?.trim()).toBe('onboarding.cards.installPlugin.skipMountDesc');
+      });
+
+      it('says why a system rclone cannot be used', async () => {
+        show('installRclone');
+        const reasonOf = (): HTMLElement | null =>
+          fixture.nativeElement.querySelector('.slide-page.active .card-reason');
+        expect(reasonOf()).toBeNull();
+
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('en-US', {
+          backendErrors: {
+            rclone: {
+              versionTooOld:
+                'Rclone version {{version}} is too old. Minimum required version is {{required}}. Please update rclone.',
+            },
+          },
+        });
+        translate.use('en-US');
+        systemHealthMock.rcloneUnusableReason.set(
+          JSON.stringify({
+            key: 'backendErrors.rclone.versionTooOld',
+            params: { version: '1.53.3-DEV', required: '1.76.0' },
+          })
+        );
+        fixture.detectChanges();
+        expect(reasonOf()?.textContent?.trim()).toBe(
+          'Rclone version 1.53.3-DEV is too old. Minimum required version is 1.76.0. Please update rclone.'
+        );
+        expect(await axeViolations(fixture.nativeElement)).toEqual([]);
       });
 
       it('has no axe violations while rclone or the plugin is downloading', async () => {

@@ -166,6 +166,18 @@
         line-height: 1.5;
         margin: 0;
       }
+
+      .card-reason {
+        font-size: var(--font-size-sm);
+        color: var(--window-fg-color);
+        line-height: 1.5;
+        margin: var(--space-sm) 0 0;
+        padding: var(--space-xs) var(--space-sm);
+        border-left: 3px solid var(--orange);
+        border-radius: var(--radius-sm);
+        background: rgba(var(--orange-rgb), 0.12);
+        text-align: left;
+      }
     }
 
     .form-section {
