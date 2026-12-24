@@ -2035,6 +2035,8 @@
       "errorUnexpected": "發生未知錯誤",
       "errorLoadFile": "載入 {{name}} 失敗",
       "downloading": "正在下載 {{name}}",
+      "zipStopped": "{{name}} 的下載已停止。瀏覽器儲存的檔案不完整，請將其刪除。",
+      "zipFailed": "{{name}} 的下載失敗：{{error}}。瀏覽器儲存的檔案不完整，請將其刪除。",
       "save": "儲存",
       "edit": "編輯",
       "cancel": "取消",
