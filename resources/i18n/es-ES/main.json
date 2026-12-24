@@ -2058,6 +2058,8 @@
       "errorUnexpected": "Se produjo un error inesperado",
       "errorLoadFile": "Error al cargar {{name}}",
       "downloading": "Descargando {{name}}",
+      "zipStopped": "La descarga de {{name}} se detuvo. El archivo que guardó el navegador está incompleto; elimínalo.",
+      "zipFailed": "La descarga de {{name}} falló: {{error}}. El archivo que guardó el navegador está incompleto; elimínalo.",
       "save": "Guardar",
       "edit": "Editar",
       "cancel": "Cancelar",
