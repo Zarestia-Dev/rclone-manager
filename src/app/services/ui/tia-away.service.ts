@@ -51,16 +51,25 @@ export class TiaAwayService {
   readonly runs = computed<readonly AwayRun[]>(() => {
     const absence = this.absence();
     if (!absence) return [];
+    return this.endedIn(absence).filter(({ key, failed }) => !failed || key.startsWith(AD_HOC));
+  });
+
+  /** What ended lately, away or not, for as far back as the app remembers. */
+  lastRuns(): readonly AwayRun[] {
+    return this.endedIn({ from: 0, to: Date.now() });
+  }
+
+  private endedIn(span: { readonly from: number; readonly to: number }): AwayRun[] {
     const runs = new Map<string, AwayRun>();
     const ends = new Map<string, number>();
     for (const job of this.jobs.jobs()) {
       const ended = Date.parse(job.end_time ?? '');
-      if (!(ended > absence.from && ended <= absence.to) || !isWork(job)) continue;
+      if (!(ended > span.from && ended <= span.to) || !isWork(job)) continue;
       const workflow = workflowRunOf(job);
       const state = workflow && this.workflowEngine.runView(workflow.workflowId)?.state;
-      // It goes on, was stopped, or is one of the problems.
-      if (state && state !== 'completed') continue;
-      const run = this.toRun(job, workflow);
+      // It goes on, or was stopped.
+      if (state && state !== 'completed' && state !== 'failed') continue;
+      const run = this.toRun(job, workflow, state === 'failed');
       // Every node of a workflow has a job; the one that ran most says how often it ran.
       const node = `${run.key} ${workflow?.nodeId}`;
       const times = (ends.get(node) ?? 0) + 1;
@@ -69,15 +78,13 @@ export class TiaAwayService {
       const latest = known && known.at > run.at ? known : run;
       runs.set(run.key, { ...latest, times: Math.max(times, known?.times ?? 0) });
     }
-    return [...runs.values()]
-      .filter(({ key, failed }) => !failed || key.startsWith(AD_HOC))
-      .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  });
+    return [...runs.values()].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  }
 
   readonly current = computed<TiaTip | null>(() => {
     const runs = this.runs();
     if (this.told() || !runs.length) return null;
-    if (this.settings.options()?.['general.show_mascot_tips']?.value !== true) return null;
+    if (this.settings.mascotTalk() !== 'all') return null;
     const base = { id: 'away', icon: 'circle-info', action: 'common.viewDetails' };
     if (runs.length === 1) {
       const [{ name, failed, details }] = runs;
@@ -141,7 +148,7 @@ export class TiaAwayService {
     this.told.set(false);
   }
 
-  private toRun(job: JobInfo, workflow?: WorkflowRun): AwayRun {
+  private toRun(job: JobInfo, workflow: WorkflowRun | undefined, workflowFailed: boolean): AwayRun {
     const run = {
       times: 1,
       at: job.end_time ?? '',
@@ -155,7 +162,7 @@ export class TiaAwayService {
         key: workflowId,
         name: workflowName,
         // A node may fail without failing the workflow.
-        failed: false,
+        failed: workflowFailed,
         details: () => this.dispatcher.navigateToWorkflow(workflowId),
       };
     }

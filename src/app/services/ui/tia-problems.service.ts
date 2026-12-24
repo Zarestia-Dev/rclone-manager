@@ -24,10 +24,12 @@ import { AndroidStorageAccessService } from '../infrastructure/platform/android-
 import { BackendService } from '../infrastructure/system/backend.service';
 import { AutomationService } from '../operations/automation.service';
 import { JobManagementService, profileKey } from '../operations/job-management.service';
+import { AppSettingsService } from '../settings/app-settings.service';
 import { ModalService, RemoteConfigModalOptions } from './modal.service';
 import { NavigationDispatcherService } from './navigation-dispatcher.service';
 import { LocalStorageService } from './state/local-storage.service';
 import { UiStateService } from './state/ui-state.service';
+import { TiaGuideService } from './tia-guide.service';
 import { TiaTip } from './tia-tips.service';
 
 /** Something that failed, with the button that leads to the fix. */
@@ -90,6 +92,20 @@ const SETTINGS_ERRORS =
 /** Mount errors that are fixed outside the app: a program to install, an open file to close. */
 const OUTSIDE_ERRORS =
   /^backendErrors\.mount\.(winfspMissing|fuseMissing|macfuseMissing|deviceBusy)$/;
+/** The field of the settings that an error is about. */
+const ERROR_FIELDS: readonly (readonly [RegExp, string])[] = [
+  [
+    /^backendErrors\.(file\.notFound|remote\.notFound|operations\.(singleSourceOnly|directoriesOnly|sourcePathInvalid))$/,
+    '[data-tia="source"]',
+  ],
+  [
+    /^backendErrors\.(mount\.|file\.(driveRoot|invalidPath)$|operations\.(destination|sourceOverlaps|overlapping))/,
+    '[data-tia="dest"]',
+  ],
+  [/^backendErrors\.operations\.backupDirOverlaps$/, '[data-option="backup_dir"]'],
+  [/^backendErrors\.operations\.bisyncAborted$/, '[data-option="resync"]'],
+  [/^backendErrors\.serve\.(addressAlreadyInUse|privilegedPort)$/, '[data-option="addr"]'],
+];
 
 /**
  * What went wrong and has not worked since, for Tia to tell. Everything is read from the live
@@ -111,6 +127,8 @@ export class TiaProblemsService {
   private readonly dispatcher = inject(NavigationDispatcherService);
   private readonly ui = inject(UiStateService);
   private readonly storageAccess = inject(AndroidStorageAccessService);
+  private readonly guide = inject(TiaGuideService);
+  private readonly settings = inject(AppSettingsService);
 
   /** Problems the user closed, with the reason they had: the same one is not told again. */
   private readonly told = signal(this.storage.get<Record<string, string>>(TOLD_KEY, {}));
@@ -244,6 +262,7 @@ export class TiaProblemsService {
   );
   /** The one to tell now. */
   readonly current = computed(() => {
+    if (this.settings.mascotTalk() === 'nothing') return null;
     const told = this.told();
     const problems = this.problems();
     const index = this.failures().findIndex(
@@ -282,6 +301,7 @@ export class TiaProblemsService {
   /** Goes where the fix is, or runs it again. */
   follow(problem: TiaProblem): void {
     if (problem.leaves) this.attended.update(runs => new Set(runs).add(problem.run));
+    if (problem.guide) this.guide.show(problem.guide);
     void problem.open();
   }
 
@@ -391,7 +411,13 @@ export class TiaProblemsService {
       }
     }
     if (failure.edit && SETTINGS_ERRORS.test(reasonKey) && !OUTSIDE_ERRORS.test(reasonKey)) {
-      return { ...base, ...settings, open: failure.edit };
+      const target = ERROR_FIELDS.find(([errors]) => errors.test(reasonKey))?.[1];
+      return {
+        ...base,
+        ...settings,
+        guide: target ? { target, text: cause, path: this.errorPath(failure.error) } : undefined,
+        open: failure.edit,
+      };
     }
     return { ...base, ...again };
   }
@@ -403,6 +429,14 @@ export class TiaProblemsService {
   /** Empty when the app has no words of its own for the error. */
   private reasonKey(error: unknown): string {
     return this.backendTranslation.parseLocalizedError(this.errorText(error))?.key ?? '';
+  }
+
+  /** The path the error names. */
+  private errorPath(error: unknown): string | undefined {
+    const path = this.backendTranslation.parseLocalizedError(this.errorText(error))?.params?.[
+      'path'
+    ];
+    return typeof path === 'string' ? path : undefined;
   }
 
   private errorText(error: unknown): string | null | undefined {

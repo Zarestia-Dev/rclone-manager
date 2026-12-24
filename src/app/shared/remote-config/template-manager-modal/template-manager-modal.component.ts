@@ -54,6 +54,8 @@ export interface TemplateManagerModalData {
   applicableCategories?: readonly TemplateCategory[];
   /** What that editor edits, such as the remote's name. */
   contextName?: string;
+  /** The list opens on the templates that answer it. */
+  search?: string;
 }
 
 const BUILT_IN_PREFIX = 'builtin:';
@@ -109,10 +111,10 @@ export class TemplateManagerModalComponent {
 
   private readonly editor = viewChild(TemplateEditorComponent);
 
-  readonly isSearchVisible = signal(false);
+  readonly isSearchVisible = signal(!!this.data?.search);
   /** The remotes a profile can be added to. */
   readonly remotes = this.remoteFacade.orderedVisibleRemotes;
-  readonly query = signal('');
+  readonly query = signal(this.data?.search ?? '');
   readonly filter = signal<TemplateCategory | null>(null);
   readonly editing = signal<Editing | null>(this.initialEditing());
   /** Opened from an editor: templates can be applied to it. */
@@ -201,7 +203,6 @@ export class TemplateManagerModalComponent {
       group => group.cards.length || (group.key === 'mine' && !this.query() && !this.filter())
     );
   });
-  readonly hasUserTemplates = computed(() => this.userTemplateService.userTemplates().length > 0);
 
   private initialEditing(): Editing | null {
     return this.data?.mode === 'new'

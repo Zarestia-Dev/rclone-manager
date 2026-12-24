@@ -15,10 +15,12 @@ import {
   profileKey,
   RefusedStart,
 } from '../operations/job-management.service';
+import { AppSettingsService, MascotTalk } from '../settings/app-settings.service';
 import { ModalService } from './modal.service';
 import { NavigationDispatcherService } from './navigation-dispatcher.service';
 import { LocalStorageService } from './state/local-storage.service';
 import { UiStateService } from './state/ui-state.service';
+import { TiaGuideService } from './tia-guide.service';
 import { TiaProblem, TiaProblemsService } from './tia-problems.service';
 
 const diskUsage = signal<{ errorMessage?: string }>({});
@@ -70,6 +72,7 @@ describe('TiaProblemsService', () => {
   const navigateToWorkflow = vi.fn();
   const navigateToRemote = vi.fn();
   const navigateToQuickRun = vi.fn();
+  const mascotTalk = signal<MascotTalk>('all');
   let stored: Map<string, unknown>;
   let service: TiaProblemsService;
 
@@ -108,6 +111,7 @@ describe('TiaProblemsService', () => {
           useValue: { allFilesAccessGranted, requestAllFilesAccess },
         },
         { provide: ModalService, useValue: { openJobDetail, openRemoteConfig } },
+        { provide: AppSettingsService, useValue: { mascotTalk } },
         {
           provide: NavigationDispatcherService,
           useValue: {
@@ -165,6 +169,7 @@ describe('TiaProblemsService', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    mascotTalk.set('all');
     stored = new Map();
     remotes.set([
       remote('gdrive', {
@@ -211,6 +216,15 @@ describe('TiaProblemsService', () => {
     expect(startJob).toHaveBeenCalledExactlyOnceWith('gdrive', 'sync', 'photos');
     current().details();
     expect(openJobDetail).toHaveBeenCalledExactlyOnceWith(jobs()[0]);
+  });
+
+  it('keeps a problem to its panel when Tia is to say nothing', () => {
+    show(job(1, 'Failed', NETWORK));
+    mascotTalk.set('problems');
+    expect(service.current()).not.toBeNull();
+    mascotTalk.set('nothing');
+    expect(service.current()).toBeNull();
+    expect(names()).toEqual(['gdrive · photos']);
   });
 
   it('asks for the access to files, and to run again once it is there', () => {
@@ -329,6 +343,27 @@ describe('TiaProblemsService', () => {
       editTarget: 'sync',
       targetProfile: 'photos',
     });
+  });
+
+  it.each([
+    [localized('backendErrors.file.notFound', { path: '/gone' }), '[data-tia="source"]', '/gone'],
+    ['backendErrors.operations.overlappingRemotes', '[data-tia="dest"]'],
+    ['backendErrors.mount.directoryNotEmpty', '[data-tia="dest"]'],
+    ['backendErrors.operations.backupDirOverlaps', '[data-option="backup_dir"]'],
+    ['backendErrors.operations.bisyncAborted', '[data-option="resync"]'],
+    ['backendErrors.serve.privilegedPort', '[data-option="addr"]'],
+  ])('points at the field that %s is about', (error, target, path?: string) => {
+    show(job(1, 'Failed', error));
+    const { reason } = current();
+    service.follow(current());
+    expect(TestBed.inject(TiaGuideService).steps()).toEqual([{ target, text: reason, path }]);
+  });
+
+  it('points at nothing when no single field is to blame', () => {
+    show(job(1, 'Failed', 'backendErrors.serve.unknownType'));
+    expect(current().action).toBe('detailShared.settings.edit');
+    service.follow(current());
+    expect(TestBed.inject(TiaGuideService).steps()).toEqual([]);
   });
 
   it('leaves out what is running, deleted, simulated or done in the file browser', () => {

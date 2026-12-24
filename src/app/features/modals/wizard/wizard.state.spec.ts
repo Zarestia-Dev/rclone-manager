@@ -5,15 +5,23 @@ import { Observable, of } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { TiaGuideService } from 'src/app/services/ui/tia-guide.service';
 import { WizardState } from './wizard.state';
 import { NavigationDispatcherService } from 'src/app/services/ui/navigation-dispatcher.service';
 import { WizardEnvironment, WizardService } from 'src/app/services/flow/wizard.service';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
+import { WorkflowStateService } from 'src/app/services/flow/workflow-state.service';
 import { QuickRunService } from 'src/app/services/flow/quick-run.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
 import { IconService } from 'src/app/services/ui/icon.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
 import { NavigationHistoryService } from 'src/app/services/ui/navigation-history.service';
+import {
+  describeSetup,
+  MANUAL_SCHEDULE,
+  WishJob,
+  WizardWish,
+} from 'src/app/shared/utils/wizard.util';
 
 const ENV: WizardEnvironment = {
   remotes: [
@@ -24,6 +32,8 @@ const ENV: WizardEnvironment = {
   homeFree: 60,
   isRemoteHost: false,
   isAndroid: false,
+  isApp: true,
+  isPhone: false,
   canUseDriveLetter: false,
   canStartOnLogin: true,
   startsOnLogin: false,
@@ -43,13 +53,13 @@ describe('WizardState', () => {
     presets: vi.fn(),
     network: vi.fn(),
     settings: vi.fn(),
-    resolveDestination: vi.fn(),
     saveAfterRemote: vi.fn(),
-    saveDestination: vi.fn(),
     portFree: vi.fn(),
     nextFreePort: vi.fn(),
     preview: vi.fn(),
     apply: vi.fn(),
+    run: vi.fn(),
+    startWithDevice: vi.fn(),
     cancel: vi.fn(),
     job: vi.fn(),
     openFolder: vi.fn(),
@@ -57,15 +67,21 @@ describe('WizardState', () => {
     undo: vi.fn(),
     planProfile: vi.fn(),
     loadSetups: vi.fn(),
+    createChain: vi.fn(),
   };
+  const quickRuns = signal<{ name: string }[]>([]);
+  const appendJob = vi.fn();
   const openRemoteInFiles = vi.fn();
   const openQuickRunEditor = vi.fn();
   const openRemoteConfig = vi.fn();
   const openJobDetail = vi.fn();
+  const openTia = vi.fn();
   let standalone = false;
   const confirmModal = vi.fn();
   const navigateToRemote = vi.fn();
   const navigateToQuickRun = vi.fn();
+  const navigateToWorkflow = vi.fn();
+  const showError = vi.fn();
   /** The history entries the wizard opened: what to call when the system takes one away, and how it gives one back. */
   let layers: { close: () => void; release: ReturnType<typeof vi.fn> }[] = [];
 
@@ -82,13 +98,14 @@ describe('WizardState', () => {
           useValue: { ...wizard, mountPluginMissing, mountPluginCheckSkipped },
         },
         { provide: RemoteFacadeService, useValue: { openRemoteInFiles } },
+        { provide: WorkflowStateService, useValue: { appendJob } },
         {
           provide: NavigationDispatcherService,
-          useValue: { navigateToRemote, navigateToQuickRun },
+          useValue: { navigateToRemote, navigateToQuickRun, navigateToWorkflow },
         },
         {
           provide: QuickRunService,
-          useValue: { generateUniqueQuickRunName: (base: string): string => base },
+          useValue: { generateUniqueQuickRunName: (base: string): string => base, quickRuns },
         },
         {
           provide: ModalService,
@@ -96,6 +113,7 @@ describe('WizardState', () => {
             openQuickRunEditor,
             openRemoteConfig,
             openJobDetail,
+            openTia,
             isDialogStandalone: (): boolean => standalone,
           },
         },
@@ -104,7 +122,7 @@ describe('WizardState', () => {
           useValue: { translateBackendMessage: (e: unknown): string => `translated:${String(e)}` },
         },
         { provide: IconService, useValue: { getIconName: (n: string): string => n } },
-        { provide: NotificationService, useValue: { showError: vi.fn(), confirmModal } },
+        { provide: NotificationService, useValue: { showError, confirmModal } },
         {
           provide: NavigationHistoryService,
           useValue: {
@@ -150,11 +168,16 @@ describe('WizardState', () => {
     openQuickRunEditor.mockReset();
     openRemoteConfig.mockReset();
     openJobDetail.mockReset();
+    openTia.mockReset();
+    appendJob.mockReset();
+    quickRuns.set([]);
     standalone = false;
     layers = [];
     confirmModal.mockReset().mockResolvedValue(true);
     navigateToRemote.mockReset();
     navigateToQuickRun.mockReset();
+    navigateToWorkflow.mockReset();
+    showError.mockReset();
     for (const fn of Object.values(wizard)) fn.mockReset();
     wizard.loadEnvironment.mockResolvedValue(ENV);
     wizard.loadSetups.mockResolvedValue([]);
@@ -166,11 +189,9 @@ describe('WizardState', () => {
     wizard.presets.mockReturnValue({ vfs: { vfs_cache_mode: 'full' }, mount: {} });
     wizard.settings.mockResolvedValue({
       afterRemote: true,
-      setting: 'quick_run',
       destination: 'quick_run',
     });
     wizard.saveAfterRemote.mockResolvedValue(undefined);
-    wizard.saveDestination.mockResolvedValue(undefined);
     wizard.network.mockResolvedValue({ hostName: 'my-pc', addresses: ['192.168.1.20'] });
     wizard.portFree.mockResolvedValue(true);
     wizard.nextFreePort.mockResolvedValue(8081);
@@ -185,7 +206,10 @@ describe('WizardState', () => {
   });
 
   it('knows it opened by itself because a cloud was just added, and not when asked for', async () => {
-    expect((await create({ remoteName: 'onedrive' })).openedAfterCloud).toBe(true);
+    const created = await create({ remoteName: 'onedrive', created: true });
+    expect(created.openedAfterCloud).toBe(true);
+    TestBed.resetTestingModule();
+    expect((await create({ remoteName: 'onedrive' })).openedAfterCloud).toBe(false);
     TestBed.resetTestingModule();
     expect((await create()).openedAfterCloud).toBe(false);
   });
@@ -203,11 +227,194 @@ describe('WizardState', () => {
   });
 
   it('goes straight on with a wish for a named cloud, and is no offer after adding one', async () => {
-    const component = await create({ goal: 'backup', remoteName: 'onedrive' });
+    const component = await create({ goal: 'backup', remoteName: 'onedrive', created: true });
     expect(component.remoteName()).toBe('onedrive');
     expect(component.goalId()).toBe('backup');
     expect(component.step()).not.toBe('goal');
     expect(component.openedAfterCloud).toBe(false);
+  });
+
+  it('takes the size of the whole cloud only when the whole cloud is chosen', async () => {
+    wizard.folderSize.mockResolvedValue(undefined);
+    const component = await create({ goal: 'devices', remoteName: 'onedrive' });
+    await settle();
+    component.setRemotePath('');
+    expect(component.facts().remoteFolderSize).toBe(180);
+    component.setRemotePath('not-there');
+    await settle();
+    expect(component.facts().remoteFolderSize).toBeUndefined();
+  });
+
+  describe('a sentence written to Tia', () => {
+    const job = (more: Partial<WishJob> = {}): WishJob => ({
+      goal: 'backup',
+      answers: {},
+      localPath: '/home/me/Documents',
+      cloud: { remote: 'onedrive' },
+      ...more,
+    });
+    const wish = (...jobs: WishJob[]): WizardWish => ({
+      text: 'back up my documents',
+      jobs,
+      schedule: { ...MANUAL_SCHEDULE, cron: '0 20 * * *' },
+      goOn: true,
+      notify: true,
+    });
+
+    it('asks only what is missing, then shows the summary', async () => {
+      const component = await create({ wish: wish(job()) });
+      expect(component.step()).toBe('question');
+      expect(component.asksTheRest()).toBe(true);
+      component.answer('keep');
+      await settle();
+      expect(component.step()).toBe('review');
+      expect(component.remoteName()).toBe('onedrive');
+      expect(component.localPath()).toBe('/home/me/Documents');
+      expect(component.remotePath()).toBe('Documents');
+      expect(component.schedule().cron).toBe('0 20 * * *');
+    });
+
+    it('opens on the summary when everything is written', async () => {
+      const component = await create({ wish: wish(job({ answers: { deleted: 'mirror' } })) });
+      expect(component.step()).toBe('review');
+      expect(component.plan()?.operationType).toBe('sync');
+      expect(component.isLoading()).toBe(false);
+      // Every step is there to go back to, with the times and the folders of the sentence.
+      component.back();
+      expect(component.step()).toBe('when');
+      component.back();
+      expect(component.step()).toBe('where');
+      component.afterWhere();
+      expect(component.step()).toBe('review');
+    });
+
+    it('stops at the folders when one is missing', async () => {
+      const component = await create({
+        wish: wish(job({ localPath: undefined, answers: { deleted: 'keep' } })),
+      });
+      expect(component.step()).toBe('where');
+      component.chooseHomeFolder('Notes');
+      component.afterWhere();
+      expect(component.step()).toBe('review');
+    });
+
+    it('asks for the login of a share even when the cloud is known', async () => {
+      const component = await create({
+        wish: wish(job({ goal: 'share', localPath: undefined, answers: { device: 'folder' } })),
+      });
+      expect(component.step()).toBe('where');
+    });
+
+    it('keeps the two clouds of a copy apart', async () => {
+      const component = await create({
+        wish: wish(
+          job({
+            goal: 'migrate',
+            localPath: undefined,
+            answers: { keepOld: 'keep' },
+            target: { remote: 'drive', path: 'Old' },
+          })
+        ),
+      });
+      expect(component.step()).toBe('review');
+      expect([component.remoteName(), component.targetRemote(), component.targetPath()]).toEqual([
+        'onedrive',
+        'drive',
+        'Old',
+      ]);
+    });
+
+    it('goes on with the cloud that was added for it', async () => {
+      const component = await create({
+        created: true,
+        remoteName: 'onedrive',
+        wish: wish(job({ cloud: { provider: 'onedrive' }, answers: { deleted: 'keep' } })),
+      });
+      expect(component.step()).toBe('review');
+      expect(component.remoteName()).toBe('onedrive');
+
+      TestBed.resetTestingModule();
+      const unnamed = await create({
+        created: true,
+        remoteName: 'onedrive',
+        wish: wish(job({ cloud: {}, answers: { deleted: 'keep' } })),
+      });
+      expect(unnamed.step()).toBe('review');
+      expect(unnamed.remoteName()).toBe('onedrive');
+    });
+
+    it('takes the open place along when another cloud is added from the folders', async () => {
+      const migrate = job({ goal: 'migrate', localPath: undefined, answers: { keepOld: 'keep' } });
+      const component = await create({ wish: wish(migrate) });
+      expect(component.step()).toBe('where');
+      component.addRemote();
+      expect(openRemoteConfig).toHaveBeenCalledExactlyOnceWith({
+        wizardResume: { wish: wish({ ...migrate, target: {} }) },
+      });
+    });
+
+    it('puts several jobs in a workflow, and asks the same only once', async () => {
+      const component = await create({
+        wish: wish(job(), job({ localPath: '/home/me/Notes' })),
+      });
+      expect(component.step()).toBe('question');
+      expect(component.jobOnly()).toBe(true);
+      component.answer('keep');
+      await settle();
+      await settle();
+      expect(component.step()).toBe('chain');
+      expect(component.chain().map(({ kind }) => kind)).toEqual(['new', 'new']);
+      expect(component.chainGoesOn()).toBe(true);
+      expect(component.chainNotifies()).toBe(true);
+      component.step.set('when');
+      expect(component.schedule().cron).toBe('0 20 * * *');
+    });
+
+    it('uses a setup that is there for a job of a workflow', async () => {
+      const setup = describeSetup(
+        {
+          kind: 'quick_run',
+          id: 'q1',
+          name: 'Papers',
+          remoteName: 'onedrive',
+          operationType: 'copy',
+          config: { rclone: { srcFs: '/home/me/Documents', dstFs: 'onedrive:Documents' } },
+        },
+        ['onedrive']
+      );
+      wizard.loadSetups.mockResolvedValue([setup]);
+      const component = await create({
+        wish: wish(job(), job({ localPath: '/home/me/Notes', answers: { deleted: 'keep' } })),
+      });
+      await settle();
+      expect(component.step()).toBe('chain');
+      expect(component.chain().map(({ name }) => name)[0]).toBe('Papers');
+      expect(component.chain()).toHaveLength(2);
+    });
+
+    it('is over once the user picks something else', async () => {
+      const component = await create({ wish: wish(job()) });
+      component.back();
+      expect(component.step()).toBe('goal');
+      component.chooseGoal('backup');
+      expect(component.wish()).toBeNull();
+      component.answer('keep');
+      await settle();
+      expect(component.step()).toBe('where');
+      expect(component.localPath()).toBe('');
+    });
+
+    it('goes back to Tia with the text, unless it has a window of its own', async () => {
+      const component = await create({ wish: wish(job()) });
+      expect(component.canWriteToTia).toBe(true);
+      await component.writeToTia();
+      expect(close).toHaveBeenCalledOnce();
+      expect(openTia).toHaveBeenCalledExactlyOnceWith({ query: 'back up my documents' });
+
+      TestBed.resetTestingModule();
+      standalone = true;
+      expect((await create({ wish: wish(job()) })).canWriteToTia).toBe(false);
+    });
   });
 
   it('falls back to the first remote and reports a failed load', async () => {
@@ -218,6 +425,17 @@ describe('WizardState', () => {
     wizard.loadEnvironment.mockRejectedValue(new Error('down'));
     const failed = await create();
     expect(failed.loadFailed()).toBe(true);
+  });
+
+  it('suggests a folder for a download, none for the folder of a two-way copy', async () => {
+    const component = await create();
+    await settle();
+    component.chooseGoal('devices');
+    await settle();
+    expect(wizard.defaultLocalPath).not.toHaveBeenCalled();
+    component.chooseGoal('download');
+    await settle();
+    expect(wizard.defaultLocalPath).toHaveBeenLastCalledWith('drive', 'copy');
   });
 
   it('goes straight from the folder goal to where, with a suggested mount folder', async () => {
@@ -332,7 +550,7 @@ describe('WizardState', () => {
     component.chooseGoal('access');
     component.back();
     wizard.defaultLocalPath.mockResolvedValueOnce('');
-    component.chooseGoal('access');
+    component.chooseGoal('devices');
     await settle();
     late('/home/me/old-suggestion');
     await settle();
@@ -353,7 +571,7 @@ describe('WizardState', () => {
     expect(component.localWhereKey()).toBe('stream');
   });
 
-  it('checks a mount folder and a two-way folder, and nothing else', async () => {
+  it('checks a mount folder, and no folder that may hold files', async () => {
     const component = await create();
     component.chooseGoal('access');
     await settle();
@@ -362,7 +580,7 @@ describe('WizardState', () => {
     component.back();
     component.chooseGoal('devices');
     await settle();
-    expect(component.inspectOp()).toBe('bisync');
+    expect(component.inspectOp()).toBeNull();
 
     component.back();
     component.chooseGoal('backup');
@@ -388,6 +606,28 @@ describe('WizardState', () => {
     component.back();
     expect(component.step()).toBe('question');
     expect(component.question()).toBe('deleted');
+  });
+
+  it('keeps the folders when only an answer changes, and asks again for another goal', async () => {
+    const component = await create();
+    component.chooseGoal('backup');
+    component.answer('keep');
+    await settle();
+    component.chooseHomeFolder('Notes');
+    const localPath = component.localPath();
+    expect(localPath).toContain('Notes');
+
+    component.back();
+    component.answer('mirror');
+    await settle();
+    expect(component.step()).toBe('where');
+    expect(component.localPath()).toBe(localPath);
+
+    component.back();
+    component.back();
+    component.chooseGoal('devices');
+    await settle();
+    expect(component.localPath()).not.toBe(localPath);
   });
 
   it('goes straight to the folders for a goal without questions and back to the goals', async () => {
@@ -463,19 +703,6 @@ describe('WizardState', () => {
       await sync();
       // The entry the system took is not given back a second time.
       expect(layers).toHaveLength(2);
-    });
-
-    it('closes the wizard settings first', async () => {
-      const component = await create();
-      component.chooseGoal('backup');
-      await sync();
-      component.toggleSettings();
-      await sync();
-      expect(layers).toHaveLength(2);
-
-      layers[1].close();
-      expect(component.settingsOpen()).toBe(false);
-      expect(component.step()).toBe('question');
     });
 
     it('keeps the screen while it saves, and puts the entry back', async () => {
@@ -571,6 +798,7 @@ describe('WizardState', () => {
       component.answer('compare');
       await settle();
       expect(component.browseTarget()).toBeNull();
+      component.result.set({ execution: {} } as never);
       expect(component.doneKey()).toBe('checkStarted');
       await component.openInFiles();
       expect(openRemoteInFiles).not.toHaveBeenCalled();
@@ -584,7 +812,6 @@ describe('WizardState', () => {
       await settle();
       expect(component.targetPath()).toBe('');
       expect(component.browseTarget()).toBeNull();
-      expect(component.doneKey()).toBe('checkStarted');
     });
 
     it('still copies into a folder named after the cloud it comes from', async () => {
@@ -862,7 +1089,7 @@ describe('WizardState', () => {
       const component = await toShare('folder');
       component.sharePassword.set('secret');
       component.setSharePort(9090);
-      component.afterWhere();
+      toReview(component);
       expect(component.step()).toBe('review');
       wizard.apply.mockResolvedValue({
         quickRun: { id: 'qr', name: 'n' },
@@ -888,7 +1115,7 @@ describe('WizardState', () => {
       component.sharePassword.set('secret');
       expect(component.details().map(d => d.key)).toEqual(['addressUnknown', 'port', 'user']);
       component.afterWhere();
-      wizard.apply.mockResolvedValue({ quickRun: { id: 'qr', name: 'n' }, execution: null });
+      wizard.apply.mockResolvedValue({ quickRun: { id: 'qr', name: 'n' }, execution: {} });
       await component.apply();
       expect(component.shareLinks()).toEqual([]);
       expect(component.doneKey()).toBe('noAddress');
@@ -923,7 +1150,7 @@ describe('WizardState', () => {
       component.shareName.set('Living room');
       expect(component.details().map(d => [d.key, d.value])).toEqual([['tvName', 'Living room']]);
       component.afterWhere();
-      wizard.apply.mockResolvedValue({ quickRun: { id: 'qr', name: 'n' }, execution: null });
+      wizard.apply.mockResolvedValue({ quickRun: { id: 'qr', name: 'n' }, execution: {} });
       await component.apply();
       expect(wizard.apply.mock.calls[0][0].config.rclone).toEqual({
         fs: 'drive:',
@@ -1073,7 +1300,7 @@ describe('WizardState', () => {
     expect(wizard.apply).toHaveBeenCalledWith(
       expect.objectContaining({ operationType: 'mount' }),
       expect.objectContaining({ flow: 'stream' }),
-      expect.objectContaining({ startOnLogin: true })
+      expect.objectContaining({ startWithDevice: true })
     );
     expect(component.step()).toBe('done');
     expect(component.doneKey()).toBe('stream');
@@ -1084,24 +1311,13 @@ describe('WizardState', () => {
     it('reads them when it opens', async () => {
       wizard.settings.mockResolvedValue({
         afterRemote: false,
-        setting: 'profile',
         destination: 'profile',
       });
       const component = await create();
       component.init();
       await settle();
       expect(component.afterRemote()).toBe(false);
-      expect(component.destinationSetting()).toBe('profile');
-    });
-
-    it('opens and closes the settings without leaving the step', async () => {
-      const component = await create();
-      component.chooseGoal('download');
-      component.toggleSettings();
-      expect(component.settingsOpen()).toBe(true);
-      component.toggleSettings();
-      expect(component.settingsOpen()).toBe(false);
-      expect(component.step()).not.toBe('goal');
+      expect(component.destination()).toBe('profile');
     });
 
     it('saves whether the wizard follows a new cloud', async () => {
@@ -1109,15 +1325,6 @@ describe('WizardState', () => {
       component.setAfterRemote(false);
       expect(component.afterRemote()).toBe(false);
       expect(wizard.saveAfterRemote).toHaveBeenCalledWith(false);
-    });
-
-    it('saves the destination and uses it for what the wizard sets up from now on', async () => {
-      wizard.resolveDestination.mockResolvedValue('profile');
-      const component = await create();
-      await component.setDestinationSetting('profile');
-      expect(wizard.saveDestination).toHaveBeenCalledWith('profile');
-      expect(component.destinationSetting()).toBe('profile');
-      expect(component.destination()).toBe('profile');
     });
   });
 
@@ -1142,10 +1349,10 @@ describe('WizardState', () => {
 
     it('opens the Quick Run or the profile of a setup', async () => {
       const component = await create();
-      component.showSetup(setup as never);
+      await component.showSetup(setup as never);
       expect(close).toHaveBeenCalled();
       expect(navigateToQuickRun).toHaveBeenCalledWith('qr-1');
-      component.showSetup({
+      await component.showSetup({
         ...setup,
         kind: 'profile',
         id: undefined,
@@ -1169,6 +1376,20 @@ describe('WizardState', () => {
       toReview(component);
       expect(component.sameSetup()?.name).toBe('Docs backup');
       component.remotePath.set('Other');
+      expect(component.sameSetup()).toBeNull();
+    });
+
+    it('does not lead away from the open workflow to such a setup', async () => {
+      wizard.loadSetups.mockResolvedValue([setup]);
+      const component = await create({ workflow: 'open' });
+      await settle();
+      component.chooseGoal('backup');
+      component.answer('keep');
+      await settle();
+      component.localPath.set('/home/me/Docs/');
+      component.remotePath.set('Docs');
+      toReview(component);
+      expect(component.plan()).not.toBeNull();
       expect(component.sameSetup()).toBeNull();
     });
   });
@@ -1245,17 +1466,44 @@ describe('WizardState', () => {
     wizard.job.mockReturnValue({ error: "  couldn't reach the cloud  " });
     await component.apply();
     expect(component.doneKey()).toBe('twoWayFailed');
-    expect(component.failureReason()).toBe("couldn't reach the cloud");
+    expect(component.failureReason()).toBe("translated:couldn't reach the cloud");
 
-    wizard.apply.mockResolvedValue({
+    wizard.run.mockResolvedValue({
       destination: 'quick_run',
       name: 'drive sync',
       quickRun: { id: 'qr', name: 'drive sync' },
       execution: { executeId: 'exec-1' },
       firstRunDone: true,
     });
-    await component.apply();
+    await component.retryFirstRun();
+    expect(wizard.apply).toHaveBeenCalledOnce();
+    expect(wizard.run).toHaveBeenCalledExactlyOnceWith(
+      { remoteName: 'drive', operationType: 'bisync' },
+      expect.objectContaining({ firstRunResync: true }),
+      expect.objectContaining({ name: 'drive sync', firstRunDone: false }),
+      expect.any(Function)
+    );
+    expect(component.step()).toBe('done');
     expect(component.failureReason()).toBeNull();
+  });
+
+  it('comes back to the failed first sync when it cannot be started again', async () => {
+    const component = await create();
+    component.chooseGoal('devices');
+    await settle();
+    toReview(component);
+    wizard.apply.mockResolvedValue({
+      destination: 'quick_run',
+      name: 'drive sync',
+      execution: { executeId: 'exec-1' },
+      firstRunDone: false,
+    });
+    await component.apply();
+    wizard.run.mockRejectedValue(new Error('offline'));
+    await component.retryFirstRun();
+    expect(showError).toHaveBeenCalledOnce();
+    expect(component.step()).toBe('done');
+    expect(component.doneKey()).toBe('twoWayFailed');
   });
 
   describe('where the result is kept', () => {
@@ -1270,19 +1518,17 @@ describe('WizardState', () => {
     it('starts from the setting and lets the review change it for this run', async () => {
       wizard.settings.mockResolvedValue({
         afterRemote: true,
-        setting: 'auto',
-        destination: 'profile',
+        destination: 'auto',
       });
       const component = await create();
       component.init();
       await settle();
       expect(component.destination()).toBe('profile');
-      expect(component.destinationSetting()).toBe('auto');
 
       component.chooseGoal('access');
       await settle();
       toReview(component);
-      component.destination.set('quick_run');
+      component.chooseDestination('quick_run');
       wizard.apply.mockResolvedValue({
         destination: 'quick_run',
         name: 'n',
@@ -1302,18 +1548,21 @@ describe('WizardState', () => {
       const component = await toMountReview();
       wizard.apply.mockResolvedValue({ destination: 'profile', name: 'n', execution: {} });
       await component.apply();
-      component.showWhere();
+      await component.showWhere();
       expect(close).toHaveBeenCalled();
       expect(navigateToRemote).toHaveBeenCalledWith('drive', 'mount', {
         operationType: 'mount',
         name: 'n',
       });
       expect(navigateToQuickRun).not.toHaveBeenCalled();
+      expect(TestBed.inject(TiaGuideService).steps()).toMatchObject([
+        { target: '[data-tia="run"]' },
+      ]);
     });
 
     it('opens a copy profile on the operations tab', async () => {
       const component = await create();
-      component.showSetup({
+      await component.showSetup({
         ...{ name: 'Nightly', remoteName: 'drive', kind: 'profile', operationType: 'copy' },
       } as never);
       expect(navigateToRemote).toHaveBeenCalledWith('drive', 'operations', {
@@ -1331,7 +1580,7 @@ describe('WizardState', () => {
         execution: {},
       });
       await component.apply();
-      component.showWhere();
+      await component.showWhere();
       expect(navigateToQuickRun).toHaveBeenCalledWith('qr');
       expect(navigateToRemote).not.toHaveBeenCalled();
     });
@@ -1358,6 +1607,7 @@ describe('WizardState', () => {
       component.chooseGoal('access');
       await settle();
       expect(component.usesSaf()).toBe(true);
+      component.result.set({ execution: {} } as never);
       expect(component.openablePath()).toBe('saf://drive');
       expect(component.doneMain()).toBe('folder');
 
@@ -1526,7 +1776,7 @@ describe('WizardState', () => {
   describe('the full editor', () => {
     const openFor = async (destination: 'quick_run' | 'profile'): Promise<WizardState> => {
       const component = await create();
-      component.destination.set(destination);
+      component.chooseDestination(destination);
       component.chooseGoal('devices');
       await settle();
       component.chooseHomeFolder('Notes');
@@ -1568,6 +1818,19 @@ describe('WizardState', () => {
       });
     });
 
+    it('tells the profile editor when it replaces the unused Default profile', async () => {
+      const settings = { bisyncConfigs: { 'Drive sync': {} } };
+      wizard.planProfile.mockResolvedValue({ name: 'Drive sync', settings, replacedDefault: {} });
+      const component = await openFor('profile');
+      await component.openAdvanced();
+      expect(openRemoteConfig.mock.calls[0][0].initialProfile).toEqual({
+        type: 'bisync',
+        name: 'Drive sync',
+        settings,
+        replacesDefault: true,
+      });
+    });
+
     it('falls back to the Quick Run editor for an operation that has no profiles', async () => {
       wizard.planProfile.mockResolvedValue(null);
       const component = await openFor('profile');
@@ -1598,7 +1861,7 @@ describe('WizardState', () => {
       expect(component.schedule()).toMatchObject({
         startup: false,
         watch: false,
-        cron: '0 2 * * *',
+        cron: '0 18 * * *',
       });
       expect(component.scheduleOptions()).toEqual({ startup: true, watch: true, cron: true });
 
@@ -1610,7 +1873,12 @@ describe('WizardState', () => {
         watch: true,
         cron: '0 8,20 * * *',
       });
-      expect(component.scheduleLines().map(l => l.key)).toEqual(['watch', 'cron', 'startup']);
+      expect(component.scheduleLines().map(l => l.key)).toEqual([
+        'watch',
+        'cron',
+        'startup',
+        'appOpen',
+      ]);
     });
 
     it('lets the user choose the delays and keeps the defaults when they are left alone', async () => {
@@ -1624,7 +1892,7 @@ describe('WizardState', () => {
       expect(component.schedule()).toMatchObject({ watchDelay: 30, startupDelay: 15 });
 
       component.toReview();
-      wizard.apply.mockResolvedValue({ quickRun: { id: 'qr', name: 'n' }, execution: null });
+      wizard.apply.mockResolvedValue({ quickRun: { id: 'qr', name: 'n' }, execution: {} });
       await component.apply();
       expect(wizard.apply.mock.calls[0][0].config.app).toMatchObject({
         watchEnabled: true,
@@ -1676,12 +1944,12 @@ describe('WizardState', () => {
       const component = await toWhen('backup', 'keep');
       component.scheduleWatch.set(true);
       component.toReview();
-      wizard.apply.mockResolvedValue({ quickRun: { id: 'qr', name: 'n' }, execution: null });
+      wizard.apply.mockResolvedValue({ quickRun: { id: 'qr', name: 'n' }, execution: {} });
       await component.apply();
       expect(wizard.apply.mock.calls[0][0].config.app).toEqual({
         watchEnabled: true,
         cronEnabled: true,
-        cronExpression: '0 2 * * *',
+        cronExpression: '0 18 * * *',
       });
     });
 
@@ -1693,11 +1961,57 @@ describe('WizardState', () => {
     });
 
     it('skips the step when nothing can run on its own', async () => {
-      const component = await toWhen('share', 'tv');
+      const component = await create();
+      component.chooseGoal('explore');
+      component.answer('compare');
+      await settle();
+      component.chooseHomeFolder('Notes');
       expect(component.hasWhen()).toBe(false);
+      component.afterWhere();
       expect(component.step()).toBe('review');
       component.back();
       expect(component.step()).toBe('where');
+    });
+
+    it('lets a share start with the app, and leaves it off', async () => {
+      const component = await toWhen('share', 'tv');
+      expect(component.step()).toBe('when');
+      expect(component.scheduleOptions()).toEqual({ startup: true, watch: false, cron: false });
+      expect(component.schedule().startup).toBe(false);
+    });
+
+    it('says that a schedule needs the open app, and offers to start it with the device', async () => {
+      const component = await toWhen('backup', 'keep');
+      expect(component.needsOpenApp()).toBe(true);
+      expect(component.offersStartOnLogin()).toBe(true);
+      expect(component.startOnLoginLabel()).toBe('modals.wizard.review.startOnLogin');
+      component.toggleSchedule('cron');
+      expect(component.needsOpenApp()).toBe(false);
+      expect(component.offersStartOnLogin()).toBe(false);
+    });
+
+    it('says nothing about the open app on a server, which always runs', async () => {
+      wizard.loadEnvironment.mockResolvedValue({ ...ENV, isApp: false, canStartOnLogin: false });
+      const component = await toWhen('backup', 'keep');
+      expect(component.needsOpenApp()).toBe(false);
+      expect(component.offersStartOnLogin()).toBe(false);
+      expect(component.scheduleLines().map(l => l.key)).toEqual(['cron']);
+    });
+
+    it('names the phone where it is one', async () => {
+      wizard.loadEnvironment.mockResolvedValue({ ...ENV, isPhone: true });
+      const component = await toWhen('backup', 'keep');
+      expect(component.startOnLoginLabel()).toBe('modals.wizard.review.startOnBoot');
+    });
+
+    it('says after a start that it goes on by itself, if it does', async () => {
+      const component = await toWhen('backup', 'keep');
+      component.toReview();
+      wizard.apply.mockResolvedValue({ quickRun: { id: 'qr', name: 'n' }, execution: {} });
+      await component.apply();
+      expect(component.doneKey()).toBe('startedPlanned');
+      component.toggleSchedule('cron');
+      expect(component.doneKey()).toBe('started');
     });
 
     it('counts the extra step in the progress', async () => {
@@ -1766,5 +2080,284 @@ describe('WizardState', () => {
     expect(component.remoteName()).toBe('');
     component.addRemote();
     expect(openRemoteConfig).toHaveBeenCalledWith({ wizardResume: 'start' });
+  });
+
+  describe('jobs in a row', () => {
+    const job = (key: string, operationType = 'copy', kind = 'quick_run'): unknown => ({
+      key,
+      kind,
+      name: key,
+      remoteName: 'drive',
+      operationType,
+      signature: key,
+    });
+    const keys = (component: WizardState): string[] => component.chain().map(({ key }) => key);
+
+    beforeEach(() => {
+      wizard.loadSetups.mockResolvedValue([job('a'), job('b', 'sync'), job('m', 'mount')]);
+      wizard.createChain.mockResolvedValue('wf-1');
+    });
+
+    it('goes straight there with any number of clouds, for the jobs that end', async () => {
+      const component = await create({ goal: 'chain' });
+      expect(component.step()).toBe('chain');
+      expect(component.chainRest().map(({ key }) => key)).toEqual(['a', 'b']);
+      expect(component.plan()).toBeNull();
+    });
+
+    it('keeps the order the jobs were picked in, and changes it', async () => {
+      const component = await create({ goal: 'chain' });
+      component.addToChain('b');
+      component.addToChain('a');
+      expect(keys(component)).toEqual(['b', 'a']);
+      expect(component.chainRest()).toEqual([]);
+      component.moveUp(1);
+      expect(keys(component)).toEqual(['a', 'b']);
+      component.removeFromChain('a');
+      expect(keys(component)).toEqual(['b']);
+    });
+
+    it('says that a profile is copied, and a Quick Run is not', async () => {
+      wizard.loadSetups.mockResolvedValue([job('a'), job('p', 'sync', 'profile')]);
+      const component = await create({ goal: 'chain' });
+      component.addToChain('a');
+      expect(component.chainCopiesProfile()).toBe(false);
+      component.addToChain('p');
+      expect(component.chainCopiesProfile()).toBe(true);
+    });
+
+    it('asks when to run it, counts three steps and goes back through them', async () => {
+      const component = await create({ goal: 'chain' });
+      component.addToChain('a');
+      expect([component.stepNumber(), component.stepTotal()]).toEqual([2, 3]);
+      component.step.set('when');
+      expect([component.stepNumber(), component.stepTotal()]).toEqual([3, 3]);
+      expect(component.scheduleOptions()).toEqual({ startup: true, watch: false, cron: true });
+      component.back();
+      expect(component.step()).toBe('chain');
+      expect(keys(component)).toEqual(['a']);
+      component.back();
+      expect(component.step()).toBe('goal');
+    });
+
+    it('saves the workflow and shows it in its editor', async () => {
+      const component = await create({ goal: 'chain' });
+      component.addToChain('b');
+      component.addToChain('a');
+      component.chainGoesOn.set(true);
+      await component.createChain();
+      expect(wizard.createChain).toHaveBeenCalledExactlyOnceWith(
+        component.chain(),
+        component.schedule(),
+        true,
+        true
+      );
+      expect(wizard.startWithDevice).not.toHaveBeenCalled();
+      expect(close).toHaveBeenCalled();
+      expect(navigateToWorkflow).toHaveBeenCalledExactlyOnceWith('wf-1');
+    });
+
+    it('starts the app with the device for a workflow on a schedule, unless turned off', async () => {
+      const component = await create({ goal: 'chain' });
+      component.addToChain('a');
+      component.scheduleCronOn.set(true);
+      expect(component.offersStartOnLogin()).toBe(true);
+      await component.createChain();
+      expect(wizard.startWithDevice).toHaveBeenCalledOnce();
+      component.startOnLogin.set(false);
+      await component.createChain();
+      expect(wizard.startWithDevice).toHaveBeenCalledOnce();
+    });
+
+    it('stays where it is when the workflow could not be saved', async () => {
+      wizard.createChain.mockRejectedValue(new Error('read-only'));
+      const component = await create({ goal: 'chain' });
+      component.addToChain('a');
+      component.step.set('when');
+      await component.createChain();
+      expect(showError).toHaveBeenCalledOnce();
+      expect(component.step()).toBe('when');
+      expect(close).not.toHaveBeenCalled();
+      expect(keys(component)).toEqual(['a']);
+    });
+
+    /** Answers a new backup of a folder, up to its review. */
+    const describeBackup = async (component: WizardState): Promise<void> => {
+      component.chooseGoal('backup');
+      component.answer('keep');
+      await settle();
+      component.chooseHomeFolder('Documents');
+      toReview(component);
+    };
+
+    it('takes a new job that is described on the way, and only what a workflow can run', async () => {
+      const component = await create({ goal: 'chain' });
+      component.newJob();
+      expect(component.step()).toBe('goal');
+      expect(component.goals().map(({ id }) => id)).toEqual([
+        'backup',
+        'download',
+        'migrate',
+        'explore',
+      ]);
+      await describeBackup(component);
+      expect(component.destination()).toBe('workflow');
+      expect(component.hasWhen()).toBe(false);
+      component.ownName.set('My documents');
+      await component.addJob();
+
+      expect(component.step()).toBe('chain');
+      expect(component.chain()).toEqual([
+        expect.objectContaining({
+          kind: 'new',
+          name: 'My documents',
+          remoteName: 'drive',
+          operationType: 'copy',
+          options: expect.objectContaining({ srcFs: '/home/me/Documents' }),
+        }),
+      ]);
+      expect(component.hasNewJobs()).toBe(true);
+      component.removeFromChain(component.chain()[0].key);
+      expect(component.hasNewJobs()).toBe(false);
+    });
+
+    it('goes back from a new job to its review, and from its first question to the list', async () => {
+      const component = await create({ goal: 'chain' });
+      component.addToChain('a');
+      component.newJob();
+      component.back();
+      expect(component.step()).toBe('chain');
+      expect(keys(component)).toEqual(['a']);
+
+      component.newJob();
+      await describeBackup(component);
+      await component.addJob();
+      expect(component.chain()).toHaveLength(2);
+      component.back();
+      expect(component.step()).toBe('review');
+      expect(component.localPath()).toBe('/home/me/Documents');
+      expect(keys(component)).toEqual(['a']);
+    });
+  });
+
+  describe('what it knows from where it was opened', () => {
+    const goals = (component: WizardState): string[] => component.goals().map(({ id }) => id);
+
+    it('offers jobs in a row to who has jobs or comes from Flow', async () => {
+      expect(goals(await create({ view: 'main_menu' }))).not.toContain('chain');
+      TestBed.resetTestingModule();
+      expect(goals(await create({ view: 'flow' }))).toContain('chain');
+    });
+
+    it('starts with the folder of this device, and offers what can be done with it', async () => {
+      const component = await create({ localPath: '/home/me/Photos', view: 'nautilus' });
+      expect(component.folder).toBe('Photos');
+      expect(goals(component)).toEqual(['backup', 'devices', 'download', 'explore']);
+      component.chooseGoal('explore');
+      expect(component.questionOptions().map(({ id }) => id)).not.toContain('browse');
+      component.back();
+      component.chooseGoal('backup');
+      component.answer('keep');
+      await settle();
+      expect(component.localPath()).toBe('/home/me/Photos');
+      expect(component.remotePath()).toBe('Photos');
+    });
+
+    it('starts with the folder of the cloud, until another cloud is chosen', async () => {
+      const component = await create({ remoteName: 'drive', remotePath: 'Work/2026' });
+      component.chooseGoal('download');
+      await settle();
+      expect(component.remotePath()).toBe('Work/2026');
+      component.back();
+      component.selectRemote('onedrive');
+      component.chooseGoal('download');
+      await settle();
+      expect(component.remotePath()).toBe('');
+    });
+
+    it('puts a job in the workflow that is open in the editor', async () => {
+      const component = await create({ workflow: 'open', view: 'flow' });
+      expect(goals(component)).not.toContain('chain');
+      expect(goals(component)).not.toContain('share');
+      component.chooseGoal('download');
+      await settle();
+      toReview(component);
+      expect(component.step()).toBe('review');
+      await component.addJob();
+      expect(close).toHaveBeenCalled();
+      expect(appendJob).toHaveBeenCalledExactlyOnceWith('copy', component.suggestedName(), {
+        remoteName: 'drive',
+        config: { app: {}, rclone: expect.objectContaining({ srcFs: 'drive:' }) },
+      });
+    });
+
+    it('keeps a setup where the user says: also in a workflow, if it is a job that ends', async () => {
+      const component = await create({ view: 'flow' });
+      component.chooseGoal('access');
+      await settle();
+      expect(component.destinations()).toEqual(['profile', 'quick_run']);
+      expect(component.destination()).toBe('quick_run');
+      component.back();
+      component.chooseGoal('download');
+      await settle();
+      toReview(component);
+      expect(component.destinations()).toContain('workflow');
+      component.chooseDestination('workflow');
+      expect(component.destination()).toBe('workflow');
+      await component.addJob();
+      expect(component.step()).toBe('chain');
+      expect(component.chain()).toHaveLength(1);
+    });
+  });
+
+  describe('its name', () => {
+    const input = (): { name: string } => wizard.apply.mock.calls[0][0];
+
+    it('is what the user typed, and never one that is taken', async () => {
+      quickRuns.set([{ name: 'photos-2024' }]);
+      const component = await create();
+      component.chooseGoal('download');
+      await settle();
+      toReview(component);
+      component.ownName.set(' photos-2024 ');
+      await component.apply();
+      expect(input().name).toBe('photos-2024-1');
+    });
+
+    it('says which folder it is for when the user types none', async () => {
+      const component = await create();
+      component.chooseGoal('download');
+      await settle();
+      component.setRemotePath('Work/2026');
+      expect(component.suggestedName()).toMatch(/ \(2026\)$/);
+      toReview(component);
+      component.ownName.set('  ');
+      await component.apply();
+      expect(input().name).toBe(component.suggestedName());
+    });
+  });
+
+  it('saves without starting, and says when it will run', async () => {
+    const component = await create();
+    component.chooseGoal('download');
+    await settle();
+    toReview(component);
+    wizard.apply.mockResolvedValue({
+      destination: 'quick_run',
+      name: 'n',
+      quickRun: { id: 'qr', name: 'n' },
+      execution: null,
+    });
+    await component.apply(false);
+    expect(wizard.apply.mock.calls[0][2]).toMatchObject({ start: false });
+    expect(component.step()).toBe('done');
+    component.scheduleCronOn.set(false);
+    component.scheduleStartup.set(false);
+    component.scheduleWatch.set(false);
+    expect(component.doneKey()).toBe('saved');
+    // Nothing was downloaded, so there is no folder to open yet.
+    expect(component.doneMain()).toBe('where');
+    component.scheduleStartup.set(true);
+    expect(component.doneKey()).toBe('savedPlanned');
   });
 });

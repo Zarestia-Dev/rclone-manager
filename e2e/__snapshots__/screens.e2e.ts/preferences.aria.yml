@@ -17,12 +17,6 @@
             - text: Restrict Values
             - paragraph: Restrict some specific values for security purposes (e.g., Token, Client ID, etc.)
             - switch "Restrict Values" [checked]
-            - text: Show the mascot
-            - paragraph: Shows Tia, the little mascot, in the corner of the main window. Click it to search the whole app.
-            - switch "Show the mascot" [checked]
-            - text: Show Tia's tips
-            - paragraph: Tia suggests something you can do next, at most once a day, and tells you what finished while you were away.
-            - switch "Show Tia's tips"
             - text: Start on Startup
             - paragraph: Automatically start the app when the system starts. A locked vault stays locked until you open the app.
             - switch "Start on Startup"
@@ -32,4 +26,18 @@
             - text: Tray Icon Theme
             - paragraph: Choose the icon style for the system tray.
             - combobox "Tray Icon Theme": Color
+        - group "Tia and the wizard":
+            - heading "Tia and the wizard" [level=3]
+            - text: What Tia tells you by itself
+            - paragraph: Everything means a tip at most once a day, what finished while you were away, and problems. A problem is a job that failed or did not run as planned.
+            - combobox "What Tia tells you by itself": Only problems
+            - text: Show the mascot
+            - paragraph: Shows Tia, the little mascot, in the corner of the main window. Click it to search the whole app.
+            - switch "Show the mascot" [checked]
+            - text: Show the setup wizard after adding a cloud
+            - paragraph: Opens the “What do you want to do?” wizard when you finish adding a new cloud.
+            - switch "Show the setup wizard after adding a cloud" [checked]
+            - text: Where the setup wizard keeps its setups
+            - paragraph: "Automatic follows the place you open the wizard from: a Quick Run in Flow, a profile on the cloud's page everywhere else. You can still change it for each setup."
+            - combobox "Where the setup wizard keeps its setups": Automatic
         - button "Reset all settings to default values": Reset All Settings

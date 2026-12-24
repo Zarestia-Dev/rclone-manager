@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
@@ -14,6 +15,7 @@ import { WizardState } from '../wizard.state';
   imports: [
     NgTemplateOutlet,
     MatIconModule,
+    MatSlideToggleModule,
     FormsModule,
     TranslatePipe,
     AlertBannerComponent,

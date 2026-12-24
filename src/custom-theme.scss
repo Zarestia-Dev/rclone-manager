@@ -770,8 +770,8 @@ body {
 
   @include mat.form-field-overrides(
     (
-      filled-label-text-color: var(--dim-color),
-      filled-input-text-placeholder-color: var(--dim-color),
+      filled-label-text-color: var(--dim-color-text),
+      filled-input-text-placeholder-color: var(--dim-color-text),
       filled-focus-label-text-color: var(--accent-color),
       filled-caret-color: var(--accent-color),
     )
@@ -908,6 +908,11 @@ button {
 
   span {
     display: flex;
+
+    // A flex box cuts its text off without an ellipsis.
+    &.truncate {
+      display: block;
+    }
   }
 
   &:not(:disabled):not([disabled]):not(.mat-mdc-button-disabled) {
@@ -1269,6 +1274,26 @@ $contrast-line: color-mix(in srgb, var(--window-fg-color) 50%, transparent);
   }
 }
 
+// What Tia points at (see tia-guide.component.ts). Any element can be one, also those whose own
+// styles take the outline away.
+[data-tia-mark] {
+  outline: 2px solid var(--primary-color) !important;
+  // Inside the element: many of them fill a box that cuts off what is around them.
+  outline-offset: -2px;
+  animation: tia-mark 700ms ease-out 2;
+
+  // Around what is filled or tiny itself.
+  &.mat-mdc-button-base,
+  &.port-handle {
+    outline-offset: 3px;
+  }
+}
+
+// Weaker than any corners the element has of its own.
+:where([data-tia-mark]) {
+  border-radius: var(--radius-sm);
+}
+
 // Tia's search panel draws its own card and Tia sits on top of it, outside the card.
 .tia-panel .mat-mdc-dialog-surface {
   overflow: visible;
@@ -1497,7 +1522,7 @@ mark {
   }
 
   .option-description {
-    color: var(--dim-color);
+    color: var(--dim-color-text);
     font-size: var(--font-size-sm);
   }
 }
@@ -1620,7 +1645,7 @@ mark {
     padding: 8px 12px;
     font-size: var(--font-size-md);
     font-weight: 600;
-    color: var(--dim-color);
+    color: var(--dim-color-text);
   }
 
   &.has-caret {
@@ -1672,7 +1697,7 @@ mark {
   width: 100%;
   gap: var(--space-xs);
   margin: var(--space-xs) 0;
-  color: var(--dim-color);
+  color: var(--dim-color-text);
 
   span {
     font-size: var(--font-size-sm);
@@ -1726,7 +1751,7 @@ mark {
   padding: var(--space-lg) var(--space-md);
   text-align: center;
   gap: var(--space-sm);
-  color: var(--dim-color);
+  color: var(--dim-color-text);
 
   mat-icon {
     width: var(--icon-size-xl);
@@ -1755,7 +1780,7 @@ mark {
   padding: var(--space-xs) var(--space-sm);
   border-radius: var(--radius-sm);
   background: var(--bg-elevated-1);
-  color: var(--dim-color);
+  color: var(--dim-color-text);
   font-size: var(--font-size-sm);
 
   span {
@@ -1978,7 +2003,7 @@ mark {
   .section-title {
     font-size: var(--font-size-md);
     font-weight: 600;
-    color: var(--dim-color);
+    color: var(--dim-color-text);
     display: flex;
     align-items: center;
     gap: var(--space-xxs);

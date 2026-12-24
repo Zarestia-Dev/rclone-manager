@@ -117,7 +117,6 @@ export class NautilusTabService {
 
   readonly nautilusRemoteRight = computed(() => this.rightPane()?.remote ?? null);
   readonly currentPathRight = computed(() => this.rightPane()?.path ?? '');
-  readonly refreshTriggerRight = computed(() => this.rightPane()?.refreshTrigger() ?? 0);
   readonly rawFilesRight = computed(() => this.rightPane()?.rawFiles() ?? NO_FILES);
   readonly errorStateRight = computed(() => this.rightPane()?.error() ?? null);
   readonly isLoadingRight = computed(() => this.rightPane()?.isLoading() ?? false);

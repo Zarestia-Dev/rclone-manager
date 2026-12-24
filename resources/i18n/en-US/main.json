@@ -53,7 +53,7 @@
       "nonEmpty": "Directory has files",
       "collidingProfile": "In use by the profile “{{name}}” of {{remote}}",
       "collidingQuickRun": "In use by the Quick Run “{{name}}”",
-      "willCreate": "Folder will be created after remote creation.",
+      "willCreate": "This folder doesn't exist yet. It will be created.",
       "checking": "Checking path...",
       "notDirectory": "This path points to a file. Choose a folder.",
       "notDirectoryWindowsMount": "This path points to a file. Choose an unused drive letter or enter the path to a new folder.",
@@ -535,9 +535,14 @@
         "label": "Show the mascot",
         "description": "Shows Tia, the little mascot, in the corner of the main window. Click it to search the whole app."
       },
-      "show_mascot_tips": {
-        "label": "Show Tia's tips",
-        "description": "Tia suggests something you can do next, at most once a day, and tells you what finished while you were away."
+      "mascot_talk": {
+        "label": "What Tia tells you by itself",
+        "description": "Everything means a tip at most once a day, what finished while you were away, and problems. A problem is a job that failed or did not run as planned.",
+        "options": {
+          "all": "Everything",
+          "problems": "Only problems",
+          "nothing": "Nothing"
+        }
       }
     },
     "core": {
@@ -563,7 +568,7 @@
       },
       "bandwidth_limit": {
         "label": "Bandwidth Limit",
-        "description": "Limit the bandwidth used by Rclone transfers. Format: 'upload:download'",
+        "description": "Limit the speed (bandwidth) of Rclone transfers. Format: 'upload:download'",
         "placeholder": "e.g., 10M:5M or 1G"
       },
       "api_request_limit_mib": {
@@ -697,7 +702,7 @@
       },
       "destination": {
         "label": "Where the setup wizard keeps its setups",
-        "description": "Automatic follows the default startup view: the main menu keeps a profile on the cloud's page, the other views keep a Quick Run.",
+        "description": "Automatic follows the place you open the wizard from: a Quick Run in Flow, a profile on the cloud's page everywhere else. You can still change it for each setup.",
         "options": {
           "auto": "Automatic",
           "quick_run": "Quick Run (Flow)",
@@ -860,6 +865,7 @@
         "content": "Everything is set up and ready to use. RClone Manager will help you manage your cloud storage with ease. Click 'Get Started' to begin your journey."
       }
     },
+    "configHint": "Already use rclone? “{{default}}” finds your remotes in rclone's usual place. If your rclone.conf is somewhere else, choose “{{custom}}” and pick it.",
     "uiOptions": {
       "main_menu": {
         "title": "Classic Dashboard",
@@ -1291,8 +1297,6 @@
         "refreshAll": "Refresh All Data",
         "messages": {
           "actionFailed": "Action failed: {{error}}",
-          "removed": "Removed '{{path}}'",
-          "removeFailed": "File cannot be removed",
           "cleared": {
             "one": "Cleared {{count}} item",
             "other": "Cleared {{count}} items"
@@ -1663,8 +1667,8 @@
       "enableScheduled": "Enable Scheduled {{type}}",
       "enableWatch": "Enable Real-time File Monitoring",
       "watchDescription": "Watch local source directories for file modifications and sync changes automatically.",
-      "watchDelay": "Debounce delay (seconds)",
-      "watchDelayHint": "Wait time after the last detected change before triggering the sync.",
+      "watchDelay": "Wait after the last change (seconds)",
+      "watchDelayHint": "The job starts once nothing has changed for this long, so several changes in a row need only one run.",
       "watchZeroDelayWarning": "Instant mode (0s) triggers sync immediately on change. For large files or multiple edits, 3–5s is recommended so writes can finish.",
       "watchChangedOnly": "Sync only changed subdirectories",
       "watchChangedOnlyHint": "When triggered by the file watcher, synchronize only the subdirectories containing modified files instead of scanning the full root tree.",
@@ -2539,7 +2543,8 @@
         "filePathFor": "File path for {{name}}",
         "browseFor": "Browse for {{name}}",
         "folderPathFor": "Folder path for {{name}}"
-      }
+      },
+      "tiaGroup": "Tia and the wizard"
     },
     "export": {
       "title": "Export Settings",
@@ -2899,7 +2904,195 @@
     },
     "tia": {
       "title": "Search with Tia",
-      "placeholder": "Search remotes, profiles, settings...",
+      "placeholder": "Search, or say what you want to do...",
+      "remoteSettings": "Remote settings",
+      "addFirst": "Add {{provider}}",
+      "addThen": "Then: {{goal}}",
+      "wishes": {
+        "access": "app, mount, network drive, virtual drive, drive letter, like a folder, like a drive, as a folder, as a drive, finder, explorer, without downloading, on demand",
+        "backup": "back up, backup, safety copy, protect, archive, upload, photos, copy, send, back them up, back it up, save",
+        "devices": "sync, keep the same, both ways, two-way, several devices, all my devices, notes, obsidian, logseq, offline",
+        "download": "download, get my files, to my computer, onto my computer, bring back, restore",
+        "migrate": "migrat, move to, move from, transfer, switch to, another cloud, new cloud, leave, move",
+        "share": "share, tv, television, movie, film, watch, music, dlna, webdav, home network, on my phone",
+        "explore": "check, compar, verify, differen, missing, look around, look through, browse",
+        "chain": "workflow, automat, one after another, and then, after that, then, steps, first, chain, in order, if it fails"
+      },
+      "words": {
+        "place": {
+          "from": "from {}, out of {}",
+          "to": "to {}, into {}, onto {}",
+          "at": "on {}, in {}, inside {}"
+        },
+        "here": "this folder, these files, this, these, here, open folder, current folder",
+        "device": "this computer, this device, this phone, my computer, my phone, my laptop, my device",
+        "homeFolder": "home folder, home directory, my home",
+        "numbers": "one, two, three, four, five, six, seven, eight, nine, ten, eleven, twelve",
+        "half": "thirty",
+        "folders": {
+          "pictures": "photo, picture, image",
+          "documents": "document, docs",
+          "music": "music, song",
+          "videos": "video, movie, film",
+          "downloads": "downloads",
+          "desktop": "desktop"
+        },
+        "times": {
+          "daily": "every day, each day, daily",
+          "hourly": "every hour, each hour, hourly",
+          "weekly": "every week, each week, weekly, once a week",
+          "monthly": "every month, each month, monthly, once a month",
+          "workdays": "every weekday, on weekdays, weekdays, every workday",
+          "weekend": "every weekend, on weekends, weekends, weekend",
+          "morning": "every morning, each morning, in the morning, mornings",
+          "noon": "every noon, at noon, midday",
+          "evening": "every evening, each evening, in the evening, evenings",
+          "night": "every night, each night, at night, nightly, nights",
+          "sun": "every sunday, each sunday, on sundays, on sunday, sunday",
+          "mon": "every monday, each monday, on mondays, on monday, monday",
+          "tue": "every tuesday, each tuesday, on tuesdays, on tuesday, tuesday",
+          "wed": "every wednesday, each wednesday, on wednesdays, on wednesday, wednesday",
+          "thu": "every thursday, each thursday, on thursdays, on thursday, thursday",
+          "fri": "every friday, each friday, on fridays, on friday, friday",
+          "sat": "every saturday, each saturday, on saturdays, on saturday, saturday",
+          "change": "whenever a file changes, when a file changes, whenever something changes, when something changes, whenever they change, when they change, as soon as they change, on every change",
+          "startup": "when the app starts, when the app opens, whenever the app starts, at startup, on startup, when the computer starts, when my computer starts, when i turn on the computer, when i log in",
+          "clock": "at {}, {} o'clock",
+          "am": "at {} am, at {}am, {} am, {}am, {} a.m.",
+          "pm": "at {} pm, at {}pm, {} pm, {}pm, {} p.m.",
+          "hours": "every {} hours",
+          "minutes": "every {} minutes",
+          "once": "right now, now, just once, only once, once, one time, this time",
+          "date": "tomorrow, today, tonight, next week, next month, this evening, this weekend",
+          "other": "every {} days, every other day, every second day, every {} weeks, every other week, every {} months, twice a day, twice a week, {} times a day, {} times a week",
+          "monthDay": "on the {}st, on the {}nd, on the {}rd, on the {}th"
+        },
+        "answers": {
+          "keep": "keep deleted files, keep what i delete, never delete, without deleting, even if i delete, keep the old files, don't delete, do not delete, dont delete",
+          "mirror": "mirror, exact copy, delete them there too, delete it there too, delete there too",
+          "tv": "tv, television, dlna",
+          "browser": "browser, web page",
+          "network": "on my phone, on another computer, network folder, webdav"
+        },
+        "next": "and then, then, after that, afterwards",
+        "notify": "let me know when it's done, let me know, notify me, tell me, send me a notification, send a notification",
+        "goOn": "even if one fails, even if it fails, even if a job fails, go on if one fails",
+        "only": "only my, only the, only, just my, just the, just",
+        "except": "except for my {}, except for {}, except my {}, except the {}, except {}, but not my {}, but not the {}, but not {}, without my {}, without the {}, larger than {}, bigger than {}, smaller than {}, older than {}, newer than {}",
+        "not": "don't {}, dont {}, do not {}, never {}, stop {}, cancel {}",
+        "cannot": "on wifi, on wi-fi, over wifi, over wi-fi, when charging, while charging, encrypt, limit the speed, at most, compress, zip"
+      },
+      "ask": {
+        "skip": "how do i, how can i, how to, where do i, where can i, where is, where are, what is, what are, can i, can you, could you, please, i want to, i would like to, show me, show, open, go to, take me to, change, turn on, turn off, set, enable, disable, the, a, an, my, for me, run, start, launch, delete, remove, connect, connect to, sign in to, log in to, add, restart, run again, again, rename, duplicate, clone, schedule, every day, every night, every evening, every week, daily, weekly",
+        "failed": "why, fail, failed, failing, error, went wrong, problem, not working, everything ok, everything alright, all good, status|, backup ok, backups ok",
+        "running": "stop, stop everything, running, cancel, what is happening, in progress, unmount, disconnect, eject, what is mounted, what's mounted, is mounted, are mounted, what is shared, what's shared, how long will it take, how long left, how much is left, how much longer, when will it finish, when will it be done, when will it end, how far, progress, how much is uploaded, how much is downloaded, files were copied, files are copied, pause, everything ok, everything alright, all good, status|, backup ok, backups ok",
+        "next": "when does, when will, when is, next run, next backup, next sync, what is scheduled, scheduled jobs, my schedule, upcoming, schedules, automations",
+        "last": "last backup, last sync, last run, last time, latest backup, latest sync, when did, did my, job history, recent jobs, did {} finish, has {} finished, is {} finished, is {} done",
+        "space": "space left, free space, how much space, how full, storage left, how much storage, quota, disk usage, out of space, storage full, free up, make room, cloud is full, storage is full, drive is full, almost full",
+        "logs": "logs, log file, show me the log, show the log, open the log, view log",
+        "trash": "empty trash, empty the trash, empty my trash, clear trash, clear the trash, clear my trash, empty the bin, empty the recycle bin, empty recycle bin, empty {} trash, empty {}'s trash, free up, make room, cloud is full, storage is full, drive is full, almost full",
+        "edit": "edit, sign in again, log in again, reconnect, change the password of, change the settings of",
+        "find": "find, search for, look for, search",
+        "thanks": "thank, thx",
+        "welcome": "You're welcome!",
+        "noneFailed": "Nothing needs your attention.",
+        "noneRunning": "Nothing is running right now.",
+        "noneLast": "Nothing has run lately.",
+        "noTrash": "There is no trash that can be emptied.",
+        "free": "{{free}} free of {{total}}",
+        "used": "{{used}} used"
+      },
+      "called": {
+        "createNewRemote": "add a cloud, add cloud, add my cloud, new cloud, connect a cloud, connect my cloud, add an account, new account",
+        "about": "update, new version, which version, what version, rclone version, app version",
+        "tour": "help, what can you do, what can i do, how does this work, how does this app work, hello, who are you",
+        "openVault": "password, lock the app",
+        "restartEngine": "restart rclone, restart the engine, rclone restart",
+        "wizard": "how do i start, get started, where do i start, where do i begin, first steps, setup wizard, wizard",
+        "openConfigEditor": "config editor, edit config, edit my config, edit the config",
+        "openFlags": "rclone settings, rclone options",
+        "openTemplateManager": "same options for, same settings for, reuse options, reuse settings",
+        "tip:link": "share a link, share link, link to a, link to my, link to the, public link, send a link, copy a link, create a link, get a link",
+        "tip:crypt": "encrypt",
+        "tip:split": "side by side, split view, two panes, dual pane, two clouds at once",
+        "tip:sendTo": "send to menu, from my file manager, right-click menu, right click menu",
+        "tip:dryRun": "dry run, test run, what will be deleted, what would be deleted, what will change, what will happen, before deleting, without deleting, try it first",
+        "chooseConfigFile": "rclone.conf, use my config, use my own config, choose a config file, import my config, import config, load my config, i already use rclone",
+        "toggleFileBrowser": "upload a file, upload files, upload my files",
+        "exportConfiguration": "back up my settings, backup my settings, back up the settings, save my settings, export my settings, export settings, transfer my settings",
+        "loadConfiguration": "restore my settings, restore settings, import my settings, import settings, load my settings",
+        "openPreferences": "reset settings, reset my settings, reset the settings, reset all settings, default settings",
+        "theme:dark": "dark mode, night mode",
+        "theme:light": "light mode, day mode",
+        "quit": "close the app, close app, exit",
+        "start_on_startup": "start with the computer, start with my computer, start with windows, start at login, open at startup, launch at startup, when my computer starts",
+        "tray_enabled": "run in the background, keep running, minimize to tray, minimize to the tray",
+        "show_mascot": "hide tia, turn off tia, disable tia, remove tia, hide you, turn you off",
+        "openAlerts": "telegram, discord, whatsapp, slack, email, notify me, alert me, tell me when, tell me if, let me know when, let me know if",
+        "showShortcuts": "hotkey, key combination",
+        "notifications": "turn off notifications, turn on notifications, stop notifications, too many notifications",
+        "bandwidth_limit": "speed, too slow, slow down, slower, uses all my internet, internet is slow, slows down, slowing down"
+      },
+      "plan": {
+        "understood": "This is what I understood. Choose whatever is wrong to change it.",
+        "said": "“{{text}}”",
+        "notSaid": "You didn't say",
+        "whichFolder": "Which folder?",
+        "otherFolder": "Another folder...",
+        "toSummary": "Go to the summary",
+        "ready": "I have no questions left.",
+        "pick": "Choose what is missing first.",
+        "asks": {
+          "deleted": "One question left: files you delete",
+          "keepOld": "One question left: the files in the old cloud",
+          "device": "One question left: what opens the files",
+          "explore": "One question left: what to check",
+          "where": "One thing left: the folders",
+          "login": "One thing left: the login for the other device"
+        },
+        "questions": {
+          "one": "{{count}} question left",
+          "other": "{{count}} questions left"
+        },
+        "gaps": {
+          "unknown": "I didn't understand this, so I leave it out. For now everything in the folder is included.",
+          "stays": "The files also stay on this device: I copy them, I don't move them.",
+          "noTime": "I can't start this job that way.",
+          "noFolder": "I didn't find this folder. Choose it here.",
+          "alone": "This can't be a step of a workflow, so I leave it out. Set it up on its own.",
+          "date": "I can't plan a single day. I can repeat the job, or you start it yourself.",
+          "oneTime": "Only one time fits here, so I leave this one out.",
+          "cannot": "I can't set this up here, so I leave it out."
+        },
+        "exists": {
+          "title": "This is already set up",
+          "again": "Set up a new one anyway",
+          "open": "Open it",
+          "run": "Run now"
+        },
+        "steps": {
+          "title": {
+            "one": "A workflow with {{count}} step",
+            "other": "A workflow with {{count}} steps"
+          },
+          "note": "Each job waits for the one before it.",
+          "uses": "Uses “{{name}}”, which is already set up",
+          "ready": "Ready"
+        },
+        "meant": "Did you mean this?",
+        "lost": {
+          "title": "I didn't understand that",
+          "note": "Choose what comes closest, or say it in other words."
+        },
+        "examples": {
+          "title": "You could write",
+          "backup": "back up my photos to {{remote}} every evening",
+          "here": "copy this folder to {{remote}} every friday",
+          "chain": "first back up my documents to {{remote}}, then my photos, and let me know when it's done",
+          "tv": "watch the movies in {{remote}} on my tv"
+        },
+        "write": "Write it to Tia"
+      },
       "commands": "Commands",
       "searchFilesIn": "Search files in {{remote}}",
       "filePlaceholder": "File or folder name, then Enter",
@@ -2934,11 +3127,41 @@
         "tryAgain": "Is it fixed? Then let's run “{{name}}” again.",
         "showAll": "Show all problems"
       },
+      "guide": {
+        "label": "Hint from Tia",
+        "show": "Show me around",
+        "done": "Got it",
+        "schedule": "Turn this on and choose when it should run.",
+        "link": "Right-click a file here and choose “{{action}}”. Then paste the link wherever you want to share it.",
+        "split": "“{{action}}” is in this menu.",
+        "sendTo": "Go to the folder first. “{{action}}” is then in this menu.",
+        "alerts": "Choose how I should reach you. After that, “{{rules}}” decides what I tell you about.",
+        "crypt": "Choose the folder for the encrypted files here. Keep the password you set below in a safe place: without it, nobody can open the files again.",
+        "made": "Here is “{{name}}”. This button starts and stops it.",
+        "main": {
+          "remotes": "Your clouds and servers are here. Choose one to see its details and jobs.",
+          "tabs": "Each tab shows one thing: an overview, your drives, your copy and sync jobs, and what you share on your network.",
+          "menu": "The file browser, workflows and all settings are in this menu."
+        },
+        "files": {
+          "places": "Choose a cloud here. A folder you need often can be dragged here to keep it as a bookmark.",
+          "folder": "This menu is for the folder you are in, for example to upload files to it or download it as a ZIP.",
+          "view": "Here you choose how files are shown. “{{split}}” puts two folders side by side.",
+          "items": "Right-click a file to see what you can do with it. Dragging moves it within the same cloud and copies it to another one."
+        },
+        "flow": {
+          "library": "The nodes you build a workflow from are in here.",
+          "nodes": "A workflow is built from these nodes: what starts it, the jobs, checks and messages. Click one to add it.",
+          "connect": "Drag from this dot to the next node. That sets what comes after what.",
+          "settings": "Click a node, and here you set what it does.",
+          "dryRun": "Try it out first: this shows what would happen without changing any files."
+        }
+      },
       "tips": {
         "label": "Tip from Tia",
         "show": "Show a tip",
         "next": "Next tip",
-        "turnOff": "Turn off tips",
+        "showSetting": "Show the setting",
         "hide": "Hide Tia",
         "search": "Click me to find anything: a remote, a profile, a setting or a file in your cloud.",
         "keys": "{{shortcut}} does the same.",
@@ -2961,7 +3184,14 @@
         "crypt": "Your files can be encrypted before they are uploaded, so that nobody else can read them in the cloud. Add a remote of the type “crypt” for that.",
         "vault": "Does anyone else use this device? With a password, the vault locks the app and encrypts its settings.",
         "backends": "Does rclone also run on a NAS or another computer? Connect to it and manage its jobs from here.",
-        "backup": "Save your remotes, profiles and settings to a file, so you can bring them back on another computer."
+        "backup": "Save your remotes, profiles and settings to a file, so you can bring them back on another computer.",
+        "write": "You can tell me what you need in your own words, such as “{{example}}”. I will show you a plan before anything is set up.",
+        "speed": "Do your jobs slow down the internet? Set a limit for how fast files are uploaded and downloaded.",
+        "dryRun": "Are you unsure what “{{profile}}” will change? Turn on “{{action}}” before you start it, and you will only see what would happen.",
+        "onlyProblems": "Only tell me about problems",
+        "nothing": "Don't tell me anything",
+        "settings": "Tia's settings",
+        "hidden": "Tia is hidden. You can bring it back in Preferences › General."
       }
     },
     "rcConsole": {
@@ -3083,6 +3313,10 @@
       }
     },
     "wizard": {
+      "wish": {
+        "wrote": "You wrote:",
+        "rest": "You didn't say this. The rest is ready."
+      },
       "title": "What do you want to do?",
       "stepOf": "Step {{current}} of {{total}}",
       "loadFailed": "Could not load your cloud storages.",
@@ -3095,7 +3329,9 @@
         "default": "What would you like to do with your cloud?",
         "subtitle": "Pick what you want in your own words. We set up the rest, and nothing starts until you say so.",
         "dontShow": "Don't open this after I add a cloud",
-        "dontShowHint": "Okay. You can turn it back on with the ⚙ button at the top."
+        "dontShowHint": "Okay. You can turn it back on in Preferences › General.",
+        "job": "What should this job do?",
+        "folder": "What would you like to do with “{{folder}}”?"
       },
       "places": {
         "thisDevice": "This device",
@@ -3137,7 +3373,13 @@
         },
         "explore": {
           "title": "Just look around or check something",
-          "description": "Browse your files, or check that a folder matches the cloud."
+          "description": "Browse your files, or check that a folder matches the cloud.",
+          "titleCheck": "Check something",
+          "descriptionCheck": "Check that a folder matches the cloud, or that two clouds match."
+        },
+        "chain": {
+          "title": "Run several jobs one after another",
+          "description": "Put jobs in a workflow, ones you already have or new ones: in your order, at the times you choose, with a message at the end."
         }
       },
       "questions": {
@@ -3155,22 +3397,17 @@
         }
       },
       "about": {
-        "title": "What is the difference?",
         "deleted": {
-          "same": "Either way, new and changed files are copied to the cloud, and your own folder is never touched.",
-          "differ": "“Keep it in the cloud”: if you delete a file here, the cloud still has it. “Delete it there too”: the cloud always matches your folder, so a file you delete here disappears from the cloud too."
+          "same": "Either way, new and changed files are copied to the cloud, and your own folder is never touched."
         },
         "keepOld": {
-          "same": "Either way, everything is copied to the new cloud.",
-          "differ": "“Yes, keep them there”: the old cloud stays exactly as it is. “No, move them”: each file is removed from the old cloud once it has arrived safely in the new one."
+          "same": "Either way, everything is copied to the new cloud."
         },
         "device": {
-          "same": "Every choice makes your cloud available to other devices on your home network. It only works while this app is open.",
-          "differ": "A network folder opens like any other folder in Finder, Explorer or a files app, and can allow changes. A web browser can only look through the files and download them. A TV or player finds it by itself and can only play things."
+          "same": "Every choice makes your cloud available to other devices on your home network. It only works while this app is open."
         },
         "explore": {
-          "same": "Either way, nothing is changed.",
-          "differ": "“Look through my files”: your cloud opens in this app so you can look around. “Check a folder against the cloud”: shows which files are different between a folder on this device and the cloud. “Check one cloud against another”: shows which files are different between two clouds."
+          "same": "Whichever you pick, nothing is changed."
         },
         "where": {
           "stream": "This folder is a doorway: your files stay in the cloud, show up here and download when you open them. Pick an empty folder. Anything you put in it is saved to the cloud too.",
@@ -3217,17 +3454,32 @@
         "explore": {
           "browse": {
             "title": "Look through my files",
-            "description": "Like opening a folder: look through your cloud inside this app. Nothing is downloaded or changed."
+            "description": "Like opening a folder: look through your cloud inside this app."
           },
           "compare": {
             "title": "Check a folder against the cloud",
-            "description": "Like comparing two folders: see which files differ between a folder here and the cloud. Nothing changes."
+            "description": "Like comparing two folders: see which files differ between a folder here and the cloud."
           },
           "compareClouds": {
             "title": "Check one cloud against another",
-            "description": "Like comparing two folders: see which files differ between two of your clouds. Nothing changes."
+            "description": "Like comparing two folders: see which files differ between two of your clouds."
           }
         }
+      },
+      "chain": {
+        "heading": "Which jobs, and in what order?",
+        "subtitle": "Each job waits for the one before it. The workflow then opens in its editor, where you can still change everything.",
+        "order": "Jobs in the order they run",
+        "add": "Add a job",
+        "moveUp": "Move up",
+        "goOn": "Go on with the next job even if one fails",
+        "notify": "Send a notification at the end and when a job fails",
+        "profileCopy": "A profile goes into the workflow with its settings as they are now. Later changes to the profile do not change the workflow.",
+        "create": "Create workflow",
+        "doneMessage": "The workflow has finished.",
+        "failedMessage": "A job in this workflow failed.",
+        "newJob": "Set up a new job",
+        "newJobHint": "Answer a few questions and it joins the workflow."
       },
       "where": {
         "heading": "Where?",
@@ -3276,6 +3528,7 @@
         "advanced": "Open in the full editor",
         "start": "Set up and start",
         "firstRun": "The first run compares both sides and merges them. It can take a while, and nothing is deleted.",
+        "startOnBoot": "Also start this app when the phone starts",
         "startOnLogin": "Also start this app when the computer starts",
         "mountPlugin": {
           "title": "One more thing is needed",
@@ -3309,6 +3562,7 @@
           "compare": "Only compared, nothing changes"
         },
         "schedule": {
+          "appOpen": "It runs only while this app is open; in the background is fine too.",
           "watch": "It runs on its own whenever a file changes.",
           "startup": "It runs on its own whenever the app starts.",
           "startupMount": "It connects on its own whenever the app starts.",
@@ -3320,11 +3574,15 @@
           "quickRun": "Quick Run",
           "profile": "Profile in the main menu",
           "hintQuickRun": "Listed under Flow › Quick Runs.",
-          "hintProfile": "Listed on the page of “{{remote}}” in the main menu, where you can start and stop it."
+          "hintProfile": "Listed on the page of “{{remote}}” in the main menu, where you can start and stop it.",
+          "title": "Keep it as",
+          "hintWorkflow": "Next, you put it in a workflow together with other jobs."
         },
         "wholeCloud": "Whole cloud",
         "duplicate": "You already have a setup that does this: “{{name}}”.",
-        "duplicateShow": "Open"
+        "duplicateShow": "Open",
+        "addToWorkflow": "Add to the workflow",
+        "saveOnly": "Only save"
       },
       "effects": {
         "streamOpen": "Opening a file downloads it from the cloud.",
@@ -3421,6 +3679,7 @@
         "twoWayReady": "The first sync is done. From now on both sides stay the same.",
         "twoWayFailed": "It is set up, but the first sync did not finish.",
         "started": "It has started. You can follow its progress in the app.",
+        "startedPlanned": "The first run has started. After that, it runs on its own the way you chose.",
         "checkStarted": "The check has started. When it ends, you can see which files differ.",
         "findIt": "You can find it later under Flow › Quick Runs as “{{name}}”.",
         "openFolder": "Open the folder",
@@ -3443,14 +3702,16 @@
         "failureReason": "What went wrong: {{reason}}",
         "streamDrive": "Your cloud is now drive {{path}}.",
         "streamAutoDrive": "Your cloud is now a new drive in File Explorer.",
-        "openFilesApp": "Open the Files app"
+        "openFilesApp": "Open the Files app",
+        "saved": "It is saved. It runs only when you start it.",
+        "savedPlanned": "It is saved and will run by itself, the way you chose."
       },
       "runNames": {
         "access": "{{remote}} folder",
         "backup": "{{remote}} backup",
         "devices": "{{remote}} sync",
         "download": "{{remote}} download",
-        "migrate": "{{remote}} move",
+        "migrate": "{{remote}} transfer",
         "share": "{{remote}} sharing",
         "explore": "{{remote}} check"
       },
@@ -3483,15 +3744,6 @@
         "port": "Port:",
         "user": "User name:",
         "tvName": "Shown on the TV as:"
-      },
-      "settings": {
-        "title": "Wizard settings",
-        "subtitle": "These choices are remembered for next time.",
-        "afterRemote": "Show this wizard after I add a cloud",
-        "destinationTitle": "Keep what the wizard sets up as",
-        "auto": "Automatic",
-        "hintAuto": "Follows the startup view: a profile when the app starts on the main menu, a Quick Run otherwise.",
-        "done": "Done"
       },
       "undo": {
         "action": "Remove this setup",
@@ -3780,7 +4032,8 @@
       "copyPublicLink": "Copy Public Link",
       "createFolderWithItems": "New Folder with Selection...",
       "renameMultiple": "Rename Multiple...",
-      "generateIndex": "Generate directory listings"
+      "generateIndex": "Generate directory listings",
+      "setUp": "Back Up or Sync Folder"
     },
     "view": {
       "iconSize": "Icon Size",
@@ -3957,7 +4210,9 @@
   "home": {
     "emptyState": {
       "title": "RClone Manager",
-      "description": "Easily manage your Rclone remotes."
+      "description": "Easily manage your Rclone remotes.",
+      "configFile": "Already use rclone? Choose your config file",
+      "configFileHint": "The app then works with that very file; it is not copied."
     },
     "options": {
       "showInTray": "Show in Tray Menu",
@@ -4410,6 +4665,7 @@
       "configChanged": "Task configuration changed while it was being prepared. Try again.",
       "automationNotFound": "Automation not found",
       "watcherPending": "Watching waits for folders that do not exist yet: {{paths}}",
+      "watchIncomplete": "Some changes in {{path}} will not be noticed: {{error}}",
       "noLocalPaths": "No local paths to watch",
       "alreadyExists": "Automation with ID {{id}} already exists",
       "noCronExpression": "Automation has no cron expression",
@@ -5035,7 +5291,7 @@
         "invalidCron": "Invalid cron expression",
         "cronDaily": "Daily at 02:00",
         "watchFolder": "Watch Folder Path",
-        "debounceSeconds": "Debounce Delay (seconds)",
+        "debounceSeconds": "Wait after the last change (seconds)",
         "remote": "Remote",
         "localOrSelect": "Local \/ Select Remote",
         "sourcePath": "Source Path (srcFs)",

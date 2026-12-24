@@ -1,0 +1,95 @@
+<section class="wizard-step">
+  @if (state.chain().length) {
+    <ol class="chain" [attr.aria-label]="'modals.wizard.chain.order' | translate">
+      @for (job of state.chain(); track job.key) {
+        @let operation = definitionOf(job.operationType);
+        <li class="detail-card" [attr.data-tone]="operation?.tone">
+          <span class="number" aria-hidden="true">{{ $index + 1 }}</span>
+          <mat-icon [svgIcon]="operation?.icon ?? 'play'" aria-hidden="true"></mat-icon>
+          <span class="choice-text">
+            <span class="truncate">{{ job.name }}</span>
+            <span class="choice-description truncate">
+              {{ operation?.typeLabel ?? '' | translate }} · {{ job.remoteName }}
+            </span>
+          </span>
+          @if ($index > 0) {
+            <button
+              type="button"
+              class="action-button ml-auto"
+              (click)="state.moveUp($index)"
+              [attr.title]="'modals.wizard.chain.moveUp' | translate"
+              [attr.aria-label]="('modals.wizard.chain.moveUp' | translate) + ': ' + job.name"
+            >
+              <mat-icon svgIcon="chevron-up"></mat-icon>
+            </button>
+          }
+          <button
+            type="button"
+            class="action-button"
+            [class.ml-auto]="$index === 0"
+            (click)="state.removeFromChain(job.key)"
+            [attr.title]="'modals.wizard.undo.remove' | translate"
+            [attr.aria-label]="('modals.wizard.undo.remove' | translate) + ': ' + job.name"
+          >
+            <mat-icon svgIcon="circle-xmark"></mat-icon>
+          </button>
+        </li>
+      }
+    </ol>
+  }
+
+  <span class="section-label">{{ 'modals.wizard.chain.add' | translate }}</span>
+  <div class="choice-grid jobs">
+    <button type="button" class="choice-card" data-tone="accent" (click)="state.newJob()">
+      <mat-icon svgIcon="wand" aria-hidden="true"></mat-icon>
+      <span class="choice-text">
+        <span>{{ 'modals.wizard.chain.newJob' | translate }}</span>
+        <span class="choice-description">{{ 'modals.wizard.chain.newJobHint' | translate }}</span>
+      </span>
+      <mat-icon class="ml-auto" svgIcon="chevron-right" aria-hidden="true"></mat-icon>
+    </button>
+    @for (job of state.chainRest(); track job.key) {
+      @let operation = definitionOf(job.operationType);
+      <button
+        type="button"
+        class="choice-card"
+        [attr.data-tone]="operation?.tone"
+        (click)="state.addToChain(job.key)"
+      >
+        <mat-icon [svgIcon]="operation?.icon ?? 'play'" aria-hidden="true"></mat-icon>
+        <span class="choice-text">
+          <span class="truncate">{{ job.name }}</span>
+          <span class="choice-description truncate">
+            {{ operation?.typeLabel ?? '' | translate }} · {{ job.remoteName }}
+          </span>
+        </span>
+        <mat-icon class="ml-auto" svgIcon="plus" aria-hidden="true"></mat-icon>
+      </button>
+    }
+  </div>
+
+  @if (state.chain().length) {
+    <div class="detail-card">
+      <mat-slide-toggle
+        data-tone="accent"
+        [checked]="state.chainGoesOn()"
+        (change)="state.chainGoesOn.set($event.checked)"
+      >
+        {{ 'modals.wizard.chain.goOn' | translate }}
+      </mat-slide-toggle>
+      <mat-slide-toggle
+        data-tone="accent"
+        [checked]="state.chainNotifies()"
+        (change)="state.chainNotifies.set($event.checked)"
+      >
+        {{ 'modals.wizard.chain.notify' | translate }}
+      </mat-slide-toggle>
+      @if (state.chainCopiesProfile()) {
+        <p class="hint">
+          <mat-icon svgIcon="circle-info" aria-hidden="true"></mat-icon>
+          {{ 'modals.wizard.chain.profileCopy' | translate }}
+        </p>
+      }
+    </div>
+  }
+</section>

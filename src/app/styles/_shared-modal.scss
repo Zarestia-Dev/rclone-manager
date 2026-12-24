@@ -107,7 +107,7 @@ footer {
   gap: var(--space-xs);
   font-size: var(--font-size-sm);
   font-weight: 600;
-  color: var(--dim-color);
+  color: var(--dim-color-text);
   letter-spacing: 0.06em;
   padding: 0 var(--space-xxs);
 
@@ -116,12 +116,6 @@ footer {
     height: 14px;
     font-size: 14px;
   }
-}
-
-.field-suffix {
-  color: var(--dim-color);
-  font-size: var(--font-size-sm);
-  margin-right: 2px;
 }
 
 app-alert-banner {

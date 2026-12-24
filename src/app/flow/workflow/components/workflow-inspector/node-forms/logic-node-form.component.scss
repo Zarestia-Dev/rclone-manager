@@ -81,66 +81,6 @@
     gap: 6px;
   }
 
-  .branch-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 10px;
-    border-radius: var(--radius-xs);
-    background: var(--bg-elevated-2);
-    box-shadow: 0 0 0 1px var(--border-color);
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--window-fg-color);
-    transition: var(--transition-fast);
-    transition-property: background, border-color;
-
-    &.removable {
-      padding-right: 5px;
-    }
-
-    .chip-status-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--accent-color);
-      box-shadow: 0 0 6px rgba(var(--accent-color-rgb), 0.6);
-    }
-
-    .chip-text {
-      font-weight: 500;
-      line-height: 1;
-    }
-
-    .chip-delete-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 18px;
-      height: 18px;
-      padding: 0;
-      border: none;
-      border-radius: 50%;
-      background: transparent;
-      color: var(--dim-color);
-      cursor: pointer;
-      margin-left: 2px;
-      transition: var(--transition-fast);
-
-      mat-icon {
-        width: 12px;
-        height: 12px;
-        font-size: 12px;
-      }
-
-      &:hover {
-        background: rgba(var(--warn-color-rgb), 0.2);
-        color: var(--warn-color);
-        transform: scale(1.1);
-      }
-    }
-  }
-
   .add-branch-full-btn {
     display: flex;
     gap: 6px;

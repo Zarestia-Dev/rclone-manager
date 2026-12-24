@@ -235,6 +235,17 @@ describe('NavigationHistoryService', () => {
     expect(win.history.pushState).toHaveBeenCalledTimes(2);
   });
 
+  it('waits for the way back of a closed layer, and for nothing else', async () => {
+    service.initialize(home);
+    const restored = vi.fn();
+    service.restored$.subscribe(restored);
+    await service.layersClosed();
+    expect(restored).not.toHaveBeenCalled();
+    service.openLayer(vi.fn())();
+    await service.layersClosed();
+    expect(restored).toHaveBeenCalledOnce();
+  });
+
   it('closes only the top layer on Back and consumes manual closes', async () => {
     service.initialize(home);
     const first = vi.fn();

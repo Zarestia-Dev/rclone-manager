@@ -162,11 +162,16 @@ pub struct GeneralSettings {
     pub show_mascot: bool,
 
     #[setting(
-        label = "settings.general.show_mascot_tips.label",
-        description = "settings.general.show_mascot_tips.description",
-        depends_on = "general.show_mascot"
+        label = "settings.general.mascot_talk.label",
+        description = "settings.general.mascot_talk.description",
+        depends_on = "general.show_mascot",
+        options(
+            ("all", "settings.general.mascot_talk.options.all"),
+            ("problems", "settings.general.mascot_talk.options.problems"),
+            ("nothing", "settings.general.mascot_talk.options.nothing")
+        )
     )]
-    pub show_mascot_tips: bool,
+    pub mascot_talk: String,
 }
 
 impl Default for GeneralSettings {
@@ -212,7 +217,7 @@ impl Default for GeneralSettings {
             #[cfg(target_os = "android")]
             start_on_boot: false,
             show_mascot: true,
-            show_mascot_tips: true,
+            mascot_talk: "all".to_string(),
             language,
             default_view: "main_menu".to_string(),
             restrict: true,
@@ -822,7 +827,7 @@ mod feature_tests {
             .unwrap();
         assert!(!manager.get::<bool>("general.restrict").unwrap());
         assert!(manager.get::<bool>("general.show_mascot").unwrap());
-        assert!(manager.get::<bool>("general.show_mascot_tips").unwrap());
+        assert_eq!(manager.get::<String>("general.mascot_talk").unwrap(), "all");
     }
 
     #[test]

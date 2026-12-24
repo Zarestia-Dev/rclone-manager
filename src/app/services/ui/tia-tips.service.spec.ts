@@ -6,18 +6,21 @@ import { OPERATION_REGISTRY } from '@app/types';
 import { AlertService } from '../alerts/alert.service';
 import { RemoteFacadeService } from '../facade/remote-facade.service';
 import { QuickRunService } from '../flow/quick-run.service';
+import { WorkflowStateService } from '../flow/workflow-state.service';
 import { WorkflowStorageService } from '../flow/workflow-storage.service';
 import { BackendService } from '../infrastructure/system/backend.service';
 import { AutomationService } from '../operations/automation.service';
 import { UserTemplateService } from '../remote/user-template.service';
 import { VaultService } from '../security/vault.service';
-import { AppSettingsService } from '../settings/app-settings.service';
+import { AppSettingsService, MascotTalk } from '../settings/app-settings.service';
 import { AppNavigationService } from './app-navigation.service';
 import { ModalService } from './modal.service';
 import { NautilusService } from './nautilus.service';
+import { NavigationDispatcherService } from './navigation-dispatcher.service';
 import { NotificationService } from './notification.service';
 import { LocalStorageService } from './state/local-storage.service';
 import { UiStateService } from './state/ui-state.service';
+import { TiaGuideService } from './tia-guide.service';
 import { TiaTipsService } from './tia-tips.service';
 
 const remote = (
@@ -39,23 +42,31 @@ describe('TiaTipsService', () => {
   const loading = signal(false);
   const quickRuns = signal<unknown[]>([]);
   const workflows = signal<unknown[]>([]);
+  const currentWorkflow = signal<unknown>(null);
   const automations = signal<unknown[]>([]);
   const actions = signal<{ kind: string }[]>([]);
   const isTiaOpen = signal(false);
   const userTemplates = signal<unknown[]>([]);
   const isVaultEnabled = signal(false);
   const backends = signal<unknown[]>([]);
+  const remoteHere = signal<string | null>(null);
+  const activeWorkspace = signal('main_menu');
+  const flowSubMode = signal('quick_run');
+  const currentTab = signal('general');
+  const mascotShown = signal(true);
   const options = signal<Record<string, { value: unknown; metadata?: { label: string } }>>({});
 
   const saveSetting = vi.fn();
   const showError = vi.fn();
+  const showInfo = vi.fn();
+  const mascotTalk = signal<MascotTalk>('all');
   const openWizard = vi.fn();
   const newNautilusWindow = vi.fn();
+  const navigateToRemote = vi.fn();
+  const openTia = vi.fn();
   const openRemoteConfig = vi.fn();
   const openAlerts = vi.fn();
   const openPreferences = vi.fn();
-  const openWorkspace = vi.fn();
-  const setFlowSubMode = vi.fn();
   let stored: Map<string, unknown>;
 
   /** A new page: the service starts again from what is stored. */
@@ -70,20 +81,32 @@ describe('TiaTipsService', () => {
         },
         { provide: QuickRunService, useValue: { quickRuns } },
         { provide: WorkflowStorageService, useValue: { workflows } },
+        { provide: WorkflowStateService, useValue: { currentWorkflow } },
         { provide: AutomationService, useValue: { automations } },
         { provide: AlertService, useValue: { actions } },
         { provide: UserTemplateService, useValue: { userTemplates } },
         { provide: VaultService, useValue: { isVaultEnabled } },
         { provide: BackendService, useValue: { backends } },
-        { provide: AppSettingsService, useValue: { options, saveSetting } },
-        { provide: AppNavigationService, useValue: { openWorkspace } },
+        {
+          provide: AppSettingsService,
+          useValue: { options, saveSetting, isMascotShown: mascotShown, mascotTalk },
+        },
+        { provide: AppNavigationService, useValue: { remoteHere } },
         {
           provide: ModalService,
-          useValue: { isTiaOpen, openWizard, openRemoteConfig, openAlerts, openPreferences },
+          useValue: {
+            isTiaOpen,
+            openTia,
+            openWizard,
+            openRemoteConfig,
+            openAlerts,
+            openPreferences,
+          },
         },
+        { provide: NavigationDispatcherService, useValue: { navigateToRemote } },
         { provide: NautilusService, useValue: { newNautilusWindow } },
-        { provide: NotificationService, useValue: { showError } },
-        { provide: UiStateService, useValue: { setFlowSubMode } },
+        { provide: NotificationService, useValue: { showError, showInfo } },
+        { provide: UiStateService, useValue: { activeWorkspace, currentTab, flowSubMode } },
         {
           provide: LocalStorageService,
           useValue: {
@@ -119,13 +142,19 @@ describe('TiaTipsService', () => {
     loading.set(false);
     quickRuns.set([]);
     workflows.set([]);
+    currentWorkflow.set(null);
     automations.set([]);
     actions.set([{ kind: 'os_toast' }]);
     userTemplates.set([]);
     isVaultEnabled.set(true);
     backends.set([{}, {}]);
     isTiaOpen.set(false);
-    options.set({ 'general.show_mascot_tips': { value: true } });
+    remoteHere.set(null);
+    activeWorkspace.set('main_menu');
+    flowSubMode.set('quick_run');
+    currentTab.set('general');
+    mascotShown.set(true);
+    mascotTalk.set('all');
   });
 
   afterEach(() => {
@@ -145,18 +174,19 @@ describe('TiaTipsService', () => {
 
   it('tells what this setup has not used yet', () => {
     const service = start();
-    expect(ids(service)).toEqual(['search', 'setUp', 'alerts', 'backup']);
+    expect(ids(service)).toEqual(['search', 'setUp', 'write', 'alerts', 'backup']);
 
     remotes.set([remote('gdrive', { sync: ['photos'] }, { PublicLink: true }, 'crypt')]);
     expect(ids(service)).toEqual([
       'search',
+      'write',
       'link',
       'automation',
+      'dryRun',
       'alerts',
       'compare',
       'devices',
       'tv',
-      'flow',
       'backup',
     ]);
 
@@ -164,7 +194,7 @@ describe('TiaTipsService', () => {
     workflows.set([{}]);
     actions.set([{ kind: 'os_toast' }, { kind: 'telegram' }]);
     quickRuns.set(['check', 'bisync', 'serve'].map(operationType => ({ operationType })));
-    expect(ids(service)).toEqual(['search', 'link', 'backup']);
+    expect(ids(service)).toEqual(['search', 'write', 'link', 'dryRun', 'backup']);
   });
 
   it('knows of encryption, the vault, templates, split view and other backends', () => {
@@ -216,13 +246,47 @@ describe('TiaTipsService', () => {
   });
 
   it('counts a mount or a Quick Run as a setup, which cannot run by itself like a sync', () => {
-    const expected = ['search', 'alerts', 'devices', 'tv', 'flow', 'backup'];
+    const expected = ['search', 'write', 'alerts', 'devices', 'tv', 'backup'];
     remotes.set([remote('gdrive', { mount: ['drive'] }, {}, 'crypt')]);
     const service = start();
     expect(ids(service)).toEqual(expected);
     remotes.set([remote('gdrive', {}, {}, 'crypt')]);
     quickRuns.set([{ operationType: 'mount' }]);
     expect(ids(service)).toEqual(expected);
+  });
+
+  it('says that a sentence is enough, with one that names the remote', () => {
+    const service = start();
+    expect(service.tips().find(({ id }) => id === 'write')?.params).toEqual({
+      example: 'modals.tia.plan.examples.backup',
+    });
+    open(service, 'write');
+    expect(openTia).toHaveBeenCalledOnce();
+  });
+
+  it('leads to the dry run of a job that can delete files, not of a copy', () => {
+    remotes.set([remote('gdrive', { copy: ['docs'] })]);
+    const service = start();
+    expect(ids(service)).not.toContain('dryRun');
+    remotes.set([remote('gdrive', { copy: ['docs'], sync: ['photos'] })]);
+    open(service, 'dryRun');
+    expect(navigateToRemote).toHaveBeenCalledExactlyOnceWith('gdrive', 'operations', {
+      operationType: 'sync',
+      name: 'photos',
+    });
+  });
+
+  it('tells about the speed limit while there are jobs and no limit', () => {
+    const limit = (value: string): void =>
+      options.set({ 'core.bandwidth_limit': { value, metadata: { label: 'limit.label' } } });
+    limit('');
+    const service = start();
+    expect(ids(service)).not.toContain('speed');
+    remotes.set([remote('gdrive', { copy: ['docs'] })]);
+    open(service, 'speed');
+    expect(openPreferences).toHaveBeenCalledExactlyOnceWith(undefined, 'limit.label');
+    limit('10M');
+    expect(ids(service)).not.toContain('speed');
   });
 
   it('names the keys for the search, but not on a phone', () => {
@@ -249,7 +313,7 @@ describe('TiaTipsService', () => {
   });
 
   it('stops when every tip was told, but still tells them when asked', () => {
-    stored.set('tia.seenTips', ['search', 'setUp', 'alerts', 'backup']);
+    stored.set('tia.seenTips', ['search', 'setUp', 'write', 'alerts', 'backup']);
     const service = start();
     service.offer();
     expect(service.current()).toBeNull();
@@ -260,7 +324,7 @@ describe('TiaTipsService', () => {
   });
 
   it('goes to a tip that is new before one that was told', () => {
-    stored.set('tia.seenTips', ['search', 'setUp']);
+    stored.set('tia.seenTips', ['search', 'setUp', 'write']);
     const service = start();
     service.next();
     expect(service.current()?.id).toBe('alerts');
@@ -271,7 +335,7 @@ describe('TiaTipsService', () => {
   });
 
   it('is silent with tips turned off', () => {
-    options.set({ 'general.show_mascot_tips': { value: false } });
+    mascotTalk.set('problems');
     const service = start();
     service.offer();
     expect(service.current()).toBeNull();
@@ -308,7 +372,7 @@ describe('TiaTipsService', () => {
     expect(service.pleased()).toBe(false);
   });
 
-  it('opens the settings of the profile, the alert actions, the file browser and Flow', () => {
+  it('opens the settings of the profile, the alert actions and the file browser', () => {
     remotes.set([remote('nas'), remote('gdrive', { copy: ['docs'] }, { PublicLink: true })]);
     const service = start();
     open(service, 'automation');
@@ -322,9 +386,196 @@ describe('TiaTipsService', () => {
     expect(openAlerts).toHaveBeenCalledExactlyOnceWith({ tab: 'actions' });
     open(service, 'link');
     expect(newNautilusWindow).toHaveBeenCalledExactlyOnceWith('gdrive', null);
+  });
+
+  it('knows of workflows once there are two jobs to put in one', () => {
+    remotes.set([remote('gdrive', { sync: ['photos'], mount: ['drive'] })]);
+    quickRuns.set([{ operationType: 'serve' }]);
+    const service = start();
+    expect(ids(service)).not.toContain('flow');
+    quickRuns.set([{ operationType: 'copy' }]);
     open(service, 'flow');
-    expect(setFlowSubMode).toHaveBeenCalledExactlyOnceWith('builder');
-    expect(openWorkspace).toHaveBeenCalledExactlyOnceWith('flow');
+    expect(openWizard).toHaveBeenCalledExactlyOnceWith({ goal: 'chain', remoteName: 'gdrive' });
+    workflows.set([{}]);
+    expect(ids(service)).not.toContain('flow');
+  });
+
+  it('is about the remote and the job the user is looking at', () => {
+    remotes.set([
+      remote('gdrive', { sync: ['photos'] }),
+      remote('nas', { copy: ['music'] }, { PublicLink: true }),
+    ]);
+    const params = (id: string): unknown => service.tips().find(tip => tip.id === id)?.params;
+    const service = start();
+    expect(params('automation')).toEqual({ profile: 'photos' });
+    remoteHere.set('nas');
+    expect(params('automation')).toEqual({ profile: 'music' });
+    expect(params('link')).toMatchObject({ remote: 'nas' });
+  });
+
+  describe('where the user is', () => {
+    /** A setup with something to tell about serving, and nothing left that fits everywhere. */
+    const served = (): void => {
+      stored.set('tia.seenTips', ['search', 'setUp', 'write']);
+      remotes.set([remote('gdrive', { sync: ['photos'] }, {}, 'crypt')]);
+      automations.set([{}]);
+    };
+
+    it('offers a tip about the place, and none where nothing fits', () => {
+      served();
+      currentTab.set('mount');
+      const service = start();
+      service.offer();
+      expect(service.current()).toBeNull();
+      // The day is not used up by a tab with nothing to tell.
+      currentTab.set('serve');
+      service.offer();
+      expect(service.current()?.id).toBe('tv');
+    });
+
+    it('waits with an offered tip while the user is somewhere else', () => {
+      served();
+      currentTab.set('serve');
+      const service = start();
+      service.offer();
+      currentTab.set('general');
+      expect(service.current()).toBeNull();
+      currentTab.set('serve');
+      expect(service.current()?.id).toBe('tv');
+    });
+
+    it('keeps a tip that was asked for, and starts with one that fits', () => {
+      served();
+      currentTab.set('serve');
+      const service = start();
+      service.next();
+      expect(service.current()?.id).toBe('tv');
+      currentTab.set('general');
+      expect(service.current()?.id).toBe('tv');
+    });
+
+    it('knows the Quick Runs from the tab behind them', () => {
+      currentTab.set('serve');
+      activeWorkspace.set('flow');
+      expect(start().place()).toBe('quick_run');
+    });
+
+    it.each(['builder', 'nautilus'])('offers nothing where Tia has no corner: %s', where => {
+      const service = start();
+      flowSubMode.set('builder');
+      activeWorkspace.set(where === 'nautilus' ? where : 'flow');
+      service.offer();
+      expect(service.current()).toBeNull();
+      activeWorkspace.set('main_menu');
+      service.offer();
+      expect(service.current()?.id).toBe('search');
+    });
+  });
+
+  describe('in the settings', () => {
+    it('tells one tip about them a day, besides the one in the corner', () => {
+      isVaultEnabled.set(false);
+      const service = start();
+      service.offer();
+      expect(service.current()?.id).toBe('search');
+      const tip = service.offerInSettings();
+      expect(tip?.id).toBe('vault');
+      if (tip) service.markSeen(tip.id);
+      expect(service.offerInSettings()).toBeNull();
+      vi.setSystemTime(new Date(2026, 11, 23, 9));
+      expect(service.offerInSettings()?.id).toBe('backup');
+    });
+
+    it('names the setting that a tip is about', () => {
+      inApp('linux');
+      options.update(all => ({
+        ...all,
+        'general.start_on_startup': { value: false, metadata: { label: 'start.label' } },
+      }));
+      automations.set([{}]);
+      expect(start().offerInSettings()).toMatchObject({ id: 'startup', setting: 'start.label' });
+    });
+
+    it('is silent when Tia is hidden', () => {
+      mascotShown.set(false);
+      const service = start();
+      expect(service.offerInSettings()).toBeNull();
+      service.offer();
+      expect(service.current()).toBeNull();
+    });
+  });
+
+  it('comes along to where a tip leads, and points at what it is about', () => {
+    remotes.set([remote('gdrive', { copy: ['docs'] })]);
+    const service = start();
+    const guide = TestBed.inject(TiaGuideService);
+    const follow = (id: string): void => {
+      const tip = service.tips().find(entry => entry.id === id);
+      if (!tip) throw new Error(`no tip ${id}`);
+      service.follow(tip);
+    };
+    follow('compare');
+    expect(guide.steps()).toEqual([]);
+    follow('automation');
+    expect(guide.steps()).toEqual([
+      { target: '[data-tia="schedule"]', text: 'modals.tia.guide.schedule' },
+    ]);
+  });
+
+  describe('the first look at a workspace', () => {
+    /** The first words of the tour that is on. */
+    const touring = (): string | undefined => {
+      TestBed.tick();
+      return TestBed.inject(TiaGuideService).steps()[0]?.text.split('.').at(-2);
+    };
+
+    it('shows the file browser and the canvas around, each once', () => {
+      start();
+      expect(touring()).toBeUndefined();
+      activeWorkspace.set('nautilus');
+      expect(touring()).toBe('files');
+      TestBed.inject(TiaGuideService).close();
+      expect(touring()).toBeUndefined();
+
+      start();
+      expect(touring()).toBeUndefined();
+      activeWorkspace.set('flow');
+      flowSubMode.set('builder');
+      expect(touring()).toBeUndefined();
+      currentWorkflow.set({});
+      expect(touring()).toBe('flow');
+    });
+
+    it('leaves alone who knows the place, turned tips off or follows Tia already', () => {
+      remotes.set([remote('gdrive'), remote('nas')]);
+      activeWorkspace.set('nautilus');
+      start();
+      expect(touring()).toBeUndefined();
+
+      remotes.set([]);
+      loading.set(true);
+      expect(touring()).toBeUndefined();
+
+      mascotTalk.set('problems');
+      loading.set(false);
+      expect(touring()).toBeUndefined();
+
+      activeWorkspace.set('main_menu');
+      mascotTalk.set('all');
+      start();
+      TestBed.inject(TiaGuideService).show({ target: 'a', text: 'some.tip.text' });
+      activeWorkspace.set('nautilus');
+      expect(touring()).toBe('tip');
+    });
+
+    it('is there to ask for where there is something to show', () => {
+      const service = start();
+      expect(service.tourPlace()).toBe('main_menu');
+      remotes.set([]);
+      expect(service.tourPlace()).toBeNull();
+      activeWorkspace.set('flow');
+      expect(service.tourPlace()).toBeNull();
+    });
   });
 
   it('is pleased about the first remote, not about the ones that were there', () => {
@@ -343,17 +594,22 @@ describe('TiaTipsService', () => {
     expect(service.pleased()).toBe(true);
   });
 
-  it('turns tips off or hides Tia in the settings, and says when that fails', async () => {
+  it('tells less or hides in the settings, and says when that fails', async () => {
     const service = start();
     service.offer();
-    service.turnOff();
+    service.quieten('problems');
     expect(service.current()).toBeNull();
-    expect(saveSetting).toHaveBeenLastCalledWith('general', 'show_mascot_tips', false);
+    expect(saveSetting).toHaveBeenLastCalledWith('general', 'mascot_talk', 'problems');
 
     const error = new Error('read-only');
     saveSetting.mockRejectedValueOnce(error);
-    service.hideMascot();
+    await service.hideMascot();
     expect(saveSetting).toHaveBeenLastCalledWith('general', 'show_mascot', false);
-    await vi.waitFor(() => expect(showError).toHaveBeenCalledExactlyOnceWith(error));
+    expect(showError).toHaveBeenCalledExactlyOnceWith(error);
+    expect(showInfo).not.toHaveBeenCalled();
+
+    // Gone from the screen, it cannot tell where to find it again.
+    await service.hideMascot();
+    expect(showInfo.mock.calls[0][0]).toBe('modals.tia.tips.hidden');
   });
 });

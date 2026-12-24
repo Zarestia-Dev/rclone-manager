@@ -392,7 +392,7 @@
         .error-message {
           margin: 0;
           font-size: var(--font-size-md);
-          color: var(--dim-color);
+          color: var(--dim-color-text);
           max-width: 500px;
           word-break: break-word;
           font-family: var(--font-mono);
@@ -528,7 +528,7 @@
       min-width: 0;
       width: 100%;
       font-size: var(--font-size-md);
-      color: var(--dim-color);
+      color: var(--dim-color-text);
       margin: 0;
       max-width: 520px;
     }
@@ -587,8 +587,7 @@
       }
     }
 
-    &.mobile-pdf-card,
-    &.mobile-video-card {
+    &.mobile-pdf-card {
       padding: var(--space-2xl) var(--space-xl);
       max-width: 400px;
       margin: auto;
@@ -600,15 +599,7 @@
         color: var(--warn-color);
       }
 
-      .media-card-icon {
-        font-size: var(--icon-size-3xl);
-        width: var(--icon-size-3xl);
-        height: var(--icon-size-3xl);
-        color: var(--primary-color);
-      }
-
-      .pdf-card-title,
-      .media-card-title {
+      .pdf-card-title {
         margin: 0;
         font-size: var(--font-size-lg);
         font-weight: 600;

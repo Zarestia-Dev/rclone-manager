@@ -34,6 +34,7 @@ import { BackendTranslationService } from 'src/app/services/i18n/backend-transla
 import { formatCronHumanReadable } from 'src/app/services/i18n/cron-locale.mapper';
 import { CopyToClipboardDirective } from '../../directives/copy-to-clipboard.directive';
 import { PillDirective } from '../../directives/pill.directive';
+import { relativeTimeText } from '../../utils/relative-time.util';
 
 /** A trigger as the card shows it: a coloured pill in the compact card, a row in the detailed one. */
 interface TriggerView {
@@ -47,8 +48,6 @@ interface TriggerView {
 /** What a mount or a serve of the automation is doing right now. */
 type LiveState =
   { kind: 'mount'; mountPoint: string | null } | { kind: 'serve'; address: string | null };
-
-const SECONDS = { minute: 60, hour: 3600, day: 86400 } as const;
 
 @Component({
   selector: 'app-automation-card',
@@ -368,17 +367,9 @@ export class AutomationCardComponent {
 
   /** "in 10 hours", "3 minutes ago", in the app's language. */
   private relative(value: string | null): string | null {
-    if (!value) return null;
     // `now` only makes the text move on; a time that just arrived is measured from this moment,
     // so a run that has just ended never reads as one still to come.
     this.now();
-    const seconds = Math.round((Date.parse(value) - Date.now()) / 1000);
-    if (!Number.isFinite(seconds)) return null;
-    const format = this.relativeFormat();
-    const size = Math.abs(seconds);
-    if (size < SECONDS.minute) return format.format(seconds, 'second');
-    if (size < SECONDS.hour) return format.format(Math.round(seconds / SECONDS.minute), 'minute');
-    if (size < SECONDS.day) return format.format(Math.round(seconds / SECONDS.hour), 'hour');
-    return format.format(Math.round(seconds / SECONDS.day), 'day');
+    return relativeTimeText(value, this.relativeFormat());
   }
 }

@@ -629,4 +629,34 @@ describe('WorkflowStateService', () => {
       expect(reopened?.lastOutput).toBeUndefined();
     });
   });
+
+  describe('a job that is added at the end', () => {
+    it('comes after the last trigger or job, on a place of its own', () => {
+      service.createNewWorkflow();
+      service.appendJob('copy', 'First', { remoteName: 'drive' });
+      expect(openWorkflow().edges).toEqual([]);
+      service.appendJob('sync', 'Second', {});
+      const [first, second] = openWorkflow().nodes;
+      expect(first.config).toEqual({ remoteName: 'drive' });
+      expect(second.x).toBeGreaterThan(first.x);
+      expect(openWorkflow().edges).toEqual([
+        expect.objectContaining({ sourceNodeId: first.id, targetNodeId: second.id }),
+      ]);
+    });
+
+    it('comes after the selected step, below what is there already', () => {
+      service.createNewWorkflow();
+      const trigger = service.addNode('manual', 'trigger', 'Start', 0, 0);
+      service.appendJob('copy', 'First', {});
+      service.selectNode(trigger.id);
+      service.appendJob('copy', 'Beside', {});
+      const [, first, beside] = openWorkflow().nodes;
+      expect(beside.x).toBe(first.x);
+      expect(beside.y).toBeGreaterThan(first.y);
+      expect(openWorkflow().edges.at(-1)).toMatchObject({
+        sourceNodeId: trigger.id,
+        targetNodeId: beside.id,
+      });
+    });
+  });
 });

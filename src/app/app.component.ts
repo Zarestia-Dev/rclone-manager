@@ -43,6 +43,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ShortcutHandlerDirective } from './shared/directives/shortcut-handler.directive';
+import { TiaGuideComponent } from './shared/components/tia-guide/tia-guide.component';
+import { TiaGuideService } from './services/ui/tia-guide.service';
 
 @Component({
   selector: 'app-root',
@@ -57,6 +59,7 @@ import { ShortcutHandlerDirective } from './shared/directives/shortcut-handler.d
     MatButtonModule,
     MatIconModule,
     TranslatePipe,
+    TiaGuideComponent,
   ],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',
@@ -82,6 +85,7 @@ export class AppComponent implements OnInit {
   private readonly androidKeepAliveService = inject(AndroidKeepAliveService);
   private readonly androidStorageAccessService = inject(AndroidStorageAccessService);
   protected readonly vaultService = inject(VaultService);
+  protected readonly guide = inject(TiaGuideService);
 
   private readonly navigation = inject(AppNavigationService);
 

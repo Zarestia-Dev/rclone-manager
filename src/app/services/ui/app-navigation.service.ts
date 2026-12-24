@@ -1,7 +1,7 @@
 import { NautilusService } from './nautilus.service';
 import { FlowOverlayService } from './flow-overlay.service';
 import { MainUiOverlayService } from './main-ui-overlay.service';
-import { Injectable, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { WorkflowStateService } from '../flow/workflow-state.service';
 import { WorkflowStorageService } from '../flow/workflow-storage.service';
@@ -9,6 +9,7 @@ import { MainView } from '@app/types';
 import { UiStateService } from './state/ui-state.service';
 import { QuickRunService } from '../flow/quick-run.service';
 import { RemoteFacadeService } from '../facade/remote-facade.service';
+import type { WizardModalOptions } from './modal.service';
 import { MainNavigation, NavigationHistoryService } from './navigation-history.service';
 
 /** Connects domain stores to history without making them depend on one another. */
@@ -27,6 +28,31 @@ export class AppNavigationService {
   private readonly started = signal(false);
   /** Whether the base view and the history are set up, so a workspace can be opened on them. */
   readonly ready = this.started.asReadonly();
+  /** The remote the user is looking at: its page, the one of a Quick Run, or the one open in the file browser. */
+  readonly remoteHere = computed(() => {
+    switch (this.ui.activeWorkspace()) {
+      case 'nautilus':
+        return this.nautilus.shownRemote();
+      case 'main_menu':
+        return this.ui.selectedRemoteName();
+      case 'flow':
+        return this.ui.flowSubMode() === 'quick_run'
+          ? (this.quickRuns.selected()?.remoteName ?? this.ui.selectedRemoteName())
+          : null;
+    }
+  });
+  /** The folder that is open in the file browser, while the user is there. */
+  readonly folderHere = computed(() =>
+    this.ui.activeWorkspace() === 'nautilus' ? this.nautilus.shownFolder() : null
+  );
+  /** What the wizard can tell from the place it is opened from. */
+  readonly wizardContext = computed<WizardModalOptions>(() => {
+    const builder = this.ui.activeWorkspace() === 'flow' && this.ui.flowSubMode() !== 'quick_run';
+    return {
+      remoteName: this.remoteHere() ?? undefined,
+      workflow: builder ? (this.workflowState.currentWorkflow() ? 'open' : 'new') : undefined,
+    };
+  });
   private readonly restoringWorkspace = signal(false);
   private workspaceRequest = 0;
   private restoreRequest = 0;

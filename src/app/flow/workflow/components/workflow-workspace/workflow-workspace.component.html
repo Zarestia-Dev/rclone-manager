@@ -148,6 +148,14 @@
             <mat-icon svgIcon="plus"></mat-icon>
             <span>{{ 'flow.workflow.toolbar.newWorkflow' | translate }}</span>
           </button>
+          <button matButton="tonal" (click)="openWizard()">
+            <mat-icon svgIcon="wand"></mat-icon>
+            <span>{{ 'modals.wizard.goals.chain.title' | translate }}</span>
+          </button>
+          <button matButton="tonal" (click)="writeToTia()">
+            <mat-icon svgIcon="message"></mat-icon>
+            <span>{{ 'modals.tia.plan.write' | translate }}</span>
+          </button>
         </div>
 
         <!-- Template Quick-Pick -->

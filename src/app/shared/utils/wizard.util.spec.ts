@@ -39,7 +39,7 @@ import {
   fsPath,
   getGoal,
   goalTone,
-  incomingBytes,
+  isChainable,
   isLoopbackHost,
   nextQuestion,
   planAdvice,
@@ -48,7 +48,13 @@ import {
   recommendedOption,
   resolveDestination,
   resolvePlan,
-  withoutResync,
+  ExistingSetup,
+  findWishedSetup,
+  flowOfGoal,
+  knowsWhere,
+  openQuestions,
+  WishJob,
+  wishedSchedule,
 } from './wizard.util';
 
 const resolved = (goal: WizardGoalId, answers: WizardAnswers): WizardPlan => {
@@ -56,6 +62,9 @@ const resolved = (goal: WizardGoalId, answers: WizardAnswers): WizardPlan => {
   if (!plan) throw new Error(`no plan for ${goal}`);
   return plan;
 };
+
+/** The goals that set up one job; `chain` puts jobs that are there in a workflow. */
+const PLANNED_GOALS = WIZARD_GOALS.filter(({ id }) => id !== 'chain');
 
 const targets = (extra: Partial<WizardTargets> = {}): WizardTargets => ({
   remoteName: 'drive',
@@ -74,7 +83,7 @@ describe('wizard goals and questions', () => {
   });
 
   it('resolves every combination of answers to a plan with a known operation', () => {
-    for (const goal of WIZARD_GOALS) {
+    for (const goal of PLANNED_GOALS) {
       const combos = goal.questions.reduce<WizardAnswers[]>(
         (acc, q) => acc.flatMap(a => WIZARD_QUESTIONS[q].map(o => ({ ...a, [q]: o.id }))),
         [{}]
@@ -89,7 +98,7 @@ describe('wizard goals and questions', () => {
 
   it('reaches every outcome by exactly one goal and answer', () => {
     const reached: string[] = [];
-    for (const goal of WIZARD_GOALS) {
+    for (const goal of PLANNED_GOALS) {
       const combos = goal.questions.reduce<WizardAnswers[]>(
         (acc, q) => acc.flatMap(a => WIZARD_QUESTIONS[q].map(o => ({ ...a, [q]: o.id }))),
         [{}]
@@ -116,6 +125,14 @@ describe('wizard goals and questions', () => {
   it('has no plan until every question is answered', () => {
     expect(resolvePlan('backup', {})).toBeNull();
     expect(resolvePlan('migrate', {})).toBeNull();
+  });
+
+  it('has no plan for a chain, which takes the jobs that end by themselves', () => {
+    expect(resolvePlan('chain', {})).toBeNull();
+    const jobs = (['copy', 'sync', 'check', 'mount', 'serve'] as const).map(operationType => ({
+      operationType,
+    }));
+    expect(jobs.filter(isChainable)).toEqual(jobs.slice(0, 3));
   });
 });
 
@@ -224,7 +241,7 @@ describe('planEffects', () => {
   });
 
   it('describes every goal', () => {
-    for (const goal of WIZARD_GOALS) {
+    for (const goal of PLANNED_GOALS) {
       const first = Object.fromEntries(goal.questions.map(q => [q, WIZARD_QUESTIONS[q][0].id]));
       expect(planEffects(resolved(goal.id, first)).length).toBeGreaterThan(0);
     }
@@ -238,9 +255,8 @@ describe('registered icons', () => {
         (acc, q) => acc.flatMap(a => WIZARD_QUESTIONS[q].map(o => ({ ...a, [q]: o.id }))),
         [{}]
       );
-    const icons = new Set<string>();
-    for (const goal of WIZARD_GOALS) {
-      icons.add(goal.icon);
+    const icons = new Set<string>(WIZARD_GOALS.map(({ icon }) => icon));
+    for (const goal of PLANNED_GOALS) {
       for (const q of goal.questions) WIZARD_QUESTIONS[q].forEach(o => icons.add(o.icon));
       for (const a of answers(goal))
         planEffects(resolved(goal.id, a)).forEach(e => icons.add(e.icon));
@@ -261,20 +277,18 @@ describe('planAdvice', () => {
     expect(planAdvice(upload, { localFolderSize: 5 })).toBeNull();
   });
 
-  it('prefers the measured folder over the whole cloud', () => {
-    expect(incomingBytes(offline, { cloudUsed: 100, remoteFolderSize: 5 })).toBe(5);
-    expect(incomingBytes(offline, { cloudUsed: 100 })).toBe(100);
-    expect(incomingBytes(upload, { cloudUsed: 100 })).toBeUndefined();
+  it('does not take the size of the whole cloud for a folder that was not measured', () => {
+    expect(planAdvice(offline, { cloudUsed: 100 * GB, localFree: 60 * GB })).toBeNull();
   });
 
   it('warns when an offline copy does not fit, is tight, or says it fits', () => {
-    expect(planAdvice(offline, { cloudUsed: 80 * GB, localFree: 60 * GB })?.key).toBe(
+    expect(planAdvice(offline, { remoteFolderSize: 80 * GB, localFree: 60 * GB })?.key).toBe(
       'tooBigForDisk'
     );
-    expect(planAdvice(offline, { cloudUsed: 55 * GB, localFree: 60 * GB })?.key).toBe(
+    expect(planAdvice(offline, { remoteFolderSize: 55 * GB, localFree: 60 * GB })?.key).toBe(
       'tightOnDisk'
     );
-    expect(planAdvice(offline, { cloudUsed: 10 * GB, localFree: 60 * GB })).toEqual({
+    expect(planAdvice(offline, { remoteFolderSize: 10 * GB, localFree: 60 * GB })).toEqual({
       key: 'fitsOnDisk',
       tone: 'safe',
       bytes: { size: 10 * GB, free: 60 * GB },
@@ -678,17 +692,19 @@ describe('schedule options', () => {
     });
     // A download has no local source to watch.
     expect(resolved('download', {}).scheduleOptions.watch).toBe(false);
+    // A copy of another cloud can be kept up to date; a move happens once.
     expect(resolved('migrate', { keepOld: 'keep' }).scheduleOptions).toEqual({
       startup: false,
       watch: false,
-      cron: false,
+      cron: true,
     });
+    expect(hasScheduleStep(resolved('migrate', { keepOld: 'move' }))).toBe(false);
   });
 
   it('has a "when" step only when something can run on its own', () => {
     expect(hasScheduleStep(resolved('backup', { deleted: 'keep' }))).toBe(true);
     expect(hasScheduleStep(resolved('access', {}))).toBe(true);
-    expect(hasScheduleStep(resolved('share', { device: 'tv' }))).toBe(false);
+    expect(hasScheduleStep(resolved('share', { device: 'tv' }))).toBe(true);
     expect(hasScheduleStep(resolved('explore', { explore: 'compare' }))).toBe(false);
   });
 
@@ -703,7 +719,12 @@ describe('schedule options', () => {
       watch: false,
       cron: null,
     });
-    expect(effectiveSchedule(resolved('share', { device: 'tv' }), everything)).toEqual(
+    expect(effectiveSchedule(resolved('share', { device: 'tv' }), everything)).toEqual({
+      ...everything,
+      watch: false,
+      cron: null,
+    });
+    expect(effectiveSchedule(resolved('explore', { explore: 'compare' }), everything)).toEqual(
       MANUAL_SCHEDULE
     );
   });
@@ -725,13 +746,6 @@ describe('dry run helpers', () => {
       expect(asDryRun({ ...run, operationType }).config.rclone['combined']).toBe(true);
     }
     expect(asDryRun(run).config.rclone['combined']).toBeUndefined();
-  });
-
-  it('drops resync once the listings exist and leaves the rest alone', () => {
-    const kept = withoutResync(run.config);
-    expect(kept.rclone['resync']).toBeUndefined();
-    expect(kept.rclone['path1']).toBe('/home/me/Docs');
-    expect(run.config.rclone['resync']).toBe(true);
   });
 
   it('reads the counts of a dry run, with zero for missing stats', () => {
@@ -866,10 +880,10 @@ describe('where the wizard keeps its setups', () => {
     expect(resolveDestination('quick_run', 'main_menu')).toBe('quick_run');
   });
 
-  it('follows the startup view when automatic or unknown', () => {
+  it('follows the place it was opened from when automatic or unknown', () => {
     expect(resolveDestination('auto', 'main_menu')).toBe('profile');
     expect(resolveDestination('auto', 'flow')).toBe('quick_run');
-    expect(resolveDestination('auto', 'nautilus')).toBe('quick_run');
+    expect(resolveDestination('auto', 'nautilus')).toBe('profile');
     expect(resolveDestination(undefined, undefined)).toBe('profile');
   });
 
@@ -896,6 +910,7 @@ describe('where the wizard keeps its setups', () => {
           },
         },
       },
+      addedVfsProfile: 'Drive mount',
     });
   });
 
@@ -921,6 +936,62 @@ describe('where the wizard keeps its setups', () => {
     ]);
     expect(save?.settings['mountConfigs']['Drive mount-3']).toMatchObject({
       app: { vfsProfile: 'Drive mount-3-2' },
+    });
+  });
+
+  describe('with the Default profiles the app gives a new remote', () => {
+    const mount = quickRun({
+      config: {
+        app: {},
+        rclone: {
+          fs: 'drive:',
+          mountPoint: '/m',
+          attr_timeout: '10s',
+          vfs: { vfs_cache_mode: 'full', vfs_read_chunk_streams: 8 },
+        },
+      },
+    });
+    const unused = { app: {}, rclone: { attr_timeout: '10s' } };
+    const plan = (Default: unknown, vfs: unknown = {}): ReturnType<typeof buildPlanProfile> =>
+      buildPlanProfile(mount, {
+        mountConfigs: { Default, Docs: {} },
+        vfsConfigs: { Default: vfs },
+      });
+
+    it('takes the place of the unused one and uses the VFS profile with the same options', () => {
+      expect(plan(unused, { vfs_read_chunk_streams: 8, vfs_cache_mode: 'full' })).toEqual({
+        name: 'Drive mount',
+        settings: {
+          mountConfigs: {
+            Docs: {},
+            'Drive mount': {
+              app: { vfsProfile: 'Default' },
+              rclone: { fs: 'drive:', mountPoint: '/m', attr_timeout: '10s' },
+            },
+          },
+        },
+        replacedDefault: unused,
+      });
+    });
+
+    it.each([
+      ['a folder', { app: {}, rclone: { attr_timeout: '10s', mountPoint: '/m' } }],
+      ['another value', { app: {}, rclone: { attr_timeout: '1m' } }],
+      ['an option of its own', { app: {}, rclone: { attr_timeout: '10s', allow_other: true } }],
+      ['a setting of the app', { app: { autoStart: false }, rclone: { attr_timeout: '10s' } }],
+    ])('keeps a Default that has %s', (_, Default) => {
+      const save = plan(Default);
+      expect(save?.replacedDefault).toBeUndefined();
+      expect(save?.settings['mountConfigs']['Default']).toBe(Default);
+    });
+
+    it.each([
+      ['fewer options', { vfs_cache_mode: 'full' }],
+      ['another value', { vfs_cache_mode: 'full', vfs_read_chunk_streams: 4 }],
+    ])('adds a VFS profile next to a Default one with %s', (_, vfs) => {
+      const save = plan(unused, vfs);
+      expect(save?.addedVfsProfile).toBe('Drive mount');
+      expect(save?.settings['vfsConfigs']['Default']).toBe(vfs);
     });
   });
 
@@ -1135,6 +1206,93 @@ describe('findSameSetup', () => {
     expect(findSameSetup([existing], download, targets)).toBeNull();
     expect(findSameSetup([existing], browse, targets)).toBeNull();
     expect(findSameSetup([], copy, targets)).toBeNull();
+  });
+});
+
+describe('a wish', () => {
+  const cloud = { remote: 'drive' };
+  const localPath = '/home/me/Docs';
+  const daily = { ...MANUAL_SCHEDULE, cron: DAILY_CRON };
+  const job = (goal: WizardGoalId, more: Partial<WishJob> = {}): WishJob => ({
+    goal,
+    answers: {},
+    ...more,
+  });
+
+  it('knows which way the files go before every question is answered', () => {
+    expect(flowOfGoal('backup', {})).toBe('upload');
+    expect(flowOfGoal('migrate', {})).toBe('cloudToCloud');
+    expect(flowOfGoal('share', {})).toBe('share');
+    expect(flowOfGoal('explore', {})).toBeNull();
+    expect(flowOfGoal('explore', { explore: 'compare' })).toBe('compare');
+  });
+
+  it('keeps the times its jobs can have', () => {
+    expect(wishedSchedule([job('backup')], daily)).toEqual(daily);
+    expect(wishedSchedule([job('share')], daily)).toBeNull();
+    const watch = { ...MANUAL_SCHEDULE, watch: true };
+    expect(wishedSchedule([job('backup')], watch)).toEqual(watch);
+    // A workflow does not watch a folder.
+    expect(wishedSchedule([job('backup'), job('backup')], watch)).toBeNull();
+    expect(wishedSchedule([job('backup'), job('backup')], daily)).toEqual(daily);
+  });
+
+  it.each([
+    [job('backup', { localPath }), ['deleted', 'where']],
+    [job('backup', { localPath, cloud }), ['deleted']],
+    [job('backup', { localPath, cloud, answers: { deleted: 'keep' } }), []],
+    [job('backup', { cloud, answers: { deleted: 'keep' } }), ['where']],
+    [job('migrate', { cloud, answers: { keepOld: 'keep' } }), ['where']],
+    [job('migrate', { cloud, target: { remote: 'box' }, answers: { keepOld: 'keep' } }), []],
+    // "Photos" is no path in the cloud, so the folder has to be chosen.
+    [
+      job('migrate', {
+        cloud: { remote: 'drive', folder: 'photos' },
+        target: { remote: 'box' },
+        answers: { keepOld: 'keep' },
+      }),
+      ['where'],
+    ],
+    [job('download', { cloud }), ['where']],
+    [job('download', { cloud: { remote: 'drive', path: 'Docs' } }), []],
+    [job('access', { cloud }), []],
+    [job('share', { cloud, answers: { device: 'tv' } }), []],
+    // The login is on the screen of the folders.
+    [job('share', { cloud, answers: { device: 'folder' } }), ['login']],
+    [job('explore', { cloud }), ['explore', 'where']],
+  ] as const)('leaves open only what nobody wrote: %o', (wish, open) => {
+    expect(openQuestions(wish)).toEqual(open);
+    expect(knowsWhere(job('backup', { localPath }))).toBe(false);
+  });
+
+  it('finds the setup that does it, whatever was left unsaid', () => {
+    const setup = describeSetup(
+      {
+        kind: 'profile',
+        name: 'Docs',
+        remoteName: 'drive',
+        operationType: 'sync',
+        config: { rclone: { srcFs: localPath, dstFs: 'drive:Backup/Docs' } },
+      },
+      ['drive', 'box']
+    );
+    const setups = setup ? [setup] : [];
+    expect(setup?.route).toEqual({
+      flow: 'upload',
+      local: localPath,
+      cloud: { remote: 'drive', path: 'Backup/Docs' },
+      target: null,
+      kind: '',
+    });
+    const find = (more: Partial<WishJob>): ExistingSetup | undefined =>
+      findWishedSetup(setups, job('backup', { localPath, cloud, ...more }));
+    expect(find({})).toBe(setup);
+    expect(find({ localPath: `${localPath}/` })).toBe(setup);
+    expect(find({ cloud: { remote: 'drive', path: 'Backup/Docs' } })).toBe(setup);
+    expect(find({ cloud: { remote: 'drive', path: 'Other' } })).toBeUndefined();
+    expect(find({ cloud: { remote: 'box' } })).toBeUndefined();
+    expect(find({ localPath: '/home/me/Music' })).toBeUndefined();
+    expect(find({ localPath: undefined })).toBeUndefined();
   });
 });
 

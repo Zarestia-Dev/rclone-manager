@@ -49,7 +49,7 @@ mat-accordion {
 
   .category-description,
   .category-desc {
-    color: var(--dim-color);
+    color: var(--dim-color-text);
     font-size: var(--font-size-sm);
     line-height: 1.3;
   }
@@ -106,7 +106,7 @@ mat-accordion {
     }
 
     .config-item-description {
-      color: var(--dim-color);
+      color: var(--dim-color-text);
       font-size: var(--font-size-sm);
       line-height: 1.3;
 

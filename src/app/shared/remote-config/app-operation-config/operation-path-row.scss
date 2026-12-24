@@ -48,7 +48,7 @@
     font-size: var(--font-size-lg);
 
     &::placeholder {
-      color: var(--dim-color);
+      color: var(--dim-color-text);
       opacity: 0.6;
     }
 
@@ -92,6 +92,6 @@
 
 .mount-target-hint {
   margin-block: 0;
-  color: var(--dim-color);
+  color: var(--dim-color-text);
   font-size: var(--font-size-sm);
 }

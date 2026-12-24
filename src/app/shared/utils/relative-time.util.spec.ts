@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { relativeTimeLabel } from './relative-time.util';
+import { relativeTimeLabel, relativeTimeText } from './relative-time.util';
 
 describe('relative time labels', () => {
   const now = Date.parse('2026-10-22T12:00:00Z');
@@ -24,5 +24,22 @@ describe('relative time labels', () => {
     expect(relativeTimeLabel('', now)).toBeNull();
     expect(relativeTimeLabel('invalid', now)).toBeNull();
     expect(relativeTimeLabel('2026-10-22T12:00:00Z', NaN)).toBeNull();
+  });
+});
+
+describe('relative time texts', () => {
+  const format = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+  const inSeconds = (seconds: number): string =>
+    new Date(Date.now() + seconds * 1000).toISOString();
+
+  it('says how far a time is away, before and after now', () => {
+    expect(relativeTimeText(inSeconds(2 * 3600), format)).toBe('in 2 hours');
+    expect(relativeTimeText(inSeconds(-86400), format)).toBe('yesterday');
+    expect(relativeTimeText(inSeconds(-300), format)).toBe('5 minutes ago');
+  });
+
+  it('has nothing to say without a time', () => {
+    expect(relativeTimeText(null, format)).toBeNull();
+    expect(relativeTimeText('never', format)).toBeNull();
   });
 });

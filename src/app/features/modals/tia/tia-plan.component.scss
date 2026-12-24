@@ -1,0 +1,227 @@
+section {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--card-bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+
+header {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+  padding: var(--space-sm) var(--space-md);
+
+  h2 {
+    margin: 0;
+    font-size: var(--font-size-lg);
+    font-weight: 700;
+  }
+
+  p {
+    margin: 0;
+    color: var(--dim-color-text);
+    font-size: var(--font-size-md);
+    overflow-wrap: anywhere;
+  }
+}
+
+.tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--tone);
+  background: rgba(var(--tone-rgb), 0.15);
+  border-radius: var(--radius-sm);
+}
+
+// ── What each part means ────────────────────────────────────────────────────
+
+.row {
+  margin: 0 var(--space-xxs);
+  border-radius: var(--radius-xs);
+
+  &.unclear {
+    background: rgba(var(--tone-rgb), 0.15);
+
+    strong {
+      font-weight: 400;
+    }
+  }
+}
+
+.plan-row {
+  display: flex;
+  gap: var(--space-xxs) var(--space-sm);
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--window-fg-color);
+  font: inherit;
+  text-align: start;
+  background: none;
+  border: none;
+  border-radius: inherit;
+
+  &:enabled {
+    cursor: pointer;
+
+    &:hover {
+      background: var(--hover-bg-color);
+    }
+  }
+
+  > mat-icon {
+    flex: none;
+    color: var(--tone);
+  }
+
+  > .pen {
+    width: 18px;
+    height: 18px;
+    color: var(--dim-color);
+  }
+}
+
+.said {
+  flex: 0 1 170px;
+  color: var(--dim-color-text);
+  overflow-wrap: anywhere;
+}
+
+.meaning {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  strong {
+    font-weight: 600;
+  }
+
+  span {
+    color: var(--dim-color-text);
+    font-size: var(--font-size-md);
+  }
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  padding: var(--space-xxs) var(--space-sm) var(--space-sm);
+}
+
+// ── The steps of a workflow ─────────────────────────────────────────────────
+
+ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0 0 var(--space-xs);
+  padding: 0 var(--space-md);
+  list-style: none;
+}
+
+li {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+
+  > mat-icon {
+    flex: none;
+    color: var(--tone);
+  }
+
+  > .app-pill {
+    flex: none;
+  }
+}
+
+.number {
+  flex: none;
+  color: var(--dim-color);
+  font-weight: 700;
+}
+
+// ── What is there already ───────────────────────────────────────────────────
+
+.route,
+.runs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  align-items: center;
+  margin: 0;
+  padding: 0 var(--space-md) var(--space-sm);
+  overflow-wrap: anywhere;
+
+  > mat-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    color: var(--dim-color);
+  }
+}
+
+// ── On with it ──────────────────────────────────────────────────────────────
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-sm);
+  align-items: center;
+  margin-top: var(--space-xxs);
+  padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-md);
+  border-top: 1px solid var(--border-color);
+
+  p {
+    flex: 1 1 200px;
+    margin: 0;
+    color: var(--dim-color-text);
+  }
+}
+
+kbd {
+  margin-inline-start: var(--space-xs);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  vertical-align: middle;
+  opacity: 0.75;
+}
+
+// The words above what they mean, and a button that is easy to reach.
+@media (max-width: 599.98px) {
+  .plan-row {
+    flex-wrap: wrap;
+  }
+
+  .said {
+    flex: 1 0 100%;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  // The state of a step goes below it, so that a long path has the width.
+  li {
+    flex-wrap: wrap;
+
+    > .meaning {
+      flex-basis: calc(100% - 72px);
+    }
+  }
+
+  footer button {
+    flex: 1 1 auto;
+  }
+}

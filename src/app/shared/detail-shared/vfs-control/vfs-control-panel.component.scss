@@ -177,16 +177,11 @@
         }
 
         .info-note {
-          color: var(--dim-color);
+          color: var(--dim-color-text);
         }
       }
     }
   }
-}
-
-.queue-actions {
-  display: flex;
-  gap: var(--space-xxs);
 }
 
 .delay-slider-container {

@@ -1,6 +1,7 @@
 import { TitleCasePipe } from '@angular/common';
 import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ModalService } from 'src/app/services/ui/modal.service';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { provideTranslateService, TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -30,6 +31,7 @@ describe('GeneralDetailComponent controls', () => {
   const jobs = signal<JobInfo[]>([]);
   const remoteToSignIn = vi.fn();
   const signInAgain = vi.fn();
+  const openWizard = vi.fn();
   const remoteNames = new Set(['remote', 'other']);
   const pathService = {
     isLocalPath: (path: string): boolean => pathUtils.isLocalPath(path, remoteNames),
@@ -68,6 +70,7 @@ describe('GeneralDetailComponent controls', () => {
         { provide: IconService, useValue: { getIconName: (): string => 'server' } },
         { provide: PathService, useValue: pathService },
         { provide: MatDialog, useValue: {} },
+        { provide: ModalService, useValue: { openWizard } },
       ],
     }).overrideComponent(GeneralDetailComponent, {
       // Render this component's real template without descending into its panels.
@@ -90,6 +93,16 @@ describe('GeneralDetailComponent controls', () => {
     translate.use('en-US');
     fixture = TestBed.createComponent(GeneralDetailComponent);
     fixture.detectChanges();
+  });
+
+  it('leads from a remote without Quick Runs to the wizard for it', () => {
+    fixture.componentRef.setInput('showQuickRuns', true);
+    fixture.detectChanges();
+    const buttons = Array.from<HTMLButtonElement>(
+      fixture.nativeElement.querySelectorAll('.quick-runs-card .empty-state button')
+    );
+    buttons.at(-1)?.click();
+    expect(openWizard).toHaveBeenCalledExactlyOnceWith({ remoteName: selectedRemote().name });
   });
 
   it('renders an inactive action as a native toggle button and starts its configured profile', () => {

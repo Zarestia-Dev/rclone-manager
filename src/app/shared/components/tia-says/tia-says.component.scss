@@ -6,6 +6,10 @@
 
 app-mascot {
   flex: none;
+
+  &.on-left {
+    order: -1;
+  }
 }
 
 .tia-balloon {
@@ -17,6 +21,12 @@ app-mascot {
     right: -7px;
     bottom: 24px;
     transform: rotate(-45deg);
+  }
+
+  &.from-left::after {
+    right: auto;
+    left: -7px;
+    transform: rotate(135deg);
   }
 
   // Nobody to point at.

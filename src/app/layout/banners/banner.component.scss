@@ -50,7 +50,7 @@ mat-toolbar {
 
   &.engine-error-banner {
     background: var(--warn-color);
-    color: white;
+    color: var(--accent-fg-color);
   }
 
   &.slide-banner {

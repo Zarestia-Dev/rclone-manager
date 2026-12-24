@@ -4,6 +4,7 @@
   [class.leaping]="body() === 'leap'"
   [class.airborne]="leap()?.airborne"
   [class.moved]="leap()?.moved"
+  [class.waiting]="leap()?.waiting"
   [style.--to-x.px]="leap()?.to?.x"
   [style.--to-y.px]="leap()?.to?.y"
   [style.--to-size.px]="leap()?.to?.width"
@@ -67,70 +68,68 @@
       (lostpointercapture)="onRelease()"
       (contextmenu)="$event.preventDefault()"
     >
-      <g class="roll">
-        <g class="turn">
-          <!-- Leaf ears, rooted behind the head; the tips curl outwards. The right ear is a mirror
-             image of the left, so the same local rotation moves both outwards. -->
-          <g class="ears">
-            @for (ear of ears; track ear.side) {
-              <g class="ear-slot" [class]="ear.side">
-                <g [attr.transform]="ear.at">
-                  <g class="ear-turn" [class]="ear.side">
-                    <g
-                      class="ear"
-                      [class.twitching]="twitch() === ear.side"
-                      (animationend)="twitch.set(null)"
-                    >
-                      <!-- Innermost, so the twitch rotates the leaf without skewing it -->
-                      <g class="ear-edge" [class]="ear.side">
-                        <path class="leaf" d="M-8 4 C-18 -10 -18 -34 -8 -48 C8 -36 16 -12 8 4 Z" />
-                        <path class="leaf-light" d="M8 4 C16 -12 8 -36 -8 -48 Q-1 -24 0 4 Z" />
-                        <path class="vein" d="M0 2 Q-1 -24 -7 -44" />
-                      </g>
+      <g class="turn">
+        <!-- Leaf ears, rooted behind the head; the tips curl outwards. The right ear is a mirror
+           image of the left, so the same local rotation moves both outwards. -->
+        <g class="ears">
+          @for (ear of ears; track ear.side) {
+            <g class="ear-slot" [class]="ear.side">
+              <g [attr.transform]="ear.at">
+                <g class="ear-turn" [class]="ear.side">
+                  <g
+                    class="ear"
+                    [class.twitching]="twitch() === ear.side"
+                    (animationend)="twitch.set(null)"
+                  >
+                    <!-- Innermost, so the twitch rotates the leaf without skewing it -->
+                    <g class="ear-edge" [class]="ear.side">
+                      <path class="leaf" d="M-8 4 C-18 -10 -18 -34 -8 -48 C8 -36 16 -12 8 4 Z" />
+                      <path class="leaf-light" d="M8 4 C16 -12 8 -36 -8 -48 Q-1 -24 0 4 Z" />
+                      <path class="vein" d="M0 2 Q-1 -24 -7 -44" />
                     </g>
                   </g>
                 </g>
               </g>
-            }
-          </g>
+            </g>
+          }
+        </g>
 
-          <!-- Milky-white mochi body -->
-          <path
-            class="body"
-            d="M60 40 C82 40 100 56 100 78 C100 97 83 106 60 106 C37 106 20 97 20 78 C20 56 38 40 60 40 Z"
-          />
-          <g class="shine">
-            <ellipse cx="44" cy="54" rx="9" ry="5" transform="rotate(-30 44 54)" />
-          </g>
+        <!-- Milky-white mochi body -->
+        <path
+          class="body"
+          d="M60 40 C82 40 100 56 100 78 C100 97 83 106 60 106 C37 106 20 97 20 78 C20 56 38 40 60 40 Z"
+        />
+        <g class="shine">
+          <ellipse cx="44" cy="54" rx="9" ry="5" transform="rotate(-30 44 54)" />
+        </g>
 
-          <!-- Face -->
-          <g class="face">
-            <ellipse class="blush left" cx="36" cy="89" rx="5.5" ry="3.2" />
-            <ellipse class="blush right" cx="84" cy="89" rx="5.5" ry="3.2" />
-            <g class="gaze">
-              <g class="eyes" (animationend)="blinks.set(0)">
-                <g class="eye left">
-                  <rect x="40" y="69" width="10" height="18" rx="5" />
-                  <g class="sparkles">
-                    <circle cx="46.6" cy="73.4" r="2.4" />
-                    <circle class="small" cx="43" cy="82.5" r="1" />
-                  </g>
-                </g>
-                <g class="eye right">
-                  <rect x="70" y="69" width="10" height="18" rx="5" />
-                  <g class="sparkles">
-                    <circle cx="76.6" cy="73.4" r="2.4" />
-                    <circle class="small" cx="73" cy="82.5" r="1" />
-                  </g>
+        <!-- Face -->
+        <g class="face">
+          <ellipse class="blush left" cx="36" cy="89" rx="5.5" ry="3.2" />
+          <ellipse class="blush right" cx="84" cy="89" rx="5.5" ry="3.2" />
+          <g class="gaze">
+            <g class="eyes" (animationend)="blinks.set(0)">
+              <g class="eye left">
+                <rect x="40" y="69" width="10" height="18" rx="5" />
+                <g class="sparkles">
+                  <circle cx="46.6" cy="73.4" r="2.4" />
+                  <circle class="small" cx="43" cy="82.5" r="1" />
                 </g>
               </g>
-              <!-- Squeezed shut ( > < ) while shaking -->
-              <path class="squint left" d="M40.5 73 L49.5 78 L40.5 83" />
-              <path class="squint right" d="M79.5 73 L70.5 78 L79.5 83" />
-              <!-- Happy ( ^ ^ ) in the air -->
-              <path class="happy left" d="M40 81 Q45 71 50 81" />
-              <path class="happy right" d="M70 81 Q75 71 80 81" />
+              <g class="eye right">
+                <rect x="70" y="69" width="10" height="18" rx="5" />
+                <g class="sparkles">
+                  <circle cx="76.6" cy="73.4" r="2.4" />
+                  <circle class="small" cx="73" cy="82.5" r="1" />
+                </g>
+              </g>
             </g>
+            <!-- Squeezed shut ( > < ) while shaking -->
+            <path class="squint left" d="M40.5 73 L49.5 78 L40.5 83" />
+            <path class="squint right" d="M79.5 73 L70.5 78 L79.5 83" />
+            <!-- Happy ( ^ ^ ) in the air -->
+            <path class="happy left" d="M40 81 Q45 71 50 81" />
+            <path class="happy right" d="M70 81 Q75 71 80 81" />
           </g>
         </g>
       </g>

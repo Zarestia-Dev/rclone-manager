@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -9,7 +10,7 @@ import { IconService } from 'src/app/services/ui/icon.service';
 
 @Component({
   selector: 'app-wizard-goal-step',
-  imports: [MatIconModule, MatSlideToggleModule, TranslatePipe, PillDirective],
+  imports: [MatButtonModule, MatIconModule, MatSlideToggleModule, TranslatePipe, PillDirective],
   templateUrl: './goal-step.component.html',
   styleUrls: ['./goal-step.component.scss', '../wizard-shared.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -22,19 +23,23 @@ export class WizardGoalStepComponent {
   protected readonly cards = computed(() => {
     const phone = !!this.state.env()?.isAndroid;
     const app = this.state.appBrand();
-    return this.state.goals.map(goal => {
+    return this.state.goals().map(goal => {
       const key = `modals.wizard.goals.${goal.id}`;
       const access = goal.id === 'access';
+      const checks = goal.id === 'explore' && !this.state.offersBrowsing();
       return {
         goal,
         tone: goalTone(goal),
-        title: access && phone ? `${key}.titlePhone` : `${key}.title`,
+        title:
+          access && phone ? `${key}.titlePhone` : checks ? `${key}.titleCheck` : `${key}.title`,
         description:
           access && phone
             ? `${key}.descriptionPhone`
             : access && app
               ? `${key}.descriptionApp`
-              : `${key}.description`,
+              : checks
+                ? `${key}.descriptionCheck`
+                : `${key}.description`,
         params: { app },
       };
     });

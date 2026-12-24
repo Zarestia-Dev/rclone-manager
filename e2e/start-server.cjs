@@ -45,7 +45,7 @@ fs.writeFileSync(
 // themselves, so they are off except in the test about them.
 fs.writeFileSync(
   path.join(data, 'settings.json'),
-  JSON.stringify({ core: { completed_onboarding: true }, general: { show_mascot_tips: false } })
+  JSON.stringify({ core: { completed_onboarding: true }, general: { mascot_talk: 'problems' } })
 );
 
 const server = spawn(binary, ['--port', port], {

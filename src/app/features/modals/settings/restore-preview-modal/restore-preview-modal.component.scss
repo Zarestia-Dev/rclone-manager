@@ -155,7 +155,7 @@
 
   .item-description {
     font-size: var(--font-size-sm);
-    color: var(--dim-color);
+    color: var(--dim-color-text);
     line-height: 1.4;
   }
 }
@@ -168,7 +168,7 @@
   padding: var(--space-md);
   border-radius: var(--radius-sm);
   font-style: italic;
-  color: var(--dim-color);
+  color: var(--dim-color-text);
   background: var(--window-bg-color);
   box-shadow: var(--box-shadow);
 

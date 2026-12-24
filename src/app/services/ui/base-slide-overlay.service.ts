@@ -99,14 +99,6 @@ export abstract class BaseSlideOverlayService<T> extends TauriBaseService {
     void animationsFinished(element).then(() => overlayRefToDispose.dispose());
   }
 
-  toggleOverlay(): void {
-    if (this._isOpen()) {
-      this.closeOverlay();
-    } else {
-      void this.openOverlay();
-    }
-  }
-
   async detachToStandaloneWindow(): Promise<void> {
     if (!this.vault.isAccessible()) return;
     const config = this.getStandaloneConfig();

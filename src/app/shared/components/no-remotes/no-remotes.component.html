@@ -41,11 +41,28 @@
     <mat-icon svgIcon="plus"></mat-icon>
     {{ 'modals.remoteConfig.title.add' | translate }}
   </button>
-  <button matButton type="button" (click)="importBackup()">
+  <button
+    matButton
+    type="button"
+    (click)="importBackup()"
+    [attr.title]="'backup.restore.title' | translate"
+  >
     <mat-icon svgIcon="download"></mat-icon>
     {{ 'titlebar.menu.import' | translate }}
   </button>
 </div>
+
+@if (canChooseConfig()) {
+  <button
+    matButton
+    type="button"
+    (click)="chooseConfigFile()"
+    [attr.title]="'home.emptyState.configFileHint' | translate"
+  >
+    <mat-icon svgIcon="file-lines"></mat-icon>
+    {{ 'home.emptyState.configFile' | translate }}
+  </button>
+}
 
 <button
   type="button"

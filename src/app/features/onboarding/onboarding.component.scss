@@ -162,7 +162,7 @@
 
       .card-description {
         font-size: var(--font-size-sm);
-        color: var(--dim-color);
+        color: var(--dim-color-text);
         line-height: 1.5;
         margin: 0;
       }
@@ -254,7 +254,7 @@
 
         .option-desc {
           font-size: var(--font-size-sm);
-          color: var(--dim-color);
+          color: var(--dim-color-text);
           margin: 0;
           line-height: 1.4;
         }
@@ -270,6 +270,17 @@
         transition: var(--transition-fast);
       }
     }
+  }
+}
+
+.tia-says {
+  flex-shrink: 0;
+  padding: 0 var(--space-md) var(--space-sm);
+
+  p {
+    margin: 0;
+    font-size: var(--font-size-sm);
+    line-height: 1.5;
   }
 }
 

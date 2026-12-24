@@ -11,6 +11,8 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { EventListenersService } from '../infrastructure/system/event-listeners.service';
 
+export type MascotTalk = 'all' | 'problems' | 'nothing';
+
 @Injectable({
   providedIn: 'root',
 })
@@ -31,6 +33,10 @@ export class AppSettingsService extends TauriBaseService {
   /** Tia, the mascot, may be seen. */
   public readonly isMascotShown = computed(
     () => this._options()?.['general.show_mascot']?.value === true
+  );
+  /** What Tia tells by itself. Asked for something, it always answers. */
+  public readonly mascotTalk = computed(
+    () => this._options()?.['general.mascot_talk']?.value as MascotTalk | undefined
   );
 
   constructor() {

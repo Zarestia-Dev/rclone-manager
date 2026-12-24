@@ -3,7 +3,7 @@
   padding: var(--space-sm);
   font-size: var(--font-size-sm);
   border-bottom: 1px solid var(--border-color);
-  color: var(--dim-color);
+  color: var(--dim-color-text);
 }
 
 .action-item {
@@ -111,7 +111,7 @@
 
     .action-sublabel {
       font-size: var(--font-size-xs);
-      color: var(--dim-color);
+      color: var(--dim-color-text);
       white-space: nowrap;
     }
   }
@@ -145,6 +145,6 @@
   transition: transform var(--transition-cubic);
 }
 
-.action-list.cdk-drop-list-dragging .action-item:not(.cdk-drag-placeholder) {
+.cdk-drop-list-dragging .action-item:not(.cdk-drag-placeholder) {
   transition: transform var(--transition-cubic);
 }

@@ -322,12 +322,6 @@ export class ExportModalComponent implements OnInit {
     this.showPassword.update(v => !v);
   }
 
-  toggleTypeMenu(): void {
-    if (!this.isExporting()) {
-      this.isTypeMenuExpanded.update(v => !v);
-    }
-  }
-
   selectOption(optionId: string): void {
     if (this.isExporting()) return;
     this.onExportOptionChange(optionId);

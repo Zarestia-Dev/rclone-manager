@@ -28,7 +28,6 @@ test.describe('main view', () => {
     for (const item of ['Light theme', 'Dark theme']) {
       await press(page, 'ArrowDown', `menuitemradio "${item}"`);
     }
-    await press(page, 'ArrowDown', 'menuitem "Search with Tia"');
     await press(page, 'ArrowDown', 'menuitem "Import"');
     await press(page, 'ArrowDown', 'menuitem "Export"');
     await press(page, 'ArrowDown', 'menuitem "Preferences"');
@@ -90,9 +89,9 @@ test.describe('main view', () => {
   });
 
   test('Tia tells a tip that the keyboard can go through and close', async ({ page, request }) => {
-    const setTips = (value: boolean): Promise<unknown> =>
-      invoke(request, 'save_setting', { category: 'general', key: 'show_mascot_tips', value });
-    await setTips(true);
+    const setTalk = (value: 'all' | 'problems'): Promise<unknown> =>
+      invoke(request, 'save_setting', { category: 'general', key: 'mascot_talk', value });
+    await setTalk('all');
     try {
       await page.reload();
       const tip = page.getByRole('region', { name: 'Tip from Tia' });
@@ -103,7 +102,7 @@ test.describe('main view', () => {
       await press(page, 'Escape', 'button "Search with Tia"');
       await expect(tip).toHaveCount(0);
     } finally {
-      await setTips(false);
+      await setTalk('problems');
     }
   });
 
@@ -138,6 +137,13 @@ test.describe('main view', () => {
       await expect(problem).toContainText('not-there');
       await problem.getByRole('button', { name: 'Edit Settings' }).focus();
       await page.keyboard.press('Enter');
+      await expect(page.locator('app-remote-config-modal')).toBeVisible();
+      // Tia comes along and points at the source that is not there. Escape closes only that.
+      const hint = page.getByRole('region', { name: 'Hint from Tia' });
+      await expect(hint).toContainText('not-there');
+      await expect(page.locator('[data-tia-mark]')).toHaveAttribute('data-tia', 'source');
+      await page.keyboard.press('Escape');
+      await expect(hint).toHaveCount(0);
       await expect(page.locator('app-remote-config-modal')).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(page.locator('app-remote-config-modal')).toHaveCount(0);

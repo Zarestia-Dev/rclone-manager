@@ -149,15 +149,7 @@ export class RcConsoleModalComponent {
   readonly engineVersion = computed(() => this.rcloneStatus.rcloneInfo()?.version ?? '');
   readonly enginePid = this.rcloneStatus.rclonePID;
   readonly engineActive = computed(() => this.rcloneStatus.rcloneStatus() === 'active');
-  /** Starts true so the button stays hidden until the platform is known. */
-  private readonly isLibrclone = signal(true);
-  /**
-   * The app owns the engine process only on a local desktop backend, where it starts rclone again
-   * once the process is gone. A remote rclone, or the library inside a phone app, is left alone.
-   */
-  readonly canRestartEngine = computed(
-    () => this.backend.activeBackend() === 'Local' && !this.isLibrclone()
-  );
+  readonly canRestartEngine = this.backend.canRestartEngine;
   /** The restart button was clicked once and waits for a second click. */
   readonly restartArmed = signal(false);
   readonly restartingEngine = signal(false);
@@ -249,10 +241,6 @@ export class RcConsoleModalComponent {
       if (el) el.scrollTop = el.scrollHeight;
     });
     void this.loadCommands();
-    void this.systemInfo.isLibrclone().then(
-      isLib => this.isLibrclone.set(isLib),
-      () => undefined
-    );
     this.destroyRef.onDestroy(() => clearTimeout(this.armTimer));
     // A new process may be a new build with calls the old one did not have.
     effect(() => {

@@ -1,19 +1,6 @@
 @let s = state;
 <header data-tauri-drag-region>
-  @if (!s.isLoading() && !s.loadFailed() && s.remotes().length && s.step() !== 'working') {
-    <button
-      type="button"
-      matIconButton
-      [attr.aria-pressed]="s.settingsOpen()"
-      [attr.aria-label]="'modals.wizard.settings.title' | translate"
-      [attr.title]="'modals.wizard.settings.title' | translate"
-      (click)="s.toggleSettings()"
-    >
-      <mat-icon svgIcon="gear"></mat-icon>
-    </button>
-  } @else {
-    <span class="ghost-header-spacer" aria-hidden="true"></span>
-  }
+  <span class="ghost-header-spacer" aria-hidden="true"></span>
   <p>{{ 'modals.wizard.title' | translate }}</p>
   <button
     type="button"
@@ -46,7 +33,7 @@
 
 <main data-tone="accent" [attr.aria-busy]="s.isLoading()">
   @let says = guide();
-  <app-tia-says [mood]="says?.mood ?? 'attentive'" [topic]="says?.title">
+  <app-tia-says [mood]="says?.mood ?? 'attentive'" [topic]="says?.title" [side]="side()">
     @if (says) {
       <h2>{{ says.title | translate: says.params }}</h2>
       @if (says.note) {
@@ -65,6 +52,18 @@
     }
   </app-tia-says>
 
+  @if (wishText(); as text) {
+    <div class="wish-strip">
+      <p>
+        {{ 'modals.wizard.wish.wrote' | translate }}
+        <span>{{ 'modals.tia.plan.said' | translate: { text } }}</span>
+      </p>
+      @if (s.canWriteToTia) {
+        <button matButton (click)="s.writeToTia()">{{ 'common.edit' | translate }}</button>
+      }
+    </div>
+  }
+
   @if (s.isLoading()) {
     <!-- The first step's own boxes without their content, so nothing jumps when it loads. -->
     <section
@@ -73,7 +72,7 @@
       [attr.aria-label]="'common.loading' | translate"
     >
       <div class="choice-grid" aria-hidden="true">
-        @for (goal of s.goals; track goal.id) {
+        @for (goal of s.goals(); track goal.id) {
           <div class="choice-card">
             <span class="skeleton-box animate-shimmer choice-skeleton"></span>
             <div class="skeleton-lines">
@@ -84,8 +83,6 @@
         }
       </div>
     </section>
-  } @else if (s.remotes().length && s.settingsOpen()) {
-    <app-wizard-settings-panel />
   } @else if (s.remotes().length) {
     @switch (s.step()) {
       @case ('goal') {
@@ -96,6 +93,9 @@
       }
       @case ('where') {
         <app-wizard-where-step />
+      }
+      @case ('chain') {
+        <app-wizard-chain-step />
       }
       @case ('when') {
         <app-wizard-when-step />
@@ -141,40 +141,61 @@
 
 @if (hasFooter()) {
   <footer>
-    @if (s.settingsOpen()) {
-      <span class="spacer"></span>
-      <button matButton="filled" data-tone="primary" (click)="s.toggleSettings()">
-        {{ 'modals.wizard.settings.done' | translate }}
-      </button>
-    } @else {
-      <button matButton (click)="s.back()">{{ 'common.back' | translate }}</button>
-      <span class="spacer"></span>
-      @switch (s.step()) {
-        @case ('where') {
+    <button matButton (click)="s.back()">{{ 'common.back' | translate }}</button>
+    <span class="spacer"></span>
+    @switch (s.step()) {
+      @case ('where') {
+        <button
+          matButton="filled"
+          data-tone="primary"
+          [disabled]="!s.whereValid()"
+          (click)="s.afterWhere()"
+        >
+          {{ 'common.continue' | translate }}
+        </button>
+      }
+      @case ('chain') {
+        <button
+          matButton="filled"
+          data-tone="primary"
+          [disabled]="!s.chain().length"
+          (click)="s.step.set('when')"
+        >
+          {{ 'common.continue' | translate }}
+        </button>
+      }
+      @case ('when') {
+        <button
+          matButton="filled"
+          data-tone="primary"
+          [disabled]="!s.scheduleValid()"
+          (click)="s.isChain() ? s.createChain() : s.toReview()"
+        >
+          {{ (s.isChain() ? 'modals.wizard.chain.create' : 'common.continue') | translate }}
+        </button>
+      }
+      @case ('review') {
+        @let previewing = s.preview().state === 'running';
+        @if (s.destination() === 'workflow') {
           <button
             matButton="filled"
             data-tone="primary"
-            [disabled]="!s.whereValid()"
-            (click)="s.afterWhere()"
+            [disabled]="previewing"
+            (click)="s.addJob()"
           >
-            {{ 'common.continue' | translate }}
+            <mat-icon svgIcon="workflow"></mat-icon>
+            {{ 'modals.wizard.review.addToWorkflow' | translate }}
           </button>
-        }
-        @case ('when') {
+        } @else {
+          @if (!s.plan()?.firstRunResync) {
+            <button matButton [disabled]="previewing" (click)="s.apply(false)">
+              {{ 'modals.wizard.review.saveOnly' | translate }}
+            </button>
+          }
           <button
             matButton="filled"
             data-tone="primary"
-            [disabled]="!s.scheduleValid()"
-            (click)="s.toReview()"
-          >
-            {{ 'common.continue' | translate }}
-          </button>
-        }
-        @case ('review') {
-          <button
-            matButton="filled"
-            data-tone="primary"
-            [disabled]="s.blockedByMountPlugin() || s.preview().state === 'running'"
+            [disabled]="s.blockedByMountPlugin() || previewing"
             (click)="s.apply()"
           >
             <mat-icon svgIcon="play"></mat-icon>

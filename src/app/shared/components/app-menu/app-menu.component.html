@@ -61,12 +61,6 @@
         </div>
         <mat-divider></mat-divider>
 
-        <button cdkMenuItem class="menu-item" (click)="openTia()">
-          <span>{{ 'modals.tia.title' | translate }}</span>
-          <span class="shortcut" aria-hidden="true">Ctrl + K</span>
-        </button>
-        <mat-divider></mat-divider>
-
         <!-- Import / Export -->
         <button cdkMenuItem class="menu-item" (click)="restoreSettings()">
           <span>{{ 'titlebar.menu.import' | translate }}</span>
@@ -133,6 +127,11 @@
         </button>
 
         <mat-divider></mat-divider>
+
+        <button cdkMenuItem class="menu-item" (click)="openTia()">
+          <span>{{ 'modals.tia.title' | translate }}</span>
+          <span class="shortcut" aria-hidden="true">Ctrl + K</span>
+        </button>
 
         <button cdkMenuItem class="menu-item" (click)="openKeyboardShortcutsModal()">
           <span>{{ 'titlebar.menu.shortcuts' | translate }}</span>

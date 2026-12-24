@@ -139,7 +139,7 @@ RClone Manager welcomes AI-assisted contributions, but the expectation is that y
         - Transitions: `var(--transition-fast)`, `var(--transition-standard)`
         - Elevated Backgrounds: `var(--bg-elevated)` (base 2%), and `var(--bg-elevated-1)` through `var(--bg-elevated-4)`
         - Interactive States: `var(--hover-bg-color)`, `var(--selected-bg-color)`
-        - Semantic Colors: `var(--window-bg-color)`, `var(--window-fg-color)`, `var(--dim-color)` (for all muted/secondary text), `var(--accent-color)`, `var(--primary-color)`, `var(--warn-color)` (for all errors/danger), `var(--yellow)`, `var(--orange)`, `var(--purple)`, `var(--card-bg-color)`, `var(--border-color)`
+        - Semantic Colors: `var(--window-bg-color)`, `var(--window-fg-color)`, `var(--dim-color-text)` (muted text that explains or labels something: descriptions, hints, section labels, empty states, placeholders), `var(--dim-color)` (secondary detail and icons), `var(--accent-color)`, `var(--primary-color)`, `var(--warn-color)` (for all errors/danger), `var(--yellow)`, `var(--orange)`, `var(--purple)`, `var(--card-bg-color)`, `var(--border-color)`
 
 14. **Async Task Spawning Standard (CRITICAL)**
     - **ALWAYS** use `crate::utils::spawn` (or `crate::utils::spawn_blocking`) and standard `tokio::task::JoinHandle` for asynchronous background task spawning across backend Rust code.

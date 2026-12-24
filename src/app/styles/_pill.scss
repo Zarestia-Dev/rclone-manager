@@ -126,7 +126,7 @@
       // Neutral: no tone, no variant.
       &:not([data-tone], [data-variant]) {
         background: var(--selected-bg-color);
-        color: var(--dim-color);
+        color: var(--dim-color-text);
 
         &:hover {
           background: var(--hover-bg-color);

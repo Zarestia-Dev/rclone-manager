@@ -350,15 +350,6 @@ export class VfsControlPanelComponent {
 
   // ============ Cache Actions ============
 
-  async forgetFile(path: string): Promise<void> {
-    await this.performAction(async fs => {
-      const res = await this.vfsService.forget(fs, path);
-      return res.forgotten?.length
-        ? this.translate.instant('shared.vfsControl.actions.messages.removed', { path })
-        : this.translate.instant('shared.vfsControl.actions.messages.removeFailed');
-    });
-  }
-
   async clearMetadataCache(): Promise<void> {
     this.loading.set(true);
     try {

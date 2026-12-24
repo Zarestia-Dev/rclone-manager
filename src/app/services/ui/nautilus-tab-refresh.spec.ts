@@ -129,7 +129,6 @@ describe('Nautilus operation refresh', () => {
       { remote: 'source', path: 'folder' },
     ]);
     expect(service.refreshTrigger()).toBe(1);
-    expect(service.refreshTriggerRight()).toBe(1);
     expect(service.tabs()[0].left.refreshTrigger()).toBe(1);
     expect(service.tabs()[0].right?.refreshTrigger()).toBe(1);
   });
@@ -245,7 +244,7 @@ describe('Nautilus operation refresh', () => {
     getRemotePaths.mockClear();
     finish({ sources: ['source:folder/file'] });
     TestBed.tick();
-    expect(service.refreshTriggerRight()).toBe(0);
+    expect(service.tabs()[0].right).toBeUndefined();
     expect(getRemotePaths).toHaveBeenCalledOnce();
   });
 

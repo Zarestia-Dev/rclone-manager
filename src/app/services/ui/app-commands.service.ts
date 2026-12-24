@@ -1,5 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
+import { BackendTranslationService } from '../i18n/backend-translation.service';
+import { BackendService } from '../infrastructure/system/backend.service';
+import { FileSystemService } from '../operations/file-system.service';
 import { MountManagementService } from '../operations/mount-management.service';
 import { ServeManagementService } from '../operations/serve-management.service';
 import { BackupRestoreUiService } from '../settings/backup-restore-ui.service';
@@ -25,6 +28,9 @@ export class AppCommandsService {
   private readonly flowOverlayService = inject(FlowOverlayService);
   private readonly navigation = inject(AppNavigationService);
   private readonly uiStateService = inject(UiStateService);
+  private readonly fileSystem = inject(FileSystemService);
+  private readonly backend = inject(BackendService);
+  private readonly backendTranslation = inject(BackendTranslationService);
 
   private readonly actionMap: Record<string, () => void | Promise<void>> = {
     'app.quit': () => this.quitApplication(),
@@ -36,6 +42,7 @@ export class AppCommandsService {
       this.modalService.openRemoteConfig();
     },
     'app.loadConfiguration': () => this.loadConfiguration(),
+    'app.chooseConfigFile': () => this.chooseConfigFile(),
     'app.exportConfiguration': () => this.exportConfiguration(),
     'app.openPreferences': () => this.openPreferences(),
     'app.openFlags': () => this.openRcloneFlags(),
@@ -108,6 +115,18 @@ export class AppCommandsService {
 
   private loadConfiguration(): void {
     this.backupRestoreUiService.launchRestoreFlow();
+  }
+
+  /** Lets the local rclone work with a config file of the user, with the remotes in it. */
+  private async chooseConfigFile(): Promise<void> {
+    // The picker says itself what went wrong; cancelled, there is nothing to say.
+    const path = await this.fileSystem.selectFile().catch(() => null);
+    if (!path) return;
+    try {
+      await this.backend.updateLocalBackendConfigPath(path);
+    } catch (error) {
+      this.notificationService.showError(this.backendTranslation.translateBackendMessage(error));
+    }
   }
 
   private exportConfiguration(): void {

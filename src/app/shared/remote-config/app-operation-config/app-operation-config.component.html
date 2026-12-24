@@ -100,6 +100,7 @@
           (opened)="cronPanelExpanded.set(true)"
           (closed)="cronPanelExpanded.set(false)"
           class="cron-panel"
+          data-tia="schedule"
         >
           <mat-expansion-panel-header>
             <mat-panel-title>
@@ -194,8 +195,7 @@
             <mat-panel-description>
               @if (isWatchEnabled() && isWatchPossible()) {
                 <span>
-                  {{ 'wizards.appOperation.watchDelay' | translate }}:
-                  <strong>{{ watchDelayValue() }}s</strong>
+                  {{ 'automation.card.watching' | translate: { count: watchDelayValue() } }}
                   @if (isWatchChangedOnly() && operationType() !== 'bisync') {
                     · <strong>{{ 'automation.monitoring.changedOnlyShort' | translate }}</strong>
                   }
@@ -459,7 +459,7 @@
 </ng-container>
 
 <ng-template #pathRow let-item let-isDest="isDest">
-  <div class="path-row-wrapper">
+  <div class="path-row-wrapper" [attr.data-tia]="isDest ? 'dest' : 'source'">
     <app-path-field
       [inList]="true"
       [control]="item.control"

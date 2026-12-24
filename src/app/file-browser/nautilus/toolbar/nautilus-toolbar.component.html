@@ -97,6 +97,7 @@
 
     <button
       class="nav-button nav-button--flush"
+      data-tia="path-options"
       (click)="$event.stopPropagation()"
       [cdkMenuTriggerFor]="pathOptionsMenu()"
       [attr.title]="'nautilus.toolbar.pathOptions' | translate"
@@ -129,6 +130,7 @@
 
     <button
       class="nav-button"
+      data-tia="view-options"
       [cdkMenuTriggerFor]="viewMenu()"
       [cdkMenuPosition]="[
         { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 8 },

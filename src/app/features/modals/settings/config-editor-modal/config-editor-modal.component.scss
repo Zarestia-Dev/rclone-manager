@@ -182,7 +182,7 @@ main.dull {
   padding-top: var(--space-sm);
   border-top: 1px solid var(--border-color);
   font-size: var(--font-size-xs);
-  color: var(--dim-color);
+  color: var(--dim-color-text);
 
   mat-icon {
     flex-shrink: 0;
@@ -228,7 +228,7 @@ main.dull {
 .unlock-hint {
   margin: 0;
   text-align: center;
-  color: var(--dim-color);
+  color: var(--dim-color-text);
 }
 
 .text-editor-surface {

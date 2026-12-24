@@ -448,4 +448,10 @@ describe('NavigationDispatcherService', () => {
       expect(mockQuickRunService.select).not.toHaveBeenCalled();
     });
   });
+
+  it('shows the builder of workflows', async () => {
+    await service.openBuilder();
+    expect(mockUiStateService.setFlowSubMode).toHaveBeenCalledExactlyOnceWith('builder');
+    expect(mockNavigation.openWorkspace).toHaveBeenCalledExactlyOnceWith('flow');
+  });
 });

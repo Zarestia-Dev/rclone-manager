@@ -199,7 +199,7 @@
   }
 
   .empty-text {
-    color: var(--dim-color);
+    color: var(--dim-color-text);
     font-style: italic;
     font-size: var(--font-size-sm);
   }
@@ -283,7 +283,7 @@
 .meta-help {
   font-size: var(--font-size-sm);
   line-height: 1.5;
-  color: var(--dim-color);
+  color: var(--dim-color-text);
   margin: 0;
 }
 

@@ -24,6 +24,7 @@ import {
   NAMES_ONLY,
   RemoteFileOperationsService,
 } from 'src/app/services/remote/remote-file-operations.service';
+import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
 import { AutomationService } from 'src/app/services/operations/automation.service';
@@ -966,6 +967,7 @@ describe('OperationConfigComponent', () => {
       TestBed.overrideProvider(ApiClientService, { useValue: {} });
       TestBed.overrideProvider(BackendTranslationService, { useValue: {} });
       TestBed.overrideProvider(AppSettingsService, { useValue: {} });
+      TestBed.overrideProvider(UiStateService, { useValue: {} });
       TestBed.overrideProvider(RemoteFacadeService, { useValue: { remoteSettings } });
       TestBed.overrideProvider(RemoteFileOperationsService, { useValue: { getStat } });
       TestBed.overrideProvider(MountManagementService, { useValue: { mountedRemotes } });

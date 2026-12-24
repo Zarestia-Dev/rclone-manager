@@ -35,7 +35,10 @@ export class NoRemotesComponent {
   private readonly modal = inject(ModalService);
   private readonly commands = inject(AppCommandsService);
   private readonly status = inject(RcloneStatusService);
-  readonly backend = inject(BackendService).activeBackend;
+  private readonly backends = inject(BackendService);
+  readonly backend = this.backends.activeBackend;
+  /** The config file of a remote backend is on its machine. */
+  readonly canChooseConfig = this.backends.isLocalBackend;
   readonly mascotShown = inject(AppSettingsService).isMascotShown;
 
   readonly connected = computed(() => this.status.rcloneStatus() === 'active');
@@ -62,6 +65,10 @@ export class NoRemotesComponent {
 
   importBackup(): void {
     this.commands.run('app.loadConfiguration');
+  }
+
+  chooseConfigFile(): void {
+    this.commands.run('app.chooseConfigFile');
   }
 
   manageBackends(): void {

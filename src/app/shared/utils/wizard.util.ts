@@ -1,4 +1,10 @@
-import { APP_CONFIG_DEFAULTS, REMOTE_CONFIG_KEYS, getOperationDef } from '@app/types';
+import {
+  APP_CONFIG_DEFAULTS,
+  DEFAULT_PROFILE_NAME,
+  RCLONE_PATH_KEYS,
+  REMOTE_CONFIG_KEYS,
+  getOperationDef,
+} from '@app/types';
 import type {
   CompletedTransfer,
   JobReport,
@@ -16,7 +22,7 @@ import { mountDriveLetter } from './path.utils';
 // operation. Nothing here names an rclone term; translations live under `modals.wizard`.
 
 export type WizardGoalId =
-  'access' | 'backup' | 'devices' | 'download' | 'migrate' | 'share' | 'explore';
+  'access' | 'backup' | 'devices' | 'download' | 'migrate' | 'share' | 'explore' | 'chain';
 
 export type WizardQuestionId = 'deleted' | 'keepOld' | 'device' | 'explore';
 
@@ -62,12 +68,17 @@ export const WIZARD_GOALS: readonly WizardGoal[] = [
   { id: 'migrate', icon: 'move', operation: 'move', questions: ['keepOld'] },
   { id: 'share', icon: 'tv', operation: 'serve', questions: ['device'] },
   { id: 'explore', icon: 'search', questions: ['explore'] },
+  // Makes no operation of its own: it puts the ones that are there in a workflow.
+  { id: 'chain', icon: 'workflow', questions: [] },
 ];
 
 /** The colour role of a goal card: the one of its operation, so it matches the dashboard. */
 export function goalTone(goal: WizardGoal): PillTone {
   return (goal.operation && getOperationDef(goal.operation)?.tone) || 'dim';
 }
+
+/** What a job of a workflow can do: something that ends, so the next job can follow. */
+export const JOB_GOALS: readonly WizardGoalId[] = ['backup', 'download', 'migrate', 'explore'];
 
 export type WizardAnswers = Partial<Record<WizardQuestionId, string>>;
 
@@ -116,7 +127,8 @@ export interface WizardSchedule {
 }
 
 export const HOURLY_CRON = '0 * * * *';
-export const DAILY_CRON = '0 2 * * *';
+/** In the evening, not at night: it runs only while the app is open, so while the computer is on. */
+export const DAILY_CRON = '0 18 * * *';
 
 export const DEFAULT_WATCH_DELAY = APP_CONFIG_DEFAULTS.watchDelay;
 export const DEFAULT_STARTUP_DELAY = APP_CONFIG_DEFAULTS.autoStartDelay;
@@ -164,14 +176,22 @@ export interface WizardPlan {
 
 const NO_OPTIONS: WizardScheduleOptions = { startup: false, watch: false, cron: false };
 
+/** A workflow has times of its own, for all its jobs; it does not watch a folder. */
+export const CHAIN_SCHEDULE_OPTIONS: WizardScheduleOptions = {
+  startup: true,
+  watch: false,
+  cron: true,
+};
+
 /** The triggers each flow offers: a watcher needs a local source, a mount only connects. */
 const SCHEDULE_OPTIONS: Readonly<Record<WizardFlow, WizardScheduleOptions>> = {
   stream: { startup: true, watch: false, cron: false },
   upload: { startup: true, watch: true, cron: true },
   twoWay: { startup: true, watch: true, cron: true },
   download: { startup: true, watch: false, cron: true },
-  cloudToCloud: NO_OPTIONS,
-  share: NO_OPTIONS,
+  // A copy can be repeated to keep the second cloud up to date; a move happens once.
+  cloudToCloud: { startup: false, watch: false, cron: true },
+  share: { startup: true, watch: false, cron: false },
   compare: NO_OPTIONS,
   cloudCompare: NO_OPTIONS,
   browse: NO_OPTIONS,
@@ -182,14 +202,18 @@ export function effectiveSchedule(
   wizardPlan: WizardPlan,
   schedule: WizardSchedule
 ): WizardSchedule {
-  const { startup, watch, cron } = wizardPlan.scheduleOptions;
-  return {
-    ...schedule,
-    startup: startup && schedule.startup,
-    watch: watch && schedule.watch,
-    cron: cron ? schedule.cron : null,
-  };
+  return allowedSchedule(wizardPlan.scheduleOptions, schedule);
 }
+
+const allowedSchedule = (
+  { startup, watch, cron }: WizardScheduleOptions,
+  schedule: WizardSchedule
+): WizardSchedule => ({
+  ...schedule,
+  startup: startup && schedule.startup,
+  watch: watch && schedule.watch,
+  cron: cron ? schedule.cron : null,
+});
 
 /** Whether the wizard has anything to ask on the "when" step. */
 export const hasScheduleStep = (wizardPlan: WizardPlan): boolean =>
@@ -223,7 +247,10 @@ const SERVE_TYPE_OF_DEVICE: Readonly<Record<string, WizardServeType>> = {
   tv: 'dlna',
 };
 
-/** Turns the answers into a plan; null until every question of the goal is answered. */
+/**
+ * Turns the answers into a plan; null until every question of the goal is answered, and for a
+ * workflow, which is a chain of jobs and no operation.
+ */
 export function resolvePlan(goalId: WizardGoalId, answers: WizardAnswers): WizardPlan | null {
   const goal = getGoal(goalId);
   if (nextQuestion(goal, answers) !== null) return null;
@@ -241,12 +268,9 @@ export function resolvePlan(goalId: WizardGoalId, answers: WizardAnswers): Wizar
     case 'download':
       return plan(goalId, 'copy', 'download', MANUAL_SCHEDULE);
     case 'migrate':
-      return plan(
-        goalId,
-        answers.keepOld === 'move' ? 'move' : 'copy',
-        'cloudToCloud',
-        MANUAL_SCHEDULE
-      );
+      return answers.keepOld === 'move'
+        ? plan(goalId, 'move', 'cloudToCloud', MANUAL_SCHEDULE, { scheduleOptions: NO_OPTIONS })
+        : plan(goalId, 'copy', 'cloudToCloud', MANUAL_SCHEDULE);
     case 'share':
       return plan(goalId, 'serve', 'share', MANUAL_SCHEDULE, {
         serveType: SERVE_TYPE_OF_DEVICE[answers.device ?? ''] ?? 'webdav',
@@ -260,6 +284,100 @@ export function resolvePlan(goalId: WizardGoalId, answers: WizardAnswers): Wizar
         default:
           return plan(goalId, undefined, 'browse', MANUAL_SCHEDULE);
       }
+    case 'chain':
+      return null;
+  }
+}
+
+/** Which way the files of a goal go, also while a question of it is open; null when that decides it. */
+export function flowOfGoal(goalId: WizardGoalId, answers: WizardAnswers): WizardFlow | null {
+  switch (goalId) {
+    case 'backup':
+      return 'upload';
+    case 'migrate':
+      return 'cloudToCloud';
+    case 'share':
+      return 'share';
+    default:
+      return resolvePlan(goalId, answers)?.flow ?? null;
+  }
+}
+
+// ── A wish written in a sentence ────────────────────────────────────────────
+
+/** A cloud a wish names: one that is there, or the one that is added first. */
+export interface WishCloud {
+  readonly remote?: string;
+  /** The type of a remote that is not there yet. */
+  readonly provider?: string;
+  /** The folder in it; left out when nobody named one. */
+  readonly path?: string;
+  /** What the user calls a folder in it, which only they can find: the wizard asks for it. */
+  readonly folder?: string;
+}
+
+/** One job of a wish, with everything that is known about it. */
+export interface WishJob {
+  readonly goal: WizardGoalId;
+  /** Only what was written: the wizard asks for the rest. */
+  readonly answers: WizardAnswers;
+  readonly localPath?: string;
+  readonly cloud?: WishCloud;
+  /** The other cloud of a copy between two. */
+  readonly target?: WishCloud;
+}
+
+/** What the user wrote, read as jobs. The wizard opens filled in with it. */
+export interface WizardWish {
+  readonly text: string;
+  /** More than one is a workflow. */
+  readonly jobs: readonly WishJob[];
+  readonly schedule: WizardSchedule;
+  /** The next job runs even if the one before it failed. */
+  readonly goOn: boolean;
+  readonly notify: boolean;
+}
+
+/** The part of a schedule jobs of these kinds can keep, or a workflow of several; null for none. */
+export function wishedSchedule(
+  jobs: readonly WishJob[],
+  schedule: WizardSchedule
+): WizardSchedule | null {
+  const flow = jobs.length === 1 ? flowOfGoal(jobs[0].goal, jobs[0].answers) : null;
+  const options =
+    jobs.length > 1 ? CHAIN_SCHEDULE_OPTIONS : flow ? SCHEDULE_OPTIONS[flow] : NO_OPTIONS;
+  const allowed = allowedSchedule(options, schedule);
+  return allowed.startup || allowed.watch || allowed.cron ? allowed : null;
+}
+
+/** What the wizard still asks about a job: its open questions, then the folders or the login. */
+export function openQuestions(job: WishJob): (WizardQuestionId | 'where' | 'login')[] {
+  const asked = getGoal(job.goal).questions.filter(q => job.answers[q] === undefined);
+  if (!knowsWhere(job)) return [...asked, 'where'];
+  // A share that asks for a login gets it on the same screen as the folders.
+  const login = sharesWithLogin(resolvePlan(job.goal, job.answers)?.serveType);
+  return login ? [...asked, 'login'] : asked;
+}
+
+/** Whether the wizard knows every folder and cloud of the job, so it need not ask where. */
+export function knowsWhere(job: WishJob): boolean {
+  if (!job.cloud || (job.cloud.folder && job.cloud.path === undefined)) return false;
+  switch (flowOfGoal(job.goal, job.answers)) {
+    case 'upload':
+    case 'twoWay':
+    case 'compare':
+      return !!job.localPath;
+    case 'cloudToCloud':
+    case 'cloudCompare':
+      return !!job.target;
+    // Everything in a cloud is rarely what someone wants to download, so the folder is asked.
+    case 'download':
+      return job.cloud.path !== undefined;
+    // An open question decides what the job is, and so what it needs.
+    case null:
+      return false;
+    default:
+      return true;
   }
 }
 
@@ -352,7 +470,7 @@ export interface WizardFacts {
   /** Bytes used on the remote (rclone `about`), when the backend reports it. */
   readonly cloudUsed?: number;
   readonly cloudFree?: number;
-  /** Bytes in the chosen remote folder (rclone `size`), when it was measured. */
+  /** Bytes in what is chosen on the remote: the measured folder (rclone `size`) or the whole cloud. */
   readonly remoteFolderSize?: number;
   /** Bytes in the chosen local folder, when it was measured. */
   readonly localFolderSize?: number;
@@ -374,12 +492,6 @@ export interface WizardAdvice {
 /** Leave a margin: a disk that is 90% full after the copy is not a good place for it. */
 const TIGHT_RATIO = 0.9;
 
-/** The amount the local side has to hold: the chosen folder, or everything the remote holds. */
-export function incomingBytes(wizardPlan: WizardPlan, facts: WizardFacts): number | undefined {
-  if (wizardPlan.flow !== 'download' && wizardPlan.flow !== 'twoWay') return undefined;
-  return facts.remoteFolderSize ?? facts.cloudUsed;
-}
-
 /** Advice from measured numbers only. Unknown numbers give no advice; nothing is estimated. */
 export function planAdvice(wizardPlan: WizardPlan, facts: WizardFacts): WizardAdvice | null {
   if (wizardPlan.flow === 'stream') {
@@ -393,7 +505,9 @@ export function planAdvice(wizardPlan: WizardPlan, facts: WizardFacts): WizardAd
       : null;
   }
 
-  const incoming = incomingBytes(wizardPlan, facts);
+  // The local side has to hold what comes in.
+  const receives = wizardPlan.flow === 'download' || wizardPlan.flow === 'twoWay';
+  const incoming = receives ? facts.remoteFolderSize : undefined;
   if (incoming !== undefined && facts.localFree !== undefined) {
     const bytes = { size: incoming, free: facts.localFree };
     if (incoming > facts.localFree) return { key: 'tooBigForDisk', tone: 'warn', bytes };
@@ -552,7 +666,8 @@ export function buildPlanQuickRun(
     case 'twoWay':
       rclone['path1'] = targets.localPath;
       rclone['path2'] = remote;
-      // Bisync refuses to run without its listings; the first run builds them.
+      // Bisync refuses to run without its listings; the first run builds them. The backend turns
+      // this off once a run with it succeeded.
       if (wizardPlan.firstRunResync) rclone['resync'] = true;
       break;
     case 'cloudToCloud':
@@ -591,18 +706,21 @@ export function buildPlanQuickRun(
 // ── Where the wizard keeps what it sets up ──────────────────────────────────
 
 /** A Quick Run lives under Flow; a profile lives on the remote's page in the main menu. */
-export type WizardDestination = 'quick_run' | 'profile';
+export type WizardSetupKind = 'quick_run' | 'profile';
 
-/** What the settings store: a destination, or `auto` to follow the startup view. */
-export type WizardDestinationSetting = 'auto' | WizardDestination;
+/** A setup of its own, or a job in a workflow. */
+export type WizardDestination = WizardSetupKind | 'workflow';
+
+/** What the settings store: a kind, or `auto` to follow the place the wizard was opened from. */
+export type WizardDestinationSetting = 'auto' | WizardSetupKind;
 
 /**
- * The destination the settings ask for. `auto` follows the startup view: the main menu keeps
- * profiles, the other views keep Quick Runs.
+ * The kind of setup the settings ask for. `auto` follows the workspace the wizard was opened from:
+ * Flow keeps Quick Runs, the others keep profiles.
  */
-export function resolveDestination(setting: unknown, defaultView: unknown): WizardDestination {
+export function resolveDestination(setting: unknown, view: unknown): WizardSetupKind {
   if (setting === 'quick_run' || setting === 'profile') return setting;
-  return defaultView === 'flow' || defaultView === 'nautilus' ? 'quick_run' : 'profile';
+  return view === 'flow' ? 'quick_run' : 'profile';
 }
 
 /** `name`, or `name-2`, `name-3` … when the name is taken. */
@@ -617,12 +735,43 @@ export interface WizardProfileSave {
   readonly name: string;
   /** What to save with the remote's settings: each map that changed, with the new entry added. */
   readonly settings: Readonly<Record<string, Record<string, unknown>>>;
+  /** The unused Default profile whose place the new one takes, as it was. */
+  readonly replacedDefault?: unknown;
+  /** The name of the VFS profile that was added for it. */
+  readonly addedVfsProfile?: string;
+}
+
+/**
+ * Whether a Default profile is still the one the app made together with the remote: it has no
+ * folder and no settings of the app, and `rclone` holds every option it has. Replacing it by a
+ * profile with these options loses nothing.
+ */
+function isUnusedDefault(profile: unknown, rclone: Readonly<Record<string, unknown>>): boolean {
+  if (!profile || typeof profile !== 'object') return false;
+  const own = profile as Partial<Record<'app' | 'rclone', Record<string, unknown>>>;
+  const options = own.rclone ?? {};
+  return (
+    !Object.keys(own.app ?? {}).length &&
+    !RCLONE_PATH_KEYS.some(key => key in options) &&
+    Object.entries(options).every(([key, value]) => rclone[key] === value)
+  );
+}
+
+/** Whether two sets of options are the same, in any order. */
+function sameOptions(a: unknown, b: Readonly<Record<string, unknown>>): boolean {
+  if (!a || typeof a !== 'object') return false;
+  const entries = Object.entries(a);
+  return (
+    entries.length === Object.keys(b).length && entries.every(([key, value]) => b[key] === value)
+  );
 }
 
 /**
  * The same operation as a profile of the remote, in the shape the profile editor saves: the
  * paths and options in `rclone`, the schedule in `app`, and the VFS options in a VFS profile the
- * profile points to. A name that is taken gets a number, so nothing that exists is replaced.
+ * profile points to. A name that is taken gets a number, so nothing the user made is replaced.
+ * Only what the app adds to a new remote is used: the new profile takes the place of a Default one
+ * nobody set up, and the Default VFS profile serves it when it has the same options.
  * `existing` is what the remote's settings hold now.
  */
 export function buildPlanProfile(
@@ -640,21 +789,33 @@ export function buildPlanProfile(
       : {};
   };
 
-  const profiles = mapOf(configKey);
-  const name = uniqueName(input.name, Object.keys(profiles));
   const { vfs, ...rclone } = input.config.rclone;
+  const { [DEFAULT_PROFILE_NAME]: defaultProfile, ...others } = mapOf(configKey);
+  const replaces = isUnusedDefault(defaultProfile, rclone);
+  const profiles = replaces ? others : mapOf(configKey);
+  const name = uniqueName(input.name, Object.keys(profiles));
   const app = { ...input.config.app };
   delete app.showOnTray;
 
   const settings: Record<string, Record<string, unknown>> = {};
+  let addedVfsProfile: string | undefined;
   if (vfs && typeof vfs === 'object' && Object.keys(vfs).length) {
     const vfsProfiles = mapOf(REMOTE_CONFIG_KEYS.vfs);
-    const vfsName = uniqueName(name, Object.keys(vfsProfiles));
-    app.vfsProfile = vfsName;
-    settings[REMOTE_CONFIG_KEYS.vfs] = { ...vfsProfiles, [vfsName]: vfs };
+    if (sameOptions(vfsProfiles[DEFAULT_PROFILE_NAME], vfs as Record<string, unknown>)) {
+      app.vfsProfile = DEFAULT_PROFILE_NAME;
+    } else {
+      addedVfsProfile = uniqueName(name, Object.keys(vfsProfiles));
+      app.vfsProfile = addedVfsProfile;
+      settings[REMOTE_CONFIG_KEYS.vfs] = { ...vfsProfiles, [addedVfsProfile]: vfs };
+    }
   }
   settings[configKey] = { ...profiles, [name]: { app, rclone } };
-  return { name, settings };
+  return {
+    name,
+    settings,
+    ...(replaces && { replacedDefault: defaultProfile }),
+    ...(addedVfsProfile && { addedVfsProfile }),
+  };
 }
 
 /**
@@ -672,13 +833,6 @@ export function asDryRun(input: QuickRunInput): QuickRunInput {
       ),
     },
   };
-}
-
-/** The config to keep once bisync's first run built its listings. */
-export function withoutResync(config: QuickRunInput['config']): QuickRunInput['config'] {
-  const rclone = { ...config.rclone };
-  delete rclone['resync'];
-  return { ...config, rclone };
 }
 
 // ── Sharing: where to connect ──────────────────────────────────────────────
@@ -1048,7 +1202,35 @@ export interface ExistingSetup {
   readonly operationType: PrimaryActionType;
   /** What the setup does, to tell whether another one would do the same. */
   readonly signature: string;
+  /** Between which folders, and how. */
+  readonly route: SetupRoute;
 }
+
+export interface SetupRoute {
+  readonly flow: WizardFlow;
+  /** The local folder; empty between two clouds. */
+  readonly local: string;
+  readonly cloud: CloudSide;
+  readonly target: CloudSide | null;
+  /** What a share serves, or an operation the wizard does not make for this flow; else empty. */
+  readonly kind: string;
+}
+
+/** A job that was described in the wizard and exists only in the workflow it is for. */
+export interface NewJob extends Pick<
+  ExistingSetup,
+  'key' | 'name' | 'remoteName' | 'operationType'
+> {
+  readonly kind: 'new';
+  readonly options: Record<string, unknown>;
+}
+
+/** A job of a workflow: one that is set up already, or a new one. */
+export type ChainJob = ExistingSetup | NewJob;
+
+/** The jobs that end, so another one can follow. A mount or a share runs until it is stopped. */
+export const isChainable = ({ operationType }: Pick<ExistingSetup, 'operationType'>): boolean =>
+  !!getOperationDef(operationType)?.isSyncType;
 
 export interface SetupSource {
   readonly kind: 'quick_run' | 'profile';
@@ -1059,7 +1241,7 @@ export interface SetupSource {
   readonly config: unknown;
 }
 
-interface CloudSide {
+export interface CloudSide {
   readonly remote: string;
   readonly path: string;
 }
@@ -1179,6 +1361,7 @@ export function describeSetup(
       target: target ? `${target.remote}:${cloudPath(target.path)}` : '',
       kind,
     }),
+    route: { flow, local, cloud, target, kind },
   };
 }
 
@@ -1207,4 +1390,28 @@ export function findSameSetup(
 ): ExistingSetup | null {
   const signature = planSignature(wizardPlan, targets);
   return signature ? (setups.find(s => s.signature === signature) ?? null) : null;
+}
+
+/**
+ * The setup that already does what a job of a wish asks for. A folder nobody wrote may be any one,
+ * and so may what happens to deleted files: the setup that is there has its own answer.
+ */
+export function findWishedSetup(
+  setups: readonly ExistingSetup[],
+  job: WishJob
+): ExistingSetup | undefined {
+  const { cloud, target, localPath } = job;
+  const flow = flowOfGoal(job.goal, job.answers);
+  if (!flow || flow === 'share' || !cloud?.remote || !knowsWhere(job)) return undefined;
+  const isAt = (side: CloudSide | null, wanted: WishCloud | undefined): boolean =>
+    side?.remote === wanted?.remote &&
+    (wanted?.path === undefined || cloudPath(side?.path ?? '') === cloudPath(wanted.path));
+  return setups.find(
+    ({ route }) =>
+      route.flow === flow &&
+      !route.kind &&
+      (localPath === undefined || trimPath(route.local) === trimPath(localPath)) &&
+      isAt(route.cloud, cloud) &&
+      isAt(route.target, target)
+  );
 }

@@ -4,7 +4,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkflowEngineService } from '../flow/workflow-engine.service';
 import { JobManagementService } from '../operations/job-management.service';
-import { AppSettingsService } from '../settings/app-settings.service';
+import { AppSettingsService, MascotTalk } from '../settings/app-settings.service';
 import { ModalService } from './modal.service';
 import { NavigationDispatcherService } from './navigation-dispatcher.service';
 import { LocalStorageService } from './state/local-storage.service';
@@ -17,7 +17,7 @@ const ago = (minutes: number): string => new Date(NOW - minutes * MINUTE).toISOS
 describe('TiaAwayService', () => {
   const jobs = signal<unknown[]>([]);
   const workflowRuns = signal<Record<string, { state: string }>>({});
-  const options = signal<Record<string, { value: unknown }>>({});
+  const mascotTalk = signal<MascotTalk>('all');
   const isTiaOpen = signal(false);
   const openTia = vi.fn();
   const openJobDetail = vi.fn();
@@ -32,7 +32,7 @@ describe('TiaAwayService', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: TranslateService, useValue: { instant: (key: string): string => `t:${key}` } },
-        { provide: AppSettingsService, useValue: { options } },
+        { provide: AppSettingsService, useValue: { mascotTalk } },
         { provide: JobManagementService, useValue: { jobs, whatOf: (): string => 'a.txt' } },
         {
           provide: WorkflowEngineService,
@@ -84,7 +84,7 @@ describe('TiaAwayService', () => {
     stored = new Map();
     jobs.set([]);
     workflowRuns.set({});
-    options.set({ 'general.show_mascot_tips': { value: true } });
+    mascotTalk.set('all');
     isTiaOpen.set(false);
     start();
   });
@@ -114,6 +114,23 @@ describe('TiaAwayService', () => {
     });
     void service.current()?.open();
     expect(openJobDetail).toHaveBeenCalledExactlyOnceWith(jobs()[1]);
+  });
+
+  it('knows what ended last whether the user was away or not, failures too', () => {
+    const workflow = { workflowId: 'w1', workflowName: 'Weekend', nodeId: 'n1', ancestors: [] };
+    workflowRuns.set({ w1: { state: 'failed' } });
+    jobs.set([
+      job(30, 'photos'),
+      job(5, 'music', { status: 'Failed' }),
+      job(2, 'stopped', { status: 'Stopped' }),
+      job(9, '', { starter: { kind: 'quick_run', id: 'qr', name: 'Step', workflow } }),
+    ]);
+    expect(service.runs()).toEqual([]);
+    expect(service.lastRuns().map(({ name, failed }) => [name, failed])).toEqual([
+      ['gdrive · music', true],
+      ['Weekend', true],
+      ['gdrive · photos', false],
+    ]);
   });
 
   it('opens the news once and falls silent', () => {
@@ -237,9 +254,9 @@ describe('TiaAwayService', () => {
   it('is quiet once the panel has listed it, or when tips are off', () => {
     jobs.set([job(30, 'photos')]);
     wasAway(60);
-    options.set({ 'general.show_mascot_tips': { value: false } });
+    mascotTalk.set('problems');
     expect(service.current()).toBeNull();
-    options.set({ 'general.show_mascot_tips': { value: true } });
+    mascotTalk.set('all');
     isTiaOpen.set(true);
     TestBed.tick();
     expect(service.current()).toBeNull();

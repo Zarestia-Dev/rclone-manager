@@ -1,18 +1,18 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { TranslatePipe } from '@ngx-translate/core';
-import { EscapeCloseDirective } from 'src/app/shared/directives/escape-close.directive';
 import { FormatEtaPipe } from 'src/app/shared/pipes/format-eta.pipe';
 import { FormatFileSizePipe } from 'src/app/shared/pipes/format-file-size.pipe';
 import { MascotMood } from 'src/app/shared/components/mascot/mascot.component';
 import { TiaSaysComponent } from 'src/app/shared/components/tia-says/tia-says.component';
 import { WizardState } from './wizard.state';
-import { WizardSettingsPanelComponent } from './settings-panel.component';
 import { WizardGoalStepComponent } from './steps/goal-step.component';
 import { WizardQuestionStepComponent } from './steps/question-step.component';
 import { WizardWhereStepComponent } from './steps/where-step.component';
+import { WizardChainStepComponent } from './steps/chain-step.component';
 import { WizardWhenStepComponent } from './steps/when-step.component';
 import { WizardReviewStepComponent } from './steps/review-step.component';
 import { WizardDoneStepComponent } from './steps/done-step.component';
@@ -32,7 +32,7 @@ interface WizardGuide {
  */
 @Component({
   selector: 'app-wizard-modal',
-  hostDirectives: [EscapeCloseDirective],
+  host: { '(document:keydown.escape)': 'onEscape($event)' },
   imports: [
     MatButtonModule,
     MatIconModule,
@@ -41,10 +41,10 @@ interface WizardGuide {
     FormatEtaPipe,
     FormatFileSizePipe,
     TiaSaysComponent,
-    WizardSettingsPanelComponent,
     WizardGoalStepComponent,
     WizardQuestionStepComponent,
     WizardWhereStepComponent,
+    WizardChainStepComponent,
     WizardWhenStepComponent,
     WizardReviewStepComponent,
     WizardDoneStepComponent,
@@ -60,6 +60,8 @@ interface WizardGuide {
 })
 export class WizardModalComponent implements OnInit {
   protected readonly state = inject(WizardState);
+  private readonly dialog = inject(MatDialog);
+  private readonly dialogRef = inject(MatDialogRef);
 
   /** The bar says how far along the questions are; it has nothing to say when the list is empty. */
   protected readonly showsProgress = computed(() => {
@@ -69,7 +71,9 @@ export class WizardModalComponent implements OnInit {
       !s.loadFailed() &&
       s.remotes().length > 0 &&
       s.step() !== 'done' &&
-      !s.settingsOpen()
+      // A job of a workflow is one of several rounds, so there is no end to be near to.
+      !s.jobOnly() &&
+      !(s.isChain() && s.hasNewJobs())
     );
   });
 
@@ -77,8 +81,20 @@ export class WizardModalComponent implements OnInit {
   protected readonly hasFooter = computed(() => {
     const s = this.state;
     if (s.isLoading() || s.loadFailed() || !s.remotes().length) return false;
-    return s.settingsOpen() || ['question', 'where', 'when', 'review'].includes(s.step());
+    if (s.step() === 'goal' && s.addingJob()) return true;
+    return ['question', 'where', 'chain', 'when', 'review'].includes(s.step());
   });
+
+  /** What the user wrote stays in sight while the wizard asks and sums up. */
+  protected readonly wishText = computed(() => {
+    const s = this.state;
+    return !s.isLoading() && this.hasFooter() && s.step() !== 'goal' ? s.wish()?.text : undefined;
+  });
+
+  /** Tia changes sides from one screen to the next. */
+  protected readonly side = computed(() =>
+    ['question', 'chain', 'when'].includes(this.state.step()) ? 'left' : 'right'
+  );
 
   /** What Tia says on this screen; nothing until the clouds are loaded. */
   protected readonly guide = computed<WizardGuide | null>(() => {
@@ -87,26 +103,29 @@ export class WizardModalComponent implements OnInit {
     if (s.isLoading()) return null;
     if (s.loadFailed()) return { mood: 'lost', title: 'modals.wizard.loadFailed' };
     if (!s.remotes().length) return { mood: 'telling', title: 'modals.wizard.noRemotes' };
-    if (s.settingsOpen()) {
-      return {
-        mood: 'attentive',
-        title: 'modals.wizard.settings.title',
-        note: 'modals.wizard.settings.subtitle',
-      };
-    }
     switch (s.step()) {
-      case 'goal':
+      case 'goal': {
+        const hello = s.jobOnly()
+          ? 'job'
+          : s.folder
+            ? 'folder'
+            : s.data?.created && s.data.remoteName === remote
+              ? 'created'
+              : 'default';
         return {
-          mood: 'greeting',
-          title: `modals.wizard.hello.${s.data?.remoteName === remote ? 'created' : 'default'}`,
+          mood: s.addingJob() ? 'telling' : 'greeting',
+          title: `modals.wizard.hello.${hello}`,
           note: 'modals.wizard.hello.subtitle',
-          params: { remote },
+          params: { remote, folder: s.folder },
         };
+      }
       case 'question':
         return {
           mood: 'telling',
           title: `modals.wizard.questions.${s.question()}.title`,
-          note: `modals.wizard.about.${s.question()}.same`,
+          note: s.asksTheRest()
+            ? 'modals.wizard.wish.rest'
+            : `modals.wizard.about.${s.question()}.same`,
         };
       case 'where': {
         const about = s.whereAbout();
@@ -116,6 +135,12 @@ export class WizardModalComponent implements OnInit {
           note: about ? `modals.wizard.about.where.${about}` : undefined,
         };
       }
+      case 'chain':
+        return {
+          mood: 'telling',
+          title: 'modals.wizard.chain.heading',
+          note: 'modals.wizard.chain.subtitle',
+        };
       case 'when':
         return {
           mood: 'telling',
@@ -143,8 +168,11 @@ export class WizardModalComponent implements OnInit {
             note: 'modals.wizard.undo.removed',
           };
         }
+        if (s.doneKey() === 'twoWayFailed') {
+          return { mood: 'lost', title: 'modals.wizard.done.twoWayFailed' };
+        }
         return {
-          mood: s.doneKey() === 'twoWayFailed' ? 'lost' : 'pleased',
+          mood: 'pleased',
           title: 'modals.wizard.done.title',
           note: `modals.wizard.done.${s.doneKey()}`,
           params: {
@@ -158,5 +186,14 @@ export class WizardModalComponent implements OnInit {
 
   ngOnInit(): void {
     this.state.init();
+  }
+
+  /** One step back, like the back gesture of a phone: the answers are not lost to one key. */
+  protected onEscape(event: Event): void {
+    // A wizard in a window of its own is not in the list of dialogs.
+    const top = this.dialog.openDialogs.at(-1);
+    if (event.defaultPrevented || (top && top !== this.dialogRef)) return;
+    if (this.hasFooter()) this.state.back();
+    else this.state.close();
   }
 }

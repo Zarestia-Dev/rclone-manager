@@ -94,19 +94,16 @@
 @mixin collapsible-drawer-tool {
   @include collapsible-drawer-panel;
 
-  > [class$="-inner"],
-  .drawer-inner {
+  > [class$="-inner"] {
     @include collapsible-drawer-inner;
   }
 
   header,
-  [class$="-header"],
-  .drawer-header {
+  [class$="-header"] {
     @include collapsible-drawer-header;
   }
 
-  [class$="-body"],
-  .drawer-body {
+  [class$="-body"] {
     @include collapsible-drawer-body;
   }
 }
@@ -129,7 +126,7 @@
   .description {
     margin: 0;
     font-size: var(--font-size-md);
-    color: var(--dim-color);
+    color: var(--dim-color-text);
     line-height: 1.4;
   }
 
@@ -333,7 +330,7 @@
 
     .toggle-desc {
       font-size: var(--font-size-sm);
-      color: var(--dim-color);
+      color: var(--dim-color-text);
       line-height: 1.4;
       margin: 0;
     }

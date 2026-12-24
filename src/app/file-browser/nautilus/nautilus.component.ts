@@ -414,6 +414,7 @@ export class NautilusComponent implements OnInit {
     this.destroyRef.onDestroy(() => {
       this._splitDragCleanup?.();
       this.nautilusService.setWindowTitle('RClone Manager');
+      if (!this.isPickerMode()) this.nautilusService.shownFolder.set(null);
       this.releaseSearchHistory?.();
       this.releaseSelectionHistory?.();
       this.uiStateService.unregisterMobileSidebar('nautilus');
@@ -487,6 +488,19 @@ export class NautilusComponent implements OnInit {
       } else {
         this.isCurrentPathRegistered.set(false);
       }
+    });
+
+    effect(() => {
+      if (this.isPickerMode()) return;
+      const remote = this.tabSvc.activeRemote();
+      const path = this.tabSvc.activePath();
+      this.nautilusService.shownFolder.set(
+        !remote
+          ? null
+          : remote.isLocal
+            ? { localPath: this.pathService.getFullDisplayPath(remote, path) }
+            : { remote: remote.name, path }
+      );
     });
 
     // Fallback: apply initialLocation if remote data wasn't ready during setupInitialTab.

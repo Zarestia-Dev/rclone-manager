@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { JOB_STATUS, JobInfo, QuickRun, QuickRunInput } from '@app/types';
 import { WizardService } from './wizard.service';
 import { QuickRunService } from './quick-run.service';
+import { WorkflowStorageService } from './workflow-storage.service';
 import { ApiClientService } from '../infrastructure/platform/api-client.service';
 import { NotificationService } from '../ui/notification.service';
 import { BackendTranslationService } from '../i18n/backend-translation.service';
@@ -24,7 +25,7 @@ import { WindowsMountTargetService } from '../operations/windows-mount-target.se
 import { JobManagementService } from '../operations/job-management.service';
 import { MountManagementService } from '../operations/mount-management.service';
 import { ServeManagementService } from '../operations/serve-management.service';
-import { resolvePlan } from 'src/app/shared/utils/wizard.util';
+import { ExistingSetup, MANUAL_SCHEDULE, resolvePlan } from 'src/app/shared/utils/wizard.util';
 
 const input = (rclone: Record<string, unknown> = {}): QuickRunInput => ({
   name: 'Drive backup',
@@ -55,6 +56,8 @@ describe('WizardService', () => {
   const mountedRemotes = signal<{ starter?: unknown }[]>([]);
   const runningServes = signal<{ starter?: unknown }[]>([]);
   const quickRunList = signal<{ id: string }[]>([]);
+  const workflows = signal<{ name: string }[]>([]);
+  const saveWorkflow = vi.fn();
   const unmountRemote = vi.fn();
   const stopServe = vi.fn();
   const mountsOf = vi.fn();
@@ -153,6 +156,7 @@ describe('WizardService', () => {
           provide: QuickRunService,
           useValue: { save, start, remove, stop, refresh, quickRuns: quickRunList },
         },
+        { provide: WorkflowStorageService, useValue: { workflows, saveWorkflow } },
         {
           provide: JobManagementService,
           useValue: {
@@ -476,24 +480,38 @@ describe('WizardService', () => {
       expect(saveSetting).not.toHaveBeenCalled();
     });
 
-    it('drops resync after a successful first two-way run', async () => {
+    it('waits for the first two-way run, and leaves the resync flag to the backend', async () => {
       const plan = resolvePlan('devices', {});
       if (!plan) throw new Error('no plan');
-      save.mockResolvedValueOnce(saved({ resync: true })).mockResolvedValueOnce(saved({}));
+      save.mockResolvedValue(saved({ resync: true }));
       start.mockResolvedValue({ executeId: 'exec-1' });
       jobs.set([job(JOB_STATUS.Completed)]);
 
       const result = await service.apply(input({ resync: true }), plan);
 
       expect(result?.firstRunDone).toBe(true);
-      expect(save).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          id: 'qr-1',
-          config: expect.objectContaining({
-            rclone: expect.not.objectContaining({ resync: true }),
-          }),
-        })
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+
+    it('starts what is saved again without saving it a second time', async () => {
+      const plan = resolvePlan('devices', {});
+      if (!plan) throw new Error('no plan');
+      start.mockResolvedValue({ executeId: 'exec-2' });
+      jobs.set([job(JOB_STATUS.Failed), { ...job(JOB_STATUS.Completed), execute_id: 'exec-2' }]);
+      const started = vi.fn();
+      const quickRun = saved({ resync: true });
+
+      const result = await service.run(
+        input(),
+        plan,
+        { destination: 'quick_run', name: 'n', quickRun, execution: null, firstRunDone: false },
+        started
       );
+
+      expect(start).toHaveBeenCalledExactlyOnceWith('qr-1');
+      expect(started).toHaveBeenCalledWith('exec-2');
+      expect(result).toMatchObject({ quickRun, firstRunDone: true });
+      expect(save).not.toHaveBeenCalled();
     });
 
     it('keeps resync when the first two-way run failed', async () => {
@@ -535,9 +553,19 @@ describe('WizardService', () => {
       save.mockResolvedValue(saved({}));
       start.mockResolvedValue({ executeId: 'exec-1', mountPoint: '/home/me/drive' });
 
-      await service.apply(input(), plan, { startOnLogin: true });
+      await service.apply(input(), plan, { startWithDevice: true });
 
       expect(saveSetting).toHaveBeenCalledWith('general', 'start_on_startup', true);
+    });
+
+    it('starts with the phone where there is no computer to start with', async () => {
+      const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android 16');
+      try {
+        await service.startWithDevice();
+        expect(saveSetting).toHaveBeenCalledWith('general', 'start_on_boot', true);
+      } finally {
+        agent.mockRestore();
+      }
     });
 
     it('returns null when the Quick Run cannot be saved', async () => {
@@ -548,6 +576,10 @@ describe('WizardService', () => {
       expect(start).not.toHaveBeenCalled();
     });
     describe('as a profile of the remote', () => {
+      beforeEach(() => {
+        startProfileBatch.mockResolvedValue(job(JOB_STATUS.Running).jobid);
+      });
+
       const profileJob = (status: JobInfo['status'], name = 'Drive backup'): JobInfo =>
         ({ ...job(status), starter: { kind: 'profile', name } }) as JobInfo;
 
@@ -631,6 +663,61 @@ describe('WizardService', () => {
         expect(result).toMatchObject({ destination: 'profile', execution: {} });
       });
 
+      it('takes back a profile that cannot start, so that trying again adds no copy', async () => {
+        const plan = resolvePlan('access', {});
+        if (!plan) throw new Error('no plan');
+        const Default = { app: {}, rclone: { attr_timeout: '10s' } };
+        const before = {
+          mountConfigs: { Default },
+          vfsConfigs: { Default: { vfs_cache_mode: 'off' } },
+        };
+        let stored: Record<string, unknown> = structuredClone(before);
+        getRemoteSettings.mockImplementation(async () => ({ drive: stored }));
+        saveRemoteSettings.mockImplementation(async (_: string, changed: object) => {
+          stored = { ...stored, ...changed };
+        });
+        const mount: QuickRunInput = {
+          name: 'Drive mount',
+          operationType: 'mount',
+          remoteName: 'drive',
+          config: {
+            app: {},
+            rclone: {
+              fs: 'drive:',
+              mountPoint: '/m',
+              attr_timeout: '10s',
+              vfs: { vfs_cache_mode: 'full' },
+            },
+          },
+        };
+        mountRemoteProfile.mockRejectedValue(new Error('mount failed'));
+
+        for (let attempt = 0; attempt < 2; attempt++) {
+          await expect(service.apply(mount, plan, { destination: 'profile' })).rejects.toThrow(
+            'mount failed'
+          );
+          expect(mountRemoteProfile).toHaveBeenLastCalledWith('drive', 'Drive mount', 'dashboard');
+          expect(stored).toEqual(before);
+        }
+
+        mountRemoteProfile.mockResolvedValue(undefined);
+        const result = await service.apply(mount, plan, { destination: 'profile' });
+        expect(result?.name).toBe('Drive mount');
+        expect(Object.keys(stored['mountConfigs'] as object)).toEqual(['Drive mount']);
+        expect(Object.keys(stored['vfsConfigs'] as object)).toEqual(['Default', 'Drive mount']);
+      });
+
+      it('reports the reason of the failed start also when it cannot be taken back', async () => {
+        const plan = resolvePlan('backup', { deleted: 'keep' });
+        if (!plan) throw new Error('no plan');
+        startProfileBatch.mockRejectedValue(new Error('no such folder'));
+        saveRemoteSettings.mockResolvedValueOnce(undefined);
+        saveRemoteSettings.mockRejectedValueOnce(new Error('disk full'));
+        await expect(service.apply(input(), plan, { destination: 'profile' })).rejects.toThrow(
+          'no such folder'
+        );
+      });
+
       it('reports the address a served profile listens on', async () => {
         const plan = resolvePlan('share', { device: 'folder' });
         if (!plan) throw new Error('no plan');
@@ -648,35 +735,34 @@ describe('WizardService', () => {
         expect(result?.execution).toEqual({ serveAddr: '[::]:8082' });
       });
 
-      it('drops resync from the profile after a successful first two-way run', async () => {
+      it('follows the job it just started, not an older one of the same profile', async () => {
         const plan = resolvePlan('devices', {});
         if (!plan) throw new Error('no plan');
-        const bisync: QuickRunInput = {
-          name: 'Drive sync',
-          operationType: 'bisync',
-          remoteName: 'drive',
-          config: { app: {}, rclone: { path1: '/a', path2: 'drive:a', resync: true } },
-        };
-        jobs.set([profileJob(JOB_STATUS.Completed, 'Drive sync')]);
-        getRemoteSettings
-          .mockResolvedValueOnce({})
-          .mockResolvedValueOnce({ drive: { bisyncConfigs: { 'Drive sync': bisync.config } } });
+        startProfileBatch.mockResolvedValue(8);
+        jobs.set([
+          profileJob(JOB_STATUS.Failed),
+          { ...profileJob(JOB_STATUS.Completed), jobid: 8, execute_id: 'exec-8' },
+        ]);
 
-        const result = await service.apply(bisync, plan, { destination: 'profile' });
-
-        expect(result?.firstRunDone).toBe(true);
-        expect(saveRemoteSettings).toHaveBeenLastCalledWith('drive', {
-          bisyncConfigs: {
-            'Drive sync': { app: {}, rclone: { path1: '/a', path2: 'drive:a' } },
-          },
+        const result = await service.run({ remoteName: 'drive', operationType: 'bisync' }, plan, {
+          destination: 'profile',
+          name: 'Drive backup',
+          execution: null,
         });
+
+        expect(startProfileBatch).toHaveBeenCalledWith('Bisync', {
+          remoteName: 'drive',
+          profileName: 'Drive backup',
+          source: 'dashboard',
+        });
+        expect(result).toMatchObject({ execution: { executeId: 'exec-8' }, firstRunDone: true });
       });
 
       it('turns on start with the system for a profile too', async () => {
         const plan = resolvePlan('backup', { deleted: 'keep' });
         if (!plan) throw new Error('no plan');
         jobs.set([profileJob(JOB_STATUS.Running)]);
-        await service.apply(input(), plan, { destination: 'profile', startOnLogin: true });
+        await service.apply(input(), plan, { destination: 'profile', startWithDevice: true });
         expect(saveSetting).toHaveBeenCalledWith('general', 'start_on_startup', true);
       });
     });
@@ -687,48 +773,19 @@ describe('WizardService', () => {
       getSettingValue.mockImplementation(async (key: string) => values[key]);
     };
 
-    it('follows the startup view when the destination is automatic', async () => {
-      answer({ 'wizard.destination': 'auto', 'general.default_view': 'flow' });
-      expect(await service.settings()).toEqual({
-        afterRemote: true,
-        setting: 'auto',
-        destination: 'quick_run',
-      });
-      answer({ 'wizard.destination': 'auto', 'general.default_view': 'main_menu' });
-      expect((await service.settings()).destination).toBe('profile');
-    });
-
-    it('uses the destination the setting names and reads whether the wizard follows a new cloud', async () => {
-      answer({
-        'wizard.after_remote': false,
-        'wizard.destination': 'quick_run',
-        'general.default_view': 'main_menu',
-      });
-      expect(await service.settings()).toEqual({
-        afterRemote: false,
-        setting: 'quick_run',
-        destination: 'quick_run',
-      });
+    it('reads the destination and whether the wizard follows a new cloud', async () => {
+      answer({ 'wizard.after_remote': false, 'wizard.destination': 'quick_run' });
+      expect(await service.settings()).toEqual({ afterRemote: false, destination: 'quick_run' });
     });
 
     it('falls back to the defaults when the settings cannot be read', async () => {
       getSettingValue.mockRejectedValue(new Error('no settings'));
-      expect(await service.settings()).toEqual({
-        afterRemote: true,
-        setting: 'auto',
-        destination: 'profile',
-      });
+      expect(await service.settings()).toEqual({ afterRemote: true, destination: 'auto' });
     });
 
-    it('saves each choice in the wizard category and resolves automatic', async () => {
+    it('saves whether the wizard follows a new cloud', async () => {
       await service.saveAfterRemote(false);
-      await service.saveDestination('profile');
       expect(saveSetting).toHaveBeenCalledWith('wizard', 'after_remote', false);
-      expect(saveSetting).toHaveBeenCalledWith('wizard', 'destination', 'profile');
-
-      getSettingValue.mockResolvedValue('nautilus');
-      expect(await service.resolveDestination('auto')).toBe('quick_run');
-      expect(await service.resolveDestination('profile')).toBe('profile');
     });
   });
 
@@ -756,9 +813,10 @@ describe('WizardService', () => {
       expect(resolveDefaultPath).toHaveBeenCalledWith('drive', 'mount');
     });
 
-    it('is always a folder for a two-way copy', async () => {
+    it('is always a folder for a download', async () => {
       defaultDriveLetter.mockResolvedValue('Z:');
-      expect(await service.defaultLocalPath('drive', 'bisync')).toBe('/home/me/drive');
+      expect(await service.defaultLocalPath('drive', 'copy')).toBe('/home/me/drive');
+      expect(resolveDefaultPath).toHaveBeenCalledWith('drive', 'copy');
       expect(defaultDriveLetter).not.toHaveBeenCalled();
     });
 
@@ -969,6 +1027,93 @@ describe('WizardService', () => {
         'quick_run:c',
         'profile:drive:mount:Folder',
       ]);
+    });
+  });
+
+  describe('jobs in a row', () => {
+    const job = (name: string, id?: string): ExistingSetup => ({
+      key: name,
+      kind: id ? 'quick_run' : 'profile',
+      id,
+      name,
+      remoteName: 'drive',
+      operationType: 'sync',
+      signature: name,
+      route: {
+        flow: 'upload',
+        local: '/home/me',
+        cloud: { remote: 'drive', path: '' },
+        target: null,
+        kind: '',
+      },
+    });
+
+    beforeEach(() => {
+      saveWorkflow.mockReset().mockResolvedValue(undefined);
+      workflows.set([{ name: 'Photos → Music' }]);
+      remoteSettings.mockReturnValue({
+        drive: {
+          syncConfigs: { Music: { rclone: { srcFs: '/music', dstFs: 'drive:' } } },
+          filterConfigs: { Default: { max_size: '1G' } },
+        },
+      });
+    });
+
+    it('saves them as a workflow with a name of its own', async () => {
+      const id = await service.createChain(
+        [job('Photos', 'q1'), job('Music')],
+        MANUAL_SCHEDULE,
+        false,
+        true
+      );
+      const [workflow] = saveWorkflow.mock.calls[0];
+      expect(workflow.id).toBe(id);
+      expect(workflow.name).toContain('Photos → Music');
+      expect(workflow.name).not.toBe('Photos → Music');
+      const nodes = workflow.nodes as { type: string; config: object }[];
+      expect(nodes.map(({ type }) => type)).toEqual([
+        'manual',
+        'quick_run',
+        'sync',
+        'notification',
+        'notification',
+      ]);
+      expect(nodes[2].config).toEqual({
+        remoteName: 'drive',
+        config: {
+          app: {},
+          rclone: { srcFs: '/music', dstFs: 'drive:', filter: { max_size: '1G' } },
+        },
+      });
+    });
+
+    it('takes a job that is set up nowhere else with its own options', async () => {
+      const options = { srcFs: ['/docs'], dstFs: 'box:docs' };
+      await service.createChain(
+        [
+          {
+            key: 'n',
+            kind: 'new',
+            name: 'Docs',
+            remoteName: 'box',
+            operationType: 'copy',
+            options,
+          },
+        ],
+        MANUAL_SCHEDULE,
+        false,
+        false
+      );
+      expect(saveWorkflow.mock.calls[0][0].nodes[1]).toMatchObject({
+        type: 'copy',
+        title: 'Docs',
+        config: { remoteName: 'box', config: { app: {}, rclone: options } },
+      });
+    });
+
+    it('leaves the messages out when they are not wanted', async () => {
+      await service.createChain([job('Music')], MANUAL_SCHEDULE, false, false);
+      expect(saveWorkflow.mock.calls[0][0].nodes).toHaveLength(2);
     });
   });
 

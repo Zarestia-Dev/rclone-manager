@@ -15,6 +15,8 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SearchContainerComponent } from '../../../../shared/components/search-container/search-container.component';
 import { WorkflowStateService } from '../../../../services/flow/workflow-state.service';
 import { WorkflowDragDropService } from '../../../../services/flow/workflow-drag-drop.service';
+import { AppNavigationService } from '../../../../services/ui/app-navigation.service';
+import { ModalService } from '../../../../services/ui/modal.service';
 import { NodePaletteItem, WorkflowNodeCategory } from '../../types/workflow.types';
 import { isMobile } from '../../../../services/infrastructure/platform/api-client.service';
 import { PALETTE_ITEMS } from '../../constants/palette.registry';
@@ -51,6 +53,9 @@ export class WorkflowPaletteComponent {
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly langChange = toSignal(this.translate.onLangChange);
+
+  private readonly modal = inject(ModalService);
+  private readonly navigation = inject(AppNavigationService);
 
   readonly closePalette = output<void>();
   readonly nodeAdded = output<NodePaletteItem>();
@@ -106,6 +111,11 @@ export class WorkflowPaletteComponent {
       );
     });
   });
+
+  /** Describes a job in the wizard, which adds it to the open workflow. */
+  openWizard(): void {
+    this.modal.openWizard(this.navigation.wizardContext());
+  }
 
   toggleSearch(): void {
     this.isSearchOpen.update(v => !v);

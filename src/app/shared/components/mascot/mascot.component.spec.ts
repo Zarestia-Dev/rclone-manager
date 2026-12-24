@@ -1,7 +1,9 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialogRef } from '@angular/material/dialog';
 import { NEVER, Observable, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GuideStep, TiaGuideService } from 'src/app/services/ui/tia-guide.service';
 import { MascotComponent, MascotMood } from './mascot.component';
 
 describe('MascotComponent', () => {
@@ -13,6 +15,8 @@ describe('MascotComponent', () => {
   let random: ReturnType<typeof vi.spyOn>;
   /** What the dialog around the next Tia sends when it begins to close. */
   let beforeClosed: Observable<void>;
+  /** What Tia is to point at next. */
+  const steps = signal<readonly GuideStep[]>([]);
 
   // Math.random() answers, in the order the component asks for them.
   const NO_DELAY = 0; // timer delay: 2400ms
@@ -62,18 +66,21 @@ describe('MascotComponent', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: reducedMotion }));
     vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
     beforeClosed = NEVER;
+    steps.set([]);
     TestBed.configureTestingModule({
       imports: [MascotComponent],
       providers: [
         { provide: MatDialogRef, useValue: { beforeClosed: (): Observable<void> => beforeClosed } },
+        { provide: TiaGuideService, useValue: { steps } },
       ],
     });
   });
 
   afterEach(() => {
+    // First: a stub made over the fake timers puts the fake back, for every spec that follows.
+    vi.unstubAllGlobals();
     vi.useRealTimers();
     vi.restoreAllMocks();
-    vi.unstubAllGlobals();
   });
 
   it('starts calm and is hidden from assistive technology', () => {
@@ -770,14 +777,31 @@ describe('MascotComponent', () => {
       expect(component.body()).toBe('idea');
     });
 
-    it('turns a somersault when pleased, and the hearts rise once it has landed', () => {
+    it('looks the other way on the left side of its balloon', () => {
+      create();
+      fixture.componentRef.setInput('side', 'left');
+      enter('telling');
+      expect(component.look()).toBe('up-right');
+    });
+
+    it('looks at what it points at, also when that moves', () => {
+      create();
+      fixture.componentRef.setInput('facing', 'down');
+      enter('telling');
+      expect(component.look()).toBe('down');
+      land();
+      fixture.componentRef.setInput('facing', 'left');
+      fixture.detectChanges();
+      expect(component.look()).toBe('left');
+    });
+
+    it('cheers when pleased, without the hearts of a cuddle', () => {
       create();
       enter('pleased');
-      expect(component.body()).toBe('somersault');
-      expect(component.hearts()).toBe(false);
+      expect(component.body()).toBe('cheer');
       land();
       expect(component.body()).toBe('still');
-      expect(component.hearts()).toBe(true);
+      expect(component.hearts()).toBe(false);
     });
 
     it('only turns its head with reduced motion', () => {
@@ -862,6 +886,7 @@ describe('MascotComponent', () => {
       const stage = host.querySelector<HTMLElement>('.stage');
       if (!stage) throw new Error('no stage');
       stage.showPopover = vi.fn();
+      stage.hidePopover = vi.fn();
       svg(other).getBoundingClientRect = (): DOMRect => drawn;
       other.componentRef.setInput('mood', mood);
       other.detectChanges();
@@ -886,6 +911,40 @@ describe('MascotComponent', () => {
       other.nativeElement.querySelector('.stage');
     const corner = new DOMRect(900, 600, 80, 80);
     const dialog = new DOMRect(400, 100, 160, 160);
+    let frames: Map<number, FrameRequestCallback>;
+    let lastFrame = 0;
+    const nextFrame = (): void => {
+      const due = [...frames.values()];
+      frames.clear();
+      due.forEach(frame => frame(0));
+    };
+    /** Tia waits before it goes back. */
+    const takeOff = (home: ComponentFixture<MascotComponent>): void => {
+      expect(home.componentInstance.leap()?.waiting).toBe(true);
+      nextFrame();
+      expect(home.componentInstance.leap()?.waiting).toBe(true);
+      now += 201;
+      nextFrame();
+      expect(home.componentInstance.leap()?.waiting).toBe(false);
+      home.detectChanges();
+    };
+    /** Opens a dialog in front of the page; the function removes it. */
+    const cover = (): (() => void) => {
+      const box = document.createElement('mat-dialog-container');
+      box.className = 'mdc-dialog--open';
+      document.body.append(box);
+      return () => box.remove();
+    };
+    const below = new DOMRect(corner.x, window.innerHeight + 40, 80, 80);
+
+    beforeEach(() => {
+      frames = new Map();
+      vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => {
+        frames.set(++lastFrame, frame);
+        return lastFrame;
+      });
+      vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+    });
 
     it('leaps to a dialog and back, and does what the mood asks once it has landed', () => {
       const home = tia(corner);
@@ -911,11 +970,97 @@ describe('MascotComponent', () => {
       expect(home.componentInstance.body()).toBe('still');
       guest.destroy();
       expect(home.componentInstance.leap()).toMatchObject({ x: -460, y: -420, scale: 2 });
-      home.detectChanges();
+      takeOff(home);
       expect(isDrawn(home)).toBe(true);
       expect(home.componentInstance.body()).toBe('leap');
       land(home);
-      expect(home.componentInstance.body()).toBe('somersault');
+      expect(home.componentInstance.body()).toBe('cheer');
+    });
+
+    it('leaves the window when a dialog covers its place, and comes back when that is gone', async () => {
+      const home = tia(corner, 'pleased');
+      land(home);
+      const uncover = cover();
+      const pointing = tia(dialog, 'telling');
+      land(pointing);
+      pointing.destroy();
+      takeOff(home);
+      expect(home.componentInstance.leap()?.to).toEqual(below);
+      land(home);
+      expect(isDrawn(home)).toBe(false);
+      expect(home.componentInstance.settled()).toBe(false);
+
+      uncover();
+      await Promise.resolve();
+      home.detectChanges();
+      expect(isDrawn(home)).toBe(true);
+      expect(home.componentInstance.leap()).toMatchObject({
+        x: 0,
+        y: below.bottom - corner.bottom,
+      });
+      takeOff(home);
+      expect(home.componentInstance.leap()?.to).toEqual(corner);
+      land(home);
+      expect(home.componentInstance.settled()).toBe(true);
+    });
+
+    it('comes in from under the window when it left it', () => {
+      const home = tia(corner);
+      const uncover = cover();
+      const pointing = tia(dialog);
+      land(pointing);
+      pointing.destroy();
+      takeOff(home);
+      land(home);
+      const next = tia(dialog);
+      expect(next.componentInstance.leap()).toMatchObject({ y: below.bottom - dialog.bottom });
+      uncover();
+    });
+
+    it('waits where it is for what it is to point at next, and leaps there from the ground', () => {
+      const home = tia(corner);
+      const panel = tia(dialog);
+      land(panel);
+      steps.set([{ target: '.field', text: 'This one' }]);
+      panel.destroy();
+      nextFrame();
+      now += 900;
+      nextFrame();
+      expect(home.componentInstance.leap()?.waiting).toBe(true);
+      svg(home).getBoundingClientRect = (): DOMRect => dialog;
+      const field = tia(new DOMRect(100, 300, 80, 80));
+      expect(field.componentInstance.leap()).toMatchObject({
+        x: 340,
+        y: -120,
+        airborne: false,
+        waiting: false,
+      });
+      expect(home.componentInstance.body()).toBe('still');
+    });
+
+    it('goes back when what it waits for never shows up', () => {
+      const home = tia(corner);
+      const panel = tia(dialog);
+      land(panel);
+      steps.set([{ target: '.field', text: 'This one' }]);
+      panel.destroy();
+      now += 2001;
+      nextFrame();
+      expect(home.componentInstance.leap()).toMatchObject({ waiting: false, to: corner });
+    });
+
+    it('stays in front of a dialog that opens while it waits', () => {
+      const home = tia(corner);
+      const panel = tia(dialog);
+      land(panel);
+      panel.destroy();
+      nextFrame();
+      expect(stageOf(home).showPopover).toHaveBeenCalledTimes(1);
+      const uncover = cover();
+      nextFrame();
+      nextFrame();
+      expect(stageOf(home).showPopover).toHaveBeenCalledTimes(2);
+      uncover();
     });
 
     it('rises over the higher end of the way, and stays in the window', () => {
@@ -941,12 +1086,18 @@ describe('MascotComponent', () => {
     });
 
     it('makes for the landing place when that moves on the way', () => {
-      const frames: FrameRequestCallback[] = [];
-      vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame));
-      const nextFrame = (): void => frames.splice(0).forEach(frame => frame(0));
-      tia(corner);
+      land(tia(corner));
       const guest = tia(dialog);
       expect(guest.componentInstance.leap()?.moved).toBe(false);
+      // Still on the ground, it stays where it is and only aims anew.
+      stand(guest.nativeElement, new DOMRect(400, 120, 160, 160));
+      nextFrame();
+      expect(guest.componentInstance.leap()).toMatchObject({
+        moved: false,
+        y: 400,
+        to: { y: 120 },
+      });
+      now += 300;
       stand(guest.nativeElement, new DOMRect(400, 140, 160, 160));
       nextFrame();
       expect(guest.componentInstance.leap()).toMatchObject({ moved: true, to: { y: 140 } });
@@ -967,6 +1118,7 @@ describe('MascotComponent', () => {
       guest.detectChanges();
       expect([isDrawn(home), isDrawn(guest)]).toEqual([true, false]);
       expect(home.componentInstance.body()).toBe('leap');
+      takeOff(home);
       land(home);
       guest.destroy();
       expect(home.componentInstance.body()).toBe('still');
@@ -990,8 +1142,30 @@ describe('MascotComponent', () => {
       expect(tia(corner).componentInstance.body()).toBe('leap');
     });
 
+    it('is just there when it was gone for long', () => {
+      tia(dialog).destroy();
+      now += 1001;
+      expect(tia(corner).componentInstance.body()).toBe('still');
+    });
+
+    it('stays where the user is when a workspace behind it gets its own', () => {
+      const guest = tia(dialog);
+      const covered = document.createElement('div');
+      covered.setAttribute('inert', '');
+      const home = TestBed.createComponent(MascotComponent);
+      covered.appendChild(home.nativeElement);
+      TestBed.tick();
+      home.detectChanges();
+      guest.detectChanges();
+      expect([isDrawn(guest), isDrawn(home)]).toEqual([true, false]);
+      guest.destroy();
+      home.detectChanges();
+      expect(isDrawn(home)).toBe(true);
+    });
+
     it('does not come out of a workspace that is covered', () => {
       const home = tia(corner);
+      land(home);
       home.nativeElement.setAttribute('inert', '');
       expect(tia(dialog).componentInstance.body()).toBe('still');
     });

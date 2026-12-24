@@ -39,7 +39,6 @@ describe('RcConsoleModalComponent', () => {
     refreshStatus: ReturnType<typeof vi.fn>;
   };
   let systemInfo: {
-    isLibrclone: ReturnType<typeof vi.fn>;
     killProcess: ReturnType<typeof vi.fn>;
   };
   const modals = { openBackend: vi.fn() };
@@ -57,6 +56,7 @@ describe('RcConsoleModalComponent', () => {
     removeSnippet: ReturnType<typeof vi.fn>;
   };
 
+  const canRestartEngine = signal(true);
   const ok = (body: unknown): RcConsoleResponse => ({ ok: true, durationMs: 4, body });
   const keydown = (key: string, init: KeyboardEventInit = {}): KeyboardEvent => {
     const event = new KeyboardEvent('keydown', { key, cancelable: true, ...init });
@@ -73,7 +73,7 @@ describe('RcConsoleModalComponent', () => {
         { provide: MatDialogRef, useValue: { close: vi.fn() } },
         { provide: MAT_DIALOG_DATA, useValue: data },
         { provide: RcConsoleService, useValue: service },
-        { provide: BackendService, useValue: { activeBackend: backendName } },
+        { provide: BackendService, useValue: { activeBackend: backendName, canRestartEngine } },
         { provide: RcloneStatusService, useValue: status },
         { provide: SystemInfoService, useValue: systemInfo },
         {
@@ -98,6 +98,7 @@ describe('RcConsoleModalComponent', () => {
 
   beforeEach(async () => {
     backendName = signal('Local');
+    canRestartEngine.set(true);
     status = {
       rcloneInfo: signal({ version: 'v1.70.0' }),
       rclonePID: signal<number | null>(4242),
@@ -105,7 +106,6 @@ describe('RcConsoleModalComponent', () => {
       refreshStatus: vi.fn().mockResolvedValue(undefined),
     };
     systemInfo = {
-      isLibrclone: vi.fn().mockResolvedValue(false),
       killProcess: vi.fn().mockResolvedValue(undefined),
     };
     notifications = { showInfo: vi.fn(), showError: vi.fn() };
@@ -630,16 +630,14 @@ describe('RcConsoleModalComponent', () => {
       expect(notifications.showInfo).toHaveBeenCalledTimes(1);
     });
 
-    it('offers the restart only for a local desktop engine', async () => {
-      expect(component.canRestartEngine()).toBe(true);
+    it('offers the restart, where Tia points at it, only for an engine of the app', () => {
+      const button = (): Element | null =>
+        fixture.nativeElement.querySelector('[data-tia="restart-engine"]');
+      expect(button()).not.toBeNull();
 
-      backendName.set('Remote');
-      expect(component.canRestartEngine()).toBe(false);
-
-      backendName.set('Local');
-      systemInfo.isLibrclone.mockResolvedValue(true);
-      await configure();
-      expect(component.canRestartEngine()).toBe(false);
+      canRestartEngine.set(false);
+      fixture.detectChanges();
+      expect(button()).toBeNull();
     });
 
     it('reads the call list again when the engine comes back as a new process', async () => {

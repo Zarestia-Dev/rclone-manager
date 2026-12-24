@@ -38,7 +38,7 @@ describe('Nautilus action refresh destination', () => {
     openCopyUrlDialog: vi.fn(),
     holdsConfigFile: vi.fn(() => false),
   };
-  const modal = { openPreferences: vi.fn(), openConfigEditor: vi.fn() };
+  const modal = { openPreferences: vi.fn(), openConfigEditor: vi.fn(), openWizard: vi.fn() };
 
   beforeEach(() => {
     tab.activeRemote.set(remote);
@@ -60,6 +60,8 @@ describe('Nautilus action refresh destination', () => {
           useValue: {
             extractName: (path: string): string => path.split(/[\\/]/).filter(Boolean).pop() ?? '',
             normalizeRemoteForRclone: (name: string): string => `${name}:`,
+            normalizeRemoteName: (name: string): string => name.replace(/:$/, ''),
+            getFullDisplayPath: ({ name }: { name: string }, path: string): string => name + path,
           },
         },
         ...[
@@ -82,6 +84,21 @@ describe('Nautilus action refresh destination', () => {
       { entry, meta: { remote: '/home/', isLocal: true, remoteType: 'local' } },
     ]);
     expect(download).toHaveBeenCalledExactlyOnceWith('/home/', entry, true);
+  });
+
+  it('opens the wizard for the folder that was clicked, or else the open one', () => {
+    service.contextMenuItem.set({
+      entry: { ...createMinimalEntry('Documents'), IsDir: true },
+      meta: { remote: '/home/', isLocal: true, remoteType: 'local' },
+    });
+    service.openWizard();
+    expect(modal.openWizard).toHaveBeenLastCalledWith({ localPath: '/home/Documents' });
+    service.contextMenuItem.set(null);
+    service.openWizard();
+    expect(modal.openWizard).toHaveBeenLastCalledWith({
+      remoteName: 'drive',
+      remotePath: 'original',
+    });
   });
 
   it('downloads several items as one ZIP', async () => {

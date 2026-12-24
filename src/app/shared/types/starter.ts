@@ -30,11 +30,6 @@ export function quickRunIdOf(item: HasStarter): string | undefined {
   return item.starter?.kind === 'quick_run' ? item.starter.id : undefined;
 }
 
-/** The name of the Quick Run that started the item; undefined for anything else. */
-export function quickRunNameOf(item: HasStarter): string | undefined {
-  return item.starter?.kind === 'quick_run' ? item.starter.name : undefined;
-}
-
 /** The workflow node that started the item, directly or by running a Quick Run. */
 export function workflowRunOf(item: HasStarter): WorkflowRun | undefined {
   const starter = item.starter;

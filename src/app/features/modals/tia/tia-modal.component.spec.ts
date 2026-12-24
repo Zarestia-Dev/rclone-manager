@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TiaModalOptions } from 'src/app/services/ui/modal.service';
 import { TiaModalComponent } from './tia-modal.component';
 import { TiaFileSearchService } from './tia-file-search.service';
+import { TiaExisting, TiaPlan, TiaPlanService } from './tia-plan.service';
 import { TiaGroup, TiaResult, TiaSearchService } from './tia-search.service';
 
 describe('TiaModalComponent', () => {
@@ -22,9 +23,36 @@ describe('TiaModalComponent', () => {
   const remote = signal<string | null>(null);
   const enterRemote = vi.fn((name: string) => remote.set(name));
   const startSearch = vi.fn();
+  const reply = vi.fn((): string | null => null);
   let handedOver: TiaModalOptions | null = null;
   const search = signal<{ status: string; error?: string } | null>(null);
   const leaveRemote = vi.fn();
+  const plan = signal<TiaPlan | null>(null);
+  const existing = signal<TiaExisting | null>(null);
+  const openPlan = vi.fn();
+  const choose = vi.fn();
+  const planOf = (more: Partial<TiaPlan> = {}): TiaPlan => ({
+    goals: ['backup'],
+    icon: 'bolt',
+    tone: 'primary',
+    title: 'Back up',
+    note: 'note',
+    steps: [],
+    rows: [
+      {
+        id: 'time',
+        said: 'every evening',
+        icon: 'clock',
+        title: 'At 18:00',
+        choices: [{ label: '20:00', choose }],
+      },
+    ],
+    status: 'ready',
+    button: 'Continue',
+    blocked: false,
+    open: openPlan,
+    ...more,
+  });
   const stopSearch = vi.fn();
 
   const result = (id: string): TiaResult => ({
@@ -66,6 +94,9 @@ describe('TiaModalComponent', () => {
     found.set([group('one', 'two')]);
     remote.set(null);
     search.set(null);
+    plan.set(null);
+    existing.set(null);
+    reply.mockReturnValue(null);
     TestBed.configureTestingModule({
       imports: [TiaModalComponent],
       providers: [
@@ -90,7 +121,16 @@ describe('TiaModalComponent', () => {
               find: found,
               findFiles: found,
               suggestions: (): TiaGroup[] => [group('start')],
+              onlyAnswers: (groups: TiaGroup[]): TiaGroup[] => groups,
+              besidePlan: (groups: TiaGroup[]): TiaGroup[] => groups.slice(1),
+              allGoals: (): TiaGroup => group('goal'),
+              reply,
+              setupResult: (): TiaResult => result('setup'),
             },
+          },
+          {
+            provide: TiaPlanService,
+            useFactory: (): object => ({ query: signal(''), plan, existing, setUpAgain: vi.fn() }),
           },
           { provide: MAT_DIALOG_DATA, useFactory: (): TiaModalOptions | null => handedOver },
           {
@@ -141,6 +181,106 @@ describe('TiaModalComponent', () => {
     expect(rows()).toHaveLength(1);
     type('o');
     expect(rows()).toHaveLength(2);
+  });
+
+  describe('a sentence', () => {
+    const card = (): HTMLElement => fixture.nativeElement.querySelector('app-tia-plan');
+
+    it('gets a plan, which Enter goes on with once the panel is gone', () => {
+      plan.set(planOf());
+      type('back up my photos');
+      expect(card().textContent).toContain('At 18:00');
+      expect(component.firstId()).toBeUndefined();
+      expect(rows()).toHaveLength(0);
+      press(box(), 'Enter');
+      expect(open).not.toHaveBeenCalled();
+      closed.next();
+      expect(openPlan).toHaveBeenCalledOnce();
+    });
+
+    it('shows other meanings of a part, and closes them with the choice', () => {
+      plan.set(planOf());
+      type('back up my photos');
+      const part = card().querySelector<HTMLElement>('.plan-row');
+      press(box(), 'ArrowDown');
+      expect(document.activeElement).toBe(part);
+      part?.click();
+      fixture.detectChanges();
+      card().querySelector<HTMLElement>('.choices button')?.click();
+      fixture.detectChanges();
+      expect(choose).toHaveBeenCalledOnce();
+      expect(card().querySelector('.choices')).toBeNull();
+      expect(document.activeElement).toBe(part);
+    });
+
+    it('leads to what is missing instead of going on', () => {
+      const [row] = planOf().rows;
+      plan.set(planOf({ blocked: true, rows: [{ ...row, missing: true }] }));
+      type('back up my photos');
+      press(box(), 'Enter');
+      expect(close).not.toHaveBeenCalled();
+      expect(document.activeElement?.textContent?.trim()).toBe('20:00');
+    });
+
+    it('opens what is there already, and runs it only with its button', () => {
+      existing.set({ goals: ['backup'], schedule: '', from: 'a', to: 'b' } as never);
+      type('back up my photos');
+      const buttons = Array.from(card().querySelectorAll<HTMLElement>('footer button'));
+      buttons.at(-1)?.click();
+      expect(stay).toHaveBeenCalledOnce();
+      expect(close).not.toHaveBeenCalled();
+      press(box(), 'Enter');
+      closed.next();
+      expect(open).toHaveBeenCalledExactlyOnceWith('setup');
+    });
+
+    it('is no plan when something has that name, or in the search for files', () => {
+      plan.set(planOf());
+      found.set([{ ...group('one'), named: true }]);
+      type('back up my photos');
+      expect(card()).toBeNull();
+      found.set([group('one')]);
+      fixture.detectChanges();
+      expect(card()).not.toBeNull();
+      remote.set('gdrive');
+      fixture.detectChanges();
+      expect(card()).toBeNull();
+    });
+
+    it('with a plan has a result, also when nothing else is found', () => {
+      plan.set(planOf());
+      found.set([]);
+      type('back up my photos');
+      vi.advanceTimersByTime(600);
+      expect(component.nothingFound()).toBe(false);
+      expect(component.mood()).toBe('found');
+    });
+
+    it('that means nothing says so and offers what Tia can do', () => {
+      found.set([{ ...group('files'), offer: true }]);
+      type('paint the button');
+      vi.advanceTimersByTime(600);
+      expect(component.mood()).toBe('lost');
+      expect(rows().map(row => row.textContent?.trim())).toEqual(['files', 'goal']);
+      type('paint button');
+      expect(component.lost()).toBe(false);
+      type('赤いボタンを紫に塗って');
+      expect(component.lost()).toBe(true);
+      // What was left of a question is the name of a file.
+      found.set([{ ...group('files'), offer: true, searched: 'a.txt' }]);
+      type('where is my a.txt');
+      expect(component.lost()).toBe(false);
+    });
+
+    it('about jobs is answered also when there are none', () => {
+      found.set([]);
+      reply.mockReturnValue('nothing.runs');
+      type('is anything running now');
+      fixture.detectChanges();
+      expect(component.lost()).toBe(false);
+      expect(component.nothingFound()).toBe(false);
+      expect(fixture.nativeElement.querySelector('.lost h2').textContent).toBe('nothing.runs');
+    });
   });
 
   it('reads along while typing, then shows how it went', () => {

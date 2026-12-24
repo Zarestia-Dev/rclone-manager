@@ -84,6 +84,9 @@ struct WatchSession {
     config: WatchConfig,
     task: tokio::task::JoinHandle<()>,
     pending_roots: PendingRoots,
+    /// Why roots that do exist are not watched completely, such as a folder in them that may not
+    /// be read or the system's limit on watches.
+    failures: Vec<String>,
 }
 
 impl Drop for WatchSession {
@@ -166,6 +169,7 @@ impl WatcherManager {
                 }
             }
             if let Some(session) = sessions.get(&automation.id) {
+                errors.extend(session.failures.iter().cloned());
                 let roots = session.pending_roots.lock();
                 if !roots.is_empty() {
                     errors.push(crate::localized_error!(
@@ -175,13 +179,11 @@ impl WatcherManager {
                 }
             }
         }
-        if errors.is_empty() {
-            Ok(())
-        } else {
-            Err(
-                crate::localized_error!("backendErrors.automation.executionFailed", "error" => errors.join("; ")),
-            )
+        for error in &errors {
+            log::warn!("Watcher: {error}");
         }
+        // Each one is a message of its own; the user gets the first, the log has them all.
+        errors.into_iter().next().map_or(Ok(()), Err)
     }
 
     pub async fn stop_all(&self) {
@@ -256,15 +258,21 @@ fn start_watch_session(
         notify::Config::default(),
     )
     .map_err(|error| crate::localized_error!("backendErrors.automation.executionFailed", "error" => error))?;
-    let pending: Vec<String> = paths
-        .iter()
-        .filter(|path| {
-            watcher
-                .watch(Path::new(path), RecursiveMode::Recursive)
-                .is_err()
-        })
-        .cloned()
-        .collect();
+    let mut pending = Vec::new();
+    let mut failures = Vec::new();
+    for path in &paths {
+        if let Err(error) = watcher.watch(Path::new(path), RecursiveMode::Recursive) {
+            if Path::new(path).exists() {
+                failures.push(crate::localized_error!(
+                    "backendErrors.automation.watchIncomplete",
+                    "path" => path,
+                    "error" => error
+                ));
+            } else {
+                pending.push(path.clone());
+            }
+        }
+    }
     #[cfg(windows)]
     for parent in parents_to_watch(&paths) {
         let _ = watcher.watch(parent, RecursiveMode::NonRecursive);
@@ -283,6 +291,7 @@ fn start_watch_session(
         config,
         task,
         pending_roots,
+        failures,
     })
 }
 
@@ -487,11 +496,12 @@ fn retry_missing_roots(
     changes: &mut Changes,
 ) {
     pending_roots.lock().retain(|path| {
-        if watcher
-            .watch(Path::new(path), RecursiveMode::Recursive)
-            .is_err()
-        {
-            return true;
+        if let Err(error) = watcher.watch(Path::new(path), RecursiveMode::Recursive) {
+            // One that exists by now will not go better at the next tick, only walk the tree again.
+            if !Path::new(path).exists() {
+                return true;
+            }
+            log::warn!("{path} is not watched completely: {error}");
         }
         changes.add([PathBuf::from(path)]);
         false
@@ -920,6 +930,33 @@ mod tests {
         })
         .await
         .unwrap();
+        manager.stop_all().await;
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_folder_that_exists_but_cannot_be_watched_is_not_waited_for() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = tempfile::tempdir().unwrap();
+        let source = root.path().join("source");
+        let closed = source.join("closed");
+        std::fs::create_dir_all(&closed).unwrap();
+        std::fs::set_permissions(&closed, std::fs::Permissions::from_mode(0o000)).unwrap();
+        // Root may read every folder, so there is nothing to see here.
+        if std::fs::read_dir(&closed).is_ok() {
+            return;
+        }
+        let (app, id) = watch_fixture(root.path(), &source).await;
+        let manager = app.state::<WatcherManager>();
+        let error = manager.sync_watchers(app.clone()).await.unwrap_err();
+        assert!(error.contains("watchIncomplete"), "{error}");
+        assert!(
+            manager.sessions.read().await[&id]
+                .pending_roots
+                .lock()
+                .is_empty()
+        );
+        std::fs::set_permissions(&closed, std::fs::Permissions::from_mode(0o700)).unwrap();
         manager.stop_all().await;
     }
 

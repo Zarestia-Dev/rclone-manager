@@ -442,6 +442,24 @@ describe('RemoteConfigStateService', () => {
       expect(written['vfsConfigs']).toEqual({ Docs: { vfs_cache_mode: 'full' } });
     });
 
+    it('takes the place of a Default profile nobody set up', () => {
+      (service as unknown as { initialConfig: unknown }).initialConfig = structuredClone(stored);
+      setDialogData({ name: 'drive', remoteType: 'drive' });
+      const { Docs } = pending.settings.mountConfigs;
+      service.initProfiles({
+        remoteType: 'drive',
+        editTarget: 'mount',
+        targetProfile: 'Docs',
+        initialProfile: {
+          ...pending,
+          settings: { mountConfigs: { Docs } },
+          replacesDefault: true,
+        },
+      });
+      expect(service.profiles()['mount']).toEqual({ Docs });
+      expect(service.selectedProfileName()['mount']).toBe('Docs');
+    });
+
     it('is ignored when it names an operation without profiles', () => {
       (service as unknown as { initialConfig: unknown }).initialConfig = structuredClone(stored);
       setDialogData({ name: 'drive', remoteType: 'drive' });

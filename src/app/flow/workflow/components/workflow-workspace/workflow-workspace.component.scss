@@ -297,7 +297,7 @@ mat-sidenav {
 
   .workflow-empty-state-subtitle {
     font-size: var(--font-size-sm);
-    color: var(--dim-color);
+    color: var(--dim-color-text);
     margin: 0;
     text-align: center;
     line-height: 1.5;
@@ -307,6 +307,8 @@ mat-sidenav {
 
   .workflow-empty-state-actions {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: var(--space-sm);
     margin-top: var(--space-xs);
     animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.25s both;
@@ -324,7 +326,7 @@ mat-sidenav {
     .workflow-empty-state-section-label {
       font-size: var(--font-size-xs);
       font-weight: 600;
-      color: var(--dim-color);
+      color: var(--dim-color-text);
       text-transform: uppercase;
       letter-spacing: 0.06em;
       padding-left: var(--space-xxs);

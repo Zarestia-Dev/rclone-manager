@@ -57,7 +57,7 @@
   </div>
 </ng-template>
 
-@if (p) {
+@if (p || state.isChain()) {
   <section class="wizard-step">
     <div class="schedule-list">
       @if (state.scheduleOptions().watch) {
@@ -99,7 +99,7 @@
               icon: 'power-off',
               title: 'modals.wizard.when.startup.title',
               description:
-                p.flow === 'stream'
+                p?.flow === 'stream'
                   ? 'modals.wizard.when.startup.descriptionMount'
                   : 'modals.wizard.when.startup.description',
             }
@@ -110,6 +110,21 @@
 
     @if (state.needsCloudSchedule()) {
       <app-alert-banner severity="info" [title]="'modals.wizard.when.cloudHint' | translate" />
+    }
+    <!-- A workflow has no review, so what its schedule needs is said here. -->
+    @if (state.isChain()) {
+      @if (state.needsOpenApp()) {
+        <p class="hint">{{ 'modals.wizard.review.schedule.appOpen' | translate }}</p>
+      }
+      @if (state.offersStartOnLogin()) {
+        <mat-slide-toggle
+          data-tone="accent"
+          [checked]="state.startOnLogin()"
+          (change)="state.startOnLogin.set($event.checked)"
+        >
+          {{ state.startOnLoginLabel() | translate }}
+        </mat-slide-toggle>
+      }
     }
     @if (!state.scheduleValid()) {
       <app-alert-banner severity="warning" [title]="'modals.wizard.when.invalidCron' | translate" />

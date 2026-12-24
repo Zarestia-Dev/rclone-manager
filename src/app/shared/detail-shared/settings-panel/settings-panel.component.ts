@@ -44,8 +44,6 @@ export class SettingsPanelComponent {
 
   readonly isExpanded = signal(false);
 
-  private readonly expandedKeys = signal<ReadonlySet<string>>(new Set());
-
   private readonly restrictMode = toSignal(
     this.appSettingsService
       .selectSetting('general.restrict')
@@ -125,20 +123,6 @@ export class SettingsPanelComponent {
       section: this.config().section.key,
       settings: this.config().settings,
     });
-  }
-
-  toggleEntryExpand(key: string): void {
-    const current = new Set(this.expandedKeys());
-    if (current.has(key)) {
-      current.delete(key);
-    } else {
-      current.add(key);
-    }
-    this.expandedKeys.set(current);
-  }
-
-  isEntryExpanded(key: string): boolean {
-    return this.expandedKeys().has(key);
   }
 
   private flattenSettings(

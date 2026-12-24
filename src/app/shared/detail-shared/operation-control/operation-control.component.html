@@ -3,6 +3,7 @@
     <button
       matIconButton
       class="quick-action"
+      data-tia="run"
       [attr.data-tone]="buttonTone()"
       (click)="handleQuickAction($event)"
       [disabled]="config().isLoading"
@@ -115,6 +116,7 @@
 
         <mat-slide-toggle
           class="control"
+          data-tia="try-run"
           [checked]="dryRun()"
           (change)="toggleDryRun.emit()"
           [disabled]="config().isActive || config().isLoading"
@@ -174,6 +176,7 @@
       "
       [disabled]="config().isLoading"
       class="full-action-button"
+      data-tia="run"
     >
       @if (config().isLoading) {
         <mat-icon svgIcon="spinner"></mat-icon>

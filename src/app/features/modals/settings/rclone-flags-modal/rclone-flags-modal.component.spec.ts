@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RcloneFlagsModalComponent } from './rclone-flags-modal.component';
@@ -18,14 +18,17 @@ describe('RcloneFlagsModalComponent search', () => {
   let component: RcloneFlagsModalComponent;
   let fixture: ComponentFixture<RcloneFlagsModalComponent>;
   const jsonMode = signal(false);
+  const dialogData: { search?: string } = {};
 
   beforeEach(async () => {
     jsonMode.set(false);
+    delete dialogData.search;
     TestBed.configureTestingModule({
       imports: [RcloneFlagsModalComponent],
       providers: [
         provideTranslateService({ lang: 'tr' }),
         { provide: MatDialogRef, useValue: {} },
+        { provide: MAT_DIALOG_DATA, useValue: dialogData },
         { provide: RcloneBackendOptionsService, useValue: {} },
         { provide: NotificationService, useValue: { showError: vi.fn() } },
         { provide: UiStateService, useValue: { showJsonMode: jsonMode } },
@@ -86,6 +89,17 @@ describe('RcloneFlagsModalComponent search', () => {
       expect(component.virtualScrollData()).toEqual(results.map(r => r.option));
     }
   );
+
+  it('opens on the search it was given', async () => {
+    expect(component.isSearchVisible()).toBe(false);
+    dialogData.search = '--vfs-read-ahead';
+    const opened = TestBed.createComponent(RcloneFlagsModalComponent).componentInstance;
+    await opened.ngOnInit();
+    expect(opened.isSearchVisible()).toBe(true);
+    expect(opened.globalSearchResults().map(({ option }) => option.Name)).toEqual([
+      'vfs_read_ahead',
+    ]);
+  });
 
   it('finds full flags and translated text in both views', () => {
     for (const query of ['--vfs-cache-mode', 'Önbellek modu', 'dosya yapılandır']) {

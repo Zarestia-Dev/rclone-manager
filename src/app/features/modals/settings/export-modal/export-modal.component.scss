@@ -76,7 +76,7 @@ $category-colors: (
 
     .option-desc {
       font-size: var(--font-size-sm);
-      color: var(--dim-color);
+      color: var(--dim-color-text);
       line-height: 1.35;
     }
   }
@@ -186,7 +186,7 @@ $category-colors: (
 
     .icon-wrapper {
       background: var(--item-color);
-      color: white;
+      color: var(--accent-fg-color);
       box-shadow: 0 2px 6px color-mix(in srgb, var(--item-color) 30%, transparent);
     }
 
@@ -265,7 +265,7 @@ $category-colors: (
 
     .section-hint {
       font-size: var(--font-size-sm);
-      color: var(--dim-color);
+      color: var(--dim-color-text);
       margin: var(--space-xs) 0 0;
     }
   }

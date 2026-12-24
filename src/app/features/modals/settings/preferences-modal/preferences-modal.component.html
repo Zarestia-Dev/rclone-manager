@@ -56,6 +56,20 @@
   </div>
 } @else {
   <main>
+    @if (!hasSearchResults() && tip(); as tip) {
+      <app-tia-says [topic]="tip.id">
+        <p>{{ tip.text | translate: tip.params }}</p>
+        <div class="tip-actions">
+          <button matButton="filled" data-tone="primary" type="button" (click)="followTip(tip)">
+            <mat-icon [svgIcon]="tip.icon"></mat-icon>
+            {{ (tip.setting ? 'modals.tia.tips.showSetting' : tip.action) | translate }}
+          </button>
+          <button matButton type="button" (click)="dismissTip(tip)">
+            {{ 'common.close' | translate }}
+          </button>
+        </div>
+      </app-tia-says>
+    }
     @if (hasSearchResults()) {
       <!-- Search result items, or empty state when nothing matches -->
       @if (searchResults().length > 0) {
@@ -96,14 +110,16 @@
         </div>
       }
     } @else if (selectedTabKey(); as activeCategory) {
-      <app-setting-group>
-        @for (vm of selectedTabViewModels(); track vm.key) {
-          <ng-container
-            [ngTemplateOutlet]="settingRow"
-            [ngTemplateOutletContext]="{ setting: vm }"
-          />
-        }
-      </app-setting-group>
+      @for (group of selectedTabGroups(); track group.title) {
+        <app-setting-group [title]="group.title && (group.title | translate)">
+          @for (vm of group.items; track vm.key) {
+            <ng-container
+              [ngTemplateOutlet]="settingRow"
+              [ngTemplateOutletContext]="{ setting: vm }"
+            />
+          }
+        </app-setting-group>
+      }
       @if (activeCategory === 'nautilus') {
         <button matButton type="button" (click)="openDefaultTransferOptions()">
           <mat-icon svgIcon="gear"></mat-icon>

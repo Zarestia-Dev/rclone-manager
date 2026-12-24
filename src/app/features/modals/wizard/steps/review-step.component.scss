@@ -39,7 +39,7 @@
 
   p {
     margin: var(--space-xxs) 0 0;
-    color: var(--dim-color);
+    color: var(--dim-color-text);
     font-size: var(--font-size-sm);
   }
 }
@@ -140,13 +140,20 @@
   border-top: 1px solid var(--border-color);
 }
 
-.saved-note {
+.destinations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
   align-items: center;
+
+  > span {
+    margin-inline-end: var(--space-xs);
+  }
 }
 
 // The settings the wizard chose are for reference: a quieter heading than the effects above.
 .detail-card .section-label {
-  color: var(--dim-color);
+  color: var(--dim-color-text);
 
   mat-icon {
     width: 18px;

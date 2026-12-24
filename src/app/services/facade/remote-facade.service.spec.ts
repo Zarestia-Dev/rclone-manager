@@ -486,6 +486,41 @@ describe('RemoteFacadeService', () => {
     expect(service.isRemoteMissing('late')).toBe(true);
   });
 
+  it('takes an empty list at its word only once the engine runs or had time to start', async () => {
+    vi.useFakeTimers();
+    try {
+      backendSwitched$.next();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(service.loading()).toBe(true);
+      mockStatusService.rcloneStatus.set('active');
+      expect(service.loading()).toBe(false);
+      mockStatusService.rcloneStatus.set('inactive');
+      expect(service.loading()).toBe(true);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(service.loading()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('is not loading while a list that is on screen is read again', async () => {
+    mockRemoteService.getAllRemoteConfigs.mockResolvedValue({ drive: { type: 'drive' } });
+    await service.loadRemotes();
+    let finish!: (value: Record<string, unknown>) => void;
+    mockRemoteService.getAllRemoteConfigs.mockReturnValue(
+      new Promise<Record<string, unknown>>(resolve => {
+        finish = resolve;
+      })
+    );
+    const again = service.loadRemotes();
+    expect(service.loading()).toBe(false);
+    // What is not in the old list may be in the new one.
+    expect(service.isRemoteMissing('new')).toBe(false);
+    finish({ drive: { type: 'drive' } });
+    await again;
+    expect(service.isRemoteMissing('new')).toBe(true);
+  });
+
   it('finishes list loading while unrelated status refresh is still pending', async () => {
     await service.refreshAll();
     let finish!: () => void;

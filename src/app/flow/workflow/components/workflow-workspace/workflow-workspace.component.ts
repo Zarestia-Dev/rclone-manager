@@ -21,6 +21,7 @@ import { WorkflowInspectorComponent } from '../workflow-inspector/workflow-inspe
 import { WorkflowRunSummaryComponent } from '../workflow-run-summary/workflow-run-summary.component';
 import { WorkflowStateService } from '../../../../services/flow/workflow-state.service';
 import { WorkflowEngineService } from '../../../../services/flow/workflow-engine.service';
+import { ModalService } from 'src/app/services/ui/modal.service';
 import { WorkflowStorageService } from '../../../../services/flow/workflow-storage.service';
 import { WorkflowEventService } from '../../../../services/flow/workflow-event.service';
 import { AppSettingsService } from '../../../../services/settings/app-settings.service';
@@ -58,8 +59,8 @@ export class WorkflowWorkspaceComponent {
   readonly stateService = inject(WorkflowStateService);
   readonly engineService = inject(WorkflowEngineService);
   readonly storageService = inject(WorkflowStorageService);
-  readonly eventService = inject(WorkflowEventService);
   readonly mascotShown = inject(AppSettingsService).isMascotShown;
+  private readonly modalService = inject(ModalService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -78,6 +79,8 @@ export class WorkflowWorkspaceComponent {
   });
 
   constructor() {
+    // Starts to follow the runs; the canvas and the lists read them from the engine.
+    inject(WorkflowEventService);
     void this.storageService.loadPresetTemplates().catch(error => {
       console.error('[WorkflowWorkspace] Failed to load preset templates:', error);
     });
@@ -151,6 +154,16 @@ export class WorkflowWorkspaceComponent {
 
   createNewWorkflow(): void {
     void this.storageService.createAndOpenWorkflow();
+  }
+
+  /** Puts jobs that are there in a workflow, without drawing it. */
+  openWizard(): void {
+    this.modalService.openWizard({ goal: 'chain' });
+  }
+
+  /** A sentence with several jobs in it becomes a workflow. */
+  writeToTia(): void {
+    this.modalService.openTia();
   }
 
   loadTemplate(tpl: WorkflowTemplate): void {

@@ -82,6 +82,14 @@ export class BackendService extends TauriBaseService {
   );
   readonly activeConfigPath = computed(() => this.active()?.runtimeConfigPath ?? null);
   readonly isLocalBackend = computed(() => this.active()?.isLocal ?? true);
+  /**
+   * The app owns the engine process only on the local backend, where it starts rclone again once
+   * the process is gone. A remote rclone, or the library inside the app, is left alone.
+   */
+  readonly canRestartEngine = computed(() => {
+    const active = this.active();
+    return !!active?.isLocal && !active.isInProcess;
+  });
   readonly isWindows = computed(
     () => this.active()?.os?.toLowerCase().includes('windows') ?? false
   );

@@ -19,6 +19,7 @@ describe('NoRemotesComponent', () => {
   let fixture: ComponentFixture<NoRemotesComponent>;
   const rcloneStatus = signal('active');
   const mascotShown = signal(true);
+  const isLocalBackend = signal(true);
   const modal = {
     openTia: vi.fn(),
     openRemoteConfig: vi.fn(),
@@ -39,13 +40,14 @@ describe('NoRemotesComponent', () => {
     vi.clearAllMocks();
     rcloneStatus.set('active');
     mascotShown.set(true);
+    isLocalBackend.set(true);
     TestBed.configureTestingModule({
       imports: [NoRemotesComponent],
       providers: [
         provideTranslateService(),
         { provide: ModalService, useValue: modal },
         { provide: AppCommandsService, useValue: { run } },
-        { provide: BackendService, useValue: { activeBackend: signal('Local') } },
+        { provide: BackendService, useValue: { activeBackend: signal('Local'), isLocalBackend } },
         { provide: RcloneStatusService, useValue: { rcloneStatus } },
         { provide: AppSettingsService, useValue: { isMascotShown: mascotShown } },
       ],
@@ -84,12 +86,18 @@ describe('NoRemotesComponent', () => {
     expect(text()).toContain('modals.backend.status.engineOffline');
   });
 
-  it('adds a remote, imports a backup and manages the backends', () => {
+  it('adds a remote, imports a backup, takes a config file and manages the backends', () => {
     create('main');
     buttons().forEach(button => button.click());
     expect(modal.openRemoteConfig).toHaveBeenCalledOnce();
-    expect(run).toHaveBeenCalledExactlyOnceWith('app.loadConfiguration');
+    expect(run.mock.calls).toEqual([['app.loadConfiguration'], ['app.chooseConfigFile']]);
     expect(modal.openBackend).toHaveBeenCalledOnce();
+  });
+
+  it('takes no config file for a backend on another machine', () => {
+    isLocalBackend.set(false);
+    create('main');
+    expect(text()).not.toContain('home.emptyState.configFile');
   });
 
   it('shows the logo instead when Tia is hidden', () => {

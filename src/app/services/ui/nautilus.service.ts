@@ -39,6 +39,10 @@ import type { NautilusComponent } from 'src/app/file-browser/nautilus/nautilus.c
 import { animationsFinished, generatePrefixedId } from 'src/app/shared/utils';
 import { CoveringOverlayService } from './covering-overlay.service';
 
+/** A folder of this computer by its full path, or one in a remote. */
+export type ShownFolder =
+  { readonly localPath: string } | { readonly remote: string; readonly path: string };
+
 @Injectable({
   providedIn: 'root',
 })
@@ -88,6 +92,13 @@ export class NautilusService extends TauriBaseService {
 
   readonly selectedNautilusRemote = signal<string | null>(null);
   readonly targetPath = signal<string | null>(null);
+  /** The folder the file browser shows now; null for a collection and while no browser is there. */
+  readonly shownFolder = signal<ShownFolder | null>(null);
+  /** The remote it is in; null for a local folder. */
+  readonly shownRemote = computed(() => {
+    const folder = this.shownFolder();
+    return folder && 'remote' in folder ? folder.remote : null;
+  });
 
   private readonly _isStandaloneWindow = signal(false);
   readonly isStandaloneWindow = this._isStandaloneWindow.asReadonly();
@@ -350,6 +361,7 @@ export class NautilusService extends TauriBaseService {
   }
 
   async openBrowserOverlay(remote: string | null, path: string | null): Promise<void> {
+    await this.navigationHistory.layersClosed();
     if (!this.vault.isAccessible()) return;
     if (this.browserOverlayRef) {
       if (remote) {

@@ -33,6 +33,7 @@ describe('OnboardingComponent', () => {
   let appSettingsServiceMock: {
     getSettingValue: ReturnType<typeof vi.fn>;
     saveSetting: ReturnType<typeof vi.fn>;
+    isMascotShown: ReturnType<typeof signal<boolean>>;
   };
 
   let eventListenersServiceMock: {
@@ -101,6 +102,7 @@ describe('OnboardingComponent', () => {
     appSettingsServiceMock = {
       getSettingValue: vi.fn().mockResolvedValue('main_menu'),
       saveSetting: vi.fn().mockResolvedValue(undefined),
+      isMascotShown: signal(false),
     };
 
     eventListenersServiceMock = {
@@ -315,6 +317,17 @@ describe('OnboardingComponent', () => {
     );
     expect(uiStateServiceMock.setDefaultView).toHaveBeenCalledWith('flow');
     expect(emitSpy).toHaveBeenCalled();
+  });
+
+  it('says on the step of the config file who needs to choose one, also without the mascot', () => {
+    const steps = component.cards().filter((_, index) => {
+      component.currentCardIndex.set(index);
+      fixture.detectChanges();
+      return fixture.nativeElement
+        .querySelector('app-tia-says')
+        ?.textContent.includes('configHint');
+    });
+    expect(steps.map(({ key }) => key)).toEqual(['selectConfig']);
   });
 
   it('opens import settings backup flow', () => {

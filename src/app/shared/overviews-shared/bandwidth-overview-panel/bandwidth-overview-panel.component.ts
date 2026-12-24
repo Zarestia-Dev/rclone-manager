@@ -95,10 +95,6 @@ export class BandwidthOverviewPanelComponent {
     return current === '' || current === 'off' ? 'off' : current;
   });
 
-  isPresetActive(presetValue: string): boolean {
-    return this.activePreset() === presetValue;
-  }
-
   getBandwidthErrorMessage(): string {
     if (this.customBandwidthControl.hasError('bandwidth')) {
       return this.translate.instant('validators.bandwidth');

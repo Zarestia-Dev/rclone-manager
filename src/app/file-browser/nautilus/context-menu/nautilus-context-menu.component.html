@@ -86,6 +86,7 @@
                     'nautilus.contextMenu.removeEmptyDirs' | translate
                   }}</span>
                 </button>
+                <ng-container *ngTemplateOutlet="wizardAction; injector: 'outlet'" />
               }
 
               <button
@@ -248,6 +249,14 @@
   </div>
 </ng-template>
 
+<ng-template #wizardAction>
+  @if (!isPickerMode()) {
+    <button class="menu-item" cdkMenuItem (click)="actions.openWizard()">
+      <span class="item-label">{{ 'nautilus.contextMenu.setUp' | translate }}...</span>
+    </button>
+  }
+</ng-template>
+
 <ng-template #downloadAction>
   @if (downloadItems(); as items) {
     <button class="menu-item" cdkMenuItem (click)="actions.downloadItems(items)">
@@ -301,6 +310,7 @@
             >
           </button>
         }
+        <ng-container *ngTemplateOutlet="wizardAction; injector: 'outlet'" />
 
         <mat-divider></mat-divider>
 

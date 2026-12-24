@@ -40,6 +40,13 @@
     }
   </div>
 
+  @if (state.canWriteToTia && !state.jobOnly() && !state.folder) {
+    <button matButton class="write-to-tia" (click)="state.writeToTia()">
+      <mat-icon svgIcon="message"></mat-icon>
+      {{ 'modals.tia.plan.write' | translate }}
+    </button>
+  }
+
   @if (state.openedAfterCloud) {
     <!-- It opened on its own: the way to stop that is here, where the question comes up. -->
     <div class="auto-open">

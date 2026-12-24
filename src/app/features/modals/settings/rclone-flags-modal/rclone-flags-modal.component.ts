@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { EscapeCloseDirective } from '../../../../shared/directives/escape-close.directive';
-import { MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { ReactiveFormsModule, FormGroup, FormBuilder, FormControl } from '@angular/forms';
@@ -236,6 +236,9 @@ export class RcloneFlagsModalComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly configSearch = inject(ConfigSearchService);
   readonly translate = inject(TranslateService);
+  private readonly dialogData = inject<{ search?: string } | null>(MAT_DIALOG_DATA, {
+    optional: true,
+  });
 
   readonly virtualScrollViewport = viewChild(CdkVirtualScrollViewport);
 
@@ -243,8 +246,8 @@ export class RcloneFlagsModalComponent implements OnInit {
   readonly currentPage = signal<PageType>('home');
   readonly currentCategory = signal<string | null>(null);
   readonly isLoading = signal(true);
-  readonly searchQuery = signal('');
-  readonly isSearchVisible = signal(false);
+  readonly searchQuery = signal(this.dialogData?.search ?? '');
+  readonly isSearchVisible = signal(!!this.dialogData?.search);
   readonly showJsonMode = this.uiStateService.showJsonMode;
   readonly savingOptions = signal(new Set<string>());
   readonly isResetting = signal(false);
@@ -717,26 +720,6 @@ export class RcloneFlagsModalComponent implements OnInit {
 
   getServiceIcon(name: string): string {
     return SERVICE_CONFIG[name]?.icon ?? 'gear';
-  }
-
-  getServiceDescription(name: string): string {
-    return SERVICE_CONFIG[name]?.description ?? '';
-  }
-
-  getCategoryIcon(name: string): string {
-    return CATEGORY_CONFIG[name]?.icon ?? 'gear';
-  }
-
-  getCategoryDescription(name: string): string {
-    return CATEGORY_CONFIG[name]?.description ?? '';
-  }
-
-  getMainCategoryTitle(name: string): string {
-    return MAIN_CATEGORY_CONFIG[name]?.titleKey ?? name;
-  }
-
-  getMainCategoryDescription(name: string): string {
-    return MAIN_CATEGORY_CONFIG[name]?.description ?? '';
   }
 
   // ── Track functions ────────────────────────────────────────────────────────

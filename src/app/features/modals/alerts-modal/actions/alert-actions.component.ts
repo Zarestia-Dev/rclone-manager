@@ -46,7 +46,7 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
           <mat-icon svgIcon="search"></mat-icon>
         </button>
 
-        <button matButton="filled" (click)="openEditor()">
+        <button matButton="filled" data-tia="new-alert-action" (click)="openEditor()">
           <mat-icon svgIcon="plus"></mat-icon>
           {{ 'alerts.createAction' | translate }}
         </button>

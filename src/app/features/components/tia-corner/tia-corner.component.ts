@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   Signal,
+  signal,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -18,6 +19,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { delay, filter, switchMap, take } from 'rxjs';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { JobManagementService } from 'src/app/services/operations/job-management.service';
+import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
 import { TiaAwayService } from 'src/app/services/ui/tia-away.service';
@@ -52,11 +54,13 @@ export class TiaCornerComponent {
   readonly tips = inject(TiaTipsService);
   readonly problems = inject(TiaProblemsService);
   readonly away = inject(TiaAwayService);
+  readonly talk = inject(AppSettingsService).mascotTalk;
   /** The most urgent first; the balloon is for one of them at a time. */
   private readonly voices: readonly Voice[] = [this.problems, this.away, this.tips];
   private readonly mascotButton = viewChild.required<ElementRef<HTMLButtonElement>>('mascotButton');
 
   private readonly mascot = viewChild(MascotComponent);
+  private readonly settled = signal(false);
 
   /** Tia speaks here only while it is here, not in a dialog or still on its way back. */
   private readonly isHere = computed(() => !!this.mascot()?.settled());
@@ -85,9 +89,15 @@ export class TiaCornerComponent {
         take(1),
         takeUntilDestroyed()
       )
-      .subscribe(() => {
-        if (!this.problems.current() && !this.away.current()) this.tips.offer();
+      .subscribe(() => this.settled.set(true));
+    // A new tip comes with the place it is about, never over what is more urgent.
+    effect(() => {
+      this.tips.place();
+      if (!this.settled()) return;
+      untracked(() => {
+        if (this.isHere() && !this.problems.current() && !this.away.current()) this.tips.offer();
       });
+    });
     inject(JobManagementService)
       .finished$.pipe(takeUntilDestroyed())
       .subscribe(() => this.mascot()?.cheer());
@@ -128,8 +138,10 @@ export class TiaCornerComponent {
     this.closeFor(voice => voice.dismiss());
   }
 
-  turnOff(): void {
-    this.closeFor(() => this.tips.turnOff());
+  quieten(talk: 'problems' | 'nothing'): void {
+    this.leaveBalloon();
+    this.away.dismiss();
+    this.tips.quieten(talk);
   }
 
   /** What went on while the user was away is over with any answer: a problem says enough by itself. */

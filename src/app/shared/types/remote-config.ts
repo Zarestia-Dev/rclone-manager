@@ -125,6 +125,8 @@ export interface PendingProfile {
   readonly name: string;
   /** The settings to add, by config key (`mountConfigs`, `vfsConfigs`…), as the settings file keeps them. */
   readonly settings: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  /** Its remote has a Default profile of this operation that nobody set up; this one replaces it. */
+  readonly replacesDefault?: boolean;
 }
 
 export interface UIOperationMetadata {

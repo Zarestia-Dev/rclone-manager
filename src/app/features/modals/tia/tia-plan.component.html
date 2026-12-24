@@ -1,0 +1,172 @@
+@if (plan(); as plan) {
+  <section [attr.aria-label]="plan.title">
+    <header [attr.data-tone]="plan.tone">
+      <span class="tile"><mat-icon [svgIcon]="plan.icon" aria-hidden="true"></mat-icon></span>
+      <div>
+        <h2>{{ plan.title }}</h2>
+        <p>{{ plan.note }}</p>
+      </div>
+    </header>
+
+    @if (plan.steps.length) {
+      <ol>
+        @for (step of plan.steps; track $index) {
+          <li [attr.data-tone]="step.tone">
+            <span class="number" aria-hidden="true">{{ $index + 1 }}</span>
+            <mat-icon [svgIcon]="step.icon" aria-hidden="true"></mat-icon>
+            <span class="meaning">
+              <strong>{{ step.title }}</strong>
+              @if (step.detail) {
+                <span>{{ step.detail }}</span>
+              }
+            </span>
+            @if (step.questions.length) {
+              <span appPill size="sm" tone="yellow">{{
+                'modals.tia.plan.questions' | translate: { count: step.questions.length }
+              }}</span>
+            } @else {
+              <span appPill size="sm" tone="primary">
+                <mat-icon svgIcon="check-circle" aria-hidden="true"></mat-icon>
+                {{ 'modals.tia.plan.steps.ready' | translate }}
+              </span>
+            }
+          </li>
+        }
+      </ol>
+    }
+
+    @for (row of plan.rows; track row.id) {
+      <div
+        class="row"
+        [class.unclear]="row.unclear"
+        [attr.data-tone]="row.unclear ? 'yellow' : 'accent'"
+      >
+        <button
+          type="button"
+          class="plan-row"
+          [attr.data-row]="row.id"
+          [disabled]="!row.choices.length"
+          [attr.aria-expanded]="row.choices.length ? isOpen(row) : null"
+          (click)="toggle(row)"
+        >
+          <span class="said">
+            @if (row.said) {
+              {{ 'modals.tia.plan.said' | translate: { text: row.said } }}
+            } @else if (row.choices.length) {
+              {{ 'modals.tia.plan.notSaid' | translate }}
+            }
+          </span>
+          <mat-icon [svgIcon]="row.icon" aria-hidden="true"></mat-icon>
+          <span class="meaning">
+            <strong>{{ row.title }}</strong>
+            @if (row.detail) {
+              <span>{{ row.detail }}</span>
+            }
+          </span>
+          @if (row.choices.length && !row.missing) {
+            <mat-icon class="pen" svgIcon="pen" aria-hidden="true"></mat-icon>
+          }
+        </button>
+        @if (row.choices.length && isOpen(row)) {
+          <div
+            class="choices"
+            [class.missing]="row.missing"
+            role="group"
+            [attr.aria-label]="row.title"
+          >
+            @for (choice of row.choices; track choice.label) {
+              <button
+                appPill
+                type="button"
+                [selected]="!!choice.selected"
+                (click)="choose(row, choice)"
+              >
+                @if (choice.icon) {
+                  <mat-icon [svgIcon]="choice.icon" aria-hidden="true"></mat-icon>
+                }
+                {{ choice.label }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    <footer>
+      <p>{{ plan.status }}</p>
+      <button
+        type="button"
+        matButton="filled"
+        data-tone="primary"
+        [disabled]="plan.blocked"
+        (click)="leave.emit(plan.open)"
+      >
+        {{ plan.button }}
+        @if (showsEnter && !plan.blocked) {
+          <kbd aria-hidden="true">Enter</kbd>
+        }
+      </button>
+    </footer>
+  </section>
+} @else {
+  @let there = existing();
+  @let result = found();
+  @if (there && result) {
+    <section [attr.aria-label]="'modals.tia.plan.exists.title' | translate">
+      <header data-tone="primary">
+        <span class="tile"><mat-icon svgIcon="check-circle" aria-hidden="true"></mat-icon></span>
+        <div>
+          <h2>{{ 'modals.tia.plan.exists.title' | translate }}</h2>
+          <p>
+            {{ 'modals.tia.plan.said' | translate: { text: result.title } }} · {{ there.schedule }}
+          </p>
+        </div>
+      </header>
+      <p class="route">
+        <span>{{ there.from }}</span>
+        <mat-icon svgIcon="chevron-right" aria-hidden="true"></mat-icon>
+        <span>{{ there.to }}</span>
+      </p>
+      @if (there.lastRun || there.nextRun) {
+        <p class="runs">
+          @if (there.lastRun; as last) {
+            <span appPill size="sm" [tone]="last.failed ? 'warn' : 'primary'">
+              <mat-icon
+                [svgIcon]="last.failed ? 'circle-exclamation' : 'check-circle'"
+                aria-hidden="true"
+              ></mat-icon>
+              {{ last.text }}
+            </span>
+          }
+          @if (there.nextRun) {
+            <span appPill size="sm" tone="accent">
+              <mat-icon svgIcon="clock" aria-hidden="true"></mat-icon>
+              {{ there.nextRun }}
+            </span>
+          }
+        </p>
+      }
+      <footer>
+        <button type="button" matButton (click)="plans.setUpAgain()">
+          {{ 'modals.tia.plan.exists.again' | translate }}
+        </button>
+        <span class="ml-auto"></span>
+        <button type="button" matButton (click)="leave.emit(result.open)">
+          {{ 'modals.tia.plan.exists.open' | translate }}
+        </button>
+        @for (action of result.actions; track $index) {
+          <button
+            type="button"
+            matButton="filled"
+            [attr.data-tone]="action.icon === 'play' ? 'primary' : 'warn'"
+            [disabled]="action.busy"
+            (click)="run(action)"
+          >
+            <mat-icon [svgIcon]="action.busy ? 'spinner' : action.icon"></mat-icon>
+            {{ action.icon === 'play' ? ('modals.tia.plan.exists.run' | translate) : action.label }}
+          </button>
+        }
+      </footer>
+    </section>
+  }
+}

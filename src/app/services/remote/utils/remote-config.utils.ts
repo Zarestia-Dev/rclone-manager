@@ -53,16 +53,44 @@ export function getConfigOptionFlags(field: RcConfigOption, provider?: string | 
   return [`--${prefix && !field.NoPrefix ? `${prefix}-` : ''}${name}`];
 }
 
+/** Letters whose mark is no accent on another letter, or that are typed as another one. */
+const PLAIN: Readonly<Record<string, string>> = {
+  ı: 'i',
+  ł: 'l',
+  ø: 'o',
+  ё: 'е',
+  ґ: 'г',
+  // The apostrophes that phones and Macs write by themselves, and that of Ukrainian.
+  '’': "'",
+  '‘': "'",
+  ʼ: "'",
+};
+
+/**
+ * In lower case and without the marks on Latin letters, which people leave off when they type in a
+ * hurry: "fotoğraf" and "fotograf" are the same. Letter for letter, so that a place in it is the
+ * same place in the text.
+ */
+export function fold(text: string, lang?: string): string {
+  // The search folds thousands of texts for each key pressed, and most of their letters are plain.
+  return text
+    .replace(/[A-Z]+/g, letters => letters.toLowerCase())
+    .replace(/\P{ASCII}/gu, letter => {
+      const small = letter.toLocaleLowerCase(lang);
+      const plain =
+        PLAIN[small] ?? (/^\p{Script=Latin}/u.test(small) ? small.normalize('NFD')[0] : small);
+      return plain.length === letter.length ? plain : letter;
+    });
+}
+
 /** A name without case or separators, so read-only, read_only, readOnly and readonly are one. */
 function compact(value: string): string {
-  return value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  return fold(value).replace(/[^\p{L}\p{N}]+/gu, '');
 }
 
 function searchWords(value: string): string[] {
-  return value
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+  return fold(value.replace(/([a-z0-9])([A-Z])/g, '$1 $2'))
     .replace(/[-_\s]+/g, ' ')
-    .toLowerCase()
     .split(' ')
     .filter(Boolean);
 }
@@ -72,9 +100,7 @@ function containsWords(
   words: readonly string[],
   texts: readonly (string | null | undefined)[]
 ): boolean {
-  const haystack = texts.flatMap(text =>
-    text ? [text.toLowerCase(), searchWords(text).join(' ')] : []
-  );
+  const haystack = texts.flatMap(text => (text ? [fold(text), searchWords(text).join(' ')] : []));
   return words.every(word => haystack.some(text => text.includes(word)));
 }
 
@@ -111,6 +137,10 @@ function nameScore(wanted: string, names: readonly string[]): number {
   return best;
 }
 
+/** "templates" for "template", "temalar" for "tema": the word with a short ending on it. */
+const isLongerForm = (word: string, name: string): boolean =>
+  name.length >= 4 && word.startsWith(name) && word.length - name.length <= 3;
+
 export interface SearchTarget {
   /** Identifiers: flags, keys, option names. A query that names one ranks it first. */
   names?: readonly (string | null | undefined)[];
@@ -121,7 +151,8 @@ export interface SearchTarget {
 
 /**
  * How well a setting answers a query, 0 for not at all: the name itself (100), a name that starts
- * with the query (80) or holds it (60), the title (40), anything else written about it (10). A
+ * with the query (80) or holds it (60), the title (50 for all of it, 45 for words of it, 40 for a
+ * part of a word), anything else written about it or a longer form of its words (10). A
  * flag query is answered by names only, never by words scattered in the help.
  */
 export function scoreSearch(
@@ -135,15 +166,22 @@ export function scoreSearch(
 
   const byName = nameScore(compact(words.join('')), nameKeys);
   if (byName) return byName;
-  if (containsWords(words, [title])) return 40;
-  return containsWords(words, [title, ...names, ...others]) ? 10 : 0;
+  if (containsWords(words, [title])) {
+    const inTitle = searchWords(title);
+    const areWords = words.every(word => inTitle.some(other => other.startsWith(word)));
+    return areWords ? (inTitle.length === words.length ? 50 : 45) : 40;
+  }
+  if (containsWords(words, [title, ...names, ...others])) return 10;
+  const named = searchWords([title, ...names].filter(Boolean).join(' '));
+  return words.every(word => named.some(name => isLongerForm(word, name))) ? 10 : 0;
 }
 
 /** The text split where the query matches it, to mark the matches. */
 export function highlightParts(text: string, query: string): { text: string; hit: boolean }[] {
   const { flag, words } = parseSearch(query);
   const needles = (flag !== null ? [flag] : words)
-    .filter(Boolean)
+    // The "a" in "share it as a page" would mark a letter in nearly every word.
+    .filter((needle, _, all) => needle && (all.length === 1 || !/^[a-z]$/.test(needle)))
     .sort((a, b) => b.length - a.length);
   if (!needles.length || !text) return [{ text, hit: false }];
   // Separators may sit between any two letters, so "vfscache" marks the "vfs-cache" in a flag.
@@ -154,10 +192,10 @@ export function highlightParts(text: string, query: string): { text: string; hit
     .join('|');
   const parts: { text: string; hit: boolean }[] = [];
   let end = 0;
-  for (const match of text.matchAll(new RegExp(pattern, 'giu'))) {
+  for (const match of fold(text).matchAll(new RegExp(pattern, 'gu'))) {
     if (match.index > end) parts.push({ text: text.slice(end, match.index), hit: false });
-    parts.push({ text: match[0], hit: true });
     end = match.index + match[0].length;
+    parts.push({ text: text.slice(match.index, end), hit: true });
   }
   if (end < text.length) parts.push({ text: text.slice(end), hit: false });
   return parts.length ? parts : [{ text, hit: false }];

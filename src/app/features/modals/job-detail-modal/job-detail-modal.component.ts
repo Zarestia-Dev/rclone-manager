@@ -221,11 +221,6 @@ export class JobDetailModalComponent {
     };
   });
 
-  readonly activeGroup = computed(() => {
-    const job = this.jobData();
-    return job.status === 'Running' ? job.group : null;
-  });
-
   close(): void {
     this.dialogRef.close();
   }

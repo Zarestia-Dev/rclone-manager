@@ -90,7 +90,7 @@
   .section-description {
     margin: 0;
     font-size: var(--font-size-sm);
-    color: var(--dim-color);
+    color: var(--dim-color-text);
   }
 }
 
@@ -136,7 +136,7 @@
     }
 
     .item-subtitle {
-      color: var(--dim-color);
+      color: var(--dim-color-text);
     }
   }
 }

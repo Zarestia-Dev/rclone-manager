@@ -128,7 +128,7 @@ export class TitlebarComponent implements OnInit {
   }
 
   openWizardModal(): void {
-    this.modalService.openWizard();
+    this.modalService.openWizard(this.navigation.wizardContext());
   }
 
   // Reset Remote Selection

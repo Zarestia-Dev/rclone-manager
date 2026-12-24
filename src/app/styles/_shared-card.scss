@@ -29,16 +29,6 @@
   }
 }
 
-:host(.sidebar-variant) {
-  background: transparent;
-  box-shadow: none;
-  border-radius: 0;
-
-  &:hover {
-    background: transparent;
-  }
-}
-
 // ── Card Header & Info ────────────────────────────────────────────────────────
 
 .card-header {

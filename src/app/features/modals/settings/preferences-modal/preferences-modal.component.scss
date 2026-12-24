@@ -147,3 +147,17 @@
     font-size: var(--icon-size-sm);
   }
 }
+
+app-tia-says {
+  margin-bottom: var(--space-md);
+
+  p {
+    margin: 0 0 var(--space-sm);
+  }
+}
+
+.tip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}

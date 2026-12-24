@@ -53,7 +53,7 @@
       "nonEmpty": "Klasörde dosyalar var",
       "collidingProfile": "“{{remote}}” bulutunun “{{name}}” profili tarafından kullanılıyor",
       "collidingQuickRun": "Hızlı Çalıştırma “{{name}}” tarafından kullanılıyor",
-      "willCreate": "Klasör, uzak bağlantı oluşturulduktan sonra oluşturulacaktır.",
+      "willCreate": "Bu klasör henüz yok, oluşturulacak.",
       "checking": "Yol kontrol ediliyor...",
       "notDirectory": "Bu yol bir dosyaya işaret ediyor. Bir klasör seçin.",
       "notDirectoryWindowsMount": "Bu yol bir dosyaya işaret ediyor. Kullanılmayan bir sürücü harfi seçin veya yeni bir klasörün yolunu girin.",
@@ -488,7 +488,7 @@
         "options": {
           "main_menu": "Ana Menü",
           "nautilus": "Nautilus Dosya Yöneticisi",
-          "flow": "Flow Çalışma Alanı"
+          "flow": "Akış Çalışma Alanı"
         }
       },
       "start_on_startup": {
@@ -535,9 +535,14 @@
         "label": "Maskotu göster",
         "description": "Ana pencerenin köşesinde küçük maskot Tia'yı gösterir. Tia'ya tıklayarak tüm uygulamada arama yapabilirsiniz."
       },
-      "show_mascot_tips": {
-        "label": "Tia'nın ipuçlarını göster",
-        "description": "Tia, sırada yapabileceğiniz bir şeyi günde en fazla bir kez önerir ve siz yokken tamamlananları söyler."
+      "mascot_talk": {
+        "label": "Tia kendiliğinden neleri söylesin",
+        "description": "“Her şeyi” seçeneğinde günde en fazla bir ipucu verir, siz yokken tamamlananları ve sorunları söyler. Sorun, başarısız olan ya da planlandığı zamanda çalışmayan bir iştir.",
+        "options": {
+          "all": "Her şeyi",
+          "problems": "Yalnızca sorunları",
+          "nothing": "Hiçbir şeyi"
+        }
       }
     },
     "core": {
@@ -563,7 +568,7 @@
       },
       "bandwidth_limit": {
         "label": "Bant Genişliği Sınırı",
-        "description": "Rclone transferleri tarafından kullanılan bant genişliğini sınırlar. Format: 'yükleme:indirme'",
+        "description": "Rclone transferlerinin hızını (bant genişliğini) sınırlar. Format: 'yükleme:indirme'",
         "placeholder": "örn. 10M:5M veya 1G"
       },
       "api_request_limit_mib": {
@@ -697,10 +702,10 @@
       },
       "destination": {
         "label": "Kurulum sihirbazı yaptıklarını nerede saklasın",
-        "description": "Otomatik, varsayılan başlangıç görünümünü izler: ana menü bulutun sayfasında bir profil, diğer görünümler bir Quick Run saklar.",
+        "description": "Otomatik, sihirbazı açtığınız yere göre değişir: Akış'ta Hızlı Çalıştırma, diğer yerlerde bulutun sayfasında bir profil olur. Her kurulumda bunu yine de değiştirebilirsiniz.",
         "options": {
           "auto": "Otomatik",
-          "quick_run": "Quick Run (Flow)",
+          "quick_run": "Hızlı Çalıştırma (Akış)",
           "profile": "Bulut profili (ana menü)"
         }
       }
@@ -860,6 +865,7 @@
         "content": "Her şey ayarlandı ve kullanıma hazır. RClone Yöneticisi bulut depolamanızı kolayca yönetmenize yardımcı olacak. Yolculuğunuza başlamak için 'Başlayın'a tıklayın."
       }
     },
+    "configHint": "Zaten rclone kullanıyorsan “{{default}}”, uzak bağlantılarını rclone'un her zamanki yerinde bulur. rclone.conf dosyan başka bir yerdeyse “{{custom}}” seçeneğine geçip onu seç.",
     "uiOptions": {
       "main_menu": {
         "title": "Klasik Kontrol Paneli",
@@ -870,7 +876,7 @@
         "description": "Bulut dosyalarında gezinmek ve transfer etmek için tasarlanmış özel çift panelli dosya yönetimi arayüzü."
       },
       "flow": {
-        "title": "Flow Çalışma Alanı",
+        "title": "Akış Çalışma Alanı",
         "description": "Otomatik işleri, hızlı çalıştırma profillerini ve hat yürütmesini koordine etmek için etkileşimli görsel alan."
       }
     },
@@ -1291,8 +1297,6 @@
         "refreshAll": "Tüm Verileri Yenile",
         "messages": {
           "actionFailed": "İşlem başarısız: {{error}}",
-          "removed": "'{{path}}' kaldırıldı",
-          "removeFailed": "Dosya kaldırılamadı",
           "cleared": {
             "one": "{{count}} öge temizlendi",
             "other": "{{count}} öge temizlendi"
@@ -1451,7 +1455,7 @@
       "serveType": "Sunucu Türü",
       "mountPoint": "Bağlama Noktası",
       "remote": "Uzak Bağlantı",
-      "invalidCommand": "Geçersiz rclone komutu. Lütfen desteklenen bir işlem (örneğin sync, copy, mount) or bayraklar içeren bir komut girin.",
+      "invalidCommand": "Geçersiz rclone komutu. Lütfen desteklenen bir işlem (örneğin sync, copy, mount) veya bayraklar içeren bir komut girin.",
       "patch": "Aktif Olana Yama Yap \/ Uygula",
       "patchProfile": "Aktif Profili\/Profilleri Yamala",
       "patchInfo": "Herhangi bir işlem (sync, serve veya mount) belirtilmedi. İçe aktarılan bayraklar doğrudan aktif yapılandırma profilinize yama olarak uygulanacaktır.",
@@ -1663,8 +1667,8 @@
       "enableScheduled": "Zamanlanmış {{type}} Etkinleştir",
       "enableWatch": "Gerçek Zamanlı Dosya İzlemeyi Etkinleştir",
       "watchDescription": "Dosya değişikliklerini izlemek ve bunları otomatik olarak senkronize etmek için yerel kaynak dizinlerini izleyin.",
-      "watchDelay": "Gecikme süresi (saniye)",
-      "watchDelayHint": "Senkronizasyonu tetiklemeden önce son algılanan değişiklikten sonraki bekleme süresi.",
+      "watchDelay": "Son değişiklikten sonra bekleme (saniye)",
+      "watchDelayHint": "Bu süre boyunca hiçbir şey değişmezse iş başlar; böylece art arda gelen değişiklikler tek seferde işlenir.",
       "watchZeroDelayWarning": "Anlık mod (0 sn), değişiklik algılandığında hemen senkronizasyonu başlatır. Büyük dosyalar veya çoklu düzenlemeler için yazmanın bitmesi adına 3–5 sn önerilir.",
       "watchChangedOnly": "Yalnızca değişen alt dizinleri senkronize et",
       "watchChangedOnlyHint": "Dosya izleyici tarafından tetiklendiğinde, tüm kök dizin ağacını taramak yerine yalnızca değiştirilen dosyaları içeren alt dizinleri senkronize eder.",
@@ -2238,7 +2242,7 @@
       "fileBrowser": "Dosya Gezgini",
       "fileBrowserNautilus": "Dosya Gezgini (Nautilus)",
       "navigation": "Gezinti",
-      "flowWorkspace": "Flow Çalışma Alanı"
+      "flowWorkspace": "Akış Çalışma Alanı"
     },
     "quitError": "Uygulama kapatılamadı: {{error}}",
     "mountsRefreshSuccess": "Bağlantılar başarıyla yenilendi",
@@ -2539,7 +2543,8 @@
         "filePathFor": "{{name}} için dosya yolu",
         "browseFor": "{{name}} için gözat",
         "folderPathFor": "{{name}} için klasör yolu"
-      }
+      },
+      "tiaGroup": "Tia ve sihirbaz"
     },
     "export": {
       "title": "Ayarları Dışa Aktar",
@@ -2866,7 +2871,7 @@
         },
         "networkAndServers": {
           "title": "Ağ ve Sunucular",
-          "description": "HTTP, FTP, SFTP, WebDAV, S3 and diğer ağ servisi bayrakları"
+          "description": "HTTP, FTP, SFTP, WebDAV, S3 ve diğer ağ servisi bayrakları"
         }
       },
       "services": {
@@ -2899,7 +2904,195 @@
     },
     "tia": {
       "title": "Tia ile ara",
-      "placeholder": "Uzak bağlantı, profil, ayar ara...",
+      "placeholder": "Ara ya da ne yapmak istediğini yaz...",
+      "remoteSettings": "Uzak bağlantı ayarları",
+      "addFirst": "{{provider}} ekle",
+      "addThen": "Sonra: {{goal}}",
+      "wishes": {
+        "access": "uygulama, bağla|, bağlamak, bağlayayım, bağlayalım, bağlar mısın, bağlayabilir, bağlasana, bağlasın, bağlansın, bağlayıp, ağ sürücüsü, sanal sürücü, sürücü harfi, klasör gibi, sürücü gibi, disk gibi, dosya gezgini, indirmeden, finder",
+        "backup": "yedek, güvende, sakla, arşiv, yükle, fotoğraf, kopyala, gönder, yolla",
+        "devices": "senkron, eşitle, eşitlen, aynı kalsın, iki yön, birkaç cihaz, tüm cihaz, bütün cihaz, not, obsidian, logseq, çevrimdışı, internetsiz",
+        "download": "indir, bilgisayarıma, bu cihaza, geri getir, geri yükle",
+        "migrate": "taşı, taşın, başka bulut, başka bir bulut, diğer bulut, yeni bulut, geçmek, geçeyim, aktar",
+        "share": "paylaş, tv, televizyon, film, izle, müzik, dlna, webdav, ev ağı, telefondan, telefonda",
+        "explore": "kontrol, karşılaştır, doğrula, eksik, fark, göz at, bak",
+        "chain": "iş akışı, otomatik, arka arkaya, ardından, sonra, sırayla, adım, önce, bitince, zincir, hata olursa, başarısız olursa"
+      },
+      "words": {
+        "place": {
+          "from": "{}'dan, {}'den, {}'tan, {}'ten, {}dan, {}den, {}tan, {}ten, {}'daki, {}'deki, {}'taki, {}'teki, {}'ı, {}'i, {}'u, {}'ü, {}'yı, {}'yi, {}ı, {}i, {}'ın, {}'in, {}'nin, {}'nın, {} içindeki, {} içinden, {} üzerindeki, {}daki, {}deki, {}taki, {}teki, {} dan, {} den, {} tan, {} ten",
+          "to": "{}'a, {}'e, {}'ya, {}'ye, {}a, {}e, {}ya, {}ye, {} a, {} e, {} ya, {} ye, {} üzerine, {} içine",
+          "at": "{}'da, {}'de, {}'ta, {}'te, {}da, {}de, {}ta, {}te"
+        },
+        "here": "bu klasörü, bu klasör, bu dosyaları, bunları, bunu, burayı, buraya, buradakileri, açık klasörü, açık klasör, açık olan klasörü, şu anki klasörü",
+        "device": "bu bilgisayar, bu cihaz, bu telefon, bilgisayarım, telefonum, cihazım",
+        "homeFolder": "ev klasör, ana klasör, ev dizin",
+        "numbers": "bir, iki, üç, dört, beş, altı, yedi, sekiz, dokuz, on, on bir/onbir, on iki/oniki",
+        "half": "buçuk",
+        "folders": {
+          "pictures": "fotoğraf, foto, resim, görsel",
+          "documents": "belge, doküman, döküman",
+          "music": "müzi, şarkı",
+          "videos": "video, film",
+          "downloads": "indirilen",
+          "desktop": "masaüst"
+        },
+        "times": {
+          "daily": "her gün, günde bir, günlük",
+          "hourly": "her saat başı, her saat, saatte bir, saat başı, saatlik",
+          "weekly": "her hafta, haftada bir, haftalık",
+          "monthly": "her ay, ayda bir, aylık",
+          "workdays": "her hafta içi, hafta içi",
+          "weekend": "her hafta sonu, hafta sonu",
+          "morning": "her sabah, sabahları, sabah",
+          "noon": "her öğlen, öğlenleri, öğleden sonraları, öğleden sonra, öğlen, öğle",
+          "evening": "her akşam, akşamları, akşam",
+          "night": "her gece, geceleri, gece",
+          "sun": "her pazar, pazar",
+          "mon": "her pazartesi, pazartesi",
+          "tue": "her salı, salı",
+          "wed": "her çarşamba, çarşamba",
+          "thu": "her perşembe, perşembe",
+          "fri": "her cuma, cuma",
+          "sat": "her cumartesi, cumartesi",
+          "change": "bir dosya değiştiğinde, bir dosya değişince, dosya değiştikçe, değiştiğinde, değişince, değiştikçe, değişir değişmez",
+          "startup": "uygulama açıldığında, uygulama açılınca, uygulama başlayınca, uygulama açılırken, açılışta, bilgisayar açılınca, bilgisayar açıldığında, bilgisayar başlayınca, bilgisayarı açınca",
+          "clock": "saat {}, saat {}'da, saat {}'de, saat {}'ta, saat {}'te, {}'da, {}'de, {}'ta, {}'te",
+          "am": "sabah {}, sabah {}'da, sabah {}'de, sabah {}'ta, sabah {}'te",
+          "pm": "öğleden sonra {}, öğleden sonra {}'da, öğleden sonra {}'de, öğleden sonra {}'ta, öğleden sonra {}'te, akşam {}, akşam {}'da, akşam {}'de, akşam {}'ta, akşam {}'te",
+          "hours": "her {} saatte bir, {} saatte bir",
+          "minutes": "her {} dakikada bir, {} dakikada bir",
+          "once": "şimdi, hemen, bir kere, bir kez, bir defa, tek sefer, bir seferlik",
+          "date": "yarın, bugün, bu akşam, bu gece, bu hafta sonu, haftaya, gelecek hafta, gelecek ay",
+          "other": "{} günde bir, gün aşırı, {} haftada bir, {} ayda bir, günde {} kere, günde {} kez, günde {} defa, haftada {} kere, haftada {} kez, haftada {} gün",
+          "monthDay": "ayın {}, her ayın {}"
+        },
+        "answers": {
+          "keep": "silinenler kalsın, sildiklerim kalsın, silsem bile kalsın, silsem de kalsın, hiçbir şeyi silme, silmeden, eskisi de kalsın",
+          "mirror": "orada da silinsin, oradan da silinsin, bulutta da silinsin, buluttan da silinsin, birebir, tıpatıp, ayna",
+          "tv": "tv, televizyon, dlna",
+          "browser": "web sayfası, web tarayıcı, tarayıcıda, tarayıcıdan, tarayıcıyla, tarayıcımda",
+          "network": "telefondan, telefonda, başka bilgisayar, webdav"
+        },
+        "next": "ondan sonra, daha sonra, bundan sonra, ardından, sonra",
+        "notify": "haber ver, bildirim gönder, bildir, bana söyle",
+        "goOn": "hata olsa da, hata olsa bile, başarısız olsa da, başarısız olsa bile",
+        "only": "yalnızca, yalnız, sadece",
+        "except": "{} hariç, {} dışında, {} olmadan, {}'dan büyük, {}'den büyük, {}'dan küçük, {}'den küçük, yıldan eski, aydan eski, günden eski",
+        "not": "yedeklemesin, yedeklemeyin, yedeklenmesin, kopyalamasın, kopyalanmasın, eşitlemesin, eşitlenmesin, taşımasın, taşınmasın, indirmesin, indirilmesin, yedeklemeyi durdur, yedeklemeyi bırak, yedeklemeyi iptal, yedeği durdur, yedeği iptal, eşitlemeyi durdur, eşitlemeyi bırak, eşitlemeyi iptal, kopyalamayı durdur, kopyalamayı bırak",
+        "cannot": "wifi'deyken, wi-fi'deyken, wifi varken, wi-fi varken, kablosuz ağda, şarjdayken, şarj olurken, şifrele, hızı sınırla, sıkıştır"
+      },
+      "ask": {
+        "skip": "nasıl, nerede, nereden, nerde, neresi, nedir, ne, istiyorum, isterim, lütfen, bana, göster, aç, açarım, kapat, değiştir, değiştiririm, değiştirebilirim, değiştirmek, ayarla, ayarlarım, yaparım, yapabilirim, yapılır, açılır, değiştirilir, bulurum, bulabilirim, mi, mı, mu, mü, çalıştır, çalıştırır mısın, başlat, başlatır mısın, sil, kaldır, ekle, ekler misin, eklemek, eklerim, yeniden başlat, tekrar başlat, yeniden çalıştır, tekrar çalıştır, adını değiştir, ismini değiştir, yeniden adlandır, kopyasını oluştur, çoğalt, zamanla|, her gün, her akşam, her gece, her hafta",
+        "failed": "neden, niye, niçin, başarısız, hata, sorun, olmadı, çalışmadı, çalışmıyor, her şey yolunda, herşey yolunda, her şey tamam, her şey çalışıyor, durum ne, durum nasıl, yedeğim tamam, yedeklerim tamam, durumu ne, durumu nasıl",
+        "running": "durdur, çalışan, çalışıyor, iptal, şu an ne oluyor, devam eden, bağlantısını kes, bağlantıyı kes, bağlantıları kes, bağlamayı kaldır, bağlı olan, bağlı mı, neler bağlı, ne bağlı, neler paylaşılıyor, ne paylaşılıyor, ne kadar kaldı, ne kadar sürer, ne kadar sürecek, ne zaman biter, ne zaman bitecek, ilerleme, ne kadar yüklendi, ne kadarı yüklendi, dosya kopyalandı, duraklat, her şey yolunda, herşey yolunda, her şey tamam, her şey çalışıyor, durum ne, durum nasıl, yedeğim tamam, yedeklerim tamam, durumu ne, durumu nasıl",
+        "next": "ne zaman çalış, ne zaman yedeklen, ne zaman yedekler, ne zaman yedekleye, ne zaman başla, sıradaki, sonraki çalışma, sonraki yedek, zamanlanmış, planlanmış, otomasyon, zamanlamalar",
+        "last": "son yedek, en son, son çalışma, yedeklendi mi, yedek alındı mı, bitti mi, son işler, iş geçmişi, tamamlandı mı, bitmiş mi",
+        "space": "boş alan, boş yer, ne kadar yer, ne kadar alan, ne kadar dolu, yer kaldı, alan kaldı, kota, disk kullanımı, doluluk, yer yok, yer aç, bulutum dolu, bulutum doldu, bulut dolu, bulut doldu, depolama dolu, dolmak üzere, yerim kalmadı",
+        "logs": "loglar, logu, log kaydı, log kayıtları, günlükleri, günlüğü, günlüklerini",
+        "trash": "çöpü boşalt, çöpünü boşalt, çöpleri boşalt, çöp kutusunu boşalt, çöp kutumu boşalt, çöpü temizle, çöp kutusunu temizle, çöp kutularını boşalt, yer aç, bulutum dolu, bulutum doldu, bulut dolu, bulut doldu, depolama dolu, dolmak üzere, yerim kalmadı",
+        "edit": "düzenle, tekrar giriş, yeniden giriş, tekrar bağlan, yeniden bağlan, şifresini değiştir, parolasını değiştir, ayarlarını değiştir, ayarlarını aç",
+        "find": "bul, bulur musun, bulabilir misin, ara, arar mısın",
+        "thanks": "teşekkür, sağ ol, sağol, eline sağlık",
+        "welcome": "Rica ederim!",
+        "noneFailed": "İlgilenmen gereken bir sorun yok.",
+        "noneRunning": "Şu anda çalışan bir iş yok.",
+        "noneLast": "Yakın zamanda çalışan bir iş olmadı.",
+        "noTrash": "Boşaltılabilecek bir çöp kutusu yok.",
+        "free": "{{free}} boş, toplam {{total}}",
+        "used": "{{used}} dolu"
+      },
+      "called": {
+        "createNewRemote": "bulut ekle, yeni bulut, bulut bağla|, bulut bağlamak, bulutumu bağla|, bulutumu bağlamak, bulutumu ekle, hesap ekle, yeni hesap",
+        "about": "güncelle, yeni sürüm, hangi sürüm, sürüm kaç, rclone sürümü, uygulama sürümü",
+        "tour": "yardım, ne yapabilirsin, neler yapabilirsin, ne yapabilirim, nasıl çalışıyor, nasıl kullanılır, merhaba, selam, sen kimsin, kimsin",
+        "openVault": "şifre|, şifrem, şifreyi, şifreyle, parola, uygulamayı kilitle",
+        "restartEngine": "rclone'u yeniden başlat, rclone yeniden başlat, rclone'u tekrar başlat, motoru tekrar başlat",
+        "wizard": "nasıl başlarım, nasıl başlayacağım, nasıl başlanır, nereden başla, ilk adım, sihirbaz",
+        "openConfigEditor": "yapılandırma düzenleyici, yapılandırmayı düzenle, yapılandırma dosyasını düzenle, config düzenle",
+        "openFlags": "rclone ayar, rclone seçenek",
+        "openTemplateManager": "aynı seçenekleri, aynı ayarları",
+        "tip:link": "bağlantı paylaş, link paylaş, link oluştur, linkini, link gönder, bağlantı oluştur, bağlantısını gönder, bağlantısını paylaş, ortak bağlantı",
+        "tip:crypt": "şifrele",
+        "tip:split": "yan yana, bölünmüş görünüm, iki panel",
+        "tip:sendTo": "gönder menüsü, dosya yöneticisinden, dosya yöneticimden, sağ tık",
+        "tip:dryRun": "simülasyon, ne silinecek, ne silineceğini, neler silinecek, neler silineceğini, ne değişecek, neler değişecek, silmeden önce, silmeden dene",
+        "chooseConfigFile": "rclone.conf, yapılandırma dosyamı seç, yapılandırma dosyası seç, kendi yapılandırma, yapılandırmamı içe aktar, yapılandırma dosyamı içe aktar, config dosyamı, config dosyası içe aktar, config içe aktar, config yükle, zaten rclone kullan",
+        "toggleFileBrowser": "dosya tarayıcı, dosya yönetici, dosya yükle, dosya gönder, dosyayı yükle, dosyalarımı yükle",
+        "exportConfiguration": "ayarları yedekle, ayarlarımı yedekle, ayarları dışa aktar, ayarlarımı dışa aktar, ayarları kaydet, ayarlarımı kaydet, ayarlarımı taşı",
+        "loadConfiguration": "ayarları geri yükle, ayarlarımı geri yükle, ayarları içe aktar, ayarlarımı içe aktar",
+        "openPreferences": "ayarları sıfırla, ayarlarımı sıfırla, varsayılan ayar",
+        "theme:dark": "karanlık mod, koyu mod, gece modu, karanlık tema",
+        "theme:light": "aydınlık mod, açık mod, gündüz modu, aydınlık tema",
+        "quit": "uygulamayı kapat, uygulamadan çık, programı kapat",
+        "start_on_startup": "bilgisayarla birlikte, bilgisayar açılınca, bilgisayar açıldığında, açılışta başla, açılışta çalış, windows ile başla",
+        "tray_enabled": "arka planda, tepsiye küçült, tepsiye indir",
+        "show_mascot": "tia'yı gizle, tia'yı kapat, tia'yı kaldır, tia gizle, tia kapat, maskotu gizle, maskotu kapat",
+        "openAlerts": "telegram, discord, whatsapp, slack, e-posta, eposta, haber ver, bana bildir, beni uyar",
+        "showShortcuts": "kısayol, tuş",
+        "notifications": "bildirimleri kapat, bildirimleri aç, bildirim gelmesin, çok bildirim",
+        "bandwidth_limit": "hız, yavaşlat, çok yavaş, interneti yavaşlat, internet yavaş, internetim yavaş"
+      },
+      "plan": {
+        "understood": "Şunu anladım. Yanlış olanı seçip düzeltebilirsin.",
+        "said": "“{{text}}”",
+        "notSaid": "Bunu yazmadın",
+        "whichFolder": "Hangi klasör?",
+        "otherFolder": "Başka bir klasör...",
+        "toSummary": "Özete geç",
+        "ready": "Sorum yok, her şey belli.",
+        "pick": "Önce eksik olanı seç.",
+        "asks": {
+          "deleted": "Tek sorum kaldı: sildiğin dosyalar",
+          "keepOld": "Tek sorum kaldı: eski buluttaki dosyalar",
+          "device": "Tek sorum kaldı: dosyaları ne açacak",
+          "explore": "Tek sorum kaldı: neyi kontrol edeyim",
+          "where": "Tek eksik kaldı: klasörler",
+          "login": "Tek eksik kaldı: diğer cihaz için giriş bilgisi"
+        },
+        "questions": {
+          "one": "{{count}} soru kaldı",
+          "other": "{{count}} soru kaldı"
+        },
+        "gaps": {
+          "unknown": "Bunu anlamadım, o yüzden dışarıda bırakıyorum. Şimdilik klasördeki her şey dahil.",
+          "stays": "Dosyalar bu cihazda da kalır: taşımam, kopyalarım.",
+          "noTime": "Bu işi bu şekilde başlatamam.",
+          "noFolder": "Bu klasörü bulamadım. Buradan seç.",
+          "alone": "Bu, bir iş akışının adımı olamaz, o yüzden dışarıda bırakıyorum. Onu ayrıca kur.",
+          "date": "Tek bir güne plan yapamam. İşi düzenli olarak tekrarlayabilirim ya da sen başlatırsın.",
+          "oneTime": "Buraya tek bir zaman sığıyor, o yüzden bunu dışarıda bırakıyorum.",
+          "cannot": "Bunu buradan ayarlayamam, o yüzden dışarıda bırakıyorum."
+        },
+        "exists": {
+          "title": "Bu zaten kurulu",
+          "again": "Yine de yenisini kur",
+          "open": "Aç",
+          "run": "Şimdi çalıştır"
+        },
+        "steps": {
+          "title": {
+            "one": "{{count}} adımlı bir iş akışı",
+            "other": "{{count}} adımlı bir iş akışı"
+          },
+          "note": "Her iş bir öncekinin bitmesini bekler.",
+          "uses": "Zaten kurulu olan “{{name}}” kullanılır",
+          "ready": "Hazır"
+        },
+        "meant": "Bunu mu demek istedin?",
+        "lost": {
+          "title": "Bunu anlayamadım",
+          "note": "En yakın olanı seç ya da başka sözcüklerle yaz."
+        },
+        "examples": {
+          "title": "Şöyle yazabilirsin",
+          "backup": "her akşam fotoğraflarımı {{remote}} üzerine yedekle",
+          "here": "bu klasörü her cuma {{remote}} üzerine kopyala",
+          "chain": "önce belgelerimi {{remote}} üzerine yedekle, sonra fotoğraflarımı, bitince haber ver",
+          "tv": "{{remote}} içindeki filmleri televizyonda izle"
+        },
+        "write": "Tia'ya yaz"
+      },
       "commands": "Komutlar",
       "searchFilesIn": "{{remote}} içinde dosya ara",
       "filePlaceholder": "Dosya veya klasör adı, sonra Enter",
@@ -2934,11 +3127,41 @@
         "tryAgain": "Düzeldi mi? O zaman “{{name}}” işini yeniden çalıştıralım.",
         "showAll": "Tüm sorunları göster"
       },
+      "guide": {
+        "label": "Tia'dan yol gösterme",
+        "show": "Bana burayı gezdir",
+        "done": "Anladım",
+        "schedule": "Bunu aç ve ne zaman çalışacağını seç.",
+        "link": "Buradaki bir dosyaya sağ tıkla ve “{{action}}” seçeneğini seç. Sonra bağlantıyı paylaşmak istediğin yere yapıştır.",
+        "split": "“{{action}}” bu menüde.",
+        "sendTo": "Önce klasöre git. “{{action}}” seçeneğini sonra bu menüde bulursun.",
+        "alerts": "Sana nasıl haber vereceğimi seç. Neleri haber vereceğimi de sonra “{{rules}}” sekmesinde belirlersin.",
+        "crypt": "Şifreli dosyaların duracağı klasörü burada seç. Aşağıda belirlediğin parolayı güvenli bir yerde sakla: o olmadan dosyaları bir daha kimse açamaz.",
+        "made": "“{{name}}” burada. Bu düğmeyle başlatıp durdurabilirsin.",
+        "main": {
+          "remotes": "Bulutların ve sunucuların burada. Ayrıntılarını ve işlerini görmek için birini seç.",
+          "tabs": "Her sekme bir şeyi gösterir: genel durum, sürücülerin, kopyalama ve eşitleme işlerin, ağında paylaştıkların.",
+          "menu": "Dosya Gezgini, iş akışları ve bütün ayarlar bu menüde."
+        },
+        "files": {
+          "places": "Bulutu buradan seçersin. Sık kullandığın bir klasörü de buraya sürükleyip yer imi yapabilirsin.",
+          "folder": "Bu menü içinde bulunduğun klasör için: örneğin klasöre dosya yükler ya da onu ZIP olarak indirirsin.",
+          "view": "Dosyaların nasıl görüneceğini buradan seçersin. “{{split}}” iki klasörü yan yana açar.",
+          "items": "Neler yapabileceğini görmek için dosyaya sağ tıkla. Sürüklersen aynı bulut içinde taşınır, başka bir buluta ise kopyalanır."
+        },
+        "flow": {
+          "library": "İş akışını oluşturduğun düğümler burada.",
+          "nodes": "İş akışı bu düğümlerden oluşur: onu başlatan şey, işler, kontroller ve mesajlar. Eklemek için birine tıkla.",
+          "connect": "Bu noktadan sonraki düğüme sürükle. Neyin neden sonra geleceğini böyle belirlersin.",
+          "settings": "Bir düğüme tıkla, ne yapacağını burada ayarla.",
+          "dryRun": "Önce bir dene: hiçbir dosyayı değiştirmeden ne olacağını gösterir."
+        }
+      },
       "tips": {
         "label": "Tia'dan ipucu",
         "show": "Bir ipucu göster",
         "next": "Sonraki ipucu",
-        "turnOff": "İpuçlarını kapat",
+        "showSetting": "Ayarı göster",
         "hide": "Tia'yı gizle",
         "search": "Bana tıklayarak her şeyi bulabilirsin: uzak bağlantı, profil, ayar ya da bulutundaki bir dosya.",
         "keys": "{{shortcut}} da aynı işi yapar.",
@@ -2961,7 +3184,14 @@
         "crypt": "Dosyaların yüklenmeden önce şifrelenebilir; böylece buluttayken onları başka kimse okuyamaz. Bunun için “crypt” türünde bir uzak bağlantı ekle.",
         "vault": "Bu cihazı başkası da kullanıyor mu? Kasa, uygulamayı bir parolayla kilitler ve ayarlarını şifreler.",
         "backends": "rclone bir NAS'ta ya da başka bir bilgisayarda da mı çalışıyor? Ona bağlan, işlerini buradan yönet.",
-        "backup": "Uzak bağlantılarını, profillerini ve ayarlarını bir dosyaya kaydet; başka bir bilgisayarda geri yükleyebilirsin."
+        "backup": "Uzak bağlantılarını, profillerini ve ayarlarını bir dosyaya kaydet; başka bir bilgisayarda geri yükleyebilirsin.",
+        "write": "Ne istediğini bana kendi sözlerinle de yazabilirsin, mesela “{{example}}”. Kurmadan önce sana bir plan gösteririm.",
+        "speed": "İşler çalışırken internetin yavaşlıyor mu? Dosyaların ne kadar hızlı yükleneceğine ve indirileceğine bir sınır koyabilirsin.",
+        "dryRun": "“{{profile}}” profilinin neyi değiştireceğinden emin değil misin? Başlatmadan önce “{{action}}” seçeneğini aç; yalnızca ne olacağını görürsün.",
+        "onlyProblems": "Bana yalnızca sorunları söyle",
+        "nothing": "Bana hiçbir şey söyleme",
+        "settings": "Tia'nın ayarları",
+        "hidden": "Tia gizlendi. Tercihler › Genel bölümünden geri getirebilirsin."
       }
     },
     "rcConsole": {
@@ -3083,6 +3313,10 @@
       }
     },
     "wizard": {
+      "wish": {
+        "wrote": "Yazdığın:",
+        "rest": "Bunu yazmamıştın. Gerisi hazır."
+      },
       "title": "Ne yapmak istiyorsun?",
       "stepOf": "Adım {{current}} \/ {{total}}",
       "loadFailed": "Bulut depolamaların yüklenemedi.",
@@ -3095,7 +3329,9 @@
         "default": "Bulutunla ne yapmak istersin?",
         "subtitle": "Ne istediğini kendi kelimelerinle seç. Gerisini biz ayarlarız ve sen onaylamadan hiçbir şey başlamaz.",
         "dontShow": "Bulut eklediğimde bunu açma",
-        "dontShowHint": "Tamam. Üstteki ⚙ düğmesinden yeniden açabilirsin."
+        "dontShowHint": "Tamam. Tercihler › Genel bölümünden yeniden açabilirsin.",
+        "job": "Bu iş ne yapsın?",
+        "folder": "“{{folder}}” klasörüyle ne yapmak istersin?"
       },
       "places": {
         "thisDevice": "Bu cihaz",
@@ -3137,7 +3373,13 @@
         },
         "explore": {
           "title": "Sadece göz atayım ya da bir şeyi kontrol edeyim",
-          "description": "Dosyalarına göz at ya da bir klasörün bulutla aynı olup olmadığına bak."
+          "description": "Dosyalarına göz at ya da bir klasörün bulutla aynı olup olmadığına bak.",
+          "titleCheck": "Bir şeyi kontrol edeyim",
+          "descriptionCheck": "Bir klasörün bulutla ya da iki bulutun birbiriyle aynı olup olmadığına bak."
+        },
+        "chain": {
+          "title": "Birkaç işi arka arkaya çalıştırayım",
+          "description": "Hazır ya da yeni işleri istediğin sırayla bir iş akışına koy: seçtiğin zamanda başlasın, bitince haber versin."
         }
       },
       "questions": {
@@ -3155,22 +3397,17 @@
         }
       },
       "about": {
-        "title": "Aradaki fark ne?",
         "deleted": {
-          "same": "İkisinde de yeni ve değişen dosyalar buluta kopyalanır, klasörüne asla dokunulmaz.",
-          "differ": "“Bulutta kalsın”: burada bir dosyayı silsen de bulutta durur. “Orada da silinsin”: bulut hep klasörünle aynı olur, yani burada sildiğin dosya buluttan da kaybolur."
+          "same": "İkisinde de yeni ve değişen dosyalar buluta kopyalanır, klasörüne asla dokunulmaz."
         },
         "keepOld": {
-          "same": "İkisinde de her şey yeni buluta kopyalanır.",
-          "differ": "“Evet, orada kalsın”: eski bulut olduğu gibi kalır. “Hayır, taşınsın”: her dosya yeni buluta sağ salim ulaşınca eski buluttan silinir."
+          "same": "İkisinde de her şey yeni buluta kopyalanır."
         },
         "device": {
-          "same": "Her seçenekte bulutun, ev ağındaki diğer cihazlara açılır. Yalnızca bu uygulama açıkken çalışır.",
-          "differ": "Ağ klasörü, Finder'da, Dosya Gezgini'nde veya bir dosya uygulamasında her klasör gibi açılır ve istersen değişikliğe izin verir. Web tarayıcı yalnızca dosyalara göz atıp indirebilir. TV veya oynatıcı kendiliğinden bulur ve yalnızca oynatabilir."
+          "same": "Her seçenekte bulutun, ev ağındaki diğer cihazlara açılır. Yalnızca bu uygulama açıkken çalışır."
         },
         "explore": {
-          "same": "İkisinde de hiçbir şey değişmez.",
-          "differ": "“Dosyalarıma göz atayım”: bulutun bu uygulamada açılır, dosyalarını gezersin. “Bir klasörü bulutla karşılaştırayım”: buradaki bir klasörle bulut arasında hangi dosyaların farklı olduğunu gösterir. “Bir bulutu başka bir bulutla karşılaştırayım”: iki bulut arasında hangi dosyaların farklı olduğunu gösterir."
+          "same": "Hangisini seçersen seç, hiçbir şey değişmez."
         },
         "where": {
           "stream": "Bu klasör bir kapı gibi: dosyaların bulutta kalır, burada görünür ve sen açınca iner. Boş bir klasör seç. Buraya koyduğun her şey buluta da kaydedilir.",
@@ -3217,17 +3454,32 @@
         "explore": {
           "browse": {
             "title": "Dosyalarıma göz atayım",
-            "description": "Klasör açmak gibi: bulutuna uygulamanın içinden göz at. Hiçbir şey indirilmez ya da değişmez."
+            "description": "Klasör açmak gibi: bulutuna uygulamanın içinden göz at."
           },
           "compare": {
             "title": "Bir klasörü bulutla karşılaştırayım",
-            "description": "İki klasörü karşılaştırmak gibi: buradaki bir klasörle bulut arasında hangi dosyaların farklı olduğunu gör. Hiçbir şey değişmez."
+            "description": "İki klasörü karşılaştırmak gibi: buradaki bir klasörle bulut arasında hangi dosyaların farklı olduğunu gör."
           },
           "compareClouds": {
             "title": "Bir bulutu başka bir bulutla karşılaştırayım",
-            "description": "İki klasörü karşılaştırmak gibi: iki bulutun arasında hangi dosyaların farklı olduğunu gör. Hiçbir şey değişmez."
+            "description": "İki klasörü karşılaştırmak gibi: iki bulutun arasında hangi dosyaların farklı olduğunu gör."
           }
         }
+      },
+      "chain": {
+        "heading": "Hangi işler, hangi sırayla?",
+        "subtitle": "Her iş bir öncekinin bitmesini bekler. İş akışı ardından düzenleyicide açılır, orada her şeyi değiştirebilirsin.",
+        "order": "Çalışma sırasıyla işler",
+        "add": "İş ekle",
+        "moveUp": "Yukarı taşı",
+        "goOn": "Bir iş başarısız olsa da sonrakiyle devam et",
+        "notify": "Bitince ve bir iş başarısız olunca bildirim gönder",
+        "profileCopy": "Profil, iş akışına şu anki ayarlarıyla girer. Profilde sonradan yapacağın değişiklikler iş akışına yansımaz.",
+        "create": "İş akışı oluştur",
+        "doneMessage": "İş akışı tamamlandı.",
+        "failedMessage": "Bu iş akışındaki bir iş başarısız oldu.",
+        "newJob": "Yeni bir iş kur",
+        "newJobHint": "Birkaç soruyu yanıtla, iş akışına eklensin."
       },
       "where": {
         "heading": "Nerede?",
@@ -3276,6 +3528,7 @@
         "advanced": "Tam düzenleyicide aç",
         "start": "Kur ve başlat",
         "firstRun": "İlk çalıştırma iki tarafı karşılaştırıp birleştirir. Biraz sürebilir ve hiçbir şey silinmez.",
+        "startOnBoot": "Telefon açılınca bu uygulamayı da başlat",
         "startOnLogin": "Bilgisayar açılınca bu uygulamayı da başlat",
         "mountPlugin": {
           "title": "Bir şey daha gerekiyor",
@@ -3309,6 +3562,7 @@
           "compare": "Yalnızca karşılaştırılır, hiçbir şey değişmez"
         },
         "schedule": {
+          "appOpen": "Yalnızca bu uygulama açıkken çalışır; arka planda açık olması da yeter.",
           "watch": "Bir dosya değiştiğinde kendiliğinden çalışır.",
           "startup": "Uygulama her açıldığında kendiliğinden çalışır.",
           "startupMount": "Uygulama her açıldığında kendiliğinden bağlanır.",
@@ -3319,12 +3573,16 @@
         "destination": {
           "quickRun": "Hızlı Çalıştırma",
           "profile": "Ana menüde profil",
-          "hintQuickRun": "Flow › Hızlı Çalıştırmalar altında listelenir.",
-          "hintProfile": "Ana menüde “{{remote}}” sayfasında listelenir; oradan başlatıp durdurabilirsin."
+          "hintQuickRun": "Akış › Hızlı Çalıştırmalar altında listelenir.",
+          "hintProfile": "Ana menüde “{{remote}}” sayfasında listelenir; oradan başlatıp durdurabilirsin.",
+          "title": "Şu olarak sakla",
+          "hintWorkflow": "Sonraki adımda onu başka işlerle birlikte bir iş akışına koyarsın."
         },
         "wholeCloud": "Bulutun tamamı",
         "duplicate": "Bunu yapan bir kurulumun zaten var: “{{name}}”.",
-        "duplicateShow": "Aç"
+        "duplicateShow": "Aç",
+        "addToWorkflow": "İş akışına ekle",
+        "saveOnly": "Yalnızca kaydet"
       },
       "effects": {
         "streamOpen": "Bir dosyayı açınca buluttan iner.",
@@ -3421,8 +3679,9 @@
         "twoWayReady": "İlk eşitleme bitti. Artık iki taraf hep aynı kalacak.",
         "twoWayFailed": "Kurulum tamam, ancak ilk eşitleme bitmedi.",
         "started": "Başladı. İlerlemesini uygulamada takip edebilirsin.",
+        "startedPlanned": "İlk çalıştırma başladı. Sonrasında seçtiğin şekilde kendiliğinden çalışacak.",
         "checkStarted": "Kontrol başladı. Bittiğinde hangi dosyaların farklı olduğunu görebilirsin.",
-        "findIt": "Sonra Flow › Hızlı Çalıştırmalar altında “{{name}}” adıyla bulabilirsin.",
+        "findIt": "Sonra Akış › Hızlı Çalıştırmalar altında “{{name}}” adıyla bulabilirsin.",
         "openFolder": "Klasörü aç",
         "openCloud": "Dosya tarayıcısında göster",
         "openRun": "İlerlemeyi ve sonucu göster",
@@ -3443,14 +3702,16 @@
         "failureReason": "Ne ters gitti: {{reason}}",
         "streamDrive": "Bulutun artık {{path}} sürücüsü.",
         "streamAutoDrive": "Bulutun artık Dosya Gezgini'nde yeni bir sürücü.",
-        "openFilesApp": "Dosyalar uygulamasını aç"
+        "openFilesApp": "Dosyalar uygulamasını aç",
+        "saved": "Kaydedildi. Sadece sen başlatınca çalışır.",
+        "savedPlanned": "Kaydedildi. Seçtiğin şekilde kendiliğinden çalışacak."
       },
       "runNames": {
         "access": "{{remote}} klasörü",
         "backup": "{{remote}} yedeği",
         "devices": "{{remote}} eşitleme",
         "download": "{{remote}} indirme",
-        "migrate": "{{remote}} taşıma",
+        "migrate": "{{remote}} aktarımı",
         "share": "{{remote}} paylaşımı",
         "explore": "{{remote}} kontrolü"
       },
@@ -3483,15 +3744,6 @@
         "port": "Port:",
         "user": "Kullanıcı adı:",
         "tvName": "TV'de şöyle görünür:"
-      },
-      "settings": {
-        "title": "Sihirbaz ayarları",
-        "subtitle": "Bu seçimler bir sonraki sefer için hatırlanır.",
-        "afterRemote": "Bir bulut ekledikten sonra bu sihirbazı göster",
-        "destinationTitle": "Sihirbazın kurduklarını şu olarak sakla",
-        "auto": "Otomatik",
-        "hintAuto": "Başlangıç görünümünü izler: uygulama ana menüyle açılıyorsa profil, aksi halde Hızlı Çalıştırma.",
-        "done": "Bitti"
       },
       "undo": {
         "action": "Bu kurulumu kaldır",
@@ -3780,7 +4032,8 @@
       "copyPublicLink": "Ortak Bağlantıyı Kopyala",
       "createFolderWithItems": "Seçilenlerle Yeni Klasör...",
       "renameMultiple": "Çoklu Yeniden Adlandır...",
-      "generateIndex": "Dizin listeleri oluştur"
+      "generateIndex": "Dizin listeleri oluştur",
+      "setUp": "Klasörü Yedekle veya Eşitle"
     },
     "view": {
       "iconSize": "Simge Boyutu",
@@ -3957,7 +4210,9 @@
   "home": {
     "emptyState": {
       "title": "RClone Yöneticisi",
-      "description": "Uzak bağlantılarınızı kolayca yönetin."
+      "description": "Uzak bağlantılarınızı kolayca yönetin.",
+      "configFile": "Zaten rclone kullanıyor musun? Yapılandırma dosyanı seç",
+      "configFileHint": "Uygulama doğrudan o dosyayla çalışır, kopyasını almaz."
     },
     "options": {
       "showInTray": "Tepsi Menüsünde Göster",
@@ -4410,6 +4665,7 @@
       "configChanged": "Görev yapılandırması hazırlanırken değişti. Lütfen tekrar deneyin.",
       "automationNotFound": "Otomasyon bulunamadı",
       "watcherPending": "İzleme henüz var olmayan klasörleri bekliyor: {{paths}}",
+      "watchIncomplete": "{{path}} içindeki bazı değişiklikler fark edilmeyecek: {{error}}",
       "noLocalPaths": "İzlenecek yerel yol yok",
       "alreadyExists": "{{id}} kimlikli otomasyon zaten var",
       "noCronExpression": "Otomasyonun cron ifadesi yok",
@@ -5035,7 +5291,7 @@
         "invalidCron": "Geçersiz cron ifadesi",
         "cronDaily": "Her gün 02:00'de",
         "watchFolder": "İzlenecek Klasör Yolu",
-        "debounceSeconds": "Gecikme Süresi (saniye)",
+        "debounceSeconds": "Son değişiklikten sonra bekleme (saniye)",
         "remote": "Uzak Bağlantı",
         "localOrSelect": "Yerel \/ Remote Seç",
         "sourcePath": "Kaynak Yol (srcFs)",
@@ -5479,7 +5735,7 @@
       "copyName": "{{name}} (Kopya)"
     },
     "shortcuts": {
-      "title": "Flow Klavye Kısayolları"
+      "title": "Akış Klavye Kısayolları"
     }
   },
   "templates": {

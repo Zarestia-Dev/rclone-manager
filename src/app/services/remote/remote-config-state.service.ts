@@ -983,6 +983,8 @@ export class RemoteConfigStateService {
     profiles: Record<string, ProfileConfigMap>,
     selected: Record<string, string | null>
   ): void {
+    if (pending.replacesDefault)
+      delete profiles[pending.type as SharedProfileType][DEFAULT_PROFILE_NAME];
     for (const [key, entries] of Object.entries(pending.settings)) {
       const type = PROFILE_TYPES.find(
         t => (REMOTE_CONFIG_KEYS as Readonly<Record<string, string>>)[t] === key

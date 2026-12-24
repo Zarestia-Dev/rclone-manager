@@ -144,6 +144,7 @@ export class QuickRunEditorComponent implements OnInit {
   /** When set, the editor loads this quick run for editing. */
   readonly editTarget = input<QuickRun | null>(null);
   /** Resolved target QuickRun whether passed via dialog data or input property. */
+  protected readonly cliCommand = this.dialogData?.cliCommand ?? '';
   readonly targetQuickRun = computed(() => this.dialogData?.quickRun ?? this.editTarget());
   /** Resolved target WorkflowNode whether passed via dialog data or input property. */
   readonly targetNode = computed(() => this.dialogData?.workflowNode ?? this.workflowNode());
@@ -254,7 +255,8 @@ export class QuickRunEditorComponent implements OnInit {
         !deleteModeTakesFilters(this.form.get('deleteConfig.options.deleteMode')?.value);
       const tabs: { key: FlagType | 'runtimeRemote'; label: string; icon: string }[] =
         getConfigCategories(op)
-          .filter(category => !(hideFilter && category === 'filter'))
+          // The remote's own options have their tab below.
+          .filter(category => category !== 'remote' && !(hideFilter && category === 'filter'))
           .map(category => ({
             key: category as FlagType,
             label: labels[category as FlagType] ?? this.getOperationLabel(category),
@@ -367,6 +369,7 @@ export class QuickRunEditorComponent implements OnInit {
     this.fieldsReady = this.loadAllFlagFields();
     const template = this.dialogData?.template;
     if (template) void this.onApplyTemplate({ sourceName: template.name, values: template.values });
+    if (this.cliCommand) this.tools.toggle('cliImport');
 
     this.form.controls['operationType'].valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))

@@ -17,10 +17,6 @@ export type PillVariant = (typeof PILL_VARIANTS)[number];
 /** Height of a pill: `xs` 20px, `sm` 24px, `md` 28px (the default). */
 export type PillSize = 'xs' | 'sm' | 'md';
 
-export function isPillTone(value: unknown): value is PillTone {
-  return typeof value === 'string' && (PILL_TONES as readonly string[]).includes(value);
-}
-
 /** The colour token of each tone, for the few places that cannot read the tone scope (gradients). */
 export const PILL_TONE_VAR: Readonly<Record<PillTone, string>> = Object.freeze({
   primary: 'var(--primary-color)',

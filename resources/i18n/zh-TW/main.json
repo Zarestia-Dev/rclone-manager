@@ -53,7 +53,7 @@
       "nonEmpty": "目錄包含檔案",
       "collidingProfile": "已被 {{remote}} 的設定檔「{{name}}」使用",
       "collidingQuickRun": "已被快速執行「{{name}}」使用",
-      "willCreate": "建立遠端連線後將建立資料夾。",
+      "willCreate": "此資料夾尚不存在，將會自動建立。",
       "checking": "正在檢查路徑...",
       "notDirectory": "此路徑指向檔案。請選擇資料夾。",
       "notDirectoryWindowsMount": "此路徑指向檔案。請選擇未使用的磁碟機代號，或輸入新資料夾的路徑。",
@@ -87,8 +87,8 @@
     "toggleAction": "切換掛載快捷操作",
     "successMount": "{{remote}}（{{profile}}）掛載成功",
     "failedMount": "{{remote}} 掛載失敗：{{error}}",
-    "successUnmount": "{{remote}} 解除安裝成功",
-    "failedUnmount": "{{remote}} 解除安裝失敗：{{error}}",
+    "successUnmount": "{{remote}} 卸載成功",
+    "failedUnmount": "{{remote}} 卸載失敗：{{error}}",
     "androidRootWarning": "非 SAF 掛載型別在 Android 上需要 Root（超級使用者）許可權。"
   },
   "operations": {
@@ -528,9 +528,14 @@
         "label": "顯示吉祥物",
         "description": "在主視窗角落顯示小吉祥物 Tia。點擊它可搜尋整個應用程式。"
       },
-      "show_mascot_tips": {
-        "label": "顯示 Tia 的提示",
-        "description": "Tia 會建議你接下來可以做的事，每天最多一次，還會告訴你離開期間完成了什麼。"
+      "mascot_talk": {
+        "label": "Tia 主動告訴你的內容",
+        "description": "「全部」包括每天最多一則提示、你離開期間完成的工作，以及發生的問題。問題是指失敗或未依排程執行的工作。",
+        "options": {
+          "all": "全部",
+          "problems": "僅問題",
+          "nothing": "不提示"
+        }
       }
     },
     "core": {
@@ -690,10 +695,10 @@
       },
       "destination": {
         "label": "設定精靈的儲存位置",
-        "description": "「自動」會跟隨預設啟動檢視：主選單會在雲端頁面儲存一個設定檔，其他檢視儲存一個 Quick Run。",
+        "description": "「自動」取決於你從哪裡開啟精靈：在 Flow 中儲存為快速執行，在其他地方儲存為雲端頁面上的設定檔。每次設定時仍可變更。",
         "options": {
           "auto": "自動",
-          "quick_run": "Quick Run (Flow)",
+          "quick_run": "快速執行 (Flow)",
           "profile": "雲端設定檔（主選單）"
         }
       }
@@ -853,6 +858,7 @@
         "content": "一切已設定完成，可開始使用。RClone Manager 將幫你輕鬆管理雲端儲存。點選“開始使用”進入。"
       }
     },
+    "configHint": "已經在用 rclone？「{{default}}」會在 rclone 的常用位置找到你的遠端連線。如果你的 rclone.conf 在別處，請選擇「{{custom}}」並選取它。",
     "uiOptions": {
       "main_menu": {
         "title": "經典控制檯",
@@ -1278,8 +1284,6 @@
         "refreshAll": "重新整理所有資料",
         "messages": {
           "actionFailed": "操作失敗：{{error}}",
-          "removed": "'{{path}}' 已移除",
-          "removeFailed": "檔案無法移除",
           "cleared": {
             "other": "已清除 {{count}} 項"
           },
@@ -1647,8 +1651,8 @@
       "enableScheduled": "啟用{{type}}計劃任務",
       "enableWatch": "啟用實時檔案監控",
       "watchDescription": "監控本機源目錄的檔案修改並自動同步更改。",
-      "watchDelay": "防抖延遲（秒）",
-      "watchDelayHint": "在觸發同步之前，檢測到最後一次更改後的等待時間。",
+      "watchDelay": "最後一次變更後等待（秒）",
+      "watchDelayHint": "在這段時間內沒有新的變更時，工作才會開始，因此連續多次變更只需執行一次。",
       "watchZeroDelayWarning": "即時模式（0秒）在發生更改時立即觸發同步。對於大檔案或多次編輯，建議設定 3–5 秒以確保寫入完成。",
       "watchChangedOnly": "僅同步已更改的子目錄",
       "watchChangedOnlyHint": "當由檔案監視器觸發時，僅同步包含已修改檔案的子目錄，而不是掃描完整的根目錄樹。",
@@ -1868,7 +1872,7 @@
     "noUpdateAvailable": "暫無更新",
     "confirmApply": {
       "title": "應用程式更新",
-      "message": "Apply the update? The application may restart. Active transfers, mounts, serves, and workflows may be interrupted.",
+      "message": "要套用更新嗎？應用程式可能會重新啟動。進行中的傳輸、掛載、服務和工作流可能會中斷。",
       "confirm": "應用",
       "cancel": "取消"
     }
@@ -2145,8 +2149,8 @@
       "accessibleVia": "可透過以下地址存取",
       "mounting": "正在掛載...",
       "mount": "掛載",
-      "unmounting": "正在解除安裝...",
-      "unmount": "解除安裝",
+      "unmounting": "正在卸載...",
+      "unmount": "卸載",
       "progress": "進度",
       "speed": "速度",
       "eta": "預計剩餘時間",
@@ -2448,7 +2452,7 @@
       "clear": "清除",
       "cacheCleared": "快取已清除",
       "cacheClearFailed": "清除快取失敗",
-      "openAur": "Open AUR",
+      "openAur": "開啟 AUR",
       "lastChecked": "上次檢查：{{time}}"
     },
     "logs": {
@@ -2515,7 +2519,8 @@
         "filePathFor": "{{name}} 的檔案路徑",
         "browseFor": "瀏覽選擇 {{name}}",
         "folderPathFor": "{{name}} 的資料夾路徑"
-      }
+      },
+      "tiaGroup": "Tia 和精靈"
     },
     "export": {
       "title": "匯出設定",
@@ -2873,7 +2878,193 @@
     },
     "tia": {
       "title": "用 Tia 搜尋",
-      "placeholder": "搜尋遠端連線、設定檔案、設定...",
+      "placeholder": "搜尋，或說說你想做什麼...",
+      "remoteSettings": "遠端連線的設定",
+      "addFirst": "新增 {{provider}}",
+      "addThen": "然後：{{goal}}",
+      "wishes": {
+        "access": "應用程式, 掛載, 網路磁碟機, 虛擬磁碟, 磁碟機代號, 像資料夾, 當作資料夾, 像硬碟, 當作硬碟, 檔案總管, finder, 不下載",
+        "backup": "備份, 保護, 封存, 上傳, 照片, 複製, 拷貝, 傳送",
+        "devices": "同步, 保持一致, 雙向, 多台裝置, 所有裝置, 筆記, obsidian, logseq, 離線, 沒有網路",
+        "download": "下載, 到電腦, 到本機, 到此裝置, 取回, 還原",
+        "migrate": "遷移, 搬, 轉移, 換到, 另一個雲端, 別的雲端, 新的雲端, 移動",
+        "share": "共用, 分享, 電視, 電影, 觀看, 音樂, dlna, webdav, 家用網路, 在手機上",
+        "explore": "檢查, 比較, 比對, 核對, 不同, 缺少, 看看, 瀏覽",
+        "chain": "工作流, 自動, 依序, 一個接一個, 然後, 接著, 之後, 步驟, 首先, 順序, 如果失敗"
+      },
+      "words": {
+        "place": {
+          "from": "從{}, 把{}, 將{}, {}裡的, {}中的, {}上的",
+          "to": "到{}, 至{}, 給{}, 往{}",
+          "at": "在{}, 在{}上, 在{}裡"
+        },
+        "here": "這個資料夾, 此資料夾, 這些檔案, 這個, 這裡, 目前的資料夾, 目前資料夾, 開啟的資料夾",
+        "device": "這台電腦, 這台裝置, 此裝置, 此電腦, 這支手機, 我的電腦, 我的手機, 本機",
+        "homeFolder": "家目錄, 主目錄, 個人資料夾, 使用者資料夾",
+        "numbers": "一, 兩/二, 三, 四, 五, 六, 七, 八, 九, 十, 十一, 十二",
+        "half": "半",
+        "folders": {
+          "pictures": "照片, 圖片, 相片",
+          "documents": "文件",
+          "music": "音樂, 歌曲",
+          "videos": "影片, 電影, 視訊",
+          "downloads": "下載資料夾, 下載目錄",
+          "desktop": "桌面"
+        },
+        "times": {
+          "daily": "每天, 每日, 天天",
+          "hourly": "每小時, 每個小時",
+          "weekly": "每週, 每周, 每星期, 每個星期",
+          "monthly": "每月, 每個月",
+          "workdays": "每個工作日, 工作日, 平日",
+          "weekend": "每個週末, 每週末, 週末",
+          "morning": "每天早上, 每天早晨, 早上, 早晨, 上午",
+          "noon": "每天中午, 中午",
+          "evening": "每天傍晚, 傍晚",
+          "night": "每天晚上, 每晚, 晚上, 夜裡",
+          "sun": "每週日, 每星期日, 週日, 星期日, 每週天, 每星期天, 週天, 星期天",
+          "mon": "每週一, 每星期一, 週一, 星期一",
+          "tue": "每週二, 每星期二, 週二, 星期二",
+          "wed": "每週三, 每星期三, 週三, 星期三",
+          "thu": "每週四, 每星期四, 週四, 星期四",
+          "fri": "每週五, 每星期五, 週五, 星期五",
+          "sat": "每週六, 每星期六, 週六, 星期六",
+          "change": "每當檔案發生變更時, 檔案發生變更時, 檔案變更時, 有變更時, 一有變更",
+          "startup": "應用程式啟動時, 開啟應用程式時, 啟動時, 電腦啟動時, 開機時",
+          "clock": "{}點鐘, {}點, {}時",
+          "am": "早上{}點, 上午{}點, 凌晨{}點, 早上{}, 上午{}",
+          "pm": "晚上{}點, 下午{}點, 傍晚{}點, 晚上{}, 下午{}",
+          "hours": "每隔{}小時, 每{}小時, 每{}個小時",
+          "minutes": "每隔{}分鐘, 每{}分鐘",
+          "once": "現在, 馬上, 立即, 只一次, 僅一次, 一次性",
+          "date": "明天早上, 明天晚上, 明天, 今天, 今晚, 下週, 下個月, 這個週末",
+          "other": "每{}天, 每隔{}天, 隔天, 每{}週, 每{}個月, 一天兩次, 每天兩次, 每天{}次, 每週{}次",
+          "monthDay": "每月{}號, 每月{}日, 每個月{}號, 每個月{}日"
+        },
+        "answers": {
+          "keep": "不刪除任何檔案, 不要刪除, 不刪除, 保留已刪除, 保留刪除的, 即使我刪除, 不要刪除, 別刪除",
+          "mirror": "鏡像, 完全一致, 一模一樣, 雲端也刪除, 那邊也刪除",
+          "tv": "電視, tv, dlna",
+          "browser": "瀏覽器, 網頁",
+          "network": "在手機上, 在另一台電腦上, 網路資料夾, webdav"
+        },
+        "next": "然後, 接著, 之後",
+        "notify": "完成後通知我, 完成後告訴我, 通知我, 告訴我, 提醒我, 傳送通知",
+        "goOn": "即使失敗, 即使有工作失敗, 失敗也繼續, 出錯也繼續",
+        "only": "僅僅, 僅, 只",
+        "except": "除了{}以外, 除了{}之外, 除了{}外, 除{}外, 不包括{}, 不含{}, 大於{}, 小於{}",
+        "not": "不要{}, 別{}, 不用{}, 取消{}, 停止{}, 解除{}",
+        "cannot": "有wi-fi時, 有wifi時, 連接wi-fi時, 連接wifi時, 用wi-fi, 充電時, 加密, 限制速度, 限速, 壓縮"
+      },
+      "ask": {
+        "skip": "我怎麼才能, 我怎麼, 怎麼樣, 怎樣, 怎麼, 如何, 在哪裡, 在哪兒, 在哪, 哪裡, 是什麼, 我想要, 我想, 我要, 請, 幫我, 給我看, 顯示, 開啟, 打開, 前往, 變更, 更改, 修改, 更換, 關閉, 我的, 嗎, 呢, ？, 。, 執行, 啟動, 開始, 刪除, 移除, 連線到, 連接到, 連接, 連線, 登入, 新增, 加入, 重新執行, 重新啟動, 重啟, 再次執行, 重新命名, 改名, 複製一份, 每天, 每晚, 每週, 定時",
+        "failed": "為什麼, 失敗, 錯誤, 出錯, 問題, 不能用, 一切正常, 都正常, 狀態, 狀況如何",
+        "running": "停止, 停下, 取消, 正在執行, 執行中, 進行中, 卸載, 取消掛載, 解除掛載, 中斷連線, 中斷{}連線, 斷開, 退出磁碟, 掛載了什麼, 哪些已掛載, 正在共用, 正在分享, 還要多久, 多久完成, 什麼時候完成, 什麼時候結束, 進度, 剩餘時間, 上傳了多少, 複製了多少, 暫停, 一切正常, 都正常, 狀態, 狀況如何",
+        "next": "什麼時候執行, 什麼時候備份, 什麼時候同步, 什麼時候開始, 何時執行, 下次, 下一次, 排程, 自動化",
+        "last": "上次, 上一次, 最後一次, 最近一次, 最近的工作, 工作歷史, 備份完了, 備份好了, 完成了嗎, 完了嗎, 結束了嗎",
+        "space": "剩餘空間, 可用空間, 多少空間, 空間不足, 沒有空間, 空間不夠, 還剩多少, 有多滿, 配額, 磁碟使用, 釋放空間, 騰出空間, 空間滿, 雲端滿, 硬碟滿, 快滿了",
+        "logs": "日誌, 記錄檔",
+        "trash": "清空垃圾桶, 清理垃圾桶, 清空回收站, 清除回收站, 清空資源回收筒, 倒垃圾, 清空垃圾, 釋放空間, 騰出空間, 空間滿, 雲端滿, 硬碟滿, 快滿了",
+        "edit": "編輯, 重新登入, 重新連線, 重新連接, 修改密碼, 變更密碼, 修改設定",
+        "find": "尋找, 搜尋, 找一下, 找到, 找",
+        "thanks": "謝謝, 多謝",
+        "welcome": "不客氣！",
+        "noneFailed": "沒有需要處理的問題。",
+        "noneRunning": "現在沒有正在執行的工作。",
+        "noneLast": "最近沒有執行過工作。",
+        "noTrash": "沒有可以清空的垃圾桶。",
+        "free": "共 {{total}}，可用 {{free}}",
+        "used": "已用 {{used}}"
+      },
+      "called": {
+        "createNewRemote": "新增雲端, 加入雲端, 新的雲端, 連接雲端, 連接我的雲端, 新增帳號, 新帳號",
+        "about": "更新, 升級, 新版本, 什麼版本, 哪個版本, rclone版本, rclone 版本, 應用程式版本",
+        "tour": "說明, 幫助, 你能做什麼, 你會什麼, 能做什麼, 怎麼用, 你好, 你是誰",
+        "openVault": "密碼, 鎖定應用程式",
+        "restartEngine": "重新啟動 rclone, 重新啟動rclone, 重啟 rclone, 重啟rclone, 重啟引擎",
+        "wizard": "怎麼開始, 如何開始, 從哪裡開始, 從哪開始, 精靈",
+        "openConfigEditor": "編輯設定檔, 設定檔編輯器",
+        "openFlags": "rclone設定, rclone 設定, rclone選項, rclone 選項",
+        "openTemplateManager": "相同的選項, 相同選項, 相同的設定, 同樣的設定",
+        "tip:link": "分享連結, 共用連結, 公共連結, 公開連結, 檔案連結, 檔案的連結, 傳連結, 建立連結, 複製連結",
+        "tip:crypt": "加密",
+        "tip:split": "並排, 分屏, 分割畫面, 雙窗格",
+        "tip:sendTo": "傳送到選單, 右鍵選單, 從檔案管理員, 從檔案總管",
+        "tip:dryRun": "模擬執行, 試執行, 會刪除什麼, 會刪掉什麼, 會改變什麼, 刪除之前, 刪除前",
+        "chooseConfigFile": "rclone.conf, 選擇設定檔案, 選擇設定檔, 匯入設定檔, 載入設定檔, 自己的設定檔, 我的設定檔, 已經在用rclone, 已經在用 rclone",
+        "toggleFileBrowser": "上傳檔案, 上傳一個檔案",
+        "exportConfiguration": "備份設定, 備份我的設定, 匯出設定, 匯出我的設定, 儲存我的設定",
+        "loadConfiguration": "還原設定, 還原我的設定, 匯入設定, 匯入我的設定",
+        "openPreferences": "重設設定, 重設我的設定, 重置設定, 還原預設設定, 預設設定",
+        "theme:dark": "深色模式, 暗黑模式, 夜間模式",
+        "theme:light": "淺色模式, 日間模式",
+        "quit": "關閉應用程式, 結束應用程式, 關閉程式",
+        "start_on_startup": "開機啟動, 開機時啟動, 隨電腦啟動, 電腦啟動時",
+        "tray_enabled": "背景執行, 在背景, 最小化到系統匣",
+        "show_mascot": "隱藏tia, 隱藏 tia, 關閉tia, 關閉 tia, 隱藏吉祥物",
+        "openAlerts": "telegram, discord, whatsapp, slack, 郵件, 信箱, 通知我, 提醒我",
+        "showShortcuts": "快速鍵, 快捷鍵, 組合鍵",
+        "notifications": "關閉通知, 開啟通知, 打開通知, 通知太多",
+        "bandwidth_limit": "速度, 限速, 太慢, 慢一點, 網速慢, 網路很慢"
+      },
+      "plan": {
+        "understood": "我是這樣理解的。哪裡不對，選取它就能修改。",
+        "said": "「{{text}}」",
+        "notSaid": "你沒有寫",
+        "whichFolder": "哪個資料夾？",
+        "otherFolder": "其他資料夾...",
+        "toSummary": "查看摘要",
+        "ready": "沒有其他問題了。",
+        "pick": "請先選擇缺少的內容。",
+        "asks": {
+          "deleted": "還有一個問題：你刪除的檔案",
+          "keepOld": "還有一個問題：舊雲端裡的檔案",
+          "device": "還有一個問題：用什麼開啟檔案",
+          "explore": "還有一個問題：要檢查什麼",
+          "where": "還差一項：資料夾",
+          "login": "還差一項：其他裝置的登入資訊"
+        },
+        "questions": {
+          "other": "還有 {{count}} 個問題"
+        },
+        "gaps": {
+          "unknown": "這部分我沒看懂，所以沒有算進去。目前會包含資料夾中的所有內容。",
+          "stays": "檔案也會保留在此裝置上：我會複製，不會移動。",
+          "noTime": "這個工作不能這樣啟動。",
+          "noFolder": "找不到這個資料夾，請在這裡選擇。",
+          "alone": "這不能作為工作流的步驟，所以我先不加入。請另外設定。",
+          "date": "我不能只安排某一天。可以定期重複，或者由你自己啟動。",
+          "oneTime": "這裡只能設定一個時間，所以這個我先不加入。",
+          "cannot": "這個在這裡無法設定，所以我先不加入。"
+        },
+        "exists": {
+          "title": "這個已經設定好了",
+          "again": "仍要新增一個",
+          "open": "開啟",
+          "run": "立即執行"
+        },
+        "steps": {
+          "title": {
+            "other": "包含 {{count}} 個步驟的工作流"
+          },
+          "note": "每個工作都會等前一個工作結束。",
+          "uses": "使用已設定好的「{{name}}」",
+          "ready": "就緒"
+        },
+        "meant": "你是想說這個嗎？",
+        "lost": {
+          "title": "我沒看懂",
+          "note": "選一個最接近的，或者換個說法。"
+        },
+        "examples": {
+          "title": "你可以這樣寫",
+          "backup": "每天晚上把照片備份到{{remote}}",
+          "here": "每週五把這個資料夾複製到{{remote}}",
+          "chain": "先把文件備份到{{remote}}，然後備份照片，完成後告訴我",
+          "tv": "在電視上觀看{{remote}}裡的電影"
+        },
+        "write": "寫給 Tia"
+      },
       "commands": "命令",
       "searchFilesIn": "在 {{remote}} 中搜尋檔案",
       "filePlaceholder": "輸入檔案或資料夾名稱，然後按 Enter",
@@ -2906,11 +3097,41 @@
         "tryAgain": "解決了嗎？那我們再執行一次「{{name}}」吧。",
         "showAll": "顯示所有問題"
       },
+      "guide": {
+        "label": "Tia 的指引",
+        "show": "帶我看看這裡",
+        "done": "知道了",
+        "schedule": "開啟這個開關，然後選擇執行時間。",
+        "link": "在這裡的檔案上按右鍵，選擇「{{action}}」，然後把連結貼到你想分享的地方。",
+        "split": "「{{action}}」就在這個選單裡。",
+        "sendTo": "先開啟那個資料夾，就能在這個選單裡找到「{{action}}」。",
+        "alerts": "選擇我該怎麼通知你。之後在「{{rules}}」中決定要通知哪些事情。",
+        "crypt": "在這裡選擇存放加密檔案的資料夾。請妥善保管下方設定的密碼：沒有它，誰也無法再開啟這些檔案。",
+        "made": "「{{name}}」在這裡。用這個按鈕啟動或停止。",
+        "main": {
+          "remotes": "你的雲端和伺服器都在這裡。選擇一個即可檢視它的詳細資料和工作。",
+          "tabs": "每個分頁顯示一類內容：總覽、你的磁碟、複製和同步工作，以及你在網路上分享的內容。",
+          "menu": "檔案瀏覽器、工作流和所有設定都在這個選單裡。"
+        },
+        "files": {
+          "places": "在這裡選擇雲端。常用的資料夾可以拖曳到這裡，儲存為書籤。",
+          "folder": "這個選單用於你目前所在的資料夾，例如上傳檔案到其中，或把它下載為 ZIP 檔案。",
+          "view": "在這裡選擇檔案的顯示方式。「{{split}}」可以並排顯示兩個資料夾。",
+          "items": "在檔案上按右鍵，可以檢視能對它做什麼。拖曳時，在同一個雲端內是移動，拖到另一個則是複製。"
+        },
+        "flow": {
+          "library": "用來建立工作流的節點都在這裡。",
+          "nodes": "工作流由這些節點組成：啟動條件、工作、檢查和訊息。點擊一個即可新增。",
+          "connect": "從這個圓點拖曳到下一個節點，就能決定先後順序。",
+          "settings": "點擊一個節點，然後在這裡設定它要做什麼。",
+          "dryRun": "先試一下：它會顯示將發生什麼，而不會變更任何檔案。"
+        }
+      },
       "tips": {
         "label": "來自 Tia 的提示",
         "show": "顯示一則提示",
         "next": "下一則提示",
-        "turnOff": "關閉提示",
+        "showSetting": "顯示此設定",
         "hide": "隱藏 Tia",
         "search": "點擊我可以尋找任何內容：遠端連線、設定檔案、設定，或者雲端的檔案。",
         "keys": "按 {{shortcut}} 也可以。",
@@ -2933,7 +3154,14 @@
         "crypt": "檔案可以在上傳前加密，這樣其他人就無法在雲端讀取它們。為此，請新增一個類型為「crypt」的遠端連線。",
         "vault": "還有其他人使用這台裝置嗎？保存庫會用密碼鎖定應用程式，並加密它的設定。",
         "backends": "NAS 或另一台電腦上也在執行 rclone 嗎？連線到它，就能在這裡管理它的工作。",
-        "backup": "把遠端連線、設定檔案和設定儲存到一個檔案中，這樣就能在另一台電腦上還原它們。"
+        "backup": "把遠端連線、設定檔案和設定儲存到一個檔案中，這樣就能在另一台電腦上還原它們。",
+        "write": "你也可以用自己的話告訴我想做什麼，例如「{{example}}」。設定之前，我會先給你看計畫。",
+        "speed": "工作會拖慢網路嗎？可以限制檔案上傳和下載的速度。",
+        "dryRun": "不確定「{{profile}}」會變更什麼？啟動前開啟「{{action}}」，就只會顯示將要發生的事，不做任何變更。",
+        "onlyProblems": "只告訴我問題",
+        "nothing": "什麼都不用告訴我",
+        "settings": "Tia 的設定",
+        "hidden": "Tia 已隱藏。你可以在「偏好設定 › 通用」中重新顯示。"
       }
     },
     "rcConsole": {
@@ -3048,6 +3276,10 @@
       }
     },
     "wizard": {
+      "wish": {
+        "wrote": "你寫的是：",
+        "rest": "這一點你沒有寫，其餘都準備好了。"
+      },
       "title": "你想做什麼？",
       "stepOf": "第 {{current}} 步，共 {{total}} 步",
       "loadFailed": "無法載入你的雲端儲存空間。",
@@ -3060,7 +3292,9 @@
         "default": "你想用雲端做什麼？",
         "subtitle": "用你自己的話選擇想做的事。其餘由我們設定，在你確認之前不會開始任何動作。",
         "dontShow": "新增雲端後不再自動開啟",
-        "dontShowHint": "好的。你可以隨時透過頂部的 ⚙ 按鈕重新開啟。"
+        "dontShowHint": "好的。你可以隨時在「偏好設定 › 通用」中重新開啟。",
+        "job": "這個工作要做什麼？",
+        "folder": "你想對「{{folder}}」做什麼？"
       },
       "places": {
         "thisDevice": "此裝置",
@@ -3102,7 +3336,13 @@
         },
         "explore": {
           "title": "只是看看或檢查一下",
-          "description": "瀏覽你的檔案，或檢查某個資料夾是否與雲端一致。"
+          "description": "瀏覽你的檔案，或檢查某個資料夾是否與雲端一致。",
+          "titleCheck": "檢查一下",
+          "descriptionCheck": "檢查某個資料夾是否與雲端一致，或兩個雲端是否一致。"
+        },
+        "chain": {
+          "title": "依序執行多個工作",
+          "description": "把已有的或新的工作放進一個工作流：順序和執行時間由你決定，結束時會通知你。"
         }
       },
       "questions": {
@@ -3120,22 +3360,17 @@
         }
       },
       "about": {
-        "title": "有什麼差別？",
         "deleted": {
-          "same": "兩種方式都會把新增和修改過的檔案複製到雲端，也都不會更動你的資料夾。",
-          "differ": "「保留在雲端」：在這裡刪除檔案後，雲端仍會保留。「雲端也刪除」：雲端始終與你的資料夾保持一模一樣，所以在這裡刪除的檔案，雲端裡也會一併刪除。"
+          "same": "兩種方式都會把新增和修改過的檔案複製到雲端，也都不會更動你的資料夾。"
         },
         "keepOld": {
-          "same": "兩種方式都會把所有檔案複製到新的雲端。",
-          "differ": "「是的，保留在那裡」：舊的雲端維持原樣。「不，搬過去」：每個檔案安全抵達新的雲端後，就會從舊的雲端移除。"
+          "same": "兩種方式都會把所有檔案複製到新的雲端。"
         },
         "device": {
-          "same": "無論選哪種，你的雲端都會向家用網路裡的其他裝置開放。只有這個應用程式開著時才有效。",
-          "differ": "網路資料夾可以像一般資料夾一樣在 Finder、檔案總管或檔案應用程式中開啟，還可以允許變更。網頁瀏覽器只能瀏覽和下載檔案。電視或播放器會自動發現它，只能播放。"
+          "same": "無論選哪種，你的雲端都會向家用網路裡的其他裝置開放。只有這個應用程式開著時才有效。"
         },
         "explore": {
-          "same": "兩種方式都不會改動任何東西。",
-          "differ": "「瀏覽我的檔案」：在此應用程式中開啟你的雲端，瀏覽其中的檔案。「將資料夾與雲端比較」：顯示此裝置上的資料夾與雲端之間哪些檔案不一樣。「將一個雲端與另一個比較」：顯示兩個雲端之間哪些檔案不一樣。"
+          "same": "無論選哪一個，都不會改動任何東西。"
         },
         "where": {
           "stream": "這個資料夾就像一扇門：檔案留在雲端，在這裡顯示，開啟時才下載。請選一個空資料夾。你放進去的內容也會儲存到雲端。",
@@ -3182,17 +3417,32 @@
         "explore": {
           "browse": {
             "title": "瀏覽我的檔案",
-            "description": "就像開啟一個資料夾：在此應用程式內瀏覽你的雲端。不會下載或變更任何內容。"
+            "description": "就像開啟一個資料夾：在此應用程式內瀏覽你的雲端。"
           },
           "compare": {
             "title": "將資料夾與雲端比較",
-            "description": "就像比較兩個資料夾：看看本機資料夾與雲端之間有哪些檔案不同。不會變更任何內容。"
+            "description": "就像比較兩個資料夾：看看本機資料夾與雲端之間有哪些檔案不同。"
           },
           "compareClouds": {
             "title": "將一個雲端與另一個比較",
-            "description": "就像比較兩個資料夾：看看你的兩個雲端之間有哪些檔案不同。不會變更任何內容。"
+            "description": "就像比較兩個資料夾：看看你的兩個雲端之間有哪些檔案不同。"
           }
         }
+      },
+      "chain": {
+        "heading": "要執行哪些工作？按什麼順序？",
+        "subtitle": "每個工作都會等前一個工作結束。接著工作流會在編輯器中開啟，你仍可修改所有內容。",
+        "order": "依執行順序排列的工作",
+        "add": "新增工作",
+        "moveUp": "上移",
+        "goOn": "即使某個工作失敗，也繼續執行下一個",
+        "notify": "結束時以及工作失敗時傳送通知",
+        "profileCopy": "設定檔案會以目前的設定加入工作流。之後再修改設定檔案，工作流不會隨之改變。",
+        "create": "建立工作流",
+        "doneMessage": "工作流已完成。",
+        "failedMessage": "此工作流中有工作失敗。",
+        "newJob": "設定新工作",
+        "newJobHint": "回答幾個問題，它就會加入工作流。"
       },
       "where": {
         "heading": "在哪裡？",
@@ -3241,6 +3491,7 @@
         "advanced": "在完整編輯器中開啟",
         "start": "設定並開始",
         "firstRun": "第一次執行會比較兩邊並合併。可能需要一些時間，不會刪除任何檔案。",
+        "startOnBoot": "手機開機時也啟動此應用程式",
         "startOnLogin": "電腦啟動時也啟動此應用程式",
         "mountPlugin": {
           "title": "還需要一樣東西",
@@ -3274,6 +3525,7 @@
           "compare": "只比較，不會變更任何內容"
         },
         "schedule": {
+          "appOpen": "只在此應用程式開啟時執行，在背景開啟也可以。",
           "watch": "檔案變更時會自動執行。",
           "startup": "每次應用程式啟動時會自動執行。",
           "startupMount": "每次應用程式啟動時會自動連線。",
@@ -3285,11 +3537,15 @@
           "quickRun": "快速執行",
           "profile": "主選單中的設定檔",
           "hintQuickRun": "顯示在 Flow › 快速執行 中。",
-          "hintProfile": "顯示在主選單中「{{remote}}」的頁面上，可在那裡啟動和停止。"
+          "hintProfile": "顯示在主選單中「{{remote}}」的頁面上，可在那裡啟動和停止。",
+          "title": "儲存為",
+          "hintWorkflow": "接下來，把它和其他工作一起放進工作流。"
         },
         "wholeCloud": "整個雲端",
         "duplicate": "你已經有一個做同樣事情的設定：「{{name}}」。",
-        "duplicateShow": "開啟"
+        "duplicateShow": "開啟",
+        "addToWorkflow": "加入工作流",
+        "saveOnly": "僅儲存"
       },
       "effects": {
         "streamOpen": "開啟檔案時會從雲端下載。",
@@ -3380,6 +3636,7 @@
         "twoWayReady": "第一次同步已完成。從現在起兩邊將始終保持一致。",
         "twoWayFailed": "已設定完成，但首次同步沒有完成。",
         "started": "已經開始。你可以在應用程式中查看進度。",
+        "startedPlanned": "首次執行已經開始。之後會依你選擇的方式自動執行。",
         "checkStarted": "檢查已開始。完成後，你可以看到哪些檔案不一樣。",
         "findIt": "之後可以在 Flow › 快速執行 中找到「{{name}}」。",
         "openFolder": "開啟資料夾",
@@ -3402,14 +3659,16 @@
         "failureReason": "出錯原因：{{reason}}",
         "streamDrive": "你的雲端現在是 {{path}} 磁碟機。",
         "streamAutoDrive": "你的雲端現在是檔案總管中的一個新磁碟機。",
-        "openFilesApp": "開啟「檔案」應用程式"
+        "openFilesApp": "開啟「檔案」應用程式",
+        "saved": "已儲存。只在你啟動時執行。",
+        "savedPlanned": "已儲存，會依你選擇的方式自動執行。"
       },
       "runNames": {
         "access": "{{remote}} 資料夾",
         "backup": "{{remote}} 備份",
         "devices": "{{remote}} 同步",
         "download": "{{remote}} 下載",
-        "migrate": "{{remote}} 搬移",
+        "migrate": "{{remote}} 傳輸",
         "share": "{{remote}} 分享",
         "explore": "{{remote}} 檢查"
       },
@@ -3442,15 +3701,6 @@
         "port": "連接埠：",
         "user": "使用者名稱：",
         "tvName": "在電視上顯示為："
-      },
-      "settings": {
-        "title": "精靈設定",
-        "subtitle": "這些選擇會在下次繼續使用。",
-        "afterRemote": "新增雲端後顯示此精靈",
-        "destinationTitle": "將精靈設定的內容儲存為",
-        "auto": "自動",
-        "hintAuto": "跟隨啟動檢視：應用程式從主選單啟動時儲存為設定檔，否則儲存為 快速執行。",
-        "done": "完成"
       },
       "undo": {
         "action": "移除此設定",
@@ -3728,7 +3978,8 @@
       "copyPublicLink": "複製公共連結",
       "createFolderWithItems": "用所選專案新增資料夾...",
       "renameMultiple": "批次重新命名...",
-      "generateIndex": "產生目錄清單"
+      "generateIndex": "產生目錄清單",
+      "setUp": "備份或同步資料夾"
     },
     "view": {
       "iconSize": "圖示大小",
@@ -3888,7 +4139,9 @@
   "home": {
     "emptyState": {
       "title": "RClone Manager",
-      "description": "輕鬆管理你的 Rclone 遠端連線。"
+      "description": "輕鬆管理你的 Rclone 遠端連線。",
+      "configFile": "已經在用 rclone？選擇你的設定檔案",
+      "configFileHint": "應用程式會直接使用這個檔案，不會另存副本。"
     },
     "options": {
       "showInTray": "在系統匣選單顯示",
@@ -3906,7 +4159,7 @@
       "message": "您確定要刪除“{{name}}”嗎？此操作無法撤消。",
       "activeOperationsTitle": "正在執行的活動操作",
       "activeOperationsDesc": "以下活動操作當前正在此遠端連線上執行，將被強制終止：",
-      "willUnmount": "將解除安裝",
+      "willUnmount": "將卸載",
       "willStop": "將停止",
       "willCancel": "將取消",
       "savedProfilesTitle": "已儲存的設定 ({{count}})",
@@ -4337,6 +4590,7 @@
       "configChanged": "任務設定在準備期間已變更，請重試。",
       "automationNotFound": "未找到自動化",
       "watcherPending": "監看正在等待尚不存在的資料夾：{{paths}}",
+      "watchIncomplete": "{{path}} 中的部分變更將不會被偵測到：{{error}}",
       "noLocalPaths": "沒有可監看的本機路徑",
       "alreadyExists": "ID 為 {{id}} 的自動化已存在",
       "noCronExpression": "自動化沒有 cron 運算式",
@@ -4378,11 +4632,11 @@
       "notWritable": "更新路徑不可寫",
       "ioError": "IO 錯誤：{{error}}",
       "externallyManaged": "此安裝由其套件管理程式或部署系統負責更新。",
-      "disabledByAdministrator": "Application updates have been disabled by the administrator.",
+      "disabledByAdministrator": "應用程式更新已被管理員停用。",
       "unsupportedInstallation": "此安裝不支援自動安裝。",
       "notBuilt": "此版本未包含適用於此安裝的自動更新。請手動安裝。",
-      "androidInstallPermission": "Allow this app to install updates in Android settings, then retry installation.",
-      "invalidAndroidPackage": "The APK must be a newer version of this application signed by the same publisher.",
+      "androidInstallPermission": "請在 Android 設定中允許此應用程式安裝更新，然後重試安裝。",
+      "invalidAndroidPackage": "APK 必須是由同一發行者簽署的、此應用程式的較新版本。",
       "noPrivilegePrompt": "這裡無法要求管理員密碼（需要搭配 polkit 代理程式的 pkexec，或搭配 zenity 或 kdialog 的 sudo）。請透過「在 GitHub 檢視」下載套件，然後在終端機中安裝：{{command}}",
       "authorizationDenied": "未取得管理員權限，更新未安裝。",
       "verificationFailed": "無法驗證更新：其簽章、總和檢查碼或中繼資料不符。",
@@ -4429,8 +4683,8 @@
       }
     },
     "mount": {
-      "unmounted": "{{mountPoint}} 解除安裝成功",
-      "allUnmounted": "所有遠端連線已成功解除安裝"
+      "unmounted": "{{mountPoint}} 卸載成功",
+      "allUnmounted": "所有遠端連線已成功卸載"
     },
     "serve": {
       "stopSuccess": "已成功停止服務 {{serverId}}",
@@ -4477,7 +4731,7 @@
     "remoteCard": {
       "actions": {
         "mount": "掛載",
-        "unmount": "解除安裝",
+        "unmount": "卸載",
         "startSync": "開始同步",
         "stopSync": "停止同步",
         "startCopy": "開始複製",
@@ -4961,7 +5215,7 @@
         "invalidCron": "無效的 Cron 表示式",
         "cronDaily": "每天 02:00",
         "watchFolder": "監控資料夾路徑",
-        "debounceSeconds": "防抖延遲 (秒)",
+        "debounceSeconds": "最後一次變更後等待（秒）",
         "remote": "遠程存儲",
         "localOrSelect": "本地 \/ 選擇遠程",
         "sourcePath": "源路徑 (srcFs)",
@@ -5189,8 +5443,8 @@
         "joinDesc": "等待所有平行分支執行完成",
         "notification": "桌面通知",
         "notificationDesc": "顯示系統桌面通知氣泡",
-        "unmount": "解除安裝掛載",
-        "unmountDesc": "安全解除安裝當前活躍的本地檔案系統掛載",
+        "unmount": "卸載遠端連線",
+        "unmountDesc": "安全卸載目前掛載的本機檔案系統",
         "stopServe": "停止服務",
         "stopServeDesc": "停止遠端連線的使用中網路服務實例",
         "appStart": "應用程式啟動時",

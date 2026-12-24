@@ -8,6 +8,7 @@ import { WorkflowStorageService } from '../../../../services/flow/workflow-stora
 import { RemoteFacadeService } from '../../../../services/facade/remote-facade.service';
 import { AppSettingsService } from '../../../../services/settings/app-settings.service';
 import { NotificationService } from '../../../../services/ui/notification.service';
+import { ModalService } from '../../../../services/ui/modal.service';
 import { provideTranslateService } from '@ngx-translate/core';
 import { WorkflowDefinition, WorkflowTemplate } from '../../types/workflow.types';
 import { BUILTIN_WORKFLOW_TEMPLATES } from '../../../../services/flow/recipes/workflow-recipes';
@@ -473,5 +474,20 @@ describe('WorkflowWorkspaceComponent', () => {
       expect(component.isInspectorOpen()).toBe(true);
       expect(component.isPaletteOpen()).toBe(false);
     });
+  });
+
+  it('offers to put jobs in a row while there is no workflow', () => {
+    const openWizard = vi
+      .spyOn(TestBed.inject(ModalService), 'openWizard')
+      .mockReturnValue({} as never);
+    fixture.detectChanges();
+    const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+      '.workflow-empty-state-actions button'
+    );
+    buttons[1].click();
+    expect(openWizard).toHaveBeenCalledExactlyOnceWith({ goal: 'chain' });
+    const openTia = vi.spyOn(TestBed.inject(ModalService), 'openTia').mockImplementation(vi.fn());
+    buttons[2].click();
+    expect(openTia).toHaveBeenCalledOnce();
   });
 });

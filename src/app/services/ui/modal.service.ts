@@ -27,6 +27,7 @@ import {
   ABOUT_MODAL_SIZE,
   BackupAnalysis,
   JobInfo,
+  MainView,
   QuickRun,
   QuickRunInput,
   TemplateCategory,
@@ -42,11 +43,12 @@ import {
 } from '@app/types';
 import { ShortcutContext } from 'src/app/shared/models/shortcut-definitions';
 import type { CheckCompareData } from '../../shared/detail-shared/transfer-activity-panel/check-compare-dialog.component';
-import type { WizardAnswers, WizardGoalId } from '../../shared/utils/wizard.util';
+import type { WizardAnswers, WizardGoalId, WizardWish } from '../../shared/utils/wizard.util';
 import { isMobile } from '../infrastructure/platform/api-client.service';
 import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
 import { VaultService } from '../security/vault.service';
 import { AppSettingsService } from '../settings/app-settings.service';
+import { UiStateService } from './state/ui-state.service';
 import { animationsFinished } from '../../shared/utils/animation.util';
 
 export interface RemoteConfigModalOptions {
@@ -59,8 +61,9 @@ export interface RemoteConfigModalOptions {
   cloneFrom?: string;
   /** A profile made elsewhere and not saved yet; it opens filled in, as a new profile. */
   initialProfile?: PendingProfile;
-  /** Return to the wizard after creation, at the start or with its earlier choices. */
-  wizardResume?: WizardResume | 'start';
+  /** Go to the wizard after creation: at the start, with a goal, a wish, or its earlier choices. */
+  wizardResume?:
+    WizardResume | { goal: WizardGoalId; answers?: undefined } | { wish: WizardWish } | 'start';
   /** Saves the remote as it is once it is loaded, which signs in to it again. */
   signIn?: boolean;
 }
@@ -78,20 +81,33 @@ export interface AlertsModalOptions {
   tab?: 'history' | 'rules' | 'actions';
 }
 
-/** A file search the panel starts with. */
+/** What the panel starts with: a text in its box, or a file search in a remote. */
 export interface TiaModalOptions {
-  remote: string;
+  remote?: string;
   query: string;
 }
 
 export interface WizardModalOptions {
-  /** The remote the wizard starts with, for example the one that was just created. */
+  /** The remote the wizard starts with: the one the user is looking at, or has just added. */
   remoteName?: string;
+  /** The remote was added a moment ago, and the wizard opened by itself. */
+  created?: boolean;
+  /** The folder of the remote it is about, without the `remote:` prefix. */
+  remotePath?: string;
+  /** The folder of this computer it is about. */
+  localPath?: string;
+  /** Sets up a job for a workflow: a new one, or the one that is open in the editor. */
+  workflow?: 'new' | 'open';
   /** Carries on with the choices of a wizard that was closed to add this remote. */
   resume?: WizardResume;
   /** What the user wants to do. Without `remoteName` it asks for the cloud first when there are several. */
   goal?: WizardGoalId;
+  /** What the user wrote to Tia: the wizard opens filled in and asks only what is missing. */
+  wish?: WizardWish;
 }
+
+/** What the wizard gets: what the caller asked for, and the workspace it was opened from. */
+export type WizardModalData = WizardModalOptions & { readonly view: MainView };
 
 export interface ExportModalOptions {
   remoteName?: string;
@@ -134,6 +150,7 @@ export interface TemplateManagerModalOptions {
   currentValues?: Partial<Record<TemplateCategory, Record<string, unknown>>>;
   applicableCategories?: readonly TemplateCategory[];
   contextName?: string;
+  search?: string;
 }
 
 export interface ApplyTemplateModalOptions {
@@ -156,6 +173,8 @@ export interface QuickRunEditorModalOptions {
   workflowNode?: WorkflowNode;
   /** A template whose options fill the new Quick Run. */
   template?: UserPresetTemplate;
+  /** An rclone command to import, shown in the import tool. */
+  cliCommand?: string;
 }
 
 const sanitizeLabel = (str: string): string => str.replace(/[^a-zA-Z0-9_-]/g, '-');
@@ -217,6 +236,7 @@ export class ModalService extends TauriBaseService {
   private readonly dialog = inject(MatDialog);
   private readonly navigationHistory = inject(NavigationHistoryService);
   private readonly appSettings = inject(AppSettingsService);
+  private readonly ui = inject(UiStateService);
   private readonly injector = inject(Injector);
 
   readonly isDialogStandalone = signal<boolean>(
@@ -748,15 +768,18 @@ export class ModalService extends TauriBaseService {
 
   openWizard<TResult = unknown>(options: WizardModalOptions = {}): DialogRefLike<TResult> {
     // A wizard that was closed to add a cloud continues only with the cloud that was added.
-    const { remoteName, resume, goal } = options;
+    const { remoteName, resume, workflow } = options;
     const carriesOn = !!resume && !!remoteName && remoteName !== resume.remoteName;
+    const data: WizardModalData = {
+      ...options,
+      resume: carriesOn ? resume : undefined,
+      // A window of its own cannot reach the editor of this one.
+      workflow: workflow === 'open' && this.standaloneEnabled ? 'new' : workflow,
+      view: this.ui.activeWorkspace(),
+    };
     return this.openModal(
       'wizard',
-      {
-        ...CONFIG_MODAL_SIZE,
-        disableClose: true,
-        data: { remoteName, goal, resume: carriesOn ? resume : undefined },
-      },
+      { ...CONFIG_MODAL_SIZE, disableClose: true, data },
       {
         title: this.translate.instant('modals.wizard.title'),
         width: 1024,
@@ -821,10 +844,11 @@ export class ModalService extends TauriBaseService {
     );
   }
 
-  openRcloneFlags<TResult = unknown>(): DialogRefLike<TResult> {
+  /** With `search` it opens on the options that answer it. */
+  openRcloneFlags<TResult = unknown>(search?: string): DialogRefLike<TResult> {
     return this.openModal(
       'rclone-flags',
-      { ...STANDARD_MODAL_SIZE, disableClose: true },
+      { ...STANDARD_MODAL_SIZE, disableClose: true, data: { search } },
       {
         title: this.translate.instant('titlebar.menu.flags'),
         width: 680,
@@ -980,6 +1004,7 @@ export class ModalService extends TauriBaseService {
         currentValues: options.currentValues,
         applicableCategories: options.applicableCategories,
         contextName: options.contextName,
+        search: options.search,
       },
     });
   }

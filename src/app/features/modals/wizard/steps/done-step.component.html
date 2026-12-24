@@ -24,10 +24,16 @@
   </section>
 } @else {
   <section class="wizard-step done">
-    @if (state.failureReason(); as reason) {
-      <p class="failure-reason">
-        {{ 'modals.wizard.done.failureReason' | translate: { reason } }}
-      </p>
+    @if (state.doneKey() === 'twoWayFailed') {
+      @if (state.failureReason(); as reason) {
+        <p class="failure-reason">
+          {{ 'modals.wizard.done.failureReason' | translate: { reason } }}
+        </p>
+      }
+      <button matButton="filled" data-tone="primary" (click)="state.retryFirstRun()">
+        <mat-icon svgIcon="refresh"></mat-icon>
+        {{ 'common.retry' | translate }}
+      </button>
     }
     @let links = state.shareLinks();
     @if (links.length) {
@@ -170,14 +176,8 @@
       {{ 'modals.wizard.done.another' | translate }}
     </button>
     @if (r) {
-      <div class="undo-row">
-        <button
-          matButton="filled"
-          data-tone="warn"
-          class="undo-button"
-          [disabled]="state.undoState() === 'working'"
-          (click)="state.undo()"
-        >
+      <div class="undo-row" data-tone="warn">
+        <button matButton [disabled]="state.undoState() === 'working'" (click)="state.undo()">
           <mat-icon
             [svgIcon]="state.undoState() === 'working' ? 'spinner' : 'trash'"
             [class.colorful-spinner]="state.undoState() === 'working'"

@@ -35,7 +35,7 @@
       .template-desc {
         margin: 0;
         font-size: var(--font-size-xs);
-        color: var(--dim-color);
+        color: var(--dim-color-text);
       }
     }
 
@@ -119,7 +119,7 @@
 
         .strategy-desc {
           font-size: var(--font-size-xs);
-          color: var(--dim-color);
+          color: var(--dim-color-text);
           line-height: 1.3;
         }
       }

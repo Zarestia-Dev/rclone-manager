@@ -306,9 +306,15 @@ export class RemoteCreationOrchestrator {
       )
     );
     if (!pending.save && (pending.wizardResume || (await this.showsWizardAfterRemote()))) {
+      const resume = pending.wizardResume === 'start' ? undefined : pending.wizardResume;
       this.modalService.openWizard({
         remoteName: pending.remoteData.name,
-        resume: pending.wizardResume === 'start' ? undefined : pending.wizardResume,
+        created: true,
+        ...(resume && 'wish' in resume
+          ? resume
+          : resume?.answers
+            ? { resume }
+            : { goal: resume?.goal }),
       });
     }
     return true;

@@ -418,6 +418,19 @@ describe('BackendService resource loading', () => {
     });
     expect(call?.[1].params.copyBackendFrom).toBeUndefined();
   });
+  it.each([
+    ['the local engine', {}, true],
+    ['a remote rclone', { isLocal: false }, false],
+    ['the library inside the app', { isInProcess: true }, false],
+  ])('knows whether it may restart %s', async (_, more, expected) => {
+    invoke.mockResolvedValue([{ ...localBackend, ...more }]);
+    const service = TestBed.inject(BackendService);
+    expect(service.canRestartEngine()).toBe(false);
+    TestBed.tick();
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(service.canRestartEngine()).toBe(expected);
+  });
+
   it('reads and writes the config file with a null password when there is none', async () => {
     invoke.mockResolvedValue('rev-2');
     const service = TestBed.inject(BackendService);

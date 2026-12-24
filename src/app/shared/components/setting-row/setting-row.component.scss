@@ -56,7 +56,8 @@
 .details-toggle {
   display: inline-flex;
   gap: var(--space-xxs);
-  margin-top: var(--space-xxs);
+  align-items: center;
+  min-height: 24px;
   padding: 0;
   border-radius: var(--radius-xxs);
   font-size: var(--font-size-sm);

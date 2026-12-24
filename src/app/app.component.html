@@ -39,5 +39,8 @@
         <app-main-ui-container></app-main-ui-container>
       }
     }
+    @defer (when guide.steps().length > 0) {
+      <app-tia-guide />
+    }
   }
 </div>

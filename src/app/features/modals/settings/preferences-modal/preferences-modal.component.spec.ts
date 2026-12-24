@@ -3,7 +3,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconRegistry } from '@angular/material/icon';
 import { provideTranslateService, TranslateService, TranslationObject } from '@ngx-translate/core';
 import { FormArray } from '@angular/forms';
-import { Observable, of } from 'rxjs';
+import { Observable, of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PreferencesModalComponent } from './preferences-modal.component';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
@@ -11,6 +11,7 @@ import { FileSystemService } from 'src/app/services/operations/file-system.servi
 import { LocalStorageService } from 'src/app/services/ui/state/local-storage.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
+import { TiaTip, TiaTipsService } from 'src/app/services/ui/tia-tips.service';
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 
 describe('PreferencesModalComponent', () => {
@@ -21,6 +22,10 @@ describe('PreferencesModalComponent', () => {
   const saveSetting = vi.fn();
   const showError = vi.fn();
   const resetSetting = vi.fn();
+  const isDialogStandalone = vi.fn();
+  const closeDialog = vi.fn();
+  const tips = { offerInSettings: vi.fn(), markSeen: vi.fn(), follow: vi.fn() };
+  let closed: Subject<void>;
   const dialogData: { category?: string; title?: string; search?: string } = {};
   /** The file browser's preferences, as its menu opens them. */
   const openFileBrowserPreferences = (): void => {
@@ -31,6 +36,12 @@ describe('PreferencesModalComponent', () => {
 
   beforeEach(() => {
     saveSetting.mockReset().mockResolvedValue(undefined);
+    isDialogStandalone.mockReset().mockReturnValue(false);
+    closeDialog.mockReset();
+    tips.offerInSettings.mockReset().mockReturnValue(null);
+    tips.markSeen.mockReset();
+    tips.follow.mockReset();
+    closed = new Subject();
     delete dialogData.category;
     delete dialogData.title;
     delete dialogData.search;
@@ -38,7 +49,11 @@ describe('PreferencesModalComponent', () => {
       imports: [PreferencesModalComponent],
       providers: [
         provideTranslateService({ lang: 'tr' }),
-        { provide: MatDialogRef, useValue: {} },
+        {
+          provide: MatDialogRef,
+          useValue: { close: closeDialog, afterClosed: (): Subject<void> => closed },
+        },
+        { provide: TiaTipsService, useValue: tips },
         { provide: MAT_DIALOG_DATA, useValue: dialogData },
         { provide: FileSystemService, useValue: {} },
         { provide: LocalStorageService, useValue: {} },
@@ -49,7 +64,7 @@ describe('PreferencesModalComponent', () => {
               of(document.createElementNS('http://www.w3.org/2000/svg', 'svg')),
           },
         },
-        { provide: ModalService, useValue: { openTransferOptions } },
+        { provide: ModalService, useValue: { openTransferOptions, isDialogStandalone } },
         { provide: NotificationService, useValue: { showError } },
         {
           provide: BackendTranslationService,
@@ -134,6 +149,18 @@ describe('PreferencesModalComponent', () => {
                 value: 'a',
                 metadata: { label: 'settings.engineLabel', engine_restart: true },
               },
+              'general.show_mascot': {
+                value_type: 'bool',
+                default: true,
+                value: true,
+                metadata: { label: 'settings.mascotLabel' },
+              },
+              'wizard.after_remote': {
+                value_type: 'bool',
+                default: true,
+                value: true,
+                metadata: { label: 'settings.wizardLabel' },
+              },
               'unknown.hidden': { default: false, metadata: { label: 'settings.backgroundLabel' } },
               'nautilus.starred': {
                 default: [],
@@ -147,6 +174,7 @@ describe('PreferencesModalComponent', () => {
               },
             }),
             getSettingValue,
+            isMascotShown: (): boolean => false,
             saveSetting,
             resetSetting,
           },
@@ -230,7 +258,7 @@ describe('PreferencesModalComponent', () => {
     const hint = component.getFormControl('general', 'background_hint');
     const parent = component.getFormControl('general', 'background_enabled');
     expect(hint.disabled).toBe(true);
-    expect(component.selectedTabKeys()).toContain('background_hint');
+    expect(component.selectedTabViewModels().map(vm => vm.key)).toContain('background_hint');
 
     parent.setValue(true);
     expect(hint.enabled).toBe(true);
@@ -304,9 +332,30 @@ describe('PreferencesModalComponent', () => {
     ]);
   });
 
+  it('keeps what is about Tia and the wizard in a card of its own, which a search for it finds', async () => {
+    const keysOf = (items: { category: string; key: string }[]): string[] =>
+      items.map(({ category, key }) => `${category}.${key}`);
+    const [settings, tia] = component.selectedTabGroups();
+    expect(keysOf(tia.items)).toEqual(['general.show_mascot', 'wizard.after_remote']);
+    expect(keysOf(settings.items)).not.toContain('general.show_mascot');
+
+    component.onSearchTextChange('modals.preferences.tiaGroup');
+    expect(keysOf(component.searchResults())).toEqual([
+      'general.show_mascot',
+      'wizard.after_remote',
+    ]);
+    expect(component.searchResultGroups()).toHaveLength(1);
+
+    component.updateSetting('wizard', 'after_remote', false);
+    expect(saveSetting).toHaveBeenCalledWith('wizard', 'after_remote', false);
+
+    component.selectTab(1);
+    expect(component.selectedTabGroups()).toHaveLength(1);
+  });
+
   it('leaves the data a feature keeps off its tab and out of the search', () => {
     openFileBrowserPreferences();
-    expect(component.selectedTabKeys()).toEqual(['ask_transfer_options']);
+    expect(component.selectedTabViewModels().map(vm => vm.key)).toEqual(['ask_transfer_options']);
     component.onSearchTextChange('starred');
     expect(component.searchResults()).toEqual([]);
   });
@@ -418,6 +467,66 @@ describe('PreferencesModalComponent', () => {
     expect(
       Array.from(root.querySelectorAll('app-setting-row .title mark')).map(m => m.textContent)
     ).toEqual(['Arka', 'planda']);
+  });
+
+  describe('the tip', () => {
+    const tip: TiaTip = {
+      id: 'backup',
+      text: 'tip.text',
+      icon: 'export',
+      action: 'tip.action',
+      open: vi.fn(),
+    };
+    const create = (): HTMLElement => {
+      fixture = TestBed.createComponent(PreferencesModalComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      return fixture.nativeElement;
+    };
+
+    it('leads to its place once the settings are closed', () => {
+      tips.offerInSettings.mockReturnValue(tip);
+      const root = create();
+      expect(root.querySelector('app-tia-says p')?.textContent).toBe('tip.text');
+      root.querySelector<HTMLButtonElement>('.tip-actions button')?.click();
+      expect(tips.markSeen).toHaveBeenCalledExactlyOnceWith('backup');
+      expect(closeDialog).toHaveBeenCalledOnce();
+      expect(tips.follow).not.toHaveBeenCalled();
+      closed.next();
+      expect(tips.follow).toHaveBeenCalledExactlyOnceWith(tip);
+    });
+
+    it('shows the setting it is about in place', () => {
+      tips.offerInSettings.mockReturnValue({ ...tip, setting: 'Arka planda çalış' });
+      const root = create();
+      root.querySelector<HTMLButtonElement>('.tip-actions button')?.click();
+      fixture.detectChanges();
+      expect(closeDialog).not.toHaveBeenCalled();
+      expect(component.searchVisible()).toBe(true);
+      expect(component.searchResultGroups()[0].items[0].key).toBe('background_enabled');
+      expect(root.querySelector('app-tia-says')).toBeNull();
+    });
+
+    it('goes away when it is closed', () => {
+      tips.offerInSettings.mockReturnValue(tip);
+      const root = create();
+      root.querySelector<HTMLButtonElement>('.tip-actions button:last-child')?.click();
+      fixture.detectChanges();
+      expect(tips.markSeen).toHaveBeenCalledExactlyOnceWith('backup');
+      expect(root.querySelector('app-tia-says')).toBeNull();
+    });
+
+    it('is not told in settings that were opened for something, or in a window of their own', () => {
+      tips.offerInSettings.mockClear().mockReturnValue(tip);
+      dialogData.search = 'tray';
+      create();
+      delete dialogData.search;
+      openFileBrowserPreferences();
+      delete dialogData.category;
+      isDialogStandalone.mockReturnValue(true);
+      create();
+      expect(tips.offerInSettings).not.toHaveBeenCalled();
+    });
   });
 
   describe('settings an environment variable sets', () => {

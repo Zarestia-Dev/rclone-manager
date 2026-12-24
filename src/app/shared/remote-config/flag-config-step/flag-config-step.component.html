@@ -56,6 +56,7 @@
         @for (binding of dynamicFieldBindings(); track binding.trackKey) {
           <app-setting-control
             [highlight]="searchQuery()"
+            [attr.data-option]="binding.field.Name"
             [option]="binding.field"
             [formControlName]="binding.controlKey"
             [class.highlighted-field]="highlightedFields().has(binding.controlKey)"

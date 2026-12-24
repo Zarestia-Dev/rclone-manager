@@ -50,6 +50,8 @@ import {
 } from '@app/types';
 
 import { PillDirective } from '../../shared/directives/pill.directive';
+import { TiaSaysComponent } from '../../shared/components/tia-says/tia-says.component';
+
 const MOBILE_BREAKPOINT = 600;
 const VIEWPORT_VERTICAL_OFFSET = 152;
 const MIN_VIEWPORT_HEIGHT = 200;
@@ -88,6 +90,7 @@ interface PrimaryButton {
     ProvisionProgressComponent,
     TranslatePipe,
     PillDirective,
+    TiaSaysComponent,
   ],
   templateUrl: './onboarding.component.html',
   styleUrls: ['./onboarding.component.scss'],

@@ -17,7 +17,7 @@
   gap: var(--space-sm);
   align-items: flex-start;
   margin: 0;
-  color: var(--dim-color);
+  color: var(--dim-color-text);
   font-size: var(--font-size-sm);
 
   mat-icon {
@@ -44,7 +44,7 @@
   gap: var(--space-sm);
   align-items: flex-start;
   margin: 0;
-  color: var(--dim-color);
+  color: var(--dim-color-text);
   font-size: var(--font-size-sm);
   text-align: start;
 
@@ -241,7 +241,7 @@
 }
 
 .choice-description {
-  color: var(--dim-color);
+  color: var(--dim-color-text);
   font-size: var(--font-size-sm);
 }
 

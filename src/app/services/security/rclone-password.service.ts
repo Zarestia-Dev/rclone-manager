@@ -1,15 +1,10 @@
-import { Injectable, signal } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
+import { Injectable } from '@angular/core';
 import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
 
 @Injectable({
   providedIn: 'root',
 })
 export class RclonePasswordService extends TauriBaseService {
-  private readonly _passwordRequired = signal<boolean>(false);
-  public readonly passwordRequired = this._passwordRequired.asReadonly();
-  public readonly passwordRequired$ = toObservable(this._passwordRequired);
-
   /**
    * Check if password is stored
    */

@@ -1,0 +1,30 @@
+.tia-guide {
+  // The distance to the target and to the edges of the window.
+  padding: var(--space-sm);
+  width: min(400px, 100vw);
+}
+
+.guide-top {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+
+  p {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.guide-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--space-xs);
+}
+
+.count {
+  color: var(--dim-color);
+  font-size: var(--font-size-sm);
+}

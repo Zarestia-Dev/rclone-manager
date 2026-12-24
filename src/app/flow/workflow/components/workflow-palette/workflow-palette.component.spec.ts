@@ -3,6 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { WorkflowPaletteComponent } from './workflow-palette.component';
 import { WorkflowStateService } from '../../../../services/flow/workflow-state.service';
 import { WorkflowDragDropService } from '../../../../services/flow/workflow-drag-drop.service';
+import { AppNavigationService } from '../../../../services/ui/app-navigation.service';
+import { ModalService } from '../../../../services/ui/modal.service';
 import { provideTranslateService } from '@ngx-translate/core';
 import { WorkflowNode } from '../../types/workflow.types';
 
@@ -11,11 +13,21 @@ describe('WorkflowPaletteComponent', () => {
   let component: WorkflowPaletteComponent;
   let stateService: WorkflowStateService;
   let dragDropService: WorkflowDragDropService;
+  const openWizard = vi.fn();
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [WorkflowPaletteComponent],
-      providers: [provideTranslateService(), WorkflowStateService, WorkflowDragDropService],
+      providers: [
+        provideTranslateService(),
+        WorkflowStateService,
+        WorkflowDragDropService,
+        { provide: ModalService, useValue: { openWizard } },
+        {
+          provide: AppNavigationService,
+          useValue: { wizardContext: (): object => ({ workflow: 'open' }) },
+        },
+      ],
     }).compileComponents();
 
     stateService = TestBed.inject(WorkflowStateService);
@@ -37,6 +49,12 @@ describe('WorkflowPaletteComponent', () => {
     const allTypes = component.filteredItems().map(i => i.type);
     const uniqueTypes = new Set(allTypes);
     expect(allTypes.length).toBe(uniqueTypes.size);
+  });
+
+  it('describes a job for the open workflow in the wizard', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    el.querySelector<HTMLElement>('.palette-items-list > button')?.click();
+    expect(openWizard).toHaveBeenCalledExactlyOnceWith({ workflow: 'open' });
   });
 
   it('filters items by search query', () => {

@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
-import { Subject, take } from 'rxjs';
+import { Subject, firstValueFrom, take } from 'rxjs';
 import { AppTab, APP_TABS, FlowSubMode, MainView } from '@app/types';
 import { deepEqual, generatePrefixedId } from 'src/app/shared/utils';
 import { navigationPath, parseNavigationUrl } from 'src/app/shared/utils/navigation-url.utils';
@@ -200,6 +200,15 @@ export class NavigationHistoryService {
       this.closingLayer = layer.parentIndex;
       this.window.history.go(layer.parentIndex - current.index);
     };
+  }
+
+  /**
+   * Waits for the way back of a surface that was just closed. That arrives a moment later and
+   * restores the view under the surface, which would close what was opened in the meantime.
+   */
+  async layersClosed(): Promise<void> {
+    if (this.closingLayer !== null)
+      await firstValueFrom(this.restored$, { defaultValue: undefined });
   }
 
   private update(next: NavigationEntry): void {

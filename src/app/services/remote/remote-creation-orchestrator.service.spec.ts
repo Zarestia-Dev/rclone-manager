@@ -19,6 +19,7 @@ import { ModalService } from '../ui/modal.service';
 import { NotificationService } from '../ui/notification.service';
 import { BackendService } from '../infrastructure/system/backend.service';
 import { PathInspectionService } from '../infrastructure/platform/path-inspection.service';
+import { MANUAL_SCHEDULE } from 'src/app/shared/utils/wizard.util';
 
 function option(fields: Partial<RcConfigOption>): RcConfigOption {
   return { Name: '', FieldName: '', Help: '', DefaultStr: '', Type: 'string', ...fields };
@@ -284,9 +285,36 @@ describe('RemoteCreationOrchestrator', () => {
       expect(await service.createRemote(remote, config, [], 'start')).toBe(true);
       expect(openWizard).toHaveBeenCalledExactlyOnceWith({
         remoteName: remote.name,
+        created: true,
         resume: undefined,
       });
       expect(getSettingValue).not.toHaveBeenCalled();
+    });
+
+    it('goes on with what the user wrote to Tia', async () => {
+      const wish = {
+        text: 'back up my photos to google drive',
+        jobs: [{ goal: 'backup', answers: {}, cloud: {} }],
+        schedule: MANUAL_SCHEDULE,
+        goOn: false,
+        notify: false,
+      } as const;
+      expect(await service.createRemote(remote, config, [], { wish })).toBe(true);
+      expect(openWizard).toHaveBeenCalledExactlyOnceWith({
+        remoteName: remote.name,
+        created: true,
+        wish,
+      });
+    });
+
+    it('goes on with the goal the remote was added for', async () => {
+      const goal = { goal: 'access' } as const;
+      expect(await service.createRemote(remote, config, [], goal)).toBe(true);
+      expect(openWizard).toHaveBeenCalledExactlyOnceWith({
+        remoteName: remote.name,
+        created: true,
+        goal: 'access',
+      });
     });
 
     it('prevents a second save while persisting a remote with no further questions', async () => {
@@ -311,6 +339,7 @@ describe('RemoteCreationOrchestrator', () => {
       expect(await service.createRemote(remote, config, stepwise)).toBe(true);
       expect(openWizard).toHaveBeenCalledExactlyOnceWith({
         remoteName: remote.name,
+        created: true,
         resume: undefined,
       });
     });
@@ -322,6 +351,7 @@ describe('RemoteCreationOrchestrator', () => {
       expect(notifySuccess).toHaveBeenCalledOnce();
       expect(openWizard).toHaveBeenCalledExactlyOnceWith({
         remoteName: remote.name,
+        created: true,
         resume: undefined,
       });
       expect(auth.resetAuthState).toHaveBeenCalledOnce();
@@ -580,7 +610,11 @@ describe('RemoteCreationOrchestrator', () => {
       expect(await service.createRemote(remote, config, stepwise, resume)).toBe(false);
       expect(openWizard).not.toHaveBeenCalled();
       expect(await service.submitInteractiveAnswer('a@b.c')).toBe(true);
-      expect(openWizard).toHaveBeenCalledExactlyOnceWith({ remoteName: remote.name, resume });
+      expect(openWizard).toHaveBeenCalledExactlyOnceWith({
+        remoteName: remote.name,
+        created: true,
+        resume,
+      });
     });
 
     it('does not report completion without an active flow', async () => {
@@ -610,6 +644,7 @@ describe('RemoteCreationOrchestrator', () => {
       expect(await service.createRemote(remote, config, stepwise)).toBe(true);
       expect(openWizard).toHaveBeenCalledExactlyOnceWith({
         remoteName: remote.name,
+        created: true,
         resume: undefined,
       });
     });

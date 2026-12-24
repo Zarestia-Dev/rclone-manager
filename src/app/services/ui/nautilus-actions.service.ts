@@ -141,6 +141,16 @@ export class NautilusActionsService {
     });
   }
 
+  /** The wizard for the folder that was clicked, or the one that is open. */
+  openWizard(): void {
+    const { remoteName, isLocal, path } = this._resolveItemRemoteInfo();
+    this.modalService.openWizard(
+      isLocal
+        ? { localPath: this.pathSvc.getFullDisplayPath({ name: remoteName, isLocal }, path) }
+        : { remoteName: this.pathSvc.normalizeRemoteName(remoteName), remotePath: path }
+    );
+  }
+
   openShortcutsModal(): void {
     this.modalService.openKeyboardShortcuts({ context: 'nautilus' });
   }

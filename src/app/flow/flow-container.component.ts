@@ -14,6 +14,7 @@ import { CdkMenuModule } from '@angular/cdk/menu';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { TabItem, FlowSubMode } from '@app/types';
+import { AppNavigationService } from 'src/app/services/ui/app-navigation.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
 import { QuickRunService } from 'src/app/services/flow/quick-run.service';
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
@@ -60,6 +61,7 @@ export class FlowContainerComponent {
   private readonly localStorage = inject(LocalStorageService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly modalService = inject(ModalService);
+  private readonly navigation = inject(AppNavigationService);
 
   readonly activeSubMode = this.uiStateService.flowSubMode;
 
@@ -150,7 +152,7 @@ export class FlowContainerComponent {
 
   /** The "What do you want to do?" wizard, the same entry as the main menu's add button. */
   openWizard(): void {
-    this.modalService.openWizard();
+    this.modalService.openWizard(this.navigation.wizardContext());
     this.closeSidebarIfOver();
   }
 

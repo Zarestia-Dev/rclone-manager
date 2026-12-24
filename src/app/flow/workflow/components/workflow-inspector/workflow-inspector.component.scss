@@ -303,7 +303,7 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: var(--dim-color);
+    color: var(--dim-color-text);
 
     mat-icon {
       width: 14px;
@@ -326,30 +326,6 @@
   .code-font {
     font-family: var(--font-mono);
     font-size: var(--font-size-sm);
-  }
-
-  .cron-preview-box {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 10px;
-    background: rgba(var(--accent-color-rgb), 0.1);
-    border-radius: var(--radius-xs);
-    font-size: var(--font-size-xs);
-    color: var(--accent-color);
-    font-weight: 500;
-    margin-bottom: 6px;
-
-    &.invalid {
-      background: rgba(var(--warn-color-rgb), 0.12);
-      color: var(--warn-color);
-    }
-
-    .preview-icon {
-      width: var(--icon-size-sm);
-      height: var(--icon-size-sm);
-      font-size: var(--icon-size-sm);
-    }
   }
 }
 
@@ -424,21 +400,9 @@
 
     .empty-val {
       font-size: var(--font-size-xs);
-      color: var(--dim-color);
+      color: var(--dim-color-text);
       font-style: italic;
     }
-  }
-}
-
-.detailed-action-box {
-  .btn-detailed {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-xs);
-    font-weight: 600;
-    padding: var(--space-xs) var(--space-md);
   }
 }
 

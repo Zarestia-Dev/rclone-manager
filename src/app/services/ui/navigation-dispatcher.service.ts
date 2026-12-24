@@ -44,6 +44,12 @@ export class NavigationDispatcherService {
     this.show('flow');
   }
 
+  /** Shows the canvas of the workflow builder. */
+  openBuilder(): Promise<void> {
+    this.uiStateService.setFlowSubMode('builder');
+    return this.navigation.openWorkspace('flow');
+  }
+
   /**
    * Navigate to the serve tab for the remote hosting the given serve instance, or to the Quick Run
    * or workflow that started it.

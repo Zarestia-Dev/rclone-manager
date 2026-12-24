@@ -10,6 +10,7 @@ import { WorkflowStateService } from '../services/flow/workflow-state.service';
 import { WorkflowStorageService } from '../services/flow/workflow-storage.service';
 import { UiStateService } from '../services/ui/state/ui-state.service';
 import { LocalStorageService } from '../services/ui/state/local-storage.service';
+import { AppNavigationService } from '../services/ui/app-navigation.service';
 import { ModalService } from '../services/ui/modal.service';
 
 describe('FlowContainerComponent', () => {
@@ -66,6 +67,10 @@ describe('FlowContainerComponent', () => {
         { provide: QuickRunService, useValue: mockQuickRunService },
         { provide: UiStateService, useValue: mockUiStateService },
         { provide: ModalService, useValue: mockModalService },
+        {
+          provide: AppNavigationService,
+          useValue: { wizardContext: (): object => ({ workflow: 'new' }) },
+        },
       ],
     })
       .overrideComponent(FlowContainerComponent, {
@@ -202,7 +207,7 @@ describe('FlowContainerComponent', () => {
 
     component.setSidebarOpen(true);
     component.openWizard();
-    expect(mockModalService.openWizard).toHaveBeenCalledOnce();
+    expect(mockModalService.openWizard).toHaveBeenCalledExactlyOnceWith({ workflow: 'new' });
     expect(component.isSidebarOpen()).toBe(false);
   });
 

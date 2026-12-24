@@ -59,6 +59,10 @@
 
 <!-- Items List Grid -->
 <div class="palette-items-list">
+  <button matButton="tonal" type="button" (click)="openWizard()">
+    <mat-icon svgIcon="wand"></mat-icon>
+    {{ 'modals.wizard.chain.newJob' | translate }}
+  </button>
   @for (item of filteredItems(); track item.type) {
     <div
       class="palette-item-card"

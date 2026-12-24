@@ -257,7 +257,7 @@ describe('AboutModalComponent', () => {
       .mockReturnValueOnce(new Promise(resolve => (resolveFirst = resolve)))
       .mockResolvedValueOnce({ version: '0.3.7', releaseNotes: '# Second' });
     const first = component.showInstalledReleaseNotes('app');
-    expect(component.currentView().id).toBe('release-notes');
+    expect(component.overlayStack().at(-1)?.id).toBe('release-notes');
     expect(component.shownRelease()).toBeNull();
     await component.showInstalledReleaseNotes('app');
     resolveFirst({ version: '0.3.6', releaseNotes: '# First' });
@@ -379,7 +379,7 @@ describe('AboutModalComponent', () => {
     component.navigateTo('credits');
     fixture.detectChanges();
 
-    expect(component.currentView().id).toBe('credits');
+    expect(component.overlayStack().at(-1)?.id).toBe('credits');
 
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll<HTMLAnchorElement>('.contributor-link');
@@ -443,7 +443,7 @@ describe('AboutModalComponent', () => {
       skippedVersions.set(['1.0.1']);
       row()?.click();
       fixture.detectChanges();
-      expect(component.currentView().id).toBe('app-update-settings');
+      expect(component.overlayStack().at(-1)?.id).toBe('app-update-settings');
       expect(component.pageTitles['app-update-settings']).toBe('modals.about.updateSettings');
       const page = fixture.nativeElement as HTMLElement;
       expect(page.querySelector('.settings-card mat-slide-toggle')).not.toBeNull();

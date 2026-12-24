@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   getAppCfg,
   getRcloneCfg,
-  parseTypedValue,
   formatValueDisplay,
   extractProfileSource,
   extractProfileDest,
@@ -130,17 +129,7 @@ describe('profile-config.util', () => {
     expect(getRuntimeRemoteProfiles(scoped, 'drive')['drive']).toBeUndefined();
   });
 
-  describe('parseTypedValue & formatValueDisplay', () => {
-    it('parses booleans, numbers, and json', () => {
-      expect(parseTypedValue('true')).toBe(true);
-      expect(parseTypedValue('false')).toBe(false);
-      expect(parseTypedValue('42')).toBe(42);
-      expect(parseTypedValue('3.14')).toBe(3.14);
-      expect(parseTypedValue('{"a":1}')).toEqual({ a: 1 });
-      expect(parseTypedValue('[1, 2]')).toEqual([1, 2]);
-      expect(parseTypedValue('plain text')).toBe('plain text');
-    });
-
+  describe('formatValueDisplay', () => {
     it('formats values for display', () => {
       expect(formatValueDisplay(true)).toBe('true');
       expect(formatValueDisplay(false)).toBe('false');

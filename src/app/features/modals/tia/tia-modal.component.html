@@ -42,6 +42,18 @@
   </div>
 
   <div class="results">
+    @if (hasCard()) {
+      <app-tia-plan [plan]="plan()" [existing]="existing()" (leave)="go(true, $event)" />
+    } @else if (reply(); as answer) {
+      <div class="lost">
+        <h2>{{ answer | translate }}</h2>
+      </div>
+    } @else if (lost()) {
+      <div class="lost">
+        <h2>{{ 'modals.tia.plan.lost.title' | translate }}</h2>
+        <p>{{ 'modals.tia.plan.lost.note' | translate }}</p>
+      </div>
+    }
     @for (group of groups(); track group.title) {
       <section [attr.aria-label]="group.title | translate">
         <h2 class="group-title">
@@ -64,12 +76,20 @@
                 aria-hidden="true"
               ></mat-icon>
               <span class="result-text">
-                <span class="truncate"
-                  ><app-highlight [text]="result.title" [query]="query()"
+                <!-- A sentence to write or a goal is read to its end. -->
+                <span [class.truncate]="!result.wish"
+                  ><app-highlight
+                    [text]="result.title"
+                    [query]="result.wish ? '' : (group.searched ?? query())"
                 /></span>
+                @if (result.progress?.(); as progress) {
+                  <span class="result-detail truncate">{{ progress }}</span>
+                }
                 @if (result.detail) {
                   <span class="result-detail truncate"
-                    ><app-highlight [text]="result.detail" [query]="query()"
+                    ><app-highlight
+                      [text]="result.detail"
+                      [query]="result.wish ? '' : (group.searched ?? query())"
                   /></span>
                 }
               </span>
@@ -118,6 +138,6 @@
     }
   </div>
   <span class="cdk-visually-hidden" role="status">{{
-    nothingFound() && !typing() ? ('shared.codeEditor.noResults' | translate) : ''
+    typing() ? '' : (plan()?.title ?? (news() | translate))
   }}</span>
 </div>

@@ -103,7 +103,7 @@
   .tile-desc {
     display: -webkit-box;
     font-size: var(--font-size-xs);
-    color: var(--dim-color);
+    color: var(--dim-color-text);
     line-height: 1.3;
     -webkit-line-clamp: 2;
     line-clamp: 2;
@@ -155,7 +155,7 @@
     .confirm-desc {
       margin: 0;
       font-size: var(--font-size-sm);
-      color: var(--dim-color);
+      color: var(--dim-color-text);
       max-width: 320px;
     }
   }
@@ -220,11 +220,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .power-modal-header,
-  .power-close-btn,
   .action-card,
-  .action-card .action-badge,
-  .power-modal-footer,
   .executing-overlay,
   .executing-overlay .spinner-wrapper .executing-spinner {
     animation: none;

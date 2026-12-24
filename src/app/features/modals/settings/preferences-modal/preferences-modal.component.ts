@@ -47,11 +47,20 @@ import type { TransferOptionValues } from 'src/app/shared/modals/transfer-option
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { LocalStorageService } from 'src/app/services/ui/state/local-storage.service';
 import { scoreSearch } from 'src/app/services/remote/utils/remote-config.utils';
+import { TiaSaysComponent } from 'src/app/shared/components/tia-says/tia-says.component';
+import { TiaTip, TiaTipsService } from 'src/app/services/ui/tia-tips.service';
 import { SearchResult, SettingMetadata, SettingTab, PendingChange, ConfigValue } from '@app/types';
 
-/** A setting whose choices are the user's templates, not options of the schema. */
 /** Categories whose preferences open from their feature, in a window of their own. */
 const OWN_WINDOW_CATEGORIES = new Set(['nautilus']);
+/** What is about Tia, the wizard's settings too: a card of its own on the General tab. */
+const TIA_SETTINGS = new Set([
+  'general.show_mascot',
+  'general.mascot_talk',
+  'wizard.after_remote',
+  'wizard.destination',
+]);
+const tabOf = (category: string): string => (category === 'wizard' ? 'general' : category);
 
 import { PillDirective } from '../../../../shared/directives/pill.directive';
 import { CopyToClipboardDirective } from '../../../../shared/directives/copy-to-clipboard.directive';
@@ -110,6 +119,7 @@ const ROW_LAYOUT: Record<NonNullable<SettingMetadata['value_type']>, SettingRowL
     SettingRowComponent,
     PillDirective,
     CopyToClipboardDirective,
+    TiaSaysComponent,
   ],
   templateUrl: './preferences-modal.component.html',
   styleUrls: ['./preferences-modal.component.scss', '../../../../styles/_shared-modal.scss'],
@@ -126,6 +136,7 @@ export class PreferencesModalComponent {
   private readonly validatorRegistry = inject(ValidatorRegistryService);
   private readonly translate = inject(TranslateService);
   private readonly dialogRef = inject(MatDialogRef<PreferencesModalComponent>);
+  private readonly tips = inject(TiaTipsService);
   /** A category with a window of its own (the file browser's), and that window's title key. */
   private readonly dialogData = inject(MAT_DIALOG_DATA, { optional: true }) as {
     category?: string;
@@ -184,11 +195,14 @@ export class PreferencesModalComponent {
         const score = scoreSearch(query, {
           names: [fullKey, key],
           title: this.getSettingLabel(key, meta),
-          others: [this.getSettingDescription(meta)],
+          others: [
+            this.getSettingDescription(meta),
+            TIA_SETTINGS.has(fullKey) && this.translate.instant('modals.preferences.tiaGroup'),
+          ],
         });
         return { category, key, score };
       })
-      .filter(({ category, score }) => score > 0 && this.tabs.some(t => t.key === category))
+      .filter(({ category, score }) => score > 0 && this.hasTab(category))
       .sort((a, b) => b.score - a.score)
       .map(({ category, key }) => ({ category, key }));
   });
@@ -197,17 +211,28 @@ export class PreferencesModalComponent {
     () => this.tabs[this.selectedTabIndex()]?.key ?? this.tabs[0].key
   );
 
-  readonly selectedTabKeys = computed(() => {
+  readonly selectedTabViewModels = computed<SettingViewModel[]>(() => {
     this.enrichedOptions(); // track form rebuilds
-    const group = this.settingsForm.get(this.selectedTabKey()) as FormGroup | null;
-    // A disabled control is left out of the group's value, but it stays on the tab.
-    return group ? Object.keys(group.controls) : [];
+    this.formStateVersion(); // track form-state changes for cached derived fields
+    return Object.entries(this.settingsForm.controls)
+      .filter(([category]) => tabOf(category) === this.selectedTabKey())
+      .flatMap(([category, group]) =>
+        // A disabled control is left out of the group's value, but it stays on the tab.
+        Object.keys((group as FormGroup).controls).map(key =>
+          this.toSettingViewModel(category, key)
+        )
+      );
   });
 
-  readonly selectedTabViewModels = computed<SettingViewModel[]>(() => {
-    this.formStateVersion(); // track form-state changes for cached derived fields
-    const category = this.selectedTabKey();
-    return this.selectedTabKeys().map(key => this.toSettingViewModel(category, key));
+  /** The cards of the tab. */
+  readonly selectedTabGroups = computed(() => {
+    const isTia = ({ category, key }: SettingViewModel): boolean =>
+      TIA_SETTINGS.has(`${category}.${key}`);
+    const settings = this.selectedTabViewModels();
+    return [
+      { title: '', items: settings.filter(vm => !isTia(vm)) },
+      { title: 'modals.preferences.tiaGroup', items: settings.filter(isTia) },
+    ].filter(({ items }) => items.length > 0);
   });
 
   readonly searchResultViewModels = computed<SettingViewModel[]>(() => {
@@ -225,10 +250,36 @@ export class PreferencesModalComponent {
     this.tabs
       .map(tab => ({
         title: this.getCategoryDisplayName(tab.key),
-        items: this.searchResultViewModels().filter(vm => vm.category === tab.key),
+        items: this.searchResultViewModels().filter(vm => tabOf(vm.category) === tab.key),
       }))
       .filter(group => group.items.length > 0)
   );
+
+  /**
+   * What Tia tells about the settings. Not in a dialog that was opened for something, nor in a
+   * window of its own, where the places it leads to would open one more.
+   */
+  readonly tip = signal(
+    this.dialogData?.search || this.dialogData?.category || this.modalService.isDialogStandalone()
+      ? null
+      : this.tips.offerInSettings()
+  );
+
+  dismissTip(tip: TiaTip): void {
+    this.tips.markSeen(tip.id);
+    this.tip.set(null);
+  }
+
+  followTip(tip: TiaTip): void {
+    this.dismissTip(tip);
+    if (tip.setting) {
+      this.searchVisible.set(true);
+      this.onSearchTextChange(tip.setting);
+      return;
+    }
+    this.dialogRef.afterClosed().subscribe(() => this.tips.follow(tip));
+    this.close();
+  }
 
   readonly isGeneralTab = computed(() => this.selectedTabKey() === 'general');
 
@@ -336,7 +387,7 @@ export class PreferencesModalComponent {
       const meta = options[fullKey];
       const { category, key } = this.splitKey(fullKey);
 
-      if (!this.tabs.some(t => t.key === category)) continue;
+      if (!this.hasTab(category)) continue;
 
       let categoryGroup = this.settingsForm.get(category) as FormGroup;
       if (!categoryGroup) {
@@ -499,8 +550,7 @@ export class PreferencesModalComponent {
 
   async resetSetting(category: string, key: string): Promise<void> {
     const meta = this.getMetadata(category, key);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const defaultValue = (meta as any).default;
+    const defaultValue = meta.default;
     const control = this.getFormControl(category, key);
     if (control) this.resetControlValue(control, defaultValue, meta);
 
@@ -520,8 +570,7 @@ export class PreferencesModalComponent {
     const meta = this.getMetadata(category, key);
     const control = this.getFormControl(category, key);
     if (!meta || !control) return false;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return !this.valuesEqual((meta as any).default, control.value);
+    return !this.valuesEqual(meta.default, control.value);
   }
 
   async resetSettings(): Promise<void> {
@@ -613,6 +662,10 @@ export class PreferencesModalComponent {
   }
 
   // ── Display Helpers ───────────────────────────────────────────────────────
+
+  private hasTab(category: string): boolean {
+    return this.tabs.some(({ key }) => key === tabOf(category));
+  }
 
   private splitKey(fullKey: string): { category: string; key: string } {
     const [category, key] = fullKey.split('.');

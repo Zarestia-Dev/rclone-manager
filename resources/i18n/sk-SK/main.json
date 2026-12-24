@@ -53,7 +53,7 @@
       "nonEmpty": "Priečinok obsahuje súbory",
       "collidingProfile": "Používa ho profil „{{name}}“ ({{remote}})",
       "collidingQuickRun": "Používa ho rýchle spustenie „{{name}}“",
-      "willCreate": "Priečinok sa vytvorí po vytvorení vzdialeného úložiska.",
+      "willCreate": "Tento priečinok ešte neexistuje. Vytvorí sa.",
       "checking": "Kontroluje sa cesta...",
       "notDirectory": "Cesta vedie na súbor. Vyber priečinok.",
       "notDirectoryWindowsMount": "Cesta vedie na súbor. Vyber voľnú jednotku alebo zadaj cestu k novému priečinku.",
@@ -542,9 +542,14 @@
         "label": "Zobraziť maskota",
         "description": "Zobrazuje Tiu, malého maskota, v rohu hlavného okna. Kliknutím na ňu môžete hľadať v celej aplikácii."
       },
-      "show_mascot_tips": {
-        "label": "Zobrazovať tipy od Tie",
-        "description": "Tia vám najviac raz denne navrhne, čo môžete urobiť ďalej, a povie vám, čo sa dokončilo, kým ste boli preč."
+      "mascot_talk": {
+        "label": "Čo vám Tia hovorí sama od seba",
+        "description": "Všetko znamená tip najviac raz denne, to, čo sa dokončilo, kým ste boli preč, a problémy. Problém je úloha, ktorá zlyhala alebo sa nespustila podľa plánu.",
+        "options": {
+          "all": "Všetko",
+          "problems": "Len problémy",
+          "nothing": "Nič"
+        }
       }
     },
     "core": {
@@ -570,7 +575,7 @@
       },
       "bandwidth_limit": {
         "label": "Obmedzenie šírky pásma",
-        "description": "Obmedzí šírku pásma používanú prenosmi rclone. Formát: 'odosielanie:sťahovanie'",
+        "description": "Obmedzí rýchlosť (šírku pásma) prenosov rclone. Formát: 'odosielanie:sťahovanie'",
         "placeholder": "napr. 10M:5M alebo 1G"
       },
       "api_request_limit_mib": {
@@ -704,10 +709,10 @@
       },
       "destination": {
         "label": "Kde sprievodca ukladá, čo nastaví",
-        "description": "Automaticky sleduje predvolené úvodné zobrazenie: hlavná ponuka ukladá profil na stránke cloudu, ostatné zobrazenia ukladajú Quick Run.",
+        "description": "Automaticky závisí od toho, odkiaľ sprievodcu otvoríte: vo Flow rýchle spustenie, všade inde profil na stránke cloudu. Pri každom nastavení to môžete zmeniť.",
         "options": {
           "auto": "Automaticky",
-          "quick_run": "Quick Run (Flow)",
+          "quick_run": "Rýchle spustenie (Flow)",
           "profile": "Profil cloudu (hlavná ponuka)"
         }
       }
@@ -867,6 +872,7 @@
         "content": "Všetko je nastavené a pripravené na použitie. RClone Manager vám pomôže jednoducho spravovať vaše cloudové úložiská. Kliknite na „Začať“ a pustite sa do toho."
       }
     },
+    "configHint": "Už používate rclone? „{{default}}“ nájde vaše vzdialené úložiská na obvyklom mieste rclone. Ak máte rclone.conf inde, zvoľte „{{custom}}“ a vyberte ho.",
     "uiOptions": {
       "main_menu": {
         "title": "Klasický prehľad",
@@ -1304,8 +1310,6 @@
         "refreshAll": "Obnoviť všetky údaje",
         "messages": {
           "actionFailed": "Akcia zlyhala: {{error}}",
-          "removed": "Odstránené: '{{path}}'",
-          "removeFailed": "Súbor nie je možné odstrániť",
           "cleared": {
             "one": "Vymazaná {{count}} položka",
             "few": "Vymazané {{count}} položky",
@@ -1679,8 +1683,8 @@
       "enableScheduled": "Zapnúť plánované spúšťanie ({{type}})",
       "enableWatch": "Zapnúť sledovanie súborov v reálnom čase",
       "watchDescription": "Sledovať zmeny súborov v lokálnych zdrojových priečinkoch a automaticky ich synchronizovať.",
-      "watchDelay": "Oneskorenie reakcie (sekundy)",
-      "watchDelayHint": "Čas čakania po poslednej zistenej zmene pred spustením synchronizácie.",
+      "watchDelay": "Čakanie po poslednej zmene (sekundy)",
+      "watchDelayHint": "Úloha sa spustí, keď sa počas tohto času nič nezmení, takže na viac zmien po sebe stačí jedno spustenie.",
       "watchZeroDelayWarning": "Okamžitý režim (0 s) spustí synchronizáciu ihneď po zmene. Pre veľké súbory alebo viacero úprav sa odporúča 3 – 5 s, aby sa zápisy stihli dokončiť.",
       "watchChangedOnly": "Synchronizovať iba zmenené podpriečinky",
       "watchChangedOnlyHint": "Pri spustení sledovaním súborov synchronizovať iba podpriečinky obsahujúce zmenené súbory namiesto prehľadávania celého koreňového stromu.",
@@ -2563,7 +2567,8 @@
         "filePathFor": "Cesta k súboru pre {{name}}",
         "browseFor": "Prehľadávať pre {{name}}",
         "folderPathFor": "Cesta k priečinku pre {{name}}"
-      }
+      },
+      "tiaGroup": "Tia a sprievodca"
     },
     "export": {
       "title": "Exportovať nastavenia",
@@ -2925,7 +2930,197 @@
     },
     "tia": {
       "title": "Hľadať s Tiou",
-      "placeholder": "Hľadať vzdialené úložiská, profily, nastavenia...",
+      "placeholder": "Hľadajte alebo napíšte, čo chcete urobiť...",
+      "remoteSettings": "Nastavenia vzdialených úložísk",
+      "addFirst": "Pridať {{provider}}",
+      "addThen": "Potom: {{goal}}",
+      "wishes": {
+        "access": "aplikáci, pripojiť ako, sieťový disk, virtuálny disk, písmeno disku, ako priečinok, ako disk, prieskumník, finder, bez sťahovania",
+        "backup": "záloh, bezpečná kópia, ochrániť, archív, nahrať, fotky, fotografie, skopír, kopír, pošli, poslať, nahraj",
+        "devices": "synchron, rovnak, oboma smermi, obojsmern, na viacerých zariadeniach, na všetkých zariadeniach, poznámk, obsidian, logseq, bez internetu, offline",
+        "download": "stiahn, sťahovať, do počítača, do tohto zariadenia, obnoviť",
+        "migrate": "presun, preniesť, prejsť, migr, iný cloud, iného cloudu, nový cloud, nového cloudu, presuň, prenes",
+        "share": "zdieľ, televízor, tv, film, pozerať, hudb, dlna, webdav, domácej sieti, v telefóne",
+        "explore": "skontrol, porovn, overiť, rozdiel, chýba, pozrieť, prehliad",
+        "chain": "pracovný postup, automat, jednu po druhej, jeden po druhom, potom, následne, krok, najprv, v poradí, reťaz, ak zlyhá"
+      },
+      "words": {
+        "place": {
+          "from": "z {}, zo {}",
+          "to": "na {}, do {}, v {}, vo {}",
+          "at": "ktoré sú na {}, ktoré sú v {}, uložené na {}"
+        },
+        "here": "tento priečinok, tohto priečinka, tieto súbory, toto, sem, tu, otvorený priečinok, aktuálny priečinok",
+        "device": "tento počítač, tohto počítača, toto zariadenie, tohto zariadenia, tento telefón, môj počítač, môjho počítača",
+        "homeFolder": "domovský priečinok, domovského priečinka, domovskom priečinku",
+        "numbers": "jedn, druh, tret, štvrt, piat, šiest, siedm, ôsm, deviat, desiat, jedenást, dvanást",
+        "half": "tridsať",
+        "folders": {
+          "pictures": "fotk, fotiek, fotografi, obrázk, obrázok",
+          "documents": "dokument",
+          "music": "hudb, pesničk",
+          "videos": "videá, video, film",
+          "downloads": "stiahnuté súbory, priečinok stiahnuté",
+          "desktop": "plocha, plochu, plochy"
+        },
+        "times": {
+          "daily": "každý deň, denne, raz denne, raz za deň",
+          "hourly": "každú hodinu, raz za hodinu",
+          "weekly": "každý týždeň, týždenne, raz za týždeň",
+          "monthly": "každý mesiac, mesačne, raz za mesiac",
+          "workdays": "cez pracovné dni, v pracovné dni, každý pracovný deň",
+          "weekend": "cez víkendy, cez víkend, každý víkend, víkend",
+          "morning": "každé ráno, ráno",
+          "noon": "na obed, na poludnie, každé poludnie",
+          "evening": "každý večer, večer",
+          "night": "každú noc, v noci",
+          "sun": "každú nedeľu, v nedeľu, nedeľu",
+          "mon": "každý pondelok, v pondelok, pondelok",
+          "tue": "každý utorok, v utorok, utorok",
+          "wed": "každú stredu, v stredu, stredu",
+          "thu": "každý štvrtok, vo štvrtok, štvrtok",
+          "fri": "každý piatok, v piatok, piatok",
+          "sat": "každú sobotu, v sobotu, sobotu",
+          "change": "pri každej zmene súboru, pri zmene súboru, pri každej zmene, pri zmene, keď sa súbor zmení, keď sa niečo zmení",
+          "startup": "pri spustení aplikácie, pri otvorení aplikácie, pri spustení, keď sa aplikácia otvorí, pri zapnutí počítača, keď sa počítač zapne",
+          "clock": "o {} hodine, o {}",
+          "am": "o {} ráno",
+          "pm": "o {} večer, o {} poobede, o {} popoludní",
+          "hours": "každé {} hodiny, každých {} hodín",
+          "minutes": "každé {} minúty, každých {} minút",
+          "once": "práve teraz, teraz, hneď, len raz, iba raz, jednorazovo",
+          "date": "zajtra ráno, zajtra večer, zajtra, dnes večer, dnes, budúci týždeň, budúci mesiac",
+          "other": "každé {} dni, každých {} dní, každý druhý deň, každé {} týždne, každé {} mesiace, dvakrát denne, {}-krát denne, {}x denne, dvakrát týždenne, {}-krát týždenne",
+          "monthDay": "{}. deň v mesiaci, {}. dňa v mesiaci, {}. v mesiaci"
+        },
+        "answers": {
+          "keep": "bez mazania, nič nemazať, nič nemaž, ponechať vymazané, aj keď ich vymažem, aj keď ho vymažem, nič nemaž, bez mazania",
+          "mirror": "zrkadl, presná kópia, presnú kópiu, vymazať aj tam, zmazať aj tam",
+          "tv": "televízor, na tv, dlna",
+          "browser": "prehliadač, webová stránka, webovú stránku",
+          "network": "v telefóne, na telefóne, v inom počítači, sieťový priečinok, webdav"
+        },
+        "next": "a potom, potom, a následne, následne",
+        "notify": "daj mi vedieť, dať mi vedieť, daj vedieť, dajte mi vedieť, upozorni ma, upozornite ma, pošli mi upozornenie, poslať upozornenie",
+        "goOn": "aj keď jedna zlyhá, aj keď niektorá zlyhá, aj keď zlyhá, aj pri chybe",
+        "only": "iba moje, iba, len moje, len",
+        "except": "okrem {}, s výnimkou {}, bez {}, väčšie ako {}, menšie ako {}, staršie ako {}",
+        "not": "nezálohuj, nezálohovať, nekopíruj, nekopírovať, nesynchronizuj, nepresúvaj, nesťahuj, prestaň {}, prestať {}, prestaňte {}, zastav {}, zastaviť {}, zruš {}, zrušiť {}",
+        "cannot": "na wifi, na wi-fi, cez wifi, cez wi-fi, počas nabíjania, zašifr, šifr, obmedz rýchlosť, obmedziť rýchlosť, skomprim"
+      },
+      "ask": {
+        "skip": "ako môžem, ako sa dá, ako, kde nájdem, kde je, kde sú, kde, čo je, chcem, môžem, môžeš, prosím, ukáž mi, ukáž, zobraz, otvor, otvoriť, prejdi na, prejsť na, zmením, zmeniť, zmeň, zapnem, zapnúť, zapni, vypnem, vypnúť, vypni, nastavím, nastaviť, môj, moja, moje, mi, spusti, spustiť, začni, začať, vymaž, vymazať, zmaž, zmazať, odstráň, odstrániť, pripoj, pripojiť, pripojiť sa k, pridaj, pridať, reštartuj, reštartovať, znova, premenuj, premenovať, duplikuj, duplikovať, klonuj, klonovať, naplánuj, naplánovať, každý deň, každý večer, každú noc, každý týždeň, denne",
+        "failed": "prečo, zlyhalo, zlyhala, zlyhal, zlyhanie, chyba, chyby, chybu, problém, problémy, nefunguje, všetko v poriadku, všetko funguje, stav|",
+        "running": "zastav, zastaviť, zruš, zrušiť, prebieha, prebiehajú, spustené, čo sa deje, odpoj, vysuň, vysunúť, čo je pripojené, čo sa zdieľa, koľko ešte, koľko zostáva, ako dlho, kedy skončí, kedy to skončí, kedy bude hotov, priebeh, pozastav, všetko v poriadku, všetko funguje, stav|",
+        "next": "kedy sa spustí, kedy bude, kedy začne, ďalšie spustenie, ďalšia záloha, ďalšia synchronizácia, naplánovan, automatizáci, plány",
+        "last": "posledná záloha, poslednú zálohu, posledná synchronizácia, posledné spustenie, naposledy, kedy bola, kedy sa zálohoval, nedávne úlohy, história úloh, skončil, dokončen",
+        "space": "voľné miesto, voľného miesta, koľko miesta, zostáva miesta, ako plné, ako plný, kvóta, využitie disku, nie je miesto, málo miesta, uvoľniť miesto, uvoľni miesto, uvoľnite miesto, cloud je plný, úložisko je plné, takmer pln",
+        "logs": "záznamy, zobraz záznam, logy, logov",
+        "trash": "vyprázdniť kôš, vyprázdni kôš, vyprázdnim kôš, vysypať kôš, vysyp kôš, uvoľniť miesto, uvoľni miesto, uvoľnite miesto, cloud je plný, úložisko je plné, takmer pln",
+        "edit": "upraviť, uprav, upravím, prihlásiť sa znova, prihlás sa znova, znova prihlásiť, znova pripojiť, znova pripoj, zmeniť heslo, zmeň heslo",
+        "find": "nájdi, nájsť, nájdite, hľadaj, hľadať, vyhľadaj, vyhľadať",
+        "thanks": "ďakujem, vďaka",
+        "welcome": "Niet za čo!",
+        "noneFailed": "Nič nevyžaduje pozornosť.",
+        "noneRunning": "Momentálne nič neprebieha.",
+        "noneLast": "V poslednom čase sa nič nespustilo.",
+        "noTrash": "Nie je tu žiadny kôš, ktorý by sa dal vyprázdniť.",
+        "free": "Voľných {{free}} z {{total}}",
+        "used": "Využitých {{used}}"
+      },
+      "called": {
+        "createNewRemote": "pridať cloud, pridaj cloud, nový cloud, ďalší cloud, pripojiť cloud, pripoj cloud, pridať účet, nový účet",
+        "about": "aktualiz, nová verzia, novú verziu, aká verzia, akú verziu, verzia rclone, verziu rclone, verzia aplikácie, verziu aplikácie",
+        "tour": "pomoc, pomôž, čo vieš, čo dokážeš, čo môžem robiť, ako to funguje, ahoj, kto si",
+        "openVault": "heslo, uzamknúť aplikáciu",
+        "restartEngine": "reštartovať rclone, reštartuj rclone, reštartujem rclone, reštart rclone, reštartuj jadro",
+        "wizard": "ako začať, ako začnem, kde začať, prvé kroky, sprievodca, sprievodcu",
+        "openConfigEditor": "editor konfigurácie, upraviť konfiguráciu",
+        "openFlags": "nastavenia rclone, možnosti rclone",
+        "openTemplateManager": "rovnaké možnosti pre, rovnaké nastavenia pre",
+        "tip:link": "zdieľať odkaz, odkaz na súbor, odkaz na priečinok, verejný odkaz, poslať odkaz, vytvoriť odkaz, kopírovať odkaz",
+        "tip:crypt": "šifr, zašifr",
+        "tip:split": "vedľa seba, rozdelené zobrazenie, dva panely",
+        "tip:sendTo": "ponuka odoslať, zo správcu súborov, z prieskumníka, pravým tlačidlom",
+        "tip:dryRun": "skúšobný beh, čo sa vymaže, čo sa odstráni, čo sa zmení, pred vymazaním, pred odstránením, bez vymazania",
+        "chooseConfigFile": "rclone.conf, vlastný konfiguračný súbor, vybrať konfiguračný súbor, importovať konfiguráciu, načítať konfiguráciu, už používam rclone",
+        "toggleFileBrowser": "nahrať súbor, nahraj súbor, nahrám súbor, odoslať súbor",
+        "exportConfiguration": "zálohovať nastavenia, zálohuj nastavenia, záloha nastavení, uložiť nastavenia, exportovať nastavenia, exportuj nastavenia",
+        "loadConfiguration": "obnoviť nastavenia zo zálohy, importovať nastavenia, importuj nastavenia, načítať nastavenia",
+        "openPreferences": "resetovať nastavenia, resetuj nastavenia, predvolené nastavenia, obnoviť predvolené",
+        "theme:dark": "tmavý režim, nočný režim, tmavú tému",
+        "theme:light": "svetlý režim, denný režim, svetlú tému",
+        "quit": "zavrieť aplikáciu, zavri aplikáciu, vypnúť aplikáciu",
+        "start_on_startup": "spustiť s počítačom, spúšťať s počítačom, po zapnutí počítača, spúšťať s windows",
+        "tray_enabled": "na pozadí, minimalizovať do lišty",
+        "show_mascot": "skryť tiu, skry tiu, schovať tiu, vypnúť tiu, vypni tiu, skryť tia",
+        "openAlerts": "telegram, discord, whatsapp, slack, e-mail, email, daj mi vedieť, dajte mi vedieť, upozorni ma, upozornite ma, oznám mi",
+        "showShortcuts": "klávesov, skratk",
+        "notifications": "vypnúť upozornenia, vypni upozornenia, zapnúť upozornenia, priveľa upozornení",
+        "bandwidth_limit": "rýchlos, pomal, spomal"
+      },
+      "plan": {
+        "understood": "Takto som to pochopila. Vyberte, čo je nesprávne, a opravte to.",
+        "said": "„{{text}}“",
+        "notSaid": "To ste nenapísali",
+        "whichFolder": "Ktorý priečinok?",
+        "otherFolder": "Iný priečinok...",
+        "toSummary": "Prejsť na súhrn",
+        "ready": "Už nemám žiadne otázky.",
+        "pick": "Najprv vyberte, čo chýba.",
+        "asks": {
+          "deleted": "Zostáva jedna otázka: vymazané súbory",
+          "keepOld": "Zostáva jedna otázka: súbory v starom cloude",
+          "device": "Zostáva jedna otázka: čo bude súbory otvárať",
+          "explore": "Zostáva jedna otázka: čo skontrolovať",
+          "where": "Chýba už len jedno: priečinky",
+          "login": "Chýba už len jedno: prihlásenie pre druhé zariadenie"
+        },
+        "questions": {
+          "one": "Zostáva {{count}} otázka",
+          "few": "Zostávajú {{count}} otázky",
+          "other": "Zostáva {{count}} otázok"
+        },
+        "gaps": {
+          "unknown": "Tomuto som neporozumela, preto to vynechávam. Zatiaľ sa zahrnie všetko v priečinku.",
+          "stays": "Súbory zostanú aj v tomto zariadení: kopírujem ich, nepresúvam.",
+          "noTime": "Takto túto úlohu spustiť nemôžem.",
+          "noFolder": "Tento priečinok som nenašla. Vyberte ho tu.",
+          "alone": "Toto nemôže byť krokom pracovného postupu, preto to vynechávam. Nastavte to samostatne.",
+          "date": "Jeden konkrétny deň naplánovať nemôžem. Môžem úlohu opakovať alebo ju spustíte sami.",
+          "oneTime": "Zmestí sa sem len jeden čas, preto tento vynechávam.",
+          "cannot": "Toto tu nastaviť nemôžem, preto to vynechávam."
+        },
+        "exists": {
+          "title": "Toto je už nastavené",
+          "again": "Aj tak nastaviť nové",
+          "open": "Otvoriť",
+          "run": "Spustiť teraz"
+        },
+        "steps": {
+          "title": {
+            "one": "Pracovný postup s {{count}} krokom",
+            "few": "Pracovný postup s {{count}} krokmi",
+            "other": "Pracovný postup s {{count}} krokmi"
+          },
+          "note": "Každá úloha čaká na dokončenie predchádzajúcej.",
+          "uses": "Použije sa „{{name}}“, ktoré už je nastavené",
+          "ready": "Pripravené"
+        },
+        "meant": "Mysleli ste toto?",
+        "lost": {
+          "title": "Tomu som neporozumela",
+          "note": "Vyberte, čo je najbližšie, alebo to napíšte inými slovami."
+        },
+        "examples": {
+          "title": "Môžete napísať",
+          "backup": "každý večer zálohovať moje fotky na {{remote}}",
+          "here": "každý piatok kopírovať tento priečinok na {{remote}}",
+          "chain": "najprv zálohovať dokumenty na {{remote}}, potom fotky a dať mi vedieť, keď to skončí",
+          "tv": "pozerať filmy z {{remote}} na televízore"
+        },
+        "write": "Napísať Tii"
+      },
       "commands": "Príkazy",
       "searchFilesIn": "Hľadať súbory v {{remote}}",
       "filePlaceholder": "Názov súboru alebo priečinka, potom Enter",
@@ -2962,11 +3157,41 @@
         "tryAgain": "Je to opravené? Potom spustime „{{name}}“ znova.",
         "showAll": "Zobraziť všetky problémy"
       },
+      "guide": {
+        "label": "Pomôcka od Tie",
+        "show": "Ukážte mi to tu",
+        "done": "Rozumiem",
+        "schedule": "Zapnite toto a vyberte, kedy sa má spúšťať.",
+        "link": "Kliknite tu pravým tlačidlom na súbor a vyberte „{{action}}“. Odkaz potom vložte tam, kde ho chcete zdieľať.",
+        "split": "„{{action}}“ nájdete v tejto ponuke.",
+        "sendTo": "Najprv prejdite do priečinka. „{{action}}“ potom nájdete v tejto ponuke.",
+        "alerts": "Vyberte, ako vám mám dať vedieť. V časti „{{rules}}“ potom určíte, o čom.",
+        "crypt": "Tu vyberte priečinok pre zašifrované súbory. Heslo, ktoré nastavíte nižšie, si uložte na bezpečné miesto: bez neho súbory už nikto neotvorí.",
+        "made": "Tu je „{{name}}“. Týmto tlačidlom ho spustíte aj zastavíte.",
+        "main": {
+          "remotes": "Tu sú vaše cloudy a servery. Vyberte jeden a uvidíte jeho podrobnosti a úlohy.",
+          "tabs": "Každá karta ukazuje niečo iné: prehľad, vaše jednotky, úlohy kopírovania a synchronizácie a to, čo zdieľate vo svojej sieti.",
+          "menu": "V tejto ponuke nájdete prehliadač súborov, pracovné postupy a všetky nastavenia."
+        },
+        "files": {
+          "places": "Tu vyberiete cloud. Priečinok, ktorý používate často, sem môžete presunúť myšou a uložiť medzi záložky.",
+          "folder": "Táto ponuka patrí k otvorenému priečinku: môžete doň napríklad nahrať súbory alebo ho stiahnuť ako ZIP.",
+          "view": "Tu vyberiete, ako sa súbory zobrazujú. „{{split}}“ ukáže dva priečinky vedľa seba.",
+          "items": "Kliknite na súbor pravým tlačidlom a uvidíte, čo s ním môžete robiť. Potiahnutím sa v rámci toho istého cloudu presunie, do iného sa skopíruje."
+        },
+        "flow": {
+          "library": "Tu sú uzly, z ktorých sa skladá pracovný postup.",
+          "nodes": "Pracovný postup sa skladá z týchto uzlov: čo ho spustí, úlohy, kontroly a správy. Kliknutím uzol pridáte.",
+          "connect": "Potiahnite od tohto bodu k ďalšiemu uzlu. Tak určíte, čo nasleduje po čom.",
+          "settings": "Kliknite na uzol a tu nastavte, čo robí.",
+          "dryRun": "Najprv to vyskúšajte: uvidíte, čo by sa stalo, a žiadne súbory sa nezmenia."
+        }
+      },
       "tips": {
         "label": "Tip od Tie",
         "show": "Zobraziť tip",
         "next": "Ďalší tip",
-        "turnOff": "Vypnúť tipy",
+        "showSetting": "Zobraziť nastavenie",
         "hide": "Skryť Tiu",
         "search": "Kliknite na mňa a nájdete čokoľvek: vzdialené úložisko, profil, nastavenie alebo súbor v cloude.",
         "keys": "{{shortcut}} urobí to isté.",
@@ -2989,7 +3214,14 @@
         "crypt": "Súbory sa dajú pred nahratím zašifrovať, aby ich v cloude nemohol čítať nikto iný. Pridajte na to vzdialené úložisko typu „crypt“.",
         "vault": "Používa toto zariadenie aj niekto iný? Trezor uzamkne aplikáciu heslom a zašifruje jej nastavenia.",
         "backends": "Beží rclone aj na NAS alebo na inom počítači? Pripojte sa k nemu a spravujte jeho úlohy odtiaľto.",
-        "backup": "Uložte si vzdialené úložiská, profily a nastavenia do súboru, aby ste ich mohli obnoviť na inom počítači."
+        "backup": "Uložte si vzdialené úložiská, profily a nastavenia do súboru, aby ste ich mohli obnoviť na inom počítači.",
+        "write": "Môžete mi aj vlastnými slovami napísať, čo potrebujete, napríklad „{{example}}“. Skôr než sa niečo nastaví, ukážem vám plán.",
+        "speed": "Spomaľujú úlohy internet? Obmedzte rýchlosť nahrávania a sťahovania súborov.",
+        "dryRun": "Nie ste si istí, čo „{{profile}}“ zmení? Pred spustením zapnite „{{action}}“ a uvidíte iba to, čo by sa stalo.",
+        "onlyProblems": "Hovoriť mi len o problémoch",
+        "nothing": "Nehovoriť mi nič",
+        "settings": "Nastavenia Tie",
+        "hidden": "Tia je skrytá. Znova ju zobrazíte v časti Nastavenia › Všeobecné."
       }
     },
     "rcConsole": {
@@ -3118,6 +3350,10 @@
       }
     },
     "wizard": {
+      "wish": {
+        "wrote": "Napísali ste:",
+        "rest": "To ste nenapísali. Ostatné je pripravené."
+      },
       "title": "Čo chcete urobiť?",
       "stepOf": "Krok {{current}} z {{total}}",
       "loadFailed": "Cloudové úložiská sa nepodarilo načítať.",
@@ -3130,7 +3366,9 @@
         "default": "Čo chcete robiť so svojím cloudom?",
         "subtitle": "Vyberte, čo chcete, vlastnými slovami. Zvyšok nastavíme my a nič sa nespustí bez vášho súhlasu.",
         "dontShow": "Neotvárať po pridaní cloudu",
-        "dontShowHint": "Dobre. Znova to zapnete tlačidlom ⚙ hore."
+        "dontShowHint": "Dobre. Znova to zapnete v časti Nastavenia › Všeobecné.",
+        "job": "Čo má táto úloha robiť?",
+        "folder": "Čo chcete urobiť s priečinkom „{{folder}}“?"
       },
       "places": {
         "thisDevice": "Toto zariadenie",
@@ -3172,7 +3410,13 @@
         },
         "explore": {
           "title": "Len sa pozrieť alebo niečo skontrolovať",
-          "description": "Prezrite si súbory alebo skontrolujte, či priečinok zodpovedá cloudu."
+          "description": "Prezrite si súbory alebo skontrolujte, či priečinok zodpovedá cloudu.",
+          "titleCheck": "Niečo skontrolovať",
+          "descriptionCheck": "Skontrolujte, či priečinok zodpovedá cloudu alebo či sa dva cloudy zhodujú."
+        },
+        "chain": {
+          "title": "Spúšťať viac úloh jednu po druhej",
+          "description": "Spojte úlohy do pracovného postupu, hotové aj nové: v poradí, aké chcete, vtedy, keď chcete, a so správou na konci."
         }
       },
       "questions": {
@@ -3190,22 +3434,17 @@
         }
       },
       "about": {
-        "title": "Aký je rozdiel?",
         "deleted": {
-          "same": "V oboch prípadoch sa nové a zmenené súbory skopírujú do cloudu a váš priečinok zostane nedotknutý.",
-          "differ": "„Ponechať v cloude“: ak tu súbor vymažete, v cloude zostane. „Vymazať aj tam“: cloud je vždy rovnaký ako váš priečinok, takže súbor vymazaný tu zmizne aj z cloudu."
+          "same": "V oboch prípadoch sa nové a zmenené súbory skopírujú do cloudu a váš priečinok zostane nedotknutý."
         },
         "keepOld": {
-          "same": "V oboch prípadoch sa všetko skopíruje do nového cloudu.",
-          "differ": "„Áno, ponechať ich tam“: starý cloud zostane presne taký, aký je. „Nie, presunúť ich“: každý súbor sa zo starého cloudu odstráni, keď bezpečne dorazí do nového."
+          "same": "V oboch prípadoch sa všetko skopíruje do nového cloudu."
         },
         "device": {
-          "same": "Pri každej možnosti bude váš cloud dostupný pre ostatné zariadenia vo vašej domácej sieti. Funguje to, len kým je aplikácia otvorená.",
-          "differ": "Sieťový priečinok sa otvorí ako každý iný priečinok vo Finderi, Prieskumníkovi alebo aplikácii na súbory a môže povoliť zmeny. Webový prehliadač môže súbory len prezerať a sťahovať. Televízor alebo prehrávač cloud nájde sám a môže len prehrávať."
+          "same": "Pri každej možnosti bude váš cloud dostupný pre ostatné zariadenia vo vašej domácej sieti. Funguje to, len kým je aplikácia otvorená."
         },
         "explore": {
-          "same": "V oboch prípadoch sa nič nezmení.",
-          "differ": "„Prezrieť si súbory“: váš cloud sa otvorí v tejto aplikácii a môžete si ho pozrieť. „Porovnať priečinok s cloudom“: ukáže, ktoré súbory sa líšia medzi priečinkom v tomto zariadení a cloudom. „Porovnať jeden cloud s iným“: ukáže, ktoré súbory sa líšia medzi dvoma cloudmi."
+          "same": "Nech si vyberiete čokoľvek, nič sa nezmení."
         },
         "where": {
           "stream": "Tento priečinok je ako dvere: súbory zostávajú v cloude, zobrazia sa tu a stiahnu sa, keď ich otvoríte. Vyberte prázdny priečinok. Všetko, čo do neho vložíte, sa uloží aj do cloudu.",
@@ -3252,17 +3491,32 @@
         "explore": {
           "browse": {
             "title": "Prezrieť si súbory",
-            "description": "Ako otvorenie priečinka: prezerajte si cloud priamo v tejto aplikácii. Nič sa nesťahuje ani nemení."
+            "description": "Ako otvorenie priečinka: prezerajte si cloud priamo v tejto aplikácii."
           },
           "compare": {
             "title": "Porovnať priečinok s cloudom",
-            "description": "Ako porovnanie dvoch priečinkov: zistite, ktoré súbory sa líšia medzi priečinkom tu a cloudom. Nič sa nemení."
+            "description": "Ako porovnanie dvoch priečinkov: zistite, ktoré súbory sa líšia medzi priečinkom tu a cloudom."
           },
           "compareClouds": {
             "title": "Porovnať jeden cloud s iným",
-            "description": "Ako porovnanie dvoch priečinkov: zistite, ktoré súbory sa líšia medzi dvoma vašimi cloudmi. Nič sa nemení."
+            "description": "Ako porovnanie dvoch priečinkov: zistite, ktoré súbory sa líšia medzi dvoma vašimi cloudmi."
           }
         }
+      },
+      "chain": {
+        "heading": "Ktoré úlohy a v akom poradí?",
+        "subtitle": "Každá úloha čaká na dokončenie predchádzajúcej. Pracovný postup sa potom otvorí v editore, kde môžete ešte všetko zmeniť.",
+        "order": "Úlohy v poradí spustenia",
+        "add": "Pridať úlohu",
+        "moveUp": "Posunúť vyššie",
+        "goOn": "Pokračovať ďalšou úlohou, aj keď niektorá zlyhá",
+        "notify": "Poslať upozornenie na konci a pri zlyhaní úlohy",
+        "profileCopy": "Profil sa vloží do pracovného postupu s aktuálnymi nastaveniami. Neskoršie zmeny profilu pracovný postup nezmenia.",
+        "create": "Vytvoriť pracovný postup",
+        "doneMessage": "Pracovný postup sa dokončil.",
+        "failedMessage": "Úloha v tomto pracovnom postupe zlyhala.",
+        "newJob": "Nastaviť novú úlohu",
+        "newJobHint": "Odpovedzte na pár otázok a pridá sa do pracovného postupu."
       },
       "where": {
         "heading": "Kde?",
@@ -3311,6 +3565,7 @@
         "advanced": "Otvoriť v úplnom editore",
         "start": "Nastaviť a spustiť",
         "firstRun": "Prvé spustenie porovná obe strany a spojí ich. Môže to chvíľu trvať a nič sa nevymaže.",
+        "startOnBoot": "Spúšťať aj túto aplikáciu pri zapnutí telefónu",
         "startOnLogin": "Spúšťať aj túto aplikáciu pri štarte počítača",
         "mountPlugin": {
           "title": "Ešte niečo je potrebné",
@@ -3344,6 +3599,7 @@
           "compare": "Len sa porovná, nič sa nemení"
         },
         "schedule": {
+          "appOpen": "Spúšťa sa len vtedy, keď je táto aplikácia otvorená, stačí aj na pozadí.",
           "watch": "Spustí sa samo, keď sa súbor zmení.",
           "startup": "Spustí sa samo pri každom spustení aplikácie.",
           "startupMount": "Pripojí sa samo pri každom spustení aplikácie.",
@@ -3355,11 +3611,15 @@
           "quickRun": "Rýchle spustenie",
           "profile": "Profil v hlavnej ponuke",
           "hintQuickRun": "Zobrazí sa v Flow › Rýchle spustenia.",
-          "hintProfile": "Zobrazí sa na stránke „{{remote}}“ v hlavnej ponuke, kde ho môžete spustiť a zastaviť."
+          "hintProfile": "Zobrazí sa na stránke „{{remote}}“ v hlavnej ponuke, kde ho môžete spustiť a zastaviť.",
+          "title": "Uložiť ako",
+          "hintWorkflow": "Potom ju vložíte do pracovného postupu spolu s ďalšími úlohami."
         },
         "wholeCloud": "Celé cloudové úložisko",
         "duplicate": "Už máte nastavenie, ktoré to robí: „{{name}}“.",
-        "duplicateShow": "Otvoriť"
+        "duplicateShow": "Otvoriť",
+        "addToWorkflow": "Pridať do pracovného postupu",
+        "saveOnly": "Len uložiť"
       },
       "effects": {
         "streamOpen": "Otvorenie súboru ho stiahne z cloudu.",
@@ -3462,6 +3722,7 @@
         "twoWayReady": "Prvá synchronizácia je hotová. Odteraz zostanú obe strany rovnaké.",
         "twoWayFailed": "Je to nastavené, ale prvá synchronizácia sa nedokončila.",
         "started": "Spustilo sa. Priebeh môžete sledovať v aplikácii.",
+        "startedPlanned": "Prvé spustenie sa začalo. Potom sa bude spúšťať samo tak, ako ste si vybrali.",
         "checkStarted": "Kontrola sa spustila. Keď skončí, uvidíte, ktoré súbory sa líšia.",
         "findIt": "Neskôr to nájdete v časti Flow › Rýchle spustenia pod názvom „{{name}}“.",
         "openFolder": "Otvoriť priečinok",
@@ -3484,14 +3745,16 @@
         "failureReason": "Čo sa pokazilo: {{reason}}",
         "streamDrive": "Váš cloud je teraz jednotka {{path}}.",
         "streamAutoDrive": "Váš cloud je teraz nová jednotka v Prieskumníkovi.",
-        "openFilesApp": "Otvoriť aplikáciu Súbory"
+        "openFilesApp": "Otvoriť aplikáciu Súbory",
+        "saved": "Je to uložené. Spúšťa sa len vtedy, keď to spustíte.",
+        "savedPlanned": "Je to uložené a bude sa spúšťať samo tak, ako ste si vybrali."
       },
       "runNames": {
         "access": "Priečinok {{remote}}",
         "backup": "Záloha {{remote}}",
         "devices": "Synchronizácia {{remote}}",
         "download": "Stiahnutie {{remote}}",
-        "migrate": "Presun {{remote}}",
+        "migrate": "Prenos {{remote}}",
         "share": "Zdieľanie {{remote}}",
         "explore": "Kontrola {{remote}}"
       },
@@ -3524,15 +3787,6 @@
         "port": "Port:",
         "user": "Používateľské meno:",
         "tvName": "V televízore sa zobrazí ako:"
-      },
-      "settings": {
-        "title": "Nastavenia sprievodcu",
-        "subtitle": "Tieto voľby sa zapamätajú na nabudúce.",
-        "afterRemote": "Zobraziť tohto sprievodcu po pridaní cloudu",
-        "destinationTitle": "Ukladať, čo sprievodca nastaví, ako",
-        "auto": "Automaticky",
-        "hintAuto": "Sleduje úvodné zobrazenie: profil, ak sa aplikácia spúšťa v hlavnej ponuke, inak rýchle spustenie.",
-        "done": "Hotovo"
       },
       "undo": {
         "action": "Odstrániť toto nastavenie",
@@ -3832,7 +4086,8 @@
       "copyPublicLink": "Kopírovať verejný odkaz",
       "createFolderWithItems": "Nový priečinok s výberom...",
       "renameMultiple": "Hromadne premenovať...",
-      "generateIndex": "Generovať výpisy priečinkov"
+      "generateIndex": "Generovať výpisy priečinkov",
+      "setUp": "Zálohovať alebo synchronizovať priečinok"
     },
     "view": {
       "iconSize": "Veľkosť ikon",
@@ -4027,7 +4282,9 @@
   "home": {
     "emptyState": {
       "title": "RClone Manager",
-      "description": "Jednoducho spravujte svoje vzdialené úložiská rclone."
+      "description": "Jednoducho spravujte svoje vzdialené úložiská rclone.",
+      "configFile": "Už používate rclone? Vyberte svoj konfiguračný súbor",
+      "configFileHint": "Aplikácia potom pracuje priamo s týmto súborom, nekopíruje ho."
     },
     "options": {
       "showInTray": "Zobraziť v ponuke systémovej lišty",
@@ -4484,6 +4741,7 @@
       "configChanged": "Konfigurácia úlohy sa počas jej prípravy zmenila. Skúste to znova.",
       "automationNotFound": "Automatizácia sa nenašla",
       "watcherPending": "Sledovanie čaká na priečinky, ktoré ešte neexistujú: {{paths}}",
+      "watchIncomplete": "Niektoré zmeny v {{path}} nebudú zaznamenané: {{error}}",
       "noLocalPaths": "Žiadne lokálne cesty na sledovanie",
       "alreadyExists": "Automatizácia s ID {{id}} už existuje",
       "noCronExpression": "Automatizácia nemá výraz cron",
@@ -5110,7 +5368,7 @@
         "invalidCron": "Neplatný výraz cron",
         "cronDaily": "Denne o 02:00",
         "watchFolder": "Cesta k sledovanému priečinku",
-        "debounceSeconds": "Oneskorenie reakcie (sekundy)",
+        "debounceSeconds": "Čakanie po poslednej zmene (sekundy)",
         "remote": "Vzdialené úložisko",
         "localOrSelect": "Lokálne / vybrať vzdialené úložisko",
         "sourcePath": "Zdrojová cesta (srcFs)",

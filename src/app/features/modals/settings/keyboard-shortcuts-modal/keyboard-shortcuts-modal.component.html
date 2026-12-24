@@ -41,7 +41,7 @@
         @for (combo of shortcut.combos; track $index; let isLastCombo = $last) {
           <span class="key-combo">
             @for (key of combo; track key; let isLastKey = $last) {
-              <span class="key" [attr.data-key]="key">{{ key }}</span>
+              <span class="key" lang="en" [attr.data-key]="key">{{ key }}</span>
               @if (!isLastKey) {
                 <span class="key-separator" aria-hidden="true">+</span>
               }

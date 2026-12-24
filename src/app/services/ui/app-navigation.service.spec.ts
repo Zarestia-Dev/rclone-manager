@@ -3,7 +3,7 @@ import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { AppTab, FlowSubMode, MainView, Remote, WorkflowDefinition } from '@app/types';
-import { NautilusService } from './nautilus.service';
+import { NautilusService, ShownFolder } from './nautilus.service';
 import { FlowOverlayService } from './flow-overlay.service';
 import { MainUiOverlayService } from './main-ui-overlay.service';
 import { WorkflowStateService } from '../flow/workflow-state.service';
@@ -33,10 +33,13 @@ describe('AppNavigationService', () => {
   const mode = signal<FlowSubMode>('quick_run');
   const remote = signal<Remote | null>(null);
   const quickRun = signal<string | null>(null);
+  const openQuickRun = signal<{ remoteName: string } | null>(null);
   const remotes = signal<Remote[]>([]);
   let restored: Subject<{ main: MainNavigation }>;
   let service: AppNavigationService;
   const updateMain = vi.fn();
+  const shownRemote = signal<string | null>(null);
+  const shownFolder = signal<ShownFolder | null>(null);
   const workflows = signal<WorkflowDefinition[]>([]);
   const currentWorkflow = signal<WorkflowDefinition | null>(null);
   const loadWorkflow = vi.fn((workflow: WorkflowDefinition) => currentWorkflow.set(workflow));
@@ -57,6 +60,7 @@ describe('AppNavigationService', () => {
     mode.set('quick_run');
     remote.set(null);
     quickRun.set(null);
+    openQuickRun.set(null);
     remotes.set([]);
     updateMain.mockClear();
     workflows.set([]);
@@ -68,6 +72,8 @@ describe('AppNavigationService', () => {
         {
           provide: NautilusService,
           useValue: {
+            shownRemote,
+            shownFolder,
             closeBrowserOverlay: vi.fn(),
             openBrowserOverlay: vi.fn(() => view.set('nautilus')),
           },
@@ -107,7 +113,10 @@ describe('AppNavigationService', () => {
             setFlowSubMode: mode.set,
           },
         },
-        { provide: QuickRunService, useValue: { selectedId: quickRun, select: quickRun.set } },
+        {
+          provide: QuickRunService,
+          useValue: { selectedId: quickRun, selected: openQuickRun, select: quickRun.set },
+        },
         {
           provide: RemoteFacadeService,
           useValue: {
@@ -314,5 +323,37 @@ describe('AppNavigationService', () => {
       expect(flow.openOverlay).not.toHaveBeenCalled();
       expect(flow.closeOverlay).toHaveBeenCalled();
     });
+  });
+
+  it('knows the remote on the screen of each workspace', () => {
+    expect(service.remoteHere()).toBeNull();
+    remote.set({ name: 'drive' } as Remote);
+    shownRemote.set('nas');
+    expect(service.remoteHere()).toBe('drive');
+    view.set('nautilus');
+    expect(service.remoteHere()).toBe('nas');
+    view.set('flow');
+    expect(service.remoteHere()).toBe('drive');
+    openQuickRun.set({ remoteName: 'box' });
+    expect(service.remoteHere()).toBe('box');
+    mode.set('builder');
+    expect(service.remoteHere()).toBeNull();
+  });
+
+  it('knows the open folder only in the file browser', () => {
+    shownFolder.set({ localPath: '/home/me/Projects' });
+    expect(service.folderHere()).toBeNull();
+    view.set('nautilus');
+    expect(service.folderHere()).toEqual({ localPath: '/home/me/Projects' });
+  });
+
+  it('tells the wizard about the remote and the workflow of the place', () => {
+    remote.set({ name: 'drive' } as Remote);
+    expect(service.wizardContext()).toEqual({ remoteName: 'drive' });
+    view.set('flow');
+    mode.set('builder');
+    expect(service.wizardContext()).toEqual({ workflow: 'new' });
+    currentWorkflow.set(chosen);
+    expect(service.wizardContext()).toEqual({ workflow: 'open' });
   });
 });

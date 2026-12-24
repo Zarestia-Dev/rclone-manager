@@ -1,7 +1,7 @@
 mat-expansion-panel {
   .no-settings-hint {
     font-size: var(--font-size-xs);
-    color: var(--dim-color);
+    color: var(--dim-color-text);
     font-style: italic;
   }
 }
@@ -9,7 +9,7 @@ mat-expansion-panel {
 .read-only-note {
   margin: 0;
   font-size: var(--font-size-xs);
-  color: var(--dim-color);
+  color: var(--dim-color-text);
 }
 
 .groups-container {

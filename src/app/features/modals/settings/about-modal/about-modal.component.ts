@@ -113,11 +113,6 @@ export class AboutModalComponent implements OnInit {
   readonly overlayStack = signal<OverlayView[]>([]);
   readonly scrolled = signal(false);
 
-  readonly currentView = computed(() => {
-    const stack = this.overlayStack();
-    return stack.length > 0 ? stack[stack.length - 1] : { id: 'main' as const };
-  });
-
   readonly restartingApp = signal(false);
   readonly restartingRcloneEngine = signal(false);
 

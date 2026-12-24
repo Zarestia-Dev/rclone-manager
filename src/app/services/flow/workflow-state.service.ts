@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal, untracked } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
+import type { PrimaryActionType } from '@app/types';
 import {
   CanvasViewport,
   WorkflowDefinition,
@@ -26,6 +27,8 @@ import {
   GRID_SIZE,
   MIN_ZOOM,
   MAX_ZOOM,
+  NODE_WIDTH,
+  DEFAULT_NODE_HEIGHT,
   DEFAULT_CANVAS_WIDTH,
   DEFAULT_CANVAS_HEIGHT,
 } from '../../flow/workflow/constants/workflow.constants';
@@ -35,6 +38,10 @@ const COALESCE_WINDOW_MS = 1000;
 const MAX_UNDO_STEPS = 50;
 /** A join or fork keeps at least this many branches. */
 const MIN_BRANCH_PORTS = 2;
+
+/** How far from the others a step that is added by itself goes. */
+const APPENDED_COLUMN = NODE_WIDTH + 60;
+const APPENDED_ROW = DEFAULT_NODE_HEIGHT + 30;
 
 /** What the last run left on a node. It describes a run, not the workflow, so it is never stored. */
 type NodeRunResult = Pick<WorkflowNode, 'state' | 'errorMessage' | 'lastDurationMs' | 'lastOutput'>;
@@ -430,6 +437,34 @@ export class WorkflowStateService {
 
     this.selectNode(newNode.id, false);
     return newNode;
+  }
+
+  /**
+   * Adds a job after the selected step, or else after the last trigger or job, and connects it.
+   */
+  appendJob(type: PrimaryActionType, title: string, config: Record<string, unknown>): void {
+    const nodes = this.currentWorkflow()?.nodes ?? [];
+    const selected = this.selectedNode();
+    const before = selected?.outputs.length
+      ? selected
+      : nodes
+          .filter(({ category }) => category === 'trigger' || category === 'task')
+          .reduce<WorkflowNode | null>(
+            (last, node) => (last && last.x >= node.x ? last : node),
+            null
+          );
+    const x = (before?.x ?? 0) + APPENDED_COLUMN;
+    let y = before?.y ?? APPENDED_ROW;
+    while (
+      nodes.some(node => Math.abs(node.x - x) < NODE_WIDTH && Math.abs(node.y - y) < APPENDED_ROW)
+    ) {
+      y += APPENDED_ROW;
+    }
+    const node = this.addNode(type, 'task', title, x, y, { config });
+    if (before) {
+      this.connectPorts(before.id, before.outputs[0].id, node.id, node.inputs[0].id);
+    }
+    this.fitToView();
   }
 
   /** Moves nodes, to the grid when snapping is on. Not an undo step: the caller takes one when a drag starts. */

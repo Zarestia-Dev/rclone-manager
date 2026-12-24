@@ -2,6 +2,18 @@
 
 footer {
   justify-content: space-between;
+
+  // Three buttons on a phone: their words stay on one line.
+  @media (max-width: 450px) {
+    button {
+      padding-inline: var(--space-sm);
+      white-space: nowrap;
+    }
+
+    mat-icon {
+      display: none;
+    }
+  }
 }
 
 .wizard-progress {
@@ -29,11 +41,40 @@ app-tia-says {
 
   p {
     margin: var(--space-xs) 0 0;
-    color: var(--dim-color);
+    color: var(--dim-color-text);
   }
 
   button {
     margin-top: var(--space-sm);
+  }
+}
+
+// The sentence the wizard was filled in from.
+.wish-strip {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto var(--space-md);
+  padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-md);
+  background: var(--bg-elevated-1);
+  border-radius: var(--radius-sm);
+
+  p {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    color: var(--dim-color-text);
+  }
+
+  span {
+    color: var(--window-fg-color);
+  }
+
+  button {
+    flex: none;
   }
 }
 

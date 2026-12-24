@@ -4,7 +4,6 @@ import {
   isWorkflowNode,
   profileOf,
   quickRunIdOf,
-  quickRunNameOf,
   sameStarter,
   workflowIdOf,
   workflowRunOf,
@@ -18,17 +17,14 @@ describe('starter', () => {
   it('a profile has no Quick Run and a Quick Run has no profile', () => {
     expect(profileOf(profile)).toBe('Daily');
     expect(quickRunIdOf(profile)).toBeUndefined();
-    expect(quickRunNameOf(profile)).toBeUndefined();
 
     expect(profileOf(quickRun)).toBeUndefined();
     expect(quickRunIdOf(quickRun)).toBe('qr-1');
-    expect(quickRunNameOf(quickRun)).toBe('Nightly');
   });
 
   it('ad hoc work has neither', () => {
     expect(profileOf(adHoc)).toBeUndefined();
     expect(quickRunIdOf(adHoc)).toBeUndefined();
-    expect(quickRunNameOf(adHoc)).toBeUndefined();
   });
 
   it('compares starters by kind, name and id', () => {

@@ -1,6 +1,7 @@
 import {
   afterNextRender,
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   computed,
   DestroyRef,
@@ -13,6 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatDialogRef } from '@angular/material/dialog';
+import { TiaGuideService } from 'src/app/services/ui/tia-guide.service';
 
 /** Shortest gap between two body shakes, so the mascot does not shiver all the time. */
 const SHAKE_COOLDOWN_MS = 15000;
@@ -26,7 +28,7 @@ const EARS = [
   { side: 'right', at: 'translate(79 51) rotate(36) scale(-0.88 0.88)' },
 ] as const;
 
-/** The hearts a long cuddle or a followed tip sends up: where they start and the way they float. */
+/** The hearts a long cuddle sends up: where they start and the way they float. */
 const HEARTS = [
   { at: 'translate(50 42)', way: '--dx: -7px; --dy: -24px; --delay: 0ms' },
   { at: 'translate(66 36)', way: '--dx: 5px; --dy: -26px; --delay: 350ms' },
@@ -50,7 +52,29 @@ const onPage = signal<readonly MascotComponent[]>([]);
  * Where Tia was drawn last, in the viewport, and whether it was on its way; the next one jumps off
  * from there. Nothing when that place was behind another workspace.
  */
-let lastSeen: { readonly place: DOMRect; readonly leaping: boolean } | undefined;
+let lastSeen: SeenPlace | undefined;
+
+interface SeenPlace {
+  readonly place: DOMRect;
+  readonly leaping: boolean;
+  /** performance.now() */
+  readonly at: number;
+}
+
+/**
+ * Gone for longer than this (the vault was locked, another page was shown), Tia is just there again:
+ * nobody remembers a place it could come from.
+ */
+const FORGOTTEN_MS = 1000;
+
+/**
+ * Before Tia goes back, it waits where it is this long: what closed may only have made room for the
+ * next thing, and then Tia leaps there or gets out of its way.
+ */
+const LINGER_MS = 200;
+
+/** The same while something is on its way that Tia is to point at. */
+const LINGER_FOR_GUIDE_MS = 2000;
 
 /** A leap, for the stylesheet: pixels, milliseconds, and the size it starts with. */
 interface MascotLeap {
@@ -67,7 +91,12 @@ interface MascotLeap {
   readonly airborne: boolean;
   /** The landing place has moved since it took off. */
   readonly moved: boolean;
+  /** It still stands where it starts (see LINGER_MS). */
+  readonly waiting: boolean;
 }
+
+/** The part of a leap that Tia crouches for, before it leaves the ground; also in the keyframes. */
+const CROUCH = 0.18;
 
 /** How far a leap rises over the higher of its two ends: with the distance, but never far. */
 const LEAP_RISE = { min: 16, max: 72, perPixel: 0.12 } as const;
@@ -90,9 +119,23 @@ function restingPlace(element: HTMLElement): DOMRect {
   return new DOMRect(x, y, element.offsetWidth, element.offsetHeight);
 }
 
+const centre = ({ x, width }: DOMRect): number => x + width / 2;
+
+/** Under the window, straight below `place`: Tia goes there when something covers that place. */
+const outside = ({ x, width, height }: DOMRect): DOMRect =>
+  new DOMRect(x, window.innerHeight + height / 2, width, height);
+
+const isOutside = (place: DOMRect | undefined): boolean => !!place && place.y >= window.innerHeight;
+
 /** Where the mascot looks; the stylesheet reads it from data-look. */
-type MascotLook =
-  'ahead' | 'left' | 'right' | 'up-left' | 'up-right' | 'down' | 'down-left' | 'down-right';
+export type MascotLook =
+  'ahead' | 'left' | 'right' | 'up' | 'up-left' | 'up-right' | 'down' | 'down-left' | 'down-right';
+
+/** The side of its balloon Tia stands on. */
+export type MascotSide = 'left' | 'right';
+
+const mirrored = (look: MascotLook): MascotLook =>
+  look.replace(/left|right/, side => (side === 'left' ? 'right' : 'left')) as MascotLook;
 
 /**
  * What Tia is busy with; the stylesheet reads it from data-mood. 'idle' looks round on its own.
@@ -103,15 +146,18 @@ type MascotLook =
 export type MascotMood =
   'idle' | 'attentive' | 'searching' | 'found' | 'lost' | 'greeting' | 'telling' | 'pleased';
 
-/** Where Tia looks in each mood; it turns to the first one as the mood begins. */
+/**
+ * Where Tia looks in each mood; it turns to the first one as the mood begins. This is for the right
+ * side of a balloon, and mirrored on the left.
+ */
 const MOOD_LOOKS: Readonly<Record<MascotMood, readonly MascotLook[]>> = {
   idle: ['ahead', 'left', 'right', 'up-left', 'up-right'],
   attentive: ['down-left', 'down', 'ahead'],
   searching: ['down-left'],
   found: ['down', 'down-left', 'ahead'],
   lost: ['down'],
-  greeting: ['ahead', 'up-left'],
-  telling: ['up-left', 'ahead'],
+  greeting: ['ahead', 'up-left', 'up-right'],
+  telling: ['up-left', 'ahead', 'up-right'],
   pleased: ['ahead', 'left', 'right', 'up-left', 'up-right'],
 };
 
@@ -119,9 +165,9 @@ const MOOD_LOOKS: Readonly<Record<MascotMood, readonly MascotLook[]>> = {
  * What the whole body is doing; the stylesheet reads it from data-body, and a new action waits until
  * it is still again. 'pressed' holds while a pointer is down on Tia, 'bounce' is the spring back
  * after it lets go. It waves an ear to say hello, has an idea (a spark over the head) when it begins
- * to tell something, nods as it goes on to the next thing, sighs when something went wrong, turns a
- * somersault when it is pleased, and claps its ears when a job is done ('cheer'). 'leap' is the jump
- * from where it was last seen.
+ * to tell something, nods as it goes on to the next thing, sighs when something went wrong, and claps
+ * its ears when it is pleased or a job is done ('cheer'). 'leap' is the jump from where it was last
+ * seen.
  */
 type MascotBodyMove =
   | 'still'
@@ -133,7 +179,6 @@ type MascotBodyMove =
   | 'idea'
   | 'nod'
   | 'sigh'
-  | 'somersault'
   | 'cheer'
   | 'stretch'
   | 'leap';
@@ -178,7 +223,7 @@ const HOLD_TIMELINE: readonly (readonly [number, MascotHoldStep])[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     'aria-hidden': 'true',
-    '[class.elsewhere]': '!here()',
+    '[class.elsewhere]': '!drawn()',
     '(click)': 'onClick($event)',
   },
 })
@@ -190,11 +235,25 @@ export class MascotComponent {
   readonly mood = input<MascotMood>('idle');
   /** What Tia is telling about; it nods when this changes while the mood stays. */
   readonly topic = input<string>();
+  readonly side = input<MascotSide>('right');
+  /** Where the thing is that Tia tells about, when that is not the balloon. */
+  readonly facing = input<MascotLook>();
 
-  /** This is the one Tia that is drawn. */
+  /** Where Tia looks now and then, the first one as the mood begins. */
+  private readonly looks = computed<readonly MascotLook[]>(() => {
+    const facing = this.facing();
+    if (facing) return [facing, 'ahead'];
+    const looks = MOOD_LOOKS[this.mood()];
+    return this.side() === 'right' ? looks : looks.map(mirrored);
+  });
+
+  /** This is the one Tia there is. */
   private readonly here = computed(() => onPage().at(-1) === this);
+  /** Something covers this place, so Tia has left the window until it can come back. */
+  private readonly away = signal(false);
+  protected readonly drawn = computed(() => this.here() && !this.away());
   /** Tia stands here, and is not still on its way. */
-  readonly settled = computed(() => this.here() && this.body() !== 'leap');
+  readonly settled = computed(() => this.drawn() && this.body() !== 'leap');
   /** The leap that brought Tia here; the stylesheet reads it while the body leaps. */
   readonly leap = signal<MascotLeap | null>(null);
 
@@ -209,6 +268,7 @@ export class MascotComponent {
   /** The hearts of a cuddle are floating up; cleared when the last one has faded. */
   readonly hearts = signal(false);
 
+  private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   /** Holds the drawing; a leap lifts it out of the page (see arrive). */
   private readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
@@ -230,6 +290,15 @@ export class MascotComponent {
   private hiddenAt = 0;
   /** The move that waits until the leap has landed. */
   private afterLeap: MascotBodyMove = 'still';
+  /** performance.now() at the start of the leap. */
+  private leapStart = 0;
+  /** The next look at where the leap goes (see follow). */
+  private frame = 0;
+  private readonly guide = inject(TiaGuideService);
+  /** Looks out for the moment when nothing covers this place any more. */
+  private readonly uncovered = new MutationObserver(() => {
+    if (!this.isCovered()) this.comeBack();
+  });
 
   constructor() {
     onPage().at(-1)?.leave();
@@ -239,11 +308,20 @@ export class MascotComponent {
     inject<Partial<MatDialogRef<unknown>>>(MatDialogRef, { optional: true })
       ?.beforeClosed?.()
       .subscribe(() => this.handBack());
-    afterNextRender(() => this.arrive());
+    afterNextRender(() => {
+      if (!this.host.closest('[inert]')) this.arrive();
+      // Loaded late, behind the workspace the user is in: the Tia there stays the one that is drawn.
+      else onPage.update(all => [this, ...all.filter(tia => tia !== this)]);
+    });
     effect(() => {
       const mood = this.mood();
       this.topic();
-      if (this.here()) untracked(() => this.enterMood(mood));
+      if (this.drawn()) untracked(() => this.enterMood(mood));
+    });
+    // Known only once the balloon has its place, and it changes when the page moves.
+    effect(() => {
+      const facing = this.facing();
+      if (facing && untracked(this.body) === 'still') this.look.set(facing);
     });
 
     // A hidden window (in the tray, minimised) gets no timer wake-ups at all.
@@ -261,6 +339,7 @@ export class MascotComponent {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       this.stop();
       this.handBack();
+      this.uncovered.disconnect();
     });
     if (!document.hidden) this.schedule();
   }
@@ -319,89 +398,163 @@ export class MascotComponent {
     }
     // The eyes were squeezed shut for the shake: blink the dizziness away as they open.
     if (this.body() === 'shake') this.blinks.set(1);
-    if (this.body() === 'somersault') this.hearts.set(true);
-    if (this.body() === 'leap') this.land(this.afterLeap);
-    else this.body.set('still');
+    if (this.body() !== 'leap') this.body.set('still');
+    else if (isOutside(this.leap()?.to)) this.stayAway();
+    else this.land(this.afterLeap);
   }
 
-  /** This Tia is over, and the one it came from is the one that is drawn again. */
-  private handBack(): void {
+  /**
+   * This Tia is over, and the one it came from is the one that is drawn again. Call it before the
+   * element leaves the page, which takes the place to leap off from with it.
+   */
+  handBack(): void {
     const wasHere = this.here();
     if (wasHere) this.leave();
     onPage.update(all => all.filter(tia => tia !== this));
-    if (wasHere) onPage().at(-1)?.arrive();
+    if (wasHere) onPage().at(-1)?.arrive(true);
+  }
+
+  /** Another workspace or a dialog is in front of this place. The guide sees to its own. */
+  private isCovered(): boolean {
+    if (this.host.closest('[inert]')) return true;
+    // One that is closing loses this class.
+    const dialog = [...document.querySelectorAll('mat-dialog-container.mdc-dialog--open')].at(-1);
+    return !!dialog && !dialog.contains(this.host) && !this.host.closest('.tia-guide');
   }
 
   /** Remembers where Tia is, also in the middle of a leap. */
   private leave(): void {
+    const at = performance.now();
+    if (this.away()) {
+      this.uncovered.disconnect();
+      this.away.set(false);
+      lastSeen = { place: outside(restingPlace(this.host)), leaping: false, at };
+      return;
+    }
     const drawing = this.stage()?.nativeElement.firstElementChild;
     const place = drawing?.getBoundingClientRect();
-    const leaping = this.body() === 'leap';
+    const onItsWay = this.body() === 'leap';
+    const leaping = onItsWay && !this.leap()?.waiting;
     // An element that has already left the page has no place any more.
-    if (place?.width) lastSeen = this.host.closest('[inert]') ? undefined : { place, leaping };
-    if (leaping) this.land('still');
+    if (place?.width) {
+      lastSeen = !onItsWay && this.host.closest('[inert]') ? undefined : { place, leaping, at };
+    }
+    if (onItsWay) this.land('still');
+  }
+
+  /** Out of the window until nothing covers this place. */
+  private stayAway(): void {
+    this.away.set(true);
+    this.land('still');
+    this.uncovered.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ['inert'],
+    });
+  }
+
+  private comeBack(): void {
+    if (!this.here()) return;
+    this.leave();
+    this.arrive(true);
   }
 
   /**
    * Leaps here from where Tia was last seen, unless it stands there. On the way it is drawn in the
    * browser's top layer: a dialog fades and grows as it opens, and Tia must not do that with it.
    */
-  private arrive(): void {
+  private arrive(goesBack = false): void {
     const from = lastSeen;
     const to = restingPlace(this.host);
     const stage = this.stage()?.nativeElement;
-    if (!from || !to.width || this.reducedMotion.matches || !stage?.showPopover) return;
-    const x = from.place.x + from.place.width / 2 - (to.x + to.width / 2);
-    const y = from.place.bottom - to.bottom;
-    const distance = Math.hypot(x, y);
+    if (!from || performance.now() - from.at > FORGOTTEN_MS) return;
+    if (!to.width || this.reducedMotion.matches || !stage?.showPopover) return;
     // It stands there already. In a dialog that is still on its way to that place it hops instead, or
     // it would vanish and come along with the dialog.
     const drawn = this.host.getBoundingClientRect();
+    const { place } = from;
+    const distance = Math.hypot(centre(place) - centre(to), place.bottom - to.bottom);
     if (distance < 2 && Math.hypot(drawn.x - to.x, drawn.y - to.y) < 2) return;
 
+    this.afterLeap = this.body();
+    this.blinks.set(0);
+    this.twitch.set(null);
+    this.leapStart = performance.now();
+    this.setLeap(from, to, goesBack && !from.leaping);
+    this.body.set('leap');
+    // Drawn first: a popover that is not leaping yet would show in the corner of the window.
+    this.changeDetector.detectChanges();
+    stage.popover = 'manual';
+    stage.showPopover();
+    // What is left of the last leap would decide with its start.
+    cancelAnimationFrame(this.frame);
+    this.follow(from, false);
+  }
+
+  private setLeap({ place, leaping }: SeenPlace, to: DOMRect, waiting: boolean): void {
+    const x = centre(place) - centre(to);
+    const y = place.bottom - to.bottom;
+    const distance = Math.hypot(x, y);
     const { min, max, perPixel } = LEAP_RISE;
-    const room = Math.min(from.place.y, to.y);
+    const room = Math.min(place.y, to.y);
     const rise = Math.max(min, Math.min(max, distance * perPixel, room));
     this.leap.set({
       to,
       x,
       y,
-      scale: from.place.width / to.width,
+      scale: place.width / to.width,
       // A body thrown from one height to another: the straight line plus this parabola peaks `rise`
       // over the higher end.
       arc: (Math.abs(y) + 2 * rise + 2 * Math.sqrt(rise * (Math.abs(y) + rise))) / 4,
       duration: Math.min(900, 560 + distance * 0.35),
-      airborne: from.leaping,
+      airborne: leaping,
       moved: false,
+      waiting,
     });
-    this.afterLeap = this.body();
-    this.blinks.set(0);
-    this.twitch.set(null);
-    if (Math.abs(x) > to.width) this.look.set(x > 0 ? 'left' : 'right');
-    this.body.set('leap');
-    stage.popover = 'manual';
-    stage.showPopover();
-    this.follow();
+    if (!waiting && Math.abs(x) > to.width) this.look.set(x > 0 ? 'left' : 'right');
   }
 
-  /** The place Tia lands on can still move: a dialog loads its content while Tia is in the air. */
-  private follow(): void {
-    requestAnimationFrame(() => {
+  /**
+   * Takes off when the wait is over. The place Tia lands on can still move: a dialog loads its
+   * content while Tia is in the air, or one opens in front of that place.
+   */
+  private follow(from: SeenPlace, wasCovered: boolean): void {
+    this.frame = requestAnimationFrame(() => {
       const leap = this.leap();
       if (!leap || this.body() !== 'leap') return;
-      const to = restingPlace(this.host);
-      if (to.x !== leap.to.x || to.y !== leap.to.y) {
-        this.leap.set({ ...leap, to, moved: true });
+      const covered = this.isCovered();
+      const place = restingPlace(this.host);
+      // Not at once: a dialog that begins to close still looks open for a frame.
+      const to = covered && wasCovered ? outside(place) : place;
+      if (leap.waiting) {
+        // What has just opened is over Tia in the top layer.
+        if (covered && !wasCovered) this.raise();
+        const linger = this.guide.steps().length ? LINGER_FOR_GUIDE_MS : LINGER_MS;
+        if (performance.now() - from.at > linger) {
+          this.leapStart = performance.now();
+          this.setLeap(from, to, false);
+        }
+      } else if (to.x !== leap.to.x || to.y !== leap.to.y) {
+        const crouches =
+          !leap.airborne && performance.now() - this.leapStart < leap.duration * CROUCH;
+        if (crouches) this.setLeap(from, to, false);
+        else this.leap.set({ ...leap, to, moved: true });
       }
-      this.follow();
+      this.follow(from, covered);
     });
+  }
+
+  private raise(): void {
+    const stage = this.stage()?.nativeElement;
+    stage?.hidePopover();
+    stage?.showPopover();
   }
 
   /** The leap is over: Tia is part of the page again, and does `move` next. */
   private land(move: MascotBodyMove): void {
     const stage = this.stage()?.nativeElement;
     if (stage) stage.popover = null;
-    this.look.set(MOOD_LOOKS[this.mood()][0]);
+    this.look.set(this.looks()[0]);
     this.body.set(move);
   }
 
@@ -413,14 +566,14 @@ export class MascotComponent {
     if (this.body() === 'leap') {
       if (move) this.afterLeap = move;
     } else {
-      this.look.set(MOOD_LOOKS[mood][0]);
+      this.look.set(this.looks()[0]);
     }
     if (move) this.move(move);
   }
 
   /** Does something with the whole body, unless it is at something else or motion is not wanted. */
   private move(move: MascotBodyMove): void {
-    if (this.body() !== 'still' || !this.here() || this.reducedMotion.matches) return;
+    if (this.body() !== 'still' || !this.drawn() || this.reducedMotion.matches) return;
     this.blinks.set(0);
     this.twitch.set(null);
     this.body.set(move);
@@ -439,7 +592,7 @@ export class MascotComponent {
       case 'telling':
         return this.lastMood === 'telling' ? 'nod' : 'idea';
       case 'pleased':
-        return 'somersault';
+        return 'cheer';
       default:
         return null;
     }
@@ -519,10 +672,10 @@ export class MascotComponent {
   }
 
   private act(): void {
-    if (this.reducedMotion.matches || this.body() !== 'still' || !this.here()) return;
+    if (this.reducedMotion.matches || this.body() !== 'still' || !this.drawn()) return;
 
     const idle = this.mood() === 'idle' || this.mood() === 'pleased';
-    const others = MOOD_LOOKS[this.mood()].filter(direction => direction !== this.look());
+    const others = this.looks().filter(direction => direction !== this.look());
     const roll = Math.random();
     if (idle && roll < 0.1 && performance.now() - this.lastShake >= SHAKE_COOLDOWN_MS) {
       this.shake();

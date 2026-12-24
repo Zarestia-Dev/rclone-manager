@@ -1,4 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
@@ -11,12 +14,15 @@ import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/ale
 import { CopyToClipboardDirective } from 'src/app/shared/directives/copy-to-clipboard.directive';
 import { FlowNode, WizardFlowDiagramComponent } from '../flow-diagram/flow-diagram.component';
 import { IconService } from 'src/app/services/ui/icon.service';
-import { shortPath } from 'src/app/shared/utils/wizard.util';
+import { shortPath, WizardDestination } from 'src/app/shared/utils/wizard.util';
 import { WizardState } from '../wizard.state';
 
 @Component({
   selector: 'app-wizard-review-step',
   imports: [
+    FormsModule,
+    MatFormFieldModule,
+    MatInputModule,
     MatIconModule,
     MatButtonModule,
     MatSlideToggleModule,
@@ -37,6 +43,26 @@ export class WizardReviewStepComponent {
   protected readonly state = inject(WizardState);
   private readonly iconService = inject(IconService);
   private readonly translate = inject(TranslateService);
+
+  protected readonly destinationLook: Readonly<
+    Record<WizardDestination, { icon: string; label: string; hint: string }>
+  > = {
+    profile: {
+      icon: 'server',
+      label: 'modals.wizard.review.destination.profile',
+      hint: 'modals.wizard.review.destination.hintProfile',
+    },
+    quick_run: {
+      icon: 'quick-run',
+      label: 'modals.wizard.review.destination.quickRun',
+      hint: 'modals.wizard.review.destination.hintQuickRun',
+    },
+    workflow: {
+      icon: 'workflow',
+      label: 'flow.tabs.workflow',
+      hint: 'modals.wizard.review.destination.hintWorkflow',
+    },
+  };
 
   /** The two places of the picture: where the files are, and where they go. */
   protected readonly flow = computed<{ from: FlowNode; to: FlowNode }>(() => {

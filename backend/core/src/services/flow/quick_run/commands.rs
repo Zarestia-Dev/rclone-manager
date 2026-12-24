@@ -96,6 +96,23 @@ pub async fn update_quick_run(
     Ok(existing)
 }
 
+/// Turns "resync" off once the run it was meant for succeeded.
+pub(crate) async fn end_resync(app: &AppHandle, id: &str) -> Result<(), String> {
+    let manager = app.state::<AppSettingsManager>();
+    let Some(mut quick_run) = get_quick_run(&manager, id)? else {
+        return Ok(());
+    };
+    let resync = quick_run
+        .config
+        .get_mut("rclone")
+        .and_then(|rclone| rclone.as_object_mut()?.remove("resync"));
+    if resync.is_none() {
+        return Ok(());
+    }
+    save_quick_run(&manager, &quick_run)?;
+    quick_run_changed(app, id).await
+}
+
 /// Delete a quick run record by ID.
 pub async fn delete_quick_run(app: AppHandle, quick_run_id: String) -> Result<(), String> {
     info!("Deleting quick run: {quick_run_id}");

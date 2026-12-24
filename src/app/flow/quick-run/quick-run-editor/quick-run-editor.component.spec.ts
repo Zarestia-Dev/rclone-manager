@@ -530,6 +530,21 @@ describe('QuickRunEditorComponent', () => {
     expect(editor.buildInput().config.app.showOnTray).toBeUndefined();
   });
 
+  it('has one tab for the options of the remote', () => {
+    component.currentOpType.set('copy');
+    const keys = component.flagTabs().map(tab => tab.key);
+    expect(keys).toContain('runtimeRemote');
+    expect(keys).not.toContain('remote');
+  });
+
+  it('opens the import tool with the command it was given', () => {
+    expect(component.showCliImport()).toBe(false);
+    dialogData.cliCommand = 'rclone copy /home gdrive:x';
+    const opened = TestBed.createComponent(QuickRunEditorComponent);
+    opened.detectChanges();
+    expect(opened.componentInstance.showCliImport()).toBe(true);
+  });
+
   it('preserves saved serve values after initial metadata loading', async () => {
     dialogData.cloneData = {
       name: 'Saved serve',

@@ -13,7 +13,7 @@ export interface PathGroup {
   remote: string;
 }
 
-export type DefaultPathOp = 'mount' | 'bisync';
+export type DefaultPathOp = 'mount' | 'bisync' | 'copy';
 
 /** What already uses a folder: a saved profile of a remote, or a Quick Run. */
 export interface MountPathCollision {

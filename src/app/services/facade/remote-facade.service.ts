@@ -80,6 +80,9 @@ interface RemoteState {
   remote: Signal<Remote>;
 }
 
+/** Time for an engine to start before its empty list of remotes is taken at its word. */
+const ENGINE_START_MS = 5000;
+
 @Injectable({ providedIn: 'root' })
 export class RemoteFacadeService {
   private readonly jobService = inject(JobManagementService);
@@ -119,6 +122,12 @@ export class RemoteFacadeService {
   );
 
   private readonly isLoading = signal(false);
+  /**
+   * What is known of the catalogue: nothing yet, the last answer, or an answer that no engine start
+   * will change any more.
+   */
+  private readonly catalogue = signal<'unread' | 'read' | 'settled'>('unread');
+  private settleTimer: ReturnType<typeof setTimeout> | undefined;
   private scope = new AbortController();
 
   private readonly remoteStates = new Map<string, RemoteState>();
@@ -126,7 +135,16 @@ export class RemoteFacadeService {
   private readonly _actionInProgress = signal<Record<string, ActionState[]>>({});
   readonly actionInProgress = this._actionInProgress.asReadonly();
 
-  readonly loading = computed(() => !this.vault.isStatusKnown() || this.isLoading());
+  /**
+   * The remotes are not known yet. Reading them again later changes nothing on screen until it is
+   * done, so it does not count. An engine that is still starting, as after the vault is unlocked,
+   * lists none yet: that counts as none only once the engine runs or had time to start.
+   */
+  readonly loading = computed(() => {
+    if (!this.vault.isStatusKnown() || this.catalogue() === 'unread') return true;
+    if (this.catalogue() === 'settled' || this.remoteNames().length) return false;
+    return this.statusService.rcloneStatus() !== 'active';
+  });
 
   readonly activeRemotes = computed(() =>
     this.remoteNames()
@@ -140,7 +158,7 @@ export class RemoteFacadeService {
 
   /** A named remote that is not in the loaded catalogue; never true while it is still loading. */
   isRemoteMissing(name?: string | null): boolean {
-    return !!name && !this.loading() && !this.isRemoteActive(name);
+    return !!name && !this.loading() && !this.isLoading() && !this.isRemoteActive(name);
   }
 
   private findRemoteState(name?: string | null): RemoteState | undefined {
@@ -213,6 +231,7 @@ export class RemoteFacadeService {
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       this.scope.abort();
+      clearTimeout(this.settleTimer);
     });
     if (this.canLoad()) {
       void this.refreshAll();
@@ -281,6 +300,8 @@ export class RemoteFacadeService {
   private resetCatalogue(): void {
     this.scope.abort();
     this.scope = new AbortController();
+    clearTimeout(this.settleTimer);
+    this.catalogue.set('unread');
     this.remoteNames.set([]);
     this.remoteStates.clear();
     this._actionInProgress.set({});
@@ -373,6 +394,10 @@ export class RemoteFacadeService {
         console.error('[RemoteFacadeService] Error loading remotes:', error);
     } finally {
       this.isLoading.set(false);
+      if (!scope.signal.aborted && this.catalogue() === 'unread') {
+        this.catalogue.set('read');
+        this.settleTimer = setTimeout(() => this.catalogue.set('settled'), ENGINE_START_MS);
+      }
     }
   }
 

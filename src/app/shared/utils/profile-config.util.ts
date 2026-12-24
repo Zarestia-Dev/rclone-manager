@@ -44,25 +44,6 @@ export function getRuntimeRemoteProfiles(
   return scoped ? (config as Record<string, Record<string, unknown>>) : { [remoteName]: config };
 }
 
-export function parseTypedValue(val: string): unknown {
-  const trimmed = val.trim();
-  if (trimmed === 'true') return true;
-  if (trimmed === 'false') return false;
-  if (/^-?\d+$/.test(trimmed)) return parseInt(trimmed, 10);
-  if (/^-?\d+\.\d+$/.test(trimmed)) return parseFloat(trimmed);
-  try {
-    if (
-      (trimmed.startsWith('{') && trimmed.endsWith('}')) ||
-      (trimmed.startsWith('[') && trimmed.endsWith(']'))
-    ) {
-      return JSON.parse(trimmed);
-    }
-  } catch {
-    // fall through to plain string
-  }
-  return trimmed;
-}
-
 export function formatValueDisplay(val: unknown): string {
   if (typeof val === 'boolean') return val ? 'true' : 'false';
   if (typeof val === 'object') return JSON.stringify(val);

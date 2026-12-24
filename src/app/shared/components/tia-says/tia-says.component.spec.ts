@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideTranslateService } from '@ngx-translate/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { TiaSaysComponent } from './tia-says.component';
@@ -14,7 +15,10 @@ describe('TiaSaysComponent', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
     const isMascotShown = signal(true);
     TestBed.configureTestingModule({
-      providers: [{ provide: AppSettingsService, useValue: { isMascotShown } }],
+      providers: [
+        { provide: AppSettingsService, useValue: { isMascotShown } },
+        provideTranslateService(),
+      ],
     });
     const fixture = TestBed.createComponent(HostComponent);
     const page: HTMLElement = fixture.nativeElement;

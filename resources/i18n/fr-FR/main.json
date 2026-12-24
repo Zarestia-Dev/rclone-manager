@@ -53,7 +53,7 @@
       "nonEmpty": "Le dossier contient des fichiers",
       "collidingProfile": "Utilisé par le profil « {{name}} » de {{remote}}",
       "collidingQuickRun": "Utilisé par l'exécution rapide « {{name}} »",
-      "willCreate": "Le dossier sera créé après la création du dépôt distant.",
+      "willCreate": "Ce dossier n'existe pas encore. Il sera créé.",
       "checking": "Vérification du chemin...",
       "notDirectory": "Le chemin pointe vers un fichier. Choisissez un dossier.",
       "notDirectoryWindowsMount": "Le chemin pointe vers un fichier. Choisissez une lettre de lecteur libre ou saisissez le chemin d’un nouveau dossier.",
@@ -535,9 +535,14 @@
         "label": "Afficher la mascotte",
         "description": "Affiche Tia, la petite mascotte, dans le coin de la fenêtre principale. Cliquez dessus pour rechercher dans toute l'application."
       },
-      "show_mascot_tips": {
-        "label": "Afficher les conseils de Tia",
-        "description": "Tia vous propose une chose à faire ensuite, au plus une fois par jour, et vous dit ce qui s'est terminé en votre absence."
+      "mascot_talk": {
+        "label": "Ce que Tia vous dit d'elle-même",
+        "description": "Tout comprend un conseil au plus une fois par jour, ce qui s'est terminé en votre absence et les problèmes. Un problème est une tâche qui a échoué ou qui ne s'est pas exécutée comme prévu.",
+        "options": {
+          "all": "Tout",
+          "problems": "Seulement les problèmes",
+          "nothing": "Rien"
+        }
       }
     },
     "core": {
@@ -563,7 +568,7 @@
       },
       "bandwidth_limit": {
         "label": "Limitation de la bande passante",
-        "description": "Limiter la bande passante utilisée par les transferts de rclone. Format : 'upload:download'",
+        "description": "Limiter la vitesse (bande passante) des transferts de rclone. Format : 'upload:download'",
         "placeholder": "Par exemple 10M:5M ou 1G"
       },
       "api_request_limit_mib": {
@@ -697,10 +702,10 @@
       },
       "destination": {
         "label": "Où l'assistant enregistre ce qu'il configure",
-        "description": "Automatique suit la vue de démarrage par défaut : le menu principal enregistre un profil sur la page du cloud, les autres vues enregistrent une Quick Run.",
+        "description": "Automatique dépend de l'endroit où vous ouvrez l'assistant : une exécution rapide dans Flow, un profil sur la page du cloud partout ailleurs. Vous pouvez toujours changer ce choix à chaque configuration.",
         "options": {
           "auto": "Automatique",
-          "quick_run": "Quick Run (Flow)",
+          "quick_run": "Exécution rapide (Flow)",
           "profile": "Profil du cloud (menu principal)"
         }
       }
@@ -860,6 +865,7 @@
         "content": "Tout est configuré et prêt à être utilisé. rclone Manager vous aidera à gérer votre stockage cloud en toute simplicité. Cliquez sur 'Commencer' pour commencer votre voyage."
       }
     },
+    "configHint": "Vous utilisez déjà rclone ? « {{default}} » retrouve vos dépôts distants à l'emplacement habituel de rclone. Si votre rclone.conf est ailleurs, choisissez « {{custom}} » et sélectionnez-le.",
     "uiOptions": {
       "main_menu": {
         "title": "Tableau de bord classique",
@@ -1291,8 +1297,6 @@
         "refreshAll": "Rafraichir toutes les données",
         "messages": {
           "actionFailed": "Échec de l'action : {{error}}",
-          "removed": "Supprimé '{{path}}'",
-          "removeFailed": "Le fichier ne peut être supprimé",
           "cleared": {
             "one": "{{count}} élément effacé",
             "other": "{{count}} éléments effacés"
@@ -1455,7 +1459,7 @@
       "patch": "Correctif \/ Appliquer à Actif",
       "patchProfile": "Correctif pour les profils actifs",
       "patchInfo": "Aucune opération (synchronisation, service ou montage) n'a été spécifiée. Les flags importés seront appliqués en tant que correctif directement à vos profils de configuration actifs.",
-      "patchInfoRemoteStep": "Aucune opération (sync, serve, or mount) n'a été spécifiée. Pour appliquer ces options, veuillez vous rendre dans une étape de configuration spécifique (ex. Sync, Mount, or Serve) plutôt que dans l'étape du dépôt distant.",
+      "patchInfoRemoteStep": "Aucune opération (sync, serve ou mount) n'a été spécifiée. Pour appliquer ces options, veuillez vous rendre dans une étape de configuration spécifique (ex. Sync, Mount ou Serve) plutôt que dans l'étape du dépôt distant.",
       "applyPatch": "Appliquer le correctif",
       "importSourcePath": "Importer le chemin source",
       "importDestPath": "Importer le chemin de destination",
@@ -1663,8 +1667,8 @@
       "enableScheduled": "Activer {{type}} planifié",
       "enableWatch": "Activer la surveillance des fichiers en temps réel",
       "watchDescription": "Surveiller les répertoires sources locaux pour les modifications de fichiers et synchroniser automatiquement les modifications.",
-      "watchDelay": "Délai de débordement (secondes)",
-      "watchDelayHint": "Délai d'attente après la dernière modification détectée avant de lancer la synchronisation.",
+      "watchDelay": "Attente après la dernière modification (secondes)",
+      "watchDelayHint": "La tâche démarre quand rien n'a changé pendant ce temps : plusieurs modifications d'affilée ne demandent ainsi qu'une seule exécution.",
       "watchZeroDelayWarning": "Le mode instantané (0s) lance la synchronisation immédiatement. Pour les gros fichiers ou plusieurs modifications, 3 à 5 s sont recommandées.",
       "watchChangedOnly": "Synchroniser uniquement les sous-dossiers modifiés",
       "watchChangedOnlyHint": "Lorsqu'il est déclenché par le moniteur de fichiers, synchronise uniquement les sous-dossiers contenant des fichiers modifiés au lieu d'analyser l'arborescence complète.",
@@ -1886,7 +1890,7 @@
     "noUpdateAvailable": "Aucune mise à jour disponible",
     "confirmApply": {
       "title": "Appliquer la mise à jour",
-      "message": "Apply the update? The application may restart. Active transfers, mounts, serves, and workflows may be interrupted.",
+      "message": "Appliquer la mise à jour ? L'application peut redémarrer. Les transferts, montages, partages et flux de travail actifs pourraient être interrompus.",
       "confirm": "Appliquer",
       "cancel": "Annuler"
     }
@@ -2472,7 +2476,7 @@
       "clear": "Effacer",
       "cacheCleared": "Cache effacé avec succès",
       "cacheClearFailed": "Échec du vidage du cache",
-      "openAur": "Open AUR",
+      "openAur": "Ouvrir AUR",
       "lastChecked": "Dernière vérification : {{time}}"
     },
     "logs": {
@@ -2539,7 +2543,8 @@
         "filePathFor": "Chemin du fichier pour {{name}}",
         "browseFor": "Parcourir pour {{name}}",
         "folderPathFor": "Chemin du dossier pour {{name}}"
-      }
+      },
+      "tiaGroup": "Tia et l'assistant"
     },
     "export": {
       "title": "Exporter les Paramètres",
@@ -2899,7 +2904,195 @@
     },
     "tia": {
       "title": "Rechercher avec Tia",
-      "placeholder": "Rechercher un dépôt distant, un profil, un paramètre...",
+      "placeholder": "Recherchez ou dites ce que vous voulez faire...",
+      "remoteSettings": "Paramètres des dépôts distants",
+      "addFirst": "Ajouter {{provider}}",
+      "addThen": "Ensuite : {{goal}}",
+      "wishes": {
+        "access": "app, application, monter, lecteur réseau, lecteur virtuel, lettre de lecteur, comme un dossier, comme un disque, comme un lecteur, finder, explorateur, sans télécharger",
+        "backup": "sauvegard, copie de sécurité, protéger, archiver, envoyer, photos, copie, envoie, archive",
+        "devices": "synchronis, garder identique, deux sens, plusieurs appareils, tous mes appareils, notes, obsidian, logseq, hors ligne, sans internet",
+        "download": "télécharger, récupérer, sur mon ordinateur, sur cet appareil, restaurer, télécharge, récupère",
+        "migrate": "migrer, déplacer, passer à, transférer, changer de cloud, autre cloud, nouveau cloud, quitter, migre, déplace, transfère",
+        "share": "partager, télé, tv, film, regarder, musique, dlna, webdav, réseau domestique, sur mon téléphone, à la télé",
+        "explore": "vérifier, comparer, contrôler, différen, manque, jeter un œil, parcourir, vérifie, compare",
+        "chain": "flux, automat, l'une après l'autre, l'un après l'autre, ensuite, puis, étapes, d'abord, dans l'ordre, enchaîner, en cas d'échec, si ça échoue"
+      },
+      "words": {
+        "place": {
+          "from": "de {}, depuis {}, du {}",
+          "to": "vers {}, à {}, au {}, sur le {}",
+          "at": "sur {}, dans {}"
+        },
+        "here": "ce dossier, ces fichiers, ceci, cela, ça, ici, dossier ouvert, dossier actuel",
+        "device": "cet ordinateur, cet appareil, ce téléphone, ce pc, mon ordinateur, mon téléphone, mon appareil, mon pc",
+        "homeFolder": "dossier personnel, dossier de départ, répertoire personnel",
+        "numbers": "une, deux, trois, quatre, cinq, six, sept, huit, neuf, dix, onze, douze",
+        "half": "et demie, heures et demie, heure et demie",
+        "folders": {
+          "pictures": "photo, image",
+          "documents": "document",
+          "music": "musique, chanson",
+          "videos": "vidéo, film",
+          "downloads": "téléchargements",
+          "desktop": "bureau"
+        },
+        "times": {
+          "daily": "tous les jours, chaque jour, une fois par jour",
+          "hourly": "toutes les heures, chaque heure",
+          "weekly": "toutes les semaines, chaque semaine, une fois par semaine",
+          "monthly": "tous les mois, chaque mois, une fois par mois",
+          "workdays": "en semaine, les jours ouvrés",
+          "weekend": "tous les week-ends, chaque week-end, le week-end, le weekend",
+          "morning": "tous les matins, chaque matin, le matin",
+          "noon": "tous les midis, chaque midi, à midi, le midi",
+          "evening": "tous les soirs, chaque soir, le soir",
+          "night": "toutes les nuits, chaque nuit, la nuit",
+          "sun": "tous les dimanches, chaque dimanche, le dimanche, dimanche",
+          "mon": "tous les lundis, chaque lundi, le lundi, lundi",
+          "tue": "tous les mardis, chaque mardi, le mardi, mardi",
+          "wed": "tous les mercredis, chaque mercredi, le mercredi, mercredi",
+          "thu": "tous les jeudis, chaque jeudi, le jeudi, jeudi",
+          "fri": "tous les vendredis, chaque vendredi, le vendredi, vendredi",
+          "sat": "tous les samedis, chaque samedi, le samedi, samedi",
+          "change": "à chaque modification d'un fichier, à chaque modification, à chaque changement, dès qu'un fichier change, quand un fichier change",
+          "startup": "au démarrage, à l'ouverture de l'app, à l'ouverture de l'application, quand l'application s'ouvre, au démarrage de l'ordinateur, quand l'ordinateur démarre, quand j'allume l'ordinateur",
+          "clock": "à {}h, à {} h, à {} heures, à {}, {}h",
+          "am": "à {}h du matin, à {} heures du matin",
+          "pm": "à {}h du soir, à {} heures du soir, à {}h de l'après-midi, à {} heures de l'après-midi",
+          "hours": "toutes les {} heures, toutes les {}h",
+          "minutes": "toutes les {} minutes",
+          "once": "tout de suite, maintenant, une seule fois, juste une fois, une fois",
+          "date": "demain matin, demain soir, demain, aujourd'hui, ce soir, cette nuit, ce week-end, la semaine prochaine, le mois prochain",
+          "other": "tous les {} jours, un jour sur deux, toutes les {} semaines, une semaine sur deux, tous les {} mois, deux fois par jour, {} fois par jour, deux fois par semaine, {} fois par semaine",
+          "monthDay": "le {} du mois, le {} de chaque mois, le {}er du mois, le {}er de chaque mois"
+        },
+        "answers": {
+          "keep": "sans rien supprimer, sans supprimer, garder les fichiers supprimés, garde les fichiers supprimés, même si je les supprime, garder les anciens, ne supprime, sans supprimer",
+          "mirror": "miroir, copie exacte, à l'identique, supprimer aussi là-bas, supprime-les aussi là-bas",
+          "tv": "télévision, à la télé, sur la télé, ma télé, tv, dlna",
+          "browser": "navigateur, page web",
+          "network": "sur mon téléphone, sur un autre ordinateur, dossier réseau, webdav"
+        },
+        "next": "et ensuite, ensuite, et puis, puis, après ça, après cela",
+        "notify": "préviens-moi, prévenez-moi, me prévenir, avertis-moi, avertissez-moi, m'avertir, envoie-moi une notification, envoyer une notification",
+        "goOn": "même en cas d'échec, même si l'une échoue, même si ça échoue",
+        "only": "seulement mes, seulement les, seulement, uniquement mes, uniquement les, uniquement, juste mes, juste les",
+        "except": "sauf mes {}, sauf les {}, sauf {}, à part mes {}, à part les {}, à part {}, excepté les {}, plus gros que {}, plus petits que {}, plus anciens que {}",
+        "not": "ne {}, n'{}, ne pas {}, jamais {}, arrête {}, arrêter {}, arrêtez {}, annule {}, annuler {}, annulez {}",
+        "cannot": "en wifi, en wi-fi, par wifi, pendant la charge, en charge, chiffr, crypte, limite la vitesse, limiter la vitesse, compress"
+      },
+      "ask": {
+        "skip": "comment puis-je, comment faire pour, comment, où puis-je, où est, où sont, où se trouve, où, qu'est-ce que, je veux, je voudrais, pouvez-vous, peux-tu, s'il vous plaît, s'il te plaît, montre-moi, montrez-moi, afficher, ouvre, ouvrir, ouvrez, aller à, changer, modifier, activer, désactiver, régler, le, la, les, un, une, mon, ma, mes, lance, lancer, lancez, démarre, démarrer, démarrez, exécute, exécuter, supprime, supprimer, supprimez, connecte, connecter, connectez, me connecter à, ajoute, ajouter, ajoutez, relance, relancer, relancez, redémarre, redémarrer, redémarrez, renommer, renomme, renommez, dupliquer, duplique, dupliquez, cloner, clone, planifier, planifie, programmer, programme, chaque jour, tous les jours, chaque soir, tous les soirs, chaque semaine",
+        "failed": "pourquoi, échoue, échoué, échec, erreur, problème, ne marche pas, ne fonctionne pas, tout va bien, tout est en ordre, tout fonctionne, état|",
+        "running": "arrête, arrêter, arrêtez, annule, annuler, annulez, en cours, démonte, déconnecte, éjecte, est monté, sont montés, qui est partagé, combien de temps, temps restant, quand ça finit, ça finit quand, quand sera-t-il terminé, progression, avancement, où en est, pause, tout va bien, tout est en ordre, tout fonctionne, état|",
+        "next": "quand est-ce que, quand aura lieu, quand se lance, quand démarre, prochaine exécution, prochaine sauvegarde, prochaine synchronisation, programmé, planifié, automatisations, planifications",
+        "last": "dernière sauvegarde, dernière synchronisation, dernière exécution, dernière fois, quand a eu lieu, est-elle terminée, est-il terminé, tâches récentes, historique des tâches, est terminé, est terminée, est fini, s'est terminé",
+        "space": "espace libre, espace restant, espace reste, espace disponible, combien d'espace, combien de place, place reste, quota, utilisation du disque, plus d'espace, plus de place, libérer de l'espace, libère de l'espace, libérer de la place, faire de la place, cloud est plein, stockage est plein, stockage plein, presque plein",
+        "logs": "logs, journaux, le journal",
+        "trash": "vider corbeille, vider la corbeille, vide la corbeille, videz la corbeille, vider ma corbeille, vide ma corbeille, libérer de l'espace, libère de l'espace, libérer de la place, faire de la place, cloud est plein, stockage est plein, stockage plein, presque plein",
+        "edit": "modifier, modifie, modifiez, me reconnecter, reconnecte, reconnecter, changer le mot de passe de, change le mot de passe de",
+        "find": "trouve, trouver, trouvez, cherche, chercher, cherchez, rechercher",
+        "thanks": "merci",
+        "welcome": "Avec plaisir !",
+        "noneFailed": "Il n'y a rien à vérifier.",
+        "noneRunning": "Rien n'est en cours pour le moment.",
+        "noneLast": "Rien n'a été exécuté récemment.",
+        "noTrash": "Il n'y a aucune corbeille à vider.",
+        "free": "{{free}} libres sur {{total}}",
+        "used": "{{used}} utilisés"
+      },
+      "called": {
+        "createNewRemote": "ajouter un cloud, ajoute un cloud, ajouter mon cloud, nouveau cloud, connecter un cloud, connecter mon cloud, ajouter un compte, nouveau compte",
+        "about": "mettre à jour, mise à jour, nouvelle version, quelle version, version de rclone, version de l'application",
+        "tour": "aide, que peux-tu faire, que puis-je faire, qu'est-ce que tu sais faire, comment ça marche, bonjour, qui es-tu, tu es qui, qui êtes-vous",
+        "openVault": "mot de passe, verrouiller l'application",
+        "restartEngine": "redémarrer rclone, redémarre rclone, redémarrez rclone, relancer rclone, relance rclone, redémarre le moteur",
+        "wizard": "comment commencer, par où commencer, comment débuter, premiers pas, assistant",
+        "openConfigEditor": "éditeur de configuration, modifier la configuration, modifier ma configuration",
+        "openFlags": "paramètres de rclone, paramètres rclone, options de rclone",
+        "openTemplateManager": "mêmes options pour, mêmes réglages pour, réutiliser les options",
+        "tip:link": "partager un lien, partager le lien, lien vers un, lien vers mon, lien public, envoyer un lien, créer un lien, copier un lien",
+        "tip:crypt": "chiffrer, chiffrez, chiffrement, chiffre mes, crypte",
+        "tip:split": "côte à côte, vue fractionnée, deux panneaux",
+        "tip:sendTo": "menu envoyer vers, depuis mon gestionnaire de fichiers, depuis l'explorateur, clic droit",
+        "tip:dryRun": "simulation, ce qui sera supprimé, ce qui va être supprimé, qu'est-ce qui sera supprimé, ce qui va changer, ce qui changera, avant de supprimer, sans supprimer",
+        "chooseConfigFile": "rclone.conf, utiliser ma configuration, choisir un fichier de configuration, importer ma configuration, charger ma configuration, j'utilise déjà rclone",
+        "toggleFileBrowser": "téléverser un fichier, téléverser des fichiers, envoyer un fichier, envoyer des fichiers",
+        "exportConfiguration": "sauvegarder mes paramètres, sauvegarde mes paramètres, sauvegarder les paramètres, enregistrer mes paramètres, exporter mes paramètres, exporter les paramètres",
+        "loadConfiguration": "restaurer mes paramètres, restaurer les paramètres, restaure mes paramètres, importer mes paramètres, importer les paramètres",
+        "openPreferences": "réinitialiser les paramètres, réinitialiser mes paramètres, réinitialise les paramètres, paramètres par défaut",
+        "theme:dark": "mode sombre, mode nuit",
+        "theme:light": "mode clair, mode jour",
+        "quit": "fermer l'application, ferme l'application, fermez l'application",
+        "start_on_startup": "démarrer avec l'ordinateur, lancer avec l'ordinateur, démarrer avec windows, au démarrage de l'ordinateur",
+        "tray_enabled": "arrière-plan, en tâche de fond",
+        "show_mascot": "masquer tia, masque tia, cacher tia, cache tia, désactiver tia, désactive tia",
+        "openAlerts": "telegram, discord, whatsapp, slack, e-mail, email, préviens-moi, prévenez-moi, me prévenir, avertis-moi, avertissez-moi, m'avertir, notifie-moi, notifiez-moi",
+        "showShortcuts": "raccourci, combinaison de touches",
+        "notifications": "désactiver les notifications, activer les notifications, trop de notifications",
+        "bandwidth_limit": "vitesse, débit, trop lent, ralenti, internet est lent, connexion est lente"
+      },
+      "plan": {
+        "understood": "Voici ce que j'ai compris. Choisissez ce qui ne va pas pour le modifier.",
+        "said": "« {{text}} »",
+        "notSaid": "Vous ne l'avez pas dit",
+        "whichFolder": "Quel dossier ?",
+        "otherFolder": "Un autre dossier...",
+        "toSummary": "Voir le résumé",
+        "ready": "Je n'ai plus de question.",
+        "pick": "Choisissez d'abord ce qui manque.",
+        "asks": {
+          "deleted": "Il reste une question : les fichiers que vous supprimez",
+          "keepOld": "Il reste une question : les fichiers de l'ancien cloud",
+          "device": "Il reste une question : avec quoi ouvrir les fichiers",
+          "explore": "Il reste une question : que faut-il vérifier",
+          "where": "Il manque une chose : les dossiers",
+          "login": "Il manque une chose : les identifiants pour l'autre appareil"
+        },
+        "questions": {
+          "one": "Il reste {{count}} question",
+          "other": "Il reste {{count}} questions"
+        },
+        "gaps": {
+          "unknown": "Je n'ai pas compris ceci, je le laisse donc de côté. Pour l'instant, tout le contenu du dossier est inclus.",
+          "stays": "Les fichiers restent aussi sur cet appareil : je les copie, je ne les déplace pas.",
+          "noTime": "Je ne peux pas démarrer cette tâche de cette façon.",
+          "noFolder": "Je n'ai pas trouvé ce dossier. Choisissez-le ici.",
+          "alone": "Ceci ne peut pas être une étape d'un flux de travail, je le laisse donc de côté. Configurez-le à part.",
+          "date": "Je ne peux pas prévoir un seul jour. Je peux répéter la tâche, ou vous la lancez vous-même.",
+          "oneTime": "Un seul horaire est possible ici, je laisse donc celui-ci de côté.",
+          "cannot": "Je ne peux pas configurer cela ici, je le laisse donc de côté."
+        },
+        "exists": {
+          "title": "C'est déjà configuré",
+          "again": "En configurer un autre quand même",
+          "open": "Ouvrir",
+          "run": "Exécuter maintenant"
+        },
+        "steps": {
+          "title": {
+            "one": "Un flux de travail de {{count}} étape",
+            "other": "Un flux de travail de {{count}} étapes"
+          },
+          "note": "Chaque tâche attend la fin de la précédente.",
+          "uses": "Utilise « {{name}} », déjà configuré",
+          "ready": "Prêt"
+        },
+        "meant": "Vouliez-vous dire ceci ?",
+        "lost": {
+          "title": "Je n'ai pas compris",
+          "note": "Choisissez ce qui s'en rapproche le plus ou dites-le autrement."
+        },
+        "examples": {
+          "title": "Vous pouvez écrire",
+          "backup": "sauvegarder mes photos sur {{remote}} tous les soirs",
+          "here": "copier ce dossier sur {{remote}} chaque vendredi",
+          "chain": "d'abord sauvegarder mes documents sur {{remote}}, puis mes photos, et me prévenir à la fin",
+          "tv": "regarder les films de {{remote}} sur la télé"
+        },
+        "write": "L'écrire à Tia"
+      },
       "commands": "Commandes",
       "searchFilesIn": "Rechercher des fichiers dans {{remote}}",
       "filePlaceholder": "Nom du fichier ou du dossier, puis Entrée",
@@ -2934,11 +3127,41 @@
         "tryAgain": "C'est réglé ? Alors relançons « {{name}} ».",
         "showAll": "Afficher tous les problèmes"
       },
+      "guide": {
+        "label": "Repère de Tia",
+        "show": "Faites-moi visiter",
+        "done": "Compris",
+        "schedule": "Activez cette option et choisissez quand il doit s'exécuter.",
+        "link": "Faites un clic droit sur un fichier ici et choisissez « {{action}} ». Collez ensuite le lien là où vous voulez le partager.",
+        "split": "« {{action}} » se trouve dans ce menu.",
+        "sendTo": "Ouvrez d'abord le dossier. « {{action}} » se trouve ensuite dans ce menu.",
+        "alerts": "Choisissez comment je dois vous prévenir. Ensuite, « {{rules}} » détermine ce dont je vous informe.",
+        "crypt": "Choisissez ici le dossier des fichiers chiffrés. Gardez en lieu sûr le mot de passe défini plus bas : sans lui, plus personne ne pourra ouvrir les fichiers.",
+        "made": "Voici « {{name}} ». Ce bouton permet de le lancer et de l'arrêter.",
+        "main": {
+          "remotes": "Vos clouds et vos serveurs sont ici. Choisissez-en un pour voir ses détails et ses tâches.",
+          "tabs": "Chaque onglet montre une chose : une vue d'ensemble, vos lecteurs, vos tâches de copie et de synchronisation, et ce que vous partagez sur votre réseau.",
+          "menu": "L'explorateur de fichiers, les flux de travail et tous les paramètres sont dans ce menu."
+        },
+        "files": {
+          "places": "Choisissez un cloud ici. Vous pouvez aussi y faire glisser un dossier que vous utilisez souvent, pour le garder dans les signets.",
+          "folder": "Ce menu concerne le dossier où vous êtes : par exemple pour y envoyer des fichiers ou le télécharger au format ZIP.",
+          "view": "Choisissez ici comment les fichiers s'affichent. « {{split}} » place deux dossiers côte à côte.",
+          "items": "Faites un clic droit sur un fichier pour voir ce que vous pouvez en faire. Le faire glisser le déplace au sein du même cloud, ou le copie vers un autre."
+        },
+        "flow": {
+          "library": "Les nœuds qui composent un flux de travail sont ici.",
+          "nodes": "Un flux de travail se compose de ces nœuds : ce qui le lance, les tâches, les vérifications et les messages. Cliquez sur l'un d'eux pour l'ajouter.",
+          "connect": "Faites glisser depuis ce point jusqu'au nœud suivant. Vous décidez ainsi de ce qui vient après quoi.",
+          "settings": "Cliquez sur un nœud, puis réglez ici ce qu'il fait.",
+          "dryRun": "Essayez d'abord : cela montre ce qui se passerait, sans modifier aucun fichier."
+        }
+      },
       "tips": {
         "label": "Conseil de Tia",
         "show": "Afficher un conseil",
         "next": "Conseil suivant",
-        "turnOff": "Désactiver les conseils",
+        "showSetting": "Afficher le paramètre",
         "hide": "Masquer Tia",
         "search": "Cliquez sur moi pour tout trouver : un dépôt distant, un profil, un paramètre ou un fichier de votre cloud.",
         "keys": "{{shortcut}} fait la même chose.",
@@ -2961,7 +3184,14 @@
         "crypt": "Vos fichiers peuvent être chiffrés avant leur envoi, pour que personne d'autre ne puisse les lire dans le cloud. Ajoutez pour cela un dépôt distant de type « crypt ».",
         "vault": "Quelqu'un d'autre utilise cet appareil ? Le coffre-fort verrouille l'application avec un mot de passe et chiffre ses paramètres.",
         "backends": "rclone fonctionne aussi sur un NAS ou un autre ordinateur ? Connectez-vous-y et gérez ses tâches d'ici.",
-        "backup": "Enregistrez vos dépôts distants, profils et paramètres dans un fichier pour les retrouver sur un autre ordinateur."
+        "backup": "Enregistrez vos dépôts distants, profils et paramètres dans un fichier pour les retrouver sur un autre ordinateur.",
+        "write": "Vous pouvez aussi me dire ce qu'il vous faut avec vos propres mots, par exemple « {{example}} ». Je vous montrerai un plan avant de configurer quoi que ce soit.",
+        "speed": "Vos tâches ralentissent Internet ? Limitez la vitesse d'envoi et de téléchargement des fichiers.",
+        "dryRun": "Vous ne savez pas ce que « {{profile}} » va modifier ? Activez « {{action}} » avant de le lancer : vous verrez seulement ce qui se passerait.",
+        "onlyProblems": "Me signaler seulement les problèmes",
+        "nothing": "Ne plus rien me dire",
+        "settings": "Paramètres de Tia",
+        "hidden": "Tia est masquée. Vous pouvez la réafficher dans Préférences › Général."
       }
     },
     "rcConsole": {
@@ -3083,6 +3313,10 @@
       }
     },
     "wizard": {
+      "wish": {
+        "wrote": "Vous avez écrit :",
+        "rest": "Vous ne l'aviez pas dit. Le reste est prêt."
+      },
       "title": "Que voulez-vous faire ?",
       "stepOf": "Étape {{current}} sur {{total}}",
       "loadFailed": "Impossible de charger vos stockages cloud.",
@@ -3095,7 +3329,9 @@
         "default": "Que voulez-vous faire de votre cloud ?",
         "subtitle": "Choisissez ce que vous voulez, avec vos mots. Nous réglons le reste, et rien ne démarre sans votre accord.",
         "dontShow": "Ne pas ouvrir après l'ajout d'un cloud",
-        "dontShowHint": "D'accord. Vous pouvez le réactiver avec le bouton ⚙ en haut."
+        "dontShowHint": "D'accord. Vous pouvez le réactiver dans Préférences › Général.",
+        "job": "Que doit faire cette tâche ?",
+        "folder": "Que voulez-vous faire de « {{folder}} » ?"
       },
       "places": {
         "thisDevice": "Cet appareil",
@@ -3137,7 +3373,13 @@
         },
         "explore": {
           "title": "Juste regarder ou vérifier quelque chose",
-          "description": "Parcourez vos fichiers, ou vérifiez qu'un dossier correspond au cloud."
+          "description": "Parcourez vos fichiers, ou vérifiez qu'un dossier correspond au cloud.",
+          "titleCheck": "Vérifier quelque chose",
+          "descriptionCheck": "Vérifiez qu'un dossier correspond au cloud, ou que deux clouds correspondent."
+        },
+        "chain": {
+          "title": "Lancer plusieurs tâches l'une après l'autre",
+          "description": "Réunissez des tâches dans un flux de travail, existantes ou nouvelles : dans l'ordre voulu, au moment choisi, avec un message à la fin."
         }
       },
       "questions": {
@@ -3155,22 +3397,17 @@
         }
       },
       "about": {
-        "title": "Quelle est la différence ?",
         "deleted": {
-          "same": "Dans les deux cas, les fichiers nouveaux et modifiés sont copiés dans le cloud, et votre propre dossier n'est jamais touché.",
-          "differ": "« La garder dans le cloud » : si vous supprimez un fichier ici, le cloud le garde. « La supprimer aussi là-bas » : le cloud reste toujours identique à votre dossier, donc un fichier supprimé ici disparaît aussi du cloud."
+          "same": "Dans les deux cas, les fichiers nouveaux et modifiés sont copiés dans le cloud, et votre propre dossier n'est jamais touché."
         },
         "keepOld": {
-          "same": "Dans les deux cas, tout est copié vers le nouveau cloud.",
-          "differ": "« Oui, les garder là-bas » : l'ancien cloud reste exactement tel quel. « Non, les déplacer » : chaque fichier est retiré de l'ancien cloud une fois bien arrivé dans le nouveau."
+          "same": "Dans les deux cas, tout est copié vers le nouveau cloud."
         },
         "device": {
-          "same": "Dans tous les cas, votre cloud devient disponible pour les autres appareils de votre réseau domestique. Cela ne fonctionne que tant que l'application est ouverte.",
-          "differ": "Un dossier réseau s'ouvre comme n'importe quel dossier dans Finder, l'Explorateur ou une app de fichiers, et peut autoriser les modifications. Un navigateur web peut seulement parcourir les fichiers et les télécharger. Une TV ou un lecteur le trouve tout seul et peut seulement regarder ou écouter."
+          "same": "Dans tous les cas, votre cloud devient disponible pour les autres appareils de votre réseau domestique. Cela ne fonctionne que tant que l'application est ouverte."
         },
         "explore": {
-          "same": "Dans les deux cas, rien ne change.",
-          "differ": "« Parcourir mes fichiers » : votre cloud s'ouvre dans cette application pour que vous puissiez regarder. « Comparer un dossier avec le cloud » : montre quels fichiers diffèrent entre un dossier de cet appareil et le cloud. « Comparer un cloud avec un autre » : montre quels fichiers diffèrent entre deux clouds."
+          "same": "Quel que soit votre choix, rien ne change."
         },
         "where": {
           "stream": "Ce dossier est comme une porte : vos fichiers restent dans le cloud, apparaissent ici et se téléchargent quand vous les ouvrez. Choisissez un dossier vide. Tout ce que vous y mettez est aussi enregistré dans le cloud.",
@@ -3217,17 +3454,32 @@
         "explore": {
           "browse": {
             "title": "Parcourir mes fichiers",
-            "description": "Comme ouvrir un dossier : parcourez votre cloud dans cette app. Rien n'est téléchargé ni modifié."
+            "description": "Comme ouvrir un dossier : parcourez votre cloud dans cette app."
           },
           "compare": {
             "title": "Comparer un dossier avec le cloud",
-            "description": "Comme comparer deux dossiers : voyez quels fichiers diffèrent entre un dossier d'ici et le cloud. Rien ne change."
+            "description": "Comme comparer deux dossiers : voyez quels fichiers diffèrent entre un dossier d'ici et le cloud."
           },
           "compareClouds": {
             "title": "Comparer un cloud avec un autre",
-            "description": "Comme comparer deux dossiers : voyez quels fichiers diffèrent entre deux de vos clouds. Rien ne change."
+            "description": "Comme comparer deux dossiers : voyez quels fichiers diffèrent entre deux de vos clouds."
           }
         }
+      },
+      "chain": {
+        "heading": "Quelles tâches, et dans quel ordre ?",
+        "subtitle": "Chaque tâche attend la fin de la précédente. Le flux de travail s'ouvre ensuite dans son éditeur, où vous pouvez encore tout modifier.",
+        "order": "Tâches dans l'ordre d'exécution",
+        "add": "Ajouter une tâche",
+        "moveUp": "Déplacer vers le haut",
+        "goOn": "Passer à la tâche suivante même si l'une échoue",
+        "notify": "Envoyer une notification à la fin et en cas d'échec d'une tâche",
+        "profileCopy": "Le profil est ajouté au flux de travail avec ses paramètres actuels. Les modifications ultérieures du profil ne changent pas le flux.",
+        "create": "Créer le flux de travail",
+        "doneMessage": "Le flux de travail est terminé.",
+        "failedMessage": "Une tâche de ce flux de travail a échoué.",
+        "newJob": "Configurer une nouvelle tâche",
+        "newJobHint": "Répondez à quelques questions et elle rejoint le flux de travail."
       },
       "where": {
         "heading": "Où ?",
@@ -3276,6 +3528,7 @@
         "advanced": "Ouvrir dans l'éditeur complet",
         "start": "Configurer et démarrer",
         "firstRun": "La première exécution compare les deux côtés et les fusionne. Cela peut prendre un moment, et rien n'est supprimé.",
+        "startOnBoot": "Lancer aussi cette app au démarrage du téléphone",
         "startOnLogin": "Lancer aussi cette app au démarrage de l'ordinateur",
         "mountPlugin": {
           "title": "Il manque une chose",
@@ -3309,6 +3562,7 @@
           "compare": "Simple comparaison, rien ne change"
         },
         "schedule": {
+          "appOpen": "Il ne s'exécute que lorsque cette app est ouverte, même en arrière-plan.",
           "watch": "Il s'exécute tout seul dès qu'un fichier change.",
           "startup": "Il s'exécute tout seul à chaque démarrage de l'app.",
           "startupMount": "Il se connecte tout seul à chaque démarrage de l'app.",
@@ -3320,11 +3574,15 @@
           "quickRun": "Exécution rapide",
           "profile": "Profil dans le menu principal",
           "hintQuickRun": "Listée dans Flow › Exécutions rapides.",
-          "hintProfile": "Listé sur la page de « {{remote}} » dans le menu principal, où vous pouvez le démarrer et l'arrêter."
+          "hintProfile": "Listé sur la page de « {{remote}} » dans le menu principal, où vous pouvez le démarrer et l'arrêter.",
+          "title": "Enregistrer comme",
+          "hintWorkflow": "Vous la placez ensuite dans un flux de travail avec d'autres tâches."
         },
         "wholeCloud": "Tout le cloud",
         "duplicate": "Vous avez déjà une configuration qui fait cela : « {{name}} ».",
-        "duplicateShow": "Ouvrir"
+        "duplicateShow": "Ouvrir",
+        "addToWorkflow": "Ajouter au flux de travail",
+        "saveOnly": "Enregistrer seulement"
       },
       "effects": {
         "streamOpen": "Ouvrir un fichier le télécharge depuis le cloud.",
@@ -3421,6 +3679,7 @@
         "twoWayReady": "La première synchronisation est terminée. Désormais, les deux côtés restent identiques.",
         "twoWayFailed": "C'est configuré, mais la première synchronisation n'est pas terminée.",
         "started": "C'est lancé. Vous pouvez suivre la progression dans l'app.",
+        "startedPlanned": "La première exécution est lancée. Ensuite, tout se fera tout seul, comme vous l'avez choisi.",
         "checkStarted": "La vérification est lancée. Une fois terminée, vous verrez quels fichiers diffèrent.",
         "findIt": "Vous le retrouverez dans Flow › Exécutions rapides sous le nom « {{name}} ».",
         "openFolder": "Ouvrir le dossier",
@@ -3443,7 +3702,9 @@
         "failureReason": "Ce qui n'a pas marché : {{reason}}",
         "streamDrive": "Votre cloud est maintenant le lecteur {{path}}.",
         "streamAutoDrive": "Votre cloud est maintenant un nouveau lecteur dans l'Explorateur de fichiers.",
-        "openFilesApp": "Ouvrir l'app Fichiers"
+        "openFilesApp": "Ouvrir l'app Fichiers",
+        "saved": "C'est enregistré. L'exécution ne démarre que lorsque vous la lancez.",
+        "savedPlanned": "C'est enregistré et cela s'exécutera tout seul, comme vous l'avez choisi."
       },
       "runNames": {
         "access": "Dossier {{remote}}",
@@ -3483,15 +3744,6 @@
         "port": "Port :",
         "user": "Nom d'utilisateur :",
         "tvName": "Affiché sur la TV comme :"
-      },
-      "settings": {
-        "title": "Réglages de l'assistant",
-        "subtitle": "Ces choix sont mémorisés pour la prochaine fois.",
-        "afterRemote": "Afficher cet assistant après l'ajout d'un cloud",
-        "destinationTitle": "Enregistrer ce que l'assistant configure comme",
-        "auto": "Automatique",
-        "hintAuto": "Suit la vue de démarrage : un profil si l'application démarre sur le menu principal, une exécution rapide sinon.",
-        "done": "Terminé"
       },
       "undo": {
         "action": "Supprimer cette configuration",
@@ -3780,7 +4032,8 @@
       "copyPublicLink": "Copier le lien public",
       "createFolderWithItems": "Nouveau dossier avec la sélection...",
       "renameMultiple": "Renommer plusieurs...",
-      "generateIndex": "Générer des listes de répertoire"
+      "generateIndex": "Générer des listes de répertoire",
+      "setUp": "Sauvegarder ou synchroniser le dossier"
     },
     "view": {
       "iconSize": "Taille de l’icône",
@@ -3957,7 +4210,9 @@
   "home": {
     "emptyState": {
       "title": "RClone Manager",
-      "description": "Gérez facilement vos dépôts distants."
+      "description": "Gérez facilement vos dépôts distants.",
+      "configFile": "Vous utilisez déjà rclone ? Choisissez votre fichier de configuration",
+      "configFileHint": "L'application travaille alors avec ce fichier même ; il n'est pas copié."
     },
     "options": {
       "showInTray": "Afficher dans le menu déroulant",
@@ -4410,6 +4665,7 @@
       "configChanged": "La configuration de la tâche a changé pendant sa préparation. Réessayez.",
       "automationNotFound": "Automatisation non trouvée",
       "watcherPending": "La surveillance attend des dossiers qui n'existent pas encore : {{paths}}",
+      "watchIncomplete": "Certaines modifications dans {{path}} ne seront pas détectées : {{error}}",
       "noLocalPaths": "Aucun chemin local à surveiller",
       "alreadyExists": "Une automatisation avec l'ID {{id}} existe déjà",
       "noCronExpression": "L'automatisation n'a pas d'expression cron",
@@ -4451,11 +4707,11 @@
       "notWritable": "Le chemin de mise à jour n'est pas accessible en écriture",
       "ioError": "IO erreur : {{error}}",
       "externallyManaged": "Cette installation est mise à jour par son gestionnaire de paquets ou son système de déploiement.",
-      "disabledByAdministrator": "Application updates have been disabled by the administrator.",
+      "disabledByAdministrator": "Les mises à jour de l'application ont été désactivées par l'administrateur.",
       "unsupportedInstallation": "L'installation automatique n'est pas prise en charge pour cette installation.",
       "notBuilt": "Cette version ne contient pas de mise à jour automatique pour cette installation. Installez-la manuellement.",
-      "androidInstallPermission": "Allow this app to install updates in Android settings, then retry installation.",
-      "invalidAndroidPackage": "The APK must be a newer version of this application signed by the same publisher.",
+      "androidInstallPermission": "Autorisez cette application à installer des mises à jour dans les paramètres d'Android, puis réessayez l'installation.",
+      "invalidAndroidPackage": "L'APK doit être une version plus récente de cette application, signée par le même éditeur.",
       "noPrivilegePrompt": "Aucune demande de mot de passe administrateur n'est disponible ici (pkexec avec un agent polkit, ou sudo avec zenity ou kdialog). Téléchargez le paquet avec « Ouvrir le dépôt GitHub » et installez-le dans un terminal : {{command}}",
       "authorizationDenied": "La mise à jour n'a pas été installée, car l'autorisation de l'administrateur n'a pas été accordée.",
       "verificationFailed": "La mise à jour n'a pas pu être vérifiée : sa signature, sa somme de contrôle ou ses métadonnées ne correspondent pas.",
@@ -5035,7 +5291,7 @@
         "invalidCron": "Expression cron invalide",
         "cronDaily": "Tous les jours à 02:00",
         "watchFolder": "Dossier à surveiller",
-        "debounceSeconds": "Délai de temporisation (secondes)",
+        "debounceSeconds": "Attente après la dernière modification (secondes)",
         "remote": "Dépôt distant",
         "localOrSelect": "Local \/ Sélectionner distant",
         "sourcePath": "Chemin source (srcFs)",

@@ -198,17 +198,8 @@ describe('ExportModalComponent', () => {
     }
   );
 
-  it('toggles type menu expansion', () => {
-    expect(component.isTypeMenuExpanded()).toBe(false);
-    component.toggleTypeMenu();
-    expect(component.isTypeMenuExpanded()).toBe(true);
-    component.toggleTypeMenu();
-    expect(component.isTypeMenuExpanded()).toBe(false);
-  });
-
   it('selectOption updates selectedOption and collapses menu', () => {
-    component.toggleTypeMenu();
-    expect(component.isTypeMenuExpanded()).toBe(true);
+    component.isTypeMenuExpanded.set(true);
 
     component.selectOption('workflows');
     expect(component.selectedOption()).toBe('workflows');
@@ -217,8 +208,7 @@ describe('ExportModalComponent', () => {
   });
 
   it('closes type menu first on escape when menu is expanded', () => {
-    component.toggleTypeMenu();
-    expect(component.isTypeMenuExpanded()).toBe(true);
+    component.isTypeMenuExpanded.set(true);
 
     component.close();
     expect(component.isTypeMenuExpanded()).toBe(false);

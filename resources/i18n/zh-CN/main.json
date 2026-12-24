@@ -53,7 +53,7 @@
       "nonEmpty": "目录包含文件",
       "collidingProfile": "已被 {{remote}} 的配置文件“{{name}}”使用",
       "collidingQuickRun": "已被快捷运行“{{name}}”使用",
-      "willCreate": "创建远程存储后将创建文件夹。",
+      "willCreate": "此文件夹尚不存在，将会自动创建。",
       "checking": "正在检查路径...",
       "notDirectory": "此路径指向文件。请选择文件夹。",
       "notDirectoryWindowsMount": "此路径指向文件。请选择未使用的盘符，或输入新文件夹的路径。",
@@ -528,9 +528,14 @@
         "label": "显示吉祥物",
         "description": "在主窗口角落显示小吉祥物 Tia。点击它可搜索整个应用。"
       },
-      "show_mascot_tips": {
-        "label": "显示 Tia 的提示",
-        "description": "Tia 会建议你接下来可以做的事，每天最多一次，还会告诉你离开期间完成了什么。"
+      "mascot_talk": {
+        "label": "Tia 主动告诉你的内容",
+        "description": "“全部”包括每天最多一条提示、你离开期间完成的任务，以及出现的问题。问题是指失败或未按计划运行的任务。",
+        "options": {
+          "all": "全部",
+          "problems": "仅问题",
+          "nothing": "不提示"
+        }
       }
     },
     "core": {
@@ -690,10 +695,10 @@
       },
       "destination": {
         "label": "设置向导的保存位置",
-        "description": "“自动”跟随默认启动视图：主菜单会在云盘页面保存一个配置文件，其他视图保存一个 Quick Run。",
+        "description": "“自动”取决于你从哪里打开向导：在 Flow 中保存为快捷运行，在其他地方保存为云盘页面上的配置文件。每次设置时仍可更改。",
         "options": {
           "auto": "自动",
-          "quick_run": "Quick Run (Flow)",
+          "quick_run": "快捷运行 (Flow)",
           "profile": "云盘配置文件（主菜单）"
         }
       }
@@ -853,6 +858,7 @@
         "content": "一切已配置完成，可开始使用。RClone Manager 将帮你轻松管理云存储。点击“开始使用”进入。"
       }
     },
+    "configHint": "已经在用 rclone？“{{default}}”会在 rclone 的常用位置找到你的远程存储。如果你的 rclone.conf 在别处，请选择“{{custom}}”并选取它。",
     "uiOptions": {
       "main_menu": {
         "title": "经典控制台",
@@ -1278,8 +1284,6 @@
         "refreshAll": "刷新所有数据",
         "messages": {
           "actionFailed": "操作失败：{{error}}",
-          "removed": "'{{path}}' 已移除",
-          "removeFailed": "文件无法移除",
           "cleared": {
             "other": "已清除 {{count}} 项"
           },
@@ -1647,8 +1651,8 @@
       "enableScheduled": "启用{{type}}计划任务",
       "enableWatch": "启用实时文件监控",
       "watchDescription": "监控本地源目录的文件修改并自动同步更改。",
-      "watchDelay": "防抖延迟（秒）",
-      "watchDelayHint": "在触发同步之前，检测到最后一次更改后的等待时间。",
+      "watchDelay": "最后一次更改后等待（秒）",
+      "watchDelayHint": "在这段时间内没有新的更改时，任务才会开始，因此连续多次更改只需运行一次。",
       "watchZeroDelayWarning": "即时模式（0秒）在发生更改时立即触发同步。对于大文件或多次编辑，建议设置 3–5 秒以确保写入完成。",
       "watchChangedOnly": "仅同步已更改的子目录",
       "watchChangedOnlyHint": "当由文件监视器触发时，仅同步包含已修改文件的子目录，而不是扫描完整的根目录树。",
@@ -1868,7 +1872,7 @@
     "noUpdateAvailable": "暂无更新",
     "confirmApply": {
       "title": "应用更新",
-      "message": "Apply the update? The application may restart. Active transfers, mounts, serves, and workflows may be interrupted.",
+      "message": "要应用更新吗？应用可能会重启。正在进行的传输、挂载、服务和工作流可能会中断。",
       "confirm": "应用",
       "cancel": "取消"
     }
@@ -2448,7 +2452,7 @@
       "clear": "清空",
       "cacheCleared": "缓存已清空",
       "cacheClearFailed": "清空缓存失败",
-      "openAur": "Open AUR",
+      "openAur": "打开 AUR",
       "lastChecked": "上次检查：{{time}}"
     },
     "logs": {
@@ -2515,7 +2519,8 @@
         "filePathFor": "{{name}} 的文件路径",
         "browseFor": "浏览选择 {{name}}",
         "folderPathFor": "{{name}} 的文件夹路径"
-      }
+      },
+      "tiaGroup": "Tia 和向导"
     },
     "export": {
       "title": "导出设置",
@@ -2873,7 +2878,193 @@
     },
     "tia": {
       "title": "用 Tia 搜索",
-      "placeholder": "搜索远程存储、配置文件、设置...",
+      "placeholder": "搜索，或说说你想做什么...",
+      "remoteSettings": "远程存储的设置",
+      "addFirst": "添加 {{provider}}",
+      "addThen": "然后：{{goal}}",
+      "wishes": {
+        "access": "应用, 客户端, 挂载, 网络驱动器, 虚拟磁盘, 盘符, 像文件夹, 当作文件夹, 像硬盘, 当作硬盘, 资源管理器, 访达, 不下载",
+        "backup": "备份, 保护, 归档, 上传, 照片, 复制, 拷贝, 发送",
+        "devices": "同步, 保持一致, 双向, 多台设备, 所有设备, 笔记, obsidian, logseq, 离线, 没有网络",
+        "download": "下载, 到电脑, 到本地, 到此设备, 取回, 恢复",
+        "migrate": "迁移, 搬, 转移, 换到, 另一个云, 别的云, 新的云, 移动",
+        "share": "共享, 分享, 电视, 电影, 观看, 音乐, dlna, webdav, 家庭网络, 在手机上",
+        "explore": "检查, 比较, 对比, 核对, 不同, 缺少, 看看, 浏览",
+        "chain": "工作流, 自动, 依次, 一个接一个, 然后, 接着, 之后, 步骤, 首先, 顺序, 如果失败"
+      },
+      "words": {
+        "place": {
+          "from": "从{}, 把{}, 将{}, {}里的, {}中的, {}上的",
+          "to": "到{}, 至{}, 给{}, 往{}",
+          "at": "在{}, 在{}上, 在{}里"
+        },
+        "here": "这个文件夹, 此文件夹, 这些文件, 这个, 这里, 当前文件夹, 打开的文件夹",
+        "device": "这台电脑, 这台设备, 此设备, 此电脑, 这部手机, 我的电脑, 我的手机, 本机",
+        "homeFolder": "主文件夹, 主目录, 用户文件夹",
+        "numbers": "一, 两/二, 三, 四, 五, 六, 七, 八, 九, 十, 十一, 十二",
+        "half": "半",
+        "folders": {
+          "pictures": "照片, 图片, 相片",
+          "documents": "文档, 文稿",
+          "music": "音乐, 歌曲",
+          "videos": "视频, 电影, 影片",
+          "downloads": "下载文件夹, 下载目录",
+          "desktop": "桌面"
+        },
+        "times": {
+          "daily": "每天, 每日, 天天",
+          "hourly": "每小时, 每个小时",
+          "weekly": "每周, 每星期, 每个星期",
+          "monthly": "每月, 每个月",
+          "workdays": "每个工作日, 工作日",
+          "weekend": "每个周末, 每周末, 周末",
+          "morning": "每天早上, 每天早晨, 早上, 早晨, 上午",
+          "noon": "每天中午, 中午",
+          "evening": "每天傍晚, 傍晚",
+          "night": "每天晚上, 每晚, 晚上, 夜里",
+          "sun": "每周日, 每星期日, 周日, 星期日, 每周天, 每星期天, 周天, 星期天",
+          "mon": "每周一, 每星期一, 周一, 星期一",
+          "tue": "每周二, 每星期二, 周二, 星期二",
+          "wed": "每周三, 每星期三, 周三, 星期三",
+          "thu": "每周四, 每星期四, 周四, 星期四",
+          "fri": "每周五, 每星期五, 周五, 星期五",
+          "sat": "每周六, 每星期六, 周六, 星期六",
+          "change": "每当文件发生变化时, 文件发生变化时, 文件变化时, 有变化时, 一有变化",
+          "startup": "应用启动时, 打开应用时, 启动时, 电脑启动时, 开机时",
+          "clock": "{}点钟, {}点, {}时",
+          "am": "早上{}点, 上午{}点, 凌晨{}点, 早上{}, 上午{}",
+          "pm": "晚上{}点, 下午{}点, 傍晚{}点, 晚上{}, 下午{}",
+          "hours": "每隔{}小时, 每{}小时, 每{}个小时",
+          "minutes": "每隔{}分钟, 每{}分钟",
+          "once": "现在, 马上, 立即, 只一次, 仅一次, 一次性",
+          "date": "明天早上, 明天晚上, 明天, 今天, 今晚, 下周, 下个月, 这个周末",
+          "other": "每{}天, 每隔{}天, 隔天, 每{}周, 每{}个月, 一天两次, 每天两次, 每天{}次, 每周{}次",
+          "monthDay": "每月{}号, 每月{}日, 每个月{}号, 每个月{}日"
+        },
+        "answers": {
+          "keep": "不删除任何文件, 不要删除, 不删除, 保留已删除, 保留删除的, 即使我删除, 不要删除, 别删除",
+          "mirror": "镜像, 完全一致, 一模一样, 云端也删除, 那边也删除",
+          "tv": "电视, tv, dlna",
+          "browser": "浏览器, 网页",
+          "network": "在手机上, 在另一台电脑上, 网络文件夹, webdav"
+        },
+        "next": "然后, 接着, 之后",
+        "notify": "完成后通知我, 完成后告诉我, 通知我, 告诉我, 提醒我, 发送通知",
+        "goOn": "即使失败, 即使有任务失败, 失败也继续, 出错也继续",
+        "only": "仅仅, 仅, 只",
+        "except": "除了{}以外, 除了{}之外, 除了{}外, 除{}外, 不包括{}, 不含{}, 大于{}, 小于{}",
+        "not": "不要{}, 别{}, 不用{}, 取消{}, 停止{}",
+        "cannot": "有wi-fi时, 有wifi时, 连接wi-fi时, 连接wifi时, 用wi-fi, 充电时, 加密, 限制速度, 限速, 压缩"
+      },
+      "ask": {
+        "skip": "我怎么才能, 我怎么, 怎么样, 怎样, 怎么, 如何, 在哪里, 在哪儿, 在哪, 哪里, 是什么, 我想要, 我想, 我要, 请, 帮我, 给我看, 显示, 打开, 前往, 更改, 修改, 更换, 设置一下, 开启, 关闭, 我的, 吗, 呢, ？, 。, 运行, 启动, 开始, 删除, 移除, 连接到, 连接, 登录, 添加, 重新运行, 重新启动, 重启, 再次运行, 重命名, 改名, 复制一份, 每天, 每晚, 每周, 定时",
+        "failed": "为什么, 失败, 错误, 出错, 问题, 不能用, 一切正常, 都正常, 状态, 情况怎么样",
+        "running": "停止, 停下, 取消, 正在运行, 运行中, 正在进行, 卸载, 取消挂载, 断开, 弹出, 挂载了什么, 哪些已挂载, 正在共享, 还要多久, 多久完成, 什么时候完成, 什么时候结束, 进度, 剩余时间, 上传了多少, 复制了多少, 暂停, 一切正常, 都正常, 状态, 情况怎么样",
+        "next": "什么时候运行, 什么时候备份, 什么时候同步, 什么时候开始, 何时运行, 下次, 下一次, 计划任务, 定时任务, 自动化",
+        "last": "上次, 上一次, 最后一次, 最近一次, 最近的任务, 任务历史, 备份完了, 备份好了, 完成了吗, 完了吗, 结束了吗",
+        "space": "剩余空间, 可用空间, 多少空间, 空间不足, 没有空间, 空间不够, 还剩多少, 有多满, 配额, 磁盘使用, 释放空间, 腾出空间, 空间满, 网盘满, 云盘满, 快满了",
+        "logs": "日志",
+        "trash": "清空回收站, 清理回收站, 清空垃圾桶, 清空垃圾箱, 清空垃圾, 倒空回收站, 释放空间, 腾出空间, 空间满, 网盘满, 云盘满, 快满了",
+        "edit": "编辑, 重新登录, 重新连接, 修改密码, 更改密码, 修改设置",
+        "find": "查找, 寻找, 搜索, 找一下, 找到, 找",
+        "thanks": "谢谢, 多谢",
+        "welcome": "不客气！",
+        "noneFailed": "没有需要处理的问题。",
+        "noneRunning": "现在没有正在运行的任务。",
+        "noneLast": "最近没有运行过任务。",
+        "noTrash": "没有可以清空的回收站。",
+        "free": "共 {{total}}，可用 {{free}}",
+        "used": "已用 {{used}}"
+      },
+      "called": {
+        "createNewRemote": "添加云, 新的云, 新云盘, 连接云, 连接我的云, 添加账号, 新账号",
+        "about": "更新, 升级, 新版本, 什么版本, 哪个版本, rclone版本, rclone 版本, 应用版本",
+        "tour": "帮助, 你能做什么, 你会什么, 能做什么, 怎么用, 你好, 你是谁",
+        "openVault": "密码, 锁定应用",
+        "restartEngine": "重启 rclone, 重启rclone, 重新启动 rclone, 重新启动rclone, 重新启动引擎",
+        "wizard": "怎么开始, 如何开始, 从哪里开始, 从哪开始, 向导",
+        "openConfigEditor": "编辑配置文件, 配置编辑器",
+        "openFlags": "rclone设置, rclone 设置, rclone选项, rclone 选项",
+        "openTemplateManager": "相同的选项, 相同选项, 相同的设置, 同样的设置",
+        "tip:link": "分享链接, 共享链接, 公共链接, 公开链接, 文件链接, 文件的链接, 发链接, 创建链接, 生成链接, 复制链接",
+        "tip:crypt": "加密",
+        "tip:split": "并排, 分屏, 双窗格",
+        "tip:sendTo": "发送到菜单, 右键菜单, 从文件管理器, 从资源管理器",
+        "tip:dryRun": "模拟运行, 试运行, 会删除什么, 会删掉什么, 会改变什么, 删除之前, 删除前",
+        "chooseConfigFile": "rclone.conf, 选择配置文件, 导入配置, 加载配置, 自己的配置文件, 我的配置文件, 已经在用rclone, 已经在用 rclone",
+        "toggleFileBrowser": "上传文件, 上传一个文件",
+        "exportConfiguration": "备份设置, 备份我的设置, 导出设置, 导出我的设置, 保存我的设置",
+        "loadConfiguration": "恢复设置, 恢复我的设置, 导入设置, 导入我的设置",
+        "openPreferences": "重置设置, 重置我的设置, 恢复默认设置, 默认设置",
+        "theme:dark": "深色模式, 暗黑模式, 夜间模式",
+        "theme:light": "浅色模式, 日间模式",
+        "quit": "关闭应用, 退出程序, 关闭程序",
+        "start_on_startup": "开机启动, 开机自动启动, 随电脑启动, 电脑启动时",
+        "tray_enabled": "后台运行, 在后台, 最小化到托盘",
+        "show_mascot": "隐藏tia, 隐藏 tia, 关闭tia, 关闭 tia, 隐藏吉祥物",
+        "openAlerts": "telegram, discord, whatsapp, slack, 邮件, 邮箱, 通知我, 提醒我",
+        "showShortcuts": "快捷键, 组合键",
+        "notifications": "关闭通知, 打开通知, 开启通知, 通知太多",
+        "bandwidth_limit": "速度, 限速, 太慢, 慢一点, 网速慢, 网很慢"
+      },
+      "plan": {
+        "understood": "我是这样理解的。哪里不对，选中它就能修改。",
+        "said": "“{{text}}”",
+        "notSaid": "你没有写",
+        "whichFolder": "哪个文件夹？",
+        "otherFolder": "其他文件夹...",
+        "toSummary": "查看摘要",
+        "ready": "没有其他问题了。",
+        "pick": "请先选择缺少的内容。",
+        "asks": {
+          "deleted": "还有一个问题：你删除的文件",
+          "keepOld": "还有一个问题：旧云端里的文件",
+          "device": "还有一个问题：用什么打开文件",
+          "explore": "还有一个问题：要检查什么",
+          "where": "还差一项：文件夹",
+          "login": "还差一项：其他设备的登录信息"
+        },
+        "questions": {
+          "other": "还有 {{count}} 个问题"
+        },
+        "gaps": {
+          "unknown": "这部分我没看懂，所以没有算进去。目前会包含文件夹中的所有内容。",
+          "stays": "文件也会保留在此设备上：我会复制，不会移动。",
+          "noTime": "这个任务不能这样启动。",
+          "noFolder": "没有找到这个文件夹，请在这里选择。",
+          "alone": "这不能作为工作流的步骤，所以我先不加入。请单独设置。",
+          "date": "我不能只安排某一天。可以定期重复，或者由你自己启动。",
+          "oneTime": "这里只能设置一个时间，所以这个我先不加入。",
+          "cannot": "这个在这里无法设置，所以我先不加入。"
+        },
+        "exists": {
+          "title": "这个已经设置好了",
+          "again": "仍要新建一个",
+          "open": "打开",
+          "run": "立即运行"
+        },
+        "steps": {
+          "title": {
+            "other": "包含 {{count}} 个步骤的工作流"
+          },
+          "note": "每个任务都会等前一个任务结束。",
+          "uses": "使用已设置好的“{{name}}”",
+          "ready": "就绪"
+        },
+        "meant": "你是想说这个吗？",
+        "lost": {
+          "title": "我没看懂",
+          "note": "选一个最接近的，或者换个说法。"
+        },
+        "examples": {
+          "title": "你可以这样写",
+          "backup": "每天晚上把照片备份到{{remote}}",
+          "here": "每周五把这个文件夹复制到{{remote}}",
+          "chain": "先把文档备份到{{remote}}，然后备份照片，完成后告诉我",
+          "tv": "在电视上观看{{remote}}里的电影"
+        },
+        "write": "写给 Tia"
+      },
       "commands": "命令",
       "searchFilesIn": "在 {{remote}} 中搜索文件",
       "filePlaceholder": "输入文件或文件夹名称，然后按 Enter",
@@ -2906,11 +3097,41 @@
         "tryAgain": "解决了吗？那我们再运行一次“{{name}}”吧。",
         "showAll": "显示所有问题"
       },
+      "guide": {
+        "label": "Tia 的指引",
+        "show": "带我看看这里",
+        "done": "知道了",
+        "schedule": "打开这个开关，然后选择运行时间。",
+        "link": "在这里右键点击一个文件，选择“{{action}}”，然后把链接粘贴到你想分享的地方。",
+        "split": "“{{action}}”就在这个菜单里。",
+        "sendTo": "先打开那个文件夹，然后就能在这个菜单里找到“{{action}}”。",
+        "alerts": "选择我该怎样通知你。之后在“{{rules}}”中决定通知哪些事情。",
+        "crypt": "在这里选择存放加密文件的文件夹。请妥善保管下面设置的密码：没有它，谁也无法再打开这些文件。",
+        "made": "“{{name}}”在这里。用这个按钮启动或停止。",
+        "main": {
+          "remotes": "你的云存储和服务器都在这里。选择一个即可查看它的详情和任务。",
+          "tabs": "每个标签页显示一类内容：总览、你的磁盘、复制和同步任务，以及你在网络上共享的内容。",
+          "menu": "文件浏览器、工作流和所有设置都在这个菜单里。"
+        },
+        "files": {
+          "places": "在这里选择云存储。常用的文件夹可以拖到这里，保存为书签。",
+          "folder": "这个菜单用于你当前所在的文件夹，例如向其中上传文件，或把它下载为 ZIP 文件。",
+          "view": "在这里选择文件的显示方式。“{{split}}”可以并排显示两个文件夹。",
+          "items": "右键点击文件，可以查看能对它做什么。拖动时，在同一个云存储内是移动，拖到另一个则是复制。"
+        },
+        "flow": {
+          "library": "用来搭建工作流的节点都在这里。",
+          "nodes": "工作流由这些节点组成：启动条件、任务、检查和消息。点击一个即可添加。",
+          "connect": "从这个圆点拖到下一个节点，就能决定先后顺序。",
+          "settings": "点击一个节点，然后在这里设置它要做什么。",
+          "dryRun": "先试一下：它会显示将发生什么，而不会更改任何文件。"
+        }
+      },
       "tips": {
         "label": "来自 Tia 的提示",
         "show": "显示一条提示",
         "next": "下一条提示",
-        "turnOff": "关闭提示",
+        "showSetting": "显示此设置",
         "hide": "隐藏 Tia",
         "search": "点击我可以查找任何内容：远程存储、配置文件、设置，或者云端的文件。",
         "keys": "按 {{shortcut}} 也可以。",
@@ -2933,7 +3154,14 @@
         "crypt": "文件可以在上传前加密，这样其他人就无法在云端读取它们。为此，请添加一个类型为“crypt”的远程存储。",
         "vault": "还有其他人使用这台设备吗？保管库会用密码锁定应用，并加密它的设置。",
         "backends": "NAS 或另一台电脑上也在运行 rclone 吗？连接到它，就能在这里管理它的任务。",
-        "backup": "把远程存储、配置文件和设置保存到一个文件中，这样就能在另一台电脑上恢复它们。"
+        "backup": "把远程存储、配置文件和设置保存到一个文件中，这样就能在另一台电脑上恢复它们。",
+        "write": "你也可以用自己的话告诉我想做什么，比如“{{example}}”。设置之前，我会先给你看计划。",
+        "speed": "任务会拖慢网速吗？可以限制文件上传和下载的速度。",
+        "dryRun": "不确定“{{profile}}”会改动什么？启动前打开“{{action}}”，就只会显示将要发生的事，不做任何更改。",
+        "onlyProblems": "只告诉我问题",
+        "nothing": "什么都不用告诉我",
+        "settings": "Tia 的设置",
+        "hidden": "Tia 已隐藏。你可以在“偏好设置 › 通用”中重新显示。"
       }
     },
     "rcConsole": {
@@ -3048,6 +3276,10 @@
       }
     },
     "wizard": {
+      "wish": {
+        "wrote": "你写的是：",
+        "rest": "这一点你没有写，其余都准备好了。"
+      },
       "title": "你想做什么？",
       "stepOf": "第 {{current}} 步，共 {{total}} 步",
       "loadFailed": "无法加载你的云存储。",
@@ -3060,7 +3292,9 @@
         "default": "你想用云存储做什么？",
         "subtitle": "用你自己的话选择想做的事。其余由我们设置，在你确认之前不会开始任何操作。",
         "dontShow": "添加云盘后不再自动打开",
-        "dontShowHint": "好的。你可以随时通过顶部的 ⚙ 按钮重新开启。"
+        "dontShowHint": "好的。你可以随时在“偏好设置 › 通用”中重新开启。",
+        "job": "这个任务要做什么？",
+        "folder": "你想对“{{folder}}”做什么？"
       },
       "places": {
         "thisDevice": "此设备",
@@ -3102,7 +3336,13 @@
         },
         "explore": {
           "title": "只是看看或检查一下",
-          "description": "浏览你的文件，或检查某个文件夹是否与云端一致。"
+          "description": "浏览你的文件，或检查某个文件夹是否与云端一致。",
+          "titleCheck": "检查一下",
+          "descriptionCheck": "检查某个文件夹是否与云端一致，或两个云端是否一致。"
+        },
+        "chain": {
+          "title": "依次运行多个任务",
+          "description": "把已有的或新的任务放进一个工作流：顺序和运行时间由你决定，结束时会通知你。"
         }
       },
       "questions": {
@@ -3120,22 +3360,17 @@
         }
       },
       "about": {
-        "title": "有什么区别？",
         "deleted": {
-          "same": "两种方式都会把新增和修改过的文件复制到云端，也都不会改动你的文件夹。",
-          "differ": "“保留在云端”：在这里删除文件后，云端仍会保留。“云端也删除”：云端始终与你的文件夹保持一模一样，所以在这里删除的文件，云端里也会一起删除。"
+          "same": "两种方式都会把新增和修改过的文件复制到云端，也都不会改动你的文件夹。"
         },
         "keepOld": {
-          "same": "两种方式都会把所有文件复制到新的云端。",
-          "differ": "“是的，保留在那里”：旧的云端保持原样。“不，移动过去”：每个文件安全到达新的云端后，就会从旧的云端移除。"
+          "same": "两种方式都会把所有文件复制到新的云端。"
         },
         "device": {
-          "same": "无论选哪种，你的云端都会向家庭网络里的其他设备开放。只有这个应用开着时才有效。",
-          "differ": "网络文件夹可以像普通文件夹一样在 Finder、资源管理器或文件应用中打开，还可以允许更改。网页浏览器只能浏览和下载文件。电视或播放器会自动发现它，只能播放。"
+          "same": "无论选哪种，你的云端都会向家庭网络里的其他设备开放。只有这个应用开着时才有效。"
         },
         "explore": {
-          "same": "两种方式都不会改动任何东西。",
-          "differ": "“浏览我的文件”：在此应用中打开你的云端，浏览其中的文件。“将文件夹与云端比较”：显示此设备上的文件夹与云端之间哪些文件不一样。“将一个云端与另一个比较”：显示两个云端之间哪些文件不一样。"
+          "same": "无论选哪一个，都不会改动任何东西。"
         },
         "where": {
           "stream": "这个文件夹就像一扇门：文件留在云端，在这里显示，打开时才下载。请选一个空文件夹。你放进去的内容也会保存到云端。",
@@ -3182,17 +3417,32 @@
         "explore": {
           "browse": {
             "title": "浏览我的文件",
-            "description": "就像打开一个文件夹：在此应用内浏览你的云端。不会下载或更改任何内容。"
+            "description": "就像打开一个文件夹：在此应用内浏览你的云端。"
           },
           "compare": {
             "title": "将文件夹与云端比较",
-            "description": "就像比较两个文件夹：看看本地文件夹与云端之间有哪些文件不同。不会更改任何内容。"
+            "description": "就像比较两个文件夹：看看本地文件夹与云端之间有哪些文件不同。"
           },
           "compareClouds": {
             "title": "将一个云端与另一个比较",
-            "description": "就像比较两个文件夹：看看你的两个云端之间有哪些文件不同。不会更改任何内容。"
+            "description": "就像比较两个文件夹：看看你的两个云端之间有哪些文件不同。"
           }
         }
+      },
+      "chain": {
+        "heading": "要运行哪些任务？按什么顺序？",
+        "subtitle": "每个任务都会等前一个任务结束。随后工作流会在编辑器中打开，你仍可修改所有内容。",
+        "order": "按运行顺序排列的任务",
+        "add": "添加任务",
+        "moveUp": "上移",
+        "goOn": "即使某个任务失败，也继续运行下一个",
+        "notify": "结束时以及任务失败时发送通知",
+        "profileCopy": "配置文件会以当前的设置加入工作流。之后再修改配置文件，工作流不会随之改变。",
+        "create": "创建工作流",
+        "doneMessage": "工作流已完成。",
+        "failedMessage": "此工作流中有任务失败。",
+        "newJob": "设置新任务",
+        "newJobHint": "回答几个问题，它就会加入工作流。"
       },
       "where": {
         "heading": "在哪里？",
@@ -3241,6 +3491,7 @@
         "advanced": "在完整编辑器中打开",
         "start": "设置并开始",
         "firstRun": "首次运行会比较两边并合并。可能需要一些时间，不会删除任何文件。",
+        "startOnBoot": "手机开机时也启动此应用",
         "startOnLogin": "电脑启动时也启动此应用",
         "mountPlugin": {
           "title": "还需要一样东西",
@@ -3274,6 +3525,7 @@
           "compare": "只比较，不会更改任何内容"
         },
         "schedule": {
+          "appOpen": "只在此应用打开时运行，在后台打开也可以。",
           "watch": "文件发生变化时会自动运行。",
           "startup": "每次应用启动时会自动运行。",
           "startupMount": "每次应用启动时会自动连接。",
@@ -3285,11 +3537,15 @@
           "quickRun": "快捷运行",
           "profile": "主菜单中的配置文件",
           "hintQuickRun": "显示在 Flow › 快捷运行 中。",
-          "hintProfile": "显示在主菜单中“{{remote}}”的页面上，可在那里启动和停止。"
+          "hintProfile": "显示在主菜单中“{{remote}}”的页面上，可在那里启动和停止。",
+          "title": "保存为",
+          "hintWorkflow": "接下来，把它和其他任务一起放进工作流。"
         },
         "wholeCloud": "整个云端",
         "duplicate": "你已经有一个做同样事情的设置：“{{name}}”。",
-        "duplicateShow": "打开"
+        "duplicateShow": "打开",
+        "addToWorkflow": "添加到工作流",
+        "saveOnly": "仅保存"
       },
       "effects": {
         "streamOpen": "打开文件时会从云端下载。",
@@ -3380,6 +3636,7 @@
         "twoWayReady": "首次同步已完成。从现在起两边将始终保持一致。",
         "twoWayFailed": "已设置完成，但首次同步没有完成。",
         "started": "已经开始。你可以在应用中查看进度。",
+        "startedPlanned": "首次运行已经开始。之后会按你选择的方式自动运行。",
         "checkStarted": "检查已开始。完成后，你可以看到哪些文件不一样。",
         "findIt": "之后可以在 Flow › 快捷运行 中找到“{{name}}”。",
         "openFolder": "打开文件夹",
@@ -3402,7 +3659,9 @@
         "failureReason": "出错原因：{{reason}}",
         "streamDrive": "你的云存储现在是 {{path}} 驱动器。",
         "streamAutoDrive": "你的云存储现在是文件资源管理器中的一个新驱动器。",
-        "openFilesApp": "打开“文件”应用"
+        "openFilesApp": "打开“文件”应用",
+        "saved": "已保存。只在你启动时运行。",
+        "savedPlanned": "已保存，会按你选择的方式自动运行。"
       },
       "runNames": {
         "access": "{{remote}} 文件夹",
@@ -3442,15 +3701,6 @@
         "port": "端口：",
         "user": "用户名：",
         "tvName": "在电视上显示为："
-      },
-      "settings": {
-        "title": "向导设置",
-        "subtitle": "这些选择会在下次继续使用。",
-        "afterRemote": "添加云盘后显示此向导",
-        "destinationTitle": "将向导设置的内容保存为",
-        "auto": "自动",
-        "hintAuto": "跟随启动视图：应用从主菜单启动时保存为配置文件，否则保存为 快捷运行。",
-        "done": "完成"
       },
       "undo": {
         "action": "移除此设置",
@@ -3728,7 +3978,8 @@
       "copyPublicLink": "复制公共链接",
       "createFolderWithItems": "用所选项目新建文件夹...",
       "renameMultiple": "批量重命名...",
-      "generateIndex": "生成目录列表"
+      "generateIndex": "生成目录列表",
+      "setUp": "备份或同步文件夹"
     },
     "view": {
       "iconSize": "图标大小",
@@ -3888,7 +4139,9 @@
   "home": {
     "emptyState": {
       "title": "RClone Manager",
-      "description": "轻松管理你的 Rclone 远程存储。"
+      "description": "轻松管理你的 Rclone 远程存储。",
+      "configFile": "已经在用 rclone？选择你的配置文件",
+      "configFileHint": "应用会直接使用这个文件，不会另存副本。"
     },
     "options": {
       "showInTray": "在托盘菜单显示",
@@ -4337,6 +4590,7 @@
       "configChanged": "任务配置在准备期间发生了变化，请重试。",
       "automationNotFound": "未找到自动化",
       "watcherPending": "监视正在等待尚不存在的文件夹：{{paths}}",
+      "watchIncomplete": "{{path}} 中的部分更改将不会被检测到：{{error}}",
       "noLocalPaths": "没有可监视的本地路径",
       "alreadyExists": "ID 为 {{id}} 的自动化已存在",
       "noCronExpression": "自动化没有 cron 表达式",
@@ -4378,11 +4632,11 @@
       "notWritable": "更新路径不可写",
       "ioError": "IO 错误：{{error}}",
       "externallyManaged": "此安装由其软件包管理器或部署系统负责更新。",
-      "disabledByAdministrator": "Application updates have been disabled by the administrator.",
+      "disabledByAdministrator": "应用更新已被管理员禁用。",
       "unsupportedInstallation": "此安装不支持自动安装。",
       "notBuilt": "此版本未包含适用于此安装的自动更新。请手动安装。",
-      "androidInstallPermission": "Allow this app to install updates in Android settings, then retry installation.",
-      "invalidAndroidPackage": "The APK must be a newer version of this application signed by the same publisher.",
+      "androidInstallPermission": "请在 Android 设置中允许此应用安装更新，然后重新安装。",
+      "invalidAndroidPackage": "APK 必须是由同一发布者签名的、此应用的更新版本。",
       "noPrivilegePrompt": "此处无法请求管理员密码（需要带 polkit 代理的 pkexec，或配合 zenity 或 kdialog 的 sudo）。请通过“在 GitHub 查看”下载软件包，然后在终端中安装：{{command}}",
       "authorizationDenied": "未获得管理员权限，更新未安装。",
       "verificationFailed": "无法验证更新：其签名、校验和或元数据不匹配。",
@@ -4961,7 +5215,7 @@
         "invalidCron": "无效的 Cron 表达式",
         "cronDaily": "每天 02:00",
         "watchFolder": "监控文件夹路径",
-        "debounceSeconds": "防抖延迟 (秒)",
+        "debounceSeconds": "最后一次更改后等待（秒）",
         "remote": "远程存储",
         "localOrSelect": "本地 \/ 选择远程",
         "sourcePath": "源路径 (srcFs)",

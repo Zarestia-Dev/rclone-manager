@@ -3,6 +3,7 @@ import { toObservable } from '@angular/core/rxjs-interop';
 import { filter, firstValueFrom, map, skipWhile, timeout } from 'rxjs';
 import {
   BATCH_OP_LABELS,
+  DEFAULT_PROFILE_NAME,
   JOB_STATUS,
   REMOTE_CONFIG_KEYS,
   JobInfo,
@@ -13,6 +14,7 @@ import {
   RepairSheetType,
   SyncOperationType,
 } from '@app/types';
+import { isMobile } from '../infrastructure/platform/api-client.service';
 import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
 import { PathService } from '../infrastructure/platform/path.service';
 import { RemoteFacadeService } from '../facade/remote-facade.service';
@@ -31,24 +33,28 @@ import { JobManagementService } from '../operations/job-management.service';
 import { MountManagementService } from '../operations/mount-management.service';
 import { ServeManagementService } from '../operations/serve-management.service';
 import { QuickRunService } from './quick-run.service';
+import { WorkflowStorageService } from './workflow-storage.service';
+import { findUniqueName } from '../remote/utils/unique-name.util';
+import { generatePrefixedId } from 'src/app/shared/utils';
+import { buildChain, standaloneProfile } from 'src/app/shared/utils/workflow-chain.util';
 import { FILE_REPORT_OPERATIONS } from 'src/app/shared/utils/job-report.util';
 import {
+  ChainJob,
   ExistingSetup,
   WIZARD_OPERATIONS,
-  WizardDestination,
   WizardDestinationSetting,
   WizardNetwork,
   WizardPlan,
   WizardPresets,
   WizardProfileSave,
+  WizardSchedule,
+  WizardSetupKind,
   PreviewResult,
   asDryRun,
   buildPlanProfile,
   buildPreview,
   describeSetup,
   isLoopbackHost,
-  resolveDestination,
-  withoutResync,
 } from 'src/app/shared/utils/wizard.util';
 
 export interface WizardRemote {
@@ -68,7 +74,10 @@ export interface WizardEnvironment {
   readonly isAndroid: boolean;
   /** A mount can go to a drive letter (Windows with a local rclone). */
   readonly canUseDriveLetter: boolean;
-  /** "Start with the computer" exists on this build. */
+  /** This is the app itself, whose schedules run only while it is open; a server always runs. */
+  readonly isApp: boolean;
+  readonly isPhone: boolean;
+  /** "Start with the computer" (or the phone) exists on this build. */
   readonly canStartOnLogin: boolean;
   readonly startsOnLogin: boolean;
 }
@@ -83,28 +92,30 @@ export interface WizardExecution {
 export interface WizardSettings {
   /** Opens the wizard when a new cloud has been added. */
   readonly afterRemote: boolean;
-  /** What the settings say; `auto` follows the startup view. */
-  readonly setting: WizardDestinationSetting;
-  /** Where that puts what the wizard sets up. */
-  readonly destination: WizardDestination;
+  /** Where to keep a setup; `auto` follows the place the wizard was opened from. */
+  readonly destination: WizardDestinationSetting;
 }
 
 /** What tells one setup from another when asking how it is doing. */
 export type SetupIdentity = Pick<ExistingSetup, 'kind' | 'id' | 'name' | 'remoteName'>;
 
-/** What it takes to take a setup back: its name, and for a Quick Run its id. */
-export interface WizardSetupRef {
+/** What it takes to take a setup back: its name, for a Quick Run its id, for a profile what it changed. */
+export interface WizardSetupRef extends Pick<
+  WizardProfileSave,
+  'replacedDefault' | 'addedVfsProfile'
+> {
   readonly name: string;
-  readonly destination?: WizardDestination;
+  readonly destination?: WizardSetupKind;
   readonly quickRun?: { readonly id: string };
   readonly execution?: WizardExecution | null;
 }
 
-export interface WizardApplyResult {
-  readonly destination: WizardDestination;
+export interface WizardApplyResult extends WizardSetupRef {
+  readonly destination: WizardSetupKind;
   /** The name of the Quick Run or of the profile that was saved. */
   readonly name: string;
   readonly quickRun?: QuickRun;
+  /** Null when it was only saved. */
   readonly execution: WizardExecution | null;
   /** The first two-way run finished and the next runs no longer rebuild the listings. */
   readonly firstRunDone?: boolean;
@@ -115,6 +126,9 @@ const ORIGIN = 'quickrun';
 /** A job that was started shows up in the list within this long, or it is taken as lost. */
 const JOB_APPEARS_WITHIN_MS = 30_000;
 const HOME_LABEL = 'titlebar.home';
+
+/** The setting of `general` that starts the app together with this device. */
+const startSetting = (): string => (isMobile() ? 'start_on_boot' : 'start_on_startup');
 
 /**
  * Real data and actions behind the "What do you want to do?" wizard. Everything it shows comes
@@ -137,6 +151,7 @@ export class WizardService extends TauriBaseService {
   private readonly fileSystem = inject(FileSystemService);
   private readonly windowsMountTarget = inject(WindowsMountTargetService);
   private readonly quickRuns = inject(QuickRunService);
+  private readonly workflows = inject(WorkflowStorageService);
   private readonly jobs = inject(JobManagementService);
   private readonly mounts = inject(MountManagementService);
   private readonly serves = inject(ServeManagementService);
@@ -150,28 +165,39 @@ export class WizardService extends TauriBaseService {
   readonly mountPluginCheckSkipped = this.systemHealth.skipMountPluginCheck;
 
   async loadEnvironment(): Promise<WizardEnvironment> {
-    const [configs, drives, startOnLogin] = await Promise.all([
+    const [configs, home, startOnLogin] = await Promise.all([
       this.remoteManagement.getAllRemoteConfigs(),
-      this.remoteManagement.getLocalDrives().catch((): LocalDrive[] => []),
-      this.appSettings.getSettingValue<boolean>('general.start_on_startup'),
+      this.home(),
+      this.appSettings.getSettingValue<boolean>(`general.${startSetting()}`),
     ]);
     const remotes = Object.entries(configs).map(([name, config]) => ({
       name,
       type: String((config as { type?: unknown } | null)?.type ?? ''),
     }));
-    const homeDrive = drives.find(d => d.label === HOME_LABEL) ?? drives[0];
-    const home = homeDrive?.name || undefined;
     return {
       remotes,
       home,
       // The drive list leaves the space of a folder that is not a mount point at 0; rclone knows.
       homeFree: home ? await this.localFree(home) : undefined,
-      isRemoteHost: !this.isTauri || !this.backend.isLocalBackend(),
+      isRemoteHost: this.isRemoteHost(),
       isAndroid: this.backend.isAndroid(),
       canUseDriveLetter: this.fileSystem.canSelectDriveLetter(),
+      isApp: this.isTauri,
+      isPhone: isMobile(),
       canStartOnLogin: startOnLogin !== undefined,
       startsOnLogin: startOnLogin === true,
     };
+  }
+
+  /** Home folder of the machine rclone runs on, when rclone reports one. */
+  async home(): Promise<string | undefined> {
+    const drives = await this.remoteManagement.getLocalDrives().catch((): LocalDrive[] => []);
+    return (drives.find(d => d.label === HOME_LABEL) ?? drives[0])?.name || undefined;
+  }
+
+  /** The files live on another machine: the server web UI or a remote rclone backend. */
+  isRemoteHost(): boolean {
+    return !this.isTauri || !this.backend.isLocalBackend();
   }
 
   /** Used and free bytes on the remote; empty when the backend does not report them. */
@@ -218,7 +244,7 @@ export class WizardService extends TauriBaseService {
       const { free } = await this.systemInfo.getLocalDiskUsage(dir);
       if (typeof free === 'number') return free;
     } catch (error) {
-      console.error('[Wizard] No free space for', dir, { about: aboutError, du: error });
+      console.debug('[Wizard] No free space for', dir, { about: aboutError, du: error });
     }
     return undefined;
   }
@@ -256,10 +282,10 @@ export class WizardService extends TauriBaseService {
   }
 
   /**
-   * Where a new mount or two-way copy of this remote goes by default: a free drive letter for a
+   * Where a new mount or download of this remote goes by default: a free drive letter for a
    * mount on Windows, otherwise the folder the app's settings choose.
    */
-  async defaultLocalPath(remoteName: string, kind: 'mount' | 'bisync'): Promise<string> {
+  async defaultLocalPath(remoteName: string, kind: 'mount' | 'copy'): Promise<string> {
     try {
       if (kind === 'mount') {
         const letter = await this.windowsMountTarget.defaultDriveLetter(remoteName);
@@ -354,48 +380,34 @@ export class WizardService extends TauriBaseService {
     }
   }
 
-  /** The wizard's own settings, and where they say it keeps what it sets up. */
+  /** The wizard's own settings. */
   async settings(): Promise<WizardSettings> {
-    const [afterRemote, destination, defaultView] = await Promise.all([
+    const [afterRemote, destination] = await Promise.all([
       this.appSettings.getSettingValue<boolean>('wizard.after_remote'),
       this.appSettings.getSettingValue<string>('wizard.destination'),
-      this.appSettings.getSettingValue<string>('general.default_view'),
-    ]).catch(() => [undefined, undefined, undefined]);
-    const setting = destination === 'quick_run' || destination === 'profile' ? destination : 'auto';
+    ]).catch(() => [undefined, undefined]);
     return {
       afterRemote: afterRemote !== false,
-      setting,
-      destination: resolveDestination(setting, defaultView),
+      destination: destination === 'quick_run' || destination === 'profile' ? destination : 'auto',
     };
-  }
-
-  /** `auto` becomes the destination the startup view asks for. */
-  async resolveDestination(setting: WizardDestinationSetting): Promise<WizardDestination> {
-    const defaultView = await this.appSettings
-      .getSettingValue<string>('general.default_view')
-      .catch(() => undefined);
-    return resolveDestination(setting, defaultView);
   }
 
   saveAfterRemote(value: boolean): Promise<void> {
     return this.appSettings.saveSetting('wizard', 'after_remote', value);
   }
 
-  saveDestination(setting: WizardDestinationSetting): Promise<void> {
-    return this.appSettings.saveSetting('wizard', 'destination', setting);
-  }
-
   /**
-   * Saves the operation as a Quick Run or as a profile of the remote and starts it. A two-way
-   * copy runs its first run with `--resync` and keeps what it saved without it once that run
-   * succeeds.
+   * Saves the operation as a Quick Run or as a profile of the remote and, unless `start` is
+   * false, starts it. A profile that cannot start is taken back, so that trying again does not
+   * leave one more each time.
    */
   async apply(
     input: QuickRunInput,
     wizardPlan: WizardPlan,
     options: {
-      destination?: WizardDestination;
-      startOnLogin?: boolean;
+      destination?: WizardSetupKind;
+      start?: boolean;
+      startWithDevice?: boolean;
       onStarted?: (executeId: string) => void;
     } = {}
   ): Promise<WizardApplyResult | null> {
@@ -403,36 +415,54 @@ export class WizardService extends TauriBaseService {
       .createRequiredDirectoriesForOperation(input.operationType, input.config.rclone)
       .catch(error => console.warn('[Wizard] Could not prepare the folders:', error));
 
-    const result =
-      options.destination === 'profile'
-        ? await this.startProfile(input, options.onStarted)
-        : await this.startQuickRun(input, options.onStarted);
-    if (!result) return null;
-
-    if (options.startOnLogin) {
-      await this.appSettings
-        .saveSetting('general', 'start_on_startup', true)
-        .catch(error => console.warn('[Wizard] Could not turn on start with the system:', error));
+    const { destination, start = true, onStarted } = options;
+    const saved =
+      destination === 'profile' ? await this.saveProfile(input) : await this.saveQuickRun(input);
+    if (!saved) return null;
+    if (options.startWithDevice) await this.startWithDevice();
+    if (!start) return saved;
+    try {
+      return await this.run(input, wizardPlan, saved, onStarted);
+    } catch (error) {
+      await this.undo(saved, input.remoteName, input.operationType).catch(undoError =>
+        console.error('[Wizard] Could not take back what did not start:', undoError)
+      );
+      throw error;
     }
+  }
 
-    const executeId = result.execution?.executeId;
+  /**
+   * Starts what was saved. The first run of a two-way copy is a part of setting it up, so this
+   * waits until it has ended.
+   */
+  async run(
+    { remoteName, operationType }: Pick<QuickRunInput, 'remoteName' | 'operationType'>,
+    wizardPlan: WizardPlan,
+    saved: WizardApplyResult,
+    onStarted?: (executeId: string) => void
+  ): Promise<WizardApplyResult> {
+    const execution = saved.quickRun
+      ? await this.quickRuns.start(saved.quickRun.id)
+      : await this.startProfile(remoteName, operationType, saved.name);
+    const result = { ...saved, execution };
+    const executeId = execution?.executeId;
+    if (executeId) onStarted?.(executeId);
     if (!executeId || !wizardPlan.firstRunResync) return result;
     // A job that is lost counts as a first run that did not finish.
     const job = await this.waitForJob(executeId).catch(() => undefined);
-    if (job?.status !== JOB_STATUS.Completed) return { ...result, firstRunDone: false };
-    await this.keepWithoutResync(input, result);
-    return { ...result, firstRunDone: true };
+    return { ...result, firstRunDone: job?.status === JOB_STATUS.Completed };
   }
 
-  private async startQuickRun(
-    input: QuickRunInput,
-    onStarted?: (executeId: string) => void
-  ): Promise<WizardApplyResult | null> {
+  /** Turns on the setting that starts the app together with the computer or the phone. */
+  async startWithDevice(): Promise<void> {
+    await this.appSettings
+      .saveSetting('general', startSetting(), true)
+      .catch(error => console.warn('[Wizard] Could not turn on start with the system:', error));
+  }
+
+  private async saveQuickRun(input: QuickRunInput): Promise<WizardApplyResult | null> {
     const quickRun = await this.quickRuns.save(input);
-    if (!quickRun) return null;
-    const execution = await this.quickRuns.start(quickRun.id);
-    if (execution?.executeId) onStarted?.(execution.executeId);
-    return { destination: 'quick_run', name: quickRun.name, quickRun, execution };
+    return quickRun && { destination: 'quick_run', name: quickRun.name, quickRun, execution: null };
   }
 
   /**
@@ -449,38 +479,38 @@ export class WizardService extends TauriBaseService {
     return all[remoteName] ?? {};
   }
 
-  private async startProfile(
-    input: QuickRunInput,
-    onStarted?: (executeId: string) => void
-  ): Promise<WizardApplyResult | null> {
-    const { remoteName, operationType } = input;
-    const profile = buildPlanProfile(input, await this.remoteSettings(remoteName));
+  private async saveProfile(input: QuickRunInput): Promise<WizardApplyResult | null> {
+    const profile = await this.planProfile(input);
     if (!profile) return null;
-    await this.appSettings.saveRemoteSettings(remoteName, profile.settings);
+    const { settings, ...saved } = profile;
+    await this.appSettings.saveRemoteSettings(input.remoteName, settings);
+    return { destination: 'profile', ...saved, execution: null };
+  }
 
-    let execution: WizardExecution;
+  private async startProfile(
+    remoteName: string,
+    operationType: PrimaryActionType,
+    profileName: string
+  ): Promise<WizardExecution> {
     if (operationType === 'mount') {
-      await this.mounts.mountRemoteProfile(remoteName, profile.name, 'dashboard');
-      execution = {};
-    } else if (operationType === 'serve') {
-      const started = await this.serves.startServeProfile(remoteName, profile.name);
-      execution = { serveAddr: started.addr };
-    } else {
-      await this.jobs.startProfileBatch(BATCH_OP_LABELS[operationType as SyncOperationType], {
-        remoteName,
-        profileName: profile.name,
-        source: 'dashboard',
-      });
-      const job = await this.waitForProfileJob(remoteName, profile.name);
-      execution = { executeId: job?.execute_id };
-      if (job) onStarted?.(job.execute_id);
+      await this.mounts.mountRemoteProfile(remoteName, profileName, 'dashboard');
+      return {};
     }
-    return { destination: 'profile', name: profile.name, execution };
+    if (operationType === 'serve') {
+      const { addr } = await this.serves.startServeProfile(remoteName, profileName);
+      return { serveAddr: addr };
+    }
+    const jobid = await this.jobs.startProfileBatch(
+      BATCH_OP_LABELS[operationType as SyncOperationType],
+      { remoteName, profileName, source: 'dashboard' }
+    );
+    return { executeId: (await this.waitForJobId(jobid))?.execute_id };
   }
 
   /**
    * Takes back what `apply` set up: stops what runs from it, then deletes the Quick Run or the
-   * profile. The files in the cloud and on this computer are never touched.
+   * profile and puts back the Default profile it replaced. The files in the cloud and on this
+   * computer are never touched.
    */
   async undo(
     result: WizardSetupRef,
@@ -507,30 +537,15 @@ export class WizardService extends TauriBaseService {
     const settings = await this.remoteSettings(remoteName);
     const profiles = { ...(settings[configKey] as Record<string, unknown> | undefined) };
     delete profiles[result.name];
-    await this.appSettings.saveRemoteSettings(remoteName, { [configKey]: profiles });
-  }
-
-  /** Saves the profile again without the flag that only its first run needs. */
-  private async keepWithoutResync(input: QuickRunInput, result: WizardApplyResult): Promise<void> {
-    if (result.quickRun) {
-      await this.quickRuns.save({
-        id: result.quickRun.id,
-        name: result.quickRun.name,
-        description: result.quickRun.description,
-        operationType: result.quickRun.operationType,
-        remoteName: result.quickRun.remoteName,
-        config: withoutResync(result.quickRun.config),
-      });
-      return;
+    if (result.replacedDefault) profiles[DEFAULT_PROFILE_NAME] = result.replacedDefault;
+    const changed: Record<string, unknown> = { [configKey]: profiles };
+    if (result.addedVfsProfile) {
+      const vfsKey = REMOTE_CONFIG_KEYS.vfs;
+      const vfsProfiles = { ...(settings[vfsKey] as Record<string, unknown> | undefined) };
+      delete vfsProfiles[result.addedVfsProfile];
+      changed[vfsKey] = vfsProfiles;
     }
-    const settings = await this.remoteSettings(input.remoteName);
-    const configKey = REMOTE_CONFIG_KEYS[input.operationType];
-    const profiles = settings[configKey] as Record<string, QuickRunInput['config']> | undefined;
-    const saved = profiles?.[result.name];
-    if (!saved) return;
-    await this.appSettings.saveRemoteSettings(input.remoteName, {
-      [configKey]: { ...profiles, [result.name]: withoutResync(saved) },
-    });
+    await this.appSettings.saveRemoteSettings(remoteName, changed);
   }
 
   /**
@@ -571,6 +586,43 @@ export class WizardService extends TauriBaseService {
     return setups;
   }
 
+  /** Saves the jobs as a workflow that runs them one after another, and gives its id. */
+  async createChain(
+    jobs: readonly ChainJob[],
+    schedule: WizardSchedule,
+    goOn: boolean,
+    notify: boolean
+  ): Promise<string> {
+    const name = findUniqueName(
+      jobs.map(job => job.name).join(' → '),
+      this.workflows.workflows().map(workflow => workflow.name)
+    );
+    const text = (key: string): string => this.translate.instant(key, { name });
+    const settings = this.remoteFacade.remoteSettings();
+    const workflow = buildChain(
+      {
+        name,
+        jobs,
+        schedule,
+        goOn,
+        messages: notify
+          ? {
+              done: text('modals.wizard.chain.doneMessage'),
+              failed: text('modals.wizard.chain.failedMessage'),
+            }
+          : null,
+      },
+      generatePrefixedId('wf'),
+      text,
+      job =>
+        job.kind === 'new'
+          ? job.options
+          : standaloneProfile(settings[job.remoteName], job.operationType, job.name)
+    );
+    await this.workflows.saveWorkflow(workflow);
+    return workflow.id;
+  }
+
   /** The live job of an execution, for showing its progress. */
   job(executeId: string): JobInfo | undefined {
     return this.jobs.jobs().find(job => job.execute_id === executeId);
@@ -592,18 +644,11 @@ export class WizardService extends TauriBaseService {
     return this.fileSystem.openInFiles(path);
   }
 
-  /** The job a profile started, which carries the profile's name as its starter. */
-  private waitForProfileJob(remoteName: string, profileName: string): Promise<JobInfo | undefined> {
+  /** The job with this id, once the list has it. */
+  private waitForJobId(jobid: number): Promise<JobInfo | undefined> {
     return firstValueFrom(
       toObservable(this.jobs.jobs, { injector: this.injector }).pipe(
-        map(list =>
-          list.find(
-            job =>
-              job.remote_name === remoteName &&
-              job.starter?.kind === 'profile' &&
-              job.starter.name === profileName
-          )
-        ),
+        map(list => list.find(job => job.jobid === jobid)),
         filter((job): job is JobInfo => !!job),
         timeout(10_000)
       )

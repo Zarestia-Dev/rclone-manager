@@ -42,6 +42,7 @@ import { JobsPanelComponent } from '../../../../shared/detail-shared/jobs-panel/
 import { SettingsPanelComponent } from '../../../../shared/detail-shared/settings-panel/settings-panel.component';
 import { OriginFilterBarComponent } from '../../../../shared/overviews-shared/origin-filter-bar/origin-filter-bar.component';
 import { AutomationCardComponent } from '../../../../shared/detail-shared/automation-card/automation-card.component';
+import { ModalService } from 'src/app/services/ui/modal.service';
 import { IconService } from 'src/app/services/ui/icon.service';
 import { AutomationService } from 'src/app/services/operations/automation.service';
 import { WorkflowStorageService } from 'src/app/services/flow/workflow-storage.service';
@@ -93,6 +94,7 @@ export class GeneralDetailComponent {
   private readonly workflowStorage = inject(WorkflowStorageService);
   private readonly pathService = inject(PathService);
   private readonly dialog = inject(MatDialog);
+  private readonly modalService = inject(ModalService);
   private readonly destroyRef = inject(DestroyRef);
 
   // Inputs
@@ -147,6 +149,10 @@ export class GeneralDetailComponent {
 
   onCreateQuickRunForRemote(): void {
     this.quickRunService.openEditor(undefined, undefined, this.selectedRemote().name);
+  }
+
+  openWizard(): void {
+    this.modalService.openWizard({ remoteName: this.selectedRemote().name });
   }
 
   onOpenQuickRunInFiles(event: OpenInFilesEvent | string, qr?: QuickRun): void {

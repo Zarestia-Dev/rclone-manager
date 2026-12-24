@@ -11,6 +11,7 @@ import {
 } from './profile-mapper.utils';
 import {
   closestName,
+  fold,
   getConfigOptionFlags,
   highlightParts,
   isFlagSearch,
@@ -193,9 +194,41 @@ describe('search scoring', () => {
     };
     expect(scoreSearch('general.restrict', target)).toBe(100);
     expect(scoreSearch('restrict', target)).toBe(100);
-    expect(scoreSearch('values', target)).toBe(40);
+    expect(scoreSearch('restrict values', { title: 'Restrict Values' })).toBe(50);
+    expect(scoreSearch('values', target)).toBe(45);
+    expect(scoreSearch('alues', target)).toBe(40);
     expect(scoreSearch('secrets interface', target)).toBe(10);
     expect(scoreSearch('secrets unrelated', target)).toBe(0);
+  });
+
+  it('knows the plural of a word in the name, and no longer word that only starts the same', () => {
+    expect(scoreSearch('templates', { names: ['Template Manager'] })).toBe(10);
+    expect(scoreSearch('temalar', { title: 'Koyu tema' })).toBe(10);
+    expect(scoreSearch('templates remote', { names: ['Template Manager'] })).toBe(0);
+    expect(scoreSearch('logical', { title: 'View log' })).toBe(0);
+    expect(scoreSearch('downloads', { title: 'Shut down' })).toBe(0);
+  });
+});
+
+describe('search without accents', () => {
+  it('folds the text letter for letter', () => {
+    expect(fold('FOTOĞRAFLARIM', 'tr')).toBe('fotograflarim');
+    expect(fold('Všetky Súbory')).toBe('vsetky subory');
+    // Marks that make another letter in other scripts stay, but ё is typed as е.
+    expect(fold('Йод ещё')).toBe('йод еще');
+    expect(fold('ガイド')).toBe('ガイド');
+    for (const text of ['İSTANBUL', 'Straße', 'ﬁ', '👍 ok']) {
+      expect(fold(text)).toHaveLength(text.length);
+    }
+  });
+
+  it('finds a word typed without its marks, and marks it as it is written', () => {
+    expect(scoreSearch('genisligi', { names: ['Bant Genişliği Sınırı'] })).toBeGreaterThan(0);
+    expect(highlightParts('Bant Genişliği Sınırı', 'genisligi')).toEqual([
+      { text: 'Bant ', hit: false },
+      { text: 'Genişliği', hit: true },
+      { text: ' Sınırı', hit: false },
+    ]);
   });
 });
 
@@ -208,6 +241,17 @@ describe('search highlighting', () => {
   it('marks the words of a query', () => {
     expect(marked('VFS Cache Mode', 'cache mode')).toBe('VFS [Cache] [Mode]');
     expect(marked('Keep a local copy', 'LOCAL')).toBe('Keep a [local] copy');
+  });
+
+  it('takes every apostrophe for the same', () => {
+    expect(marked('Don’t ask', "don't")).toBe('[Don’t] ask');
+  });
+
+  it('marks a single letter only when it is the whole query', () => {
+    expect(marked('Search a local page', 'a page')).toBe('Search a local [page]');
+    expect(marked('Port', 'p')).toBe('[P]ort');
+    expect(marked('--port', '--p')).toBe('--[p]ort');
+    expect(marked('写 cache', '写 cache')).toBe('[写] [cache]');
   });
 
   it('marks a flag across its separators, ignoring the value', () => {

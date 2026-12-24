@@ -1,0 +1,50 @@
+.chain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    flex-direction: row;
+    align-items: center;
+    padding: var(--space-sm);
+
+    > mat-icon {
+      flex: none;
+      color: var(--tone);
+    }
+  }
+}
+
+.number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  color: var(--tone);
+  background: rgba(var(--tone-rgb), 0.15);
+  border-radius: 50%;
+}
+
+// Jobs are many and short, so their cards are lower than the choices of the wizard.
+.jobs {
+  gap: var(--space-xs);
+
+  .choice-card {
+    min-height: 0;
+    padding: var(--space-sm);
+
+    > mat-icon {
+      flex: none;
+
+      &:first-child {
+        color: var(--tone);
+      }
+    }
+  }
+}

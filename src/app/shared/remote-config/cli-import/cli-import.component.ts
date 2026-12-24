@@ -8,6 +8,8 @@ import {
   output,
   signal,
   computed,
+  linkedSignal,
+  untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -70,6 +72,8 @@ export class CliImportComponent {
   readonly remoteType = input('');
   readonly activeStep = input<EditTarget>(null);
   readonly isQuickRun = input(false);
+  /** A command that is given from the start; its preview opens by itself. */
+  readonly command = input('');
   /** A template keeps options only: no paths are offered, and the options are applied to it. */
   readonly isTemplate = input(false);
   readonly existingProfiles = input<Record<SharedProfileType, string[]>>(
@@ -80,7 +84,7 @@ export class CliImportComponent {
   protected readonly operationTone = OPERATION_TONE;
 
   // State Signals
-  readonly cliInput = signal('');
+  readonly cliInput = linkedSignal(() => this.command());
   readonly importResult = signal<ImportResult | null>(null);
   readonly profileMode = signal<ImportMode>('new');
   readonly newProfileName = signal('');
@@ -90,6 +94,9 @@ export class CliImportComponent {
   readonly selectedOverrideProfile = signal('');
 
   constructor() {
+    effect(() => {
+      if (this.command()) untracked(() => void this.previewImport());
+    });
     // The tools sit at the top of a scrolled form: bring an opened one into view.
     effect(() => {
       if (this.visible()) {

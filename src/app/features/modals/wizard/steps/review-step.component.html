@@ -47,30 +47,57 @@
       </ul>
 
       <!-- When it starts is not something it does to the files: its own, quieter list. -->
-      <ul class="effect-list when-lines">
-        @for (line of state.scheduleLines(); track line.key) {
-          <li data-tone="dim">
-            <mat-icon [svgIcon]="line.icon" aria-hidden="true"></mat-icon>
-            <span>
-              {{ 'modals.wizard.review.schedule.' + line.key | translate: { when: line.when } }}
-            </span>
-          </li>
-        }
-      </ul>
+      @if (state.destination() !== 'workflow') {
+        <ul class="effect-list when-lines">
+          @for (line of state.scheduleLines(); track line.key) {
+            <li data-tone="dim">
+              <mat-icon [svgIcon]="line.icon" aria-hidden="true"></mat-icon>
+              <span>
+                {{ 'modals.wizard.review.schedule.' + line.key | translate: { when: line.when } }}
+              </span>
+            </li>
+          }
+        </ul>
+      }
+    </div>
 
-      <!-- Where the setup is kept, in the words of the settings. -->
-      <p class="hint saved-note">
-        <mat-icon
-          [svgIcon]="state.destination() === 'profile' ? 'server' : 'quick-run'"
-          aria-hidden="true"
-        ></mat-icon>
-        {{
-          (state.destination() === 'profile'
-            ? 'modals.wizard.review.destination.hintProfile'
-            : 'modals.wizard.review.destination.hintQuickRun'
-          ) | translate: { remote: state.remoteName() }
-        }}
-      </p>
+    <!-- Its name, and where it is kept: chosen by the place the wizard was opened from. -->
+    <div class="detail-card">
+      <mat-form-field floatLabel="always">
+        <mat-label>{{ 'modals.wizard.where.shareNameLabel' | translate }}</mat-label>
+        <input
+          matInput
+          autocomplete="off"
+          [placeholder]="state.suggestedName()"
+          [ngModel]="state.ownName()"
+          (ngModelChange)="state.ownName.set($event)"
+        />
+      </mat-form-field>
+      @if (!state.jobOnly()) {
+        <div
+          class="destinations"
+          role="group"
+          [attr.aria-label]="'modals.wizard.review.destination.title' | translate"
+        >
+          <span>{{ 'modals.wizard.review.destination.title' | translate }}</span>
+          @for (destination of state.destinations(); track destination) {
+            <button
+              appPill
+              type="button"
+              [selected]="state.destination() === destination"
+              (click)="state.chooseDestination(destination)"
+            >
+              <mat-icon [svgIcon]="destinationLook[destination].icon"></mat-icon>
+              {{ destinationLook[destination].label | translate }}
+            </button>
+          }
+        </div>
+        <p class="hint">
+          {{
+            destinationLook[state.destination()].hint | translate: { remote: state.remoteName() }
+          }}
+        </p>
+      }
     </div>
 
     @if (state.details().length) {
@@ -150,7 +177,7 @@
         [checked]="state.startOnLogin()"
         (change)="state.startOnLogin.set($event.checked)"
       >
-        {{ 'modals.wizard.review.startOnLogin' | translate }}
+        {{ state.startOnLoginLabel() | translate }}
       </mat-slide-toggle>
     }
 
@@ -324,8 +351,10 @@
       <app-alert-banner severity="error" [title]="'modals.wizard.applyFailed' | translate" />
     }
 
-    <button matButton type="button" class="advanced" (click)="state.openAdvanced()">
-      {{ 'modals.wizard.review.advanced' | translate }}
-    </button>
+    @if (state.destination() !== 'workflow') {
+      <button matButton type="button" class="advanced" (click)="state.openAdvanced()">
+        {{ 'modals.wizard.review.advanced' | translate }}
+      </button>
+    }
   </section>
 }

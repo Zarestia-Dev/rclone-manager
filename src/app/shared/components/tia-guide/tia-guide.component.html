@@ -1,0 +1,31 @@
+<ng-template #balloon let-step let-side="side">
+  <app-tia-says
+    class="tia-guide"
+    role="region"
+    [attr.aria-label]="'modals.tia.guide.label' | translate"
+    [topic]="step.text"
+    [side]="side"
+    [facing]="facing()"
+  >
+    <div class="guide-top">
+      <p>{{ step.text }}</p>
+      <button
+        type="button"
+        class="action-button"
+        (click)="close()"
+        [attr.title]="'common.close' | translate"
+        [attr.aria-label]="'common.close' | translate"
+      >
+        <mat-icon svgIcon="circle-xmark"></mat-icon>
+      </button>
+    </div>
+    @if (steps().length > 1) {
+      <div class="guide-actions">
+        <span class="count">{{ index() + 1 }} / {{ steps().length }}</span>
+        <button matButton="tonal" type="button" (click)="next()">
+          {{ (index() + 1 < steps().length ? 'common.next' : 'modals.tia.guide.done') | translate }}
+        </button>
+      </div>
+    }
+  </app-tia-says>
+</ng-template>

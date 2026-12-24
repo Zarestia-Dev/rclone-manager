@@ -21,8 +21,11 @@
 
 .failure-reason {
   max-width: 520px;
+  // What rclone reports can run over a whole page.
+  max-height: 160px;
+  margin: 0;
+  overflow-y: auto;
   color: var(--warn-color);
-  text-align: center;
   user-select: text;
   overflow-wrap: anywhere;
 }
@@ -32,6 +35,10 @@
   flex-direction: column;
   gap: var(--space-sm);
   align-items: center;
+
+  button:not(:disabled) {
+    color: var(--tone-text);
+  }
 
   .hint {
     max-width: 420px;
@@ -60,7 +67,7 @@
 }
 
 .share-label {
-  color: var(--dim-color);
+  color: var(--dim-color-text);
   font-size: var(--font-size-sm);
   font-weight: 600;
 }
@@ -112,7 +119,7 @@
     display: flex;
     gap: var(--space-xs);
     align-items: center;
-    color: var(--dim-color);
+    color: var(--dim-color-text);
   }
 
   dd {

@@ -10,7 +10,6 @@ $wave: 1500ms;
 $idea: 900ms;
 $nod: 640ms;
 $sigh: 1300ms;
-$somersault: 1250ms;
 $cheer: 1300ms;
 $stretch: 1500ms;
 // How fast a press squashes the body.
@@ -136,7 +135,6 @@ svg {
 // drift while an ear flaps inside them: the body squashes on the ground under its middle, and
 // each ear swings from its root (0, 4 in the leaf's own frame).
 .motion,
-.roll,
 .turn,
 .ears,
 .eyes,
@@ -149,11 +147,6 @@ svg {
 .motion,
 .turn {
   transform-origin: 60px 106px;
-}
-
-// A somersault turns round the middle of the body.
-.roll {
-  transform-origin: 60px 73px;
 }
 
 .ears {
@@ -520,28 +513,6 @@ svg {
   @include smile(1500ms, 150ms);
 }
 
-// ---- Turning a somersault ----
-
-[data-body="somersault"] {
-  .motion {
-    animation: mascot-somersault $somersault linear;
-  }
-
-  .roll {
-    animation: mascot-roll $somersault linear;
-  }
-
-  .ear {
-    animation: mascot-ear-somersault $somersault ease-in-out;
-  }
-
-  .shadow {
-    animation: mascot-shadow-somersault $somersault ease-in-out;
-  }
-
-  @include smile(1500ms, 150ms);
-}
-
 // ---- Leaping here from somewhere else ----
 // The component opens .stage as a popover for the leap, so nothing on the way covers, clips or fades
 // it. It stands where Tia lands and moves there in a straight line; the drawing in it rises and falls.
@@ -598,6 +569,12 @@ svg {
 
   .happy {
     animation: mascot-happy var(--leap) linear var(--head-start);
+  }
+
+  // Still on the ground where the leap starts.
+  &.waiting,
+  &.waiting * {
+    animation-play-state: paused;
   }
 }
 

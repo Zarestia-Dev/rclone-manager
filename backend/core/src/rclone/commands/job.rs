@@ -1,4 +1,5 @@
 use crate::context::AppHandle;
+use futures::future::BoxFuture;
 use log::{error, info, warn};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -11,9 +12,13 @@ use crate::rclone::backend::{
 };
 use crate::rclone::endpoints::core;
 use crate::rclone::endpoints::job;
+use crate::rclone::endpoints::sync;
 use crate::rclone::engine::error_mapper::map_or_wrap_job_error;
 use crate::rclone::state::automations::AutomationsCache;
 use crate::rclone::state::job_report::job_report;
+use crate::services::flow::quick_run::commands as quick_run;
+use crate::services::settings::AppSettingsManager;
+use crate::services::settings::remote::manager::save_remote_settings;
 use crate::utils::app::notification::{JobEvent, NotificationEvent, Run, Target, notify};
 use crate::utils::logging::log::log_operation;
 use crate::utils::types::jobs::JobCache;
@@ -22,6 +27,7 @@ use crate::utils::types::jobs::JobStatus;
 use crate::utils::types::jobs::JobType;
 use crate::utils::types::logs::LogLevel;
 use crate::utils::types::origin::Origin;
+use crate::utils::types::remotes::OperationType;
 use crate::utils::types::starter::{self, Starter};
 
 use super::common::redact_value;
@@ -120,6 +126,9 @@ pub struct JobMetadata {
     pub(crate) vss_session: Option<Arc<crate::services::backup::vss::Session>>,
     #[serde(skip)]
     pub(crate) vss_chain_continues: bool,
+    /// The job rebuilds the listings of a bisync, which is over once it succeeds ([`end_resync`]).
+    #[serde(skip)]
+    resync: bool,
 }
 
 impl JobMetadata {
@@ -146,6 +155,7 @@ impl JobMetadata {
             adopted: false,
             vss_session: None,
             vss_chain_continues: false,
+            resync: false,
         }
     }
 
@@ -495,6 +505,7 @@ pub async fn submit_job_with_options(
         None => JobContext::active(&app).await,
     };
     metadata.prepare_execution();
+    metadata.resync = is_resync(&payload) && !metadata.dry_run;
     let request = JobRequest::for_retry(endpoint, &payload, &metadata).map(Arc::new);
     let jobid = send_job_request(
         &app,
@@ -546,6 +557,61 @@ pub async fn submit_job_with_options(
     Ok(JobSubmission {
         job_id: jobid,
         output,
+    })
+}
+
+fn is_resync(payload: &Value) -> bool {
+    payload["inputs"].as_array().is_some_and(|inputs| {
+        inputs
+            .iter()
+            .any(|input| input["_path"] == sync::BISYNC && input["resync"] == true)
+    })
+}
+
+/// Turns "resync" off in the profile or the Quick Run whose resync succeeded. It is for one run:
+/// left on, every later run would bring back the files that were deleted on one side.
+///
+/// Boxed: saving re-reads the automations, which start jobs, so the types would never end.
+fn end_resync(
+    app: AppHandle,
+    backend_name: String,
+    remote_name: String,
+    starter: Starter,
+) -> BoxFuture<'static, Result<(), String>> {
+    Box::pin(async move {
+        match starter {
+            Starter::Profile { name } => {
+                let (_, settings) = app
+                    .state::<BackendManager>()
+                    .active_remote_settings(
+                        &app.state::<AppSettingsManager>(),
+                        &remote_name,
+                        Some(&backend_name),
+                    )
+                    .await?;
+                let mut profiles = settings
+                    .get_configs(OperationType::Bisync)
+                    .cloned()
+                    .unwrap_or_default();
+                let resync = profiles
+                    .get_mut(&name)
+                    .and_then(|profile| profile.rclone.as_object_mut()?.remove("resync"));
+                if resync.is_none() {
+                    return Ok(());
+                }
+                let changed = json!({ "bisyncConfigs": profiles });
+                save_remote_settings(app, remote_name, changed, Some(backend_name)).await
+            }
+            Starter::QuickRun { id, .. } => {
+                // The Quick Runs of another backend cannot be reached; its next run ends it.
+                if app.state::<BackendManager>().get_active_name().await != backend_name {
+                    return Ok(());
+                }
+                quick_run::end_resync(&app, &id).await
+            }
+            // The options of a workflow are in its nodes, for its editor to change.
+            Starter::Workflow(_) => Ok(()),
+        }
     })
 }
 
@@ -1051,6 +1117,24 @@ async fn handle_job_completion(
             context.transport.clone(),
             &metadata.group_name(),
         );
+    }
+
+    if outcome.success
+        && metadata.resync
+        && let Some(starter) = metadata.starter.clone()
+    {
+        let ended = end_resync(
+            app.clone(),
+            context.backend_name.clone(),
+            metadata.remote_name.clone(),
+            starter,
+        );
+        // Saving waits for a backend switch, which must not hold up what waits for this job.
+        crate::utils::spawn(async move {
+            if let Err(error) = ended.await {
+                warn!("Could not turn off resync after job {jobid}: {error}");
+            }
+        });
     }
 
     let announced = crate::services::automation::engine::finish_job_execution(
@@ -1719,6 +1803,113 @@ mod tests {
             Arc::new(RoutingTransport::new(app.clone())),
         ));
         (app, backend)
+    }
+
+    #[test]
+    fn only_a_bisync_that_rebuilds_its_listings_is_a_resync() {
+        let batch = |input: Value| json!({ "inputs": [input] });
+        assert!(is_resync(&batch(
+            json!({"_path": "sync/bisync", "resync": true})
+        )));
+        assert!(!is_resync(&batch(
+            json!({"_path": "sync/bisync", "resync": false})
+        )));
+        assert!(!is_resync(&batch(json!({"_path": "sync/bisync"}))));
+        assert!(!is_resync(&batch(
+            json!({"_path": "sync/sync", "resync": true})
+        )));
+        assert!(!is_resync(&json!({})));
+    }
+
+    #[tokio::test]
+    async fn a_resync_that_succeeded_is_turned_off_where_it_was_saved() {
+        use crate::services::settings::schema::AppSettings;
+
+        let directory = tempfile::tempdir().unwrap();
+        let settings: AppSettingsManager = rcman::SettingsManager::builder("job-test", "1.0.0")
+            .with_config_dir(directory.path())
+            .with_schema::<AppSettings>()
+            .with_sub_settings(rcman::SubSettingsConfig::new("remotes").with_profiles())
+            .with_sub_settings(rcman::SubSettingsConfig::singlefile("quick_runs").with_profiles())
+            .with_sub_settings(rcman::SubSettingsConfig::singlefile("workflows").with_profiles())
+            .build()
+            .unwrap();
+        let bisync = |resync: bool| {
+            json!({
+                "app": {"cronEnabled": true, "cronExpression": "0 * * * *"},
+                "rclone": {"path1": "/notes", "path2": "gdrive:notes", "resync": resync},
+            })
+        };
+        settings
+            .sub_settings("remotes")
+            .unwrap()
+            .set(
+                "gdrive",
+                &json!({"name": "gdrive", "bisyncConfigs": {"notes": bisync(true), "other": bisync(true)}}),
+            )
+            .unwrap();
+        settings
+            .sub_settings("quick_runs")
+            .unwrap()
+            .set(
+                "qr",
+                &json!({
+                    "id": "qr", "name": "Notes", "operationType": "bisync",
+                    "remoteName": "gdrive", "config": bisync(true),
+                }),
+            )
+            .unwrap();
+        let app = AppHandle::default();
+        app.manage(BackendManager::new());
+        app.manage(settings);
+        app.manage(AutomationsCache::new());
+        let scheduler = crate::services::automation::engine::AutomationScheduler::new();
+        scheduler.initialize(app.clone()).await.unwrap();
+        scheduler.start().await.unwrap();
+        app.manage(scheduler);
+        app.manage(crate::services::automation::watcher::WatcherManager::new());
+        app.manage(crate::services::automation::runtime::RuntimeTasks::default());
+
+        let end = |backend: &str, starter| {
+            end_resync(app.clone(), backend.into(), "gdrive".into(), starter)
+        };
+        let saved = |kind: &str, name: &str| -> Value {
+            app.state::<AppSettingsManager>()
+                .sub_settings(kind)
+                .unwrap()
+                .get_value(name)
+                .unwrap()
+        };
+
+        // The settings of the backend that is selected now are not the ones that ran.
+        assert!(end("NAS", Starter::profile("notes")).await.is_err());
+        end("NAS", Starter::quick_run("qr", "Notes", None))
+            .await
+            .unwrap();
+        assert_eq!(
+            saved("quick_runs", "qr")["config"]["rclone"]["resync"],
+            true
+        );
+
+        end("Local", Starter::profile("notes")).await.unwrap();
+        let profiles = &saved("remotes", "gdrive")["bisyncConfigs"];
+        assert!(profiles["notes"]["rclone"].get("resync").is_none());
+        assert_eq!(profiles["notes"]["rclone"]["path2"], "gdrive:notes");
+        assert_eq!(profiles["notes"]["app"]["cronExpression"], "0 * * * *");
+        assert_eq!(profiles["other"]["rclone"]["resync"], true);
+
+        end("Local", Starter::quick_run("qr", "Notes", None))
+            .await
+            .unwrap();
+        let rclone = &saved("quick_runs", "qr")["config"]["rclone"];
+        assert!(rclone.get("resync").is_none());
+        assert_eq!(rclone["path1"], "/notes");
+
+        // Deleted while it ran.
+        end("Local", Starter::profile("gone")).await.unwrap();
+        end("Local", Starter::quick_run("gone", "Gone", None))
+            .await
+            .unwrap();
     }
 
     /// Starts a real `rclone rcd`. Run with `cargo test -p rclone-manager-core --lib -- --ignored real_rclone`.

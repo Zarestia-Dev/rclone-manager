@@ -293,7 +293,7 @@
     .item-subtitle {
       display: flex;
       font-size: var(--font-size-xs);
-      color: var(--dim-color);
+      color: var(--dim-color-text);
 
       span + span::before {
         content: "·";
@@ -446,7 +446,7 @@
     p {
       margin: 0;
       font-size: var(--font-size-sm);
-      color: var(--dim-color);
+      color: var(--dim-color-text);
       line-height: 1.55;
     }
   }

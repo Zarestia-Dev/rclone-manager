@@ -368,4 +368,10 @@ describe('TemplateManagerModalComponent', () => {
     await component.onClose();
     expect(dialogRef.close).toHaveBeenCalled();
   });
+
+  it('opens on the search it was given', () => {
+    create({ mode: 'manage', search: 'Photo' });
+    expect(component.isSearchVisible()).toBe(true);
+    expect(component.query()).toBe('Photo');
+  });
 });

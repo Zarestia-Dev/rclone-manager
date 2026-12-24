@@ -37,7 +37,7 @@
   .description {
     margin: var(--space-xxs) 0 0;
     font-size: var(--font-size-sm);
-    color: var(--dim-color);
+    color: var(--dim-color-text);
     line-height: 1.4;
   }
 }
@@ -62,7 +62,7 @@
   p {
     margin: var(--space-xxs) 0 0;
     font-size: var(--font-size-sm);
-    color: var(--dim-color);
+    color: var(--dim-color-text);
     line-height: 1.4;
   }
 }

@@ -1,0 +1,682 @@
+import { computed, inject, Injectable, linkedSignal, signal } from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
+import { Automation, PillTone } from '@app/types';
+import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
+import { WizardService } from 'src/app/services/flow/wizard.service';
+import { describeCron } from 'src/app/services/i18n/cron-locale.mapper';
+import { isServerMode } from 'src/app/services/infrastructure/platform/api-client.service';
+import { AutomationService } from 'src/app/services/operations/automation.service';
+import { AppNavigationService } from 'src/app/services/ui/app-navigation.service';
+import { IconService } from 'src/app/services/ui/icon.service';
+import { TiaTipsService } from 'src/app/services/ui/tia-tips.service';
+import { ModalService } from 'src/app/services/ui/modal.service';
+import { relativeTimeText } from 'src/app/shared/utils/relative-time.util';
+import {
+  baseName,
+  DAILY_CRON,
+  displayFolder,
+  displayName,
+  ExistingSetup,
+  findWishedSetup,
+  flowOfGoal,
+  getGoal,
+  goalTone,
+  isChainable,
+  MANUAL_SCHEDULE,
+  openQuestions,
+  recommendedOption,
+  resolvePlan,
+  WishCloud,
+  WishJob,
+  wishedSchedule,
+  WIZARD_GOALS,
+  WizardGoalId,
+  WizardSchedule,
+  WizardWish,
+} from 'src/app/shared/utils/wizard.util';
+import { TiaDialogSearchService } from './tia-dialog-search.service';
+import { ReadJob, readWish, ReadWish, WishContext, WishWords } from './tia-wish.util';
+
+/** Another meaning a part of the sentence can be given with a click. */
+export interface PlanChoice {
+  readonly label: string;
+  readonly icon?: string;
+  readonly selected?: boolean;
+  readonly choose: () => void;
+}
+
+/** A part of the sentence and what Tia takes it for. */
+export interface PlanRow {
+  readonly id: string;
+  /** The user's own words; none for what they left out. */
+  readonly said?: string;
+  readonly icon: string;
+  readonly title: string;
+  readonly detail?: string;
+  /** Something the plan cannot do as it was written. */
+  readonly unclear?: boolean;
+  /** Nothing is known yet, so the choices are shown at once. */
+  readonly missing?: boolean;
+  /** None for what cannot be changed here. */
+  readonly choices: readonly PlanChoice[];
+}
+
+/** A step of a workflow. */
+export interface PlanStep {
+  readonly icon: string;
+  readonly tone: PillTone;
+  readonly title: string;
+  readonly detail?: string;
+  /** What the wizard still asks about it, beyond what a step before it asks; none means it is ready. */
+  readonly questions: readonly string[];
+}
+
+export interface TiaPlan {
+  readonly goals: readonly WizardGoalId[];
+  readonly icon: string;
+  readonly tone: PillTone;
+  readonly title: string;
+  readonly note: string;
+  readonly steps: readonly PlanStep[];
+  readonly rows: readonly PlanRow[];
+  /** What is left to do before it is set up. */
+  readonly status: string;
+  readonly button: string;
+  /** Something has to be chosen here first. */
+  readonly blocked: boolean;
+  /** Opens the wizard, filled in, or adds the cloud it needs first. */
+  readonly open: () => unknown;
+}
+
+/** The sentence asks for something that is there. */
+export interface TiaExisting {
+  readonly goals: readonly WizardGoalId[];
+  readonly setup: ExistingSetup;
+  /** When it runs. */
+  readonly schedule: string;
+  readonly from: string;
+  readonly to: string;
+  readonly lastRun?: { readonly text: string; readonly failed: boolean };
+  readonly nextRun?: string;
+}
+
+/** Times of the day to pick from; anything else is set in the wizard. */
+const EVENING_HOURS = [18, 20, 22];
+/** Folders of the home folder to pick from; the folder picker shows them all. */
+const FOLDER_CHOICES = 8;
+
+/** The parts of a plan the user corrected, by the words they correct. */
+interface Changes {
+  readonly time?: WizardSchedule;
+  readonly folder?: string;
+  readonly cloud?: string;
+  readonly target?: string;
+}
+
+type Side = 'cloud' | 'target';
+
+/** A group of word lists, not one text. */
+export const WORDS_GROUP = 'modals.tia.words';
+
+/**
+ * What Tia makes of a sentence: a plan of jobs with every part it understood, to check and correct
+ * before the wizard opens with it. The reading itself is `readWish`; here it meets the remotes,
+ * folders, setups and times that are really there.
+ */
+@Injectable()
+export class TiaPlanService {
+  private readonly translate = inject(TranslateService);
+  private readonly remotes = inject(RemoteFacadeService);
+  private readonly wizard = inject(WizardService);
+  private readonly automations = inject(AutomationService);
+  private readonly navigation = inject(AppNavigationService);
+  private readonly dialogs = inject(TiaDialogSearchService);
+  private readonly modal = inject(ModalService);
+  private readonly icons = inject(IconService);
+  private readonly tips = inject(TiaTipsService);
+
+  /** What the box of the panel holds. */
+  readonly query = signal('');
+  private readonly home = signal<WishContext['home']>(undefined);
+  private readonly setups = signal<readonly ExistingSetup[]>([]);
+
+  constructor() {
+    void this.loadHome();
+    this.wizard
+      .loadSetups(this.remotes.orderedRemotes().map(({ name }) => name))
+      .then(setups => this.setups.set(setups))
+      // Without them Tia offers to set up what may be there already, which the wizard notices.
+      .catch(error => console.debug('[Tia] Could not read the existing setups:', error));
+  }
+
+  private async loadHome(): Promise<void> {
+    const path = await this.wizard.home();
+    if (path) this.home.set({ path, folders: await this.wizard.localFolders(path) });
+  }
+
+  // ── Reading ──────────────────────────────────────────────────────────────
+
+  private readonly context = computed<WishContext>(() => ({
+    lang: this.translate.currentLang() ?? undefined,
+    goals: Object.fromEntries(
+      WIZARD_GOALS.map(({ id }) => [id, this.text(`modals.tia.wishes.${id}`)])
+    ),
+    words: this.translate.instant(WORDS_GROUP) as WishWords,
+    remotes: this.remotes.orderedVisibleRemotes(),
+    providers: this.dialogs.providers(),
+    home: this.home(),
+    here: this.navigation.folderHere() ?? undefined,
+    remoteHere: this.navigation.remoteHere() ?? undefined,
+  }));
+
+  private readonly read = computed<ReadWish | null>(() =>
+    this.query().trim() ? readWish(this.query(), this.context()) : null
+  );
+
+  /** What the parts of the sentence are called in it. */
+  private readonly parts = computed(() => {
+    const read = this.read();
+    return JSON.stringify(
+      read && [read.time?.said, read.jobs.map(({ goal, said }) => [goal, said])]
+    );
+  });
+  /** A corrected part stays as it is while its words do; other words are another part. */
+  private readonly changes = linkedSignal<string, Changes>({
+    source: this.parts,
+    computation: () => ({}),
+  });
+  /** The user wants another setup beside the one that is there. */
+  private readonly again = linkedSignal<string, boolean>({
+    source: () => this.query(),
+    computation: () => false,
+  });
+
+  private change(changes: Changes): void {
+    this.changes.update(earlier => ({ ...earlier, ...changes }));
+  }
+
+  /** The jobs of the sentence with the corrections in them. */
+  private readonly jobs = computed<readonly ReadJob[]>(() => {
+    const { folder, cloud, target } = this.changes();
+    return (this.read()?.jobs ?? []).map(job => ({
+      ...job,
+      localPath: folder ?? job.localPath,
+      cloud: cloud ? { remote: cloud } : job.cloud,
+      target: target ? { remote: target } : job.target,
+    }));
+  });
+
+  /** When it runs: as corrected, as written, or as the wizard would suggest it. */
+  private readonly schedule = computed<WizardSchedule>(() => {
+    const [job, ...more] = this.jobs();
+    const suggested = (): WizardSchedule | undefined => {
+      if (!job || more.length) return undefined;
+      const recommended = getGoal(job.goal).questions.map(q => [q, recommendedOption(q)]);
+      return resolvePlan(job.goal, { ...Object.fromEntries(recommended), ...job.answers })
+        ?.schedule;
+    };
+    return this.changes().time ?? this.read()?.time?.schedule ?? suggested() ?? MANUAL_SCHEDULE;
+  });
+
+  // ── What is there already ────────────────────────────────────────────────
+
+  readonly existing = computed<TiaExisting | null>(() => {
+    const [job, ...more] = this.jobs();
+    if (!job || more.length || this.again()) return null;
+    const setup = findWishedSetup(this.setups(), job);
+    if (!setup) return null;
+    const automation = this.automationOf(setup);
+    // Another time is another wish.
+    const time = this.changes().time ?? this.read()?.time?.schedule;
+    // "Now" is no other time: the setup can be run from here.
+    const isManual = !time?.cron && !time?.watch && !time?.startup;
+    const same =
+      isManual ||
+      (!!automation &&
+        automation.cronExpression === time.cron &&
+        automation.watchEnabled === time.watch &&
+        automation.autoStart === time.startup);
+    if (!same) return null;
+    const { local, cloud, target } = setup.route;
+    const cloudPlace = this.placeName(cloud);
+    const places = target ? [cloudPlace, this.placeName(target)] : [local, cloudPlace];
+    const [from, to] = setup.route.flow === 'download' ? places.reverse() : places;
+    const ago = this.relative(automation?.lastRun);
+    const next = automation?.status === 'enabled' && this.relative(automation.nextRun);
+    return {
+      goals: [job.goal],
+      setup,
+      from,
+      to,
+      schedule: this.scheduleText({
+        ...MANUAL_SCHEDULE,
+        cron: automation?.cronExpression ?? null,
+        watch: !!automation?.watchEnabled,
+        startup: !!automation?.autoStart,
+      }),
+      lastRun: ago
+        ? {
+            text: this.text('automation.card.lastRun', { time: ago }),
+            failed: automation?.status === 'failed',
+          }
+        : undefined,
+      nextRun: next ? this.text('automation.card.nextRun', { time: next }) : undefined,
+    };
+  });
+
+  /** Sets it up once more although it is there. */
+  setUpAgain(): void {
+    this.again.set(true);
+  }
+
+  private automationOf(setup: ExistingSetup): Automation | undefined {
+    return this.automations
+      .automations()
+      .find(({ id, remoteName, profileName, automationType, args }) =>
+        setup.kind === 'quick_run'
+          ? id === setup.id
+          : args.source !== 'quickrun' &&
+            remoteName === setup.remoteName &&
+            profileName === setup.name &&
+            automationType === setup.operationType
+      );
+  }
+
+  // ── The plan ─────────────────────────────────────────────────────────────
+
+  readonly plan = computed<TiaPlan | null>(() => {
+    const read = this.read();
+    const jobs = this.jobs();
+    if (!read || !jobs.length || this.existing()) return null;
+    const goal = getGoal(jobs[0].goal);
+    const isChain = jobs.length > 1;
+    const steps = isChain ? this.steps(read) : [];
+    const missing = this.missingSide();
+    // A side with nothing to choose from needs a cloud that is not there yet.
+    const adds = missing && !missing.choices.length;
+    const questions = isChain ? steps.flatMap(step => step.questions) : openQuestions(jobs[0]);
+    const provider =
+      missing?.cloud?.provider &&
+      this.dialogs.providers().find(({ name }) => name === missing.cloud?.provider);
+    return {
+      goals: jobs.map(job => job.goal),
+      icon: isChain ? 'workflow' : goal.icon,
+      tone: isChain ? 'purple' : goalTone(goal),
+      title: isChain
+        ? this.text('modals.tia.plan.steps.title', { count: steps.length })
+        : this.text(`modals.wizard.goals.${goal.id}.title`),
+      note: this.text(isChain ? 'modals.tia.plan.steps.note' : 'modals.tia.plan.understood'),
+      steps,
+      rows: this.rows(read, isChain),
+      status: adds
+        ? this.text('modals.tia.addThen', {
+            goal: isChain
+              ? this.text('modals.tia.plan.steps.title', { count: steps.length })
+              : this.text(`modals.wizard.goals.${goal.id}.title`),
+          })
+        : missing
+          ? this.text('modals.tia.plan.pick')
+          : this.questionText(questions),
+      button: adds
+        ? provider
+          ? this.text('modals.tia.addFirst', { provider: provider.description })
+          : this.text('modals.remoteConfig.title.add')
+        : this.text(questions.length || isChain ? 'common.continue' : 'modals.tia.plan.toSummary'),
+      blocked: !!missing && !adds,
+      open: (): unknown => {
+        // Whoever wrote a sentence once needs no tip about it.
+        this.tips.markSeen('write');
+        return adds ? this.addCloud(missing.side) : this.openWizard();
+      },
+    };
+  });
+
+  private questionText(questions: readonly string[]): string {
+    if (!questions.length) return this.text('modals.tia.plan.ready');
+    return questions.length === 1
+      ? this.text(`modals.tia.plan.asks.${questions[0]}`)
+      : this.text('modals.tia.plan.questions', { count: questions.length });
+  }
+
+  /** The first cloud that is not there: nobody named it, or it has to be added. */
+  private missingSide(): {
+    side: Side;
+    cloud?: WishCloud;
+    choices: readonly PlanChoice[];
+  } | null {
+    for (const job of this.jobs()) {
+      for (const side of this.sidesOf(job)) {
+        const cloud = job[side];
+        if (cloud?.remote) continue;
+        // A cloud that was named is added; one of the others is a choice of its own.
+        return { side, cloud, choices: cloud?.provider ? [] : this.cloudChoices(job, side) };
+      }
+    }
+    return null;
+  }
+
+  private sidesOf(job: WishJob): Side[] {
+    const flow = flowOfGoal(job.goal, job.answers);
+    return flow === 'cloudToCloud' || flow === 'cloudCompare' ? ['cloud', 'target'] : ['cloud'];
+  }
+
+  private rows(read: ReadWish, isChain: boolean): PlanRow[] {
+    const [job] = this.jobs();
+    const time = this.timeRow(read);
+    const gaps = read.gaps
+      // The folder's own row says it, or the question of its step.
+      .filter(({ reason }) => reason !== 'noFolder')
+      .map(({ said, reason }): PlanRow => ({
+        id: `gap:${reason}:${said}`,
+        said,
+        icon: 'circle-exclamation',
+        title: this.text(`modals.tia.plan.gaps.${reason}`),
+        unclear: true,
+        choices: [],
+      }));
+    // The folders and clouds of a workflow are in its steps; only one that is missing is asked.
+    const missing = isChain ? this.jobs().find(({ cloud }) => !cloud) : undefined;
+    const parts = isChain
+      ? missing
+        ? [this.cloudRow(missing, 'cloud')]
+        : []
+      : [...this.folderRow(job), ...this.sidesOf(job).map(side => this.cloudRow(job, side))];
+    const goesOn: PlanRow[] =
+      isChain && read.goOn
+        ? [
+            {
+              id: 'goOn',
+              icon: 'check-circle',
+              title: this.text('modals.wizard.chain.goOn'),
+              choices: [],
+            },
+          ]
+        : [];
+    return [...(time ? [time] : []), ...parts, ...goesOn, ...gaps];
+  }
+
+  // ── When ─────────────────────────────────────────────────────────────────
+
+  /** Only for what can run at a time: a mount or a share is there or not. */
+  private timeRow(read: ReadWish): PlanRow | null {
+    const jobs = this.jobs();
+    const daily = { ...MANUAL_SCHEDULE, cron: DAILY_CRON };
+    if (!wishedSchedule(jobs, daily)) return null;
+    const now = this.schedule();
+    const runsAlone = now.watch || !!now.cron;
+    const watching = { ...MANUAL_SCHEDULE, watch: true };
+    const cron = parseDailyCron(now.cron);
+    const problem = this.changes().time ? undefined : read.time?.problem;
+    const choice = (label: string, schedule: WizardSchedule): PlanChoice => ({
+      label,
+      selected:
+        schedule.cron === now.cron &&
+        schedule.watch === now.watch &&
+        schedule.startup === now.startup,
+      choose: () => this.change({ time: schedule }),
+    });
+    return {
+      id: 'time',
+      said: read.time?.said,
+      icon: 'clock',
+      title: this.scheduleText(now),
+      // The app itself keeps the time, unless it is the server.
+      detail: problem
+        ? this.text(`modals.tia.plan.gaps.${problem}`)
+        : runsAlone && !isServerMode()
+          ? this.text('modals.wizard.review.schedule.appOpen')
+          : undefined,
+      unclear: !!problem,
+      choices: [
+        ...EVENING_HOURS.map(hour =>
+          choice(this.clock(hour), {
+            ...MANUAL_SCHEDULE,
+            cron: `0 ${hour} ${cron?.days ?? '* * *'}`,
+          })
+        ),
+        ...(wishedSchedule(jobs, watching)
+          ? [choice(this.text('modals.wizard.when.watch.title'), watching)]
+          : []),
+        choice(this.text('modals.wizard.review.schedule.manual'), MANUAL_SCHEDULE),
+      ],
+    };
+  }
+
+  private clock(hour: number): string {
+    return new Intl.DateTimeFormat(this.translate.currentLang() ?? undefined, {
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(new Date(2000, 0, 1, hour));
+  }
+
+  private scheduleText({ cron, watch, startup }: WizardSchedule): string {
+    const parts = [
+      watch && this.text('modals.wizard.when.watch.title'),
+      cron && (describeCron(cron, this.translate.currentLang()).text || cron),
+      startup && this.text('modals.wizard.when.startup.title'),
+    ].filter(Boolean);
+    return parts.length ? parts.join(' · ') : this.text('modals.wizard.review.schedule.manual');
+  }
+
+  /** "In 3 hours", "yesterday", in the language of the app. */
+  relative(time: string | null | undefined): string | null {
+    const lang = this.translate.currentLang() ?? undefined;
+    return relativeTimeText(time ?? null, new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }));
+  }
+
+  // ── Where ────────────────────────────────────────────────────────────────
+
+  private folderRow(job: ReadJob): PlanRow[] {
+    const flow = flowOfGoal(job.goal, job.answers);
+    const isSource = flow === 'upload' || flow === 'twoWay' || flow === 'compare';
+    if (!isSource && !job.localPath) return [];
+    const home = this.home();
+    const separator = home?.path.includes('\\') ? '\\' : '/';
+    const choices = (home?.folders ?? []).slice(0, FOLDER_CHOICES).map((name): PlanChoice => {
+      const path = `${home?.path.replace(/[\\/]+$/, '')}${separator}${name}`;
+      return {
+        label: name,
+        icon: 'folder',
+        selected: path === job.localPath,
+        choose: () => this.change({ folder: path }),
+      };
+    });
+    return [
+      {
+        id: 'folder',
+        said: job.said.folder,
+        icon: 'folder',
+        title: job.localPath ?? this.text('modals.tia.plan.whichFolder'),
+        detail: job.localPath
+          ? this.text(
+              `modals.wizard.places.${this.wizard.isRemoteHost() ? 'server' : 'thisDevice'}`
+            )
+          : job.said.folder && this.text('modals.tia.plan.gaps.noFolder'),
+        unclear: !job.localPath && !!job.said.folder,
+        missing: !job.localPath,
+        choices: [
+          ...choices,
+          {
+            label: this.text('modals.tia.plan.otherFolder'),
+            choose: () => void this.pickFolder(job.localPath),
+          },
+        ],
+      },
+    ];
+  }
+
+  private async pickFolder(from: string | undefined): Promise<void> {
+    try {
+      const folder = await this.wizard.pickFolder(from);
+      if (folder) this.change({ folder });
+    } catch (error) {
+      // Closing the picker is not a failure.
+      console.debug('[Tia] No folder picked:', error);
+    }
+  }
+
+  private cloudRow(job: ReadJob, side: Side): PlanRow {
+    const cloud = job[side];
+    const type =
+      cloud?.provider ?? this.context().remotes.find(({ name }) => name === cloud?.remote)?.type;
+    const provider = this.dialogs.providers().find(({ name }) => name === type);
+    const row = { id: side, said: job.said[side], choices: this.cloudChoices(job, side) };
+    if (!cloud?.remote) {
+      return {
+        ...row,
+        icon: provider ? this.icons.getIconName(provider.name) : 'cloud',
+        title: provider?.description ?? this.text('modals.wizard.remoteLabel'),
+        missing: !provider,
+      };
+    }
+    return {
+      ...row,
+      icon: this.icons.getIconName(type),
+      title: this.placeName({ remote: cloud.remote, path: this.pathIn(job, side) }),
+      detail: cloud.folder
+        ? `${this.text('modals.tia.plan.said', { text: cloud.folder })} ${this.text('modals.tia.plan.whichFolder')}`
+        : provider?.description,
+    };
+  }
+
+  /** The folder in the cloud, as written or as the wizard names it after what goes there. */
+  private pathIn(job: WishJob, side: Side): string {
+    const path = job[side]?.path;
+    if (path !== undefined) return path;
+    const flow = flowOfGoal(job.goal, job.answers);
+    if (side === 'target') return flow === 'cloudToCloud' ? (job.cloud?.remote ?? '') : '';
+    const isNamedAfter = flow === 'upload' || flow === 'twoWay' || flow === 'compare';
+    return isNamedAfter ? baseName(job.localPath ?? '') : '';
+  }
+
+  private placeName({ remote, path }: { remote: string; path: string }): string {
+    return displayName(remote, displayFolder(path));
+  }
+
+  private cloudChoices(job: WishJob, side: Side): PlanChoice[] {
+    const other = this.sidesOf(job).find(one => one !== side);
+    return this.context()
+      .remotes.filter(({ name }) => !other || name !== job[other]?.remote)
+      .map(({ name, type }) => ({
+        label: name,
+        icon: this.icons.getIconName(type),
+        selected: name === job[side]?.remote,
+        choose: () => this.change({ [side]: name }),
+      }));
+  }
+
+  // ── Workflows ────────────────────────────────────────────────────────────
+
+  private steps(read: ReadWish): PlanStep[] {
+    let free = this.setups().filter(isChainable);
+    // One answer counts for every job that has the question; the folders are its own.
+    const asked = new Set<string>();
+    const steps = this.jobs().map((job): PlanStep => {
+      const goal = getGoal(job.goal);
+      const step = {
+        icon: goal.icon,
+        tone: goalTone(goal),
+        title: this.text(`modals.wizard.goals.${goal.id}.title`),
+      };
+      const there = findWishedSetup(free, job);
+      if (there) {
+        free = free.filter(setup => setup !== there);
+        const detail = this.text('modals.tia.plan.steps.uses', { name: there.name });
+        return { ...step, detail, questions: [] };
+      }
+      const places = [
+        job.localPath,
+        ...this.sidesOf(job).map(
+          side =>
+            job[side]?.remote &&
+            this.placeName({ remote: job[side].remote, path: this.pathIn(job, side) })
+        ),
+      ].filter(Boolean);
+      const questions = openQuestions(job).filter(q => q === 'where' || !asked.has(q));
+      questions.forEach(q => asked.add(q));
+      const isDownload = flowOfGoal(job.goal, job.answers) === 'download';
+      return {
+        ...step,
+        detail: (isDownload ? places.reverse() : places).join(' → '),
+        questions,
+      };
+    });
+    return read.notify
+      ? [
+          ...steps,
+          {
+            icon: 'bell',
+            tone: 'accent',
+            title: this.text('modals.wizard.chain.notify'),
+            questions: [],
+          },
+        ]
+      : steps;
+  }
+
+  // ── Going on ─────────────────────────────────────────────────────────────
+
+  private wish(open?: Side): WizardWish {
+    return {
+      text: this.query().trim(),
+      jobs: this.jobs().map(({ goal, answers, localPath, cloud, target }) => ({
+        goal,
+        answers,
+        localPath,
+        // The cloud that is added next takes the place nobody named one for.
+        cloud: cloud ?? (open === 'cloud' ? {} : undefined),
+        target: target ?? (open === 'target' ? {} : undefined),
+      })),
+      schedule: this.schedule(),
+      goOn: !!this.read()?.goOn,
+      notify: !!this.read()?.notify,
+    };
+  }
+
+  private openWizard(): unknown {
+    const wish = this.wish();
+    return this.modal.openWizard({ wish, remoteName: wish.jobs[0].cloud?.remote });
+  }
+
+  private addCloud(side: Side): unknown {
+    const wish = this.wish(side);
+    const remoteType = wish.jobs.flatMap(job => job[side]?.provider ?? [])[0];
+    return this.modal.openRemoteConfig({ remoteType, wizardResume: { wish } });
+  }
+
+  // ── Sentences to try ─────────────────────────────────────────────────────
+
+  /** Only sentences that work here: with a folder, a cloud and an open folder that are there. */
+  readonly examples = computed<readonly string[]>(() => {
+    const context = this.context();
+    const { here, remoteHere, remotes } = context;
+    const names = remotes.map(({ name }) => name);
+    const remote = names.find(name => name === remoteHere) ?? names[0];
+    const other = names.find(name => !here || !('remote' in here) || name !== here.remote);
+    return (
+      [
+        ['backup', remote],
+        ['here', here && other],
+        ['chain', remote],
+        ['tv', remote],
+      ] as const
+    ).flatMap(([key, name]) => {
+      if (!name) return [];
+      const text = this.text(`modals.tia.plan.examples.${key}`, { remote: name });
+      const read = readWish(text, context);
+      return read && !read.gaps.length ? [text] : [];
+    });
+  });
+
+  private text(key: string, params?: Record<string, unknown>): string {
+    return this.translate.instant(key, params);
+  }
+}
+
+/** The days of a schedule that runs at one time of the day; null for any other. */
+function parseDailyCron(cron: string | null): { days: string } | null {
+  const [minute, hour, ...days] = cron?.split(' ') ?? [];
+  return /^\d+$/.test(minute ?? '') && /^[\d,]+$/.test(hour ?? '')
+    ? { days: days.join(' ') }
+    : null;
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isPillTone } from '@app/types';
+import { PILL_TONES } from '@app/types';
 import {
   hasFileReport,
   JOB_REPORT_KEYS,
@@ -32,7 +32,7 @@ describe('job-report.util', () => {
       expect(entry.sigil).toBe(sigil);
       expect(entry.path).toBe('dir/a.txt');
       expect(entry.labelKey).toContain('shared.transferActivity.report.sigils.');
-      expect(isPillTone(entry.tone)).toBe(true);
+      expect(PILL_TONES).toContain(entry.tone);
       expect(entry.icon).toBeTruthy();
     }
   });

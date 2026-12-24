@@ -89,6 +89,7 @@
             <button
               type="button"
               appPill
+              data-tia="restart-engine"
               [tone]="restartArmed() ? 'warn' : null"
               [disabled]="restartingEngine() || !enginePid()"
               [title]="'modals.rcConsole.engine.restartHint' | translate"

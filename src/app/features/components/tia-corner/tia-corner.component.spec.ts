@@ -6,6 +6,7 @@ import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { JobManagementService } from 'src/app/services/operations/job-management.service';
+import { AppSettingsService, MascotTalk } from 'src/app/services/settings/app-settings.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
 import { TiaAwayService } from 'src/app/services/ui/tia-away.service';
@@ -37,16 +38,20 @@ describe('TiaCornerComponent', () => {
   const current = signal<TiaTip | null>(null);
   const pleased = signal(false);
   const loading = signal(false);
+  const place = signal('general');
   const openTia = vi.fn();
+  const mascotTalk = signal<MascotTalk>('all');
   const tips = {
     current,
     pleased,
+    place,
     tips: signal([tip, other]),
     offer: vi.fn(),
     next: vi.fn(),
     follow: vi.fn(),
     dismiss: vi.fn(() => current.set(null)),
-    turnOff: vi.fn(),
+    quieten: vi.fn(),
+    openTiaSettings: vi.fn(),
     hideMascot: vi.fn(),
   };
   const problem: TiaProblem = {
@@ -91,8 +96,10 @@ describe('TiaCornerComponent', () => {
     away.current.set(null);
     problems.problems.set([problem]);
     problems.solved.set(false);
+    mascotTalk.set('all');
     settled.set(true);
     loading.set(false);
+    place.set('general');
     TestBed.configureTestingModule({
       imports: [TiaCornerComponent],
       providers: [
@@ -102,6 +109,7 @@ describe('TiaCornerComponent', () => {
         { provide: TiaAwayService, useValue: away },
         { provide: JobManagementService, useValue: { finished$: finished } },
         { provide: ModalService, useValue: { openTia } },
+        { provide: AppSettingsService, useValue: { mascotTalk } },
         { provide: NotificationService, useValue: { withdraw } },
         { provide: RemoteFacadeService, useValue: { loading } },
         { provide: MatDialog, useValue: { afterAllClosed: allClosed } },
@@ -128,7 +136,25 @@ describe('TiaCornerComponent', () => {
     expect(tips.offer).not.toHaveBeenCalled();
     allClosed.next();
     allClosed.next();
+    fixture.detectChanges();
     expect(tips.offer).toHaveBeenCalledOnce();
+  });
+
+  it('looks for a tip again where the user goes, but not while Tia is in a dialog', () => {
+    place.set('mount');
+    fixture.detectChanges();
+    expect(tips.offer).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(3000);
+    allClosed.next();
+    fixture.detectChanges();
+    expect(tips.offer).toHaveBeenCalledOnce();
+    place.set('serve');
+    fixture.detectChanges();
+    expect(tips.offer).toHaveBeenCalledTimes(2);
+    settled.set(false);
+    place.set('general');
+    fixture.detectChanges();
+    expect(tips.offer).toHaveBeenCalledTimes(2);
   });
 
   it('shows the tip, with the mood that goes with it', () => {
@@ -227,6 +253,7 @@ describe('TiaCornerComponent', () => {
     problems.current.set(problem);
     vi.advanceTimersByTime(3000);
     allClosed.next();
+    fixture.detectChanges();
     expect(tips.offer).not.toHaveBeenCalled();
   });
 
@@ -250,8 +277,8 @@ describe('TiaCornerComponent', () => {
     away.current.set(news);
     vi.advanceTimersByTime(3000);
     allClosed.next();
-    expect(tips.offer).not.toHaveBeenCalled();
     fixture.detectChanges();
+    expect(tips.offer).not.toHaveBeenCalled();
     fixture.componentInstance.dismiss();
     expect(away.current()).toBeNull();
     expect(tips.dismiss).not.toHaveBeenCalled();
@@ -268,6 +295,37 @@ describe('TiaCornerComponent', () => {
     problems.current.set({ ...problem, run: 'sync 2' });
     fixture.detectChanges();
     expect(withdraw).toHaveBeenCalledOnce();
+  });
+
+  describe('its menu', () => {
+    /** The entries of the menu that a right click on Tia opens. */
+    const entries = (): HTMLElement[] => {
+      element('.mascot-button')?.dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+      );
+      fixture.detectChanges();
+      return Array.from(document.querySelectorAll<HTMLElement>('[cdkmenuitem]'));
+    };
+    const labels = (): (string | undefined)[] => entries().map(item => item.textContent?.trim());
+
+    it('is there without a balloon, to have Tia say less, set it up or hide it', () => {
+      entries()[0].click();
+      expect(tips.quieten).toHaveBeenCalledExactlyOnceWith('problems');
+      entries()[1].click();
+      expect(tips.openTiaSettings).toHaveBeenCalledOnce();
+      entries()[2].click();
+      expect(tips.hideMascot).toHaveBeenCalledOnce();
+    });
+
+    it('offers silence to who hears only problems, and to who is told one', () => {
+      problems.current.set(problem);
+      expect(labels()[0]).toBe('modals.tia.tips.nothing');
+    });
+
+    it('has nothing left to turn off once Tia is silent', () => {
+      mascotTalk.set('nothing');
+      expect(labels()).toEqual(['modals.tia.tips.settings', 'modals.tia.tips.hide']);
+    });
   });
 
   it('opens the search with a click on Tia', () => {
