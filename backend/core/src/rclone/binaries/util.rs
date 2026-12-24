@@ -1,5 +1,4 @@
 use log::{debug, info};
-use reqwest::get;
 use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::{fs, path::Path};
@@ -119,7 +118,11 @@ pub async fn verify_rclone_sha256(
     debug!("Using platform zip name: {platform_zip_name}");
     debug!("Using SHA256SUMS URL: {sha_url}");
 
-    let response = get(&sha_url)
+    let response = crate::utils::http_client::client_builder()
+        .build()
+        .map_err(|e| format!("Failed to fetch SHA256SUMS: {e}"))?
+        .get(&sha_url)
+        .send()
         .await
         .map_err(|e| format!("Failed to fetch SHA256SUMS: {e}"))?;
     let text = response

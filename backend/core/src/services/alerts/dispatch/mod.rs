@@ -21,12 +21,12 @@ impl Default for DispatchContext {
 
 impl DispatchContext {
     pub fn new() -> Self {
-        let client = reqwest::Client::builder()
+        let client = crate::utils::http_client::client_builder()
             .timeout(Duration::from_secs(30))
             .build()
             .unwrap_or_default();
 
-        let insecure_client = reqwest::Client::builder()
+        let insecure_client = crate::utils::http_client::client_builder()
             .timeout(Duration::from_secs(30))
             .danger_accept_invalid_certs(true)
             .build()
