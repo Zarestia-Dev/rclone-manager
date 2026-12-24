@@ -724,33 +724,14 @@ pub struct ActionResult {
     pub duration_ms: u64,
 }
 
-/// Aggregate statistics about the alert history.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AlertStats {
-    pub total_fired: usize,
-    pub unacknowledged: usize,
-    pub by_severity: HashMap<AlertSeverity, usize>,
-    pub by_rule: HashMap<String, usize>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct AlertHistoryFilter {
-    pub limit: Option<usize>,
-    pub offset: Option<usize>,
+    pub limit: usize,
     pub severity: Option<AlertSeverity>,
-    pub event_kind: Option<AlertEventKind>,
-    pub remote: Option<String>,
-    pub acknowledged: Option<bool>,
-    pub rule_id: Option<String>,
-    pub origins: Option<Vec<crate::utils::types::origin::Origin>>,
-    pub from_ts: Option<DateTime<Utc>>,
-    pub to_ts: Option<DateTime<Utc>>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct AlertHistoryPage {
     pub items: Vec<AlertRecord>,
-    pub total: usize,
-    pub offset: usize,
-    pub limit: usize,
+    pub unacknowledged: usize,
 }

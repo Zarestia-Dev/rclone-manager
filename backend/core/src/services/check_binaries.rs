@@ -90,17 +90,14 @@ pub async fn check_rclone_available(app: AppHandle, path: String) -> Result<bool
                 }
             }
             None => Err(crate::localized_error!(
-                "backendErrors.rclone.executionFailed",
-                "error" => "Could not determine rclone version"
+                "backendErrors.rclone.versionUnreadable",
+                "path" => rclone_binary.display()
             )),
         }
-    } else if path.is_empty() {
-        crate::services::bridge::emit(RCLONE_ENGINE_STATUS_CHANGED, EngineStatus::PathError);
-        Err(crate::localized_error!(
-            "backendErrors.rclone.notFound",
-            "path" => rclone_binary.display()
-        ))
     } else {
+        if path.is_empty() {
+            crate::services::bridge::emit(RCLONE_ENGINE_STATUS_CHANGED, EngineStatus::PathError);
+        }
         Err(crate::localized_error!(
             "backendErrors.rclone.notFound",
             "path" => rclone_binary.display()

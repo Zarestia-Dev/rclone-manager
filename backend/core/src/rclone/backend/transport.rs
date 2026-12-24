@@ -3,6 +3,11 @@ use serde_json::Value;
 use std::time::Duration;
 use tokio::io::AsyncRead;
 
+/// The stats group of reads that nobody follows or stops. rclone makes a group for every call
+/// that names none and keeps 1000 of them (`--max-stats-groups`); past that it drops the
+/// oldest, and with it the progress of a job that is still running.
+pub const READ_GROUP: &str = "rclone-manager-reads";
+
 #[derive(Debug, thiserror::Error)]
 pub enum BackendError {
     #[error("rclone RPC failed: {endpoint} -> HTTP {status}: {message}")]

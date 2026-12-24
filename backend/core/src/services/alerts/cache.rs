@@ -4,7 +4,7 @@ use log::{debug, error};
 use tokio::sync::RwLock;
 
 use crate::services::alerts::types::{
-    AlertAction, AlertHistoryFilter, AlertHistoryPage, AlertRecord, AlertRule, AlertStats,
+    AlertAction, AlertHistoryFilter, AlertHistoryPage, AlertRecord, AlertRule,
 };
 use crate::services::settings::AppSettingsManager;
 use crate::utils::types::events::ALERT_FIRED;
@@ -28,30 +28,28 @@ pub fn get_rule(manager: &AppSettingsManager, id: &str) -> Option<AlertRule> {
         .and_then(|sub| sub.get::<AlertRule>(id).ok())
 }
 
+fn not_saved(error: rcman::Error) -> String {
+    crate::localized_error!("backendErrors.alerts.saveFailed", "error" => error)
+}
+
 pub fn upsert_rule(manager: &AppSettingsManager, mut rule: AlertRule) -> Result<AlertRule, String> {
     if rule.id.is_empty() {
         rule.id = uuid::Uuid::new_v4().to_string();
     }
 
-    let sub = manager
+    manager
         .sub_settings(crate::utils::constants::SUB_ALERTS_RULES)
-        .map_err(|e| e.to_string())?;
-
-    sub.set(&rule.id, &rule)
-        .map_err(|e| format!("Failed to save alert rule: {e}"))?;
+        .and_then(|sub| sub.set(&rule.id, &rule))
+        .map_err(not_saved)?;
 
     Ok(rule)
 }
 
 pub fn delete_rule(manager: &AppSettingsManager, id: &str) -> Result<(), String> {
-    let sub = manager
+    manager
         .sub_settings(crate::utils::constants::SUB_ALERTS_RULES)
-        .map_err(|e| e.to_string())?;
-
-    sub.delete(id)
-        .map_err(|e| format!("Failed to delete alert rule: {e}"))?;
-
-    Ok(())
+        .and_then(|sub| sub.delete(id))
+        .map_err(not_saved)
 }
 
 // Persist only runtime metadata; do not overwrite edited rules or recreate deleted ones.
@@ -98,23 +96,19 @@ pub fn upsert_action(
     }
 
     let id = action.id().to_string();
-    let sub = manager
+    manager
         .sub_settings(crate::utils::constants::SUB_ALERTS_ACTIONS)
-        .map_err(|e| e.to_string())?;
-
-    sub.set(&id, &action)
-        .map_err(|e| format!("Failed to save alert action: {e}"))?;
+        .and_then(|sub| sub.set(&id, &action))
+        .map_err(not_saved)?;
 
     Ok(action)
 }
 
 pub fn delete_action(manager: &AppSettingsManager, id: &str) -> Result<(), String> {
-    let sub = manager
+    manager
         .sub_settings(crate::utils::constants::SUB_ALERTS_ACTIONS)
-        .map_err(|e| e.to_string())?;
-
-    sub.delete(id)
-        .map_err(|e| format!("Failed to delete alert action: {e}"))?;
+        .and_then(|sub| sub.delete(id))
+        .map_err(not_saved)?;
 
     debug!("🗑️ Deleted alert action: {id}");
 
@@ -236,69 +230,22 @@ impl AlertHistoryCache {
         }
     }
 
-    pub async fn get_paginated(&self, filter: &AlertHistoryFilter) -> AlertHistoryPage {
+    /// The newest records first, and how many of all records wait to be acknowledged.
+    pub async fn page(&self, filter: &AlertHistoryFilter) -> AlertHistoryPage {
         let records = self.records.read().await;
-
-        let offset = filter.offset.unwrap_or(0);
-        let limit = filter.limit.unwrap_or(50);
-
-        let mut items: Vec<AlertRecord> = Vec::new();
-        let mut total_matches: usize = 0;
-
-        for r in records.iter().rev() {
-            if let Some(sev) = &filter.severity
-                && &r.details.severity != sev
-            {
-                continue;
-            }
-            if let Some(kind) = &filter.event_kind
-                && &r.details.event_kind != kind
-            {
-                continue;
-            }
-            if let Some(remote) = &filter.remote
-                && r.details.remote.as_deref() != Some(remote.as_str())
-            {
-                continue;
-            }
-            if let Some(acked) = filter.acknowledged
-                && r.acknowledged != acked
-            {
-                continue;
-            }
-            if let Some(rule_id) = &filter.rule_id
-                && &r.rule_id != rule_id
-            {
-                continue;
-            }
-            if let Some(origins) = &filter.origins
-                && !origins.contains(&r.details.origin)
-            {
-                continue;
-            }
-            if let Some(from) = filter.from_ts
-                && r.timestamp < from
-            {
-                continue;
-            }
-            if let Some(to) = filter.to_ts
-                && r.timestamp > to
-            {
-                continue;
-            }
-
-            // matched
-            if total_matches >= offset && items.len() < limit {
-                items.push(r.clone());
-            }
-            total_matches += 1;
-        }
-
         AlertHistoryPage {
-            items,
-            total: total_matches,
-            offset,
-            limit,
+            items: records
+                .iter()
+                .rev()
+                .filter(|record| {
+                    filter
+                        .severity
+                        .is_none_or(|severity| record.details.severity == severity)
+                })
+                .take(filter.limit)
+                .cloned()
+                .collect(),
+            unacknowledged: records.iter().filter(|r| !r.acknowledged).count(),
         }
     }
 
@@ -307,7 +254,7 @@ impl AlertHistoryCache {
         let record = records
             .iter_mut()
             .find(|r| r.id == id)
-            .ok_or_else(|| format!("Alert record '{id}' not found"))?;
+            .ok_or("backendErrors.alerts.notFound")?;
         record.acknowledged = true;
         record.ack_at = Some(chrono::Utc::now());
         Ok(())
@@ -324,24 +271,6 @@ impl AlertHistoryCache {
 
     pub async fn clear(&self) {
         self.records.write().await.clear();
-    }
-
-    pub async fn get_stats(&self) -> AlertStats {
-        let records = self.records.read().await;
-        let mut by_severity = std::collections::HashMap::new();
-        let mut by_rule = std::collections::HashMap::new();
-
-        for r in records.iter() {
-            *by_severity.entry(r.details.severity).or_insert(0) += 1;
-            *by_rule.entry(r.rule_name.clone()).or_insert(0) += 1;
-        }
-
-        AlertStats {
-            total_fired: records.len(),
-            unacknowledged: records.iter().filter(|r| !r.acknowledged).count(),
-            by_severity,
-            by_rule,
-        }
     }
 }
 
@@ -494,5 +423,61 @@ mod tests {
         assert_eq!(stored[0].id, "rule");
         assert_eq!(stored[0].fire_count, 0);
         assert!(stored[0].last_fired.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_page_holds_the_newest_matches_and_counts_what_waits_in_all_of_them() {
+        use crate::services::alerts::types::{
+            AlertDetails, AlertEventKind, AlertSeverity, AlertStage,
+        };
+        let history = AlertHistoryCache::default();
+        for (title, severity) in [
+            ("first", AlertSeverity::High),
+            ("second", AlertSeverity::Info),
+            ("third", AlertSeverity::High),
+            ("fourth", AlertSeverity::High),
+        ] {
+            let details = AlertDetails {
+                event_kind: AlertEventKind::Job,
+                stage: AlertStage::Failed,
+                severity,
+                title: title.into(),
+                body: String::new(),
+                remote: None,
+                profile: None,
+                backend: None,
+                operation: None,
+                origin: crate::utils::types::origin::Origin::Dashboard,
+                source: None,
+                destination: None,
+                workflow: None,
+                automation_run: false,
+            };
+            history
+                .push(AlertRecord::new(&AlertRule::default(), details))
+                .await;
+        }
+        let page = history
+            .page(&AlertHistoryFilter {
+                limit: 2,
+                severity: Some(AlertSeverity::High),
+            })
+            .await;
+        let titles: Vec<_> = page
+            .items
+            .iter()
+            .map(|r| r.details.title.as_str())
+            .collect();
+        assert_eq!(titles, ["fourth", "third"]);
+        assert_eq!(page.unacknowledged, 4);
+
+        history.acknowledge(&page.items[0].id).await.unwrap();
+        let all = history
+            .page(&AlertHistoryFilter {
+                limit: 100,
+                severity: None,
+            })
+            .await;
+        assert_eq!((all.items.len(), all.unacknowledged), (4, 3));
     }
 }

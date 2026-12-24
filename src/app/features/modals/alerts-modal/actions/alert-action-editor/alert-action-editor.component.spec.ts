@@ -4,7 +4,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { provideTranslateService } from '@ngx-translate/core';
 import { describe, expect, it, vi } from 'vitest';
-import { AlertAction, TelegramAction } from '@app/types';
+import { AlertAction, ScriptAction, TelegramAction } from '@app/types';
 import { AlertService } from 'src/app/services/alerts/alert.service';
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { AlertActionEditorComponent } from './alert-action-editor.component';
@@ -131,6 +131,53 @@ describe('AlertActionEditorComponent', () => {
   });
 
   it.each([
+    [`--title "My  Backup" -x`, ['--title', 'My  Backup', '-x']],
+    [`--title='Şirket "R&D"' ""`, ['--title=Şirket "R&D"', '']],
+    ['   ', []],
+  ])(
+    'reads the script arguments %s and shows them so that they stay the same',
+    async (line, args) => {
+      const editor = (await open()).componentInstance;
+      editor.form.controls.kind.setValue('script');
+      editor.form.patchValue({ name: 'Notify', command: '/bin/notify.sh', argsRaw: line });
+      editor.save();
+      const saved = close.mock.calls[0][0] as ScriptAction;
+      expect(saved.args).toEqual(args);
+
+      TestBed.resetTestingModule();
+      const reopened = (await open({ ...saved, id: 'saved' })).componentInstance;
+      reopened.save();
+      expect((close.mock.calls[0][0] as ScriptAction).args).toEqual(args);
+    }
+  );
+
+  it.each([
+    ['timeout_secs', null, 'common.required'],
+    ['timeout_secs', 0, 'shared.validation.min'],
+    ['retry_count', 1.5, 'validators.integer'],
+    ['retry_count', 256, 'modals.preferences.validation.max'],
+  ] as const)('keeps the editor open when %s is %s and says why', async (field, value, key) => {
+    const editor = (await open()).componentInstance;
+    const control = editor.form.controls[field];
+    control.setValue(value as number);
+    editor.save();
+
+    expect(close).not.toHaveBeenCalled();
+    expect(editor.numberError(control)?.key).toBe(key);
+  });
+
+  it('ignores a wrong number of a kind that is not chosen', async () => {
+    const editor = (await open()).componentInstance;
+    editor.form.controls.kind.setValue('mqtt');
+    editor.form.controls.port.setValue(null as unknown as number);
+    expect(editor.form.invalid).toBe(true);
+    editor.form.controls.kind.setValue('telegram');
+    editor.save();
+
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it.each([
     ['mqtt', {}],
     ['email', { smtp_server: 'smtp.example.com', to: 'you@example.com' }],
   ] as const)('sends empty %s credentials as empty strings', async (kind, fields) => {
@@ -152,7 +199,9 @@ describe('AlertActionEditorComponent', () => {
   it('tells assistive tech which kind is chosen', async () => {
     const fixture = await open();
     const chips = (): HTMLButtonElement[] => [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.kind-chip'),
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        'button[aria-pressed]'
+      ),
     ];
     const pressed = (): number[] =>
       chips().flatMap((chip, i) => (chip.getAttribute('aria-pressed') === 'true' ? [i] : []));

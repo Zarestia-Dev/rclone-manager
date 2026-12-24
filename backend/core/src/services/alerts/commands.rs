@@ -8,7 +8,7 @@ use crate::services::{
         template::TemplateContext,
         types::{
             AlertAction, AlertEventKind, AlertHistoryFilter, AlertHistoryPage, AlertRule,
-            AlertSeverity, AlertStats,
+            AlertSeverity,
         },
     },
     settings::AppSettingsManager,
@@ -60,7 +60,7 @@ pub async fn toggle_alert_rule(
         let rules = cache.get_rules().await;
         rules.iter().find(|r| r.id == id).cloned()
     }
-    .ok_or_else(|| format!("Alert rule '{id}' not found"))?;
+    .ok_or("backendErrors.alerts.notFound")?;
 
     rule.enabled = enabled;
     let result = cache::upsert_rule(&manager, rule)?;
@@ -101,7 +101,7 @@ pub async fn test_alert_action(app: AppHandle, id: String) -> Result<bool, Strin
     let action = cache
         .get_action(&id)
         .await
-        .ok_or_else(|| format!("Alert action '{id}' not found"))?;
+        .ok_or("backendErrors.alerts.notFound")?;
 
     let ctx = TemplateContext {
         title: crate::t!("notification.title.testAlert"),
@@ -130,11 +130,10 @@ pub async fn test_alert_action(app: AppHandle, id: String) -> Result<bool, Strin
 
 pub async fn get_alert_history(
     app: AppHandle,
-    filter: Option<AlertHistoryFilter>,
+    filter: AlertHistoryFilter,
 ) -> Result<AlertHistoryPage, String> {
     let cache = app.state::<AlertHistoryCache>();
-    let filter = filter.unwrap_or_default();
-    Ok(cache.get_paginated(&filter).await)
+    Ok(cache.page(&filter).await)
 }
 
 pub async fn acknowledge_alert(app: AppHandle, id: String) -> Result<(), String> {
@@ -152,11 +151,6 @@ pub async fn clear_alert_history(app: AppHandle) -> Result<(), String> {
     let cache = app.state::<AlertHistoryCache>();
     cache.clear().await;
     Ok(())
-}
-
-pub async fn get_alert_stats(app: AppHandle) -> Result<AlertStats, String> {
-    let cache = app.state::<AlertHistoryCache>();
-    Ok(cache.get_stats().await)
 }
 
 pub fn get_alert_template_keys() -> Vec<String> {

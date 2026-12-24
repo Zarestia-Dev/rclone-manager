@@ -14,7 +14,6 @@ export interface RepairData {
   message?: string;
   requiresPassword?: boolean;
   showStoreOption?: boolean;
-  passwordDescription?: string;
   authError?: string;
   port?: number;
   portError?: string;

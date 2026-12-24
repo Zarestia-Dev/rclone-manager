@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use log::{error, info, warn};
 use tokio_util::sync::CancellationToken;
@@ -12,9 +12,10 @@ use crate::utils::types::provision::ProvisionComponent;
 use crate::utils::types::provision::ProvisionStage;
 use crate::utils::types::provision::ProvisionState;
 use crate::utils::types::provision::ProvisionStatus;
-use crate::utils::types::state::RcloneState;
 
-use super::util::{RCLONE_EXECUTABLE, get_arch, safe_copy_rclone, verify_rclone_sha256};
+use super::util::{
+    RCLONE_EXECUTABLE, fetch_text, get_arch, safe_copy_rclone, verify_rclone_sha256,
+};
 
 pub async fn provision_rclone(
     app_handle: crate::context::AppHandle,
@@ -47,122 +48,24 @@ pub async fn provision_rclone(
     let _token_guard = provision_state.set_rclone_token(cancel_token.clone());
 
     let temp_dir = std::env::temp_dir().join("rclone_temp");
-    std::fs::create_dir_all(&temp_dir)
-        .map_err(|e| format!("Failed to create temp directory: {e}"))?;
-
-    let zip_file_name = rclone_zip_name(&version, os_name, &arch);
-    let zip_file_path = temp_dir.join(&zip_file_name);
-    let download_url = rclone_zip_url(&version, &zip_file_name);
-
-    let rclone_state = app_handle.state::<RcloneState>();
-    if let Err(e) = stream_download_to_file(
+    let release = format!("rclone-{version}-{os_name}-{arch}");
+    let installed = download_and_install(
         &app_handle,
-        &rclone_state.client,
-        &download_url,
-        &zip_file_path,
-        ProvisionComponent::Rclone,
-        Some(cancel_token),
+        &version,
+        &release,
+        &temp_dir,
+        &install_dir,
+        &cancel_token,
     )
-    .await
-    {
-        let _ = std::fs::remove_dir_all(&temp_dir);
-        return Err(e);
-    }
-
-    let zip_len = std::fs::metadata(&zip_file_path)
-        .map(|m| m.len())
-        .unwrap_or(0);
-
-    // Stage: Verifying
-    provision_state.set_stage(
-        ProvisionComponent::Rclone,
-        ProvisionStage::Verifying,
-        zip_len,
-        None,
-    );
-
-    match verify_rclone_sha256(&temp_dir, &version, &zip_file_name).await {
-        Ok(()) => info!("SHA256 hash verified"),
-        Err(err) => {
-            error!("SHA256 verification failed: {err}");
-            let _ = std::fs::remove_dir_all(&temp_dir);
-            provision_state.set_stage(
-                ProvisionComponent::Rclone,
-                ProvisionStage::Error,
-                zip_len,
-                Some(err.clone()),
-            );
-            return Err(err);
-        }
-    }
-
-    // Stage: Extracting
-    provision_state.set_stage(
-        ProvisionComponent::Rclone,
-        ProvisionStage::Extracting,
-        zip_len,
-        None,
-    );
-
-    let extract_path = temp_dir.join("rclone");
-    if let Err(e) = extract_rclone_zip(&zip_file_path, &extract_path) {
-        let _ = std::fs::remove_dir_all(&temp_dir);
-        provision_state.set_stage(
-            ProvisionComponent::Rclone,
-            ProvisionStage::Error,
-            zip_len,
-            Some(e.clone()),
-        );
-        return Err(e);
-    }
-    let _ = std::fs::remove_file(&zip_file_path);
-
-    let binary_name = RCLONE_EXECUTABLE;
-    let extracted_path = extract_path
-        .join(format!("rclone-{version}-{os_name}-{arch}"))
-        .join(binary_name);
-
-    if !extracted_path.exists() {
-        let _ = std::fs::remove_dir_all(&temp_dir);
-        let err = crate::localized_error!("backendErrors.rclone.binaryNotFound");
-        provision_state.set_stage(
-            ProvisionComponent::Rclone,
-            ProvisionStage::Error,
-            zip_len,
-            Some(err.clone()),
-        );
-        return Err(err);
-    }
-
-    // Stage: Installing
-    provision_state.set_stage(
-        ProvisionComponent::Rclone,
-        ProvisionStage::Installing,
-        zip_len,
-        None,
-    );
-
-    info!(
-        "Rclone binary verified. Copying to {}...",
-        install_dir.display()
-    );
-
-    if let Err(e) = safe_copy_rclone(&extracted_path, &install_dir, binary_name) {
-        let _ = std::fs::remove_dir_all(&temp_dir);
-        provision_state.set_stage(
-            ProvisionComponent::Rclone,
-            ProvisionStage::Error,
-            zip_len,
-            Some(e.clone()),
-        );
-        return Err(e);
-    }
-
-    // Clean up temporary extraction folder
+    .await;
     let _ = std::fs::remove_dir_all(&temp_dir);
+    let size = installed.inspect_err(|e| {
+        error!("Installing rclone failed: {e}");
+        provision_state.fail(ProvisionComponent::Rclone, &cancel_token, e);
+    })?;
 
     // Store the full path to the binary file, not the directory.
-    let binary_path = install_dir.join(binary_name);
+    let binary_path = install_dir.join(RCLONE_EXECUTABLE);
     let binary_path_str = binary_path
         .to_str()
         .ok_or_else(|| crate::localized_error!("backendErrors.rclone.binaryNotFound"))?;
@@ -179,16 +82,66 @@ pub async fn provision_rclone(
     }
 
     info!("Rclone installed at {}", binary_path.display());
-
-    // Stage: Completed
     provision_state.set_stage(
         ProvisionComponent::Rclone,
         ProvisionStage::Completed,
-        zip_len,
+        size,
         None,
     );
 
     Ok(crate::localized_success!("backendSuccess.rclone.updated", "channel" => "stable"))
+}
+
+/// Downloads the ZIP of `release` into `temp_dir`, checks it and copies its rclone into
+/// `install_dir`. Returns the size of the ZIP.
+async fn download_and_install(
+    app_handle: &crate::context::AppHandle,
+    version: &str,
+    release: &str,
+    temp_dir: &Path,
+    install_dir: &Path,
+    cancel_token: &CancellationToken,
+) -> Result<u64, String> {
+    std::fs::create_dir_all(temp_dir)
+        .map_err(|e| crate::localized_error!("backendErrors.file.ioError", "error" => e))?;
+    let zip_name = format!("{release}.zip");
+    let zip_path = temp_dir.join(&zip_name);
+
+    let size = stream_download_to_file(
+        app_handle,
+        &rclone_zip_url(version, &zip_name),
+        &zip_path,
+        ProvisionComponent::Rclone,
+        cancel_token,
+    )
+    .await?;
+    let provision_state = app_handle.state::<ProvisionState>();
+    let enter = |stage| provision_state.set_stage(ProvisionComponent::Rclone, stage, size, None);
+
+    enter(ProvisionStage::Verifying);
+    verify_rclone_sha256(temp_dir, version, &zip_name).await?;
+    info!("SHA256 hash verified");
+
+    enter(ProvisionStage::Extracting);
+    let extract_path = temp_dir.join("rclone");
+    extract_rclone_zip(&zip_path, &extract_path)
+        .map_err(|e| crate::localized_error!("backendErrors.rclone.extractFailed", "error" => e))?;
+    let extracted = extract_path.join(release).join(RCLONE_EXECUTABLE);
+    if !extracted.exists() {
+        return Err(crate::localized_error!(
+            "backendErrors.rclone.binaryNotFound"
+        ));
+    }
+
+    enter(ProvisionStage::Installing);
+    info!("Copying rclone to {}...", install_dir.display());
+    safe_copy_rclone(&extracted, install_dir).map_err(|e| {
+        crate::localized_error!(
+            "backendErrors.file.ioError",
+            "error" => format!("{}: {e}", install_dir.display())
+        )
+    })?;
+    Ok(size)
 }
 
 pub async fn cancel_provision_rclone(app_handle: crate::context::AppHandle) -> Result<(), String> {
@@ -204,10 +157,6 @@ pub fn get_provision_status(
 ) -> Result<ProvisionStatus, String> {
     let provision_state = app_handle.state::<ProvisionState>();
     Ok(provision_state.get_status())
-}
-
-fn rclone_zip_name(version: &str, os_name: &str, arch: &str) -> String {
-    format!("rclone-{version}-{os_name}-{arch}.zip")
 }
 
 fn rclone_zip_url(version: &str, zip_file_name: &str) -> String {
@@ -261,17 +210,7 @@ async fn latest_version_with_fallback(
 }
 
 async fn fetch_version_txt() -> Result<String, String> {
-    let text = crate::utils::http_client::client_builder()
-        .build()
-        .map_err(|e| e.to_string())?
-        .get(RCLONE_VERSION_URL)
-        .send()
-        .await
-        .and_then(reqwest::Response::error_for_status)
-        .map_err(|e| e.to_string())?
-        .text()
-        .await
-        .map_err(|e| e.to_string())?;
+    let text = fetch_text(RCLONE_VERSION_URL).await?;
     parse_version_txt(&text).ok_or_else(|| format!("unexpected version.txt contents: {text:?}"))
 }
 
@@ -326,15 +265,9 @@ mod tests {
 
     #[test]
     fn download_url_uses_the_version_folder_on_downloads_rclone_org() {
-        let name = rclone_zip_name("v1.76.1", "linux", "amd64");
-        assert_eq!(name, "rclone-v1.76.1-linux-amd64.zip");
         assert_eq!(
-            rclone_zip_url("v1.76.1", &name),
+            rclone_zip_url("v1.76.1", "rclone-v1.76.1-linux-amd64.zip"),
             "https://downloads.rclone.org/v1.76.1/rclone-v1.76.1-linux-amd64.zip"
-        );
-        assert_eq!(
-            rclone_zip_name("v1.76.1", "osx", "arm64"),
-            "rclone-v1.76.1-osx-arm64.zip"
         );
     }
 

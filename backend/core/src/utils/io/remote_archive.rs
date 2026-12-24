@@ -6,7 +6,7 @@ use super::file_stream::{
     pin_file_transport,
 };
 use crate::context::AppHandle;
-use crate::rclone::backend::{BackendManager, RcloneTransport};
+use crate::rclone::backend::{BackendManager, READ_GROUP, RcloneTransport};
 use crate::rclone::commands::{
     job::JobMetadata,
     own_job::{FileCopy, OwnJob, Transfer},
@@ -390,7 +390,7 @@ async fn list_item(
         .rpc(
             operations::LIST,
             Some(&serde_json::json!({
-                "fs": fs, "remote": dir,
+                "fs": fs, "remote": dir, "_group": READ_GROUP,
                 "opt": {"recurse": true, "noMimeType": true},
             })),
         )

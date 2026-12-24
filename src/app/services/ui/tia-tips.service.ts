@@ -322,7 +322,7 @@ export class TiaTipsService {
     )
   );
 
-  private readonly seen = signal(new Set(this.storage.get<string[]>(SEEN_KEY, [])));
+  readonly seen = signal<ReadonlySet<string>>(new Set(this.storage.get<string[]>(SEEN_KEY, [])));
   /** The tip told last; it stays known after the balloon closes, so the next one follows it. */
   private readonly currentId = signal<string | null>(null);
   /** By itself, for the place it fits; or because the user asked, wherever they go. */

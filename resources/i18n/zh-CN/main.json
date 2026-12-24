@@ -28,10 +28,7 @@
     "reset": "重置",
     "name": "名称",
     "status": "状态",
-    "time": "时间",
-    "context": "上下文",
     "all": "全部",
-    "description": "描述",
     "password": "密码",
     "username": "用户名",
     "selectAll": "全选",
@@ -309,7 +306,6 @@
     "clearHistoryConfirm": "您确定要清除所有警报历史记录吗？此操作无法撤销。",
     "deleteRuleConfirm": "您确定要删除此警报规则吗？",
     "deleteActionConfirm": "您确定要删除此操作吗？",
-    "severity": "严重程度",
     "ruleLabel": "规则",
     "noHistory": "无警报历史",
     "noHistoryDesc": "您过去的所有通知和事件都将列在此处。",
@@ -350,7 +346,7 @@
       "cooldown": "冷却时间（秒）",
       "eventFilter": "事件类型过滤",
       "stageFilter": "阶段过滤",
-      "stageFilterHint": "留空以匹配所有阶段。提示是您可能需要处理的事项，例如有可用的更新。",
+      "stageFilterHint": "提示是您可能需要处理的事项，例如有可用的更新。",
       "remoteFilter": "远程过滤",
       "backendFilter": "后端过滤",
       "profileFilter": "配置过滤",
@@ -398,12 +394,11 @@
       "method": "HTTP\/S 方法",
       "timeout": "超时时间（秒）",
       "bodyTemplate": "正文模板 (JSON)",
-      "bodyTemplateHint": "支持 Handlebars 变量",
       "tlsVerify": "TLS 验证",
       "retryCount": "重试次数",
       "command": "脚本命令 \/ 路径",
       "args": "脚本参数",
-      "argsHint": "（以空格分隔）",
+      "argsHint": "以空格分隔。包含空格的参数请用引号括起来。",
       "scriptContextHint": "作为环境变量注入",
       "os_toast_info": "操作系统原生通知不需要额外配置。它将使用标准的系统通知子系统。",
       "mode": "模式",
@@ -2005,23 +2000,6 @@
       "running": "运行中",
       "filesCount": {
         "other": "{{count}} 个文件"
-      },
-      "types": {
-        "copy": "复制",
-        "copyurl": "复制 URL",
-        "move": "移动",
-        "rename": "重命名",
-        "delete": "删除",
-        "cleanup": "清理",
-        "rmdirs": "删除空目录",
-        "sync": "同步",
-        "bisync": "双向同步",
-        "check": "检查",
-        "upload": "上传",
-        "archivecreate": "归档",
-        "archiveextract": "解压归档",
-        "index": "目录列表",
-        "download": "下载"
       }
     },
     "fileViewer": {
@@ -2115,28 +2093,14 @@
       "deleteSettings": "删除设置",
       "copyUrlSettings": "复制 URL 设置",
       "archivecreateSettings": "归档设置",
-      "sync": "同步",
       "syncDesc": "单向同步",
-      "bisync": "双向同步",
       "bisyncDesc": "双向同步",
-      "move": "移动",
       "moveDesc": "移动文件（删除源）",
-      "copy": "复制",
       "copyDesc": "复制文件（保留源）",
-      "check": "检查",
       "checkDesc": "检查源和目的地是否匹配",
-      "cryptcheck": "加密检查",
       "cryptcheckDesc": "验证加密远程连接的完整性",
-      "delete": "删除",
       "deleteDesc": "永久删除符合过滤条件的文件",
-      "copyurl": "复制 URL",
-      "upload": "上传",
-      "rename": "重命名",
-      "cleanup": "清理",
-      "rmdirs": "删除空目录",
-      "archiveextract": "解压归档",
       "copyUrlDesc": "为文件生成公开下载 URL",
-      "archivecreate": "归档",
       "archivecreateDesc": "将文件夹\/文件压缩到归档文件（Zip、Tar 等）中",
       "default": "默认",
       "serveBehave": "配置服务协议（HTTP、FTP 等），支持多配置文件。",
@@ -2146,7 +2110,6 @@
       "stopping": "正在停止 {{op}}...",
       "stop": "停止 {{op}}",
       "notConfigured": "未配置",
-      "serve": "服务",
       "serving": "服务运行中",
       "accessibleVia": "可通过以下地址访问",
       "mounting": "正在挂载...",
@@ -2168,9 +2131,7 @@
       "resyncActive": "重新同步已激活 — 正在执行完整重新同步",
       "remoteSettings": "远程设置",
       "indexSettings": "目录列表设置",
-      "index": "目录列表",
-      "indexDesc": "在文件夹中写入可浏览的列表，用于静态网站",
-      "download": "下载"
+      "indexDesc": "在文件夹中写入可浏览的列表，用于静态网站"
     },
     "generalDetail": {
       "automations": "自动化",
@@ -4478,6 +4439,13 @@
       "incomplete": "上传在所有文件到达之前就已结束。",
       "filesFailed": "无法上传的文件：{{count}}"
     },
+    "alerts": {
+      "sendFailed": "发送失败：{{error}}",
+      "timedOut": "{{seconds}} 秒后超时。",
+      "invalidAddress": "“{{address}}”不是有效的电子邮件地址：{{error}}",
+      "notFound": "此项目已不存在。",
+      "saveFailed": "保存更改失败：{{error}}"
+    },
     "rclone": {
       "downloadCancelled": "用户已取消下载",
       "noUpdateAvailable": "没有可用的更新",
@@ -4487,10 +4455,11 @@
       "unsupportedOS": "不支持的操作系统。",
       "binaryNotFound": "未找到 Rclone 可执行文件。",
       "versionTooOld": "Rclone 版本 {{version}} 过旧。要求的最低版本为 {{required}}。请更新 rclone。",
+      "versionUnreadable": "在 {{path}} 找到了 Rclone，但它没有返回版本信息。",
       "versionCheckFailed": "获取当前 rclone 版本失败：{{error}}",
       "restartFailed": "更新后重启引擎失败：{{error}}",
       "selfupdateFailed": "rclone selfupdate --check 失败：{{error}}",
-      "downloadFailed": "重试 3 次后下载仍失败：{{error}}",
+      "downloadFailed": "下载失败：{{error}}",
       "executionFailed": "执行 rclone 失败：{{error}}",
       "notFound": "在 {{path}} 未找到 Rclone 可执行文件",
       "spawnFailed": "启动 rclone 进程失败: {{error}}",
@@ -4510,7 +4479,10 @@
       "librcloneInitFailed": "librclone 初始化失败：{{error}}",
       "encryptionCheckFailed": "无法检查配置是否已加密：{{error}}",
       "configLoadFailed": "无法加载 rclone 配置文件：{{error}}",
-      "latestVersionUnavailable": "无法获取 rclone 的最新版本（GitHub：{{github}}；downloads.rclone.org：{{fallback}}）。请使用系统包管理器或从 rclone.org 安装 rclone，然后在“已存在”选项卡中选择它。"
+      "latestVersionUnavailable": "无法获取 rclone 的最新版本（GitHub：{{github}}；downloads.rclone.org：{{fallback}}）。请使用系统包管理器或从 rclone.org 安装 rclone，然后在“已存在”选项卡中选择它。",
+      "releaseFileMissing": "{{release}} 中没有 {{file}}。",
+      "checksumMismatch": "下载的文件与官方校验和不一致，因此未安装。请重试。",
+      "extractFailed": "解压下载的文件失败：{{error}}"
     },
     "security": {
       "passwordEmpty": "密码不能为空",
@@ -4569,6 +4541,7 @@
       "corruptedTransfer": "传输过程中文件损坏或校验和验证失败。",
       "profileNotRunning": "在 {{remote}} 上未找到配置文件 '{{profile}}' 正在运行的 {{jobType}} 任务",
       "stopped": "任务已停止",
+      "interrupted": "任务在完成前中断，例如因为在浏览器中取消了下载。",
       "failed": "任务失败",
       "lost": "Rclone 已不再识别此任务。任务在完成后已过期，或引擎已重启，因此无法获取其结果。",
       "notRetryable": "无法重试此任务：只有在应用打开后启动、且失败或已停止的任务才能重试。"
@@ -4923,7 +4896,8 @@
       "download": "下载",
       "archivecreate": "归档",
       "archiveextract": "解压归档",
-      "cryptcheck": "加密检查"
+      "cryptcheck": "加密检查",
+      "serve": "服务"
     }
   },
   "repairSheet": {

@@ -47,9 +47,14 @@ const ALERTS_TAB = { history: 0, rules: 1, actions: 2 } as const;
           <mat-icon svgIcon="bell" class="tab-icon"></mat-icon>
           <span>{{ 'alerts.history' | translate }}</span>
           @if (alerts.unacknowledged() > 0) {
-            <span appPill="solid" size="xs" tone="warn" class="tab-pill">{{
-              alerts.unacknowledged()
-            }}</span>
+            <span
+              appPill="solid"
+              size="xs"
+              tone="warn"
+              class="tab-pill"
+              [attr.title]="'alerts.unacknowledged' | translate"
+              >{{ alerts.unacknowledged() }}</span
+            >
           }
         </ng-template>
         <div class="tab-content">
@@ -98,6 +103,12 @@ const ALERTS_TAB = { history: 0, rules: 1, actions: 2 } as const;
       font-size: var(--icon-size-sm);
       margin-right: var(--space-xs);
       opacity: 0.7;
+    }
+
+    @media (max-width: 480px) {
+      .tab-icon {
+        display: none;
+      }
     }
 
     .tab-pill {

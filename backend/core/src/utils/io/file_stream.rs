@@ -1,5 +1,5 @@
 //! Shared remote file metadata and bounded, pull-driven reads for HTTP and native protocols.
-use crate::rclone::backend::{RcloneTransport, transport::BackendError};
+use crate::rclone::backend::{READ_GROUP, RcloneTransport, transport::BackendError};
 use futures::stream;
 use std::sync::Arc;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeekExt};
@@ -29,8 +29,16 @@ pub fn file_location<'a>(remote: &'a str, path: &'a str) -> (&'a str, &'a str) {
     }
 }
 
-/// Decode an `operations/getfile` response requested
-/// with `base64: true`, refusing more than the `count` bytes that were asked for.
+/// The `operations/getfile` parameters both transports send for a part of a file. The chunks share
+/// a stats group, whose bytes would add up to the user's `--max-transfer` and end every read.
+pub fn file_chunk_request(fs: &str, offset: u64, count: u64) -> serde_json::Value {
+    serde_json::json!({
+        "fs": fs, "offset": offset, "count": count, "base64": true,
+        "_group": READ_GROUP, "_config": {"MaxTransfer": "off"},
+    })
+}
+
+/// Decode the response to a [`file_chunk_request`], refusing more than the `count` bytes that were asked for.
 pub fn decode_file_chunk(
     response: &serde_json::Value,
     count: u64,

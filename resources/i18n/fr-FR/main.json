@@ -28,10 +28,7 @@
     "reset": "Réinitialiser",
     "name": "Nom",
     "status": "Statut",
-    "time": "Heure",
-    "context": "Contexte",
     "all": "Tout",
-    "description": "Description",
     "password": "Mot de passe",
     "username": "Nom d'utilisateur",
     "selectAll": "Tout sélectionner",
@@ -316,7 +313,6 @@
     "clearHistoryConfirm": "Êtes-vous sûr de vouloir effacer tout l'historique des alertes ? Cette action ne peut pas être annulée.",
     "deleteRuleConfirm": "Êtes-vous sûr de vouloir supprimer cette règle d'alerte ?",
     "deleteActionConfirm": "Êtes-vous sûr de vouloir supprimer cette action ?",
-    "severity": "Sévérité",
     "ruleLabel": "Règle",
     "noHistory": "Aucun historique d'alerte",
     "noHistoryDesc": "Toutes vos précédentes notifications et événements seront listés ici.",
@@ -357,7 +353,7 @@
       "cooldown": "Temporisation (secondes)",
       "eventFilter": "Filtres de type événement",
       "stageFilter": "Filtre d'étape",
-      "stageFilterHint": "Laisser vide pour correspondre à toutes les étapes. Un avis est une information sur laquelle vous voudrez peut-être agir, comme une mise à jour disponible.",
+      "stageFilterHint": "Un avis est une information sur laquelle vous voudrez peut-être agir, comme une mise à jour disponible.",
       "remoteFilter": "Filtre du dépôt distant",
       "backendFilter": "Filtre Backend",
       "profileFilter": "Filtre du profil",
@@ -368,7 +364,7 @@
       "actionRequired": "Au moins une action est requise",
       "noActionsHint": "Vous devez d'abord créer une action d'alerte avant de pouvoir l'assigner à une règle.",
       "filtersEmptyHint": "Laisser vide pour correspondre à tous les événements.",
-      "scopeFilters": "Scope Filtres",
+      "scopeFilters": "Filtres de portée",
       "allEvents": "Tous les événements"
     },
     "events": {
@@ -405,12 +401,11 @@
       "method": "Méthode HTTP\/S",
       "timeout": "Délai d'attente (secondes)",
       "bodyTemplate": "Modèle de corps (JSON)",
-      "bodyTemplateHint": "Prend en charge les variables Handlebars",
       "tlsVerify": "Vérification TLS",
       "retryCount": "Nombre de tentatives",
       "command": "Commande \/ Chemin du script",
       "args": "Arguments du script",
-      "argsHint": "(Séparés par des espaces)",
+      "argsHint": "Séparés par des espaces. Mettez entre guillemets un argument qui contient des espaces.",
       "scriptContextHint": "Injectés sous forme de variables d'environnement",
       "os_toast_info": "Aucune configuration supplémentaire requise pour les notifications système.",
       "mode": "Mode",
@@ -2027,23 +2022,6 @@
       "filesCount": {
         "one": "{{count}} fichier",
         "other": "{{count}} fichiers"
-      },
-      "types": {
-        "copy": "Copier",
-        "copyurl": "Copier l'URL",
-        "move": "Déplacer",
-        "rename": "Renommer",
-        "delete": "Supprimer",
-        "cleanup": "Nettoyer",
-        "rmdirs": "Supprimer les dossiers vides",
-        "sync": "Synchroniser",
-        "bisync": "Synchronisation bidirectionnelle",
-        "check": "Vérifier",
-        "upload": "Téléverser",
-        "archivecreate": "Archiver",
-        "archiveextract": "Extraire l'archive",
-        "index": "Listes de répertoire",
-        "download": "Télécharger"
       }
     },
     "fileViewer": {
@@ -2139,28 +2117,14 @@
       "deleteSettings": "Paramètres de suppression",
       "copyUrlSettings": "Paramètres de copie d'URL",
       "archivecreateSettings": "Paramètres d'archivage",
-      "sync": "Synchronisation",
       "syncDesc": "Synchronisation unidirectionnelle",
-      "bisync": "Bysync",
       "bisyncDesc": "Synchronisation bidirectionnelle",
-      "move": "Déplacer",
       "moveDesc": "Déplacer les fichiers (supprimer à la source)",
-      "copy": "Copier",
       "copyDesc": "Copier les fichiers (conserver à la source)",
-      "check": "Vérifier",
       "checkDesc": "Vérifier que la source et la destination correspondent",
-      "cryptcheck": "Vérification chiffrée",
       "cryptcheckDesc": "Vérifier l'intégrité des remotes chiffrés",
-      "delete": "Supprimer",
       "deleteDesc": "Supprimer définitivement les fichiers correspondant aux filtres",
-      "copyurl": "Copier l'URL",
-      "upload": "Téléverser",
-      "rename": "Renommer",
-      "cleanup": "Nettoyer",
-      "rmdirs": "Supprimer les dossiers vides",
-      "archiveextract": "Extraire l'archive",
       "copyUrlDesc": "Générer des URLs de téléchargement publiques pour les fichiers",
-      "archivecreate": "Archiver",
       "archivecreateDesc": "Compresser des dossiers\/fichiers dans une archive (Zip, Tar, etc.)",
       "default": "Défaut",
       "serveBehave": "Configurer les protocoles de partage (HTTP, FTP, WebDAV, SFTP, etc.). Multi-profil supporté.",
@@ -2170,7 +2134,6 @@
       "stopping": "Arrêter {{op}}...",
       "stop": "Arrêt {{op}}",
       "notConfigured": "Non configuré",
-      "serve": "Partager",
       "serving": "Partage réseau actif",
       "accessibleVia": "Accessible via",
       "mounting": "Montage en cours...",
@@ -2192,9 +2155,7 @@
       "resyncActive": "Resynchronisation active - synchronisation complète en cours",
       "remoteSettings": "Paramètres du distant",
       "indexSettings": "Paramètres des listes de répertoire",
-      "index": "Listes de répertoire",
-      "indexDesc": "Écrit des listes navigables dans les dossiers, pour les sites web statiques",
-      "download": "Télécharger"
+      "indexDesc": "Écrit des listes navigables dans les dossiers, pour les sites web statiques"
     },
     "generalDetail": {
       "automations": "Automatisations",
@@ -4553,6 +4514,13 @@
       "incomplete": "Le téléversement a été terminé avant l'arrivée de tous ses fichiers.",
       "filesFailed": "Fichiers qui n'ont pas pu être téléversés : {{count}}"
     },
+    "alerts": {
+      "sendFailed": "Échec de l'envoi : {{error}}",
+      "timedOut": "Délai dépassé après {{seconds}} s.",
+      "invalidAddress": "« {{address}} » n'est pas une adresse e-mail valide : {{error}}",
+      "notFound": "Cet élément n'existe plus.",
+      "saveFailed": "Échec de l'enregistrement de la modification : {{error}}"
+    },
     "rclone": {
       "downloadCancelled": "Téléchargement annulé par l'utilisateur",
       "noUpdateAvailable": "Aucune mise à jour disponible",
@@ -4562,10 +4530,11 @@
       "unsupportedOS": "OS non pris en charge.",
       "binaryNotFound": "Le binaire de rclone est introuvable.",
       "versionTooOld": "La version rclone {{version}} est trop ancienne. La version minimale requise est {{required}}. Veuillez mettre à jour rclone.",
+      "versionUnreadable": "Rclone a été trouvé à {{path}}, mais il n'a pas indiqué sa version.",
       "versionCheckFailed": "Impossible d'obtenir la version actuelle de rclone : {{error}}",
       "restartFailed": "Échec du redémarrage du moteur après mise à jour : {{error}}",
       "selfupdateFailed": "rclone selfupdate --check échoué: {{error}}",
-      "downloadFailed": "Le téléchargement a échoué après 3 tentatives : {{error}}",
+      "downloadFailed": "Le téléchargement a échoué : {{error}}",
       "executionFailed": "Échec de l'exécution de rclone : {{error}}",
       "notFound": "Le binaire de rclone n'a pas été trouvé à {{path}}",
       "spawnFailed": "Impossible de démarrer le processus de rclone : {{error}}",
@@ -4585,7 +4554,10 @@
       "librcloneInitFailed": "Échec de l'initialisation de librclone : {{error}}",
       "encryptionCheckFailed": "Impossible de vérifier si la configuration est chiffrée : {{error}}",
       "configLoadFailed": "Impossible de charger le fichier de configuration rclone : {{error}}",
-      "latestVersionUnavailable": "Impossible de trouver la dernière version de rclone (GitHub : {{github}} ; downloads.rclone.org : {{fallback}}). Installez rclone avec le gestionnaire de paquets du système ou depuis rclone.org, puis sélectionnez-le dans l'onglet Existant."
+      "latestVersionUnavailable": "Impossible de trouver la dernière version de rclone (GitHub : {{github}} ; downloads.rclone.org : {{fallback}}). Installez rclone avec le gestionnaire de paquets du système ou depuis rclone.org, puis sélectionnez-le dans l'onglet Existant.",
+      "releaseFileMissing": "{{release}} ne contient pas {{file}}.",
+      "checksumMismatch": "Le fichier téléchargé ne correspond pas à sa somme de contrôle officielle ; il n'a donc pas été installé. Réessayez.",
+      "extractFailed": "Impossible de décompresser le téléchargement : {{error}}"
     },
     "security": {
       "passwordEmpty": "Mot de passe ne peut pas être vide",
@@ -4644,6 +4616,7 @@
       "corruptedTransfer": "Fichier corrompu pendant le transfert ou somme de contrôle invalide.",
       "profileNotRunning": "Aucun job {{jobType}} actif trouvé pour le profil '{{profile}}' sur {{remote}}",
       "stopped": "Tâche arrêtée",
+      "interrupted": "La tâche a été interrompue avant la fin, par exemple parce que le téléchargement a été annulé dans le navigateur.",
       "failed": "La tâche a échoué",
       "lost": "Rclone ne connaît plus cette tâche. Elle a expiré après sa fin ou le moteur a redémarré, son résultat n'est donc pas disponible.",
       "notRetryable": "Ce job ne peut pas être relancé : seul un job échoué ou arrêté, lancé depuis l'ouverture de l'application, peut l'être."
@@ -4999,7 +4972,8 @@
       "download": "Téléchargement",
       "archivecreate": "Archivage",
       "archiveextract": "Extraction d'archive",
-      "cryptcheck": "Vérification chiffrée"
+      "cryptcheck": "Vérification chiffrée",
+      "serve": "Partage"
     }
   },
   "repairSheet": {

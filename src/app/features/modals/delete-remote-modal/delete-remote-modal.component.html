@@ -75,8 +75,12 @@
           <div class="item-row">
             <mat-icon [svgIcon]="getOpIcon(job.job_type)" class="item-icon"></mat-icon>
             <div class="item-text">
-              <span class="item-title">#{{ job.jobid }} - {{ job.job_type | titlecase }}</span>
-              <span class="item-subtitle">{{ job.status | titlecase }}</span>
+              <span class="item-title"
+                >#{{ job.jobid }} - {{ 'notification.jobTypes.' + job.job_type | translate }}</span
+              >
+              <span class="item-subtitle">{{
+                'detailShared.jobs.status.running' | translate
+              }}</span>
             </div>
             <span appPill tone="warn">{{ 'home.deleteRemote.willCancel' | translate }}</span>
           </div>
@@ -120,7 +124,7 @@
           <div appPill [tone]="getOpTone(qr.operationType)">
             <mat-icon [svgIcon]="getOpIcon(qr.operationType)"></mat-icon>
             <span class="profile-type">{{ qr.name }}:</span>
-            <span>{{ qr.operationType | titlecase }}</span>
+            <span>{{ 'notification.jobTypes.' + qr.operationType | translate }}</span>
           </div>
         }
       </div>

@@ -1,7 +1,7 @@
-use log::{debug, info};
+use log::{debug, error, info};
 use sha2::{Digest, Sha256};
 use std::fs::File;
-use std::{fs, path::Path};
+use std::{fs, io, path::Path};
 
 #[cfg(windows)]
 pub const RCLONE_EXECUTABLE: &str = "rclone.exe";
@@ -35,65 +35,59 @@ fn arch_name(arch: &str, v7: bool, v6: bool) -> String {
     .into()
 }
 
-pub fn safe_copy_rclone(from: &Path, to: &Path, binary_name: &str) -> Result<(), String> {
-    // Create directory if it doesn't exist
-    fs::create_dir_all(to).map_err(|e| format!("Failed to create directory: {e}"))?;
+pub fn safe_copy_rclone(from: &Path, to: &Path) -> io::Result<()> {
+    fs::create_dir_all(to)?;
 
-    let target = to.join(binary_name);
+    let target = to.join(RCLONE_EXECUTABLE);
 
     if target.exists() && fs::metadata(&target).map(|m| m.len() == 0).unwrap_or(true) {
         info!("⚠️ Found broken Rclone binary. Deleting...");
-        fs::remove_file(&target).map_err(|e| e.to_string())?;
+        fs::remove_file(&target)?;
     }
 
-    fs::copy(from, &target).map_err(|e| e.to_string())?;
+    fs::copy(from, &target)?;
     info!("✅ Copied Rclone binary to {target:?}");
 
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
 
-        let mut perms = fs::metadata(&target)
-            .map_err(|e| format!("Failed to read metadata: {e}"))?
-            .permissions();
-        perms.set_mode(crate::utils::constants::EXEC_MODE);
-        fs::set_permissions(&target, perms)
-            .map_err(|e| format!("Failed to set permissions: {e}"))?;
-
-        info!("🔒 Executable permissions set for {target:?}");
-
-        let perms = fs::metadata(&target)
-            .map_err(|e| format!("Failed to verify permissions: {e}"))?
-            .permissions();
-
-        debug!("Final permissions: {:o}", perms.mode());
-
-        File::open(&target)
-            .and_then(|file| file.sync_all())
-            .map_err(|e| format!("Failed to sync file to disk: {e}"))?;
+        let mode = crate::utils::constants::EXEC_MODE;
+        fs::set_permissions(&target, fs::Permissions::from_mode(mode))?;
+        File::open(&target)?.sync_all()?;
     }
 
     Ok(())
 }
 
-pub fn compute_sha256<P: AsRef<Path>>(path: P) -> Result<String, String> {
+pub fn compute_sha256<P: AsRef<Path>>(path: P) -> io::Result<String> {
     use std::io::Read;
-    let mut file = File::open(&path).map_err(|e| format!("Failed to open file: {e}"))?;
+    let mut file = File::open(path)?;
     let mut hasher = Sha256::new();
     let mut buffer = [0u8; 8192];
-
     loop {
-        let bytes_read = file
-            .read(&mut buffer)
-            .map_err(|e| format!("Hashing failed: {e}"))?;
+        let bytes_read = file.read(&mut buffer)?;
         if bytes_read == 0 {
             break;
         }
         hasher.update(&buffer[..bytes_read]);
     }
+    Ok(hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect())
+}
 
-    let result = hasher.finalize();
-    Ok(result.iter().map(|b| format!("{b:02x}")).collect())
+/// The text of a small file on the internet.
+pub(super) async fn fetch_text(url: &str) -> Result<String, String> {
+    let response = crate::utils::http_client::DOWNLOAD_CLIENT
+        .get(url)
+        .send()
+        .await
+        .and_then(reqwest::Response::error_for_status)
+        .map_err(|e| e.to_string())?;
+    response.text().await.map_err(|e| e.to_string())
 }
 
 /// `<hash>  <file>` line of SHA256SUMS; the file name must match exactly.
@@ -110,38 +104,31 @@ pub async fn verify_rclone_sha256(
     platform_zip_name: &str,
 ) -> Result<(), String> {
     let sha_url = format!("https://downloads.rclone.org/{version}/SHA256SUMS");
-
-    debug!("Fetching SHA256SUMS from: {sha_url}");
-    debug!("Verifying file: {platform_zip_name}");
-    debug!("Using zip path: {}", zip_path.display());
-    debug!("Using version: {version}");
-    debug!("Using platform zip name: {platform_zip_name}");
-    debug!("Using SHA256SUMS URL: {sha_url}");
-
-    let response = crate::utils::http_client::client_builder()
-        .build()
-        .map_err(|e| format!("Failed to fetch SHA256SUMS: {e}"))?
-        .get(&sha_url)
-        .send()
-        .await
-        .map_err(|e| format!("Failed to fetch SHA256SUMS: {e}"))?;
-    let text = response
-        .text()
-        .await
-        .map_err(|e| format!("Failed to read SHA256SUMS: {e}"))?;
+    debug!("Verifying {platform_zip_name} against {sha_url}");
+    let text = fetch_text(&sha_url).await.map_err(
+        |e| crate::localized_error!("backendErrors.rclone.downloadFailed", "error" => e),
+    )?;
 
     let wanted_hash = text
         .lines()
         .find_map(|line| checksum_for(line, platform_zip_name))
-        .ok_or_else(|| format!("Could not find hash for file: {platform_zip_name}"))?;
+        .ok_or_else(|| {
+            crate::localized_error!(
+                "backendErrors.rclone.releaseFileMissing",
+                "release" => sha_url,
+                "file" => platform_zip_name
+            )
+        })?;
 
-    let computed_hash = compute_sha256(zip_path.join(platform_zip_name))?;
+    let computed_hash = compute_sha256(zip_path.join(platform_zip_name))
+        .map_err(|e| crate::localized_error!("backendErrors.file.ioError", "error" => e))?;
 
     if wanted_hash == computed_hash {
         Ok(())
     } else {
-        Err(format!(
-            "SHA256 mismatch!\nExpected: {wanted_hash}\nActual:   {computed_hash}"
+        error!("SHA256 of {platform_zip_name} is {computed_hash}, expected {wanted_hash}");
+        Err(crate::localized_error!(
+            "backendErrors.rclone.checksumMismatch"
         ))
     }
 }
@@ -232,9 +219,8 @@ mod tests {
 
     #[test]
     fn test_compute_sha256_nonexistent_file() {
-        let result = compute_sha256("/nonexistent/path/to/file.txt");
-        assert!(result.is_err());
-        assert!(result.unwrap_err().contains("Failed to open file"));
+        let error = compute_sha256("/nonexistent/path/to/file.txt").unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
     }
 
     #[test]

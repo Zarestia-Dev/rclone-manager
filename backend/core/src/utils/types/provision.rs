@@ -129,6 +129,15 @@ impl ProvisionState {
         });
     }
 
+    /// Announces that the installation ended with `error`, or that the user cancelled it.
+    pub fn fail(&self, component: ProvisionComponent, token: &CancellationToken, error: &str) {
+        if token.is_cancelled() {
+            self.set_stage(component, ProvisionStage::Cancelled, 0, None);
+        } else {
+            self.set_stage(component, ProvisionStage::Error, 0, Some(error.to_owned()));
+        }
+    }
+
     pub fn get_progress(&self, component: ProvisionComponent) -> Option<ProvisionProgressPayload> {
         match component {
             ProvisionComponent::Rclone => self.rclone_progress.lock().clone(),

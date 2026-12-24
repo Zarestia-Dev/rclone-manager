@@ -4,28 +4,42 @@ use chrono::Utc;
 use log::info;
 use serde_json::{Value, json};
 
+use crate::services::flow::workflow::shell::ShellLine;
 use crate::services::flow::workflow::types::{NodeExecutionOutput, WorkflowDefinition};
 use tokio_util::sync::CancellationToken;
 
+/// The command of a script node with its arguments, or nothing when it has no command.
+pub(crate) fn script_line(config: &Value) -> String {
+    let field = |key| {
+        config
+            .get(key)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .trim()
+    };
+    let (command, args) = (field("command"), field("args"));
+    if command.is_empty() || args.is_empty() {
+        command.to_owned()
+    } else {
+        format!("{command} {args}")
+    }
+}
+
 /// Executes a local shell command or script node ('exec_script') using the cross-platform Command wrapper.
 /// Respects dry_run simulation, working directory, process cancellation, and failOnError.
+/// `config` has the values of other nodes filled in, to show; `line` is what runs.
 pub(crate) async fn handle_exec_script_node(
     config: &Value,
+    line: ShellLine,
     cancel: &CancellationToken,
     dry_run: bool,
 ) -> Result<NodeExecutionOutput, String> {
-    let command = config
-        .get("command")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .ok_or_else(|| crate::localized_error!("backendErrors.workflow.missingCommand"))?;
-
-    let args = config
-        .get("args")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .unwrap_or("");
+    let full_cmd = script_line(config);
+    if full_cmd.is_empty() {
+        return Err(crate::localized_error!(
+            "backendErrors.workflow.missingCommand"
+        ));
+    }
 
     let fail_on_error = config
         .get("failOnError")
@@ -37,12 +51,6 @@ pub(crate) async fn handle_exec_script_node(
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|s| !s.is_empty());
-
-    let full_cmd = if args.is_empty() {
-        command.to_string()
-    } else {
-        format!("{command} {args}")
-    };
 
     if dry_run {
         info!("Workflow dry_run enabled; simulating exec_script: '{full_cmd}'");
@@ -60,13 +68,15 @@ pub(crate) async fn handle_exec_script_node(
         return Err(crate::localized_error!("backendErrors.workflow.cancelled"));
     }
 
-    let (shell, flag) = if cfg!(target_os = "windows") {
-        ("cmd", "/C")
+    let (shell, flags): (_, &[&str]) = if !cfg!(target_os = "windows") {
+        ("sh", &["-c"])
+    } else if line.values.is_empty() {
+        ("cmd", &["/C"])
     } else {
-        ("sh", "-c")
+        ("cmd", &["/V:ON", "/C"])
     };
     let mut cmd = crate::utils::process::command::command(shell);
-    cmd.args([flag, &full_cmd]);
+    cmd.args(flags).arg(&line.text).envs(line.values);
     if let Some(dir) = working_dir {
         cmd.current_dir(dir);
     }
@@ -76,7 +86,7 @@ pub(crate) async fn handle_exec_script_node(
             res.map_err(|e| {
                 crate::localized_error!(
                     "backendErrors.workflow.spawnFailed",
-                    "command" => command,
+                    "command" => config["command"].as_str().unwrap_or_default(),
                     "error" => e
                 )
             })?
@@ -202,6 +212,43 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::services::flow::workflow::shell::shell_line;
+
+    async fn run(config: &Value, dry_run: bool) -> Result<NodeExecutionOutput, String> {
+        let line = shell_line(&script_line(config), |_| None);
+        handle_exec_script_node(config, line, &CancellationToken::new(), dry_run).await
+    }
+
+    /// What a node read from another one is never run, whatever quotes the user put around it.
+    #[tokio::test]
+    async fn test_exec_script_does_not_run_values() {
+        let (value, templates): (_, &[&str]) = if cfg!(windows) {
+            (
+                "a & echo RAN | b",
+                &["echo {{prev.name}}", "echo \"{{prev.name}}\""],
+            )
+        } else {
+            (
+                "a'b\"; echo RAN; $(echo RAN) `echo RAN` | c",
+                &[
+                    "echo {{prev.name}}",
+                    "echo \"{{prev.name}}\"",
+                    "echo '{{prev.name}}'",
+                    "echo \"$(printf %s '{{prev.name}}')\"",
+                ],
+            )
+        };
+        for template in templates {
+            let config = json!({ "command": template });
+            let line = shell_line(template, |_| Some(value.to_owned()));
+            let result = handle_exec_script_node(&config, line, &CancellationToken::new(), false)
+                .await
+                .expect("echo should succeed");
+            let stdout = result.value["stdout"].as_str().unwrap().trim();
+            // `cmd` prints the quotes and how they were passed to it.
+            assert_eq!(stdout.trim_matches(['"', '\\']), value, "{template}");
+        }
+    }
 
     #[tokio::test]
     async fn test_exec_script_dry_run() {
@@ -210,9 +257,8 @@ mod tests {
             "args": "--no-preserve-root",
             "failOnError": true
         });
-        let cancel = CancellationToken::new();
 
-        let result = handle_exec_script_node(&config, &cancel, true)
+        let result = run(&config, true)
             .await
             .expect("dry-run should succeed safely");
 
@@ -229,9 +275,8 @@ mod tests {
     #[tokio::test]
     async fn test_exec_script_missing_command() {
         let config = json!({ "command": "   ", "args": "-a" });
-        let cancel = CancellationToken::new();
 
-        let result = handle_exec_script_node(&config, &cancel, false).await;
+        let result = run(&config, false).await;
         assert!(result.is_err());
         assert!(
             result
@@ -248,9 +293,7 @@ mod tests {
         // Never cleared: another test clearing it mid-run would let this one pass for nothing.
         rclone_env::set_config_password("exec-test-secret");
         let config = json!({ "command": "printf '[%s]' \"$RCLONE_CONFIG_PASS\"" });
-        let result = handle_exec_script_node(&config, &CancellationToken::new(), false)
-            .await
-            .expect("printf should succeed");
+        let result = run(&config, false).await.expect("printf should succeed");
 
         assert_eq!(result.value["stdout"], "[]");
     }
@@ -261,9 +304,8 @@ mod tests {
             "command": "echo",
             "args": "hello_from_test"
         });
-        let cancel = CancellationToken::new();
 
-        let result = handle_exec_script_node(&config, &cancel, false)
+        let result = run(&config, false)
             .await
             .expect("echo command should succeed");
 
@@ -279,9 +321,8 @@ mod tests {
             "command": "exit 42",
             "failOnError": true
         });
-        let cancel = CancellationToken::new();
 
-        let result = handle_exec_script_node(&config, &cancel, false).await;
+        let result = run(&config, false).await;
         assert!(result.is_err());
         let err_msg = result.unwrap_err();
         assert!(err_msg.contains("backendErrors.workflow.commandFailed"));
@@ -293,9 +334,8 @@ mod tests {
             "command": "exit 42",
             "failOnError": false
         });
-        let cancel = CancellationToken::new();
 
-        let result = handle_exec_script_node(&config, &cancel, false)
+        let result = run(&config, false)
             .await
             .expect("should not error when failOnError is false");
 

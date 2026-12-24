@@ -755,6 +755,8 @@ html[data-system-accent] {
 // SECTION 5: GLOBAL STYLES & MATERIAL COMPONENT OVERRIDES
 // ============================================================================
 
+$app-font: (system-ui, Inter, sans-serif);
+
 html,
 body {
   height: 100%;
@@ -764,9 +766,18 @@ body {
   -webkit-user-drag: none;
 }
 
+// Browsers give form controls a font of their own (Arial); they use the app's instead. Material
+// sets the font of its own buttons, and the font also moves the icon of its icon buttons.
+button:where(:not(.mat-mdc-button-base)),
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
 body {
   margin: 0;
-  font-family: system-ui, Inter, sans-serif;
+  font-family: $app-font;
 
   @include mat.form-field-overrides(
     (
@@ -788,6 +799,14 @@ body {
       display: none !important;
     }
   }
+
+  // Material's own default is Roboto, which the app does not ship: tables fell back to Arial.
+  @include mat.table-overrides(
+    (
+      header-headline-font: $app-font,
+      row-item-label-text-font: $app-font,
+    )
+  );
 
   @include mat.button-overrides(
     (
@@ -1391,6 +1410,13 @@ mat-tab-group,
   flex: 1;
   min-height: 0;
 
+  // Three tabs fit a phone without the arrows to page through them.
+  @media (max-width: 480px) {
+    .mat-mdc-tab.mdc-tab {
+      padding-inline: var(--space-xs);
+    }
+  }
+
   .mat-mdc-tab-body-wrapper {
     flex: 1;
     flex-direction: column;
@@ -1506,8 +1532,13 @@ mark {
   margin-left: auto;
 }
 
-.no-subscript .mat-mdc-form-field-subscript-wrapper {
+// No empty space kept below the field; a hint or an error still shows there.
+.no-subscript .mat-mdc-form-field-subscript-wrapper:not(:has(mat-error, mat-hint)) {
   display: none;
+}
+
+.mat-mdc-slide-toggle .mdc-label:not(:empty) {
+  padding-inline-start: var(--space-xs);
 }
 
 // Dropdown option content styling

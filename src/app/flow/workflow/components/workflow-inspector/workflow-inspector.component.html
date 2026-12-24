@@ -177,7 +177,9 @@
             <div class="job-summary-card" [attr.data-status]="job.status">
               <div class="job-summary-header">
                 <div class="job-meta-left">
-                  <span appPill size="xs" tone="dim">{{ job.job_type | titlecase }}</span>
+                  <span appPill size="xs" tone="dim">{{
+                    'notification.jobTypes.' + job.job_type | translate
+                  }}</span>
                   @if (job.dry_run) {
                     <span appPill size="xs" tone="accent">
                       {{ 'detailShared.jobs.dryRun' | translate }}
@@ -188,7 +190,7 @@
                   @if (job.status === 'Running') {
                     <mat-icon svgIcon="spinner"></mat-icon>
                   }
-                  {{ job.status | titlecase }}
+                  {{ 'detailShared.jobs.status.' + job.status.toLowerCase() | translate }}
                 </span>
               </div>
 

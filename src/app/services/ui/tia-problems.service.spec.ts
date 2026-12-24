@@ -252,7 +252,7 @@ describe('TiaProblemsService', () => {
 
   it('names the operation when the profile has only the default name', () => {
     show(job(1, 'Failed', NETWORK, { starter: { kind: 'profile', name: 'Default' } }));
-    expect(current().name).toBe('gdrive · t:dashboard.appDetail.sync');
+    expect(current().name).toBe('gdrive · t:notification.jobTypes.sync');
   });
 
   it('leads to the sign-in of the remote the error names, then offers to run it again', () => {

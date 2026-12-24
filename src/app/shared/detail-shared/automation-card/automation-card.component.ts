@@ -129,7 +129,7 @@ export class AutomationCardComponent {
 
   protected readonly typeLabelKey = computed(() => {
     const type = this.automation().automationType;
-    return type ? `dashboard.appDetail.${type}` : null;
+    return type ? `notification.jobTypes.${type}` : null;
   });
 
   /** A mount or a serve keeps running once started: it is no job to stop, nor to run again. */

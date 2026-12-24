@@ -283,6 +283,22 @@ describe('DownloadService', () => {
         );
       });
 
+      it('says nothing when the download was cancelled in the browser', () => {
+        end({ status: 'Stopped', error: 'backendErrors.job.interrupted' });
+        expect(notificationServiceMock.showError).not.toHaveBeenCalled();
+      });
+
+      it('does not call a whole ZIP incomplete that lacks unreadable files', () => {
+        end({
+          status: 'Failed',
+          error: '{"key":"backendErrors.file.archiveFilesFailed","params":{"count":2}}',
+        });
+        expect(notificationServiceMock.showError).not.toHaveBeenCalled();
+        expect(notificationServiceMock.showWarning).toHaveBeenCalledWith(
+          expect.stringContaining('archiveFilesFailed')
+        );
+      });
+
       it('says nothing when the ZIP was written in full', () => {
         end({ status: 'Completed' });
         end({ status: 'Stopped' });

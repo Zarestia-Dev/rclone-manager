@@ -433,12 +433,12 @@ mod tests {
             .state::<rclone_manager_core::rclone::backend::BackendManager>()
             .job_cache_for("Local");
         for _ in 0..100 {
-            if jobs
-                .get_jobs()
-                .await
-                .iter()
-                .all(|job| job.status != JobStatus::Running)
+            if let Some(job) = jobs.get_jobs().await.first()
+                && job.status != JobStatus::Running
             {
+                // The page tells it by this from a job the user stopped.
+                assert_eq!(job.status, JobStatus::Stopped);
+                assert_eq!(job.error.as_deref(), Some("backendErrors.job.interrupted"));
                 return;
             }
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
@@ -472,7 +472,9 @@ mod tests {
         .await
         .expect("the stop reached the waiting write")
         .ok();
-        assert_eq!(jobs.get_jobs().await[0].status, JobStatus::Stopped);
+        let stopped = &jobs.get_jobs().await[0];
+        assert_eq!(stopped.status, JobStatus::Stopped);
+        assert_eq!(stopped.error, None);
     }
 
     #[tokio::test]

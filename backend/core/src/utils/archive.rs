@@ -2,20 +2,12 @@ use std::{fs, path::Path};
 use zip::ZipArchive;
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
-pub fn extract_rclone_zip(zip_file: &Path, extract_to: &Path) -> Result<(), String> {
+pub fn extract_rclone_zip(zip_file: &Path, extract_to: &Path) -> zip::result::ZipResult<()> {
     if extract_to.exists() {
-        fs::remove_dir_all(extract_to).map_err(|e| e.to_string())?;
+        fs::remove_dir_all(extract_to)?;
     }
-    fs::create_dir_all(extract_to).map_err(|e| e.to_string())?;
-
-    let file = fs::File::open(zip_file).map_err(|e| format!("Failed to open zip file: {e}"))?;
-    let mut archive =
-        ZipArchive::new(file).map_err(|e| format!("Failed to read zip archive: {e}"))?;
-    archive
-        .extract(extract_to)
-        .map_err(|e| format!("Failed to extract zip archive: {e}"))?;
-
-    Ok(())
+    fs::create_dir_all(extract_to)?;
+    ZipArchive::new(fs::File::open(zip_file)?)?.extract(extract_to)
 }
 
 pub(crate) fn safe_member_path(path: &str) -> bool {
@@ -90,7 +82,7 @@ pub(crate) fn extract_zip_bundle(
 mod tests {
     use super::*;
     use std::io::Write;
-    use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
+    use zip::{CompressionMethod, ZipWriter, result::ZipError, write::SimpleFileOptions};
 
     #[test]
     fn extracts_deflated_and_stored_entries_and_replaces_old_contents() {
@@ -152,17 +144,15 @@ mod tests {
         let archive = temp.path().join("rclone.zip");
         let output = temp.path().join("extracted");
 
-        assert!(
-            extract_rclone_zip(&archive, &output)
-                .unwrap_err()
-                .contains("Failed to open zip file")
-        );
+        assert!(matches!(
+            extract_rclone_zip(&archive, &output),
+            Err(ZipError::Io(_))
+        ));
         fs::write(&archive, b"not a ZIP archive").unwrap();
-        assert!(
-            extract_rclone_zip(&archive, &output)
-                .unwrap_err()
-                .contains("Failed to read zip archive")
-        );
+        assert!(matches!(
+            extract_rclone_zip(&archive, &output),
+            Err(ZipError::InvalidArchive(_))
+        ));
     }
 
     #[test]

@@ -1,4 +1,4 @@
-import { DestroyRef, inject, Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
 import { androidBridge } from '../infrastructure/platform/api-client.service';
@@ -16,10 +16,17 @@ function source(remote: string, path: string, isLocal: boolean): { remote: strin
 export class DownloadService extends TauriBaseService {
   private readonly fileViewerService = inject(FileViewerService);
   private readonly eventListeners = inject(EventListenersService);
-  private readonly destroyRef = inject(DestroyRef);
   /** The ZIPs the browser is saving, by file name, and how many of each. */
   private readonly browserZips = new Map<string, number>();
-  private watchingBrowserZips = false;
+
+  constructor() {
+    super();
+    if (this.isTauri) return;
+    this.eventListeners
+      .listenToJobCacheChanged()
+      .pipe(takeUntilDestroyed())
+      .subscribe(event => this.onBrowserZipEnded(event));
+  }
 
   async download(
     remote: string,
@@ -75,7 +82,7 @@ export class DownloadService extends TauriBaseService {
       if (fs) params.set('remote', fs);
       for (const { path, isDir } of items) params.append(isDir ? 'dir' : 'file', path);
       const url = `${this.apiClient.getApiBase()}/stream/archive`;
-      this.watchBrowserZip(fileName);
+      this.browserZips.set(fileName, (this.browserZips.get(fileName) ?? 0) + 1);
       this.submitInBrowser(new URL(url, window.location.origin), params);
       return;
     }
@@ -89,16 +96,6 @@ export class DownloadService extends TauriBaseService {
    * keep the file as a finished download (Chromium does about half the time). The end of the job
    * is the only reliable sign, so the user is told there that the saved file is incomplete.
    */
-  private watchBrowserZip(fileName: string): void {
-    this.browserZips.set(fileName, (this.browserZips.get(fileName) ?? 0) + 1);
-    if (this.watchingBrowserZips) return;
-    this.watchingBrowserZips = true;
-    this.eventListeners
-      .listenToJobCacheChanged()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(event => this.onBrowserZipEnded(event));
-  }
-
   private onBrowserZipEnded({ job, ended }: JobChangeEvent): void {
     if (!ended || job?.job_type !== 'download' || job.origin !== 'filemanager') return;
     const name = job.destination;
@@ -107,16 +104,20 @@ export class DownloadService extends TauriBaseService {
     if (pending > 1) this.browserZips.set(name, pending - 1);
     else this.browserZips.delete(name);
 
+    const error = this.backendTranslation.translateBackendMessage(job.error);
     if (job.status === JOB_STATUS.Stopped) {
+      // Only a job the user stopped has no error: one that was cut off ended with the download,
+      // which the user cancelled in the browser and the browser dealt with.
+      if (error) return;
       this.notificationService.showError(
         this.translate.instant('fileBrowser.fileViewer.zipStopped', { name })
       );
+    } else if (job.error?.includes('backendErrors.file.archiveFilesFailed')) {
+      // The ZIP is whole; it lacks the files that could not be read.
+      this.notificationService.showWarning(error);
     } else if (job.status === JOB_STATUS.Failed) {
       this.notificationService.showError(
-        this.translate.instant('fileBrowser.fileViewer.zipFailed', {
-          name,
-          error: this.backendTranslation.translateBackendMessage(job.error ?? ''),
-        })
+        this.translate.instant('fileBrowser.fileViewer.zipFailed', { name, error })
       );
     }
   }

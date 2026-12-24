@@ -400,7 +400,7 @@ function collectUsage(files, knownKeys, knownPrefixes) {
     }
 
     // Scan for dotted string literals that match known i18n keys or prefixes.
-    // This catches indirect usages like: label: 'dashboard.appDetail.sync',
+    // This catches indirect usages like: label: 'notification.jobTypes.sync',
     // tooltip: 'overviews.remoteCard.actions.mount', etc.
     for (const key of extractMatchesNoFilter(source, tsStringLiteralRegex, 2)) {
       if (knownKeys.has(key)) {

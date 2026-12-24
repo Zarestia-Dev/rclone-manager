@@ -14,4 +14,4 @@ pub mod rclone_ffi;
 pub mod saf_bridge;
 
 pub use manager::{BackendManager, CopySources};
-pub use transport::{BackendError, RcloneTransport, TransportKind};
+pub use transport::{BackendError, READ_GROUP, RcloneTransport, TransportKind};

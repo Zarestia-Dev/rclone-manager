@@ -28,10 +28,7 @@
     "reset": "リセット",
     "name": "名前",
     "status": "ステータス",
-    "time": "時間",
-    "context": "コンテキスト",
     "all": "全て",
-    "description": "説明",
     "password": "パスワード",
     "username": "ユーザー名",
     "selectAll": "全て選択",
@@ -309,7 +306,6 @@
     "clearHistoryConfirm": "全てのアラート履歴を消去してもよろしいですか? この操作は取り消せません。",
     "deleteRuleConfirm": "このアラートルールを削除してもよろしいですか?",
     "deleteActionConfirm": "このアクションを削除してもよろしいですか?",
-    "severity": "重大度",
     "ruleLabel": "ルール",
     "noHistory": "アラート履歴はありません",
     "noHistoryDesc": "過去の全ての通知やイベントがここに表示されます。",
@@ -350,7 +346,7 @@
       "cooldown": "クールダウン（秒）",
       "eventFilter": "イベントタイプフィルタ",
       "stageFilter": "ステージフィルタ",
-      "stageFilterHint": "すべてのステージに一致させるには空欄にします。お知らせは、利用可能な更新など、対応が必要になりうる内容です。",
+      "stageFilterHint": "お知らせは、利用可能な更新など、対応が必要になりうる内容です。",
       "remoteFilter": "リモートフィルタ",
       "backendFilter": "バックエンドフィルタ",
       "profileFilter": "プロファイルフィルタ",
@@ -398,12 +394,11 @@
       "method": "HTTP\/S メソッド",
       "timeout": "タイムアウト（秒）",
       "bodyTemplate": "ボディテンプレート (JSON)",
-      "bodyTemplateHint": "Handlebars変数をサポートしています",
       "tlsVerify": "TLS検証",
       "retryCount": "再試行回数",
       "command": "スクリプトコマンド \/ パス",
       "args": "スクリプト引数",
-      "argsHint": "（スペース区切り）",
+      "argsHint": "スペース区切り。スペースを含む引数は引用符で囲みます。",
       "scriptContextHint": "環境変数として注入されます",
       "os_toast_info": "OS標準通知に特別な設定は不要です。システムの標準通知サブシステムが使用されます。",
       "mode": "モード",
@@ -2005,23 +2000,6 @@
       "running": "実行中",
       "filesCount": {
         "other": "{{count}} 件のファイル"
-      },
-      "types": {
-        "copy": "コピー",
-        "copyurl": "URLをコピー",
-        "move": "移動",
-        "rename": "名前を変更",
-        "delete": "削除",
-        "cleanup": "クリーンアップ",
-        "rmdirs": "空のディレクトリを削除",
-        "sync": "同期",
-        "bisync": "双方向同期",
-        "check": "チェック",
-        "upload": "アップロード",
-        "archivecreate": "圧縮",
-        "archiveextract": "アーカイブを展開",
-        "index": "ディレクトリ一覧",
-        "download": "ダウンロード"
       }
     },
     "fileViewer": {
@@ -2115,28 +2093,14 @@
       "deleteSettings": "削除設定",
       "copyUrlSettings": "URLコピー設定",
       "archivecreateSettings": "圧縮ファイル設定",
-      "sync": "同期",
       "syncDesc": "一方向の同期を行います",
-      "bisync": "双方向同期",
       "bisyncDesc": "双方向での同期を行います",
-      "move": "移動",
       "moveDesc": "ファイルを移動します（元ファイルを削除）",
-      "copy": "コピー",
       "copyDesc": "ファイルをコピーします（元ファイルを保持）",
-      "check": "チェック",
       "checkDesc": "転送元と転送先の一致を確認します",
-      "cryptcheck": "暗号チェック",
       "cryptcheckDesc": "暗号化リモートの整合性を確認します",
-      "delete": "削除",
       "deleteDesc": "フィルタに一致するファイルを永久削除します",
-      "copyurl": "URLコピー",
-      "upload": "アップロード",
-      "rename": "名前の変更",
-      "cleanup": "クリーンアップ",
-      "rmdirs": "空のディレクトリの削除",
-      "archiveextract": "アーカイブの展開",
       "copyUrlDesc": "ファイルの公開ダウンロードURLを生成します",
-      "archivecreate": "圧縮",
       "archivecreateDesc": "フォルダ\/ファイルをZip, Tarなどに圧縮します",
       "default": "デフォルト",
       "serveBehave": "公開サーバープロトコル（HTTP, FTPなど）を設定します。複数プロファイルに対応。",
@@ -2146,7 +2110,6 @@
       "stopping": "{{op}} を停止中...",
       "stop": "{{op}} を停止",
       "notConfigured": "未設定",
-      "serve": "公開サーバー",
       "serving": "公開サーバー",
       "accessibleVia": "アクセス可能アドレス:",
       "mounting": "マウント中...",
@@ -2168,9 +2131,7 @@
       "resyncActive": "再同期が有効です - 完全な再同期を実行しています",
       "remoteSettings": "リモート設定",
       "indexSettings": "ディレクトリ一覧設定",
-      "index": "ディレクトリ一覧",
-      "indexDesc": "静的ウェブサイト向けに閲覧用の一覧をフォルダーへ書き込みます",
-      "download": "ダウンロード"
+      "indexDesc": "静的ウェブサイト向けに閲覧用の一覧をフォルダーへ書き込みます"
     },
     "generalDetail": {
       "automations": "自動化",
@@ -4478,6 +4439,13 @@
       "incomplete": "すべてのファイルが届く前にアップロードが終了しました。",
       "filesFailed": "アップロードできなかったファイル: {{count}}"
     },
+    "alerts": {
+      "sendFailed": "送信できませんでした: {{error}}",
+      "timedOut": "{{seconds}} 秒でタイムアウトしました。",
+      "invalidAddress": "「{{address}}」は有効なメールアドレスではありません: {{error}}",
+      "notFound": "この項目はもう存在しません。",
+      "saveFailed": "変更を保存できませんでした: {{error}}"
+    },
     "rclone": {
       "downloadCancelled": "ユーザーによってダウンロードがキャンセルされました",
       "noUpdateAvailable": "利用可能なアップデートはありません",
@@ -4487,10 +4455,11 @@
       "unsupportedOS": "サポートされていないOSです。",
       "binaryNotFound": "Rclone実行ファイルが見つかりません。",
       "versionTooOld": "Rclone バージョン {{version}} は古すぎます。最低動作要件は {{required}} です。rcloneを更新してください。",
+      "versionUnreadable": "{{path}} にRcloneが見つかりましたが、バージョンを確認できませんでした。",
       "versionCheckFailed": "現在のrcloneバージョンの取得に失敗しました: {{error}}",
       "restartFailed": "アップデート後のエンジンの再起動に失敗しました: {{error}}",
       "selfupdateFailed": "rclone selfupdate --check に失敗しました: {{error}}",
-      "downloadFailed": "3回試行しましたがダウンロードに失敗しました: {{error}}",
+      "downloadFailed": "ダウンロードに失敗しました: {{error}}",
       "executionFailed": "rcloneの実行に失敗しました: {{error}}",
       "notFound": "{{path}} にRclone実行ファイルが見つかりません",
       "spawnFailed": "rcloneプロセスの開始に失敗しました: {{error}}",
@@ -4510,7 +4479,10 @@
       "librcloneInitFailed": "librclone を初期化できませんでした: {{error}}",
       "encryptionCheckFailed": "設定が暗号化されているか確認できませんでした: {{error}}",
       "configLoadFailed": "rclone 設定ファイルを読み込めませんでした: {{error}}",
-      "latestVersionUnavailable": "rclone の最新バージョンを取得できませんでした (GitHub: {{github}}、downloads.rclone.org: {{fallback}})。システムのパッケージマネージャーまたは rclone.org から rclone をインストールし、[既存] タブで選択してください。"
+      "latestVersionUnavailable": "rclone の最新バージョンを取得できませんでした (GitHub: {{github}}、downloads.rclone.org: {{fallback}})。システムのパッケージマネージャーまたは rclone.org から rclone をインストールし、[既存] タブで選択してください。",
+      "releaseFileMissing": "{{release}} に {{file}} が含まれていません。",
+      "checksumMismatch": "ダウンロードしたファイルが公式のチェックサムと一致しないため、インストールしませんでした。もう一度お試しください。",
+      "extractFailed": "ダウンロードしたファイルを展開できませんでした: {{error}}"
     },
     "security": {
       "passwordEmpty": "パスワードを空欄にすることはできません",
@@ -4569,6 +4541,7 @@
       "corruptedTransfer": "転送中にファイルが破損したか、チェックサム検証に失敗しました。",
       "profileNotRunning": "{{remote}} のプロファイル「{{profile}}」で実行中の {{jobType}} ジョブが見つかりません",
       "stopped": "ジョブが停止されました",
+      "interrupted": "ジョブは完了前に中断されました。ブラウザーでダウンロードがキャンセルされた場合などに起こります。",
       "failed": "ジョブが失敗しました",
       "lost": "Rclone はこのジョブを認識しなくなりました。完了後に期限切れになったか、エンジンが再起動したため、結果を取得できません。",
       "notRetryable": "このジョブは再実行できません。アプリを開いてから開始され、失敗または停止したジョブのみ再実行できます。"
@@ -4923,7 +4896,8 @@
       "download": "ダウンロード",
       "archivecreate": "圧縮",
       "archiveextract": "アーカイブの展開",
-      "cryptcheck": "暗号チェック"
+      "cryptcheck": "暗号チェック",
+      "serve": "公開サーバー"
     }
   },
   "repairSheet": {

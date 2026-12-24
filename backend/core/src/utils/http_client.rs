@@ -13,7 +13,15 @@ pub fn client_builder() -> reqwest::ClientBuilder {
     builder_for(*SYSTEM_ROOTS_AVAILABLE)
 }
 
-static SYSTEM_ROOTS_AVAILABLE: LazyLock<bool> =
+/// The client for files from the internet. Unlike the RC client it goes through the user's proxy,
+/// and a connection that stops sending fails instead of waiting forever.
+pub static DOWNLOAD_CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
+    crate::utils::github_client::detect_stalls(client_builder())
+        .build()
+        .expect("the download client configuration is static")
+});
+
+pub static SYSTEM_ROOTS_AVAILABLE: LazyLock<bool> =
     LazyLock::new(|| match reqwest::Client::builder().build() {
         Ok(_) => true,
         Err(error) => {

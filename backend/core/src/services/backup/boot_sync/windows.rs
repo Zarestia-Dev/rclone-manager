@@ -41,7 +41,7 @@ struct CheckedFile {
 
 impl CheckedFile {
     fn new(path: PathBuf) -> Result<Self, String> {
-        let sha256 = compute_sha256(&path)?;
+        let sha256 = compute_sha256(&path).map_err(|e| e.to_string())?;
         Ok(Self { path, sha256 })
     }
 

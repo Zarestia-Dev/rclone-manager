@@ -9,10 +9,12 @@ use serde_json::json;
 use sysinfo::Disks;
 
 use crate::rclone::backend::{
-    BackendError, BackendManager, RcloneTransport, routing_transport::RoutingTransport,
+    BackendError, BackendManager, READ_GROUP, RcloneTransport, routing_transport::RoutingTransport,
     types::Backend,
 };
-use crate::rclone::commands::common::{backend_os, is_directory, parse_fs, split_file_path};
+use crate::rclone::commands::common::{
+    backend_os, ensure_group, is_directory, parse_fs, split_file_path,
+};
 use crate::rclone::endpoints::core;
 use crate::rclone::endpoints::operations;
 use crate::utils::json_helpers::normalize_windows_path;
@@ -34,9 +36,7 @@ async fn run_fs_query(
     group: Option<String>,
     backend: Option<Backend>,
 ) -> Result<serde_json::Value, String> {
-    if let (Some(group), Some(params)) = (group, payload.as_object_mut()) {
-        params.insert("_group".to_string(), json!(group));
-    }
+    ensure_group(&mut payload, group.as_deref().unwrap_or(READ_GROUP));
     let backend = match backend {
         Some(backend) => backend,
         None => app.state::<BackendManager>().get_active().await,
@@ -1179,7 +1179,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_query_without_a_group_sends_none() {
+    async fn a_query_without_a_group_shares_the_group_of_reads() {
         let (app, server, _directory) = app_with_rc_server(vec![(200, json!({"list": []}))]).await;
 
         let listing = get_remote_paths(app, "gdrive:".into(), Some("dir".into()), None, None, None)
@@ -1190,7 +1190,7 @@ mod tests {
         let requests = server.await.unwrap();
         assert_eq!(requests.len(), 1);
         assert_eq!(requests[0].0, "/operations/list");
-        assert!(requests[0].1.get("_group").is_none(), "{}", requests[0].1);
+        assert_eq!(requests[0].1["_group"], READ_GROUP);
     }
 
     #[tokio::test]

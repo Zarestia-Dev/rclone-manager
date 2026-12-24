@@ -83,8 +83,8 @@ impl RcApiEngine {
                 None => {
                     return Err(EngineError::ConfigValidationFailed(
                         crate::localized_error!(
-                            "backendErrors.rclone.executionFailed",
-                            "error" => "Could not determine rclone version"
+                            "backendErrors.rclone.versionUnreadable",
+                            "path" => rclone_binary.display()
                         ),
                     ));
                 }

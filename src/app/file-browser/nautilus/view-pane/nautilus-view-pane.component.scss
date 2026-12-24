@@ -301,6 +301,7 @@ tr.folder-drag-over > td {
   }
 
   th.mat-mdc-header-cell {
+    padding: 0 var(--space-xs);
     font-weight: 600;
     color: var(--dim-color-text);
     border-bottom: none;
@@ -331,6 +332,12 @@ tr.folder-drag-over > td {
     font-size: var(--font-size-md);
     color: var(--window-fg-color);
     padding: 0 var(--space-xs);
+
+    // Under their right-aligned headers.
+    &.mat-column-size,
+    &.mat-column-modified {
+      text-align: right;
+    }
 
     .name-cell {
       display: flex;

@@ -28,10 +28,7 @@
     "reset": "Restablecer",
     "name": "Nombre",
     "status": "Estado",
-    "time": "Hora",
-    "context": "Contexto",
     "all": "Todos",
-    "description": "Descripción",
     "password": "Contraseña",
     "username": "Nombre de usuario",
     "selectAll": "Seleccionar todo",
@@ -316,7 +313,6 @@
     "clearHistoryConfirm": "¿Estás seguro de que deseas limpiar todo el historial de alertas? Esta acción no se puede deshacer.",
     "deleteRuleConfirm": "¿Estás seguro de que deseas eliminar esta regla de alerta?",
     "deleteActionConfirm": "¿Estás seguro de que deseas eliminar esta acción?",
-    "severity": "Gravedad",
     "ruleLabel": "Regla",
     "noHistory": "No hay historial de alertas",
     "noHistoryDesc": "Todas sus notificaciones y eventos pasados aparecerán aquí.",
@@ -357,7 +353,7 @@
       "cooldown": "Tiempo de espera (segundos)",
       "eventFilter": "Filtro de tipo de evento",
       "stageFilter": "Filtro de etapa",
-      "stageFilterHint": "Deje vacío para coincidir con todas las etapas. Un aviso es algo ante lo que quizá quiera actuar, como una actualización disponible.",
+      "stageFilterHint": "Un aviso es algo ante lo que quizá quiera actuar, como una actualización disponible.",
       "remoteFilter": "Filtro de remoto",
       "backendFilter": "Filtro de Backend",
       "profileFilter": "Filtro de Perfil",
@@ -405,12 +401,11 @@
       "method": "Método HTTP\/S",
       "timeout": "Tiempo de espera (segundos)",
       "bodyTemplate": "Plantilla del cuerpo (JSON)",
-      "bodyTemplateHint": "Admite variables de Handlebars",
       "tlsVerify": "Verificación TLS",
       "retryCount": "Número de reintentos",
       "command": "Comando \/ Ruta del script",
       "args": "Argumentos del script",
-      "argsHint": "(Separados por espacios)",
+      "argsHint": "Separados por espacios. Escribe entre comillas los argumentos que contengan espacios.",
       "scriptContextHint": "Inyectado como variables de entorno",
       "os_toast_info": "No se requiere configuración adicional para notificaciones nativas.",
       "mode": "Modo",
@@ -2027,23 +2022,6 @@
       "filesCount": {
         "one": "{{count}} archivo",
         "other": "{{count}} archivos"
-      },
-      "types": {
-        "copy": "Copiar",
-        "copyurl": "Copiar URL",
-        "move": "Mover",
-        "rename": "Renombrar",
-        "delete": "Eliminar",
-        "cleanup": "Limpiar",
-        "rmdirs": "Eliminar directorios vacíos",
-        "sync": "Sincronizar",
-        "bisync": "Sincronización bidireccional",
-        "check": "Comprobar",
-        "upload": "Subir",
-        "archivecreate": "Archivar",
-        "archiveextract": "Extraer archivo",
-        "index": "Listados de directorio",
-        "download": "Descargar"
       }
     },
     "fileViewer": {
@@ -2139,28 +2117,14 @@
       "deleteSettings": "Ajustes de eliminación",
       "copyUrlSettings": "Ajustes de Copiar URL",
       "archivecreateSettings": "Ajustes de archivo",
-      "sync": "Sincronizar",
       "syncDesc": "Sincronización unidireccional",
-      "bisync": "BiSync",
       "bisyncDesc": "Sincronización bidireccional",
-      "move": "Mover",
       "moveDesc": "Mover archivos (eliminar fuente)",
-      "copy": "Copiar",
       "copyDesc": "Copiar archivos (mantener fuente)",
-      "check": "Verificar",
       "checkDesc": "Verificar que el origen y el destino coincidan",
-      "cryptcheck": "Verificación cifrada",
       "cryptcheckDesc": "Verificar la integridad de remotos cifrados",
-      "delete": "Eliminar",
       "deleteDesc": "Eliminar permanentemente archivos que coincidan con los filtros",
-      "copyurl": "Copiar URL",
-      "upload": "Subir",
-      "rename": "Renombrar",
-      "cleanup": "Limpiar",
-      "rmdirs": "Eliminar directorios vacíos",
-      "archiveextract": "Extraer archivo",
       "copyUrlDesc": "Generar URLs públicas de descarga para archivos",
-      "archivecreate": "Archivar",
       "archivecreateDesc": "Comprimir carpetas\/archivos en un archivo (Zip, Tar, etc.)",
       "default": "Predeterminado",
       "serveBehave": "Configure los protocolos de servicio (HTTP, FTP, etc.). Se admite el perfil múltiple.",
@@ -2170,7 +2134,6 @@
       "stopping": "Deteniendo {{op}}...",
       "stop": "Detener {{op}}",
       "notConfigured": "No configurado",
-      "serve": "Servir",
       "serving": "Sirviendo",
       "accessibleVia": "Accesible a través de",
       "mounting": "Montando...",
@@ -2192,9 +2155,7 @@
       "resyncActive": "Resincronización activa: realizando resincronización completa",
       "remoteSettings": "Ajustes de remoto",
       "indexSettings": "Ajustes de listados de directorio",
-      "index": "Listados de directorio",
-      "indexDesc": "Escribe listados navegables en las carpetas para sitios web estáticos",
-      "download": "Descargar"
+      "indexDesc": "Escribe listados navegables en las carpetas para sitios web estáticos"
     },
     "generalDetail": {
       "automations": "Automatizaciones",
@@ -4553,6 +4514,13 @@
       "incomplete": "La subida se terminó antes de que llegaran todos sus archivos.",
       "filesFailed": "Archivos que no se pudieron subir: {{count}}"
     },
+    "alerts": {
+      "sendFailed": "No se pudo enviar: {{error}}",
+      "timedOut": "Se agotó el tiempo de espera tras {{seconds}} s.",
+      "invalidAddress": "«{{address}}» no es una dirección de correo electrónico válida: {{error}}",
+      "notFound": "Este elemento ya no existe.",
+      "saveFailed": "No se pudo guardar el cambio: {{error}}"
+    },
     "rclone": {
       "downloadCancelled": "Descarga cancelada por el usuario",
       "noUpdateAvailable": "No hay actualizaciones disponibles",
@@ -4562,10 +4530,11 @@
       "unsupportedOS": "Sistema operativo no soportado.",
       "binaryNotFound": "Binario de Rclone no encontrado.",
       "versionTooOld": "La versión de rclone {{version}} es demasiado antigua. La versión mínima requerida es {{required}}. Por favor, actualice rclone.",
+      "versionUnreadable": "Se encontró rclone en {{path}}, pero no informó de su versión.",
       "versionCheckFailed": "Error al obtener la versión actual de rclone: {{error}}",
       "restartFailed": "Error al reiniciar el motor después de la actualización: {{error}}",
       "selfupdateFailed": "rclone selfupdate --check falló: {{error}}",
-      "downloadFailed": "Descarga fallida después de 3 intentos: {{error}}",
+      "downloadFailed": "La descarga falló: {{error}}",
       "executionFailed": "Error al ejecutar rclone: {{error}}",
       "notFound": "Binario de Rclone no encontrado en {{path}}",
       "spawnFailed": "Error al iniciar el proceso de rclone: {{error}}",
@@ -4585,7 +4554,10 @@
       "librcloneInitFailed": "No se pudo inicializar librclone: {{error}}",
       "encryptionCheckFailed": "No se pudo comprobar si la configuración está cifrada: {{error}}",
       "configLoadFailed": "No se pudo cargar el archivo de configuración de rclone: {{error}}",
-      "latestVersionUnavailable": "No se pudo obtener la última versión de rclone (GitHub: {{github}}; downloads.rclone.org: {{fallback}}). Instala rclone con el gestor de paquetes del sistema o desde rclone.org y selecciónalo en la pestaña Existente."
+      "latestVersionUnavailable": "No se pudo obtener la última versión de rclone (GitHub: {{github}}; downloads.rclone.org: {{fallback}}). Instala rclone con el gestor de paquetes del sistema o desde rclone.org y selecciónalo en la pestaña Existente.",
+      "releaseFileMissing": "{{release}} no contiene {{file}}.",
+      "checksumMismatch": "El archivo descargado no coincide con su suma de verificación oficial, por lo que no se instaló. Inténtalo de nuevo.",
+      "extractFailed": "No se pudo descomprimir la descarga: {{error}}"
     },
     "security": {
       "passwordEmpty": "La contraseña no puede estar vacía",
@@ -4644,6 +4616,7 @@
       "corruptedTransfer": "Archivo dañado durante la transferencia o error en la suma de comprobación.",
       "profileNotRunning": "No se encontró ningún trabajo {{jobType}} activo para el perfil '{{profile}}' en {{remote}}",
       "stopped": "Trabajo detenido",
+      "interrupted": "El trabajo se interrumpió antes de terminar, por ejemplo porque la descarga se canceló en el navegador.",
       "failed": "El trabajo falló",
       "lost": "Rclone ya no conoce este trabajo. Caducó tras finalizar o el motor se reinició, por lo que su resultado no está disponible.",
       "notRetryable": "Este trabajo no se puede repetir: solo se puede repetir un trabajo fallido o detenido que se inició después de abrir la aplicación."
@@ -4999,7 +4972,8 @@
       "download": "Descarga",
       "archivecreate": "Archivado",
       "archiveextract": "Extracción de archivo",
-      "cryptcheck": "Verificación cifrada"
+      "cryptcheck": "Verificación cifrada",
+      "serve": "Servicio"
     }
   },
   "repairSheet": {

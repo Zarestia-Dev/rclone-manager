@@ -295,11 +295,10 @@ macro_rules! MASTER_COMMAND_LIST {
             (save_alert_action, $crate::services::alerts::commands::save_alert_action, [action: $crate::services::alerts::types::AlertAction]);
             (delete_alert_action, $crate::services::alerts::commands::delete_alert_action, [id: String]);
             (test_alert_action, $crate::services::alerts::commands::test_alert_action, [id: String]);
-            (get_alert_history, $crate::services::alerts::commands::get_alert_history, [filter: Option<$crate::services::alerts::types::AlertHistoryFilter>]);
+            (get_alert_history, $crate::services::alerts::commands::get_alert_history, [filter: $crate::services::alerts::types::AlertHistoryFilter]);
             (acknowledge_alert, $crate::services::alerts::commands::acknowledge_alert, [id: String]);
             (acknowledge_all_alerts, $crate::services::alerts::commands::acknowledge_all_alerts, []);
             (clear_alert_history, $crate::services::alerts::commands::clear_alert_history, []);
-            (get_alert_stats, $crate::services::alerts::commands::get_alert_stats, []);
             (get_alert_template_keys, $crate::services::alerts::commands::get_alert_template_keys, [], [sync, no_app, infallible]);
 
             // DESKTOP & HEADLESS UTILITIES

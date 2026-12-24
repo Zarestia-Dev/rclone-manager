@@ -207,7 +207,7 @@ describe('TiaAwayService', () => {
     jobs.set([job(10, '', { ...adHoc, status: 'Failed' })]);
     expect(service.current()).toMatchObject({
       text: 'modals.tia.problems.failed',
-      params: { name: 't:fileBrowser.operations.types.copy · a.txt' },
+      params: { name: 't:notification.jobTypes.copy · a.txt' },
     });
     jobs.set([1, 2].map(minutes => job(minutes, '', { ...adHoc, status: 'Failed' })));
     expect(service.current()).toMatchObject({

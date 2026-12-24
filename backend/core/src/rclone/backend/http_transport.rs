@@ -1,5 +1,5 @@
 use crate::context::AppHandle;
-use crate::utils::io::file_stream::{decode_file_chunk, file_location};
+use crate::utils::io::file_stream::{decode_file_chunk, file_chunk_request, file_location};
 use async_trait::async_trait;
 use futures::StreamExt;
 use serde_json::Value;
@@ -106,9 +106,8 @@ impl RcloneTransport for RcHttpBackend {
         let (backend, client) = self.get_backend_and_client().await?;
         // operations/getfile also reaches local paths on a daemon on another machine.
         let (fs, file) = file_location(remote, path);
-        let payload = serde_json::json!({
-            "fs": fs, "remote": file, "offset": offset, "count": count, "base64": true,
-        });
+        let mut payload = file_chunk_request(fs, offset, count);
+        payload["remote"] = file.into();
         let response: Value = backend
             .make_request(
                 &client,

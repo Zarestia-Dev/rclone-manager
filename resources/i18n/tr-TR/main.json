@@ -28,10 +28,7 @@
     "reset": "Sıfırla",
     "name": "Ad",
     "status": "Durum",
-    "time": "Zaman",
-    "context": "Bağlam",
     "all": "Tümü",
-    "description": "Açıklama",
     "password": "Şifre",
     "username": "Kullanıcı Adı",
     "selectAll": "Tümünü Seç",
@@ -316,7 +313,6 @@
     "clearHistoryConfirm": "Tüm uyarı geçmişini temizlemek istediğinizden emin misiniz? Bu işlem geri alınamaz.",
     "deleteRuleConfirm": "Bu uyarı kuralını silmek istediğinizden emin misiniz?",
     "deleteActionConfirm": "Bu eylemi silmek istediğinizden emin misiniz?",
-    "severity": "Önem Derecesi",
     "ruleLabel": "Kural",
     "noHistory": "Uyarı geçmişi yok",
     "noHistoryDesc": "Tüm geçmiş bildirimleriniz ve olaylarınız burada listelenecektir.",
@@ -357,7 +353,7 @@
       "cooldown": "Bekleme Süresi (Saniye)",
       "eventFilter": "Olay Tipi Filtresi",
       "stageFilter": "Aşama Filtresi",
-      "stageFilterHint": "Tüm aşamaları eşleştirmek için boş bırakın. Duyuru, kullanılabilir bir güncelleme gibi işlem yapmak isteyebileceğiniz bir durumdur.",
+      "stageFilterHint": "Duyuru, kullanılabilir bir güncelleme gibi işlem yapmak isteyebileceğiniz bir durumdur.",
       "remoteFilter": "Uzak Sunucu Filtresi",
       "backendFilter": "Altyapı (Backend) Filtresi",
       "profileFilter": "Profil Filtresi",
@@ -405,12 +401,11 @@
       "method": "HTTP\/S Metodu",
       "timeout": "Zaman Aşımı (Saniye)",
       "bodyTemplate": "Gövde Şablonu (JSON)",
-      "bodyTemplateHint": "Handlebars değişkenlerini destekler",
       "tlsVerify": "TLS Doğrulaması",
       "retryCount": "Yeniden Deneme Sayısı",
       "command": "Betik Komutu \/ Yolu",
       "args": "Betik Argümanları",
-      "argsHint": "(Boşlukla ayrılmış)",
+      "argsHint": "Boşlukla ayrılır. Boşluk içeren bir argümanı tırnak içine alın.",
       "scriptContextHint": "Ortam değişkenleri olarak enjekte edilir",
       "os_toast_info": "İşletim Sistemi Bildirimleri için ek yapılandırma gerekmez. Standart sistem bildirim alt sistemini kullanacaktır.",
       "mode": "Mod",
@@ -2027,23 +2022,6 @@
       "filesCount": {
         "one": "{{count}} dosya",
         "other": "{{count}} dosya"
-      },
-      "types": {
-        "copy": "Kopyala",
-        "copyurl": "URL Kopyala",
-        "move": "Taşı",
-        "rename": "Yeniden Adlandır",
-        "delete": "Sil",
-        "cleanup": "Temizle",
-        "rmdirs": "Boş Dizinleri Kaldır",
-        "sync": "Eşitle",
-        "bisync": "Çift Yönlü Eşitle",
-        "check": "Kontrol Et",
-        "upload": "Yükle",
-        "archivecreate": "Arşivle",
-        "archiveextract": "Arşivi Çıkart",
-        "index": "Dizin Listeleri",
-        "download": "İndir"
       }
     },
     "fileViewer": {
@@ -2139,28 +2117,14 @@
       "deleteSettings": "Silme Ayarları",
       "copyUrlSettings": "URL Kopyalama Ayarları",
       "archivecreateSettings": "Arşiv Ayarları",
-      "sync": "Senkronizasyon",
       "syncDesc": "Tek yönlü senkronizasyon",
-      "bisync": "Çift Yönlü Senkronizasyon",
       "bisyncDesc": "Çift yönlü senkronizasyon",
-      "move": "Taşıma",
       "moveDesc": "Dosyaları taşı (kaynaktan sil)",
-      "copy": "Kopyalama",
       "copyDesc": "Dosyaları kopyala (kaynağı koru)",
-      "check": "Denetle",
       "checkDesc": "Kaynak ve hedefin eşleştiğini denetle",
-      "cryptcheck": "Şifreli Denetim",
       "cryptcheckDesc": "Şifreli uzak sunucuların bütünlüğünü doğrula",
-      "delete": "Sil",
       "deleteDesc": "Filtrelerle eşleşen dosyaları kalıcı olarak sil",
-      "copyurl": "URL Kopyala",
-      "upload": "Yükleme",
-      "rename": "Yeniden Adlandırma",
-      "cleanup": "Temizleme",
-      "rmdirs": "Boş Dizinleri Kaldırma",
-      "archiveextract": "Arşivi Çıkartma",
       "copyUrlDesc": "Dosyalar için genel indirme bağlantıları (URL) oluşturun",
-      "archivecreate": "Arşivle",
       "archivecreateDesc": "Klasörleri\/dosyaları bir arşive (Zip, Tar vb.) sıkıştırın",
       "default": "Varsayılan",
       "serveBehave": "Sunucu protokollerini yapılandırın (HTTP, FTP, vb.). Çoklu profil desteklenir.",
@@ -2170,7 +2134,6 @@
       "stopping": "{{op}} durduruluyor...",
       "stop": "{{op}} İşlemini Durdur",
       "notConfigured": "Yapılandırılmadı",
-      "serve": "Sunma",
       "serving": "Sunma",
       "accessibleVia": "Erişim Yolu",
       "mounting": "Bağlanıyor...",
@@ -2192,9 +2155,7 @@
       "resyncActive": "Yeniden senkronizasyon etkin - tam yeniden senkronizasyon gerçekleştiriliyor",
       "remoteSettings": "Uzak Bağlantı Ayarları",
       "indexSettings": "Dizin Listeleri Ayarları",
-      "index": "Dizin Listeleri",
-      "indexDesc": "Statik web siteleri için klasörlere göz atılabilir listeler yazar",
-      "download": "İndirme"
+      "indexDesc": "Statik web siteleri için klasörlere göz atılabilir listeler yazar"
     },
     "generalDetail": {
       "automations": "Otomasyonlar",
@@ -4553,6 +4514,13 @@
       "incomplete": "Yükleme, tüm dosyaları ulaşmadan bitirildi.",
       "filesFailed": "Yüklenemeyen dosyalar: {{count}}"
     },
+    "alerts": {
+      "sendFailed": "Gönderilemedi: {{error}}",
+      "timedOut": "{{seconds}} sn sonra zaman aşımına uğradı.",
+      "invalidAddress": "“{{address}}” geçerli bir e-posta adresi değil: {{error}}",
+      "notFound": "Bu öğe artık yok.",
+      "saveFailed": "Değişiklik kaydedilemedi: {{error}}"
+    },
     "rclone": {
       "downloadCancelled": "İndirme kullanıcı tarafından iptal edildi",
       "noUpdateAvailable": "Kullanılabilir güncelleme yok",
@@ -4562,10 +4530,11 @@
       "unsupportedOS": "Desteklenmeyen işletim sistemi.",
       "binaryNotFound": "Rclone ikili dosyası bulunamadı.",
       "versionTooOld": "Rclone sürümü {{version}} çok eski. Gerekli minimum sürüm {{required}}. Lütfen rclone'u güncelleyin.",
+      "versionUnreadable": "Rclone {{path}} konumunda bulundu ancak sürümünü bildirmedi.",
       "versionCheckFailed": "Mevcut rclone sürümü alınamadı: {{error}}",
       "restartFailed": "Güncellemeden sonra motor yeniden başlatılamadı: {{error}}",
       "selfupdateFailed": "rclone selfupdate --check başarısız: {{error}}",
-      "downloadFailed": "3 denemeden sonra indirme başarısız: {{error}}",
+      "downloadFailed": "İndirme başarısız: {{error}}",
       "executionFailed": "Rclone yürütme başarısız: {{error}}",
       "notFound": "Rclone ikili dosyası {{path}} konumunda bulunamadı",
       "spawnFailed": "Rclone işlemi başlatılamadı: {{error}}",
@@ -4585,7 +4554,10 @@
       "librcloneInitFailed": "librclone başlatılamadı: {{error}}",
       "encryptionCheckFailed": "Yapılandırmanın şifreli olup olmadığı denetlenemedi: {{error}}",
       "configLoadFailed": "rclone yapılandırma dosyası yüklenemedi: {{error}}",
-      "latestVersionUnavailable": "rclone'un en son sürümü bulunamadı (GitHub: {{github}}; downloads.rclone.org: {{fallback}}). rclone'u sistem paket yöneticisiyle veya rclone.org'dan kurun, ardından Mevcut sekmesinde seçin."
+      "latestVersionUnavailable": "rclone'un en son sürümü bulunamadı (GitHub: {{github}}; downloads.rclone.org: {{fallback}}). rclone'u sistem paket yöneticisiyle veya rclone.org'dan kurun, ardından Mevcut sekmesinde seçin.",
+      "releaseFileMissing": "{{release}} içinde {{file}} yok.",
+      "checksumMismatch": "İndirilen dosya resmi sağlama toplamıyla eşleşmediği için kurulmadı. Yeniden deneyin.",
+      "extractFailed": "İndirilen dosya açılamadı: {{error}}"
     },
     "security": {
       "passwordEmpty": "Şifre boş olamaz",
@@ -4644,6 +4616,7 @@
       "corruptedTransfer": "Aktarım sırasında dosya bozuldu veya doğrulama toplamı uyuşmadı.",
       "profileNotRunning": "{{remote}} üzerinde '{{profile}}' profili için etkin bir {{jobType}} işi bulunamadı",
       "stopped": "İş durduruldu",
+      "interrupted": "İş tamamlanmadan yarıda kesildi; örneğin indirme tarayıcıdan iptal edilmiş olabilir.",
       "failed": "İş başarısız oldu",
       "lost": "Rclone bu işi artık tanımıyor. İş bittikten sonra süresi doldu veya motor yeniden başlatıldı; bu yüzden sonucu alınamıyor.",
       "notRetryable": "Bu iş yeniden çalıştırılamaz: yalnızca uygulama açıldıktan sonra başlatılmış, başarısız olan ya da durdurulan bir iş yeniden çalıştırılabilir."
@@ -4999,7 +4972,8 @@
       "download": "İndirme",
       "archivecreate": "Arşivleme",
       "archiveextract": "Arşivi Çıkartma",
-      "cryptcheck": "Şifreli Denetim"
+      "cryptcheck": "Şifreli Denetim",
+      "serve": "Sunma"
     }
   },
   "repairSheet": {

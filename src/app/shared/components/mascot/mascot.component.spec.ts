@@ -977,6 +977,19 @@ describe('MascotComponent', () => {
       expect(home.componentInstance.body()).toBe('cheer');
     });
 
+    // What it stands in may still be closing with an animation.
+    it('is gone from a place it leapt back from, and stays in one it has nowhere to go from', () => {
+      const home = tia(corner);
+      const guest = tia(dialog);
+      guest.destroy();
+      expect(isDrawn(guest)).toBe(false);
+
+      home.detectChanges();
+      fixture.destroy();
+      home.destroy();
+      expect(isDrawn(home)).toBe(true);
+    });
+
     it('leaves the window when a dialog covers its place, and comes back when that is gone', async () => {
       const home = tia(corner, 'pleased');
       land(home);

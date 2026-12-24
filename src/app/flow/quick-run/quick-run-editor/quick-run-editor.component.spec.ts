@@ -734,7 +734,7 @@ describe('QuickRunEditorComponent', () => {
   });
 
   it('labels an operation by its type label, then its action label, then its key', () => {
-    expect(component.getOperationLabel('sync')).toBe('dashboard.appDetail.sync');
+    expect(component.getOperationLabel('sync')).toBe('notification.jobTypes.sync');
     expect(component.getOperationLabel('not-an-operation')).toBe('not-an-operation');
   });
 

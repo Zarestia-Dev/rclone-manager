@@ -1,0 +1,33 @@
+// Shared by the action and rule editors of the alerts modal.
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  background: var(--bg-elevated);
+  box-shadow: var(--ring-border);
+  border-radius: var(--card-border-radius);
+}
+
+// Fields side by side while they fit.
+.form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-md);
+
+  > mat-form-field {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+
+  > mat-slide-toggle {
+    align-self: center;
+  }
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}

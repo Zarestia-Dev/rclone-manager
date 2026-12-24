@@ -150,7 +150,7 @@ pub(crate) fn token_sources(config: &Value) -> Vec<TokenSource<'_>> {
 
 /// Resolves token values like `{{prev.<path>}}`, `{{nodes.<id>.<path>}}`,
 /// `{{nodes["Title"].<path>}}`, or `{{steps.<id>.<path>}}`.
-fn resolve_token_value(
+pub(crate) fn resolve_token_value(
     token: &str,
     results: &HashMap<String, Value>,
     workflow: Option<&WorkflowDefinition>,
@@ -197,11 +197,11 @@ fn resolve_token_value(
     None
 }
 
-fn replace_workflow_tokens(
+/// Replaces every `{{…}}` for which `replace` has a text. It gets the text since the last one, and
+/// the token.
+pub(crate) fn replace_tokens(
     input: &str,
-    results: &HashMap<String, Value>,
-    workflow: Option<&WorkflowDefinition>,
-    current_node_id: Option<&str>,
+    mut replace: impl FnMut(&str, &str) -> Option<String>,
 ) -> String {
     let mut out = String::with_capacity(input.len());
     let mut rest = input;
@@ -211,8 +211,8 @@ fn replace_workflow_tokens(
         let after_start = &rest[start + 2..];
         if let Some(end) = after_start.find("}}") {
             let token = after_start[..end].trim();
-            if let Some(val_str) = resolve_token_value(token, results, workflow, current_node_id) {
-                out.push_str(&val_str);
+            if let Some(text) = replace(&rest[..start], token) {
+                out.push_str(&text);
             } else {
                 out.push_str("{{");
                 out.push_str(token);
@@ -237,12 +237,9 @@ pub(crate) fn interpolate_node_config_with_context(
     match config {
         Value::String(s) => {
             let resolved = if s.contains("{{") && s.contains("}}") {
-                Cow::Owned(replace_workflow_tokens(
-                    s,
-                    results,
-                    workflow,
-                    current_node_id,
-                ))
+                Cow::Owned(replace_tokens(s, |_, token| {
+                    resolve_token_value(token, results, workflow, current_node_id)
+                }))
             } else {
                 Cow::Borrowed(s.as_str())
             };
@@ -295,7 +292,9 @@ mod tests {
         );
 
         let input_str = "File {{nodes.step1.stdout}} finished with code {{nodes.step1.exitCode}}, transfers: {{nodes.step1.stats.transfers}}";
-        let replaced = replace_workflow_tokens(input_str, &results, None, None);
+        let replaced = replace_tokens(input_str, |_, token| {
+            resolve_token_value(token, &results, None, None)
+        });
 
         assert_eq!(
             replaced,
@@ -303,8 +302,9 @@ mod tests {
         );
 
         // Test unmapped token remains intact
-        let unmapped =
-            replace_workflow_tokens("Unknown: {{nodes.nonexistent.val}}", &results, None, None);
+        let unmapped = replace_tokens("Unknown: {{nodes.nonexistent.val}}", |_, token| {
+            resolve_token_value(token, &results, None, None)
+        });
         assert_eq!(unmapped, "Unknown: {{nodes.nonexistent.val}}");
 
         // Test recursive JSON structure interpolation
@@ -414,8 +414,9 @@ mod tests {
 
         // 3. String replacement with multiple tokens
         let template = "Alert: {{prev.summary}} | First: {{prev.differ[0]}}";
-        let replaced =
-            replace_workflow_tokens(template, &results, Some(&wf), Some("node-notify-1"));
+        let replaced = replace_tokens(template, |_, token| {
+            resolve_token_value(token, &results, Some(&wf), Some("node-notify-1"))
+        });
         assert_eq!(
             replaced,
             "Alert: Check found 2 differences | First: fileA.txt"

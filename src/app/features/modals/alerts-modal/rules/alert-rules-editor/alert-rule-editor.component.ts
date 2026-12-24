@@ -16,18 +16,24 @@ import {
   AlertEventKind,
   AlertSeverity,
   AlertStage,
+  OPERATION_REGISTRY,
   Origin,
 } from '@app/types';
 import { AlertService } from 'src/app/services/alerts/alert.service';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
 import { WorkflowStorageService } from 'src/app/services/flow/workflow-storage.service';
+import { integerValidator } from 'src/app/shared/validators';
 import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
+import { PillDirective } from '../../../../../shared/directives/pill.directive';
 
 @Component({
   selector: 'app-alert-rule-editor',
   templateUrl: './alert-rule-editor.component.html',
-  styleUrls: ['./alert-rule-editor.component.scss', '../../../../../styles/_shared-modal.scss'],
+  styleUrls: [
+    '../../../../../styles/_alert-editor.scss',
+    '../../../../../styles/_shared-modal.scss',
+  ],
   hostDirectives: [EscapeCloseDirective],
   imports: [
     ReactiveFormsModule,
@@ -39,6 +45,7 @@ import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/ale
     MatSlideToggleModule,
     TranslatePipe,
     AlertBannerComponent,
+    PillDirective,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -55,15 +62,10 @@ export class AlertRuleEditorComponent {
   readonly remotes = this.remoteFacade.activeRemotes;
   readonly backends = this.backendService.backends;
   readonly allProfiles = computed(() => {
-    const profiles = new Set<string>();
-    this.remotes().forEach(r => {
-      const s = r?.status;
-      if (!s) return;
-      [s.sync, s.copy, s.bisync, s.move, s.mount, s.serve].forEach(op => {
-        op?.configuredProfiles?.forEach(p => profiles.add(p));
-      });
-    });
-    return Array.from(profiles).sort();
+    const profiles = this.remotes().flatMap(remote =>
+      OPERATION_REGISTRY.flatMap(({ key }) => remote.status[key].configuredProfiles ?? [])
+    );
+    return [...new Set(profiles)].sort((a, b) => a.localeCompare(b));
   });
 
   readonly actions = this.alertService.actions;
@@ -102,7 +104,7 @@ export class AlertRuleEditorComponent {
     name: ['', Validators.required],
     enabled: [true],
     severity_min: ['warning' as AlertSeverity, Validators.required],
-    cooldown_secs: [0],
+    cooldown_secs: [0, [Validators.required, integerValidator(), Validators.min(0)]],
     event_filter: [[] as AlertEventKind[]],
     stage_filter: [[] as AlertStage[]],
     remote_filter: [[] as string[]],

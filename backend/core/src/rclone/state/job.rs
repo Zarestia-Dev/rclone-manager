@@ -419,9 +419,19 @@ impl JobCache {
     }
 
     pub async fn stop_job(&self, jobid: u64) -> Result<(), String> {
+        self.end_as_stopped(jobid, None).await
+    }
+
+    /// Ends a job as stopped. `reason` tells why when it was not the user who stopped it.
+    pub(crate) async fn end_as_stopped(
+        &self,
+        jobid: u64,
+        reason: Option<String>,
+    ) -> Result<(), String> {
         self.update_job_for_execution(jobid, None, |j| {
             if !j.status.is_finished() {
                 j.status = JobStatus::Stopped;
+                j.error = reason;
                 j.end_time = Some(chrono::Utc::now());
                 if let Some(stats) = j.stats.as_mut() {
                     sanitize_finished_stats(stats);

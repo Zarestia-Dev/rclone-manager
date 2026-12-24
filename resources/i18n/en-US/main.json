@@ -28,10 +28,7 @@
     "reset": "Reset",
     "name": "Name",
     "status": "Status",
-    "time": "Time",
-    "context": "Context",
     "all": "All",
-    "description": "Description",
     "password": "Password",
     "username": "Username",
     "selectAll": "Select All",
@@ -316,7 +313,6 @@
     "clearHistoryConfirm": "Are you sure you want to clear all alert history? This action cannot be undone.",
     "deleteRuleConfirm": "Are you sure you want to delete this alert rule?",
     "deleteActionConfirm": "Are you sure you want to delete this action?",
-    "severity": "Severity",
     "ruleLabel": "Rule",
     "noHistory": "No alert history",
     "noHistoryDesc": "All your past notifications and events will be listed here.",
@@ -357,7 +353,7 @@
       "cooldown": "Cooldown (Seconds)",
       "eventFilter": "Event Type Filter",
       "stageFilter": "Stage Filter",
-      "stageFilterHint": "Leave empty to match every stage. A notice is something you may want to act on, such as an available update.",
+      "stageFilterHint": "A notice is something you may want to act on, such as an available update.",
       "remoteFilter": "Remote Filter",
       "backendFilter": "Backend Filter",
       "profileFilter": "Profile Filter",
@@ -405,12 +401,11 @@
       "method": "HTTP\/S Method",
       "timeout": "Timeout (Seconds)",
       "bodyTemplate": "Body Template (JSON)",
-      "bodyTemplateHint": "Supports Handlebars variables",
       "tlsVerify": "TLS Verification",
       "retryCount": "Retry Count",
       "command": "Script Command \/ Path",
       "args": "Script Arguments",
-      "argsHint": "(Space separated)",
+      "argsHint": "Separated by spaces. Put an argument that contains spaces in quotes.",
       "scriptContextHint": "Injected as environment variables",
       "os_toast_info": "No additional configuration required for OS Native Notifications. It will use the standard system notification subsystem.",
       "mode": "Mode",
@@ -2027,23 +2022,6 @@
       "filesCount": {
         "one": "{{count}} file",
         "other": "{{count}} files"
-      },
-      "types": {
-        "copy": "Copy",
-        "copyurl": "Copy URL",
-        "move": "Move",
-        "rename": "Rename",
-        "delete": "Delete",
-        "cleanup": "Cleanup",
-        "rmdirs": "Remove Empty Dirs",
-        "sync": "Sync",
-        "bisync": "Bisync",
-        "check": "Check",
-        "upload": "Upload",
-        "archivecreate": "Archive",
-        "archiveextract": "Extract Archive",
-        "index": "Directory Listings",
-        "download": "Download"
       }
     },
     "fileViewer": {
@@ -2139,28 +2117,14 @@
       "deleteSettings": "Delete Settings",
       "copyUrlSettings": "Copy URL Settings",
       "archivecreateSettings": "Archive Settings",
-      "sync": "Sync",
       "syncDesc": "One-way synchronization",
-      "bisync": "BiSync",
       "bisyncDesc": "Bidirectional sync",
-      "move": "Move",
       "moveDesc": "Move files (delete source)",
-      "copy": "Copy",
       "copyDesc": "Copy files (keep source)",
-      "check": "Check",
       "checkDesc": "Check source and destination match",
-      "cryptcheck": "Crypt Check",
       "cryptcheckDesc": "Verify integrity of crypt remotes",
-      "delete": "Delete",
       "deleteDesc": "Permanently delete files matching filters",
-      "copyurl": "Copy URL",
-      "upload": "Upload",
-      "rename": "Rename",
-      "cleanup": "Cleanup",
-      "rmdirs": "Remove Empty Dirs",
-      "archiveextract": "Extract Archive",
       "copyUrlDesc": "Generate public download URLs for files",
-      "archivecreate": "Archive",
       "archivecreateDesc": "Compress folders\/files into an archive (Zip, Tar, etc.)",
       "default": "Default",
       "serveBehave": "Configure serving protocols (HTTP, FTP, etc). Multi-profile supported.",
@@ -2170,7 +2134,6 @@
       "stopping": "Stopping {{op}}...",
       "stop": "Stop {{op}}",
       "notConfigured": "Not configured",
-      "serve": "Serve",
       "serving": "Serving",
       "accessibleVia": "Accessible via",
       "mounting": "Mounting...",
@@ -2192,9 +2155,7 @@
       "resyncActive": "Resync is active - performing full resynchronization",
       "remoteSettings": "Remote Settings",
       "indexSettings": "Directory Listings Settings",
-      "index": "Directory Listings",
-      "indexDesc": "Write browsable listings into folders for static websites",
-      "download": "Download"
+      "indexDesc": "Write browsable listings into folders for static websites"
     },
     "generalDetail": {
       "automations": "Automations",
@@ -4553,6 +4514,13 @@
       "incomplete": "The upload was finished before all of its files arrived.",
       "filesFailed": "Files that could not be uploaded: {{count}}"
     },
+    "alerts": {
+      "sendFailed": "Could not send: {{error}}",
+      "timedOut": "Timed out after {{seconds}} s.",
+      "invalidAddress": "“{{address}}” is not a valid email address: {{error}}",
+      "notFound": "This item no longer exists.",
+      "saveFailed": "Could not save the change: {{error}}"
+    },
     "rclone": {
       "downloadCancelled": "Download cancelled by user",
       "noUpdateAvailable": "No update available",
@@ -4562,10 +4530,11 @@
       "unsupportedOS": "Unsupported OS.",
       "binaryNotFound": "Rclone binary not found.",
       "versionTooOld": "Rclone version {{version}} is too old. Minimum required version is {{required}}. Please update rclone.",
+      "versionUnreadable": "Rclone was found at {{path}}, but it did not report its version.",
       "versionCheckFailed": "Failed to get current rclone version: {{error}}",
       "restartFailed": "Failed to restart engine after update: {{error}}",
       "selfupdateFailed": "rclone selfupdate --check failed: {{error}}",
-      "downloadFailed": "Download failed after 3 tries: {{error}}",
+      "downloadFailed": "Download failed: {{error}}",
       "executionFailed": "Failed to execute rclone: {{error}}",
       "notFound": "Rclone binary not found at {{path}}",
       "spawnFailed": "Failed to start rclone process: {{error}}",
@@ -4585,7 +4554,10 @@
       "librcloneInitFailed": "librclone failed to initialize: {{error}}",
       "encryptionCheckFailed": "Failed to check whether the configuration is encrypted: {{error}}",
       "configLoadFailed": "Failed to load the rclone config file: {{error}}",
-      "latestVersionUnavailable": "Could not find the latest rclone version (GitHub: {{github}}; downloads.rclone.org: {{fallback}}). Install rclone with your system package manager or from rclone.org, then select it on the Existing tab."
+      "latestVersionUnavailable": "Could not find the latest rclone version (GitHub: {{github}}; downloads.rclone.org: {{fallback}}). Install rclone with your system package manager or from rclone.org, then select it on the Existing tab.",
+      "releaseFileMissing": "{{release}} does not contain {{file}}.",
+      "checksumMismatch": "The downloaded file does not match its official checksum, so it was not installed. Try again.",
+      "extractFailed": "Could not unpack the download: {{error}}"
     },
     "security": {
       "passwordEmpty": "Password cannot be empty",
@@ -4644,6 +4616,7 @@
       "corruptedTransfer": "File corrupted during transfer or checksum verification failed.",
       "profileNotRunning": "No active {{jobType}} job found for profile '{{profile}}' on {{remote}}",
       "stopped": "Job stopped",
+      "interrupted": "The job was cut off before it finished, for example because the download was cancelled in the browser.",
       "failed": "Job failed",
       "lost": "Rclone no longer knows this job. It expired after finishing or the engine restarted, so its result is unavailable.",
       "notRetryable": "This job cannot run again: only a failed or stopped job started since the app opened can."
@@ -4999,7 +4972,8 @@
       "download": "Download",
       "archivecreate": "Archive",
       "archiveextract": "Extract Archive",
-      "cryptcheck": "Crypt Check"
+      "cryptcheck": "Crypt Check",
+      "serve": "Serve"
     }
   },
   "repairSheet": {

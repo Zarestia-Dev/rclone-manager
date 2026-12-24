@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AlertAction, AlertRule, AlertStats, SettingsChangeEvent } from '@app/types';
+import { AlertAction, AlertRule, SettingsChangeEvent } from '@app/types';
 import { ApiClientService } from '../infrastructure/platform/api-client.service';
 import { EventListenersService } from '../infrastructure/system/event-listeners.service';
 import { AlertService } from './alert.service';
@@ -32,20 +32,13 @@ describe('AlertService loading', () => {
     fire_count: 0,
     auto_acknowledge: true,
   });
-  const stats: AlertStats = {
-    unacknowledged: 0,
-    total_fired: 0,
-    by_severity: {},
-    by_rule: {},
-  };
 
   /** Answers like the backend: the rules are whatever its cache holds when asked. */
   const answer = (command: string): unknown =>
     ({
       get_alert_rules: rules,
       get_alert_actions: [] as AlertAction[],
-      get_alert_stats: stats,
-      get_alert_history: { items: [], total: 0, offset: 0, limit: 100 },
+      get_alert_history: { items: [], unacknowledged: 0 },
     })[command];
 
   beforeEach(() => {
@@ -77,9 +70,23 @@ describe('AlertService loading', () => {
     await vi.waitFor(() => expect(service.isLoading()).toBe(false));
     expect(service.rules()).toEqual([]);
 
-    rules = [rule('default-rule', 'Problems & Updates'), rule('ğüş-旅行', 'Ärger "quoted"')];
+    rules = [rule('ğüş-旅行', 'Ärger "quoted"'), rule('default-rule', 'Problems & Updates')];
     cacheChanged.next('cache_updated');
 
     await vi.waitFor(() => expect(service.rules()).toEqual(rules));
+  });
+
+  it('keeps the rules in the same order whatever order the backend sends them in', async () => {
+    const [a, b, twin] = [rule('2', 'Backup'), rule('1', 'Sync'), rule('3', 'Backup')];
+
+    for (const sent of [
+      [b, twin, a],
+      [a, b, twin],
+      [twin, a, b],
+    ]) {
+      rules = sent;
+      cacheChanged.next('cache_updated');
+      await vi.waitFor(() => expect(service.rules()).toEqual([a, twin, b]));
+    }
   });
 });

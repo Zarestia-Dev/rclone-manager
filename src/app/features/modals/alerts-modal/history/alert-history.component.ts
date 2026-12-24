@@ -3,12 +3,18 @@ import { FormatDatePipe } from '@app/pipes';
 
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatTableModule } from '@angular/material/table';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { AlertService } from 'src/app/services/alerts/alert.service';
+import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
-import { alertSeverityTone, AlertSeverity } from '@app/types';
+import {
+  alertSeverityTone,
+  AlertRecord,
+  AlertSeverity,
+  OPERATION_TONE,
+  PillTone,
+} from '@app/types';
 import { SearchContainerComponent } from 'src/app/shared/components/search-container/search-container.component';
 
 import { PillDirective } from '../../../../shared/directives/pill.directive';
@@ -19,339 +25,167 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
     FormatDatePipe,
     MatButtonModule,
     MatIconModule,
-    MatTableModule,
     TranslatePipe,
     SearchContainerComponent,
     PillDirective,
   ],
   template: `
-    <div class="list-container">
-      <div class="toolbar">
-        <div class="quick-filters">
+    <div class="toolbar">
+      <div class="quick-filters hide-scrollbar">
+        <button
+          type="button"
+          appPill
+          tone="primary"
+          [selected]="!alerts.filter().severity"
+          (click)="setSeverityFilter(undefined)"
+        >
+          {{ 'common.all' | translate }}
+        </button>
+
+        @for (sev of severities; track sev) {
           <button
             type="button"
             appPill
-            tone="primary"
-            [selected]="!alerts.filter().severity"
-            (click)="setSeverityFilter(undefined)"
+            [tone]="severityTone(sev)"
+            [selected]="alerts.filter().severity === sev"
+            (click)="setSeverityFilter(sev)"
           >
-            {{ 'common.all' | translate }}
+            {{ 'alerts.severityLevels.' + sev | translate }}
           </button>
-
-          @for (sev of severities; track sev) {
-            <button
-              type="button"
-              appPill
-              [tone]="severityTone(sev)"
-              [selected]="alerts.filter().severity === sev"
-              (click)="setSeverityFilter(sev)"
-            >
-              {{ 'alerts.severityLevels.' + sev | translate }}
-            </button>
-          }
-        </div>
-
-        <span appPill size="sm" [tone]="alerts.unacknowledged() > 0 ? 'warn' : 'dim'">
-          <mat-icon svgIcon="bell"></mat-icon>
-          <strong>{{ alerts.unacknowledged() }}</strong>
-          {{ 'alerts.unacknowledged' | translate }}
-        </span>
-
-        <div class="spacer"></div>
-
-        <button
-          type="button"
-          matIconButton
-          (click)="searchVisible.set(!searchVisible())"
-          [attr.title]="'shared.search.toggle' | translate"
-          [attr.aria-label]="'shared.search.toggle' | translate"
-        >
-          <mat-icon svgIcon="search"></mat-icon>
-        </button>
-
-        <button
-          type="button"
-          matIconButton
-          (click)="acknowledgeAll()"
-          [disabled]="alerts.unacknowledged() === 0"
-          [attr.title]="'alerts.acknowledgeAll' | translate"
-          [attr.aria-label]="'alerts.acknowledgeAll' | translate"
-        >
-          <mat-icon svgIcon="done-all"></mat-icon>
-        </button>
-
-        <button
-          type="button"
-          matIconButton
-          (click)="clearHistory()"
-          [disabled]="alerts.history().length === 0"
-          [attr.title]="'alerts.clearHistory' | translate"
-          [attr.aria-label]="'alerts.clearHistory' | translate"
-        >
-          <mat-icon svgIcon="trash"></mat-icon>
-        </button>
+        }
       </div>
 
-      <app-search-container
-        [visible]="searchVisible()"
-        [searchText]="searchTerm()"
-        (searchTextChange)="searchTerm.set($event)"
-      ></app-search-container>
+      <button
+        type="button"
+        matIconButton
+        (click)="searchVisible.set(!searchVisible())"
+        [attr.title]="'shared.search.toggle' | translate"
+        [attr.aria-label]="'shared.search.toggle' | translate"
+      >
+        <mat-icon svgIcon="search"></mat-icon>
+      </button>
 
-      <!-- Table -->
-      <div class="table-wrap" [class.loading]="alerts.isLoading()">
-        <!-- Loading -->
-        @if (alerts.isLoading() && alerts.history().length === 0) {
-          <div class="empty-state">
+      <button
+        type="button"
+        matIconButton
+        (click)="acknowledgeAll()"
+        [disabled]="alerts.unacknowledged() === 0"
+        [attr.title]="'alerts.acknowledgeAll' | translate"
+        [attr.aria-label]="'alerts.acknowledgeAll' | translate"
+      >
+        <mat-icon svgIcon="done-all"></mat-icon>
+      </button>
+
+      <button
+        type="button"
+        matIconButton
+        (click)="clearHistory()"
+        [disabled]="alerts.history().length === 0"
+        [attr.title]="'alerts.clearHistory' | translate"
+        [attr.aria-label]="'alerts.clearHistory' | translate"
+      >
+        <mat-icon svgIcon="trash"></mat-icon>
+      </button>
+    </div>
+
+    <app-search-container
+      [visible]="searchVisible()"
+      [searchText]="searchTerm()"
+      (searchTextChange)="searchTerm.set($event)"
+    ></app-search-container>
+
+    <div class="list">
+      @for (alert of visibleHistory(); track alert.id) {
+        <div class="card-row-item" [class.dimmed]="alert.acknowledged">
+          <div class="card-header">
+            <div class="card-info-left">
+              <mat-icon
+                class="card-primary-icon"
+                svgIcon="bell"
+                [attr.data-tone]="severityTone(alert.severity)"
+              ></mat-icon>
+              <span class="card-title-text">{{ alert.title }}</span>
+              <span appPill size="xs" [tone]="severityTone(alert.severity)">
+                {{ 'alerts.severityLevels.' + alert.severity | translate }}
+              </span>
+            </div>
+            <div class="card-info-right">
+              <time class="meta">{{ alert.timestamp | formatDate: 'short' }}</time>
+              @if (!alert.acknowledged) {
+                <button
+                  type="button"
+                  class="action-button"
+                  (click)="acknowledge(alert.id)"
+                  [attr.title]="'common.acknowledge' | translate"
+                  [attr.aria-label]="'common.acknowledge' | translate"
+                >
+                  <mat-icon svgIcon="done-all"></mat-icon>
+                </button>
+              }
+            </div>
+          </div>
+          <span class="meta">{{ alert.body }}</span>
+          @for (res of alert.action_results; track res.action_id) {
+            @if (res.error) {
+              <div class="error-entry">
+                <mat-icon svgIcon="circle-exclamation"></mat-icon>
+                <span
+                  >{{ res.action_name }}:
+                  {{ backendTranslation.translateBackendMessage(res.error) }}</span
+                >
+              </div>
+            }
+          }
+          <div class="pills">
+            @if (alert.operation) {
+              <span appPill size="xs" [tone]="operationTone(alert)">
+                {{ operationName(alert) | translate }}
+              </span>
+            } @else {
+              <span appPill size="xs" tone="dim">
+                {{ 'alerts.events.' + alert.event_kind | translate }}
+              </span>
+            }
+            @for (item of context(alert); track $index) {
+              <span appPill size="xs" tone="dim" [attr.title]="item.title | translate">
+                <mat-icon [svgIcon]="item.icon" [attr.data-tone]="item.tone"></mat-icon>
+                <span>{{ item.name }}</span>
+              </span>
+            }
+          </div>
+        </div>
+      } @empty {
+        @if (alerts.isLoading()) {
+          <div class="loading-container">
             <mat-icon svgIcon="spinner" class="colorful-spinner"></mat-icon>
           </div>
-        }
-
-        <!-- Empty -->
-        @if (!alerts.isLoading() && alerts.history().length === 0) {
+        } @else if (searchTerm() || alerts.filter().severity) {
+          <div class="empty-state">
+            <span>{{ 'shared.search.title' | translate }}</span>
+          </div>
+        } @else {
           <div class="empty-state">
             <mat-icon svgIcon="bell"></mat-icon>
             <span>{{ 'alerts.noHistory' | translate }}</span>
             <p>{{ 'alerts.noHistoryDesc' | translate }}</p>
           </div>
-        } @else if (visibleHistory().length === 0 && alerts.history().length > 0) {
-          <div class="empty-state">
-            <span>{{ 'shared.search.title' | translate }}</span>
-          </div>
         }
-
-        <!-- Data -->
-        @if (visibleHistory().length > 0) {
-          <table mat-table [dataSource]="visibleHistory()">
-            <!-- Severity -->
-            <ng-container matColumnDef="severity">
-              <th mat-header-cell *matHeaderCellDef>{{ 'alerts.severity' | translate }}</th>
-              <td mat-cell *matCellDef="let alert" [attr.data-tone]="severityTone(alert.severity)">
-                <span appPill size="xs" [tone]="severityTone(alert.severity)">
-                  {{ 'alerts.severityLevels.' + alert.severity | translate }}
-                </span>
-              </td>
-            </ng-container>
-
-            <!-- Time -->
-            <ng-container matColumnDef="time">
-              <th mat-header-cell *matHeaderCellDef>{{ 'common.time' | translate }}</th>
-              <td mat-cell *matCellDef="let alert">
-                <span class="date">{{ alert.timestamp | formatDate: 'date' }}</span>
-                <span class="time-val">{{ alert.timestamp | formatDate: 'clock' }}</span>
-              </td>
-            </ng-container>
-
-            <!-- Content -->
-            <ng-container matColumnDef="content">
-              <th mat-header-cell *matHeaderCellDef>{{ 'common.description' | translate }}</th>
-              <td mat-cell *matCellDef="let alert">
-                <div class="content-top">
-                  <span class="alert-title">{{ alert.title }}</span>
-                  @if (alert.operation) {
-                    <span appPill size="xs" tone="purple">{{ alert.operation }}</span>
-                  }
-                </div>
-                <span class="alert-body">{{ alert.body }}</span>
-              </td>
-            </ng-container>
-
-            <!-- Meta / context -->
-            <ng-container matColumnDef="meta">
-              <th mat-header-cell *matHeaderCellDef>{{ 'common.context' | translate }}</th>
-              <td mat-cell *matCellDef="let alert">
-                <div class="meta-item" [attr.title]="'alerts.ruleLabel' | translate">
-                  <mat-icon svgIcon="check-list"></mat-icon>
-                  <span>{{ alert.rule_name }}</span>
-                </div>
-                @if (alert.profile) {
-                  <div class="meta-item" [attr.title]="alert.profile">
-                    <mat-icon svgIcon="user"></mat-icon>
-                    <span>{{ alert.profile }}</span>
-                  </div>
-                }
-                @if (alert.remote) {
-                  <div class="meta-item" [attr.title]="alert.remote">
-                    <mat-icon svgIcon="server"></mat-icon>
-                    <span>{{ alert.remote }}</span>
-                  </div>
-                }
-                @if (alert.backend) {
-                  <div class="meta-item" [attr.title]="alert.backend">
-                    <mat-icon svgIcon="database"></mat-icon>
-                    <span>{{ alert.backend }}</span>
-                  </div>
-                }
-                @if (alert.workflow; as workflow) {
-                  <div class="meta-item" [attr.title]="workflow.name">
-                    <mat-icon svgIcon="workflow"></mat-icon>
-                    <span>{{ workflow.name }}</span>
-                  </div>
-                }
-              </td>
-            </ng-container>
-
-            <!-- Row actions -->
-            <ng-container matColumnDef="actions">
-              <th mat-header-cell *matHeaderCellDef></th>
-              <td mat-cell *matCellDef="let alert">
-                <div class="row-actions">
-                  <span appPill tone="dim">
-                    {{ 'alerts.events.' + alert.event_kind | translate }}
-                  </span>
-
-                  @if (alert.action_results.length > 0) {
-                    <div class="action-results">
-                      @for (res of alert.action_results; track res.action_id) {
-                        <mat-icon
-                          [svgIcon]="res.success ? 'check-circle' : 'circle-xmark'"
-                          [attr.data-tone]="res.success ? 'primary' : 'warn'"
-                          [attr.title]="res.action_name + (res.error ? ': ' + res.error : '')"
-                        ></mat-icon>
-                      }
-                    </div>
-                  }
-
-                  <button
-                    type="button"
-                    matIconButton
-                    [disabled]="alert.acknowledged"
-                    (click)="acknowledge(alert.id)"
-                    [attr.title]="'common.acknowledge' | translate"
-                    [attr.aria-label]="'common.acknowledge' | translate"
-                  >
-                    <mat-icon
-                      svgIcon="check-circle"
-                      [attr.data-tone]="alert.acknowledged ? 'primary' : null"
-                    ></mat-icon>
-                  </button>
-                </div>
-              </td>
-            </ng-container>
-
-            <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
-            <tr
-              mat-row
-              *matRowDef="let row; columns: displayedColumns"
-              [class.row-acked]="row.acknowledged"
-            ></tr>
-          </table>
-        }
-      </div>
+      }
     </div>
   `,
   styleUrl: '../../../../styles/_alert-list.scss',
   styles: `
-    .spacer {
-      flex: 1;
-    }
-
+    /* One line at every width: what does not fit is reached by scrolling. */
     .quick-filters {
+      flex: 1;
       display: flex;
-      align-items: center;
-      gap: var(--space-xs);
-      flex-wrap: wrap;
-    }
-
-    table {
-      min-width: 800px;
-    }
-
-    .table-wrap .mat-mdc-cell {
-      vertical-align: top;
-    }
-
-    .mat-mdc-row.row-acked {
-      opacity: 0.45;
-    }
-
-    .mat-column-severity {
-      width: 88px;
-    }
-    .mat-column-time {
-      width: 100px;
-    }
-    .mat-column-content {
-      min-width: 260px;
-    }
-    .mat-column-meta {
-      width: 170px;
-    }
-    .mat-column-actions {
-      width: 160px;
-    }
-
-    .date {
-      display: block;
-      font-size: var(--font-size-xs);
-      font-weight: 600;
-      color: var(--window-fg-color);
-      white-space: nowrap;
-    }
-
-    .time-val {
-      display: block;
-      font-size: var(--font-size-xs);
-      color: var(--dim-color);
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-
-    .content-top {
-      display: flex;
-      align-items: center;
       gap: var(--space-xs);
       min-width: 0;
-      flex-wrap: wrap;
-      margin-bottom: 2px;
-    }
+      padding: var(--space-xxs);
+      overflow-x: auto;
 
-    .alert-title {
-      font-size: var(--font-size-md);
-      font-weight: 600;
-      color: var(--window-fg-color);
-      word-break: break-word;
-    }
-
-    .alert-body {
-      font-size: var(--font-size-sm);
-      color: var(--dim-color);
-      word-break: break-word;
-      line-height: 1.4;
-    }
-
-    .meta-item {
-      display: flex;
-      align-items: center;
-      gap: var(--space-xs);
-      font-size: var(--font-size-sm);
-      color: var(--dim-color);
-      line-height: 1.6;
-
-      mat-icon {
-        width: var(--icon-size-sm);
-        height: var(--icon-size-sm);
-        font-size: var(--icon-size-sm);
-        opacity: 0.6;
-      }
-    }
-
-    .row-actions {
-      flex-wrap: wrap;
-      justify-content: flex-start;
-      gap: var(--space-xs);
-      padding: var(--space-xs) 0;
-    }
-
-    .action-results {
-      display: flex;
-      align-items: center;
-      gap: var(--space-xxs);
-
-      mat-icon {
-        width: var(--icon-size-sm);
-        height: var(--icon-size-sm);
-        font-size: var(--icon-size-sm);
+      button {
+        flex-shrink: 0;
       }
     }
   `,
@@ -360,10 +194,10 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
 export class AlertHistoryComponent {
   public readonly alerts = inject(AlertService);
   private readonly notificationService = inject(NotificationService);
+  protected readonly backendTranslation = inject(BackendTranslationService);
 
   readonly searchVisible = signal(false);
   readonly searchTerm = signal('');
-  readonly displayedColumns = ['severity', 'time', 'content', 'meta', 'actions'];
   readonly severities: AlertSeverity[] = ['critical', 'high', 'average', 'warning', 'info'];
   readonly severityTone = alertSeverityTone;
 
@@ -379,6 +213,40 @@ export class AlertHistoryComponent {
           )
       : this.alerts.history();
   });
+
+  /** The text key of the operation of a job or an automation; other events name it themselves. */
+  operationName({ event_kind, operation = '' }: AlertRecord): string {
+    const isOperation = event_kind === 'job' || event_kind === 'automation';
+    return isOperation ? `notification.jobTypes.${operation.toLowerCase()}` : operation;
+  }
+
+  /** The rule that fired, the actions that delivered the alert, and what it is about. */
+  context(alert: AlertRecord): { icon: string; title: string; name: string; tone?: PillTone }[] {
+    const { profile, remote, backend, workflow } = alert;
+    return [
+      { icon: 'check-list', title: 'alerts.ruleLabel', name: alert.rule_name },
+      ...alert.action_results
+        .filter(({ success }) => success)
+        .map(({ action_name: name }) => ({
+          icon: 'check-circle',
+          title: 'alerts.stages.succeeded',
+          name,
+          tone: 'primary' as const,
+        })),
+      ...(
+        [
+          ['user', 'alerts.rule.profileFilter', profile],
+          ['server', 'alerts.rule.remoteFilter', remote],
+          ['database', 'alerts.rule.backendFilter', backend],
+          ['workflow', 'alerts.rule.workflowFilter', workflow?.name],
+        ] as const
+      ).flatMap(([icon, title, name]) => (name ? [{ icon, title, name }] : [])),
+    ];
+  }
+
+  operationTone({ operation = '' }: AlertRecord): PillTone {
+    return OPERATION_TONE[operation.toLowerCase()] ?? 'dim';
+  }
 
   setSeverityFilter(severity: AlertSeverity | undefined): void {
     this.alerts.filter.update(f => ({ ...f, severity }));

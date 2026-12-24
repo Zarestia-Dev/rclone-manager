@@ -3,7 +3,10 @@
 use serde_json::{Value, json};
 
 use crate::services::flow::workflow::engine::RunContext;
-use crate::services::flow::workflow::interpolation::interpolate_node_config_with_context;
+use crate::services::flow::workflow::interpolation::{
+    interpolate_node_config_with_context, resolve_token_value,
+};
+use crate::services::flow::workflow::shell::shell_line;
 use crate::services::flow::workflow::types::{NodeExecutionOutput, NodeKind, WorkflowNode};
 use crate::utils::types::remotes::OperationType;
 
@@ -82,7 +85,15 @@ pub(crate) async fn execute_single_node(
         NodeKind::Notification => {
             notification::execute_notification_node(&ctx.app, node, workflow, config, dry_run).await
         }
-        NodeKind::ExecScript => actions::handle_exec_script_node(config, cancel, dry_run).await,
+        NodeKind::ExecScript => {
+            let line = {
+                let results = ctx.node_results.read();
+                shell_line(&actions::script_line(&node.config), |token| {
+                    resolve_token_value(token, &results, Some(workflow), Some(&node.id))
+                })
+            };
+            actions::handle_exec_script_node(config, line, cancel, dry_run).await
+        }
         NodeKind::LogAudit => Ok(actions::log_audit_node(workflow, config)),
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
         NodeKind::SystemPower => actions::system_power_node(config, dry_run).await,
@@ -285,6 +296,37 @@ mod tests {
                 assert_eq!(result.unwrap().value["name"], "Dynamic preset");
             }
         }
+    }
+
+    #[tokio::test]
+    async fn a_script_node_gets_the_output_of_another_node_as_text() {
+        use crate::services::automation::runtime::WorkflowSnapshot;
+        let directory = tempfile::tempdir().unwrap();
+        let (app, _) = crate::services::settings::access::tests::app(directory.path());
+        let node = WorkflowNode {
+            id: "run".into(),
+            node_type: "exec_script".into(),
+            config: json!({"command": "echo", "args": "{{nodes.source.name}} $(os)"}),
+            ..Default::default()
+        };
+        let workflow = WorkflowDefinition {
+            nodes: vec![node.clone()],
+            ..Default::default()
+        };
+        let snapshot =
+            WorkflowSnapshot::capture(app.state::<AppSettingsManager>().inner(), workflow).unwrap();
+        let mut ctx = test_context(
+            &app,
+            snapshot,
+            HashMap::from([("source".into(), json!({"name": "a & echo b"}))]),
+        );
+        ctx.dry_run = false;
+
+        let output = execute_single_node(&ctx, &node).await.unwrap();
+        assert_eq!(
+            output.value["output"],
+            format!("a & echo b {}", std::env::consts::OS)
+        );
     }
 
     #[test]

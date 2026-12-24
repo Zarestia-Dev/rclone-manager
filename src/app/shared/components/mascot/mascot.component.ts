@@ -339,6 +339,9 @@ export class MascotComponent {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       this.stop();
       this.handBack();
+      // Its balloon may still be closing (see app-tia-says). Tia is no longer in it when it leapt to
+      // another place, and otherwise goes with it.
+      if (onPage().length) this.host.classList.add('elsewhere');
       this.uncovered.disconnect();
     });
     if (!document.hidden) this.schedule();

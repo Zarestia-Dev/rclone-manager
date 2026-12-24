@@ -46,12 +46,12 @@
         <div class="grid-item">
           <span class="label">{{ 'modals.jobDetail.fields.status' | translate }}</span>
           <span class="value status-tag" [attr.data-status]="jobStatus()">
-            {{ jobStatus() | titlecase }}
+            {{ 'detailShared.jobs.status.' + jobStatus() | translate }}
           </span>
         </div>
         <div class="grid-item">
           <span class="label">{{ 'modals.jobDetail.fields.type' | translate }}</span>
-          <span class="value">{{ jobData().job_type | titlecase }}</span>
+          <span class="value">{{ 'notification.jobTypes.' + jobData().job_type | translate }}</span>
         </div>
         <div class="grid-item">
           <span class="label">{{ 'modals.jobDetail.fields.started' | translate }}</span>

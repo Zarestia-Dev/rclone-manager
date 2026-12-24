@@ -64,11 +64,6 @@ export class JobsPanelComponent {
     this.lang();
     this.nowTick();
     const now = Date.now();
-    const typeLabel = (type: string): string => {
-      const key = `dashboard.appDetail.${type}`;
-      const translated = this.translate.instant(key);
-      return translated === key ? type.replace(/_/g, ' ') : translated;
-    };
     return this.config().jobs.map(job => {
       const statusLower = job.status.toLowerCase();
       const running = job.status === JOB_STATUS.Running;
@@ -86,7 +81,7 @@ export class JobsPanelComponent {
       return {
         ...job,
         statusLower,
-        typeLabel: typeLabel(job.job_type),
+        typeLabel: this.translate.instant(`notification.jobTypes.${job.job_type}`),
         tone: JOB_STATUS_BADGE_MAP[statusLower] || 'accent',
         relativeTime,
         durationSeconds,

@@ -7,7 +7,7 @@ describe('getNodeStyleMeta', () => {
     expect(meta.icon).toBe('refresh');
     expect(meta.tone).toBe('primary');
     expect(meta.tone).toBe('primary');
-    expect(meta.titleKey).toBe('dashboard.appDetail.sync');
+    expect(meta.titleKey).toBe('notification.jobTypes.sync');
   });
 
   it('returns correct metadata for copy operation', () => {

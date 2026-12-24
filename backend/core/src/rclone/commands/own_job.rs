@@ -105,8 +105,9 @@ pub(crate) fn next_jobid() -> u64 {
     now.max(previous + 1)
 }
 
-/// A running job of this process. Dropping it without [`OwnJob::finish`] (a panicking task)
-/// still ends it: it is marked stopped and taken off the jobs that can be stopped.
+/// A running job of this process. Dropping it without [`OwnJob::finish`] (a panicking task, a
+/// browser that cancelled its download) still ends it: it is marked stopped, with an error a
+/// job the user stopped does not have, and taken off the jobs that can be stopped.
 pub struct OwnJob {
     app: AppHandle,
     cache: Arc<JobCache>,
@@ -376,7 +377,8 @@ impl Drop for OwnJob {
             // A job that never finished must not stay running in the list.
             let (cache, id) = (self.cache.clone(), self.id);
             crate::utils::spawn(async move {
-                let _ = cache.stop_job(id).await;
+                let reason = crate::localized_error!("backendErrors.job.interrupted");
+                let _ = cache.end_as_stopped(id, Some(reason)).await;
             });
         }
     }

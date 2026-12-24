@@ -124,6 +124,15 @@ describe('OperationsPanelComponent', () => {
     translate.setTranslation('en', {
       shared: { transferActivity: { status: { preparing: 'Preparing' } } },
       detailShared: { jobs: { actions: { retry: 'Retry Job' } } },
+      notification: {
+        jobTypes: {
+          copy: 'Copy',
+          delete: 'Delete',
+          move: 'Move',
+          rename: 'Rename',
+          upload: 'Upload',
+        },
+      },
       fileBrowser: {
         operations: {
           title: 'Operations',
@@ -145,13 +154,6 @@ describe('OperationsPanelComponent', () => {
           resumeWithFolder: 'Select the same folder',
           uploadPausedConnection: 'Paused: connection lost',
           uploadPausedReselect: 'Paused: select {{count}} files again',
-          types: {
-            copy: 'Copy',
-            delete: 'Delete',
-            move: 'Move',
-            rename: 'Rename',
-            upload: 'Upload',
-          },
         },
       },
     });

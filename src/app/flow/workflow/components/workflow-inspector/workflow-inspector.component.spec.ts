@@ -416,7 +416,7 @@ describe('WorkflowInspectorComponent', () => {
     const jobSection = el.querySelector('.job-detail-section');
     expect(jobSection).toBeTruthy();
     expect(jobSection?.textContent).toContain('#777');
-    expect(jobSection?.textContent).toContain('Running');
+    expect(jobSection?.textContent).toContain('detailShared.jobs.status.running');
 
     const inspectBtn = jobSection?.querySelector('button') as HTMLButtonElement;
     expect(inspectBtn).toBeTruthy();

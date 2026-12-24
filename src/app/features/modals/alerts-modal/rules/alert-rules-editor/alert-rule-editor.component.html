@@ -17,7 +17,7 @@
       {{ 'alerts.action.basicInfo' | translate }}
     </div>
 
-    <div class="panel">
+    <div class="panel no-subscript">
       <mat-form-field>
         <mat-label>{{ 'alerts.ruleName' | translate }}</mat-label>
         <input
@@ -30,7 +30,7 @@
         }
       </mat-form-field>
 
-      <div class="toggle-row">
+      <div class="form-row">
         <mat-slide-toggle formControlName="enabled">
           {{ 'alerts.enabled' | translate }}
         </mat-slide-toggle>
@@ -51,7 +51,7 @@
       {{ 'alerts.rule.actions' | translate }}
     </div>
 
-    <div class="panel">
+    <div class="panel no-subscript">
       <mat-form-field>
         <mat-label>{{ 'alerts.actions' | translate }}</mat-label>
         <mat-select formControlName="action_ids" multiple>
@@ -60,9 +60,9 @@
           </mat-select-trigger>
           @for (a of actions(); track a.id) {
             <mat-option [value]="a.id">
-              <div class="action-option">
-                <span class="action-name truncate">{{ a.name }}</span>
-                <span class="action-kind">
+              <div class="option-content">
+                <span class="option-label truncate">{{ a.name }}</span>
+                <span class="option-description">
                   {{ 'alerts.action.' + a.kind | translate }}
                 </span>
               </div>
@@ -98,10 +98,9 @@
           <mat-select formControlName="severity_min">
             @for (s of severities; track s) {
               <mat-option [value]="s">
-                <div class="severity-option">
-                  <span class="severity-dot" [attr.data-tone]="severityTone(s)"></span>
+                <span appPill size="xs" [tone]="severityTone(s)">
                   {{ 'alerts.severityLevels.' + s | translate }}
-                </div>
+                </span>
               </mat-option>
             }
           </mat-select>
@@ -110,12 +109,17 @@
         <mat-form-field>
           <mat-label>{{ 'alerts.rule.cooldown' | translate }}</mat-label>
           <input matInput type="number" formControlName="cooldown_secs" min="0" />
+          @if (form.controls.cooldown_secs.hasError('required')) {
+            <mat-error>{{ 'common.required' | translate }}</mat-error>
+          } @else if (form.controls.cooldown_secs.hasError('min')) {
+            <mat-error>{{ 'shared.validation.min' | translate: { val: 0 } }}</mat-error>
+          } @else if (form.controls.cooldown_secs.hasError('integer')) {
+            <mat-error>{{ 'validators.integer' | translate }}</mat-error>
+          }
         </mat-form-field>
       </div>
 
-      <div class="filter-divider">
-        <span>{{ 'alerts.rule.scopeFilters' | translate }}</span>
-      </div>
+      <span class="section-label">{{ 'alerts.rule.scopeFilters' | translate }}</span>
 
       <div class="form-row">
         <mat-form-field>

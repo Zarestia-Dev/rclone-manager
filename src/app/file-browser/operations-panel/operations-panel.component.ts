@@ -210,7 +210,7 @@ export class OperationsPanelComponent {
       job,
       icon: JOB_ICON_MAP[job.job_type] ?? 'file',
       tone: OPERATION_TONE[job.job_type] ?? 'accent',
-      typeLabel: this.typeLabel(job.job_type),
+      typeLabel: this.translate.instant(`notification.jobTypes.${job.job_type}`),
       what:
         sources.length > 1
           ? this.translate.instant('fileBrowser.operations.itemsCount', { count: sources.length })
@@ -233,12 +233,6 @@ export class OperationsPanelComponent {
         job.jobid === undoJobId,
       canRetry: canRetryJob(job),
     };
-  }
-
-  private typeLabel(type: string): string {
-    const key = `fileBrowser.operations.types.${type}`;
-    const translated = this.translate.instant(key);
-    return translated === key ? type.replace(/_/g, ' ') : translated;
   }
 
   private statusLabel(status: string): string {

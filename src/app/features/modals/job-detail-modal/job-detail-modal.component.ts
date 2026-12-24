@@ -1,6 +1,6 @@
 import * as pathUtils from 'src/app/shared/utils/path.utils';
 import { Component, inject, ChangeDetectionStrategy, computed } from '@angular/core';
-import { TitleCasePipe, UpperCasePipe } from '@angular/common';
+import { UpperCasePipe } from '@angular/common';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -55,7 +55,6 @@ function describeStarter(starter: Starter | undefined): { label: string; name: s
     FormatFileSizePipe,
     FormatTimePipe,
     FormatDatePipe,
-    TitleCasePipe,
     UpperCasePipe,
     JobMonitorComponent,
     PathDisplayComponent,

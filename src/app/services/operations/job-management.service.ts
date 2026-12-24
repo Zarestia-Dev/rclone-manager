@@ -180,7 +180,7 @@ export class JobManagementService extends TauriBaseService {
     this.finished.next();
     this.notificationService.showSuccess(
       this.translate.instant('fileBrowser.operations.finishedToast', {
-        type: this.translate.instant(`fileBrowser.operations.types.${job.job_type}`),
+        type: this.translate.instant(`notification.jobTypes.${job.job_type}`),
         what: this.whatOf(job),
         status: this.translate.instant('fileBrowser.operations.completed'),
       })

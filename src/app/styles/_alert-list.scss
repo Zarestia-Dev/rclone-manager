@@ -1,10 +1,6 @@
-// Shared by the history, rules and actions lists of the alerts modal.
+// Shared by the history, rules and actions lists of the alerts modal; the rows are the global
+// `.card-row-item`.
 :host {
-  display: block;
-  height: 100%;
-}
-
-.list-container {
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -14,71 +10,33 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  flex-wrap: wrap;
   gap: var(--space-xs);
   padding: var(--space-sm) var(--space-md);
-  flex-shrink: 0;
 }
 
-.table-wrap {
+.list {
   flex: 1;
-  overflow: auto;
-  position: relative;
+  min-height: 0;
+  overflow-y: auto;
   border-top: 1px solid var(--border-color);
-  transition: var(--transition-fast);
-
-  &.loading {
-    opacity: 0.5;
-    pointer-events: none;
-  }
-
-  table {
-    width: 100%;
-  }
 }
 
-.mat-mdc-header-row {
-  height: 44px;
+// Switched off, or dealt with. The buttons stay as they are, because they still work.
+.dimmed .card-info-left,
+.dimmed > :not(.card-header) {
+  opacity: 0.5;
 }
 
-.mat-mdc-header-cell {
-  background: var(--window-bg-color) !important;
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  border-bottom: 2px solid var(--border-color) !important;
-  border-right: 1px solid var(--border-color);
-  font-weight: 700;
-  font-size: var(--font-size-xs);
-  letter-spacing: 0.05em;
-  color: var(--dim-color);
-  white-space: nowrap;
-  padding: 0 var(--space-sm) !important;
+.meta {
+  font-size: var(--font-size-sm);
+  color: var(--dim-color-text);
+  overflow-wrap: anywhere;
 }
 
-.mat-mdc-cell {
-  padding: var(--space-sm) !important;
-  border-bottom: 1px solid var(--border-color) !important;
-  border-right: 1px solid var(--border-color);
-  vertical-align: middle;
-}
-
-.mat-mdc-row {
-  transition: var(--transition-fast);
-
-  &:hover {
-    background: var(--hover-bg-color);
-  }
-}
-
-.row-actions {
+.pills {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-xxs);
-}
-
-// The severity cell is in the colour of its severity (data-tone) and marks the row with it.
-.mat-mdc-cell.mat-column-severity {
-  border-left: 3px solid var(--tone);
+  gap: var(--space-xs);
+  min-width: 0;
 }

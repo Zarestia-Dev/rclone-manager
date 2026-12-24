@@ -1,4 +1,4 @@
-use crate::utils::io::file_stream::decode_file_chunk;
+use crate::utils::io::file_stream::{decode_file_chunk, file_chunk_request};
 use async_trait::async_trait;
 use serde_json::{Map, Value};
 
@@ -50,13 +50,12 @@ impl RcloneTransport for RcloneLibBackend {
             token: token.clone(),
             armed: true,
         };
+        let mut payload = file_chunk_request(&full_path, offset, count);
+        payload["readToken"] = token.into();
         let response = self
             .rpc(
                 crate::rclone::endpoints::operations::GETFILE,
-                Some(&serde_json::json!({
-                    "fs": full_path, "offset": offset, "count": count,
-                    "base64": true, "readToken": token,
-                })),
+                Some(&payload),
             )
             .await;
         cancel.armed = false;

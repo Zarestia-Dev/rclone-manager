@@ -26,6 +26,8 @@ import { MascotComponent, MascotLook, MascotMood, MascotSide } from '../mascot/m
   `,
   styleUrl: './tia-says.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // Closes with an animation, which also leaves Tia the place it leaps back from.
+  host: { 'animate.leave': 'tia-says-leave' },
 })
 export class TiaSaysComponent {
   readonly mood = input<MascotMood>('telling');

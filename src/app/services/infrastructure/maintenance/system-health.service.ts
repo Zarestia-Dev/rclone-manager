@@ -268,8 +268,6 @@ export class SystemHealthService {
       type: RepairSheetType.RCLONE_PASSWORD,
       requiresPassword: true,
       showStoreOption: true,
-      passwordDescription:
-        'Your rclone configuration requires a password to access encrypted remotes.',
     });
   }
 

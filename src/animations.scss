@@ -730,6 +730,21 @@
   }
 }
 
+// --- Tia beside a balloon in a dialog (shared/components/tia-says/tia-says.component.ts) ---
+
+// What is below the balloon moves up as it closes.
+@keyframes tia-says-out {
+  from {
+    max-height: 16rem;
+  }
+  to {
+    max-height: 0;
+    margin-block: 0;
+    padding-block: 0;
+    opacity: 0;
+  }
+}
+
 // --- Mascot (shared/components/mascot/mascot.component.scss) ---
 
 // Shut quickly, stay shut a moment, open a little slower.
@@ -1585,6 +1600,12 @@
   animation: tia-balloon-out 160ms ease-in forwards;
 }
 
+.tia-says-leave {
+  overflow: hidden;
+  flex-shrink: 0;
+  animation: tia-says-out 250ms cubic-bezier(0.33, 1, 0.68, 1) forwards;
+}
+
 .fade-in-out-enter {
   animation: fadeIn 300ms ease-in-out forwards;
 }
@@ -1655,6 +1676,7 @@
   .zoom-overlay-leave,
   .tia-balloon-enter,
   .tia-balloon-leave,
+  .tia-says-leave,
   .fade-in-out-enter,
   .fade-in-out-leave,
   .loading-spinner-enter,

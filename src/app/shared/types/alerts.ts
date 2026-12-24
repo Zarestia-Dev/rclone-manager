@@ -169,27 +169,12 @@ export interface AlertRecord {
   ack_at?: string;
 }
 
-export interface AlertStats {
-  total_fired: number;
-  unacknowledged: number;
-  by_severity: Record<string, number>;
-  by_rule: Record<string, number>;
-}
-
 export interface AlertHistoryFilter {
-  limit?: number;
-  offset?: number;
+  limit: number;
   severity?: AlertSeverity;
-  event_kind?: AlertEventKind;
-  remote?: string;
-  acknowledged?: boolean;
-  rule_id?: string;
-  origins?: Origin[];
 }
 
 export interface AlertHistoryPage {
   items: AlertRecord[];
-  total: number;
-  offset: number;
-  limit: number;
+  unacknowledged: number;
 }

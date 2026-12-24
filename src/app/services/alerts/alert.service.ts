@@ -7,11 +7,14 @@ import {
   AlertHistoryPage,
   AlertRecord,
   AlertRule,
-  AlertStats,
   SettingsChangeEvent,
 } from '@app/types';
 import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
 import { EventListenersService } from '../infrastructure/system/event-listeners.service';
+
+/** The backend keeps rules and actions in a map, so their order differs on every load. */
+const byName = (a: AlertRule | AlertAction, b: AlertRule | AlertAction): number =>
+  a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
 
 @Injectable({ providedIn: 'root' })
 export class AlertService extends TauriBaseService {
@@ -24,8 +27,8 @@ export class AlertService extends TauriBaseService {
   private readonly _actions = signal<AlertAction[]>([]);
 
   readonly history = this._history.asReadonly();
-  readonly rules = this._rules.asReadonly();
-  readonly actions = this._actions.asReadonly();
+  readonly rules = computed(() => [...this._rules()].sort(byName));
+  readonly actions = computed(() => [...this._actions()].sort(byName));
   readonly actionsMap = computed(() => new Map(this._actions().map(a => [a.id, a])));
   readonly unacknowledged = signal(0);
   readonly isLoading = signal(false);
@@ -46,32 +49,25 @@ export class AlertService extends TauriBaseService {
     this.isLoading.set(true);
 
     try {
-      const [rules, actions, stats] = await Promise.all([
+      const [rules, actions] = await Promise.all([
         this.invokeCommand<AlertRule[]>('get_alert_rules'),
         this.invokeCommand<AlertAction[]>('get_alert_actions'),
-        this.invokeCommand<AlertStats>('get_alert_stats'),
+        this.fetchHistory(),
       ]);
 
       this._rules.set(rules);
       this._actions.set(actions);
-      this.unacknowledged.set(stats.unacknowledged);
-
-      await this.fetchHistory();
     } finally {
       this.isLoading.set(false);
     }
   }
 
   public async fetchHistory(): Promise<void> {
-    this.isLoading.set(true);
-    try {
-      const page = await this.invokeCommand<AlertHistoryPage>('get_alert_history', {
-        filter: this.filter(),
-      });
-      this._history.set(page.items);
-    } finally {
-      this.isLoading.set(false);
-    }
+    const page = await this.invokeCommand<AlertHistoryPage>('get_alert_history', {
+      filter: this.filter(),
+    });
+    this._history.set(page.items);
+    this.unacknowledged.set(page.unacknowledged);
   }
 
   private initRealtime(): void {
@@ -81,7 +77,7 @@ export class AlertService extends TauriBaseService {
       .subscribe(newAlert => {
         const severity = this.filter().severity;
         if (!severity || severity === newAlert.severity) {
-          this._history.update(h => [newAlert, ...h].slice(0, this.filter().limit || 100));
+          this._history.update(h => [newAlert, ...h].slice(0, this.filter().limit));
         }
 
         this._rules.update(rules =>

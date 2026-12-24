@@ -17,7 +17,7 @@
       {{ 'alerts.action.basicInfo' | translate }}
     </div>
 
-    <div class="panel">
+    <div class="panel no-subscript">
       <mat-form-field>
         <mat-label>{{ 'common.name' | translate }}</mat-label>
         <input
@@ -30,15 +30,15 @@
         }
       </mat-form-field>
 
-      <!-- Kind chip selector -->
-      <p class="kind-label">{{ 'alerts.action.kind' | translate }}</p>
-      <div class="kind-grid">
+      <span class="section-label">{{ 'alerts.action.kind' | translate }}</span>
+      <div class="row">
         @for (k of kinds; track k) {
+          @let chosen = form.controls.kind.value === k;
           <button
             type="button"
-            class="kind-chip"
-            [class.is-active]="form.controls.kind.value === k"
-            [attr.aria-pressed]="form.controls.kind.value === k"
+            appPill
+            [tone]="chosen ? 'accent' : null"
+            [selected]="chosen"
             (click)="form.controls.kind.setValue(k)"
           >
             <mat-icon [svgIcon]="alertService.getActionIcon(k)"></mat-icon>
@@ -47,11 +47,9 @@
         }
       </div>
 
-      <div class="toggle-row">
-        <mat-slide-toggle formControlName="enabled">
-          {{ 'alerts.enabled' | translate }}
-        </mat-slide-toggle>
-      </div>
+      <mat-slide-toggle formControlName="enabled">
+        {{ 'alerts.enabled' | translate }}
+      </mat-slide-toggle>
     </div>
   </section>
 
@@ -62,11 +60,11 @@
       {{ 'alerts.action.configuration' | translate }}
     </div>
 
-    <div class="panel">
+    <div class="panel no-subscript">
       <!-- WEBHOOK -->
       @if (form.controls.kind.value === 'webhook') {
-        <div class="presets-row">
-          <span class="mini-label">{{ 'alerts.action.presets' | translate }}</span>
+        <div class="row">
+          <span class="section-label">{{ 'alerts.action.presets' | translate }}</span>
           <button matButton="outlined" type="button" (click)="applyPreset('discord')">
             <mat-icon svgIcon="discord"></mat-icon>
             {{ 'alerts.action.discord' | translate }}
@@ -78,6 +76,14 @@
         </div>
 
         <div class="form-row">
+          <mat-form-field class="narrow-field">
+            <mat-label>{{ 'alerts.action.method' | translate }}</mat-label>
+            <mat-select formControlName="method">
+              <mat-option value="POST">POST</mat-option>
+              <mat-option value="GET">GET</mat-option>
+              <mat-option value="PUT">PUT</mat-option>
+            </mat-select>
+          </mat-form-field>
           <mat-form-field>
             <mat-label>{{ 'alerts.action.url' | translate }}</mat-label>
             <mat-icon matPrefix svgIcon="link"></mat-icon>
@@ -91,37 +97,21 @@
               <mat-error>{{ 'common.required' | translate }}</mat-error>
             }
           </mat-form-field>
-          <div class="toggle-row">
-            <mat-slide-toggle formControlName="tls_verify">
-              {{ 'alerts.action.tlsVerify' | translate }}
-            </mat-slide-toggle>
-          </div>
         </div>
 
         <div class="form-row">
-          <mat-form-field>
-            <mat-label>{{ 'alerts.action.method' | translate }}</mat-label>
-            <mat-select formControlName="method">
-              <mat-option value="POST">POST</mat-option>
-              <mat-option value="GET">GET</mat-option>
-              <mat-option value="PUT">PUT</mat-option>
-            </mat-select>
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>{{ 'alerts.action.timeout' | translate }}</mat-label>
-            <input matInput type="number" formControlName="timeout_secs" />
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>{{ 'alerts.action.retryCount' | translate }}</mat-label>
-            <input matInput type="number" formControlName="retry_count" min="0" max="5" />
-          </mat-form-field>
+          <ng-container [ngTemplateOutlet]="delivery" />
         </div>
 
+        <mat-slide-toggle formControlName="tls_verify">
+          {{ 'alerts.action.tlsVerify' | translate }}
+        </mat-slide-toggle>
+
         <!-- Headers list -->
-        <div class="sub-panel-header">
-          <span class="mini-label">{{ 'alerts.action.headers' | translate }}</span>
+        <div class="section-label">
+          {{ 'alerts.action.headers' | translate }}
           <button
-            matIconButton
+            class="action-button ml-auto"
             type="button"
             (click)="addHeader()"
             [attr.title]="'alerts.action.addHeader' | translate"
@@ -129,13 +119,13 @@
             <mat-icon svgIcon="plus"></mat-icon>
           </button>
         </div>
-        <div formArrayName="headers" class="headers-list">
+        <ng-container formArrayName="headers">
           @for (header of headers.controls; track header) {
-            <div [formGroupName]="$index" class="header-row">
-              <mat-form-field class="header-key">
+            <div [formGroupName]="$index" class="form-row">
+              <mat-form-field>
                 <input matInput formControlName="key" placeholder="Authorization" />
               </mat-form-field>
-              <mat-form-field class="header-val">
+              <mat-form-field>
                 <input matInput formControlName="value" placeholder="Bearer …" />
                 <button matIconButton matSuffix type="button" (click)="removeHeader($index)">
                   <mat-icon svgIcon="trash"></mat-icon>
@@ -143,20 +133,12 @@
               </mat-form-field>
             </div>
           }
-        </div>
+        </ng-container>
 
-        <mat-form-field>
-          <mat-label>{{ 'alerts.action.bodyTemplate' | translate }}</mat-label>
-          <textarea matInput formControlName="body_template" rows="4" class="code-font"></textarea>
-        </mat-form-field>
-
-        <app-alert-banner severity="info" [title]="'alerts.action.bodyTemplateHint' | translate">
-          <div class="tags-row">
-            @for (key of templateKeys(); track key) {
-              <span appPill size="xs" tone="accent">{{ '{{' }}{{ key }}{{ '}}' }}</span>
-            }
-          </div>
-        </app-alert-banner>
+        <ng-container
+          [ngTemplateOutlet]="message"
+          [ngTemplateOutletContext]="{ label: 'alerts.action.bodyTemplate' }"
+        />
       }
 
       <!-- SCRIPT -->
@@ -186,25 +168,14 @@
           </mat-form-field>
         </div>
 
-        <mat-form-field>
+        <mat-form-field subscriptSizing="dynamic">
           <mat-label>{{ 'alerts.action.args' | translate }}</mat-label>
-          <input
-            matInput
-            formControlName="argsRaw"
-            [placeholder]="'alerts.action.argsHint' | translate"
-            class="code-font"
-          />
+          <input matInput formControlName="argsRaw" class="code-font" />
+          <mat-hint>{{ 'alerts.action.argsHint' | translate }}</mat-hint>
         </mat-form-field>
 
         <div class="form-row">
-          <mat-form-field>
-            <mat-label>{{ 'alerts.action.timeout' | translate }}</mat-label>
-            <input matInput type="number" formControlName="timeout_secs" />
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>{{ 'alerts.action.retryCount' | translate }}</mat-label>
-            <input matInput type="number" formControlName="retry_count" min="0" max="5" />
-          </mat-form-field>
+          <ng-container [ngTemplateOutlet]="delivery" />
         </div>
 
         <app-alert-banner
@@ -212,7 +183,7 @@
           icon="terminal"
           [title]="'alerts.action.scriptContextHint' | translate"
         >
-          <div class="tags-row">
+          <div class="row template-keys">
             @for (key of templateKeys(); track key) {
               <span appPill size="xs" tone="accent">ALERT_{{ key.toUpperCase() }}</span>
             }
@@ -231,8 +202,8 @@
 
       <!-- TELEGRAM -->
       @if (form.controls.kind.value === 'telegram') {
-        <div class="presets-row">
-          <span class="mini-label">{{ 'alerts.action.mode' | translate }}</span>
+        <div class="row">
+          <span class="section-label">{{ 'alerts.action.mode' | translate }}</span>
           <mat-button-toggle-group formControlName="telegram_mode">
             <mat-button-toggle value="bot">
               {{ 'alerts.action.telegram_bot' | translate }}
@@ -285,41 +256,20 @@
           <mat-form-field>
             <mat-label>{{ 'alerts.action.telegramTopicId' | translate }}</mat-label>
             <input matInput type="number" inputmode="numeric" formControlName="message_thread_id" />
-            @if (form.controls.message_thread_id.hasError('min')) {
-              <mat-error>{{ 'shared.validation.min' | translate: { val: 1 } }}</mat-error>
-            } @else if (form.controls.message_thread_id.hasError('max')) {
-              <mat-error>{{
-                'modals.preferences.validation.max' | translate: { val: maxTelegramTopicId }
-              }}</mat-error>
-            } @else if (form.controls.message_thread_id.hasError('integer')) {
-              <mat-error>{{ 'validators.integer' | translate }}</mat-error>
+            @if (numberError(form.controls.message_thread_id); as error) {
+              <mat-error>{{ error.key | translate: error.params }}</mat-error>
             }
           </mat-form-field>
         }
 
         <div class="form-row">
-          <mat-form-field>
-            <mat-label>{{ 'alerts.action.timeout' | translate }}</mat-label>
-            <input matInput type="number" formControlName="timeout_secs" />
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>{{ 'alerts.action.retryCount' | translate }}</mat-label>
-            <input matInput type="number" formControlName="retry_count" min="0" max="5" />
-          </mat-form-field>
+          <ng-container [ngTemplateOutlet]="delivery" />
         </div>
 
-        <mat-form-field>
-          <mat-label>{{ 'alerts.action.messageTemplate' | translate }}</mat-label>
-          <textarea matInput formControlName="body_template" rows="4" class="code-font"></textarea>
-        </mat-form-field>
-
-        <app-alert-banner severity="info" [title]="'alerts.action.messageTemplateHint' | translate">
-          <div class="tags-row">
-            @for (key of templateKeys(); track key) {
-              <span appPill size="xs" tone="accent">{{ '{{' }}{{ key }}{{ '}}' }}</span>
-            }
-          </div>
-        </app-alert-banner>
+        <ng-container
+          [ngTemplateOutlet]="message"
+          [ngTemplateOutletContext]="{ label: 'alerts.action.messageTemplate' }"
+        />
 
         <app-alert-banner
           severity="info"
@@ -334,8 +284,8 @@
 
       <!-- WHATSAPP -->
       @if (form.controls.kind.value === 'whatsapp') {
-        <div class="presets-row">
-          <span class="mini-label">{{ 'alerts.action.provider' | translate }}</span>
+        <div class="row">
+          <span class="section-label">{{ 'alerts.action.provider' | translate }}</span>
           <mat-button-toggle-group formControlName="whatsapp_provider">
             <mat-button-toggle value="callmebot">CallMeBot</mat-button-toggle>
             <mat-button-toggle value="custom_gateway">
@@ -383,28 +333,13 @@
         }
 
         <div class="form-row">
-          <mat-form-field>
-            <mat-label>{{ 'alerts.action.timeout' | translate }}</mat-label>
-            <input matInput type="number" formControlName="timeout_secs" />
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>{{ 'alerts.action.retryCount' | translate }}</mat-label>
-            <input matInput type="number" formControlName="retry_count" min="0" max="5" />
-          </mat-form-field>
+          <ng-container [ngTemplateOutlet]="delivery" />
         </div>
 
-        <mat-form-field>
-          <mat-label>{{ 'alerts.action.messageTemplate' | translate }}</mat-label>
-          <textarea matInput formControlName="body_template" rows="4" class="code-font"></textarea>
-        </mat-form-field>
-
-        <app-alert-banner severity="info" [title]="'alerts.action.messageTemplateHint' | translate">
-          <div class="tags-row">
-            @for (key of templateKeys(); track key) {
-              <span appPill size="xs" tone="accent">{{ '{{' }}{{ key }}{{ '}}' }}</span>
-            }
-          </div>
-        </app-alert-banner>
+        <ng-container
+          [ngTemplateOutlet]="message"
+          [ngTemplateOutletContext]="{ label: 'alerts.action.messageTemplate' }"
+        />
 
         <app-alert-banner
           severity="info"
@@ -428,15 +363,16 @@
               <mat-error>{{ 'common.required' | translate }}</mat-error>
             }
           </mat-form-field>
-          <mat-form-field class="port-field">
+          <mat-form-field class="narrow-field">
             <mat-label>{{ 'alerts.action.port' | translate }}</mat-label>
             <input matInput type="number" formControlName="port" />
+            @if (numberError(form.controls.port); as error) {
+              <mat-error>{{ error.key | translate: error.params }}</mat-error>
+            }
           </mat-form-field>
-          <div class="toggle-row">
-            <mat-slide-toggle formControlName="use_tls">
-              {{ 'alerts.action.useTls' | translate }}
-            </mat-slide-toggle>
-          </div>
+          <mat-slide-toggle formControlName="use_tls">
+            {{ 'alerts.action.useTls' | translate }}
+          </mat-slide-toggle>
         </div>
 
         <mat-form-field>
@@ -468,25 +404,15 @@
               <mat-option [value]="2">2 – Exactly once</mat-option>
             </mat-select>
           </mat-form-field>
-          <div class="toggle-row">
-            <mat-slide-toggle formControlName="retain">
-              {{ 'alerts.action.retain' | translate }}
-            </mat-slide-toggle>
-          </div>
+          <mat-slide-toggle formControlName="retain">
+            {{ 'alerts.action.retain' | translate }}
+          </mat-slide-toggle>
         </div>
 
-        <mat-form-field>
-          <mat-label>{{ 'alerts.action.bodyTemplate' | translate }}</mat-label>
-          <textarea matInput formControlName="body_template" rows="4" class="code-font"></textarea>
-        </mat-form-field>
-
-        <app-alert-banner severity="info" [title]="'alerts.action.messageTemplateHint' | translate">
-          <div class="tags-row">
-            @for (key of templateKeys(); track key) {
-              <span appPill size="xs" tone="accent">{{ '{{' }}{{ key }}{{ '}}' }}</span>
-            }
-          </div>
-        </app-alert-banner>
+        <ng-container
+          [ngTemplateOutlet]="message"
+          [ngTemplateOutletContext]="{ label: 'alerts.action.messageTemplate' }"
+        />
       }
 
       <!-- EMAIL -->
@@ -499,9 +425,12 @@
               <mat-error>{{ 'common.required' | translate }}</mat-error>
             }
           </mat-form-field>
-          <mat-form-field class="port-field">
+          <mat-form-field class="narrow-field">
             <mat-label>{{ 'alerts.action.smtpPort' | translate }}</mat-label>
             <input matInput type="number" formControlName="smtp_port" />
+            @if (numberError(form.controls.smtp_port); as error) {
+              <mat-error>{{ error.key | translate: error.params }}</mat-error>
+            }
           </mat-form-field>
         </div>
 
@@ -540,14 +469,7 @@
         </div>
 
         <div class="form-row">
-          <mat-form-field>
-            <mat-label>{{ 'alerts.action.timeout' | translate }}</mat-label>
-            <input matInput type="number" formControlName="timeout_secs" />
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>{{ 'alerts.action.retryCount' | translate }}</mat-label>
-            <input matInput type="number" formControlName="retry_count" min="0" max="5" />
-          </mat-form-field>
+          <ng-container [ngTemplateOutlet]="delivery" />
         </div>
 
         <mat-form-field>
@@ -555,22 +477,46 @@
           <input matInput formControlName="subject_template" />
         </mat-form-field>
 
-        <mat-form-field>
-          <mat-label>{{ 'alerts.action.bodyTemplate' | translate }}</mat-label>
-          <textarea matInput formControlName="body_template" rows="4" class="code-font"></textarea>
-        </mat-form-field>
-
-        <app-alert-banner severity="info" [title]="'alerts.action.messageTemplateHint' | translate">
-          <div class="tags-row">
-            @for (key of templateKeys(); track key) {
-              <span appPill size="xs" tone="accent">{{ '{{' }}{{ key }}{{ '}}' }}</span>
-            }
-          </div>
-        </app-alert-banner>
+        <ng-container
+          [ngTemplateOutlet]="message"
+          [ngTemplateOutletContext]="{ label: 'alerts.action.messageTemplate' }"
+        />
       }
     </div>
-    <!-- /panel -->
   </section>
+
+  <!-- What every kind but the system notification has. -->
+  <ng-template #delivery>
+    <mat-form-field subscriptSizing="dynamic">
+      <mat-label>{{ 'alerts.action.timeout' | translate }}</mat-label>
+      <input matInput type="number" formControlName="timeout_secs" />
+      @if (numberError(form.controls.timeout_secs); as error) {
+        <mat-error>{{ error.key | translate: error.params }}</mat-error>
+      }
+    </mat-form-field>
+    <mat-form-field subscriptSizing="dynamic">
+      <mat-label>{{ 'alerts.action.retryCount' | translate }}</mat-label>
+      <input matInput type="number" formControlName="retry_count" />
+      @if (numberError(form.controls.retry_count); as error) {
+        <mat-error>{{ error.key | translate: error.params }}</mat-error>
+      }
+    </mat-form-field>
+  </ng-template>
+
+  <ng-template #message let-label="label">
+    <mat-form-field>
+      <mat-label>{{ label | translate }}</mat-label>
+      <textarea matInput formControlName="body_template" rows="4" class="code-font"></textarea>
+    </mat-form-field>
+
+    <app-alert-banner severity="info" [title]="'alerts.action.messageTemplateHint' | translate">
+      <div class="row template-keys">
+        @for (key of templateKeys(); track key) {
+          <span appPill size="xs" tone="accent">{{ '{{' }}{{ key }}{{ '}}' }}</span>
+        }
+      </div>
+    </app-alert-banner>
+  </ng-template>
 </main>
 
 <footer>

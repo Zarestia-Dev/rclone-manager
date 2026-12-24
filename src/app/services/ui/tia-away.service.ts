@@ -179,7 +179,7 @@ export class TiaAwayService {
     return {
       ...run,
       key: `${AD_HOC}${job.execute_id}:${job.jobid}`,
-      name: `${this.translate.instant(`fileBrowser.operations.types.${job_type}`)} · ${this.jobs.whatOf(job)}`,
+      name: `${this.translate.instant(`notification.jobTypes.${job_type}`)} · ${this.jobs.whatOf(job)}`,
     };
   }
 }

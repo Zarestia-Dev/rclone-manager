@@ -4,7 +4,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { provideTranslateService } from '@ngx-translate/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AlertRule } from '@app/types';
+import { AlertRule, OPERATION_REGISTRY, Remote } from '@app/types';
 import { AlertService } from 'src/app/services/alerts/alert.service';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
@@ -33,7 +33,7 @@ describe('AlertRuleEditorComponent', () => {
     body_filter: 'quota',
   };
 
-  function open(ruleId?: string): AlertRuleEditorComponent {
+  function open(ruleId?: string, remotes: Partial<Remote>[] = []): AlertRuleEditorComponent {
     TestBed.configureTestingModule({
       imports: [AlertRuleEditorComponent, MatIconTestingModule],
       providers: [
@@ -41,7 +41,7 @@ describe('AlertRuleEditorComponent', () => {
         { provide: MatDialogRef, useValue: { close } },
         { provide: MAT_DIALOG_DATA, useValue: { ruleId } },
         { provide: AlertService, useValue: { rules: signal([rule]), actions: signal([]) } },
-        { provide: RemoteFacadeService, useValue: { activeRemotes: signal([]) } },
+        { provide: RemoteFacadeService, useValue: { activeRemotes: signal(remotes) } },
         { provide: BackendService, useValue: { backends: signal([]) } },
       ],
     });
@@ -78,6 +78,27 @@ describe('AlertRuleEditorComponent', () => {
   it('does not save a rule without an action', () => {
     const editor = open();
     editor.form.patchValue({ name: 'New' });
+    editor.save();
+
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('offers the profiles of every operation once', () => {
+    const status = Object.fromEntries(
+      OPERATION_REGISTRY.map(({ key }) => [key, { configuredProfiles: ['Shared', `My ${key}`] }])
+    ) as unknown as Remote['status'];
+    const editor = open(undefined, [
+      { name: 'a', status },
+      { name: 'b', status },
+    ]);
+
+    expect(editor.allProfiles()).toHaveLength(OPERATION_REGISTRY.length + 1);
+    expect(editor.allProfiles()).toContain('My check');
+  });
+
+  it('does not save a rule whose cooldown was cleared', () => {
+    const editor = open(rule.id);
+    editor.form.patchValue({ cooldown_secs: null as unknown as number });
     editor.save();
 
     expect(close).not.toHaveBeenCalled();

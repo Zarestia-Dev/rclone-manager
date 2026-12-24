@@ -1,6 +1,9 @@
 use crate::services::alerts::{
-    dispatch::run_with_retry, template::TemplateContext, types::MqttAction,
+    dispatch::{run_with_retry, send_failed},
+    template::TemplateContext,
+    types::MqttAction,
 };
+use crate::utils::http_client::SYSTEM_ROOTS_AVAILABLE;
 use log::debug;
 use rumqttc::{
     Outgoing, Transport,
@@ -14,23 +17,8 @@ use std::time::Duration;
 /// them dies: nothing polls it, so it never pings the broker, which drops it after the
 /// keep-alive.
 pub async fn dispatch(action: &MqttAction, ctx: &TemplateContext) -> Result<(), String> {
-    if action.topic.is_empty() {
-        return Err(format!(
-            "MQTT action '{}': topic is empty",
-            action.common.name
-        ));
-    }
-
-    if action.host.is_empty() {
-        return Err(format!(
-            "MQTT action '{}': broker host is empty",
-            action.common.name
-        ));
-    }
-
-    let payload = ctx.render(&action.body_template);
+    let payload = ctx.render_body(&action.body_template);
     let topic = ctx.render(&action.topic);
-    let timeout = Duration::from_secs(action.timeout_secs.max(1));
     let qos = match action.qos {
         1 => QoS::AtLeastOnce,
         2 => QoS::ExactlyOnce,
@@ -40,19 +28,15 @@ pub async fn dispatch(action: &MqttAction, ctx: &TemplateContext) -> Result<(), 
     run_with_retry(
         &format!("MQTT '{}'", action.common.name),
         action.retry_count,
+        action.timeout_secs,
         || {
-            let publishing = publish(
+            publish(
                 build_mqtt_options(action),
                 topic.clone(),
                 qos,
                 action.retain,
                 payload.clone(),
-            );
-            async move {
-                tokio::time::timeout(timeout, publishing)
-                    .await
-                    .map_err(|_| format!("Timed out after {timeout:?}"))?
-            }
+            )
         },
     )
     .await?;
@@ -74,13 +58,10 @@ async fn publish(
     client
         .publish(topic, qos, retain, payload)
         .await
-        .map_err(|e| format!("Publish error: {e}"))?;
+        .map_err(send_failed)?;
     let mut disconnecting = false;
     loop {
-        let event = eventloop
-            .poll()
-            .await
-            .map_err(|e| format!("Connection error: {e}"))?;
+        let event = eventloop.poll().await.map_err(send_failed)?;
         match event {
             Event::Outgoing(Outgoing::Disconnect) => return Ok(()),
             Event::Outgoing(Outgoing::Publish(_)) if qos == QoS::AtMostOnce => {}
@@ -89,10 +70,7 @@ async fn publish(
         }
         if !disconnecting {
             disconnecting = true;
-            client
-                .disconnect()
-                .await
-                .map_err(|e| format!("Disconnect error: {e}"))?;
+            client.disconnect().await.map_err(send_failed)?;
         }
     }
 }
@@ -115,19 +93,20 @@ fn build_mqtt_options(action: &MqttAction) -> MqttOptions {
         // Read from the system once: every message opens a connection of its own.
         static TLS: std::sync::LazyLock<std::sync::Arc<rustls::ClientConfig>> =
             std::sync::LazyLock::new(|| {
+                let certs = if *SYSTEM_ROOTS_AVAILABLE {
+                    rustls_native_certs::load_native_certs().certs
+                } else {
+                    webpki_root_certs::TLS_SERVER_ROOT_CERTS.to_vec()
+                };
                 let mut root_store = rustls::RootCertStore::empty();
-                for cert in rustls_native_certs::load_native_certs().certs {
-                    if let Err(e) = root_store.add(cert) {
-                        log::warn!("Failed to add a native cert to MQTT root store: {e}");
-                    }
-                }
+                root_store.add_parsable_certificates(certs);
                 // Other TLS clients may initialize a different provider, so choose one
                 // explicitly instead of relying on rustls' process default.
                 let provider = std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider());
                 std::sync::Arc::new(
                     rustls::ClientConfig::builder_with_provider(provider)
                         .with_safe_default_protocol_versions()
-                        .expect("ring supports rustls' default protocol versions")
+                        .expect("aws-lc-rs supports rustls' default protocol versions")
                         .with_root_certificates(root_store)
                         .with_no_client_auth(),
                 )

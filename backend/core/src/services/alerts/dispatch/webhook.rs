@@ -1,5 +1,7 @@
 use crate::services::alerts::{
-    dispatch::run_with_retry, template::TemplateContext, types::WebhookAction,
+    dispatch::{send_failed, send_with_retry},
+    template::TemplateContext,
+    types::WebhookAction,
 };
 
 /// Fire an HTTP webhook request with the rendered body template.
@@ -11,8 +13,8 @@ pub async fn dispatch(
     ctx: &TemplateContext,
     client: &reqwest::Client,
 ) -> Result<(), String> {
-    let body = ctx.render(&action.body_template);
-    let url = ctx.render(&action.url);
+    let body = ctx.render_body(&action.body_template);
+    let url = ctx.render_url(&action.url);
 
     let rendered_headers: Vec<(String, String)> = action
         .headers
@@ -21,40 +23,17 @@ pub async fn dispatch(
         .collect();
 
     let method = reqwest::Method::from_bytes(action.method.to_uppercase().as_bytes())
-        .map_err(|e| format!("Invalid HTTP method '{}': {e}", action.method))?;
+        .map_err(send_failed)?;
 
-    run_with_retry(
+    send_with_retry(
         &format!("Webhook '{}'", action.common.name),
         action.retry_count,
+        action.timeout_secs,
         || {
-            let method = method.clone();
-            let url = url.clone();
-            let body = body.clone();
-            let headers = rendered_headers.clone();
-
-            async move {
-                let mut req_builder = client.request(method, &url).body(body);
-
-                for (k, v) in headers {
-                    req_builder = req_builder.header(k, v);
-                }
-
-                let resp = req_builder
-                    .send()
-                    .await
-                    .map_err(|e| format!("Request error: {e}"))?;
-
-                let status = resp.status();
-                if status.is_success() {
-                    return Ok(());
-                }
-
-                Err(format!(
-                    "HTTP {}: {}",
-                    status.as_u16(),
-                    resp.text().await.unwrap_or_default()
-                ))
-            }
+            rendered_headers.iter().fold(
+                client.request(method.clone(), &url).body(body.clone()),
+                |request, (name, value)| request.header(name, value),
+            )
         },
     )
     .await

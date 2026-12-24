@@ -5,7 +5,8 @@ use crate::utils::types::events::MOUNT_PLUGIN_INSTALLED;
 use crate::utils::types::provision::ProvisionComponent;
 use crate::utils::types::provision::ProvisionStage;
 use crate::utils::types::provision::ProvisionState;
-use crate::utils::types::state::RcloneState;
+use crate::utils::types::updater::UpdaterError;
+use tokio_util::sync::CancellationToken;
 
 #[cfg(target_os = "macos")]
 fn check_installed() -> bool {
@@ -71,13 +72,19 @@ struct MountPluginInfo {
 async fn get_latest_mount_plugin() -> Result<MountPluginInfo, String> {
     let release = github_client::get_latest_release("winfsp", "winfsp")
         .await
-        .map_err(|e| format!("Failed to fetch WinFsp releases: {e}"))?;
+        .map_err(|e| UpdaterError::from(e).localized())?;
 
     let asset = release
         .assets
         .iter()
         .find(|a| a.name.ends_with(".msi"))
-        .ok_or("No .msi asset in WinFsp release")?;
+        .ok_or_else(|| {
+            crate::localized_error!(
+                "backendErrors.rclone.releaseFileMissing",
+                "release" => format!("WinFsp {}", release.tag_name),
+                "file" => "*.msi"
+            )
+        })?;
 
     log::info!("WinFsp {}", release.tag_name);
     Ok(MountPluginInfo {
@@ -90,13 +97,19 @@ async fn get_latest_mount_plugin() -> Result<MountPluginInfo, String> {
 async fn get_latest_mount_plugin() -> Result<MountPluginInfo, String> {
     let release = github_client::get_latest_release("macos-fuse-t", "fuse-t")
         .await
-        .map_err(|e| format!("Failed to fetch FUSE-T releases: {e}"))?;
+        .map_err(|e| UpdaterError::from(e).localized())?;
 
     let asset = release
         .assets
         .iter()
         .find(|a| a.name.ends_with(".pkg"))
-        .ok_or("No .pkg asset in FUSE-T release")?;
+        .ok_or_else(|| {
+            crate::localized_error!(
+                "backendErrors.rclone.releaseFileMissing",
+                "release" => format!("FUSE-T {}", release.tag_name),
+                "file" => "*.pkg"
+            )
+        })?;
 
     log::info!("FUSE-T {}", release.tag_name);
     Ok(MountPluginInfo {
@@ -109,60 +122,48 @@ async fn run_install(
     app_handle: &crate::context::AppHandle,
     info: MountPluginInfo,
 ) -> Result<String, String> {
-    use tokio_util::sync::CancellationToken;
-
     let cancel_token = CancellationToken::new();
     let provision_state = app_handle.state::<ProvisionState>();
     let _token_guard = provision_state.set_mount_plugin_token(cancel_token.clone());
 
-    let state = app_handle.state::<RcloneState>();
+    let installed = download_and_install(app_handle, info, &cancel_token).await;
+    if let Err(e) = &installed {
+        provision_state.fail(ProvisionComponent::MountPlugin, &cancel_token, e);
+    }
+    installed
+}
+
+async fn download_and_install(
+    app_handle: &crate::context::AppHandle,
+    info: MountPluginInfo,
+    cancel_token: &CancellationToken,
+) -> Result<String, String> {
     let tmp = std::env::temp_dir().join("rclone_temp");
-    std::fs::create_dir_all(&tmp).map_err(|e| format!("Failed to create temp dir: {e}"))?;
+    std::fs::create_dir_all(&tmp)
+        .map_err(|e| crate::localized_error!("backendErrors.file.ioError", "error" => e))?;
 
     let local_file = tmp.join(&info.filename);
-    log::info!("Downloading {}", info.download_url);
-
-    stream_download_to_file(
+    let size = stream_download_to_file(
         app_handle,
-        &state.client,
         &info.download_url,
         &local_file,
         ProvisionComponent::MountPlugin,
-        Some(cancel_token),
+        cancel_token,
     )
     .await?;
+    let provision_state = app_handle.state::<ProvisionState>();
+    let enter =
+        |stage| provision_state.set_stage(ProvisionComponent::MountPlugin, stage, size, None);
 
-    let file_len = std::fs::metadata(&local_file).map(|m| m.len()).unwrap_or(0);
-
-    // Stage: Installing
-    provision_state.set_stage(
-        ProvisionComponent::MountPlugin,
-        ProvisionStage::Installing,
-        file_len,
-        None,
-    );
-
+    enter(ProvisionStage::Installing);
     let result = install_with_elevation(&local_file).await;
     let _ = std::fs::remove_file(&local_file);
-    if let Err(e) = result {
-        provision_state.set_stage(
-            ProvisionComponent::MountPlugin,
-            ProvisionStage::Error,
-            file_len,
-            Some(e.clone()),
-        );
-        return Err(e);
-    }
+    result?;
 
     for attempt in 1..=5 {
         if check_mount_plugin_installed() {
             bridge::emit(MOUNT_PLUGIN_INSTALLED, ());
-            provision_state.set_stage(
-                ProvisionComponent::MountPlugin,
-                ProvisionStage::Completed,
-                file_len,
-                None,
-            );
+            enter(ProvisionStage::Completed);
             return Ok(crate::localized_success!(
                 "backendSuccess.rclone.mountPluginInstalled"
             ));
@@ -170,15 +171,9 @@ async fn run_install(
         log::debug!("Post-install verification {attempt}/5 failed, retrying in 1s...");
         tokio::time::sleep(std::time::Duration::from_secs(1)).await;
     }
-
-    let err = crate::localized_error!("backendErrors.rclone.mountPluginVerificationFailed");
-    provision_state.set_stage(
-        ProvisionComponent::MountPlugin,
-        ProvisionStage::Error,
-        file_len,
-        Some(err.clone()),
-    );
-    Err(err)
+    Err(crate::localized_error!(
+        "backendErrors.rclone.mountPluginVerificationFailed"
+    ))
 }
 
 pub async fn install_mount_plugin(app_handle: crate::context::AppHandle) -> Result<String, String> {
@@ -196,32 +191,30 @@ pub async fn cancel_mount_plugin_install(
 }
 
 async fn install_with_elevation(file_path: &std::path::Path) -> Result<(), String> {
-    let path_str = file_path.to_str().ok_or("Invalid UTF-8 in file path")?;
+    let path_str = file_path.to_string_lossy();
+    let not_started = |command: &str, error: std::io::Error| {
+        crate::localized_error!(
+            "backendErrors.workflow.spawnFailed",
+            "command" => command,
+            "error" => error
+        )
+    };
 
     #[cfg(target_os = "macos")]
-    {
+    let output = {
         let script = crate::utils::process::command::as_administrator(&format!(
             "installer -pkg {} -target /",
-            crate::utils::process::command::shell_quote(path_str)
+            crate::utils::process::command::shell_quote(&path_str)
         ));
-        let output = crate::utils::process::command::command("osascript")
+        crate::utils::process::command::command("osascript")
             .args(["-e", &script])
             .output()
             .await
-            .map_err(|e| format!("Failed to run installer: {e}"))?;
-
-        if output.status.success() {
-            Ok(())
-        } else {
-            Err(format!(
-                "Installation failed: {}",
-                String::from_utf8_lossy(&output.stderr)
-            ))
-        }
-    }
+            .map_err(|e| not_started("osascript", e))?
+    };
 
     #[cfg(target_os = "windows")]
-    {
+    let output = {
         // MSIRESTARTMANAGERCONTROL=Disable: without it Windows Restart Manager closes every
         // process holding WinFsp files, which includes this app and its rclone engine.
         let ps_command = format!(
@@ -239,7 +232,7 @@ async fn install_with_elevation(file_path: &std::path::Path) -> Result<(), Strin
         ];
 
         // Try pwsh (PowerShell 7+), fall back to the legacy inbox powershell.exe
-        let output = match crate::utils::process::command::command("pwsh")
+        match crate::utils::process::command::command("pwsh")
             .args(args)
             .output()
             .await
@@ -251,19 +244,19 @@ async fn install_with_elevation(file_path: &std::path::Path) -> Result<(), Strin
                     .args(args)
                     .output()
                     .await
-                    .map_err(|e| format!("Failed to run installer: {e}"))?
+                    .map_err(|e| not_started("powershell", e))?
             }
-        };
-
-        if output.status.success() {
-            Ok(())
-        } else {
-            Err(format!(
-                "Installation failed: {}",
-                String::from_utf8_lossy(&output.stderr)
-            ))
         }
+    };
+
+    if output.status.success() {
+        return Ok(());
     }
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    Err(match stderr.trim() {
+        "" => output.status.to_string(),
+        reason => reason.to_owned(),
+    })
 }
 
 #[cfg(test)]

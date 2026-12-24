@@ -381,7 +381,7 @@ describe('JobManagementService', () => {
 
       expect(showSuccess).toHaveBeenCalledOnce();
       expect(instant).toHaveBeenCalledWith('fileBrowser.operations.finishedToast', {
-        type: 'fileBrowser.operations.types.copy',
+        type: 'notification.jobTypes.copy',
         what: 'report.pdf',
         status: 'fileBrowser.operations.completed',
       });
