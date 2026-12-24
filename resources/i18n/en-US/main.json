@@ -2067,6 +2067,8 @@
       "errorUnexpected": "An unexpected error occurred",
       "errorLoadFile": "Failed to load {{name}}",
       "downloading": "Downloading {{name}}",
+      "zipStopped": "The download of {{name}} was stopped. The file your browser saved is incomplete; delete it.",
+      "zipFailed": "The download of {{name}} failed: {{error}}. The file your browser saved is incomplete; delete it.",
       "save": "Save",
       "edit": "Edit",
       "cancel": "Cancel",

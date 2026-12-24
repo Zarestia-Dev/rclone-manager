@@ -14,7 +14,7 @@ use crate::rclone::engine::core::DEFAULT_API_PORT;
 /// quickly instead of waiting for the OS connect timeout.
 pub fn rc_client() -> reqwest::Client {
     static CLIENT: std::sync::LazyLock<reqwest::Client> = std::sync::LazyLock::new(|| {
-        reqwest::Client::builder()
+        crate::utils::http_client::client_builder()
             .no_proxy()
             .connect_timeout(std::time::Duration::from_secs(10))
             .build()

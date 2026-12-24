@@ -42,7 +42,7 @@ static GITHUB_CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
         HeaderValue::from_static("application/vnd.github.v3+json"),
     );
 
-    detect_stalls(reqwest::Client::builder())
+    detect_stalls(crate::utils::http_client::client_builder())
         .default_headers(headers)
         .build()
         .expect("Failed to build shared reqwest client")

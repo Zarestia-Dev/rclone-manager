@@ -2067,6 +2067,8 @@
       "errorUnexpected": "Une erreur inattendue est survenue",
       "errorLoadFile": "Échec du chargement de {{name}}",
       "downloading": "Téléchargement {{name}}",
+      "zipStopped": "Le téléchargement de {{name}} a été arrêté. Le fichier enregistré par le navigateur est incomplet ; supprimez-le.",
+      "zipFailed": "Le téléchargement de {{name}} a échoué : {{error}}. Le fichier enregistré par le navigateur est incomplet ; supprimez-le.",
       "save": "Sauvegarder",
       "edit": "Modifier",
       "cancel": "Annuler",

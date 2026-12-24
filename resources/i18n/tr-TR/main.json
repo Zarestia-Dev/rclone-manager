@@ -2067,6 +2067,8 @@
       "errorUnexpected": "Beklenmeyen bir hata oluştu",
       "errorLoadFile": "{{name}} yüklenemedi",
       "downloading": "{{name}} indiriliyor",
+      "zipStopped": "{{name}} indirmesi durduruldu. Tarayıcının kaydettiği dosya eksik; silin.",
+      "zipFailed": "{{name}} indirmesi başarısız oldu: {{error}}. Tarayıcının kaydettiği dosya eksik; silin.",
       "save": "Kaydet",
       "edit": "Düzenle",
       "cancel": "İptal",

@@ -261,7 +261,11 @@ async fn latest_version_with_fallback(
 }
 
 async fn fetch_version_txt() -> Result<String, String> {
-    let text = reqwest::get(RCLONE_VERSION_URL)
+    let text = crate::utils::http_client::client_builder()
+        .build()
+        .map_err(|e| e.to_string())?
+        .get(RCLONE_VERSION_URL)
+        .send()
         .await
         .and_then(reqwest::Response::error_for_status)
         .map_err(|e| e.to_string())?

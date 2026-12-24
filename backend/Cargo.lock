@@ -4910,6 +4910,7 @@ dependencies = [
  "urlencoding",
  "uuid",
  "walkdir",
+ "webpki-root-certs",
  "which",
  "windows",
  "windows-sys 0.61.2",
