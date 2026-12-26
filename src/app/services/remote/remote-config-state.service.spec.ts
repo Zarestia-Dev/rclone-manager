@@ -492,6 +492,32 @@ describe('RemoteConfigStateService', () => {
       );
     });
 
+    it('saves what a profile sets, not the global values it shows', async () => {
+      const option = (name: string, value: string): RcConfigOption => ({
+        ...field(name, 'off'),
+        Value: value,
+      });
+      service.dynamicFlagFields.update(fields => ({
+        ...fields,
+        vfs: [option('mode', 'full'), option('kept', 'full'), option('own', 'off')],
+      }));
+      service.updateProfileConfig('vfs', 'Default', { kept: 'full' });
+      await service.selectProfile('vfs', 'Default');
+      const options = service.remoteConfigForm.get('vfsConfig.options');
+      expect(options?.getRawValue()).toEqual({ mode: 'full', kept: 'full', own: 'off' });
+      options?.get('own')?.setValue('writes');
+      service.saveCurrentProfile('vfs', true);
+      expect(service.profiles().vfs['Default']).toEqual({ kept: 'full', own: 'writes' });
+
+      options?.get('mode')?.setValue('off');
+      service.saveCurrentProfile('vfs', true);
+      expect(service.profiles().vfs['Default']).toEqual({
+        mode: 'off',
+        kept: 'full',
+        own: 'writes',
+      });
+    });
+
     it('materializes an edited default in the saved section', async () => {
       service.dynamicFlagFields.update(fields => ({ ...fields, filter: [field('include', '')] }));
       service.addDynamicFieldsToForm();

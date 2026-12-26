@@ -853,7 +853,6 @@
         "content": "一切已配置完成，可开始使用。RClone Manager 将帮你轻松管理云存储。点击“开始使用”进入。"
       }
     },
-    "configHint": "已经在用 rclone？“{{default}}”会在 rclone 的常用位置找到你的远程存储。如果你的 rclone.conf 在别处，请选择“{{custom}}”并选取它。",
     "uiOptions": {
       "main_menu": {
         "title": "经典控制台",
@@ -2256,7 +2255,15 @@
       "pasteRemote": "从剪贴板粘贴",
       "pasteInvalid": "剪贴板中没有可粘贴的远程存储段落。{{reason}}",
       "clipboardUnreadable": "无法读取剪贴板。请直接粘贴到编辑器中。",
-      "warning": "这是 rclone 正在使用的文件，其中包含令牌和密码。只有在 rclone 读取新版本之后，更改才会替换该文件。",
+      "tia": {
+        "secrets": "我没有偷看：这个文件里有令牌和密码。不要把它分享给任何人。",
+        "save": "输错了？只有在 rclone 读取新版本之后，你保存的内容才会替换该文件。",
+        "notEncrypted": "此文件未加密：任何能读取它的人都可以使用你的远程存储。请用密码保护它。",
+        "inUse": "[名称] 旁边的彩色竖条表示该远程存储正在被使用。如果在这里重命名，使用它的内容就找不到它了。",
+        "crypt": "请不要更改 {{names}} 的密码。换成其他密码后，其中已加密的文件将无法读取。",
+        "obscured": "这里的密码以 rclone 混淆后的形式保存，直接填写明文密码无效。请在该远程存储自己的设置中修改，应用会替你完成混淆。",
+        "copy": "在列表中右键点击远程存储（触摸屏上请长按），即可将它复制为 INI，用于其他设备。其中的令牌和密码也会一并复制。"
+      },
       "discardConfirm": "配置文件有未保存的更改。要放弃吗？"
     },
     "actionSelection": {
@@ -2759,6 +2766,7 @@
       }
     },
     "rcloneFlags": {
+      "scope": "这里的值适用于 rclone 执行的所有操作。如果配置文件或快捷运行设置了同一个标志，则以其自身的值为准。",
       "search": {
         "toggle": "切换搜索",
         "label": "搜索 Rclone 标志",
@@ -2843,6 +2851,7 @@
       "title": "用 Tia 搜索",
       "placeholder": "搜索，或说说你想做什么...",
       "remoteSettings": "远程存储的设置",
+      "globalFlags": "Rclone 标志（全局）",
       "addFirst": "添加 {{provider}}",
       "addThen": "然后：{{goal}}",
       "wishes": {

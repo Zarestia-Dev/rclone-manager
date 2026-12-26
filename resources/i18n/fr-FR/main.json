@@ -860,7 +860,6 @@
         "content": "Tout est configuré et prêt à être utilisé. rclone Manager vous aidera à gérer votre stockage cloud en toute simplicité. Cliquez sur 'Commencer' pour commencer votre voyage."
       }
     },
-    "configHint": "Vous utilisez déjà rclone ? « {{default}} » retrouve vos dépôts distants à l'emplacement habituel de rclone. Si votre rclone.conf est ailleurs, choisissez « {{custom}} » et sélectionnez-le.",
     "uiOptions": {
       "main_menu": {
         "title": "Tableau de bord classique",
@@ -2280,7 +2279,15 @@
       "pasteRemote": "Coller depuis le presse-papiers",
       "pasteInvalid": "Le presse-papiers ne contient aucune section de dépôt distant à coller. {{reason}}",
       "clipboardUnreadable": "Impossible de lire le presse-papiers. Collez le texte directement dans l'éditeur.",
-      "warning": "C'est le fichier utilisé par rclone ; il contient des jetons et des mots de passe. Une modification ne le remplace qu'après que rclone a lu la nouvelle version.",
+      "tia": {
+        "secrets": "Je ne regarde pas : ce fichier contient des jetons et des mots de passe. Ne le partagez avec personne.",
+        "save": "Une faute de frappe ? Ce que vous enregistrez ne remplace le fichier qu'après que rclone a lu la nouvelle version.",
+        "notEncrypted": "Ce fichier n'est pas chiffré : quiconque peut le lire peut utiliser vos dépôts distants. Protégez-le par un mot de passe.",
+        "inUse": "La barre de couleur à côté d'un [nom] signale un dépôt distant en cours d'utilisation. Si vous le renommez ici, ce qui l'utilise ne le trouvera plus.",
+        "crypt": "Ne changez pas les mots de passe de {{names}}. Avec d'autres, les fichiers déjà chiffrés à cet endroit seront illisibles.",
+        "obscured": "Ici, les mots de passe sont écrits sous la forme masquée de rclone : un mot de passe en clair ne fonctionne pas. Changez-le dans les paramètres du dépôt distant, et l'application s'en charge pour vous.",
+        "copy": "Faites un clic droit sur un dépôt distant de la liste, ou un appui long sur un écran tactile, pour le copier au format INI vers un autre appareil. Ses jetons et mots de passe sont copiés avec."
+      },
       "discardConfirm": "Le fichier de configuration contient des modifications non enregistrées. Les abandonner ?"
     },
     "actionSelection": {
@@ -2783,6 +2790,7 @@
       }
     },
     "rcloneFlags": {
+      "scope": "Ces valeurs s'appliquent à tout ce que rclone exécute. Si un profil ou une Exécution Rapide définit le même flag, sa propre valeur est utilisée.",
       "search": {
         "toggle": "Activer\/désactiver La recherche",
         "label": "Rechercher les flags de rclone",
@@ -2869,6 +2877,7 @@
       "title": "Rechercher avec Tia",
       "placeholder": "Recherchez ou dites ce que vous voulez faire...",
       "remoteSettings": "Paramètres des dépôts distants",
+      "globalFlags": "Options Rclone (globales)",
       "addFirst": "Ajouter {{provider}}",
       "addThen": "Ensuite : {{goal}}",
       "wishes": {

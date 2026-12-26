@@ -6,13 +6,18 @@ import {
   inject,
   input,
   output,
+  signal,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatDividerModule } from '@angular/material/divider';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { A11yModule } from '@angular/cdk/a11y';
 import { CdkMenuModule } from '@angular/cdk/menu';
+import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 
 import { MatDialog } from '@angular/material/dialog';
 import { IconService } from 'src/app/services/ui/icon.service';
@@ -33,6 +38,18 @@ import { SlidingMenuDirective } from 'src/app/shared/directives/sliding-menu.dir
 interface BookmarkViewModel {
   bm: FileBrowserItem;
   key: string;
+  /** The full path, which tells bookmarks of the same name apart. */
+  location: string;
+}
+
+/** What the rename popover is open for. */
+interface Renaming {
+  row: HTMLElement;
+  /** The name now, and the one an empty input brings back. */
+  name: string;
+  original: string;
+  /** Gets an empty name for the original one. */
+  save: (name: string) => void;
 }
 
 function sortAndFilterRoots(
@@ -56,7 +73,11 @@ function sortAndFilterRoots(
     MatButtonModule,
     MatToolbarModule,
     MatDividerModule,
+    MatFormFieldModule,
+    MatInputModule,
+    A11yModule,
     CdkMenuModule,
+    OverlayModule,
     PersistentMenuItemDirective,
     SlidingMenuDirective,
   ],
@@ -103,6 +124,7 @@ export class NautilusSidebarComponent {
   readonly requestAbout = output<ExplorerRoot>();
   readonly requestCleanup = output<ExplorerRoot>();
   readonly requestIndex = output<ExplorerRoot>();
+  readonly bookmarkRenamed = output<{ bookmark: FileBrowserItem; name: string }>();
   readonly requestBookmarkRemoval = output<FileBrowserItem>();
   readonly requestProperties = output<FileBrowserItem>();
 
@@ -124,13 +146,62 @@ export class NautilusSidebarComponent {
 
   protected readonly getItemKey = fileBrowserItemKey;
 
+  protected readonly renaming = signal<Renaming | null>(null);
+  protected readonly renameBeside: ConnectedPosition[] = [
+    { originX: 'end', originY: 'center', overlayX: 'start', overlayY: 'center', offsetX: 12 },
+  ];
+  protected readonly renameBelow: ConnectedPosition[] = [
+    { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 4 },
+    { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -4 },
+  ];
+
+  protected renameBookmark(bookmark: FileBrowserItem, row: HTMLElement): void {
+    const original = bookmark.entry.Name;
+    this.renaming.set({
+      row,
+      original,
+      name: bookmark.label ?? original,
+      save: name => this.bookmarkRenamed.emit({ bookmark, name }),
+    });
+  }
+
+  protected renameDrive(drive: ExplorerRoot, original: string, row: HTMLElement): void {
+    this.renaming.set({
+      row,
+      original,
+      name: this.settings.sidebarDriveNames()[drive.name] || original,
+      save: name => this.settings.renameDrive(drive.name, name),
+    });
+  }
+
+  protected saveName(value: string): void {
+    const item = this.renaming();
+    if (!item) return;
+    const name = value.trim();
+    item.save(name === item.original ? '' : name);
+    this.closeRename();
+  }
+
+  protected closeRename(): void {
+    const row = this.renaming()?.row;
+    this.renaming.set(null);
+    row?.focus();
+  }
+
   readonly anyBookmarkSelected = computed(() => {
     const active = this.activeBookmarkKey();
     return active !== null && this.bookmarks().some(bm => this._bookmarkKey(bm) === active);
   });
 
   readonly bookmarkViewModels = computed<BookmarkViewModel[]>(() =>
-    this.bookmarks().map(bm => ({ bm, key: this._bookmarkKey(bm) }))
+    this.bookmarks().map(bm => ({
+      bm,
+      key: this._bookmarkKey(bm),
+      location: this.pathService.getFullDisplayPath(
+        { name: bm.meta.remote, isLocal: bm.meta.isLocal },
+        bm.entry.Path
+      ),
+    }))
   );
 
   private readonly _orderMap = computed(
@@ -254,7 +325,7 @@ export class NautilusSidebarComponent {
   private _toConfigItem(root: ExplorerRoot, isVisible: boolean): ItemOrderVisibilityConfigItem {
     return {
       id: root.name,
-      label: root.label || root.name,
+      label: this.settings.sidebarDriveNames()[root.name] || root.label || root.name,
       icon: root.isLocal ? 'hard-drive' : this.iconService.getIconName(root.type),
       isVisible,
     };

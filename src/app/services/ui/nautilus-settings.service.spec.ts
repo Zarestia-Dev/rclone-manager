@@ -86,6 +86,16 @@ describe('NautilusSettingsService', () => {
     ]);
   });
 
+  it('keeps the names given to drives until they are emptied', () => {
+    load({ 'nautilus.sidebar_drive_names': { '/': 'System' } });
+    service.renameDrive('/mnt/a', 'Games');
+    expect(service.sidebarDriveNames()).toEqual({ '/': 'System', '/mnt/a': 'Games' });
+    service.renameDrive('/', '');
+    expect(saveSetting).toHaveBeenLastCalledWith('nautilus', 'sidebar_drive_names', {
+      '/mnt/a': 'Games',
+    });
+  });
+
   it('follows a change made in the preferences or another window', () => {
     load({ 'nautilus.layout': 'grid', 'nautilus.list_icon_size': 48 });
     change('nautilus.layout', 'list');

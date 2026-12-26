@@ -42,6 +42,7 @@ import { ConfigResourceState } from 'src/app/services/remote/utils/config-resour
 import { toProfileType } from 'src/app/services/remote/utils/config-metadata.utils';
 import { toRemoteType } from 'src/app/services/remote/utils/provider-metadata.utils';
 import {
+  getOwnOptions,
   patchConfigOptions,
   reconcileDynamicControls,
 } from 'src/app/services/remote/utils/config-form.utils';
@@ -352,7 +353,7 @@ export class TemplateEditorComponent implements OnInit {
 
   private collectFlag(type: FlagType): OptionBlock {
     const block = this.valueMapper.cleanData(
-      this.optionsGroup(type).getRawValue(),
+      getOwnOptions(this.optionsGroup(type)),
       this.flagFields()[type] ?? []
     );
     if (type !== 'serve') return block;
@@ -365,7 +366,7 @@ export class TemplateEditorComponent implements OnInit {
   private collectRemote(): OptionBlock {
     const fields = this.remoteFields();
     if (!fields.length) return this.draft().values.remote ?? {};
-    const raw = this.remoteForm.getRawValue() as OptionBlock;
+    const raw = getOwnOptions(this.remoteForm) as OptionBlock;
     delete raw['type'];
     return this.valueMapper.cleanData(raw, fields);
   }

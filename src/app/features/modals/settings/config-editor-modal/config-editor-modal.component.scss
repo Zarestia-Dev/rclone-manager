@@ -5,6 +5,12 @@ main.dull {
   overflow: hidden;
 }
 
+// Beside the close button, without moving the title out of the middle.
+.show-tip {
+  position: absolute;
+  right: calc(40px + 2 * var(--space-xs));
+}
+
 .load-error {
   padding: var(--space-md);
 }
@@ -29,6 +35,11 @@ main.dull {
   gap: var(--space-sm);
   height: 100%;
   padding: var(--space-sm);
+
+  // Only the list gives way when it gets tight.
+  > :not(.outline-list) {
+    flex-shrink: 0;
+  }
 }
 
 .file-card {
@@ -101,7 +112,8 @@ main.dull {
 
 .outline-list {
   flex: 1;
-  min-height: 0;
+  // In a low window the whole side scrolls before the list gets too small to use.
+  min-height: 56px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -175,20 +187,46 @@ main.dull {
   }
 }
 
-.outline-note {
+.tia-balloon {
   display: flex;
-  gap: var(--space-xs);
-  margin: 0;
-  padding-top: var(--space-sm);
-  border-top: 1px solid var(--border-color);
-  font-size: var(--font-size-xs);
-  color: var(--dim-color-text);
+  align-items: flex-start;
+  padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-sm);
+  font-size: var(--font-size-sm);
 
-  mat-icon {
-    flex-shrink: 0;
-    width: var(--icon-size-sm);
-    height: var(--icon-size-sm);
+  p {
+    flex: 1;
+    min-width: 0;
+    margin: var(--space-xs) 0;
+    overflow-wrap: anywhere;
   }
+
+  // Down to Tia's head.
+  &::after {
+    right: 34px;
+    bottom: -7px;
+    transform: rotate(45deg);
+  }
+
+  &.alone::after {
+    display: none;
+  }
+}
+
+.tia-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.tia-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xxs);
+}
+
+app-mascot {
+  flex: none;
 }
 
 // ---------------------------------------------------------------- editor

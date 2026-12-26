@@ -48,6 +48,7 @@
       (remoteOpenedInNewWindow)="nautilusService.openStandaloneWindow($event.name, '')"
       (bookmarkOpenedInNewTab)="actions.openBookmarkInNewTab($event)"
       (bookmarkOpenedInNewWindow)="actions.openBookmarkInNewWindow($event)"
+      (bookmarkRenamed)="nautilusService.renameBookmark($event.bookmark, $event.name)"
       (requestBookmarkRemoval)="nautilusService.toggleItem('bookmarks', $event)"
       (requestProperties)="actions.openPropertiesDialog('bookmark', $event)"
       (droppedToBookmark)="dragDrop.dropToBookmark($event.event, $event.target)"

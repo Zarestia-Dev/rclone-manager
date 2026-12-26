@@ -946,6 +946,20 @@ describe('MascotComponent', () => {
       vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
     });
 
+    it('goes back unseen after it fell out of sight in a dialog', () => {
+      const home = tia(corner);
+      const guest = tia(dialog);
+      land(guest);
+      const uncover = cover();
+      guest.componentInstance.trip();
+      land(guest);
+      guest.destroy();
+      home.detectChanges();
+      expect(home.componentInstance.body()).toBe('still');
+      expect(isDrawn(home)).toBe(false);
+      uncover();
+    });
+
     it('leaps to a dialog and back, and does what the mood asks once it has landed', () => {
       const home = tia(corner);
       const guest = tia(dialog, 'greeting');
@@ -1221,5 +1235,33 @@ describe('MascotComponent', () => {
     tick();
 
     expect(component.body()).toBe('still');
+  });
+
+  it('covers its eyes with a blindfold', () => {
+    create();
+    fixture.detectChanges();
+    expect(svg().querySelector('.blindfold')).toBeNull();
+
+    fixture.componentRef.setInput('blindfold', true);
+    fixture.detectChanges();
+    expect(svg().querySelector('.blindfold')).not.toBeNull();
+    expect(svg().classList).toContain('blindfolded');
+  });
+
+  it('trips and falls out of sight when it is sent away', () => {
+    create();
+    fixture.detectChanges();
+    const gone = vi.fn();
+    component.gone.subscribe(gone);
+
+    component.trip();
+    fixture.detectChanges();
+    expect(svg().dataset['body']).toBe('trip');
+    expect(gone).not.toHaveBeenCalled();
+
+    svg().querySelector('.motion')?.dispatchEvent(new Event('animationend'));
+    fixture.detectChanges();
+    expect(gone).toHaveBeenCalledOnce();
+    expect(fixture.nativeElement.classList).toContain('elsewhere');
   });
 });

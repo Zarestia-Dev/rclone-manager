@@ -153,6 +153,17 @@ export class RcloneValueMapperService {
     return strVal === String(field.Default) || strVal === String(field.DefaultStr) || strVal === '';
   }
 
+  /**
+   * Whether a profile or Quick Run with this value sets nothing itself, so rclone uses its global
+   * value (the Rclone Flags window). rclone's own default does set something where the global
+   * value is another one.
+   */
+  isUnsetValue(value: unknown, field: RcConfigOption): boolean {
+    if (!this.isDefaultValue(value, field)) return false;
+    const isEmptied = value === '' && !!(field.Default || field.DefaultStr);
+    return value == null || isEmptied || this.isDefaultValue(field.Value, field);
+  }
+
   humanToMachine(value: unknown, type: string): unknown {
     if (isIntType(type)) {
       if (typeof value !== 'string' || !value.trim()) return value;
@@ -212,7 +223,7 @@ export class RcloneValueMapperService {
       (acc, [k, v]) => {
         const f = map.get(k);
         if (f) {
-          if (!this.isDefaultValue(v, f)) acc[optionKey(f)] = v;
+          if (!this.isUnsetValue(v, f)) acc[optionKey(f)] = v;
         } else if (v !== undefined && v !== null && v !== '') acc[k] = v;
         return acc;
       },

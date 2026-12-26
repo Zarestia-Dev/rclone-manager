@@ -860,7 +860,6 @@
         "content": "Tudo está configurado e pronto para uso. O RClone Manager ajudará a gerenciar sua armazenamento de nuvem com facilidade. Clique em \"Começar\" para iniciar sua jornada."
       }
     },
-    "configHint": "Já usa o rclone? “{{default}}” encontra seus remotos no local habitual do rclone. Se o seu rclone.conf estiver em outro lugar, escolha “{{custom}}” e selecione-o.",
     "uiOptions": {
       "main_menu": {
         "title": "Painel Clássico",
@@ -2280,7 +2279,15 @@
       "pasteRemote": "Colar da área de transferência",
       "pasteInvalid": "A área de transferência não tem nenhuma seção de remoto para colar. {{reason}}",
       "clipboardUnreadable": "Não foi possível ler a área de transferência. Cole o texto diretamente no editor.",
-      "warning": "Este é o arquivo que o rclone usa e ele contém tokens e senhas. Uma alteração só o substitui depois que o rclone lê a nova versão.",
+      "tia": {
+        "secrets": "Não estou espiando: este arquivo contém tokens e senhas. Não o compartilhe com ninguém.",
+        "save": "Digitou algo errado? O que você salva só substitui o arquivo depois que o rclone lê a nova versão.",
+        "notEncrypted": "Este arquivo não está criptografado: quem puder lê-lo pode usar seus remotos. Proteja-o com uma senha.",
+        "inUse": "A barra colorida ao lado de um [nome] indica um remoto em uso. Se você o renomear aqui, o que o usa não vai mais encontrá-lo.",
+        "crypt": "Não altere as senhas de {{names}}. Com outras, os arquivos já criptografados ali não poderão ser lidos.",
+        "obscured": "Aqui as senhas ficam na forma obscurecida do rclone, então uma senha em texto simples não funciona. Altere-a nas configurações do próprio remoto, e o aplicativo faz isso por você.",
+        "copy": "Clique com o botão direito em um remoto da lista, ou mantenha-o pressionado em uma tela sensível ao toque, para copiá-lo como INI para outro dispositivo. Os tokens e as senhas vão junto."
+      },
       "discardConfirm": "O arquivo de configuração tem alterações não salvas. Descartá-las?"
     },
     "actionSelection": {
@@ -2783,6 +2790,7 @@
       }
     },
     "rcloneFlags": {
+      "scope": "Estes valores se aplicam a tudo o que o rclone executa. Se um perfil ou uma Execução Rápida definir a mesma flag, será usado o valor definido ali.",
       "search": {
         "toggle": "Alternar Busca",
         "label": "Flags de busca do Rclone",
@@ -2869,6 +2877,7 @@
       "title": "Procurar com a Tia",
       "placeholder": "Procure ou diga o que quer fazer...",
       "remoteSettings": "Configurações dos remotos",
+      "globalFlags": "Flags do Rclone (globais)",
       "addFirst": "Adicionar {{provider}}",
       "addThen": "Depois: {{goal}}",
       "wishes": {

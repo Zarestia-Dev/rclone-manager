@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Signal, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
@@ -36,10 +36,13 @@ describe('NautilusSidebarComponent', () => {
   const home = root('Home', true);
   const drive = root('gdrive');
   const docs = bookmark('gdrive', 'Documents');
+  const driveNames = signal<Record<string, string>>({});
+  const renameDrive = vi.fn();
   const getFeatures = vi.fn().mockResolvedValue({});
 
   beforeEach(async () => {
     getFeatures.mockClear();
+    driveNames.set({});
     await TestBed.configureTestingModule({
       imports: [NautilusSidebarComponent],
       providers: [
@@ -48,7 +51,11 @@ describe('NautilusSidebarComponent', () => {
         { provide: IconService, useValue: { getIconName: (type: string): string => type } },
         {
           provide: PathService,
-          useValue: { normalizeRemoteName: (name: string): string => name.replace(/:$/, '') },
+          useValue: {
+            normalizeRemoteName: (name: string): string => name.replace(/:$/, ''),
+            getFullDisplayPath: ({ name }: { name: string }, path: string): string =>
+              `${name}:${path}`,
+          },
         },
         {
           provide: RemoteManagementService,
@@ -64,6 +71,8 @@ describe('NautilusSidebarComponent', () => {
             sidebarDriveOrder: signal<string[]>([]),
             sidebarHiddenDrives: signal(new Set<string>()),
             saveSidebarConfig: vi.fn(),
+            sidebarDriveNames: driveNames,
+            renameDrive,
           },
         },
       ],
@@ -109,6 +118,84 @@ describe('NautilusSidebarComponent', () => {
     fixture.detectChanges();
 
     expect(current()).toEqual([one('[data-sidebar-bookmark-key]')]);
+  });
+
+  it('shows the name given to a bookmark, and its path as the tooltip', () => {
+    fixture.componentRef.setInput('bookmarks', [docs, { ...docs, label: 'Work' }]);
+    fixture.detectChanges();
+
+    const items = [...el().querySelectorAll('[data-sidebar-bookmark-key]')];
+    expect(items.map(i => i.querySelector('.truncate')?.textContent)).toEqual([
+      'Documents',
+      'Work',
+    ]);
+    expect(items[1].getAttribute('title')).toBe('gdrive:Documents');
+  });
+
+  describe('renaming', () => {
+    const renamed = vi.fn();
+    const settle = async (): Promise<void> => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+    const popover = (): HTMLElement | null => document.querySelector('.rename-popover');
+    /** Opens the menu of a row and chooses Rename in it. */
+    const rename = async (row: HTMLElement): Promise<HTMLInputElement> => {
+      row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      await settle();
+      [...document.querySelectorAll<HTMLElement>('.menu-item')]
+        .find(item => item.textContent.includes('contextMenu.rename'))
+        ?.click();
+      await settle();
+      return popover()?.querySelector('input') as HTMLInputElement;
+    };
+
+    beforeEach(() => {
+      renamed.mockClear();
+      renameDrive.mockClear();
+      document.body.append(el());
+      // jsdom has no layout, and the focus trap leaves out what takes no space.
+      vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([
+        new DOMRect(0, 0, 100, 20),
+      ] as unknown as DOMRectList);
+      fixture.componentInstance.bookmarkRenamed.subscribe(renamed);
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('saves the name of a bookmark with the button', async () => {
+      const input = await rename(one('[data-sidebar-bookmark-key]'));
+      expect(document.activeElement).toBe(input);
+      expect(input.value).toBe('Documents');
+      input.value = ' Work ';
+      popover()?.querySelector('button')?.click();
+      await settle();
+      expect(renamed).toHaveBeenCalledExactlyOnceWith({ bookmark: docs, name: 'Work' });
+      expect(popover()).toBeNull();
+    });
+
+    it.each(['', '  ', 'Home'])('gives a drive its own name back for "%s"', async value => {
+      driveNames.set({ Home: 'Mine' });
+      const input = await rename(remoteItem('Home'));
+      expect(input.value).toBe('Mine');
+      expect(remoteItem('Home').textContent).toContain('Mine');
+      input.value = value;
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      expect(renameDrive).toHaveBeenCalledExactlyOnceWith('Home', '');
+    });
+
+    it('changes nothing with a press outside', async () => {
+      (await rename(remoteItem('Home'))).value = 'Mine';
+      document.querySelector<HTMLElement>('.cdk-overlay-backdrop')?.click();
+      await settle();
+      expect(popover()).toBeNull();
+      expect(document.activeElement).toBe(remoteItem('Home'));
+      expect(renameDrive).not.toHaveBeenCalled();
+    });
+
+    it('is not offered for a remote, whose name is the one rclone knows', async () => {
+      expect(await rename(remoteItem('gdrive'))).toBeUndefined();
+    });
   });
 
   it('marks nothing as current when no location is open', () => {

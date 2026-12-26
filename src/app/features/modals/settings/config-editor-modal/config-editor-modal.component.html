@@ -10,6 +10,17 @@
     <mat-icon [svgIcon]="isSidebarOpen() ? 'left-panel-close' : 'left-panel-open'"></mat-icon>
   </button>
   <p data-tauri-drag-region>{{ 'modals.configEditor.title' | translate }}</p>
+  @if (tia() === 'gone' && codeEditor()) {
+    <button
+      matIconButton
+      class="show-tip"
+      (click)="showTia()"
+      [attr.title]="'modals.tia.tips.show' | translate"
+      [attr.aria-label]="'modals.tia.tips.show' | translate"
+    >
+      <mat-icon svgIcon="info"></mat-icon>
+    </button>
+  }
   <button
     matIconButton
     (click)="close()"
@@ -33,7 +44,7 @@
     <mat-sidenav-container class="modal-sidenav-container">
       <mat-sidenav
         [opened]="isSidebarOpen()"
-        (openedChange)="isSidebarOpen.set($event)"
+        (openedChange)="isSidebarOpen.set($event); tiaLeft()"
         [mode]="sidebarMode()"
         class="modal-sidebar"
       >
@@ -134,10 +145,48 @@
               <mat-icon svgIcon="plus"></mat-icon>
               {{ 'modals.configEditor.pasteRemote' | translate }}
             </button>
-            <p class="outline-note">
-              <mat-icon svgIcon="info"></mat-icon>
-              <span>{{ 'modals.configEditor.warning' | translate }}</span>
-            </p>
+            @if (tia() === 'here') {
+              <div class="tia-balloon" [class.alone]="!mascotShown()" aria-live="polite">
+                <p>
+                  {{ 'modals.configEditor.tia.' + tip() | translate: { names: cryptRemotes() } }}
+                </p>
+                <button
+                  type="button"
+                  class="action-button"
+                  (click)="closeTia()"
+                  [attr.title]="'common.close' | translate"
+                  [attr.aria-label]="'common.close' | translate"
+                >
+                  <mat-icon svgIcon="circle-xmark"></mat-icon>
+                </button>
+              </div>
+            }
+            @if (tia() !== 'gone') {
+              <div class="tia-row">
+                @if (tia() === 'here') {
+                  <div class="tia-actions">
+                    @if (tip() === 'notEncrypted') {
+                      <button matButton="outlined" type="button" (click)="openSecurity()">
+                        {{ 'modals.backend.securityTab' | translate }}
+                      </button>
+                    }
+                    <button matButton type="button" (click)="nextTip()">
+                      {{ 'modals.tia.tips.next' | translate }}
+                    </button>
+                  </div>
+                }
+                <!-- Not in a closed list: there would be no place for Tia to land. -->
+                @if (mascotShown() && isSidebarOpen()) {
+                  <app-mascot
+                    class="ml-auto"
+                    blindfold
+                    [mood]="missingRemotes().length ? 'lost' : 'telling'"
+                    [topic]="tip()"
+                    (gone)="tiaLeft()"
+                  />
+                }
+              </div>
+            }
           }
         </div>
       </mat-sidenav>

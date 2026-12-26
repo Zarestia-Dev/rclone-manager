@@ -482,14 +482,27 @@ export class NautilusService extends TauriBaseService {
       const cleanRemote = this.pathService.normalizeRemoteName(remote);
       return this.starredKeys().has(`${cleanRemote}:${path}`);
     }
+    return !!this.findBookmark(remote, path);
+  }
+
+  findBookmark(remote: string, path: string): FileBrowserItem | undefined {
     const cleanRemote = this.pathService.normalizeRemoteName(remote);
-    return this.collectionConfig[type]
-      .signal()
-      .some(
-        i =>
-          this.pathService.normalizeRemoteName(i.meta?.remote) === cleanRemote &&
-          i.entry.Path === path
-      );
+    return this._bookmarks().find(
+      i =>
+        this.pathService.normalizeRemoteName(i.meta?.remote) === cleanRemote &&
+        i.entry.Path === path
+    );
+  }
+
+  /** Changes only the name in the sidebar; an empty one brings the folder's own name back. */
+  renameBookmark(bookmark: FileBrowserItem, name: string): void {
+    const target = this.findBookmark(bookmark.meta.remote, bookmark.entry.Path);
+    if (!target) return;
+    const newList = this._bookmarks().map(b =>
+      b === target ? { ...b, label: name || undefined } : b
+    );
+    this._bookmarks.set(newList);
+    this.saveCollection('bookmarks', newList);
   }
 
   toggleItem(type: CollectionType, item: FileBrowserItem): void {
@@ -573,6 +586,7 @@ export class NautilusService extends TauriBaseService {
                 isLocal: meta['isLocal'] === true,
                 remoteType: meta['remoteType'] as string | undefined,
               },
+              label: rec['label'] as string | undefined,
             });
           }
         }

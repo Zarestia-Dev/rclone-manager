@@ -18,6 +18,13 @@ app-json-editor,
   }
 }
 
+.scope {
+  margin: 0;
+  padding: var(--space-md) var(--space-md) 0;
+  color: var(--dim-color-text);
+  font-size: var(--font-size-sm);
+}
+
 mat-accordion {
   padding: var(--space-md);
 }

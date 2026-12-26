@@ -27,6 +27,7 @@ import { NotificationService } from 'src/app/services/ui/notification.service';
 import { IconService } from 'src/app/services/ui/icon.service';
 import { ConfigResourceState } from 'src/app/services/remote/utils/config-resource-state';
 import {
+  getOwnOptions,
   patchConfigOptions,
   reconcileDynamicControls,
 } from 'src/app/services/remote/utils/config-form.utils';
@@ -256,7 +257,7 @@ export class TransferOptionsModalComponent {
   /** A section's options as rclone takes them: typed, without the empty ones. */
   private cleanFlags(flag: FlagStep): OptionBlock {
     return this.valueMapper.cleanData(
-      this.optionsGroup(flag).getRawValue(),
+      getOwnOptions(this.optionsGroup(flag)),
       this.flagFields()[flag] ?? []
     );
   }
@@ -288,7 +289,7 @@ export class TransferOptionsModalComponent {
     }
     const remotes: Record<string, OptionBlock> = {};
     for (const [remote, step] of this.remoteSteps()) {
-      const raw = step.form.getRawValue() as OptionBlock;
+      const raw = getOwnOptions(step.form) as OptionBlock;
       delete raw['type'];
       const options = this.valueMapper.cleanData(raw, step.fields);
       if (Object.keys(options).length) remotes[remote] = options;

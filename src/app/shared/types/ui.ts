@@ -276,6 +276,8 @@ export interface FileBrowserItem {
     isLocal: boolean;
     remoteType?: string;
   };
+  /** The name the user gave a bookmark; without one it shows the folder's name. */
+  label?: string;
 }
 
 export function fileBrowserItemKey(item: FileBrowserItem | null | undefined): string {

@@ -631,6 +631,10 @@ pub struct NautilusSettings {
 
     #[setting(hidden = true)]
     pub sidebar_hidden_drives: Vec<String>,
+
+    /// The names the user gave local drives in the sidebar, by drive.
+    #[setting(hidden = true)]
+    pub sidebar_drive_names: Value,
 }
 
 impl Default for NautilusSettings {
@@ -653,6 +657,7 @@ impl Default for NautilusSettings {
             grid_captions: Vec::new(),
             sidebar_drive_order: Vec::new(),
             sidebar_hidden_drives: Vec::new(),
+            sidebar_drive_names: Value::Object(Default::default()),
         }
     }
 }
@@ -880,6 +885,7 @@ mod feature_tests {
             "list_columns",
             "grid_captions",
             "sidebar_drive_order",
+            "sidebar_drive_names",
         ] {
             assert!(
                 metadata[&format!("nautilus.{key}")]

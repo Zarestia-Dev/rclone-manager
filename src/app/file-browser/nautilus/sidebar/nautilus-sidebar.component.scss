@@ -129,7 +129,8 @@ mat-toolbar {
     min-width: 0;
   }
 
-  &:hover {
+  &:hover,
+  &.renaming {
     background: var(--hover-bg-color);
   }
   &:active {
@@ -197,4 +198,46 @@ mat-toolbar {
   color: var(--dim-color-text);
   text-align: center;
   font-size: var(--font-size-sm);
+}
+
+// ── Rename popover ─────────────────────────────────────────────────────────
+
+.rename-popover {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-xs);
+  width: 320px;
+  max-width: calc(100vw - var(--space-xl));
+  box-sizing: border-box;
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--popover-bg-color);
+  box-shadow: var(--shadow-popover);
+
+  label {
+    grid-column: 1 / -1;
+    font-weight: 700;
+  }
+
+  mat-form-field {
+    min-width: 0;
+  }
+
+  button {
+    height: 100%;
+  }
+
+  // Points at the row that is renamed.
+  &.beside::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: calc(var(--space-xs) / -2);
+    width: var(--space-xs);
+    height: var(--space-xs);
+    background: inherit;
+    transform: translateY(-50%) rotate(45deg);
+  }
 }

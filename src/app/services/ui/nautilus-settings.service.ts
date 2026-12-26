@@ -63,6 +63,8 @@ export class NautilusSettingsService {
 
   readonly sidebarDriveOrder = signal<string[]>([]);
   readonly sidebarHiddenDrives = signal<Set<string>>(new Set());
+  /** The names the user gave local drives, by drive; only the sidebar shows them. */
+  readonly sidebarDriveNames = signal<Readonly<Record<string, string>>>({});
 
   private readonly _sortColumn = signal<SortColumn>('name');
   private readonly _sortAscending = signal(true);
@@ -134,6 +136,9 @@ export class NautilusSettingsService {
     follow<string[]>('sidebar_drive_order', value => this.sidebarDriveOrder.set(value));
     follow<string[]>('sidebar_hidden_drives', value =>
       this.sidebarHiddenDrives.set(new Set(value))
+    );
+    follow<Record<string, string>>('sidebar_drive_names', value =>
+      this.sidebarDriveNames.set(value)
     );
 
     const migration = effect(() => {
@@ -216,6 +221,14 @@ export class NautilusSettingsService {
     this.sidebarHiddenDrives.set(new Set(hidden));
     this._save('sidebar_drive_order', order);
     this._save('sidebar_hidden_drives', hidden);
+  }
+
+  /** An empty name brings the drive's own name back. */
+  renameDrive(drive: string, name: string): void {
+    const names = { ...this.sidebarDriveNames(), [drive]: name };
+    if (!name) delete names[drive];
+    this.sidebarDriveNames.set(names);
+    this._save('sidebar_drive_names', names);
   }
 
   // ── Private ─────────────────────────────────────────────────────────────────

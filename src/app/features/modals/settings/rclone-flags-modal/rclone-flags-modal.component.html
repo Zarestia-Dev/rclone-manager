@@ -26,6 +26,7 @@
   </div>
 } @else if (currentPage() === 'home') {
   <main class="dull">
+    <p class="scope">{{ 'modals.rcloneFlags.scope' | translate }}</p>
     @if (searchQuery()) {
       @if (globalSearchResults().length > 0) {
         <cdk-virtual-scroll-viewport itemSize="25" class="virtual-scroll-viewport">

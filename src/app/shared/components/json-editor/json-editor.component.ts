@@ -35,6 +35,11 @@ import {
   type PathGroup,
 } from '@app/types';
 import { RcloneOptionTranslatePipe } from '@app/pipes';
+import {
+  inheritOption,
+  isInheritedOption,
+  ownOption,
+} from 'src/app/services/remote/utils/config-form.utils';
 import { RcloneValueMapperService } from 'src/app/services/remote/rclone-value-mapper.service';
 import { resolveOptionExamples } from 'src/app/services/remote/utils/remote-config.utils';
 import { ConfigSearchService } from 'src/app/services/remote/config-search.service';
@@ -475,7 +480,7 @@ export class JsonEditorComponent {
     return filteredDefs.map(field => {
       const controlKey = prefix + this.fieldKey(field);
       const currentValue = value[controlKey] ?? null;
-      const isChanged = !this.valueMapper.isDefaultValue(currentValue, field);
+      const isChanged = !this.isUnset(controlKey, currentValue, field);
       const isActive = isChanged || explicit.has(controlKey);
 
       let displayVal = currentValue;
@@ -999,7 +1004,7 @@ export class JsonEditorComponent {
         const latestRaw = optionsGroup.getRawValue() as Record<string, unknown>;
         const patch = this.buildPatchFromIncoming(latestRaw, parsed);
 
-        optionsGroup.patchValue(patch, { emitEvent: false });
+        this.applyPatch(optionsGroup, patch, parsed);
       }
       return;
     }
@@ -1168,7 +1173,7 @@ export class JsonEditorComponent {
         const latestRaw = optionsGroup.getRawValue() as Record<string, unknown>;
         const patch = this.buildPatchFromIncoming(latestRaw, incomingOptions);
 
-        optionsGroup.patchValue(patch, { emitEvent: false });
+        this.applyPatch(optionsGroup, patch, incomingOptions);
       }
 
       return;
@@ -1185,7 +1190,24 @@ export class JsonEditorComponent {
     const latestRaw = fg.getRawValue() as Record<string, unknown>;
     const patch = this.buildPatchFromIncoming(latestRaw, restored, prefix, excluded);
 
-    fg.patchValue(patch, { emitEvent: false });
+    this.applyPatch(fg, patch, restored);
+  }
+
+  /** In a profile, an option that is not written goes on following rclone's global value. */
+  private applyPatch(
+    group: FormGroup,
+    patch: Record<string, unknown>,
+    written: Record<string, unknown>
+  ): void {
+    group.patchValue(patch, { emitEvent: false });
+    if (!this.flagType()) return;
+    for (const field of this.fieldDefs()) {
+      const key = this.keyPrefix() + this.fieldKey(field);
+      const control = group.controls[key];
+      if (!control) continue;
+      if (key in written) ownOption(control);
+      else if (field.Value != null) inheritOption(control, field, { emitEvent: false });
+    }
   }
 
   private serializeForm(): string {
@@ -1319,7 +1341,7 @@ export class JsonEditorComponent {
       const field = defs.find(f => this.fieldKey(f) === displayKey);
       const isExplicit = explicit.has(controlKey);
 
-      if (field && this.valueMapper.isDefaultValue(val, field) && !isExplicit) continue;
+      if (field && this.isUnset(controlKey, val, field) && !isExplicit) continue;
       if (!field && (val === null || val === undefined || val === '')) continue;
 
       const finalVal = field?.Type === 'Tristate' ? this.valueMapper.parseTristate(val) : val;
@@ -1402,8 +1424,16 @@ export class JsonEditorComponent {
     const ctrl = targetGroup?.get(chip.controlKey);
     if (!ctrl) return;
 
-    ctrl.setValue(chip.field.Default ?? chip.field.DefaultStr ?? null);
+    if (this.flagType() && chip.field.Value != null) inheritOption(ctrl, chip.field);
+    else ctrl.setValue(chip.field.Default ?? chip.field.DefaultStr ?? null);
     ctrl.markAsDirty();
+  }
+
+  /** A profile's option is set against rclone's global value, any other against the default. */
+  private isUnset(controlKey: string, value: unknown, field: RcConfigOption): boolean {
+    if (!this.flagType()) return this.valueMapper.isDefaultValue(value, field);
+    const control = this.getOptionsTarget().controls[controlKey];
+    return (!!control && isInheritedOption(control)) || this.valueMapper.isUnsetValue(value, field);
   }
 
   private restorePrefix(parsed: Record<string, unknown>): Record<string, unknown> {

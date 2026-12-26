@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { signal } from '@angular/core';
+import { createMinimalEntry, FileBrowserItem } from '@app/types';
 import { NautilusService } from './nautilus.service';
 
 describe('Nautilus standalone windows', () => {
@@ -127,5 +129,53 @@ describe('Nautilus remote data', () => {
     await Promise.all([first, second, third]);
     expect(getAllRemoteConfigs).toHaveBeenCalledTimes(2);
     expect(getLocalDrives).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Nautilus bookmark names', () => {
+  const photos = (remote: string, label?: string): FileBrowserItem => ({
+    entry: { ...createMinimalEntry('Photos'), IsDir: true },
+    meta: { remote, isLocal: false },
+    label,
+  });
+  const bookmarks = signal<FileBrowserItem[]>([]);
+  const saveSetting = vi.fn();
+  const getSettingValue = vi.fn();
+  const context = Object.assign(Object.create(NautilusService.prototype), {
+    vault: { isAccessible: (): boolean => true },
+    pathService: { normalizeRemoteName: (name: string): string => name.replace(/:$/, '') },
+    appSettingsService: { saveSetting, getSettingValue },
+    _bookmarks: bookmarks,
+    collectionConfig: { bookmarks: { category: 'nautilus', key: 'bookmarks', signal: bookmarks } },
+  });
+  const labels = (): (string | undefined)[] => bookmarks().map(b => b.label);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    bookmarks.set([photos('a'), photos('b')]);
+  });
+
+  it('names only the bookmark of that remote and saves it', () => {
+    context.renameBookmark(photos('b:'), 'Trip');
+    expect(labels()).toEqual([undefined, 'Trip']);
+    expect(bookmarks()[1].entry.Name).toBe('Photos');
+    expect(saveSetting).toHaveBeenCalledExactlyOnceWith('nautilus', 'bookmarks', bookmarks());
+  });
+
+  it('goes back to the name of the folder with an empty name', () => {
+    bookmarks.set([photos('a', 'Trip')]);
+    context.renameBookmark(photos('a'), '');
+    expect(labels()).toEqual([undefined]);
+  });
+
+  it('saves nothing for a bookmark that is gone', () => {
+    context.renameBookmark(photos('c'), 'Trip');
+    expect(saveSetting).not.toHaveBeenCalled();
+  });
+
+  it('keeps the names when the bookmarks are loaded again', async () => {
+    getSettingValue.mockResolvedValue([photos('a', 'Trip'), photos('b')]);
+    await context.loadCollection('bookmarks');
+    expect(labels()).toEqual(['Trip', undefined]);
   });
 });

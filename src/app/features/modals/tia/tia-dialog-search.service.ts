@@ -90,7 +90,7 @@ export class TiaDialogSearchService {
       { title: 'flow.workflow.presetRecipes', candidates: this.recipeCandidates() },
       { title: 'modals.remoteConfig.title.add', candidates: this.providerCandidates() },
       {
-        title: 'titlebar.menu.flags',
+        title: 'modals.tia.globalFlags',
         candidates: isFlagSearch(query) ? this.flagsByName() : this.flagsByText(),
       },
     ];

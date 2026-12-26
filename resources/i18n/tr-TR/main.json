@@ -860,7 +860,6 @@
         "content": "Her şey ayarlandı ve kullanıma hazır. RClone Yöneticisi bulut depolamanızı kolayca yönetmenize yardımcı olacak. Yolculuğunuza başlamak için 'Başlayın'a tıklayın."
       }
     },
-    "configHint": "Zaten rclone kullanıyorsan “{{default}}”, uzak bağlantılarını rclone'un her zamanki yerinde bulur. rclone.conf dosyan başka bir yerdeyse “{{custom}}” seçeneğine geçip onu seç.",
     "uiOptions": {
       "main_menu": {
         "title": "Klasik Kontrol Paneli",
@@ -2280,7 +2279,15 @@
       "pasteRemote": "Panodan yapıştır",
       "pasteInvalid": "Panoda yapıştırılacak bir uzak bağlantı bölümü yok. {{reason}}",
       "clipboardUnreadable": "Pano okunamadı. Metni doğrudan düzenleyiciye yapıştırın.",
-      "warning": "Bu, rclone'un kullandığı dosyadır ve belirteçler ile şifreler içerir. Bir değişiklik, dosyanın yerine ancak rclone yeni sürümü okuduktan sonra geçer.",
+      "tia": {
+        "secrets": "Bakmıyorum: bu dosyada belirteçler ve şifreler var. Kimseyle paylaşma.",
+        "save": "Yanlış bir şey mi yazdın? Kaydettiğin metin, ancak rclone yeni sürümü okuyabildikten sonra dosyanın yerine geçer.",
+        "notEncrypted": "Bu dosya şifreli değil: onu okuyabilen herkes uzak bağlantılarını kullanabilir. Dosyayı bir şifreyle koru.",
+        "inUse": "Bir [ad] satırının yanındaki renkli çubuk, o uzak bağlantının kullanımda olduğunu gösterir. Adını burada değiştirirsen onu kullananlar artık bulamaz.",
+        "crypt": "{{names}} için kayıtlı şifreleri değiştirme. Başka şifrelerle, orada şifrelenmiş dosyalar okunamaz.",
+        "obscured": "Şifreler burada rclone'un gizlenmiş (obscure) biçiminde durur; düz yazılan şifre çalışmaz. Şifreyi uzak bağlantının kendi ayarlarından değiştirirsen uygulama bunu senin yerine yapar.",
+        "copy": "Bir uzak bağlantıyı başka bir cihaza INI olarak kopyalamak için listede ona sağ tıkla, dokunmatik ekranda basılı tut. Belirteçleri ve şifreleri de birlikte kopyalanır."
+      },
       "discardConfirm": "Yapılandırma dosyasında kaydedilmemiş değişiklikler var. Atılsın mı?"
     },
     "actionSelection": {
@@ -2783,6 +2790,7 @@
       }
     },
     "rcloneFlags": {
+      "scope": "Buradaki değerler rclone’un çalıştırdığı her şey için geçerlidir. Aynı bayrağı kendisi ayarlayan bir profil veya Hızlı Çalıştırma ise kendi değerini kullanır.",
       "search": {
         "toggle": "Aramayı Aç\/Kapat",
         "label": "Rclone bayraklarını ara",
@@ -2869,6 +2877,7 @@
       "title": "Tia ile ara",
       "placeholder": "Ara ya da ne yapmak istediğini yaz...",
       "remoteSettings": "Uzak bağlantı ayarları",
+      "globalFlags": "Rclone Bayrakları (genel)",
       "addFirst": "{{provider}} ekle",
       "addThen": "Sonra: {{goal}}",
       "wishes": {

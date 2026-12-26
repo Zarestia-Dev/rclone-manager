@@ -285,17 +285,6 @@
   }
 }
 
-.tia-says {
-  flex-shrink: 0;
-  padding: 0 var(--space-md) var(--space-sm);
-
-  p {
-    margin: 0;
-    font-size: var(--font-size-sm);
-    line-height: 1.5;
-  }
-}
-
 // Footer Navigation
 .footer-navigation {
   display: flex;

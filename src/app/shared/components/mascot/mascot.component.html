@@ -21,6 +21,7 @@
     [attr.data-body]="body()"
     [class.blinking]="blinks() > 0"
     [class.loving]="hearts()"
+    [class.blindfolded]="blindfold()"
     [attr.data-look]="look()"
     [attr.data-mood]="mood()"
     [attr.data-hold]="hold()"
@@ -95,10 +96,7 @@
         </g>
 
         <!-- Milky-white mochi body -->
-        <path
-          class="body"
-          d="M60 40 C82 40 100 56 100 78 C100 97 83 106 60 106 C37 106 20 97 20 78 C20 56 38 40 60 40 Z"
-        />
+        <path class="body" [attr.d]="head" />
         <g class="shine">
           <ellipse cx="44" cy="54" rx="9" ry="5" transform="rotate(-30 44 54)" />
         </g>
@@ -132,8 +130,53 @@
             <path class="happy right" d="M70 81 Q75 71 80 81" />
           </g>
         </g>
+
+        <!-- Wound round the head: cut off along its outline, so the cloth can move like the face -->
+        @if (blindfold()) {
+          <defs>
+            <linearGradient id="mascot-cloth" x2="0" y2="1">
+              <stop offset="0" class="cloth-top" />
+              <stop offset="0.45" class="cloth-middle" />
+              <stop offset="1" class="cloth-bottom" />
+            </linearGradient>
+            <radialGradient id="mascot-cloth-eye">
+              <stop offset="0.2" class="cloth-eye-middle" />
+              <stop offset="1" class="cloth-eye-rim" />
+            </radialGradient>
+            <clipPath id="mascot-head">
+              <path [attr.d]="head" transform="translate(-1.5 -1.8) scale(1.025)" />
+            </clipPath>
+          </defs>
+          <g clip-path="url(#mascot-head)">
+            <g class="face">
+              <g class="blindfold">
+                <path class="cloth-shade" d="M0 62 H120 V83 Q60 95 0 83 Z" />
+                <path class="cloth" d="M0 58 Q60 67 120 58 V81 Q60 93 0 81 Z" />
+                <path class="cloth-edge" d="M0 58.8 Q60 67.8 120 58.8" />
+                <ellipse class="cloth-eye" cx="45" cy="74.5" rx="11" ry="7.5" />
+                <ellipse class="cloth-eye" cx="75" cy="74.5" rx="11" ry="7.5" />
+                <!-- Pulled tight towards the back of the head -->
+                <path
+                  class="cloth-fold"
+                  d="M8 65 Q24 72 34 71 Q22 74.5 8 68 Z M8 75 Q24 82 38 82.5 Q22 84.5 8 78 Z M112 65 Q96 72 86 71 Q98 74.5 112 68 Z M112 75 Q96 82 82 82.5 Q98 84.5 112 78 Z"
+                />
+              </g>
+            </g>
+          </g>
+        }
       </g>
     </g>
+
+    <!-- The stone Tia trips over, in front of its foot -->
+    @if (body() === 'trip') {
+      <g transform="translate(-19 110)">
+        <g class="pebble">
+          <path d="M-13 0 L-11 -7 L-5 -12.5 L4 -13.5 L11 -8 L13.5 0 Q0 2.4 -13 0 Z" />
+          <path class="pebble-lit" d="M-11 -7 L-5 -12.5 L4 -13.5 L0 -8.5 L-7 -5.5 Z" />
+          <path class="pebble-dark" d="M4 -13.5 L11 -8 L13.5 0 Q8 1.4 3 1.2 L0 -8.5 Z" />
+        </g>
+      </g>
+    }
 
     <!-- Front halves of the wind rings -->
     <g transform="rotate(-8 60 88)">

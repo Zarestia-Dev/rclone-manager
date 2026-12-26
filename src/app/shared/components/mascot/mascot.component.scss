@@ -12,6 +12,7 @@ $nod: 640ms;
 $sigh: 1300ms;
 $cheer: 1300ms;
 $stretch: 1500ms;
+$trip: 3200ms;
 // How fast a press squashes the body.
 $press: 120ms;
 // The long-press moods (HOLD_TIMELINE in the component): the cuddle's purr fills the cuddle, from
@@ -274,6 +275,67 @@ svg {
   opacity: 0.2;
 }
 
+// ---- Blindfold ----
+// The eyes are under it, and too big for it when Tia looks up or down. They show when it slips (see
+// Tripping), and are as blue as those of whoever it has the blindfold from.
+
+.blindfolded {
+  .gaze {
+    visibility: hidden;
+  }
+
+  .eyes rect {
+    fill: var(--gnome-blue-3);
+  }
+}
+
+.cloth {
+  fill: url(#mascot-cloth) var(--gnome-dark-4);
+}
+
+.cloth-top {
+  stop-color: var(--gnome-dark-3);
+}
+
+.cloth-middle {
+  stop-color: var(--gnome-dark-4);
+}
+
+.cloth-bottom {
+  stop-color: color-mix(in srgb, var(--gnome-dark-4) 60%, var(--gnome-dark-5));
+}
+
+.cloth-shade {
+  fill: var(--gnome-dark-5);
+  opacity: 0.14;
+}
+
+.cloth-edge {
+  fill: none;
+  stroke: var(--gnome-dark-1);
+  stroke-width: 1;
+  opacity: 0.7;
+}
+
+.cloth-eye {
+  fill: url(#mascot-cloth-eye) none;
+}
+
+.cloth-eye-middle {
+  stop-color: var(--gnome-dark-2);
+  stop-opacity: 0.4;
+}
+
+.cloth-eye-rim {
+  stop-color: var(--gnome-dark-2);
+  stop-opacity: 0;
+}
+
+.cloth-fold {
+  fill: var(--gnome-dark-5);
+  opacity: 0.3;
+}
+
 // ---- Looking around ----
 // The head is a ball: turning it moves the face most, the ear roots less (they sit further round)
 // and leaves the light where it is.
@@ -511,6 +573,71 @@ svg {
   }
 
   @include smile(1500ms, 150ms);
+}
+
+// ---- Tripping ----
+// Sent away, it hops off, catches its foot on a stone and lands on its head. The blindfold slips, it
+// blinks, and rolls out of sight.
+
+.pebble {
+  fill: var(--gnome-dark-1);
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.pebble-lit {
+  fill: var(--gnome-light-5);
+}
+
+.pebble-dark {
+  fill: var(--gnome-dark-2);
+}
+
+[data-body="trip"] {
+  .motion {
+    animation:
+      mascot-trip $trip forwards,
+      mascot-trip-way $trip forwards;
+  }
+
+  // Round its own middle, like a ball.
+  .turn {
+    transform-origin: 60px 73px;
+    animation: mascot-trip-turn $trip forwards;
+  }
+
+  .ear {
+    animation: mascot-ear-trip $trip forwards;
+  }
+
+  .shadow {
+    animation:
+      mascot-shadow-trip $trip forwards,
+      mascot-trip-way $trip forwards;
+  }
+
+  .pebble {
+    animation: mascot-pebble $trip both;
+  }
+
+  // Not before the landing: a head that looked down as it left would show them under the cloth.
+  .gaze {
+    visibility: visible;
+    transition: visibility 0s 1150ms;
+  }
+
+  .blindfold {
+    animation: mascot-blindfold-slip $trip forwards;
+  }
+
+  .eyes {
+    animation: mascot-blink 200ms ease-in-out 1950ms 2;
+  }
+
+  // Thrown up on both sides of the landing; the third one would fly past the face.
+  .flyleaf:not(.soft) {
+    animation: mascot-trip-leaf 600ms ease-out 1110ms both;
+  }
 }
 
 // ---- Leaping here from somewhere else ----

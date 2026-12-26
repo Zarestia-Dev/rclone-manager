@@ -101,6 +101,17 @@ describe('RcloneFlagsModalComponent search', () => {
     ]);
   });
 
+  it('says what the values apply to, also over the results of a search', () => {
+    const scope = (): string | undefined =>
+      fixture.nativeElement.querySelector('main')?.textContent.trim();
+    component.isLoading.set(false);
+    fixture.detectChanges();
+    expect(scope()).toContain('modals.rcloneFlags.scope');
+    component.searchQuery.set('--vfs-read-ahead');
+    fixture.detectChanges();
+    expect(scope()).toContain('modals.rcloneFlags.scope');
+  });
+
   it('finds full flags and translated text in both views', () => {
     for (const query of ['--vfs-cache-mode', 'Önbellek modu', 'dosya yapılandır']) {
       component.searchQuery.set(query);

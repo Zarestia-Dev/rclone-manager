@@ -12,6 +12,7 @@ import { NotificationService } from 'src/app/services/ui/notification.service';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { WorkflowStorageService } from 'src/app/services/flow/workflow-storage.service';
 import { RemoteUsageService, type RemoteUsage } from 'src/app/services/remote/remote-usage.service';
+import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { IconService } from 'src/app/services/ui/icon.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
 import { Observable, of } from 'rxjs';
@@ -20,6 +21,7 @@ import { ConfigEditorModalComponent, type OutlineRow } from './config-editor-mod
 describe('ConfigEditorModalComponent', () => {
   let fixture: ComponentFixture<ConfigEditorModalComponent>;
   let component: ConfigEditorModalComponent;
+  const mascotShown = signal(true);
   const dialogRef = { close: vi.fn() };
   const backend = {
     readConfigFile: vi.fn(),
@@ -81,6 +83,12 @@ describe('ConfigEditorModalComponent', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     usages.set({});
+    mascotShown.set(true);
+    localStorage.clear();
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    );
     for (const name of Object.keys(workflows)) delete workflows[name];
     TestBed.configureTestingModule({
       providers: [
@@ -101,6 +109,7 @@ describe('ConfigEditorModalComponent', () => {
           provide: IconService,
           useValue: { getIconName: (type: string): string => `icon-${type}` },
         },
+        { provide: AppSettingsService, useValue: { isMascotShown: mascotShown } },
         { provide: MatDialogRef, useValue: dialogRef },
         { provide: MatDialog, useValue: { openDialogs: [] } },
         { provide: BackendService, useValue: backend },
@@ -116,6 +125,8 @@ describe('ConfigEditorModalComponent', () => {
       ],
     });
   });
+
+  afterEach(() => vi.unstubAllGlobals());
 
   it('opens a plain file without asking for a password', async () => {
     await create(plain);
@@ -601,6 +612,90 @@ describe('ConfigEditorModalComponent', () => {
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: '' } });
       await settle();
       expect(component.outline().map(row => row.name)).toEqual(['drive']);
+    });
+  });
+
+  describe('what Tia says', () => {
+    /** Every tip once, from the one on screen on. */
+    function round(): string[] {
+      const tips: string[] = [];
+      while (!tips.includes(component.tip())) {
+        tips.push(component.tip());
+        component.nextTip();
+      }
+      return tips;
+    }
+    const tia = (): HTMLElement | null => fixture.nativeElement.querySelector('app-mascot');
+
+    it('leaves out what does not fit the file', async () => {
+      await create({ ...plain, encrypted: true });
+      expect(round()).toEqual(['secrets', 'copy', 'save']);
+
+      await create({ ...plain, encrypted: true, content: '' });
+      expect(round()).toEqual(['secrets', 'save']);
+    });
+
+    it('warns about what the file holds', async () => {
+      usages.set({ drive: { mounts: [{ fs: 'drive:', mount_point: '/mnt' }] } } as never);
+      await create({
+        ...plain,
+        content: '[drive]\ntype = drive\n\n[safe]\ntype = crypt\npassword = abc\n',
+      });
+      expect(round()).toEqual([
+        'secrets',
+        'notEncrypted',
+        'crypt',
+        'inUse',
+        'obscured',
+        'copy',
+        'save',
+      ]);
+      expect(component.cryptRemotes()).toBe('safe');
+    });
+
+    it('goes back to the first tip when an edit makes the shown one untrue', async () => {
+      await create({ ...plain, encrypted: true, content: '[safe]\ntype = crypt\n' });
+      component.nextTip();
+      expect(component.tip()).toBe('crypt');
+      editor().dispatch({ changes: { from: 0, to: editor().state.doc.length, insert: '' } });
+      expect(component.tip()).toBe('secrets');
+    });
+
+    it('covers its eyes, and stays away while the file is locked or the list is closed', async () => {
+      await create(locked);
+      expect(tia()).toBeNull();
+
+      await create(plain);
+      component.isSidebarOpen.set(true);
+      fixture.detectChanges();
+      expect(tia()?.querySelector('.blindfold')).not.toBeNull();
+
+      component.isSidebarOpen.set(false);
+      fixture.detectChanges();
+      expect(tia()).toBeNull();
+    });
+
+    it('stays closed the next time too, until it is asked for again', async () => {
+      await create(plain);
+      component.isSidebarOpen.set(true);
+      fixture.detectChanges();
+      fixture.nativeElement.querySelector('.tia-balloon button').click();
+      fixture.detectChanges();
+      expect(tia()).toBeNull();
+
+      await create(plain);
+      expect(component.tia()).toBe('gone');
+      fixture.nativeElement.querySelector('header .show-tip').click();
+      component.isSidebarOpen.set(true);
+      fixture.detectChanges();
+      expect(tia()).not.toBeNull();
+    });
+
+    it('keeps the words when the mascot is hidden', async () => {
+      mascotShown.set(false);
+      await create(plain);
+      expect(tia()).toBeNull();
+      expect(fixture.nativeElement.querySelector('.tia-balloon').textContent).toContain('secrets');
     });
   });
 });

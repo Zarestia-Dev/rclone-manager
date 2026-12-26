@@ -860,7 +860,6 @@
         "content": "Everything is set up and ready to use. RClone Manager will help you manage your cloud storage with ease. Click 'Get Started' to begin your journey."
       }
     },
-    "configHint": "Already use rclone? “{{default}}” finds your remotes in rclone's usual place. If your rclone.conf is somewhere else, choose “{{custom}}” and pick it.",
     "uiOptions": {
       "main_menu": {
         "title": "Classic Dashboard",
@@ -2280,7 +2279,15 @@
       "pasteRemote": "Paste from clipboard",
       "pasteInvalid": "The clipboard has no remote section to paste. {{reason}}",
       "clipboardUnreadable": "The clipboard could not be read. Paste into the editor instead.",
-      "warning": "This is the file rclone is using, and it holds tokens and passwords. A change replaces it only after rclone has read the new version.",
+      "tia": {
+        "secrets": "I'm not peeking: this file holds tokens and passwords. Don't share it with anyone.",
+        "save": "Mistyped something? What you save replaces the file only after rclone has read the new version.",
+        "notEncrypted": "This file is not encrypted: anyone who can read it can use your remotes. Protect it with a password.",
+        "inUse": "The coloured bar beside a [name] marks a remote in use. If you rename it here, what uses it won't find it any more.",
+        "crypt": "Leave the passwords of {{names}} as they are. With other ones, the files already encrypted there can't be read.",
+        "obscured": "Passwords here are written in rclone's obscured form, so a plain one won't work. Change it in the remote's own settings, and the app does that for you.",
+        "copy": "Right-click a remote in the list, or hold it on a touchscreen, to copy it as INI for another device. Its tokens and passwords go with it."
+      },
       "discardConfirm": "The config file has unsaved changes. Discard them?"
     },
     "actionSelection": {
@@ -2783,6 +2790,7 @@
       }
     },
     "rcloneFlags": {
+      "scope": "These values apply to everything rclone runs. A profile or Quick Run that sets the same flag uses its own value instead.",
       "search": {
         "toggle": "Toggle Search",
         "label": "Search Rclone flags",
@@ -2869,6 +2877,7 @@
       "title": "Search with Tia",
       "placeholder": "Search, or say what you want to do...",
       "remoteSettings": "Remote settings",
+      "globalFlags": "Rclone Flags (global)",
       "addFirst": "Add {{provider}}",
       "addThen": "Then: {{goal}}",
       "wishes": {

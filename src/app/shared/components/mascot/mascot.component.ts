@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  booleanAttribute,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
@@ -9,6 +10,7 @@ import {
   ElementRef,
   inject,
   input,
+  output,
   signal,
   untracked,
   viewChild,
@@ -27,6 +29,10 @@ const EARS = [
   { side: 'left', at: 'translate(41 51) rotate(-36) scale(0.88)' },
   { side: 'right', at: 'translate(79 51) rotate(36) scale(-0.88 0.88)' },
 ] as const;
+
+/** The outline of the body; the blindfold is cut along it. */
+const HEAD =
+  'M60 40 C82 40 100 56 100 78 C100 97 83 106 60 106 C37 106 20 97 20 78 C20 56 38 40 60 40 Z';
 
 /** The hearts a long cuddle sends up: where they start and the way they float. */
 const HEARTS = [
@@ -166,7 +172,8 @@ const MOOD_LOOKS: Readonly<Record<MascotMood, readonly MascotLook[]>> = {
  * it is still again. 'pressed' holds while a pointer is down on Tia, 'bounce' is the spring back
  * after it lets go. It waves an ear to say hello, has an idea (a spark over the head) when it begins
  * to tell something, nods as it goes on to the next thing, sighs when something went wrong, and claps
- * its ears when it is pleased or a job is done ('cheer'). 'leap' is the jump from where it was last
+ * its ears when it is pleased or a job is done ('cheer'). Sent away, it trips over its own feet and
+ * falls out of sight ('trip'). 'leap' is the jump from where it was last
  * seen.
  */
 type MascotBodyMove =
@@ -181,6 +188,7 @@ type MascotBodyMove =
   | 'sigh'
   | 'cheer'
   | 'stretch'
+  | 'trip'
   | 'leap';
 
 /**
@@ -229,6 +237,7 @@ const HOLD_TIMELINE: readonly (readonly [number, MascotHoldStep])[] = [
 })
 export class MascotComponent {
   protected readonly ears = EARS;
+  protected readonly head = HEAD;
   protected readonly heartsUp = HEARTS;
   protected readonly flyleaves = FLYLEAVES;
 
@@ -238,6 +247,8 @@ export class MascotComponent {
   readonly side = input<MascotSide>('right');
   /** Where the thing is that Tia tells about, when that is not the balloon. */
   readonly facing = input<MascotLook>();
+  /** A black band over the eyes: Tia does not look at what is secret. */
+  readonly blindfold = input(false, { transform: booleanAttribute });
 
   /** Where Tia looks now and then, the first one as the mood begins. */
   private readonly looks = computed<readonly MascotLook[]>(() => {
@@ -246,6 +257,9 @@ export class MascotComponent {
     const looks = MOOD_LOOKS[this.mood()];
     return this.side() === 'right' ? looks : looks.map(mirrored);
   });
+
+  /** Tia has fallen out of sight (see trip). */
+  readonly gone = output();
 
   /** This is the one Tia there is. */
   private readonly here = computed(() => onPage().at(-1) === this);
@@ -352,6 +366,20 @@ export class MascotComponent {
     if (this.mood() !== 'lost') this.move('cheer');
   }
 
+  /** Sent away: hops off, trips over a stone and falls out of sight. `gone` follows, at once without motion. */
+  trip(): void {
+    if (this.reducedMotion.matches || !this.settled()) {
+      this.gone.emit();
+      return;
+    }
+    this.stopHold();
+    this.hold.set(null);
+    this.blinks.set(0);
+    this.twitch.set(null);
+    this.look.set('left');
+    this.body.set('trip');
+  }
+
   /**
    * A press squashes Tia until the pointer lets go. It waits for a shake or hop to finish, and
    * cancels a running blink or ear twitch, which would otherwise replay after the press. Holding on
@@ -397,6 +425,12 @@ export class MascotComponent {
     if (this.body() === 'bounce' && this.shakeOff) {
       this.shakeOff = false;
       this.shake();
+      return;
+    }
+    if (this.body() === 'trip') {
+      // Out of the window, so the next Tia does not leap off from here. Two animations end here.
+      if (!this.away()) this.gone.emit();
+      this.away.set(true);
       return;
     }
     // The eyes were squeezed shut for the shake: blink the dizziness away as they open.
@@ -472,6 +506,12 @@ export class MascotComponent {
     const stage = this.stage()?.nativeElement;
     if (!from || performance.now() - from.at > FORGOTTEN_MS) return;
     if (!to.width || this.reducedMotion.matches || !stage?.showPopover) return;
+    // It fell out of sight, and the place here is covered: a leap from one to the other would show
+    // over the edge of the window.
+    if (goesBack && isOutside(from.place) && this.isCovered()) {
+      this.stayAway();
+      return;
+    }
     // It stands there already. In a dialog that is still on its way to that place it hops instead, or
     // it would vanish and come along with the dialog.
     const drawn = this.host.getBoundingClientRect();

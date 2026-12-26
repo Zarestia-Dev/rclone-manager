@@ -38,6 +38,8 @@ import {
 } from '@app/types';
 import {
   createConfigFormGroup,
+  getOwnOptions,
+  inheritOption,
   reconcileDynamicControls,
   patchConfigOptions,
   patchConfigPaths,
@@ -432,7 +434,7 @@ export class RemoteConfigStateService {
     if (!name) return {};
     if (type === 'runtimeRemote') {
       if (this.profileFormOwners.get(type) === name) {
-        const options = this.runtimeRemoteConfigGroup.getRawValue();
+        const options = getOwnOptions(this.runtimeRemoteConfigGroup);
         delete options['type'];
         return this.valueMapper.cleanData(options, this.dynamicRuntimeRemoteFields());
       }
@@ -443,7 +445,7 @@ export class RemoteConfigStateService {
     }
     if (this.profileFormOwners.get(type) === name) {
       const options = this.remoteConfigForm.get(`${type}Config.options`) as FormGroup;
-      return this.valueMapper.cleanData(options.getRawValue(), this.getDynamicFlagFields(type));
+      return this.valueMapper.cleanData(getOwnOptions(options), this.getDynamicFlagFields(type));
     }
     const profile = this.readProfileRecord(type, name);
     if (LINKED_OPTION_TYPES.has(type)) return structuredClone(profile);
@@ -1335,10 +1337,13 @@ export class RemoteConfigStateService {
     if (!type) return;
     const t = type as SharedProfileType,
       n = this.selectedProfileName()[t],
-      g = this.remoteConfigForm.get(`${t}Config`);
+      g = this.remoteConfigForm.get(`${t}Config`) as FormGroup | null;
     if (!n || !g || this.profileFormOwners.get(t) !== n) return;
     if (!explicitSave && !g.dirty && !Object.hasOwn(this.profiles()[t], n)) return;
-    this.updateProfileConfig(t, n, this.buildProfileConfig(t, this.currentRemoteName(), g.value));
+    // A runtime remote has its options in the group itself.
+    const options = g.get('options') as FormGroup | null;
+    const values = options ? { ...g.value, options: getOwnOptions(options) } : getOwnOptions(g);
+    this.updateProfileConfig(t, n, this.buildProfileConfig(t, this.currentRemoteName(), values));
     this.profileFormOwners.set(t, n);
   }
 
@@ -1732,13 +1737,13 @@ export class RemoteConfigStateService {
     if (!(await this.loadRuntimeRemoteFields(rType))) return false;
     if (this.profileGenerations.get('runtimeRemote') !== generation || this.destroyRef.destroyed)
       return false;
-    patchConfigOptions(
+    this.fillOptions(
       group,
+      this.dynamicRuntimeRemoteFields(),
       Object.fromEntries(
-        this.dynamicRuntimeRemoteFields().map(field => [
-          optionKey(field),
-          opts[field.FieldName] ?? opts[field.Name] ?? field.Value ?? field.Default,
-        ])
+        this.dynamicRuntimeRemoteFields()
+          .map(field => [optionKey(field), opts[field.FieldName] ?? opts[field.Name]])
+          .filter(([, value]) => value != null)
       )
     );
     return true;
@@ -1760,10 +1765,20 @@ export class RemoteConfigStateService {
       preserveKeys: new Set(['type', 'mountType', ...Object.keys(incoming)]),
       prune: true,
     });
-    const defaults = Object.fromEntries(
-      fields.map(field => [optionKey(field), field.Value ?? field.Default ?? null])
-    );
-    patchConfigOptions(options, { ...defaults, ...incoming }, fields);
+    this.fillOptions(options, fields, incoming);
+  }
+
+  /** The options a profile has; the others show what rclone uses without it. */
+  private fillOptions(
+    group: FormGroup,
+    fields: RcConfigOption[],
+    own: Record<string, unknown>
+  ): void {
+    for (const field of fields) {
+      const control = group.controls[optionKey(field)];
+      if (control) inheritOption(control, field, { onlySelf: true, emitEvent: false });
+    }
+    patchConfigOptions(group, own, fields);
   }
 
   private generateNewCloneName(): void {

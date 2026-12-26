@@ -51,8 +51,11 @@ import { ModalService } from 'src/app/services/ui/modal.service';
 import { isServerMode } from 'src/app/services/infrastructure/platform/api-client.service';
 import { syncResponsiveSidebar } from 'src/app/shared/utils/responsive.util';
 import { splitLineBreaks, type TextFile } from 'src/app/shared/utils/binary-signature.util';
+import { LocalStorageService } from 'src/app/services/ui/state/local-storage.service';
+import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
 import { CodeEditorToolbarComponent } from 'src/app/shared/components/code-editor-toolbar/code-editor-toolbar.component';
+import { MascotComponent } from 'src/app/shared/components/mascot/mascot.component';
 import { codeEditorExtensions } from 'src/app/shared/components/code-editor-toolbar/code-editor.extensions';
 import {
   confSections,
@@ -75,6 +78,14 @@ function sectionAt(doc: Text, number: number): string | null {
   }
   return null;
 }
+
+/** A key that rclone reads as an obscured password, with a value. */
+const OBSCURED_PASSWORD = /^[ \t]*(?:pass|password2?)[ \t]*=[ \t]*\S/m;
+
+const TIA_CLOSED_KEY = 'configEditor.tiaClosed';
+
+/** What Tia says about the file, by its key in `modals.configEditor.tia`. */
+type ConfigTip = 'secrets' | 'save' | 'notEncrypted' | 'inUse' | 'crypt' | 'obscured' | 'copy';
 
 /** How a remote in use is marked: running work, or only what is saved for it. */
 type RemoteMark = 'active' | 'saved';
@@ -157,6 +168,7 @@ function sameRows(a: OutlineRow[], b: OutlineRow[]): boolean {
     TranslatePipe,
     AlertBannerComponent,
     CodeEditorToolbarComponent,
+    MascotComponent,
     PillDirective,
   ],
   templateUrl: './config-editor-modal.component.html',
@@ -251,6 +263,42 @@ export class ConfigEditorModalComponent implements OnInit, OnDestroy {
     this.outline()
       .filter(row => row.missing)
       .map(row => row.name)
+  );
+
+  private readonly storage = inject(LocalStorageService);
+  /** The user closed what Tia says here; it stays closed until they ask for it. */
+  readonly tia = signal<'here' | 'leaving' | 'gone'>(
+    this.storage.get(TIA_CLOSED_KEY, false) ? 'gone' : 'here'
+  );
+  private readonly mascot = viewChild(MascotComponent);
+  readonly mascotShown = inject(AppSettingsService).isMascotShown;
+  readonly cryptRemotes = computed(() =>
+    this.sections()
+      .filter(section => section.type === 'crypt')
+      .map(section => section.name)
+      .join(', ')
+  );
+
+  /** Apart from the tips, so that typing does not build them again. */
+  private readonly hasObscuredPassword = computed(() => OBSCURED_PASSWORD.test(this.text()));
+
+  /** What Tia can tell about this file, the warnings first. */
+  private readonly tips = computed<ConfigTip[]>(() => {
+    const tips: [ConfigTip, boolean][] = [
+      ['secrets', true],
+      ['notEncrypted', this.file()?.encrypted === false],
+      ['crypt', this.cryptRemotes() !== ''],
+      ['inUse', this.outline().some(row => row.mark && !row.missing)],
+      ['obscured', this.hasObscuredPassword()],
+      ['copy', this.sections().length > 0],
+      ['save', true],
+    ];
+    return tips.filter(([, applies]) => applies).map(([tip]) => tip);
+  });
+  private readonly chosenTip = signal<ConfigTip>('secrets');
+  /** The chosen one, until an edit makes it untrue. */
+  readonly tip = computed(() =>
+    this.tips().includes(this.chosenTip()) ? this.chosenTip() : 'secrets'
   );
 
   constructor() {
@@ -406,6 +454,7 @@ export class ConfigEditorModalComponent implements OnInit, OnDestroy {
     this.savedText.set(content);
     this.text.set(content);
     this.cursorSection.set(null);
+    this.tiaLeft();
     const sections = confSections(content);
     this.openedSections.set(sections);
     this.workflows.set({});
@@ -535,6 +584,30 @@ export class ConfigEditorModalComponent implements OnInit, OnDestroy {
       effects: EditorView.scrollIntoView(start, { y: 'start' }),
     });
     view.focus();
+  }
+
+  showTia(): void {
+    this.isSidebarOpen.set(true);
+    this.tia.set('here');
+    this.storage.set(TIA_CLOSED_KEY, false);
+  }
+
+  /** The words go at once, Tia after them on its own feet, or nearly. */
+  closeTia(): void {
+    this.storage.set(TIA_CLOSED_KEY, true);
+    const mascot = this.mascot();
+    this.tia.set(mascot ? 'leaving' : 'gone');
+    mascot?.trip();
+  }
+
+  /** The fall is over, or what Tia falls in has gone before that. */
+  tiaLeft(): void {
+    this.tia.update(tia => (tia === 'leaving' ? 'gone' : tia));
+  }
+
+  nextTip(): void {
+    const tips = this.tips();
+    this.chosenTip.set(tips[(tips.indexOf(this.tip()) + 1) % tips.length]);
   }
 
   /** Puts the cursor on the `[section]` line of a remote. */

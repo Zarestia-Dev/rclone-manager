@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ALL_PRIMARY_ACTIONS, APP_CONFIG_DEFAULTS, RcConfigOption } from '@app/types';
 import {
   createConfigFormGroup,
+  getOwnOptions,
   patchConfigOptions,
   patchConfigPaths,
   reconcileDynamicControls,
@@ -44,6 +45,41 @@ describe('configuration forms', () => {
     expect(create('serve').get('dest')).toBeNull();
     expect(create('mount').get('options.mountType')?.value).toBe('mount');
     expect(create('serve').get('options.type')?.value).toBe('http');
+  });
+
+  describe("rclone's global values", () => {
+    const transfers = (value: number): RcConfigOption => ({
+      ...field('transfers', 4),
+      Value: value,
+    });
+    const show = (value: number): FormGroup => {
+      const group = new FormGroup({});
+      reconcileDynamicControls(group, [transfers(value)]);
+      return group;
+    };
+
+    it('are shown, but belong to the profile only once it has a value', () => {
+      const group = show(8);
+      expect(group.getRawValue()).toEqual({ transfers: 8 });
+      expect(getOwnOptions(group)).toEqual({});
+      group.get('transfers')?.setValue(4);
+      expect(getOwnOptions(group)).toEqual({ transfers: 4 });
+    });
+
+    it('stay in a profile that was saved with the same value', () => {
+      const group = show(8);
+      patchConfigOptions(group, { transfers: 8 }, [transfers(8)]);
+      expect(getOwnOptions(group)).toEqual({ transfers: 8 });
+      reconcileDynamicControls(group, [transfers(16)]);
+      expect(group.getRawValue()).toEqual({ transfers: 8 });
+    });
+
+    it('follow a new global value while the profile has none', () => {
+      const group = show(8);
+      reconcileDynamicControls(group, [transfers(16)]);
+      expect(group.getRawValue()).toEqual({ transfers: 16 });
+      expect(getOwnOptions(group)).toEqual({});
+    });
   });
 
   it('revalidates automation requirements when their switches change', () => {

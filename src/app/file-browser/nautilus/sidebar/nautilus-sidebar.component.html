@@ -78,7 +78,10 @@
 
       @for (item of bookmarkViewModels(); track item.key) {
         <button
+          #row
+          [class.renaming]="renaming()?.row === row"
           class="sidebar-item"
+          [attr.title]="item.location"
           [attr.data-sidebar-bookmark-key]="getItemKey(item.bm)"
           [class.selected]="item.key === activeBookmarkKey()"
           [attr.aria-current]="item.key === activeBookmarkKey() || null"
@@ -90,14 +93,14 @@
           (drop)="droppedToBookmark.emit({ event: $event, target: item.bm })"
           [cdkContextMenuTriggerFor]="sidebarBookmarkMenu"
           (cdkContextMenuOpened)="menuCtrl.reset()"
-          [cdkContextMenuTriggerData]="{ $implicit: item.bm }"
+          [cdkContextMenuTriggerData]="{ $implicit: item.bm, row: row }"
         >
           <mat-icon
             [svgIcon]="
               item.bm.meta.remoteType ? iconService.getIconName(item.bm.meta.remoteType) : 'folder'
             "
           ></mat-icon>
-          <span class="truncate">{{ item.bm.entry.Name }}</span>
+          <span class="truncate">{{ item.bm.label ?? item.bm.entry.Name }}</span>
         </button>
       } @empty {
         <p class="empty-hint">{{ 'nautilus.bookmarks.emptyHint' | translate }}</p>
@@ -113,7 +116,7 @@
             [ngTemplateOutletContext]="{
               remote: drive,
               icon: 'hard-drive',
-              label: drive.label,
+              label: settings.sidebarDriveNames()[drive.name] || drive.label,
             }"
           ></ng-container>
         }
@@ -142,6 +145,8 @@
 <ng-template #remoteItem let-remote="remote" let-icon="icon" let-label="label">
   @let current = nautilusRemote()?.name === remote.name && !starredMode() && !anyBookmarkSelected();
   <button
+    #row
+    [class.renaming]="renaming()?.row === row"
     class="sidebar-item"
     [attr.data-sidebar-remote-name]="remote.name"
     [class.selected]="current"
@@ -153,7 +158,7 @@
     (drop)="droppedToRemote.emit({ event: $event, target: remote })"
     [cdkContextMenuTriggerFor]="sidebarRemoteMenu"
     (cdkContextMenuOpened)="onRemoteMenuOpened(remote)"
-    [cdkContextMenuTriggerData]="{ $implicit: remote }"
+    [cdkContextMenuTriggerData]="{ $implicit: remote, row: row }"
   >
     <mat-icon [svgIcon]="icon"></mat-icon>
     <span class="item-label truncate">
@@ -196,7 +201,7 @@
   </div>
 </ng-template>
 
-<ng-template #sidebarRemoteMenu let-remote>
+<ng-template #sidebarRemoteMenu let-remote let-row="row">
   <div
     class="material-context-menu sliding-container sidebar-sliding-container"
     cdkMenu
@@ -224,6 +229,12 @@
             <span class="item-label">{{ 'nautilus.contextMenu.emptyTrash' | translate }}</span>
           </button>
           <mat-divider></mat-divider>
+        }
+        @if (remote.isLocal) {
+          @let driveLabel = remote.label | translate;
+          <button class="menu-item" cdkMenuItem (click)="renameDrive(remote, driveLabel, row)">
+            <span class="item-label">{{ 'nautilus.contextMenu.rename' | translate }}...</span>
+          </button>
         }
         <button class="menu-item" cdkMenuItem (click)="requestAbout.emit(remote)">
           <span class="item-label">{{ 'nautilus.contextMenu.about' | translate }}</span>
@@ -257,7 +268,7 @@
   </div>
 </ng-template>
 
-<ng-template #sidebarBookmarkMenu let-bookmark>
+<ng-template #sidebarBookmarkMenu let-bookmark let-row="row">
   <div
     class="material-context-menu sliding-container sidebar-sliding-container"
     cdkMenu
@@ -281,6 +292,9 @@
           <span class="item-label">{{ 'nautilus.contextMenu.properties' | translate }}</span>
         </button>
         <mat-divider></mat-divider>
+        <button class="menu-item" cdkMenuItem (click)="renameBookmark(bookmark, row)">
+          <span class="item-label">{{ 'nautilus.contextMenu.rename' | translate }}...</span>
+        </button>
         <button
           class="menu-item danger-item"
           cdkMenuItem
@@ -316,3 +330,49 @@
     </div>
   </div>
 </ng-template>
+
+<!-- Renames a bookmark or a local drive, next to its row -->
+@if (renaming(); as item) {
+  <ng-template
+    cdkConnectedOverlay
+    [cdkConnectedOverlayOpen]="true"
+    cdkConnectedOverlayHasBackdrop
+    cdkConnectedOverlayPush
+    cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+    [cdkConnectedOverlayOrigin]="item.row"
+    [cdkConnectedOverlayPositions]="isMobile() ? renameBelow : renameBeside"
+    (backdropClick)="closeRename()"
+    (detach)="closeRename()"
+  >
+    <div
+      class="rename-popover flat-fields"
+      [class.beside]="!isMobile()"
+      role="dialog"
+      [attr.aria-label]="'nautilus.modals.rename.title' | translate"
+      cdkTrapFocus
+      cdkTrapFocusAutoCapture
+    >
+      <label for="sidebar-rename">{{ 'common.name' | translate }}</label>
+      <mat-form-field class="no-subscript" subscriptSizing="dynamic">
+        <input
+          #nameInput
+          id="sidebar-rename"
+          matInput
+          cdkFocusInitial
+          [value]="item.name"
+          [placeholder]="item.original"
+          (focus)="nameInput.select()"
+          (keydown.enter)="saveName(nameInput.value)"
+        />
+      </mat-form-field>
+      <button
+        type="button"
+        matButton="filled"
+        data-tone="primary"
+        (click)="saveName(nameInput.value)"
+      >
+        {{ 'nautilus.modals.rename.confirm' | translate }}
+      </button>
+    </div>
+  </ng-template>
+}

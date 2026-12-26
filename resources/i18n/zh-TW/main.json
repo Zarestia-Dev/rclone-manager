@@ -853,7 +853,6 @@
         "content": "一切已設定完成，可開始使用。RClone Manager 將幫你輕鬆管理雲端儲存。點選“開始使用”進入。"
       }
     },
-    "configHint": "已經在用 rclone？「{{default}}」會在 rclone 的常用位置找到你的遠端連線。如果你的 rclone.conf 在別處，請選擇「{{custom}}」並選取它。",
     "uiOptions": {
       "main_menu": {
         "title": "經典控制檯",
@@ -2256,7 +2255,15 @@
       "pasteRemote": "從剪貼簿貼上",
       "pasteInvalid": "剪貼簿中沒有可貼上的遠端連線區段。{{reason}}",
       "clipboardUnreadable": "無法讀取剪貼簿。請直接貼到編輯器中。",
-      "warning": "這是 rclone 正在使用的檔案，其中包含權杖和密碼。只有在 rclone 讀取新版本之後，變更才會取代該檔案。",
+      "tia": {
+        "secrets": "我沒有偷看：這個檔案裡有權杖和密碼。不要把它分享給任何人。",
+        "save": "打錯了？只有在 rclone 讀取新版本之後，你儲存的內容才會取代該檔案。",
+        "notEncrypted": "此檔案未加密：任何能讀取它的人都可以使用你的遠端連線。請用密碼保護它。",
+        "inUse": "[名稱] 旁邊的彩色直條表示該遠端連線正在被使用。如果在這裡重新命名，使用它的項目就找不到它了。",
+        "crypt": "請不要變更 {{names}} 的密碼。換成其他密碼後，其中已加密的檔案將無法讀取。",
+        "obscured": "這裡的密碼以 rclone 混淆後的形式儲存，直接填寫明文密碼無效。請在該遠端連線自己的設定中修改，應用程式會替你完成混淆。",
+        "copy": "在清單中的遠端連線上按右鍵（觸控螢幕上請長按），即可將它複製為 INI，用於其他裝置。其中的權杖和密碼也會一併複製。"
+      },
       "discardConfirm": "設定檔案有未儲存的變更。要捨棄嗎？"
     },
     "actionSelection": {
@@ -2759,6 +2766,7 @@
       }
     },
     "rcloneFlags": {
+      "scope": "這裡的值適用於 rclone 執行的所有操作。如果設定檔或快速執行設定了同一個旗標，則以其自身的值為準。",
       "search": {
         "toggle": "切換搜尋",
         "label": "搜尋 Rclone 旗標",
@@ -2843,6 +2851,7 @@
       "title": "用 Tia 搜尋",
       "placeholder": "搜尋，或說說你想做什麼...",
       "remoteSettings": "遠端連線的設定",
+      "globalFlags": "Rclone 旗標（全域）",
       "addFirst": "新增 {{provider}}",
       "addThen": "然後：{{goal}}",
       "wishes": {

@@ -170,13 +170,13 @@ describe('TiaDialogSearchService', () => {
       Math.max(
         ...service
           .groups(query)
-          .filter(({ title }) => title === 'titlebar.menu.flags')
+          .filter(({ title }) => title === 'modals.tia.globalFlags')
           .flatMap(({ candidates }) => candidates.map(({ target }) => scoreSearch(query, target)))
       );
     expect(best('--backup-dir')).toBe(100);
     // Without the dashes it is a word like any other, and a wish comes first.
     expect(best('backup')).toBe(45);
-    const [flag] = found('--backup-dir', 'titlebar.menu.flags');
+    const [flag] = found('--backup-dir', 'modals.tia.globalFlags');
     expect(flag.detail).toBe('--backup-dir · Make a copy.');
     flag.open();
     expect(modal.openRcloneFlags).toHaveBeenCalledExactlyOnceWith('--backup-dir');
@@ -187,7 +187,7 @@ describe('TiaDialogSearchService', () => {
     getGroupedOptions.mockRejectedValue(new Error('off'));
     getRemoteTypes.mockRejectedValue(new Error('off'));
     await create();
-    expect(found('--backup-dir', 'titlebar.menu.flags')).toEqual([]);
+    expect(found('--backup-dir', 'modals.tia.globalFlags')).toEqual([]);
     expect(service.providers()).toEqual([]);
     expect(found('fast', 'templates.title')).toHaveLength(1);
     expect(warn).toHaveBeenCalledTimes(2);

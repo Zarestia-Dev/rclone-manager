@@ -867,7 +867,6 @@
         "content": "Všetko je nastavené a pripravené na použitie. RClone Manager vám pomôže jednoducho spravovať vaše cloudové úložiská. Kliknite na „Začať“ a pustite sa do toho."
       }
     },
-    "configHint": "Už používate rclone? „{{default}}“ nájde vaše vzdialené úložiská na obvyklom mieste rclone. Ak máte rclone.conf inde, zvoľte „{{custom}}“ a vyberte ho.",
     "uiOptions": {
       "main_menu": {
         "title": "Klasický prehľad",
@@ -2304,7 +2303,15 @@
       "pasteRemote": "Prilepiť zo schránky",
       "pasteInvalid": "Schránka neobsahuje sekciu vzdialeného úložiska na prilepenie. {{reason}}",
       "clipboardUnreadable": "Schránku sa nepodarilo prečítať. Text vložte priamo do editora.",
-      "warning": "Toto je súbor, ktorý rclone používa, a obsahuje tokeny a heslá. Zmena ho nahradí až po tom, čo rclone načíta novú verziu.",
+      "tia": {
+        "secrets": "Nepozerám sa: v tomto súbore sú tokeny a heslá. S nikým ho nezdieľajte.",
+        "save": "Preklepli ste sa? To, čo uložíte, nahradí súbor až po tom, čo rclone načíta novú verziu.",
+        "notEncrypted": "Tento súbor nie je šifrovaný: každý, kto ho môže prečítať, môže používať vaše vzdialené úložiská. Chráňte ho heslom.",
+        "inUse": "Farebný pruh vedľa [názvu] označuje používané vzdialené úložisko. Ak ho tu premenujete, to, čo ho používa, ho už nenájde.",
+        "crypt": "Nemeňte heslá v {{names}}. S inými heslami sa súbory, ktoré sú tam už zašifrované, nedajú prečítať.",
+        "obscured": "Heslá sú tu zapísané v zamaskovanej podobe rclone, takže heslo v čitateľnom tvare nebude fungovať. Zmeňte ho v nastaveniach samotného vzdialeného úložiska a aplikácia ho zamaskuje za vás.",
+        "copy": "Kliknite na vzdialené úložisko v zozname pravým tlačidlom alebo ho na dotykovej obrazovke podržte a skopírujte ho ako INI pre iné zariadenie. Jeho tokeny a heslá sa skopírujú s ním."
+      },
       "discardConfirm": "Konfiguračný súbor má neuložené zmeny. Zahodiť ich?"
     },
     "actionSelection": {
@@ -2807,6 +2814,7 @@
       }
     },
     "rcloneFlags": {
+      "scope": "Tieto hodnoty platia pre všetko, čo rclone spúšťa. Ak má profil alebo rýchle spustenie nastavený ten istý prepínač, použije sa jeho vlastná hodnota.",
       "search": {
         "toggle": "Prepnúť vyhľadávanie",
         "label": "Hľadať prepínače rclone",
@@ -2895,6 +2903,7 @@
       "title": "Hľadať s Tiou",
       "placeholder": "Hľadajte alebo napíšte, čo chcete urobiť...",
       "remoteSettings": "Nastavenia vzdialených úložísk",
+      "globalFlags": "Prepínače rclone (globálne)",
       "addFirst": "Pridať {{provider}}",
       "addThen": "Potom: {{goal}}",
       "wishes": {

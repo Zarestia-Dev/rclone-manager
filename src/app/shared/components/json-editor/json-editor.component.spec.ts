@@ -70,6 +70,43 @@ describe('JsonEditorComponent', () => {
     expect(matches).toHaveBeenCalledTimes(calls);
   });
 
+  describe('an option with a global value of its own', () => {
+    const transfers = {
+      Name: 'transfers',
+      FieldName: 'Transfers',
+      Help: '',
+      Type: 'int',
+      Default: 4,
+      DefaultStr: '4',
+      Value: 8,
+    } as RcConfigOption;
+    const control = new FormControl<number | null>(4);
+
+    beforeEach(() => {
+      control.setValue(4);
+      componentRef.setInput('fieldDefs', [transfers]);
+    });
+
+    it('is set by a profile that has the default, until it is taken out', () => {
+      const options = new FormGroup({ transfers: control });
+      componentRef.setInput('flagType', 'backend');
+      componentRef.setInput('formGroup', new FormGroup({ options }));
+      const [chip] = component.chips();
+      expect(chip.isActive).toBe(true);
+      component.toggleChip(chip);
+      expect(control.value).toBe(8);
+      expect(component.chips()[0].isActive).toBe(false);
+    });
+
+    it('goes back to the default where the global values are edited', () => {
+      componentRef.setInput('formGroup', new FormGroup({ transfers: control }));
+      expect(component.chips()[0].isActive).toBe(false);
+      control.setValue(8);
+      component.toggleChip(component.chips()[0]);
+      expect(control.value).toBe(4);
+    });
+  });
+
   it('filters chips by the full provider flag and category context', () => {
     const field: RcConfigOption = {
       Name: 'shared_with_me',

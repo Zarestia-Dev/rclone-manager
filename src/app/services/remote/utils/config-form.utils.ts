@@ -2,6 +2,7 @@ import { optionKey } from './remote-config.utils';
 import { DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
+  AbstractControl,
   FormArray,
   FormBuilder,
   FormControl,
@@ -102,6 +103,38 @@ export interface DynamicControlOptions {
 // A distinct validator identity keeps caller-owned `Validators.required` intact.
 const metadataRequired: ValidatorFn = control => Validators.required(control);
 
+/** What rclone's global options put into a control, which is no choice of the profile. */
+const inheritedValues = new WeakMap<AbstractControl, unknown>();
+
+/** Gives an option the value rclone uses without the profile. */
+export function inheritOption(
+  control: AbstractControl,
+  field: RcConfigOption,
+  options?: { onlySelf?: boolean; emitEvent?: boolean }
+): void {
+  const value = field.Value ?? field.Default ?? null;
+  if (field.Value == null) inheritedValues.delete(control);
+  else inheritedValues.set(control, value);
+  control.setValue(value, options);
+}
+
+/** Makes the value a choice of the profile, also where rclone's global value is the same. */
+export function ownOption(control: AbstractControl): void {
+  inheritedValues.delete(control);
+}
+
+/** Whether the control still shows rclone's global value. */
+export function isInheritedOption(control: AbstractControl): boolean {
+  return inheritedValues.has(control) && inheritedValues.get(control) === control.value;
+}
+
+/** The options without those that only show rclone's global value: they go on following it. */
+export function getOwnOptions(group: FormGroup): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(group.getRawValue()).filter(([key]) => !isInheritedOption(group.controls[key]))
+  );
+}
+
 /** Reconciles metadata without recreating matching controls or losing their validators. */
 export function reconcileDynamicControls(
   group: FormGroup,
@@ -122,12 +155,17 @@ export function reconcileDynamicControls(
     if (existing) {
       existing.removeValidators(metadataRequired);
       if (options.required !== false && field.Required) existing.addValidators(metadataRequired);
+      // Another serve protocol or a changed global option brings another value.
+      if (isInheritedOption(existing)) {
+        inheritOption(existing, field, { onlySelf: true, emitEvent: false });
+      }
       existing.updateValueAndValidity({ onlySelf: true, emitEvent: false });
     } else {
-      const control = new FormControl(
-        field.Value ?? field.Default ?? null,
+      const control = new FormControl<unknown>(
+        null,
         options.required !== false && field.Required ? metadataRequired : null
       );
+      inheritOption(control, field);
       group.addControl(key, control, { emitEvent: false });
     }
   }
@@ -153,8 +191,10 @@ export function patchConfigOptions(
     const field = definitions.get(key);
     const controlKey = field ? optionKey(field) : key;
     const control = group.get(controlKey);
-    if (control) control.setValue(value, { onlySelf: true, emitEvent: false });
-    else group.addControl(controlKey, new FormControl(value), { emitEvent: false });
+    if (control) {
+      ownOption(control);
+      control.setValue(value, { onlySelf: true, emitEvent: false });
+    } else group.addControl(controlKey, new FormControl(value), { emitEvent: false });
   }
   group.updateValueAndValidity();
 }

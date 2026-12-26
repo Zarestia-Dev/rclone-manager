@@ -860,7 +860,6 @@
         "content": "Todo está configurado y listo para usar. RClone Manager le ayudará a gestionar su almacenamiento en la nube con facilidad. Haga clic en 'Empezar' para comenzar su viaje."
       }
     },
-    "configHint": "¿Ya usas rclone? «{{default}}» encuentra tus remotos en la ubicación habitual de rclone. Si tu rclone.conf está en otro sitio, elige «{{custom}}» y selecciónalo.",
     "uiOptions": {
       "main_menu": {
         "title": "Panel clásico",
@@ -2280,7 +2279,15 @@
       "pasteRemote": "Pegar desde el portapapeles",
       "pasteInvalid": "El portapapeles no contiene ninguna sección de remoto para pegar. {{reason}}",
       "clipboardUnreadable": "No se pudo leer el portapapeles. Pegue el texto directamente en el editor.",
-      "warning": "Este es el archivo que usa rclone y contiene tokens y contraseñas. Un cambio lo sustituye solo después de que rclone haya leído la nueva versión.",
+      "tia": {
+        "secrets": "No estoy mirando: este archivo contiene tokens y contraseñas. No lo compartas con nadie.",
+        "save": "¿Te has equivocado al escribir? Lo que guardas sustituye al archivo solo después de que rclone haya leído la nueva versión.",
+        "notEncrypted": "Este archivo no está cifrado: cualquiera que pueda leerlo puede usar tus remotos. Protégelo con una contraseña.",
+        "inUse": "La barra de color junto a un [nombre] indica que ese remoto está en uso. Si le cambias el nombre aquí, lo que lo usa ya no lo encontrará.",
+        "crypt": "No cambies las contraseñas de {{names}}. Con otras, los archivos ya cifrados allí no se podrán leer.",
+        "obscured": "Aquí las contraseñas se escriben en la forma oscurecida de rclone, así que una en texto plano no funciona. Cámbiala en los ajustes del propio remoto y la aplicación lo hará por ti.",
+        "copy": "Haz clic derecho en un remoto de la lista, o mantenlo pulsado en una pantalla táctil, para copiarlo como INI a otro dispositivo. Sus tokens y contraseñas van incluidos."
+      },
       "discardConfirm": "El archivo de configuración tiene cambios sin guardar. ¿Descartarlos?"
     },
     "actionSelection": {
@@ -2783,6 +2790,7 @@
       }
     },
     "rcloneFlags": {
+      "scope": "Estos valores se aplican a todo lo que ejecuta rclone. Si un perfil o una Ejecución Rápida define la misma bandera, usa su propio valor.",
       "search": {
         "toggle": "Alternar búsqueda",
         "label": "Buscar en las banderas de Rclone",
@@ -2869,6 +2877,7 @@
       "title": "Buscar con Tia",
       "placeholder": "Busca o di qué quieres hacer...",
       "remoteSettings": "Configuración de los remotos",
+      "globalFlags": "Banderas de Rclone (globales)",
       "addFirst": "Añadir {{provider}}",
       "addThen": "Después: {{goal}}",
       "wishes": {

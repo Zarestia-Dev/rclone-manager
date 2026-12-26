@@ -78,6 +78,7 @@ import {
 
 import {
   createConfigFormGroup,
+  getOwnOptions,
   reconcileDynamicControls,
   patchConfigOptions,
   patchConfigPaths,
@@ -489,7 +490,7 @@ export class QuickRunEditorComponent implements OnInit {
   }
 
   private cleanRuntimeRemote(form: FormGroup, fields: RcConfigOption[]): Record<string, unknown> {
-    const raw = form.getRawValue() as Record<string, unknown>;
+    const raw = getOwnOptions(form);
     delete raw['type'];
     return this.valueMapper.cleanData(raw, fields);
   }
@@ -759,7 +760,10 @@ export class QuickRunEditorComponent implements OnInit {
     const description = (this.form.get('description')?.value as string)?.trim() || undefined;
     const inner = this.getOpFormGroup(opType);
 
-    const rawValue = inner.getRawValue() as Record<string, unknown>;
+    const rawValue: Record<string, unknown> = {
+      ...inner.getRawValue(),
+      options: getOwnOptions(inner.get('options') as FormGroup),
+    };
 
     const mapped = mapFormToConfigProfile(opType, rawValue, {
       remoteName,
@@ -830,8 +834,11 @@ export class QuickRunEditorComponent implements OnInit {
 
   /** The options of one flag section as the backend expects them: typed, without empty values. */
   private cleanOptions(type: string): Record<string, unknown> {
-    const raw = this.form.get(`${type}Config.options`)?.getRawValue() ?? {};
-    return this.valueMapper.cleanData(raw, this.getFlagFields(type));
+    const options = this.form.get(`${type}Config.options`) as FormGroup | null;
+    return this.valueMapper.cleanData(
+      options ? getOwnOptions(options) : {},
+      this.getFlagFields(type)
+    );
   }
 
   async onApplyTemplate(event: ApplyTemplateEvent): Promise<void> {

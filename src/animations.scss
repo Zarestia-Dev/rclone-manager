@@ -1503,6 +1503,482 @@
   }
 }
 
+// Two hops, and in the second one the foot hits a stone. The foot stops, the rest goes on: Tia leans
+// over the stone, turns over in the air and lands on its head on the other side, where it lies until it
+// drops out of sight. The way along the ground has keyframes of its own, for its speed does not change
+// with the height; the ones after it are for the height, with the squash, and for the turning.
+@keyframes mascot-trip-way {
+  0%,
+  3.4% {
+    translate: 0px 0;
+    animation-timing-function: linear;
+  }
+
+  12.5% {
+    translate: -23px 0;
+    animation-timing-function: linear;
+  }
+
+  14.4% {
+    translate: -26px 0;
+    animation-timing-function: linear;
+  }
+
+  21.6% {
+    translate: -51px 0;
+    animation-timing-function: linear;
+  }
+
+  24.1% {
+    translate: -57.7px 0;
+    animation-timing-function: linear;
+  }
+
+  25.6% {
+    translate: -65.2px 0;
+    animation-timing-function: linear;
+  }
+
+  27.2% {
+    translate: -74.8px 0;
+    animation-timing-function: linear;
+  }
+
+  34.7% {
+    translate: -117px 0;
+    animation-timing-function: linear;
+  }
+
+  36.6% {
+    translate: -122px 0;
+    animation-timing-function: linear;
+  }
+
+  43.8% {
+    translate: -134px 0;
+    animation-timing-function: ease-out;
+  }
+
+  48.4%,
+  71.9% {
+    translate: -136px 0;
+    animation-timing-function: ease-in;
+  }
+
+  89.1%,
+  100% {
+    translate: -150px 0;
+    animation-timing-function: linear;
+  }
+}
+
+@keyframes mascot-trip {
+  0% {
+    transform: translateY(0px) scale(1, 1);
+    animation-timing-function: ease-out;
+  }
+
+  3.4% {
+    transform: translateY(0px) scale(1.1, 0.86);
+    animation-timing-function: ease-out;
+  }
+
+  8% {
+    transform: translateY(-17px) scale(0.95, 1.07);
+    animation-timing-function: ease-in;
+  }
+
+  12.5% {
+    transform: translateY(0px) scale(1.05, 0.95);
+    animation-timing-function: ease-out;
+  }
+
+  13.4% {
+    transform: translateY(0px) scale(1.09, 0.88);
+    animation-timing-function: ease-in-out;
+  }
+
+  14.4% {
+    transform: translateY(0px) scale(1.03, 0.97);
+    animation-timing-function: ease-out;
+  }
+
+  18.3% {
+    transform: translateY(-15px) scale(0.95, 1.07);
+    animation-timing-function: ease-in;
+  }
+
+  21.6% {
+    transform: translateY(-1px) scale(1.03, 0.97);
+    animation-timing-function: linear;
+  }
+
+  24.1% {
+    transform: translateY(-4.3px) scale(1, 1);
+    animation-timing-function: linear;
+  }
+
+  25.6% {
+    transform: translateY(-6.9px) scale(1, 1);
+    animation-timing-function: linear;
+  }
+
+  27.2% {
+    transform: translateY(-7.5px) scale(1, 1);
+    animation-timing-function: ease-out;
+  }
+
+  30.9% {
+    transform: translateY(-20px) scale(1, 1);
+    animation-timing-function: ease-in;
+  }
+
+  34.7% {
+    transform: translateY(-3px) scale(0.98, 1.03);
+    animation-timing-function: ease-out;
+  }
+
+  36.4% {
+    transform: translateY(0px) scale(1.28, 0.68);
+    animation-timing-function: ease-in-out;
+  }
+
+  37.5% {
+    transform: translateY(0px) scale(1.12, 0.88);
+    animation-timing-function: ease-out;
+  }
+
+  40.3% {
+    transform: translateY(-10px) scale(0.96, 1.05);
+    animation-timing-function: ease-in;
+  }
+
+  43.8% {
+    transform: translateY(0px) scale(1.03, 0.97);
+    animation-timing-function: ease-out;
+  }
+
+  45% {
+    transform: translateY(0px) scale(1.09, 0.9);
+    animation-timing-function: ease-in-out;
+  }
+
+  48.1%,
+  75% {
+    transform: translateY(0px) scale(1, 1);
+    animation-timing-function: ease-in;
+  }
+
+  89.1%,
+  100% {
+    transform: translateY(165px) scale(1, 1);
+  }
+}
+
+@keyframes mascot-trip-turn {
+  21.6% {
+    transform: rotate(0deg);
+    animation-timing-function: ease-in;
+  }
+
+  24.1% {
+    transform: rotate(-14deg);
+    animation-timing-function: linear;
+  }
+
+  25.6% {
+    transform: rotate(-28deg);
+    animation-timing-function: linear;
+  }
+
+  27.2% {
+    transform: rotate(-45deg);
+    animation-timing-function: linear;
+  }
+
+  34.7% {
+    transform: rotate(-138deg);
+    animation-timing-function: ease-out;
+  }
+
+  37.5% {
+    transform: rotate(-154deg);
+    animation-timing-function: linear;
+  }
+
+  43.8% {
+    transform: rotate(-186deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  47.2% {
+    transform: rotate(-175deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  50.6% {
+    transform: rotate(-182deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  53.8%,
+  70.3% {
+    transform: rotate(-180deg);
+    animation-timing-function: ease-in;
+  }
+
+  89.1%,
+  100% {
+    transform: rotate(-250deg);
+  }
+}
+
+@keyframes mascot-ear-trip {
+  0%,
+  3.4% {
+    transform: rotate(0deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  8% {
+    transform: rotate(-16deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  12.5% {
+    transform: rotate(12deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  18.3% {
+    transform: rotate(-16deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  21.6% {
+    transform: rotate(8deg);
+    animation-timing-function: ease-out;
+  }
+
+  24.7% {
+    transform: rotate(-34deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  27.2% {
+    transform: rotate(-48deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  30.9% {
+    transform: rotate(-12deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  34.7% {
+    transform: rotate(-24deg);
+    animation-timing-function: ease-out;
+  }
+
+  36.4% {
+    transform: rotate(-86deg);
+    animation-timing-function: ease-out;
+  }
+
+  40.3% {
+    transform: rotate(-46deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  45%,
+  60.9% {
+    transform: rotate(-74deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  63.7% {
+    transform: rotate(-56deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  66.6%,
+  75% {
+    transform: rotate(-74deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  89.1%,
+  100% {
+    transform: rotate(-10deg);
+  }
+}
+
+@keyframes mascot-shadow-trip {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+    animation-timing-function: ease-in-out;
+  }
+
+  8% {
+    transform: scale(0.82, 1);
+    animation-timing-function: ease-in-out;
+  }
+
+  12.5%,
+  14.4% {
+    transform: scale(1);
+    animation-timing-function: ease-in-out;
+  }
+
+  18.3% {
+    transform: scale(0.82, 1);
+    animation-timing-function: ease-in-out;
+  }
+
+  21.6% {
+    transform: scale(1);
+    animation-timing-function: ease-in-out;
+  }
+
+  30.9% {
+    transform: scale(0.72, 1);
+    animation-timing-function: ease-in-out;
+  }
+
+  36.4% {
+    transform: scale(1.3, 1);
+    animation-timing-function: ease-in-out;
+  }
+
+  40.3% {
+    transform: scale(0.88, 1);
+    animation-timing-function: ease-in-out;
+  }
+
+  43.8%,
+  75% {
+    opacity: 1;
+    transform: scale(1);
+    animation-timing-function: ease-in-out;
+  }
+
+  82.8%,
+  100% {
+    opacity: 0;
+    transform: scale(0.7, 1);
+  }
+}
+
+// Upside down it hangs towards the ground, off the eyes.
+@keyframes mascot-blindfold-slip {
+  0%,
+  37.2% {
+    transform: translateY(0);
+    animation-timing-function: ease-in;
+  }
+
+  44.4% {
+    transform: translateY(-27px);
+    animation-timing-function: ease-out;
+  }
+
+  48.8%,
+  100% {
+    transform: translateY(-23px);
+  }
+}
+
+// The stone drops into the way. The foot pushes and tips it, it rocks back when Tia has gone over it,
+// and in the end it falls after Tia.
+@keyframes mascot-pebble {
+  0% {
+    opacity: 0;
+    transform: translateY(-46px) rotate(-70deg);
+    animation-timing-function: ease-in;
+  }
+
+  3.4% {
+    opacity: 1;
+    animation-timing-function: ease-in;
+  }
+
+  7.8% {
+    transform: rotate(8deg) scale(1.12, 0.86);
+    animation-timing-function: ease-out;
+  }
+
+  10.3% {
+    transform: translateY(-6px) rotate(3deg);
+    animation-timing-function: ease-in;
+  }
+
+  12.8%,
+  21.6% {
+    transform: rotate(0deg);
+    animation-timing-function: ease-out;
+  }
+
+  23.4% {
+    transform: translateX(-3px) rotate(-15deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  27.2% {
+    transform: translateX(-4px) rotate(-9deg);
+    animation-timing-function: ease-out;
+  }
+
+  29.7% {
+    transform: translateX(-2px) rotate(12deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  32.5% {
+    transform: translateX(-2px) rotate(-5deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  35%,
+  83.8% {
+    transform: translateX(-2px);
+    animation-timing-function: ease-in-out;
+  }
+
+  86.2% {
+    transform: translateX(-2px) rotate(9deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  89.4% {
+    transform: translateX(-3px) rotate(-12deg);
+    animation-timing-function: ease-in;
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate(-12px, 64px) rotate(-150deg);
+  }
+}
+
+// The leaves that the landing throws up on both sides.
+@keyframes mascot-trip-leaf {
+  0% {
+    opacity: 0;
+    transform: translate(-119px, 66px) scale(0.5);
+  }
+
+  20% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(calc(-119px + var(--dx) * 2), calc(66px + var(--dy) * 2))
+      rotate(var(--rot)) scale(1.4);
+  }
+}
+
 @keyframes mascot-flyleaf {
   0% {
     opacity: 0;

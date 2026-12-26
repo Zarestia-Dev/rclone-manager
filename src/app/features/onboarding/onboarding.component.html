@@ -202,21 +202,6 @@
       </div>
     </div>
 
-    @if (currentCard()?.key === 'selectConfig') {
-      <app-tia-says class="tia-says" side="left">
-        <p>
-          {{
-            'onboarding.configHint'
-              | translate
-                : {
-                    default: 'onboarding.options.default' | translate,
-                    custom: 'onboarding.options.custom' | translate,
-                  }
-          }}
-        </p>
-      </app-tia-says>
-    }
-
     <!-- Screen readers hear the new step; the slide itself changes without moving focus. -->
     <p class="cdk-visually-hidden" aria-live="polite">
       @if (stepChanged()) {

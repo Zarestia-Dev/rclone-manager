@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { it } from 'vitest';
 import { RcloneValueMapperService } from './rclone-value-mapper.service';
 import { RcConfigOption } from '@app/types';
+import { optionKey } from './utils/remote-config.utils';
 
 describe('RcloneValueMapperService', () => {
   let service: RcloneValueMapperService;
@@ -211,6 +212,45 @@ describe('RcloneValueMapperService', () => {
       expect(service.isDefaultValue('def', field)).toBe(true);
       expect(service.isDefaultValue('', field)).toBe(true);
       expect(service.isDefaultValue('other', field)).toBe(false);
+    });
+  });
+
+  describe('cleanData', () => {
+    const transfers = { Name: 'transfers', FieldName: 'Transfers', Type: 'int' };
+    const field = (option: object): RcConfigOption =>
+      ({ Name: 'x', FieldName: 'X', Help: '', DefaultStr: '', ...option }) as RcConfigOption;
+    const clean = (value: unknown, option: object): Record<string, unknown> => {
+      const definition = field(option);
+      return service.cleanData({ [optionKey(definition)]: value }, [definition]);
+    };
+
+    it('leaves out the default while the global value is the default too', () => {
+      const option = { ...transfers, Default: 4, DefaultStr: '4' };
+      expect(clean(4, option)).toEqual({});
+      expect(clean(4, { ...option, Value: 4 })).toEqual({});
+      expect(Object.values(clean(6, { ...option, Value: 4 }))).toEqual([6]);
+    });
+
+    it('keeps the default where the global value is another one', () => {
+      const option = { ...transfers, Default: 4, DefaultStr: '4', Value: 8 };
+      expect(Object.values(clean(4, option))).toEqual([4]);
+      expect(
+        Object.values(
+          clean(false, { Type: 'bool', Default: false, DefaultStr: 'false', Value: true })
+        )
+      ).toEqual([false]);
+      expect(
+        Object.values(clean([], { Type: 'stringArray', Default: null, Value: ['a'] }))
+      ).toEqual([[]]);
+      expect(Object.values(clean('', { Type: 'string', Default: '', Value: 'agent' }))).toEqual([
+        '',
+      ]);
+    });
+
+    it('takes an emptied field as not set', () => {
+      const option = { ...transfers, Default: 4, DefaultStr: '4', Value: 8 };
+      expect(clean('', option)).toEqual({});
+      expect(clean(null, option)).toEqual({});
     });
   });
 
