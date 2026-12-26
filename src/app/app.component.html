@@ -17,12 +17,7 @@
       <ng-container
         *ngComponentOutlet="modalService.dialogComponent(); injector: modalService.dialogInjector"
       ></ng-container>
-    } @else if (
-      !completedOnboarding() &&
-      !nautilusService.isStandaloneWindow() &&
-      !flowOverlayService.isStandaloneWindow() &&
-      !mainUiOverlayService.isStandaloneWindow()
-    ) {
+    } @else if (!completedOnboarding() && !standaloneView()) {
       @defer (on immediate) {
         <app-onboarding (completed)="finishOnboarding()"></app-onboarding>
       }

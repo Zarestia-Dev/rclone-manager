@@ -287,19 +287,15 @@ export class PathFieldComponent {
   private async pickLocal(): Promise<void> {
     const group = this.control();
     const current = this.path();
-    try {
-      const selected =
-        this.pickerSelection() === 'files'
-          ? await this.fileSystem.selectFile(current)
-          : await this.fileSystem.selectFolder(this.requireEmpty(), current);
-      if (!selected) return;
-      this.dirty.emit();
-      group.get('path')?.setValue(selected);
-      group.get('type')?.setValue('local');
-      group.get('remote')?.setValue('');
-    } catch (error) {
-      console.error('Local picker error:', error);
-    }
+    const selected =
+      this.pickerSelection() === 'files'
+        ? await this.fileSystem.selectFile(current)
+        : await this.fileSystem.selectFolder(this.requireEmpty(), current);
+    if (!selected) return;
+    this.dirty.emit();
+    group.get('path')?.setValue(selected);
+    group.get('type')?.setValue('local');
+    group.get('remote')?.setValue('');
   }
 
   private async pickRemote(): Promise<void> {

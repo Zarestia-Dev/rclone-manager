@@ -82,8 +82,8 @@ describe('WizardState', () => {
   const navigateToQuickRun = vi.fn();
   const navigateToWorkflow = vi.fn();
   const showError = vi.fn();
-  /** The history entries the wizard opened: what to call when the system takes one away, and how it gives one back. */
-  let layers: { close: () => void; release: ReturnType<typeof vi.fn> }[] = [];
+  /** What the back button of the system does past the first screen, and when. */
+  let layer: { open: () => boolean; close: () => void };
 
   const create = async (data: unknown = null): Promise<WizardState> => {
     TestBed.configureTestingModule({
@@ -126,10 +126,8 @@ describe('WizardState', () => {
         {
           provide: NavigationHistoryService,
           useValue: {
-            openLayer: (close: () => void): (() => void) => {
-              const release = vi.fn();
-              layers.push({ close, release });
-              return release;
+            layerWhile: (open: () => boolean, close: () => void): void => {
+              layer = { open, close };
             },
           },
         },
@@ -172,7 +170,6 @@ describe('WizardState', () => {
     appendJob.mockReset();
     quickRuns.set([]);
     standalone = false;
-    layers = [];
     confirmModal.mockReset().mockResolvedValue(true);
     navigateToRemote.mockReset();
     navigateToQuickRun.mockReset();
@@ -662,63 +659,33 @@ describe('WizardState', () => {
   });
 
   describe('the back button of the system', () => {
-    /** The effect that keeps the entries in step with the screens runs on a change detection pass. */
-    const sync = async (): Promise<void> => {
-      TestBed.tick();
-      await settle();
-    };
-
-    it('opens one history entry for each step forward and gives them back going back', async () => {
+    it('closes the wizard on its first screen and goes one step back on any other', async () => {
       const component = await create();
-      await sync();
-      expect(layers).toHaveLength(0);
+      expect(layer.open()).toBe(false);
 
-      component.chooseGoal('backup');
-      await sync();
-      expect(layers).toHaveLength(1);
-
-      component.answer('keep');
-      await settle();
-      await sync();
-      expect(component.step()).toBe('where');
-      expect(layers).toHaveLength(2);
-
-      component.back();
-      await sync();
-      expect(layers[1].release).toHaveBeenCalledTimes(1);
-      expect(layers[0].release).not.toHaveBeenCalled();
-    });
-
-    it('goes one step back, not out of the wizard, when the system takes an entry away', async () => {
-      const component = await create();
       component.chooseGoal('backup');
       component.answer('keep');
       await settle();
-      await sync();
       expect(component.step()).toBe('where');
+      expect(layer.open()).toBe(true);
 
-      layers[1].close();
+      layer.close();
       expect(component.step()).toBe('question');
+      layer.close();
+      expect(component.step()).toBe('goal');
+      expect(layer.open()).toBe(false);
       expect(close).not.toHaveBeenCalled();
-      await sync();
-      // The entry the system took is not given back a second time.
-      expect(layers).toHaveLength(2);
     });
 
-    it('keeps the screen while it saves, and puts the entry back', async () => {
+    it('keeps the screen while it saves', async () => {
       const component = await create();
       component.step.set('working');
-      await sync();
-      const before = layers.length;
-      layers[before - 1].close();
+      expect(layer.open()).toBe(true);
+      layer.close();
       expect(component.step()).toBe('working');
-      await settle();
-      // One new entry stands in for the one the system took.
-      expect(layers.length).toBe(before + 1);
-      expect(layers[before].release).not.toHaveBeenCalled();
     });
 
-    it('lets the system go back from the end to the first screen', async () => {
+    it('goes back from the end to the first screen', async () => {
       const component = await create();
       component.chooseGoal('download');
       await settle();
@@ -729,22 +696,9 @@ describe('WizardState', () => {
       });
       await component.apply();
       expect(component.step()).toBe('done');
-      await sync();
-      expect(layers.filter(l => l.release.mock.calls.length === 0)).toHaveLength(1);
 
-      layers[layers.length - 1].close();
+      layer.close();
       expect(component.step()).toBe('goal');
-    });
-
-    it('gives every entry back when the wizard goes away', async () => {
-      const component = await create();
-      component.chooseGoal('backup');
-      component.answer('keep');
-      await settle();
-      await sync();
-      TestBed.resetTestingModule();
-      expect(layers.every(l => l.release.mock.calls.length === 1)).toBe(true);
-      expect(component.step()).toBe('where');
     });
   });
 

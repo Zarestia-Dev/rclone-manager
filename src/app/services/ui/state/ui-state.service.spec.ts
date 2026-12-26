@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { DestroyableInjector, Injector, runInInjectionContext, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { AppSettingsService } from '../../settings/app-settings.service';
@@ -18,7 +18,7 @@ describe('UiStateService layout editing', () => {
     vi.stubGlobal('__TAURI_INTERNALS__', undefined);
     TestBed.configureTestingModule({
       providers: [
-        { provide: NavigationHistoryService, useValue: { openLayer: vi.fn(() => vi.fn()) } },
+        { provide: NavigationHistoryService, useValue: { layerWhile: vi.fn() } },
         { provide: WindowService, useValue: { isMaximized: signal(false) } },
         {
           provide: LocalStorageService,
@@ -97,6 +97,29 @@ describe('UiStateService layout editing', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(service.isEditingLayout()).toBe(false);
   });
+
+  it('keeps the drawer of a view that was opened again before the old one is gone', () => {
+    const parent = TestBed.inject(Injector);
+    const show = (open: boolean): DestroyableInjector => {
+      const injector = Injector.create({ providers: [], parent });
+      runInInjectionContext(injector, () =>
+        service.registerMobileSidebar({
+          view: 'main_menu',
+          isOver: signal(true),
+          isOpen: signal(open),
+          close: vi.fn(),
+        })
+      );
+      return injector;
+    };
+    const old = show(false);
+    const current = show(true);
+    expect(service.mobileSidebarOpen()).toBe(true);
+    old.destroy();
+    expect(service.mobileSidebarOpen()).toBe(true);
+    current.destroy();
+    expect(service.mobileSidebarOpen()).toBe(false);
+  });
 });
 
 describe('UiStateService profile request', () => {
@@ -104,7 +127,7 @@ describe('UiStateService profile request', () => {
     vi.stubGlobal('__TAURI_INTERNALS__', undefined);
     TestBed.configureTestingModule({
       providers: [
-        { provide: NavigationHistoryService, useValue: { openLayer: vi.fn(() => vi.fn()) } },
+        { provide: NavigationHistoryService, useValue: { layerWhile: vi.fn() } },
         { provide: WindowService, useValue: { isMaximized: signal(false) } },
         {
           provide: LocalStorageService,

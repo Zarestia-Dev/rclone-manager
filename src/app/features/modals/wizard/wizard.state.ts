@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, debounceTime, distinctUntilChanged, firstValueFrom, merge } from 'rxjs';
@@ -589,51 +589,6 @@ export class WizardState {
     this.isChain() ? 3 : 3 + (this.goal()?.questions.length ?? 0) + (this.hasWhen() ? 1 : 0)
   );
 
-  // ── The back button of the system ────────────────────────────────────────
-
-  /**
-   * How many steps the user has gone forward from the first screen. Each one is a history entry,
-   * so the back gesture of a phone (or the back button of a mouse) goes one step back instead of
-   * closing the whole wizard and losing the answers.
-   */
-  readonly depth = computed(() => {
-    const answered = Object.keys(this.answers()).length;
-    // A new job of a workflow starts over on top of the list of its jobs.
-    const open = this.addingJob() ? 2 : 0;
-    switch (this.step()) {
-      case 'goal':
-        return open;
-      case 'question':
-      case 'where':
-      case 'chain':
-        return 1 + answered + open;
-      case 'when':
-        return 2 + answered + open;
-      case 'review':
-      case 'working':
-        return 2 + answered + (this.hasWhen() ? 1 : 0) + open;
-      default:
-        return 1 + open;
-    }
-  });
-  private readonly layers: (() => void)[] = [];
-
-  private syncLayers(): void {
-    const wanted = this.depth();
-    while (this.layers.length < wanted) {
-      this.layers.push(this.history.openLayer(() => this.onLayerClosed()));
-    }
-    while (this.layers.length > wanted) this.layers.pop()?.();
-  }
-
-  /** The system took the top history entry away: go back the step it stood for. */
-  private onLayerClosed(): void {
-    this.layers.pop();
-    this.back();
-    // Registering a layer while the history restores itself would be too early.
-    queueMicrotask(() => this.syncLayers());
-  }
-
   // ── Preview and result ───────────────────────────────────────────────────
   readonly preview = signal<PreviewState>({ state: 'idle' });
   readonly previewResult = computed(() => {
@@ -844,14 +799,13 @@ export class WizardState {
   readonly flowDirection = computed(() => FLOW_DIRECTION[this.plan()?.flow ?? 'browse']);
 
   constructor() {
-    effect(() => {
-      this.depth();
-      untracked(() => this.syncLayers());
-    });
-    inject(DestroyRef).onDestroy(() => {
-      while (this.layers.length) this.layers.pop()?.();
-      clearTimeout(this.portTimer);
-    });
+    // Past the first screen, the back gesture of a phone goes one step back instead of closing the
+    // whole wizard and losing the answers.
+    this.history.layerWhile(
+      () => this.step() !== 'goal' || !!this.addingJob(),
+      () => this.back()
+    );
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.portTimer));
     // The signals follow what the fields hold at once; the measurements wait for a pause in typing.
     const local = this.localGroup.controls.path;
     const cloud = this.cloudGroup.controls.path;
@@ -1082,7 +1036,7 @@ export class WizardState {
   back(): void {
     switch (this.step()) {
       case 'working':
-        // Nothing to go back to while it saves; the layer the gesture used is put back.
+        // Nothing to go back to while it saves.
         return;
       case 'done':
         this.startOver();
@@ -1252,26 +1206,21 @@ export class WizardState {
   /** Makes a Windows mount in a new folder inside the folder the user picks. */
   async selectMountParent(): Promise<void> {
     const previous = this.localPath();
-    try {
-      const selected = await this.service.pickFolder();
-      if (!selected || this.localPath() !== previous) return;
-      const target = pathUtils.windowsMountFolderTarget(
-        selected,
-        previous,
-        this.remoteName(),
-        this.mountVolumeName.value
+    const selected = await this.service.pickFolder();
+    if (!selected || this.localPath() !== previous) return;
+    const target = pathUtils.windowsMountFolderTarget(
+      selected,
+      previous,
+      this.remoteName(),
+      this.mountVolumeName.value
+    );
+    if (!target) {
+      this.notifications.showWarning(
+        this.translate.instant('wizards.appOperation.mountFolderLocalDrive')
       );
-      if (!target) {
-        this.notifications.showWarning(
-          this.translate.instant('wizards.appOperation.mountFolderLocalDrive')
-        );
-        return;
-      }
-      this.setLocalPath(target);
-    } catch (error) {
-      // Closing the picker is not a failure.
-      console.debug('[Wizard] No mount folder picked:', error);
+      return;
     }
+    this.setLocalPath(target);
   }
 
   chooseHomeFolder(name: string): void {
@@ -1701,10 +1650,7 @@ export class WizardState {
     this.dialogRef.close();
   }
 
-  /**
-   * Before the app goes somewhere: the wizard has an entry in the history, and closing it goes
-   * back to where the wizard was opened.
-   */
+  /** Before the app goes somewhere: a dialog gives focus back to the old place when it is closed. */
   private async closeFirst(): Promise<void> {
     const closed = firstValueFrom(this.dialogRef.afterClosed());
     this.close();

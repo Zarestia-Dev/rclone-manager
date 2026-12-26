@@ -30,6 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Android: The Back Button** — Back now leaves what is on the screen, one step at a time: a dialog, a search or selection, the folder, the open remote or Quick Run, then Flow or the file browser, and at last the app. Before, it went through every place you had visited, like a web browser.
 - **Workflow Recipes** — **Presets & Recipes** is now **Recipes**, with short names, and each recipe opens laid out and fully in view, at the step that needs a folder first. Folders are left for you to choose instead of made-up ones, a recipe is stored only when you save or run it, so its schedule does not start before, and each one now also tells you when something fails. **Safe Sync with Failure Alert** did the same as the daily backup, and **Smart Drift Check** checked what a sync checks anyway; both are gone. Workflows you made from them stay as they are.
 - **Clearer Menus for Remotes and Quick Runs** — The ⋮ menu of a remote is now the same in the main view and in **Quick Run**, with an icon for every entry. What deletes something is at the end and red: **Empty Trash**, **Reset Settings** and **Delete Remote**. The menu of a Quick Run holds only what is about that Quick Run; click the name of its remote for the rest.
 - **Disk Usage Says Why** — The **Disk Usage** card now shows the reason when it cannot read a remote; it was only in a tooltip before.
@@ -47,6 +48,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Closing a Dialog Moved What Was Behind It** — Closing a dialog could close the file browser or Flow behind it, or play its sliding animation again, for example when the app starts in the file browser or when the dialog was opened while the file browser was still loading.
+- **A Second File Browser on Top of the First** — When the app starts in the file browser, `Ctrl + B` and the links to a folder opened another one over it. They now use the one that is there.
+- **Forward With a Dialog Open** — The browser's Forward button opened the next place over an open dialog. Like Back, it now closes the dialog first.
+- **A View Closed and Opened Again Quickly** — The window title stayed “RClone Manager” over the file browser, and on a phone the Back Button did not close the sidebar of the file browser, Flow or the main view. The title also kept the folder's name in Flow when the app starts in the file browser.
+- **Changing the Default View While It Is Open** — When Flow, the file browser or the main view was open over another one and became the default view in Preferences, closing it showed the same view again.
+- **Picking a Folder Changed the File Browser** — After a folder was picked in a dialog, or the picker was cancelled, the file browser behind it could jump to another folder.
+- **Escape in the File Picker** — `Esc` closed the dialog under the picker together with it.
+- **Why a Folder Was Refused** — On the desktop, the message about a folder that cannot be used, for example a mount folder that is not empty, showed a technical text instead of the reason.
 - **Quick Run: Remotes From Environment Variables** — The ⋮ menu offered to clone, export and delete a remote that is set by environment variables, which the app cannot do.
 - **Traditional Chinese: Unmount** — Several buttons and messages called unmounting a remote “uninstall”.
 - **Empty Tab in the Quick Run Editor** — The list of tabs had a second, empty entry named `remote` above **Runtime Remote**. It is gone.

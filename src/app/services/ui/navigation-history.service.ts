@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
-import { Subject, firstValueFrom, take } from 'rxjs';
+import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Subject } from 'rxjs';
 import { AppTab, APP_TABS, FlowSubMode, MainView } from '@app/types';
 import { deepEqual, generatePrefixedId } from 'src/app/shared/utils';
 import { navigationPath, parseNavigationUrl } from 'src/app/shared/utils/navigation-url.utils';
@@ -39,10 +39,8 @@ export class NavigationHistoryService {
   private readonly entry = signal<NavigationEntry | null>(null);
   private readonly storageKey = 'rclone.navigation.end';
   private readonly lastIndex = signal(0);
-  private readonly layers = new Map<
-    string,
-    { close: () => void; index: number; parentIndex: number }
-  >();
+  /** What covers the view, topmost last: dialogs, a search, the drawer of a phone. */
+  private readonly layers: { close: () => void }[] = [];
   private readonly restored = new Subject<NavigationEntry>();
   readonly restored$ = this.restored.asObservable();
   readonly current = this.entry.asReadonly();
@@ -56,13 +54,15 @@ export class NavigationHistoryService {
   private committed: NavigationEntry | null = null;
   private scheduled = false;
   private restoring = false;
-  private closingLayer: number | null = null;
-  private closingLayerBase: NavigationEntry | null = null;
+  /** Back or Forward closed a layer, and the browser is on its way back to the entry it left for that. */
+  private returning = false;
+  private returnTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
     this.window.addEventListener('popstate', this.onPopState);
     this.destroyRef.onDestroy(() => {
       this.window.removeEventListener('popstate', this.onPopState);
+      clearTimeout(this.returnTimer);
       this.restored.complete();
     });
   }
@@ -121,15 +121,12 @@ export class NavigationHistoryService {
     this.update({ ...current, main });
   }
 
-  updateNautilus(nautilus: NautilusNavigation, replace = false): void {
+  updateNautilus(nautilus: NautilusNavigation): void {
     const current = this.entry();
     if (!current || this.restoring) return;
-    const next = { ...current, nautilus };
-    if (replace && !current.nautilus) {
-      this.replaceNautilus(nautilus);
-    } else {
-      this.update(next);
-    }
+    // The first folder belongs to the entry that opened the file browser.
+    if (current.nautilus) this.update({ ...current, nautilus });
+    else this.replaceNautilus(nautilus);
   }
 
   replaceNautilus(nautilus: NautilusNavigation): void {
@@ -138,7 +135,7 @@ export class NavigationHistoryService {
     if (!current) return;
     const next = { ...current, nautilus };
     this.entry.set(next);
-    this.write(next, true);
+    if (!this.returning) this.write(next, true);
   }
 
   back(): void {
@@ -151,64 +148,37 @@ export class NavigationHistoryService {
     if (this.canGoForward()) this.window.history.forward();
   }
 
-  /** Registers a transient surface so Back closes it before leaving its parent view. */
-  openLayer(close: () => void, options: { preserveNavigationOnClose?: boolean } = {}): () => void {
-    if (this.closingLayer !== null) {
-      // A replacement dialog belongs to the parent reached by the pending traversal.
-      let release: (() => void) | undefined;
-      const subscription = this.restored$.pipe(take(1)).subscribe(() => {
-        release = this.openLayer(close, options);
-      });
-      return () => {
-        subscription.unsubscribe();
-        release?.();
-      };
-    }
+  /**
+   * Registers something that covers the view, so Back and Forward close it first. It is not
+   * a history entry: closing it any other way changes nothing in the browser. When `close` leaves it
+   * open, for example to ask about unsaved changes, it stays registered until it is released.
+   */
+  openLayer(close: () => void): () => void {
     this.flush();
-    const parent = this.entry();
-    if (!parent)
-      return () => {
-        // No layer can be registered before history initialization.
-      };
-    const id = generatePrefixedId('layer');
-    const entry = { ...parent, index: parent.index + 1 };
-    this.layers.set(id, { close, index: entry.index, parentIndex: parent.index });
-    this.entry.set(entry);
-    this.lastIndex.set(entry.index);
-    this.rememberEnd(entry);
-    this.write(entry, false);
-
+    const entry = this.entry();
+    // On the first entry the browser's Back would leave the app instead of asking for the layer.
+    if (entry?.index === 0) this.push({ ...entry, index: 1, origin: 1 });
+    const layer = { close };
+    this.layers.push(layer);
     return () => {
-      const layer = this.layers.get(id);
-      if (!layer) return;
-      this.layers.delete(id);
-      const child = [...this.layers.values()].find(child => child.index > layer.index);
-      if (child) {
-        // Closing a covered surface must not close the surface above it.
-        child.parentIndex = layer.parentIndex;
-        return;
-      }
-      const current = this.entry();
-      if (!current || current.index < layer.index || this.restoring) return;
-      if (this.closingLayer !== null) {
-        this.closingLayer = Math.min(this.closingLayer, layer.parentIndex);
-        return;
-      }
-      // Sidebar selections belong to the underlying view, even when their
-      // history update was flushed before the sidebar's closing effect ran.
-      if (options.preserveNavigationOnClose) this.closingLayerBase = parent;
-      this.closingLayer = layer.parentIndex;
-      this.window.history.go(layer.parentIndex - current.index);
+      const index = this.layers.indexOf(layer);
+      if (index >= 0) this.layers.splice(index, 1);
     };
   }
 
-  /**
-   * Waits for the way back of a surface that was just closed. That arrives a moment later and
-   * restores the view under the surface, which would close what was opened in the meantime.
-   */
-  async layersClosed(): Promise<void> {
-    if (this.closingLayer !== null)
-      await firstValueFrom(this.restored$, { defaultValue: undefined });
+  /** Keeps a layer for as long as `open` is true. Needs an injection context. */
+  layerWhile(open: () => boolean, close: () => void): void {
+    const isOpen = computed(open);
+    effect(onCleanup => {
+      if (isOpen()) onCleanup(untracked(() => this.openLayer(close)));
+    });
+  }
+
+  /** Closes what is on top of the view; false when nothing is. */
+  closeTopLayer(): boolean {
+    const top = this.layers.at(-1);
+    top?.close();
+    return !!top;
   }
 
   private update(next: NavigationEntry): void {
@@ -224,75 +194,58 @@ export class NavigationHistoryService {
   private flush(): void {
     this.scheduled = false;
     const entry = this.entry();
-    if (!entry || this.restoring || this.closingLayer !== null) return;
+    if (!entry || this.restoring || this.returning) return;
     if (deepEqual(entry, this.committed)) return;
-    if (
-      this.committed &&
-      navigationPath(entry.main, entry.nautilus) ===
-        navigationPath(this.committed.main, this.committed.nautilus) &&
-      (entry.main.view !== 'nautilus' || deepEqual(entry.nautilus, this.committed.nautilus))
-    ) {
+    if (this.committed && isSamePlace(entry, this.committed)) {
       this.write(entry, true);
       return;
     }
     const index = (this.committed?.index ?? 0) + 1;
     const origin = entry.main.view === this.committed?.main.view ? entry.origin : index;
-    const next = { ...entry, index, origin };
-    this.entry.set(next);
-    this.lastIndex.set(next.index);
-    this.rememberEnd(next);
-    this.write(next, false);
+    this.push({ ...entry, index, origin });
+  }
+
+  private push(entry: NavigationEntry): void {
+    this.entry.set(entry);
+    this.lastIndex.set(entry.index);
+    this.rememberEnd(entry);
+    this.write(entry, false);
   }
 
   private readonly onPopState = (event: PopStateEvent): void => {
     const entry: unknown = event.state?.rcloneNavigation;
     if (!isNavigationEntry(entry) || entry.session !== this.session) return;
-    if (this.closingLayer !== null && entry.index > this.closingLayer) {
-      this.window.history.go(this.closingLayer - entry.index);
+    const current = this.entry();
+    clearTimeout(this.returnTimer);
+    if (current && entry.index === current.index) {
+      this.returning = false;
+      this.flush();
       return;
     }
+    // Forward too: it would open the next place over or under what is still open.
+    if (current && this.closeTopLayer()) {
+      this.returnTo(current.index);
+      return;
+    }
+    this.returning = false;
     this.scheduled = false;
-    const pending = this.entry();
     this.lastIndex.update(index => Math.max(index, entry.index));
-    const baseline = this.closingLayerBase ?? this.committed;
-    const keepPending =
-      this.closingLayer !== null &&
-      baseline &&
-      pending &&
-      (!deepEqual(pending.main, baseline.main) || !deepEqual(pending.nautilus, baseline.nautilus));
-    this.closingLayer = null;
-    this.closingLayerBase = null;
-    if (keepPending && pending) {
-      this.write(entry, true, this.window.location.href);
-      const main = !deepEqual(pending.main, baseline?.main) ? pending.main : entry.main;
-      const next = {
-        ...entry,
-        index: entry.index + 1,
-        origin: main.view === entry.main.view ? entry.origin : entry.index + 1,
-        main,
-        nautilus: !deepEqual(pending.nautilus, baseline?.nautilus)
-          ? pending.nautilus
-          : entry.nautilus,
-      };
-      this.entry.set(next);
-      this.lastIndex.set(next.index);
-      this.rememberEnd(next);
-      this.write(next, false);
-      this.restore(next);
-      return;
-    }
     this.restore(entry);
+    // The entry under the first layer shows the same place, so Back goes past it.
+    if (entry.index === 0 && current && isSamePlace(entry, current)) this.window.history.back();
   };
+
+  /** Several quick presses arrive one after another, so it waits for the last of them. */
+  private returnTo(index: number): void {
+    this.returning = true;
+    this.returnTimer = setTimeout(() => {
+      this.window.history.go(index - this.window.history.state.rcloneNavigation.index);
+    });
+  }
 
   private restore(entry: NavigationEntry): void {
     this.restoring = true;
     try {
-      for (const [id, layer] of [...this.layers].reverse()) {
-        if (entry.index < layer.index) {
-          this.layers.delete(id);
-          layer.close();
-        }
-      }
       this.entry.set(entry);
       this.write(entry, true, this.window.location.href);
       this.restored.next(entry);
@@ -328,6 +281,14 @@ export class NavigationHistoryService {
     }
     return target.pathname + target.search;
   }
+}
+
+/** Whether both entries show the same thing; a selection in a hidden view makes no difference. */
+function isSamePlace(a: NavigationEntry, b: NavigationEntry): boolean {
+  return (
+    navigationPath(a.main, a.nautilus) === navigationPath(b.main, b.nautilus) &&
+    (a.main.view !== 'nautilus' || deepEqual(a.nautilus, b.nautilus))
+  );
 }
 
 function isMainView(value: string | null): value is MainView {

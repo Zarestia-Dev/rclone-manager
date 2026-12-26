@@ -1,14 +1,13 @@
-import { signal } from '@angular/core';
+import { Injector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { NautilusSelectionService } from './nautilus-selection.service';
-import { NautilusService } from './nautilus.service';
+import { FILE_PICKER } from './nautilus.service';
 import { NautilusTabService } from './nautilus-tab.service';
 import { Entry, FileBrowserItem, FilePickerConfig, fileBrowserItemKey } from '@app/types';
 
 describe('NautilusSelectionService', () => {
   let service: NautilusSelectionService;
-  let pickerStateSignal: ReturnType<typeof signal<{ isOpen: boolean; options?: FilePickerConfig }>>;
   let selectedItemsSignal: ReturnType<typeof signal<Set<string>>>;
   let selectedItemsRightSignal: ReturnType<typeof signal<Set<string>>>;
   let activeSelectionSignal: ReturnType<typeof signal<Set<string>>>;
@@ -59,8 +58,15 @@ describe('NautilusSelectionService', () => {
     meta: { remote: 'local', isLocal: true },
   };
 
+  /** The selection of a file browser that was opened to pick something. */
+  const openAsPicker = (picker: FilePickerConfig): void => {
+    service = Injector.create({
+      providers: [NautilusSelectionService, { provide: FILE_PICKER, useValue: picker }],
+      parent: TestBed.inject(Injector),
+    }).get(NautilusSelectionService);
+  };
+
   beforeEach(() => {
-    pickerStateSignal = signal({ isOpen: false });
     selectedItemsSignal = signal(new Set<string>());
     selectedItemsRightSignal = signal(new Set<string>());
     activeSelectionSignal = signal(new Set<string>());
@@ -68,10 +74,6 @@ describe('NautilusSelectionService', () => {
       selectedItemsSignal.set(sel);
       activeSelectionSignal.set(sel);
     });
-
-    const mockNautilusService = {
-      filePickerState: pickerStateSignal,
-    };
 
     const mockTabService = {
       activePaneIndex: signal(0),
@@ -85,7 +87,6 @@ describe('NautilusSelectionService', () => {
     TestBed.configureTestingModule({
       providers: [
         NautilusSelectionService,
-        { provide: NautilusService, useValue: mockNautilusService },
         { provide: NautilusTabService, useValue: mockTabService },
       ],
     });
@@ -114,18 +115,13 @@ describe('NautilusSelectionService', () => {
 
   describe('isItemSelectable', () => {
     it('returns true for all items when file picker is closed', () => {
-      pickerStateSignal.set({ isOpen: false });
-
       expect(service.isItemSelectable(folderEntry)).toBe(true);
       expect(service.isItemSelectable(fileEntry)).toBe(true);
       expect(service.isItemSelectable(imageEntry)).toBe(true);
     });
 
     it('allows folders when selection is files', () => {
-      pickerStateSignal.set({
-        isOpen: true,
-        options: { mode: 'local', selection: 'files' },
-      });
+      openAsPicker({ mode: 'local', selection: 'files' });
 
       // Folders must always be selectable/navigable in files mode
       expect(service.isItemSelectable(folderEntry)).toBe(true);
@@ -133,10 +129,7 @@ describe('NautilusSelectionService', () => {
     });
 
     it('filters files by allowedExtensions when selection is files', () => {
-      pickerStateSignal.set({
-        isOpen: true,
-        options: { mode: 'local', selection: 'files', allowedExtensions: ['.jpg', '.png'] },
-      });
+      openAsPicker({ mode: 'local', selection: 'files', allowedExtensions: ['.jpg', '.png'] });
 
       // Folder must remain selectable/navigable
       expect(service.isItemSelectable(folderEntry)).toBe(true);
@@ -147,20 +140,14 @@ describe('NautilusSelectionService', () => {
     });
 
     it('normalizes extensions without leading dot', () => {
-      pickerStateSignal.set({
-        isOpen: true,
-        options: { mode: 'local', selection: 'files', allowedExtensions: ['jpg', 'png'] },
-      });
+      openAsPicker({ mode: 'local', selection: 'files', allowedExtensions: ['jpg', 'png'] });
 
       expect(service.isItemSelectable(imageEntry)).toBe(true);
       expect(service.isItemSelectable(fileEntry)).toBe(false);
     });
 
     it('rejects files when selection is folders', () => {
-      pickerStateSignal.set({
-        isOpen: true,
-        options: { mode: 'local', selection: 'folders' },
-      });
+      openAsPicker({ mode: 'local', selection: 'folders' });
 
       expect(service.isItemSelectable(folderEntry)).toBe(true);
       expect(service.isItemSelectable(fileEntry)).toBe(false);
@@ -170,10 +157,7 @@ describe('NautilusSelectionService', () => {
 
   describe('handleItemClick', () => {
     it('does nothing when clicking an unselectable item in picker mode', () => {
-      pickerStateSignal.set({
-        isOpen: true,
-        options: { mode: 'local', selection: 'folders' },
-      });
+      openAsPicker({ mode: 'local', selection: 'folders' });
 
       const event = new MouseEvent('click');
       service.handleItemClick(fileItem, event, 0, 0, [fileItem]);
@@ -189,10 +173,7 @@ describe('NautilusSelectionService', () => {
     });
 
     it('excludes folders from multi-selection range when selection is files', () => {
-      pickerStateSignal.set({
-        isOpen: true,
-        options: { mode: 'local', selection: 'files', multi: true },
-      });
+      openAsPicker({ mode: 'local', selection: 'files', multi: true });
 
       const files = [fileItem, folderItem, imageItem];
 
@@ -214,7 +195,7 @@ describe('NautilusSelectionService', () => {
   });
 
   it.each(['ctrlKey', 'metaKey'] as const)('honors single-selection with %s', modifier => {
-    pickerStateSignal.set({ isOpen: true, options: { mode: 'local', selection: 'files' } });
+    openAsPicker({ mode: 'local', selection: 'files' });
     const files = [fileItem, imageItem];
     service.handleItemClick(fileItem, new MouseEvent('click'), 0, 0, files);
     service.handleItemClick(imageItem, new MouseEvent('click', { [modifier]: true }), 1, 0, files);
@@ -222,10 +203,7 @@ describe('NautilusSelectionService', () => {
   });
 
   it('filters disallowed extensions inside a Shift range', () => {
-    pickerStateSignal.set({
-      isOpen: true,
-      options: { mode: 'local', selection: 'files', multi: true, allowedExtensions: ['jpg'] },
-    });
+    openAsPicker({ mode: 'local', selection: 'files', multi: true, allowedExtensions: ['jpg'] });
     const secondImage = { ...imageItem, entry: { ...imageEntry, Path: 'second.jpg' } };
     const files = [imageItem, fileItem, secondImage];
     service.handleItemClick(imageItem, new MouseEvent('click'), 0, 0, files);
@@ -304,20 +282,17 @@ describe('NautilusSelectionService', () => {
   });
 
   it('does not select a disabled file through its context menu', () => {
-    pickerStateSignal.set({ isOpen: true, options: { mode: 'local', selection: 'folders' } });
+    openAsPicker({ mode: 'local', selection: 'folders' });
     service.handleContextItem(fileItem, 0, [fileItem]);
     expect(syncSelectionMock).not.toHaveBeenCalled();
   });
 
   it('filters lasso selection by picker constraints and ignores missing keys', () => {
-    pickerStateSignal.set({
-      isOpen: true,
-      options: {
-        mode: 'local',
-        selection: 'files',
-        multi: true,
-        allowedExtensions: ['jpg'],
-      },
+    openAsPicker({
+      mode: 'local',
+      selection: 'files',
+      multi: true,
+      allowedExtensions: ['jpg'],
     });
     const files = [folderItem, fileItem, imageItem];
     service.updateSelection(
@@ -331,17 +306,14 @@ describe('NautilusSelectionService', () => {
   });
 
   it('does not select multiple items with selectAll in a single-item picker', () => {
-    pickerStateSignal.set({ isOpen: true, options: { mode: 'local', selection: 'files' } });
+    openAsPicker({ mode: 'local', selection: 'files' });
     service.selectAll(0, [fileItem, imageItem]);
     expect(syncSelectionMock).not.toHaveBeenCalled();
   });
 
   describe('selectAll', () => {
     it('selects all selectable files and excludes folders in files picker mode', () => {
-      pickerStateSignal.set({
-        isOpen: true,
-        options: { mode: 'local', selection: 'files', allowedExtensions: ['.jpg'], multi: true },
-      });
+      openAsPicker({ mode: 'local', selection: 'files', allowedExtensions: ['.jpg'], multi: true });
 
       const files = [fileItem, folderItem, imageItem];
       service.selectAll(0, files);

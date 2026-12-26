@@ -119,8 +119,7 @@ export class AppCommandsService {
 
   /** Lets the local rclone work with a config file of the user, with the remotes in it. */
   private async chooseConfigFile(): Promise<void> {
-    // The picker says itself what went wrong; cancelled, there is nothing to say.
-    const path = await this.fileSystem.selectFile().catch(() => null);
+    const path = await this.fileSystem.selectFile();
     if (!path) return;
     try {
       await this.backend.updateLocalBackendConfigPath(path);

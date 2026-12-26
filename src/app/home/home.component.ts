@@ -134,10 +134,6 @@ export class HomeComponent {
       isOpen: this.isSidebarOpen,
       close: () => this.setSidebarOpen(false),
     });
-
-    this.destroyRef.onDestroy(() => {
-      this.uiStateService.unregisterMobileSidebar('main_menu');
-    });
   }
 
   // --- Layout ---

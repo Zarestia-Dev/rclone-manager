@@ -1827,7 +1827,6 @@
     }
   },
   "backup": {
-    "analyzeFailed": "Analýza súboru zálohy zlyhala",
     "restore": {
       "title": "Obnoviť zálohu",
       "ariaClose": "Zavrieť náhľad obnovy",
@@ -2685,7 +2684,6 @@
       },
       "notifications": {
         "connectionSuccess": "Spojenie bolo úspešné",
-        "fileSelectFailed": "Výber súboru zlyhal",
         "saveFailed": "Uloženie backendu zlyhalo: {{message}}",
         "deleteFailed": "Odstránenie backendu zlyhalo: {{message}}",
         "onlyActiveBackend": "Ak chcete zmeniť konfiguračný súbor tohto backendu, najprv naň prepnite."

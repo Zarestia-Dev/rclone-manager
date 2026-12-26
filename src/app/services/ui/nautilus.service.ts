@@ -1,11 +1,15 @@
 import { VaultService } from '../security/vault.service';
+import { UiStateService } from './state/ui-state.service';
+import { FlowOverlayService } from './flow-overlay.service';
+import { MainUiOverlayService } from './main-ui-overlay.service';
 import { NavigationHistoryService } from './navigation-history.service';
 import type { Tab } from './nautilus-tab.service';
 import {
-  ComponentRef,
   DestroyRef,
   inject,
   Injectable,
+  InjectionToken,
+  Injector,
   signal,
   computed,
   effect,
@@ -14,9 +18,7 @@ import {
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { Subject, merge } from 'rxjs';
-import { Overlay, OverlayRef } from '@angular/cdk/overlay';
-import { ComponentPortal } from '@angular/cdk/portal';
-import { filter, take } from 'rxjs/operators';
+import { filter } from 'rxjs/operators';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { EventListenersService } from 'src/app/services/infrastructure/system/event-listeners.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
@@ -24,7 +26,7 @@ import { buildNautilusPath } from 'src/app/shared/utils/nautilus-url.utils';
 import { RemoteManagementService } from 'src/app/services/remote/remote-management.service';
 import { MountManagementService } from 'src/app/services/operations/mount-management.service';
 import { withMountedWindowsDrives } from 'src/app/shared/utils/path.utils';
-import { takeUntilDestroyed, outputToObservable } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   CACHE_UPDATED,
   FileBrowserItem,
@@ -36,12 +38,15 @@ import {
 import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
 import { isMobile } from '../infrastructure/platform/api-client.service';
 import type { NautilusComponent } from 'src/app/file-browser/nautilus/nautilus.component';
-import { animationsFinished, generatePrefixedId } from 'src/app/shared/utils';
-import { CoveringOverlayService } from './covering-overlay.service';
+import { generatePrefixedId } from 'src/app/shared/utils';
+import { CoveringOverlay, CoveringOverlayService } from './covering-overlay.service';
 
 /** A folder of this computer by its full path, or one in a remote. */
 export type ShownFolder =
   { readonly localPath: string } | { readonly remote: string; readonly path: string };
+
+/** What the file browser that asks for a file or folder is asked for; any other one has none. */
+export const FILE_PICKER = new InjectionToken<FilePickerConfig>('FILE_PICKER');
 
 @Injectable({
   providedIn: 'root',
@@ -62,8 +67,9 @@ export class NautilusService extends TauriBaseService {
   private readonly vault = inject(VaultService);
 
   private readonly navigationHistory = inject(NavigationHistoryService);
-  private releasePickerHistory?: () => void;
-  private readonly overlay = inject(Overlay);
+  private readonly uiState = inject(UiStateService);
+  private readonly flowOverlay = inject(FlowOverlayService);
+  private readonly mainOverlay = inject(MainUiOverlayService);
   private readonly covering = inject(CoveringOverlayService);
   private readonly appSettingsService = inject(AppSettingsService);
   private readonly remoteManagement = inject(RemoteManagementService);
@@ -71,15 +77,11 @@ export class NautilusService extends TauriBaseService {
   private readonly pathService = inject(PathService);
   readonly eventListenersService = inject(EventListenersService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly titleService = inject(Title);
 
-  private readonly _filePickerState = signal<{
-    isOpen: boolean;
-    options?: FilePickerConfig;
-  }>({
-    isOpen: false,
-  });
-  readonly filePickerState = this._filePickerState.asReadonly();
+  /** The request the open file picker answers. */
+  private readonly picker = signal<FilePickerConfig | null>(null);
 
   private readonly _filePickerResult = new Subject<FilePickerResult>();
   readonly filePickerResult$ = this._filePickerResult.asObservable();
@@ -128,14 +130,11 @@ export class NautilusService extends TauriBaseService {
     return set;
   });
 
-  private pickerOverlayRef: OverlayRef | null = null;
-  private pickerComponentRef: ComponentRef<NautilusComponent> | null = null;
+  private pickerOverlay: CoveringOverlay<NautilusComponent> | null = null;
   private isBrowserOpening = false;
   private browserRequest = 0;
-  private isPickerOpening = false;
 
-  private browserOverlayRef: OverlayRef | null = null;
-  private browserComponentRef: ComponentRef<NautilusComponent> | null = null;
+  private browserOverlay: CoveringOverlay<NautilusComponent> | null = null;
   private loadRemoteDataInFlight: Promise<void> | null = null;
   private nextLoadRemoteDataPromise: Promise<void> | null = null;
   private nextLoadWithDrives = false;
@@ -170,7 +169,7 @@ export class NautilusService extends TauriBaseService {
           void this.loadRemoteData();
         } else {
           this.closeBrowserOverlay();
-          if (this._filePickerState().isOpen) this.closeFilePicker(null);
+          if (this.picker()) this.closeFilePicker(null);
           this.primaryWorkspace = null;
           this.selectedNautilusRemote.set(null);
           this.targetPath.set(null);
@@ -183,6 +182,10 @@ export class NautilusService extends TauriBaseService {
       });
     });
     this.setupBrowseListener();
+    this.navigationHistory.layerWhile(
+      () => !!this.picker(),
+      () => this.closeFilePicker(null)
+    );
 
     merge(
       this.eventListenersService.listenToRcloneEngineReady(),
@@ -310,18 +313,9 @@ export class NautilusService extends TauriBaseService {
     return this.isTauri && !isMobile() && opts?.['general.standalone_dialogs']?.value === true;
   }
 
-  async newNautilusWindow(
-    remote: string | null,
-    path: string | null,
-    forceStandalone = false
-  ): Promise<void> {
+  async newNautilusWindow(remote: string | null, path: string | null): Promise<void> {
     if (!this.vault.isAccessible()) return;
-    if (!forceStandalone && !this.isStandaloneEnabled) {
-      await this.openBrowserOverlay(remote, path);
-      return;
-    }
-
-    if (!(await this.openStandaloneWindow(remote, path)) && !forceStandalone) {
+    if (!this.isStandaloneEnabled || !(await this.openStandaloneWindow(remote, path))) {
       await this.openBrowserOverlay(remote, path);
     }
   }
@@ -361,23 +355,7 @@ export class NautilusService extends TauriBaseService {
   }
 
   async openBrowserOverlay(remote: string | null, path: string | null): Promise<void> {
-    await this.navigationHistory.layersClosed();
     if (!this.vault.isAccessible()) return;
-    if (this.browserOverlayRef) {
-      if (remote) {
-        const remoteRoot = this.lookupRemoteByName(remote);
-        if (path && remoteRoot) {
-          this.targetPath.set(this.pathService.getFullDisplayPath(remoteRoot, path));
-        } else {
-          this.selectedNautilusRemote.set(remote);
-        }
-      }
-      return;
-    }
-    if (this.isBrowserOpening) return;
-    this.isBrowserOpening = true;
-    const request = ++this.browserRequest;
-
     if (remote) {
       const remoteRoot = this.lookupRemoteByName(remote);
       if (path && remoteRoot) {
@@ -386,16 +364,24 @@ export class NautilusService extends TauriBaseService {
         this.selectedNautilusRemote.set(remote);
       }
     }
+    // The window is a file browser itself: a second one on top of it would share its tabs.
+    if (this.uiState.selectedMainView() === 'nautilus') {
+      this.flowOverlay.closeOverlay();
+      this.mainOverlay.closeOverlay();
+      return;
+    }
+    if (this.browserOverlay || this.isBrowserOpening) return;
+    this.isBrowserOpening = true;
+    const request = ++this.browserRequest;
 
     try {
       const { NautilusComponent } =
         await import('src/app/file-browser/nautilus/nautilus.component');
       if (!this.vault.isAccessible() || request !== this.browserRequest) return;
-      const { overlayRef, componentRef } = this.createNautilusOverlay(NautilusComponent, () =>
+      this.browserOverlay = this.covering.open(NautilusComponent, 'slide-overlay');
+      this.browserOverlay.componentRef.instance.closeOverlay.subscribe(() =>
         this.closeBrowserOverlay()
       );
-      this.browserOverlayRef = overlayRef;
-      this.browserComponentRef = componentRef;
       this._isBrowserOverlayOpen.set(true);
     } catch (err) {
       console.error('[NautilusService] Failed to open browser overlay:', err);
@@ -405,55 +391,53 @@ export class NautilusService extends TauriBaseService {
     }
   }
 
-  closeBrowserOverlay(): void {
+  closeBrowserOverlay(animate = true): void {
     this.browserRequest++;
     this.isBrowserOpening = false;
     this._isBrowserOverlayOpen.set(false);
-    this.animateAndDisposeOverlay(this.browserComponentRef, this.browserOverlayRef);
-    this.browserComponentRef = null;
-    this.browserOverlayRef = null;
+    if (this.browserOverlay) this.covering.close(this.browserOverlay, animate);
+    this.browserOverlay = null;
   }
 
-  toggleNautilusOverlay(remote: string | null = null, path: string | null = null): void {
-    if (this._isBrowserOverlayOpen()) {
-      this.closeBrowserOverlay();
-    } else {
-      void this.newNautilusWindow(remote, path);
-    }
+  toggleNautilusOverlay(): void {
+    if (this._isBrowserOverlayOpen()) this.closeBrowserOverlay();
+    else void this.newNautilusWindow(null, null);
   }
 
-  openPath(path: string): void {
+  private openPath(path: string): void {
     const { remote, path: relativePath } = this.pathService.splitFsPath(path);
     void this.newNautilusWindow(remote || null, relativePath || null);
   }
 
   async openFilePicker(options: FilePickerConfig): Promise<void> {
-    if (!this.vault.isAccessible()) return;
-    if (this.pickerOverlayRef || this.isPickerOpening) return;
-    this.isPickerOpening = true;
+    if (!this.vault.isAccessible() || this.picker()) return;
+    const picker = { ...options, requestId: options.requestId ?? generatePrefixedId('picker') };
+    this.picker.set(picker);
     try {
-      this._filePickerState.set({
-        isOpen: true,
-        options: { ...options, requestId: options.requestId ?? generatePrefixedId('picker') },
+      const { NautilusComponent } =
+        await import('src/app/file-browser/nautilus/nautilus.component');
+      if (!this.vault.isAccessible() || this.picker() !== picker) return;
+      const injector = Injector.create({
+        providers: [{ provide: FILE_PICKER, useValue: picker }],
+        parent: this.injector,
       });
-      await this.createPickerOverlay();
-      if (!this.pickerOverlayRef) return;
-      this.releasePickerHistory = this.navigationHistory.openLayer(() =>
-        this.closeFilePicker(null)
+      this.pickerOverlay = this.covering.open(NautilusComponent, 'slide-overlay', injector);
+      this.pickerOverlay.componentRef.instance.closeOverlay.subscribe(items =>
+        this.closeFilePicker(items)
       );
     } catch (err) {
       console.error('[NautilusService] Failed to open file picker:', err);
-      this._filePickerState.set({ isOpen: false });
-    } finally {
-      this.isPickerOpening = false;
+      if (this.picker() === picker) this.closeFilePicker(null);
     }
   }
 
   closeFilePicker(result: FileBrowserItem[] | null): void {
-    this.releasePickerHistory?.();
-    this.releasePickerHistory = undefined;
-    const requestId = this._filePickerState().options?.requestId;
+    const requestId = this.picker()?.requestId;
     const items = result ?? [];
+
+    this.picker.set(null);
+    if (this.pickerOverlay) this.covering.close(this.pickerOverlay);
+    this.pickerOverlay = null;
 
     this._filePickerResult.next({
       cancelled: result === null,
@@ -470,11 +454,6 @@ export class NautilusService extends TauriBaseService {
       }),
       requestId,
     });
-
-    this._filePickerState.set({ isOpen: false });
-    this.animateAndDisposeOverlay(this.pickerComponentRef, this.pickerOverlayRef);
-    this.pickerComponentRef = null;
-    this.pickerOverlayRef = null;
   }
 
   isSaved(type: CollectionType, remote: string, path: string): boolean {
@@ -554,8 +533,7 @@ export class NautilusService extends TauriBaseService {
             if (this._isStandaloneWindow()) {
               this.targetPath.set(path);
             } else {
-              const { remote, path: relativePath } = this.pathService.splitFsPath(path);
-              void this.newNautilusWindow(remote || null, relativePath || null);
+              this.openPath(path);
             }
           }
         },
@@ -616,59 +594,5 @@ export class NautilusService extends TauriBaseService {
 
   unregisterSendTo(remote: string, path: string | null): Promise<void> {
     return this.invokeCommand<void>('unregister_send_to', { remote, path });
-  }
-
-  private createNautilusOverlay<T = unknown>(
-    componentClass: typeof NautilusComponent,
-    onClose: (result?: T) => void,
-    showAnimation = true
-  ): { overlayRef: OverlayRef; componentRef: ComponentRef<NautilusComponent> } {
-    const overlayRef = this.overlay.create({
-      positionStrategy: this.overlay.position().global().centerHorizontally().centerVertically(),
-      scrollStrategy: this.overlay.scrollStrategies.block(),
-    });
-
-    const componentRef = overlayRef.attach(new ComponentPortal(componentClass));
-    this.covering.cover(overlayRef, componentRef.location.nativeElement as HTMLElement);
-
-    if (showAnimation) {
-      componentRef.location.nativeElement.classList.add('slide-overlay-enter');
-    }
-
-    outputToObservable(componentRef.instance.closeOverlay)
-      .pipe(take(1))
-      .subscribe(res => onClose(res as T));
-    overlayRef
-      .backdropClick()
-      .pipe(take(1))
-      .subscribe(() => onClose());
-
-    return { overlayRef, componentRef };
-  }
-
-  private async createPickerOverlay(): Promise<void> {
-    const { NautilusComponent } = await import('src/app/file-browser/nautilus/nautilus.component');
-    if (!this.vault.isAccessible() || !this._filePickerState().isOpen) return;
-    const { overlayRef, componentRef } = this.createNautilusOverlay<FileBrowserItem[] | null>(
-      NautilusComponent,
-      items => this.closeFilePicker(items ?? null)
-    );
-    this.pickerOverlayRef = overlayRef;
-    this.pickerComponentRef = componentRef;
-  }
-
-  private animateAndDisposeOverlay(
-    componentRef: ComponentRef<unknown> | null,
-    overlayRef: OverlayRef | null
-  ): void {
-    if (!overlayRef) return;
-    this.covering.uncover(overlayRef);
-    if (!this.vault.isAccessible() || !componentRef) {
-      overlayRef.dispose();
-      return;
-    }
-    const element = componentRef.location?.nativeElement as HTMLElement | undefined;
-    element?.classList.add('slide-overlay-leave');
-    void animationsFinished(element).then(() => overlayRef.dispose());
   }
 }

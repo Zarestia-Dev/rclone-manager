@@ -42,6 +42,13 @@ describe('AppNavigationService', () => {
   const shownFolder = signal<ShownFolder | null>(null);
   const workflows = signal<WorkflowDefinition[]>([]);
   const currentWorkflow = signal<WorkflowDefinition | null>(null);
+  const nautilusOpen = signal(false);
+  const flowOpen = signal(false);
+  const history = {
+    closeTopLayer: vi.fn(() => false),
+    canGoBackInView: vi.fn(() => false),
+    back: vi.fn(),
+  };
   const loadWorkflow = vi.fn((workflow: WorkflowDefinition) => currentWorkflow.set(workflow));
   const chosen: WorkflowDefinition = {
     id: 'chosen',
@@ -66,6 +73,11 @@ describe('AppNavigationService', () => {
     workflows.set([]);
     currentWorkflow.set(null);
     loadWorkflow.mockClear();
+    nautilusOpen.set(false);
+    flowOpen.set(false);
+    history.closeTopLayer.mockReset().mockReturnValue(false);
+    history.canGoBackInView.mockReset().mockReturnValue(false);
+    history.back.mockReset();
     restored = new Subject();
     TestBed.configureTestingModule({
       providers: [
@@ -74,17 +86,23 @@ describe('AppNavigationService', () => {
           useValue: {
             shownRemote,
             shownFolder,
+            isBrowserOverlayOpen: nautilusOpen,
             closeBrowserOverlay: vi.fn(),
             openBrowserOverlay: vi.fn(() => view.set('nautilus')),
           },
         },
         {
           provide: FlowOverlayService,
-          useValue: { closeOverlay: vi.fn(), openOverlay: vi.fn(() => view.set('flow')) },
+          useValue: {
+            isOpen: flowOpen,
+            closeOverlay: vi.fn(),
+            openOverlay: vi.fn(() => view.set('flow')),
+          },
         },
         {
           provide: MainUiOverlayService,
           useValue: {
+            isOpen: signal(false),
             closeOverlay: vi.fn(),
             openOverlay: vi.fn(() => view.set('main_menu')),
           },
@@ -96,7 +114,7 @@ describe('AppNavigationService', () => {
         { provide: WorkflowStorageService, useValue: { workflows } },
         {
           provide: NavigationHistoryService,
-          useValue: { restored$: restored, updateMain, initialize: vi.fn() },
+          useValue: { ...history, restored$: restored, updateMain, initialize: vi.fn() },
         },
         {
           provide: UiStateService,
@@ -108,8 +126,10 @@ describe('AppNavigationService', () => {
             selectedRemoteName: computed(() => remote()?.name ?? null),
             flowSubMode: mode,
             setMainView: view.set,
+            setDefaultView: defaultView.set,
             setTab: tab.set,
             setSelectedRemote: remote.set,
+            resetSelectedRemote: (): void => remote.set(null),
             setFlowSubMode: mode.set,
           },
         },
@@ -322,6 +342,86 @@ describe('AppNavigationService', () => {
 
       expect(flow.openOverlay).not.toHaveBeenCalled();
       expect(flow.closeOverlay).toHaveBeenCalled();
+    });
+  });
+
+  it.each(['nautilus', 'flow', 'main_menu'] as const)(
+    'drops only the overlay of %s when that becomes the default view',
+    target => {
+      const nautilus = TestBed.inject(NautilusService);
+      const flow = TestBed.inject(FlowOverlayService);
+      const main = TestBed.inject(MainUiOverlayService);
+      const close = {
+        nautilus: nautilus.closeBrowserOverlay,
+        flow: flow.closeOverlay,
+        main_menu: main.closeOverlay,
+      };
+
+      service.changeDefaultView(target);
+
+      expect(defaultView()).toBe(target);
+      for (const [name, spy] of Object.entries(close)) {
+        if (name === target) expect(spy).toHaveBeenCalledExactlyOnceWith(false);
+        else expect(spy).not.toHaveBeenCalled();
+      }
+    }
+  );
+
+  it('leaves a workspace alone that history restores while it is shown', () => {
+    service.initialize(null);
+    view.set('nautilus');
+    restored.next({ main: { ...home, view: 'nautilus' } });
+    // Flow stays behind a file browser that was opened from it.
+    expect(TestBed.inject(FlowOverlayService).closeOverlay).not.toHaveBeenCalled();
+  });
+
+  describe('the back button of a phone', () => {
+    /** True when the app took the press, so Android does not put it in the background. */
+    const press = (): boolean =>
+      !window.dispatchEvent(new CustomEvent('android-back', { cancelable: true }));
+
+    it('closes what is on top before anything else', () => {
+      remote.set({ name: 'drive' } as Remote);
+      history.closeTopLayer.mockReturnValue(true);
+      expect(press()).toBe(true);
+      expect(remote()).not.toBeNull();
+    });
+
+    it('goes from a remote to the overview and then to the background', () => {
+      remote.set({ name: 'drive' } as Remote);
+      expect(press()).toBe(true);
+      expect(remote()).toBeNull();
+      expect(press()).toBe(false);
+      expect(history.back).not.toHaveBeenCalled();
+    });
+
+    it('leaves the folders of the file browser, then the file browser', () => {
+      const nautilus = TestBed.inject(NautilusService);
+      view.set('nautilus');
+      nautilusOpen.set(true);
+      history.canGoBackInView.mockReturnValue(true);
+      expect(press()).toBe(true);
+      expect(history.back).toHaveBeenCalledOnce();
+      expect(nautilus.closeBrowserOverlay).not.toHaveBeenCalled();
+      history.canGoBackInView.mockReturnValue(false);
+      expect(press()).toBe(true);
+      expect(nautilus.closeBrowserOverlay).toHaveBeenCalledOnce();
+    });
+
+    it('leaves an open Quick Run, then Flow; the workflow builder at once', () => {
+      const flow = TestBed.inject(FlowOverlayService);
+      view.set('flow');
+      flowOpen.set(true);
+      quickRun.set('qr-1');
+      expect(press()).toBe(true);
+      expect(quickRun()).toBeNull();
+      expect(press()).toBe(true);
+      expect(flow.closeOverlay).toHaveBeenCalledOnce();
+
+      mode.set('builder');
+      quickRun.set('qr-1');
+      expect(press()).toBe(true);
+      expect(flow.closeOverlay).toHaveBeenCalledTimes(2);
     });
   });
 

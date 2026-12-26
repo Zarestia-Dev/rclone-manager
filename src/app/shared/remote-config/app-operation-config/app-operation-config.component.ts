@@ -659,34 +659,30 @@ export class OperationConfigComponent {
       ? this.pathService.getParentPath(previousPath)
       : undefined;
 
-    try {
-      const selected = await this.fileSystemService.selectFolder(false, initialPath);
-      if (!selected) return;
-      if (
-        this.destroyRef.destroyed ||
-        this.destItem()?.pathControl !== item.pathControl ||
-        item.pathControl.value !== previousPath
-      )
-        return;
-      const folderTarget = pathUtils.windowsMountFolderTarget(
-        selected,
-        previousPath ?? '',
-        this.currentRemoteName(),
-        this.volumeNameControl()?.value
+    const selected = await this.fileSystemService.selectFolder(false, initialPath);
+    if (!selected) return;
+    if (
+      this.destroyRef.destroyed ||
+      this.destItem()?.pathControl !== item.pathControl ||
+      item.pathControl.value !== previousPath
+    )
+      return;
+    const folderTarget = pathUtils.windowsMountFolderTarget(
+      selected,
+      previousPath ?? '',
+      this.currentRemoteName(),
+      this.volumeNameControl()?.value
+    );
+    if (!folderTarget) {
+      this.notificationService.showWarning(
+        this.translate.instant('wizards.appOperation.mountFolderLocalDrive')
       );
-      if (!folderTarget) {
-        this.notificationService.showWarning(
-          this.translate.instant('wizards.appOperation.mountFolderLocalDrive')
-        );
-        return;
-      }
-      this.opFormGroup().markAsDirty();
-      item.pathControl.setValue(folderTarget);
-      item.typeControl.setValue('local');
-      item.control.get('remote')?.setValue('');
-    } catch (e) {
-      console.error('Local picker error:', e);
+      return;
     }
+    this.opFormGroup().markAsDirty();
+    item.pathControl.setValue(folderTarget);
+    item.typeControl.setValue('local');
+    item.control.get('remote')?.setValue('');
   }
 
   /** The paths a picker returned beyond the first: each becomes a source of its own. */

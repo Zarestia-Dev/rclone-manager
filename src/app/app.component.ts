@@ -1,5 +1,13 @@
 import { AppNavigationService } from './services/ui/app-navigation.service';
-import { ChangeDetectionStrategy, Component, effect, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { NgComponentOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -90,6 +98,12 @@ export class AppComponent implements OnInit {
   private readonly navigation = inject(AppNavigationService);
 
   readonly selectedMainView = this.uiStateService.selectedMainView;
+  /** The workspace this window was opened for; null in the main window and in a dialog's window. */
+  protected readonly standaloneView = computed((): MainView | null => {
+    if (this.nautilusService.isStandaloneWindow()) return 'nautilus';
+    if (this.flowOverlayService.isStandaloneWindow()) return 'flow';
+    return this.mainUiOverlayService.isStandaloneWindow() ? 'main_menu' : null;
+  });
   readonly completedOnboarding = this.onboardingStateService.isCompleted;
 
   private readonly overlayContainer = inject(OverlayContainer);
@@ -189,11 +203,7 @@ export class AppComponent implements OnInit {
 
       if (this.modalService.isDialogStandalone()) {
         await this.modalService.resolveDialogWindow();
-      } else if (
-        !this.nautilusService.isStandaloneWindow() &&
-        !this.flowOverlayService.isStandaloneWindow() &&
-        !this.mainUiOverlayService.isStandaloneWindow()
-      ) {
+      } else if (!this.standaloneView()) {
         void this.backendService
           .loadBackends()
           .then(() => this.backendService.refreshStatuses())
@@ -202,14 +212,7 @@ export class AppComponent implements OnInit {
       }
       if (!isCurrent()) return;
       if (!this.modalService.isDialogStandalone()) {
-        const standalone = this.nautilusService.isStandaloneWindow()
-          ? 'nautilus'
-          : this.flowOverlayService.isStandaloneWindow()
-            ? 'flow'
-            : this.mainUiOverlayService.isStandaloneWindow()
-              ? 'main_menu'
-              : null;
-        this.navigation.initialize(standalone);
+        this.navigation.initialize(this.standaloneView());
       }
       this.appInitialized = true;
     } catch (error) {
@@ -232,13 +235,7 @@ export class AppComponent implements OnInit {
       .subscribe(setting => {
         if (!setting?.value) return;
 
-        if (
-          this.nautilusService.isStandaloneWindow() ||
-          this.flowOverlayService.isStandaloneWindow() ||
-          this.mainUiOverlayService.isStandaloneWindow()
-        ) {
-          return;
-        }
+        if (this.standaloneView()) return;
 
         if (this.nautilusService.targetPath() || this.nautilusService.selectedNautilusRemote()) {
           return;
@@ -247,7 +244,7 @@ export class AppComponent implements OnInit {
         const view = String(setting.value) as MainView;
         if (view !== 'nautilus' && view !== 'flow' && view !== 'main_menu') return;
 
-        this.uiStateService.setDefaultView(view);
+        this.navigation.changeDefaultView(view);
       });
   }
 

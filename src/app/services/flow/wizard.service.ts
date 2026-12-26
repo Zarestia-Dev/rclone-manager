@@ -635,7 +635,7 @@ export class WizardService extends TauriBaseService {
   }
 
   /** The system folder picker, for the folder a Windows mount is made in. */
-  pickFolder(initialPath?: string): Promise<string> {
+  pickFolder(initialPath?: string): Promise<string | null> {
     return this.fileSystem.selectFolder(false, initialPath);
   }
 

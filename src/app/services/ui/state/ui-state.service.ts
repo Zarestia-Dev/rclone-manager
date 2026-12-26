@@ -1,5 +1,13 @@
 import { NavigationHistoryService } from '../navigation-history.service';
-import { inject, Injectable, signal, computed, effect, type Signal } from '@angular/core';
+import {
+  DestroyRef,
+  inject,
+  Injectable,
+  signal,
+  computed,
+  effect,
+  type Signal,
+} from '@angular/core';
 import { platform } from '@tauri-apps/plugin-os';
 import {
   AppTab,
@@ -51,7 +59,6 @@ export interface ProfileRequest {
 })
 export class UiStateService {
   private readonly navigationHistory = inject(NavigationHistoryService);
-  private readonly sidebarHistory = new Map<MainView, () => void>();
   private windowService = inject(WindowService);
   private localStorage = inject(LocalStorageService);
   private appSettingsService = inject(AppSettingsService);
@@ -155,7 +162,7 @@ export class UiStateService {
 
   /**
    * Register a sidebar-owning component so the mobile-sidebar computation
-   * can track its drawer state. Call from the component constructor.
+   * can track its drawer state, until the component is destroyed. Call from its constructor.
    */
   registerMobileSidebar(reg: MobileSidebarRegistration): void {
     this._mobileSidebarRegistrations.update(m => {
@@ -163,18 +170,14 @@ export class UiStateService {
       next.set(reg.view, reg);
       return next;
     });
-  }
-
-  /**
-   * Unregister when the component is destroyed. Call from `destroyRef.onDestroy`.
-   */
-  unregisterMobileSidebar(view: MainView): void {
-    this.sidebarHistory.get(view)?.();
-    this.sidebarHistory.delete(view);
-    this._mobileSidebarRegistrations.update(m => {
-      const next = new Map(m);
-      next.delete(view);
-      return next;
+    inject(DestroyRef).onDestroy(() => {
+      this._mobileSidebarRegistrations.update(m => {
+        // A workspace opened again while the old one slides away has registered its own by now.
+        if (m.get(reg.view) !== reg) return m;
+        const next = new Map(m);
+        next.delete(reg.view);
+        return next;
+      });
     });
   }
 
@@ -195,21 +198,9 @@ export class UiStateService {
   constructor() {
     this.platform = this.initializePlatform();
 
-    effect(() => {
-      for (const [view, sidebar] of this._mobileSidebarRegistrations()) {
-        if (sidebar.isOver() && sidebar.isOpen()) {
-          if (!this.sidebarHistory.has(view)) {
-            this.sidebarHistory.set(
-              view,
-              this.navigationHistory.openLayer(sidebar.close, { preserveNavigationOnClose: true })
-            );
-          }
-        } else {
-          this.sidebarHistory.get(view)?.();
-          this.sidebarHistory.delete(view);
-        }
-      }
-    });
+    this.navigationHistory.layerWhile(this.mobileSidebarOpen, () =>
+      this._mobileSidebarRegistrations().get(this.activeWorkspace())?.close()
+    );
 
     effect(() => {
       this.applyViewportSettings(this.windowService.isMaximized());
@@ -271,11 +262,7 @@ export class UiStateService {
 
   setMainView(view: MainView): void {
     if (view !== this._selectedMainView()) {
-      for (const [key, sidebar] of this._mobileSidebarRegistrations()) {
-        sidebar.close();
-        this.sidebarHistory.get(key)?.();
-      }
-      this.sidebarHistory.clear();
+      for (const sidebar of this._mobileSidebarRegistrations().values()) sidebar.close();
     }
     this.endLayoutEdit();
     this._selectedMainView.set(view);

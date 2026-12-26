@@ -3,6 +3,7 @@ import { FlowOverlayService } from './flow-overlay.service';
 import { MainUiOverlayService } from './main-ui-overlay.service';
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { fromEvent } from 'rxjs';
 import { WorkflowStateService } from '../flow/workflow-state.service';
 import { WorkflowStorageService } from '../flow/workflow-storage.service';
 import { MainView } from '@app/types';
@@ -70,8 +71,17 @@ export class AppNavigationService {
       this.pendingWorkflow.set(main.workflow);
       if (this.workflowState.currentWorkflow()?.id !== main.workflow)
         this.workflowState.currentWorkflow.set(null);
-      void this.restoreWorkspace(main.view);
+      // A workspace that is shown already keeps what is behind it.
+      if (main.view !== this.ui.activeWorkspace() || this.restoringWorkspace())
+        void this.restoreWorkspace(main.view);
     });
+
+    // Sent by MainActivity. Left alone, it puts the app in the background.
+    fromEvent(window, 'android-back')
+      .pipe(takeUntilDestroyed())
+      .subscribe(event => {
+        if (this.stepOut()) event.preventDefault();
+      });
 
     effect(() => {
       const name = this.pendingRemote();
@@ -139,6 +149,17 @@ export class AppNavigationService {
     return this.standaloneView ?? this.ui.defaultView();
   }
 
+  /**
+   * Changes the workspace that fills the window. When it is the one open as an overlay, that overlay
+   * goes without a movement: closing it later would only show the same workspace again.
+   */
+  changeDefaultView(view: MainView): void {
+    this.ui.setDefaultView(view);
+    if (view === 'nautilus') this.nautilus.closeBrowserOverlay(false);
+    else if (view === 'flow') this.flowOverlay.closeOverlay(false);
+    else this.mainOverlay.closeOverlay(false);
+  }
+
   private showBaseView(view: MainView): void {
     this.closeOverlays();
     this.ui.setMainView(view);
@@ -171,6 +192,29 @@ export class AppNavigationService {
     if (target !== 'nautilus') this.nautilus.closeBrowserOverlay();
     if (target !== 'flow') this.flowOverlay.closeOverlay();
     if (target !== 'main_menu') this.mainOverlay.closeOverlay();
+  }
+
+  /**
+   * The back button of a phone. It leaves what is on the screen, from the top down: a dialog, the
+   * folder, the open remote or Quick Run, then the workspace. Unlike the back button of a browser it
+   * does not return to places the user has left before. False when nothing is left to leave.
+   */
+  stepOut(): boolean {
+    if (this.history.closeTopLayer()) return true;
+    const view = this.ui.activeWorkspace();
+    if (view === 'nautilus' && this.history.canGoBackInView()) this.history.back();
+    else if (view === 'main_menu' && this.ui.selectedRemoteName()) this.ui.resetSelectedRemote();
+    else if (
+      view === 'flow' &&
+      this.ui.flowSubMode() === 'quick_run' &&
+      this.quickRuns.selectedId()
+    )
+      this.quickRuns.select(null);
+    else if (this.nautilus.isBrowserOverlayOpen()) this.nautilus.closeBrowserOverlay();
+    else if (this.flowOverlay.isOpen()) this.flowOverlay.closeOverlay();
+    else if (this.mainOverlay.isOpen()) this.mainOverlay.closeOverlay();
+    else return false;
+    return true;
   }
 
   initialize(standalone: MainView | null): void {

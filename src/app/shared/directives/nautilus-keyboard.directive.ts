@@ -45,6 +45,18 @@ export class NautilusKeyboardDirective {
     this.callbacks = callbacks;
   }
 
+  /**
+   * The dialog under a picker listens for Escape on the document, which comes before the window, so
+   * the picker takes the key on the body and lets it go no further.
+   */
+  @HostListener('body:keydown.escape', ['$event'])
+  handlePickerEscape(event: Event): void {
+    const inScope = isKeyboardEventInScope(event, this.elementRef.nativeElement);
+    if (!inScope || !this.callbacks?.isPickerMode()) return;
+    event.stopPropagation();
+    this.handleKeyDown(event as KeyboardEvent);
+  }
+
   @HostListener('window:keydown', ['$event'])
   handleKeyDown(event: KeyboardEvent): void {
     if (!isKeyboardEventInScope(event, this.elementRef.nativeElement) || !this.callbacks) {

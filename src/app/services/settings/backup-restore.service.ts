@@ -78,20 +78,11 @@ export class BackupRestoreService extends TauriBaseService {
    * Returns null if no file selected or analysis failed
    */
   async selectAndAnalyzeBackup(): Promise<{ path: string; analysis: BackupAnalysis } | null> {
-    try {
-      const path = await this.fileSystemService.selectFile();
-      if (!path) return null;
+    const path = await this.fileSystemService.selectFile();
+    if (!path) return null;
 
-      const analysis = await this.analyzeBackupFile(path);
-      return analysis ? { path, analysis } : null;
-    } catch (error) {
-      if (error instanceof Error && error.message === 'File selection cancelled') {
-        return null;
-      }
-      console.error('Failed to select a backup:', error);
-      this.notificationService.showError(this.translate.instant('backup.analyzeFailed'));
-      return null;
-    }
+    const analysis = await this.analyzeBackupFile(path);
+    return analysis ? { path, analysis } : null;
   }
 
   /**

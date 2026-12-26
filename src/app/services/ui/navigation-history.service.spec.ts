@@ -91,9 +91,9 @@ function browser(initialUrl = 'http://localhost/'): BrowserHarness {
   };
 }
 
+/** Long enough for a Back that closes a layer: there, the wait for more presses, and back again. */
 const settle = async (): Promise<void> => {
-  await new Promise(resolve => setTimeout(resolve, 0));
-  await new Promise(resolve => setTimeout(resolve, 0));
+  for (let i = 0; i < 3; i++) await new Promise(resolve => setTimeout(resolve, 0));
 };
 
 describe('NavigationHistoryService', () => {
@@ -219,7 +219,7 @@ describe('NavigationHistoryService', () => {
   it('restores Nautilus root, panel identity and index without adding entries', async () => {
     service.initialize({ ...home, view: 'nautilus' });
     const root = { tab: 1, pane: 0 as const, remote: null, path: '' };
-    service.updateNautilus(root, true);
+    service.updateNautilus(root);
     service.updateNautilus({ ...root, remote: 'drive', path: 'a/#?/文件' });
     await settle();
     expect(win.location.pathname).toBe('/nautilus/drive/a/%23%3F/%E6%96%87%E4%BB%B6');
@@ -235,184 +235,171 @@ describe('NavigationHistoryService', () => {
     expect(win.history.pushState).toHaveBeenCalledTimes(2);
   });
 
-  it('waits for the way back of a closed layer, and for nothing else', async () => {
-    service.initialize(home);
-    const restored = vi.fn();
-    service.restored$.subscribe(restored);
-    await service.layersClosed();
-    expect(restored).not.toHaveBeenCalled();
-    service.openLayer(vi.fn())();
-    await service.layersClosed();
-    expect(restored).toHaveBeenCalledOnce();
-  });
-
-  it('closes only the top layer on Back and consumes manual closes', async () => {
-    service.initialize(home);
-    const first = vi.fn();
-    const second = vi.fn();
-    const releaseFirst = service.openLayer(first);
-    service.openLayer(second);
-    service.back();
-    await settle();
-    expect(second).toHaveBeenCalledOnce();
-    expect(first).not.toHaveBeenCalled();
-    releaseFirst();
-    await settle();
-    expect(service.current()?.index).toBe(0);
-    expect(service.canGoBack()).toBe(false);
-  });
-
-  it('closes all departed layers in reverse order on multi-entry traversal', async () => {
-    service.initialize(home);
-    const order: number[] = [];
-    service.openLayer(() => order.push(1));
-    service.openLayer(() => order.push(2));
-    // Two queued traversals model repeated hardware Back presses.
-    win.history.back();
-    win.history.back();
-    await settle();
-    expect(order).toEqual([2, 1]);
-  });
-
-  it('preserves navigation triggered by a dialog result during close', async () => {
-    service.initialize(home);
-    const release = service.openLayer(vi.fn());
-    release();
-    service.updateMain({ ...home, view: 'flow', quickRun: 'result' });
-    await settle();
-    expect(service.current()?.main.quickRun).toBe('result');
-    service.back();
-    await settle();
-    expect(service.current()?.main).toEqual(home);
-  });
-
-  it('explicit overlay close consumes all navigation entries inside that overlay', async () => {
-    service.initialize(home);
-    const release = service.openLayer(vi.fn());
-    service.updateMain({ ...home, remote: 'one' });
-    await settle();
-    service.updateMain({ ...home, remote: 'two' });
-    await settle();
-    release();
-    await settle();
-    expect(service.current()?.main).toEqual(home);
-    expect(service.canGoBack()).toBe(false);
-  });
-
-  it.each([false, true])(
-    'keeps a mobile sidebar selection when navigation was already flushed: %s',
-    async flushed => {
-      service.initialize({ ...home, view: 'nautilus' });
-      const root = { tab: 1, pane: 0 as const, remote: null, path: '' };
-      service.updateNautilus(root, true);
-      const release = service.openLayer(vi.fn(), { preserveNavigationOnClose: true });
-      const dropbox = { ...root, remote: 'dropbox' };
-      service.updateNautilus(dropbox);
-      if (flushed) await settle();
-      release();
+  describe('layers', () => {
+    /** A place to go back to, so that closing a layer and leaving the place are told apart. */
+    async function openTab(): Promise<void> {
+      service.initialize(home);
+      service.updateMain({ ...home, tab: 'operations' });
       await settle();
-      expect(service.current()?.nautilus).toEqual(dropbox);
+    }
+
+    it('closes without touching the history or restoring the view', async () => {
+      await openTab();
+      const restored = vi.fn();
+      service.restored$.subscribe(restored);
+      const pushes = vi.mocked(win.history.pushState).mock.calls.length;
+      service.openLayer(vi.fn())();
+      await settle();
+      expect(win.history.pushState).toHaveBeenCalledTimes(pushes);
+      expect(win.history.go).not.toHaveBeenCalled();
+      expect(restored).not.toHaveBeenCalled();
+    });
+
+    it('closes from the top on Back, stays in the view and then leaves it', async () => {
+      await openTab();
+      const restored = vi.fn();
+      service.restored$.subscribe(restored);
+      const order: string[] = [];
+      const releaseUnder = service.openLayer(() => {
+        order.push('under');
+        releaseUnder();
+      });
+      const releaseTop = service.openLayer(() => {
+        order.push('top');
+        releaseTop();
+      });
+      win.history.back();
+      await settle();
+      expect(order).toEqual(['top']);
+      win.history.back();
+      await settle();
+      expect(order).toEqual(['top', 'under']);
+      expect(win.location.search).toBe('?tab=operations');
+      expect(restored).not.toHaveBeenCalled();
+      win.history.back();
+      await settle();
+      expect(service.current()?.main).toEqual(home);
+      expect(restored).toHaveBeenCalledOnce();
+    });
+
+    it('closes one layer for each of two quick presses', async () => {
+      await openTab();
+      service.updateMain({ ...home, tab: 'mount' });
+      await settle();
+      const closed: number[] = [];
+      const layers = [1, 2].map(n =>
+        service.openLayer(() => {
+          closed.push(n);
+          layers[n - 1]();
+        })
+      );
+      win.history.back();
+      win.history.back();
+      await settle();
+      await settle();
+      expect(closed).toEqual([2, 1]);
+      expect(win.location.search).toBe('?tab=mount');
+    });
+
+    it('does not reload the page when Forward comes before its own way back', async () => {
+      await openTab();
+      const release = service.openLayer(() => release());
+      win.history.back();
+      win.history.forward();
+      await settle();
+      expect(win.history.go).not.toHaveBeenCalledWith(0);
+      expect(win.location.search).toBe('?tab=operations');
+    });
+
+    it('is closed by Forward too, which stays where it is', async () => {
+      await openTab();
+      service.updateMain({ ...home, tab: 'mount' });
+      await settle();
       service.back();
       await settle();
-      expect(service.current()?.nautilus).toEqual(root);
-    }
-  );
+      const close = vi.fn(() => release());
+      const release = service.openLayer(close);
+      const place = win.location.href;
+      service.forward();
+      await settle();
+      expect(close).toHaveBeenCalledOnce();
+      expect(win.location.href).toBe(place);
+      service.forward();
+      await settle();
+      expect(win.location.search).toBe('?tab=mount');
+    });
 
-  it('closes a mobile sidebar without creating navigation when nothing was selected', async () => {
-    service.initialize(home);
-    const release = service.openLayer(vi.fn(), { preserveNavigationOnClose: true });
-    release();
-    await settle();
-    expect(service.current()?.index).toBe(0);
-    expect(service.current()?.main).toEqual(home);
-  });
+    it('stays registered when closing is refused', async () => {
+      await openTab();
+      const close = vi.fn();
+      service.openLayer(close);
+      service.back();
+      await settle();
+      service.back();
+      await settle();
+      expect(close).toHaveBeenCalledTimes(2);
+      expect(service.current()?.main.tab).toBe('operations');
+    });
 
-  it('hardware Back closes a mobile sidebar without creating a new selection', async () => {
-    service.initialize(home);
-    const close = vi.fn();
-    service.openLayer(close, { preserveNavigationOnClose: true });
-    service.back();
-    await settle();
-    expect(close).toHaveBeenCalledOnce();
-    expect(service.current()?.index).toBe(0);
-  });
+    it('keeps the layer above when the one under it closes', async () => {
+      await openTab();
+      const under = vi.fn();
+      const top = vi.fn();
+      const releaseUnder = service.openLayer(under);
+      service.openLayer(top);
+      releaseUnder();
+      service.back();
+      await settle();
+      expect(under).not.toHaveBeenCalled();
+      expect(top).toHaveBeenCalledOnce();
+    });
 
-  it('keeps a covering dialog open when its underlying sidebar closes', async () => {
-    service.initialize(home);
-    const releaseSidebar = service.openLayer(vi.fn());
-    const closeDialog = vi.fn();
-    const releaseDialog = service.openLayer(closeDialog);
-    releaseSidebar();
-    await settle();
-    expect(closeDialog).not.toHaveBeenCalled();
-    expect(win.history.go).not.toHaveBeenCalled();
-    releaseDialog();
-    await settle();
-    expect(service.current()?.index).toBe(0);
-  });
+    it('keeps a place that was opened under it or while Back closes it', async () => {
+      await openTab();
+      const release = service.openLayer(() => {
+        release();
+        service.updateMain({ ...home, view: 'flow', quickRun: 'result' });
+      });
+      service.back();
+      await settle();
+      await settle();
+      expect(win.location.pathname).toBe('/quickrun/result');
+      service.back();
+      await settle();
+      expect(service.current()?.main.tab).toBe('operations');
+    });
 
-  it('serializes simultaneous nested closes without traversing beyond their parent', async () => {
-    service.initialize(home);
-    service.updateMain({ ...home, tab: 'operations' });
-    await settle();
-    const releaseOuter = service.openLayer(vi.fn());
-    const releaseInner = service.openLayer(vi.fn());
-    releaseInner();
-    releaseOuter();
-    await settle();
-    expect(service.current()?.index).toBe(1);
-    expect(service.current()?.main.tab).toBe('operations');
-  });
+    it('catches Back on the first entry and does not hold the user there afterwards', async () => {
+      service.initialize(home);
+      const close = vi.fn(() => release());
+      const release = service.openLayer(close);
+      win.history.back();
+      await settle();
+      expect(close).toHaveBeenCalledOnce();
+      expect(win.location.pathname).toBe('/main');
+      expect(service.canGoBackInView()).toBe(false);
+      win.history.back();
+      await settle();
+      // One press reaches the end of the app's entries and asks for the page before it.
+      expect(service.current()?.index).toBe(0);
+      expect(win.history.back).toHaveBeenCalledTimes(3);
+    });
 
-  it('preserves only changed state when a closing overlay navigates', async () => {
-    service.initialize(home);
-    const root = { tab: 1, pane: 0 as const, remote: null, path: '' };
-    service.updateNautilus(root, true);
-    const release = service.openLayer(vi.fn());
-    service.updateNautilus({ ...root, remote: 'drive', path: 'temporary' });
-    await settle();
-    release();
-    service.updateMain({ ...home, view: 'flow', quickRun: 'result' });
-    await settle();
-    expect(service.current()?.main.quickRun).toBe('result');
-    expect(service.current()?.nautilus).toEqual(root);
-  });
-
-  it('registers a replacement dialog after the previous close traversal', async () => {
-    service.initialize(home);
-    const release = service.openLayer(vi.fn());
-    release();
-    const closeReplacement = vi.fn();
-    service.openLayer(closeReplacement);
-    await settle();
-    expect(closeReplacement).not.toHaveBeenCalled();
-    expect(service.current()?.index).toBe(1);
-    service.back();
-    await settle();
-    expect(closeReplacement).toHaveBeenCalledOnce();
-    expect(service.current()?.index).toBe(0);
-  });
-
-  it('does not register a replacement that closes before traversal finishes', async () => {
-    service.initialize(home);
-    service.openLayer(vi.fn())();
-    const release = service.openLayer(vi.fn());
-    release();
-    await settle();
-    expect(service.current()?.index).toBe(0);
-    expect(win.history.pushState).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not reopen a resolved picker on Forward', async () => {
-    service.initialize(home);
-    const close = vi.fn();
-    service.openLayer(close);
-    service.back();
-    await settle();
-    service.forward();
-    await settle();
-    expect(service.current()?.index).toBe(1);
-    expect(close).toHaveBeenCalledOnce();
+    it('lasts as long as its condition and the place that registered it', () => {
+      service.initialize(home);
+      const open = signal(false);
+      const close = vi.fn();
+      TestBed.runInInjectionContext(() => service.layerWhile(open, close));
+      TestBed.tick();
+      expect(service.closeTopLayer()).toBe(false);
+      open.set(true);
+      TestBed.tick();
+      expect(service.closeTopLayer()).toBe(true);
+      expect(close).toHaveBeenCalledOnce();
+      open.set(false);
+      TestBed.tick();
+      expect(service.closeTopLayer()).toBe(false);
+    });
   });
 
   it('restores the current entry after reload and still handles older Back entries', async () => {

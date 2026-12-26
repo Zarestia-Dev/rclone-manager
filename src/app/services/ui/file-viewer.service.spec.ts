@@ -181,13 +181,15 @@ describe('FileViewerService media URLs', () => {
       await vi.waitFor(() => expect(overlayRef.dispose).toHaveBeenCalledOnce());
     });
 
-    it('brings the Back layer back when Back is answered with keep editing', async () => {
+    it('keeps its Back layer when Back is answered with keep editing', async () => {
       const { service, overlayRef, viewer } = setupViewer();
       viewer.hasUnsavedEdits.mockReturnValue(true);
       viewer.confirmDiscard.mockResolvedValue(false);
       await service.openDirectUrl('https://example.com/a.txt');
       openLayer.mock.calls[0][0]();
-      await vi.waitFor(() => expect(openLayer).toHaveBeenCalledTimes(2));
+      await Promise.resolve();
+      expect(viewer.confirmDiscard).toHaveBeenCalledOnce();
+      expect(releaseHistory).not.toHaveBeenCalled();
       expect(overlayRef.dispose).not.toHaveBeenCalled();
     });
   });

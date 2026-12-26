@@ -74,13 +74,9 @@ export class TriggerNodeFormComponent {
   }
 
   async browseWatchFolder(): Promise<void> {
-    try {
-      const path = await this.fileSystemService.selectFolder();
-      if (path) {
-        this.onWatchPathChange(path);
-      }
-    } catch {
-      // user cancelled
+    const path = await this.fileSystemService.selectFolder();
+    if (path) {
+      this.onWatchPathChange(path);
     }
   }
 

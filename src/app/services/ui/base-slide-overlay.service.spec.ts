@@ -37,7 +37,7 @@ describe('BaseSlideOverlayService', () => {
   const overlayRef = {
     attach: vi.fn(() => ({ location: { nativeElement: document.createElement('div') } })),
     dispose: vi.fn(),
-    backdropClick: vi.fn(() => NEVER),
+    keydownEvents: vi.fn(() => NEVER),
     hostElement: document.createElement('div'),
   };
   const create = vi.fn(() => overlayRef);
@@ -137,8 +137,7 @@ describe('BaseSlideOverlayService', () => {
     await opening;
     vi.runAllTimers();
     expect(service.isOpen()).toBe(false);
-    expect(overlayRef.attach).not.toHaveBeenCalled();
-    expect(overlayRef.dispose).toHaveBeenCalledOnce();
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('cleans up a failed import and allows another attempt', async () => {
@@ -165,12 +164,6 @@ describe('BaseSlideOverlayService', () => {
         resolve = done;
       })
     );
-    const reopened = {
-      ...overlayRef,
-      attach: vi.fn(() => ({ location: { nativeElement: document.createElement('div') } })),
-      dispose: vi.fn(),
-    };
-    create.mockReturnValueOnce(overlayRef).mockReturnValueOnce(reopened);
     const first = service.openOverlay();
     service.closeOverlay();
     const second = service.openOverlay();
@@ -178,10 +171,8 @@ describe('BaseSlideOverlayService', () => {
     await Promise.all([first, second]);
     vi.runAllTimers();
     expect(service.isOpen()).toBe(true);
-    expect(overlayRef.attach).not.toHaveBeenCalled();
-    expect(overlayRef.dispose).toHaveBeenCalledOnce();
-    expect(reopened.attach).toHaveBeenCalledOnce();
-    expect(reopened.dispose).not.toHaveBeenCalled();
+    expect(overlayRef.attach).toHaveBeenCalledOnce();
+    expect(overlayRef.dispose).not.toHaveBeenCalled();
     service.closeOverlay();
   });
 
@@ -194,12 +185,6 @@ describe('BaseSlideOverlayService', () => {
         })
       )
       .mockResolvedValue(OverlayContent);
-    const reopened = {
-      ...overlayRef,
-      attach: vi.fn(() => ({ location: { nativeElement: document.createElement('div') } })),
-      dispose: vi.fn(),
-    };
-    create.mockReturnValueOnce(overlayRef).mockReturnValueOnce(reopened);
     const first = service.openOverlay();
     const failed = expect(first).rejects.toThrow('cancelled import failed');
     service.closeOverlay();
@@ -208,8 +193,8 @@ describe('BaseSlideOverlayService', () => {
     await failed;
     vi.runAllTimers();
     expect(service.isOpen()).toBe(true);
-    expect(reopened.attach).toHaveBeenCalledOnce();
-    expect(reopened.dispose).not.toHaveBeenCalled();
+    expect(overlayRef.attach).toHaveBeenCalledOnce();
+    expect(overlayRef.dispose).not.toHaveBeenCalled();
     service.closeOverlay();
   });
 });

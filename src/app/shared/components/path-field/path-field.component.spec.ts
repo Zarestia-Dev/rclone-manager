@@ -308,15 +308,11 @@ describe('PathFieldComponent', () => {
       expect(selectFolder).not.toHaveBeenCalled();
     });
 
-    it('keeps the path when the picker is cancelled or fails', async () => {
+    it('keeps the path when the picker is closed without a choice', async () => {
       const control = group('local', '/a');
       create(control);
-      selectFolder.mockResolvedValueOnce('');
+      selectFolder.mockResolvedValueOnce(null);
       await component.pick();
-      selectFolder.mockRejectedValueOnce(new Error('cancelled'));
-      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-      await component.pick();
-      error.mockRestore();
       expect(control.get('path')?.value).toBe('/a');
     });
 

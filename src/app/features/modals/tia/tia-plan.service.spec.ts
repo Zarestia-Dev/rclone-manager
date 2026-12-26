@@ -216,7 +216,7 @@ describe('TiaPlanService', () => {
 
     it('takes a folder from the picker, and leaves it when that is closed', async () => {
       await create('back up my photos to gdrive');
-      wizard.pickFolder.mockRejectedValueOnce(new Error('cancelled'));
+      wizard.pickFolder.mockResolvedValueOnce(null);
       choose('folder', 'Another folder...');
       await settle();
       expect(row('folder').title).toBe('/home/ann/Pictures');

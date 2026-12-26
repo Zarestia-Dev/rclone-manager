@@ -39,9 +39,9 @@ describe('PathPickButtonComponent', () => {
   });
 
   it('reports nothing when the picker is closed without a choice', async () => {
-    fileSystem.selectFile.mockRejectedValueOnce(new Error('File selection cancelled'));
+    fileSystem.selectFile.mockResolvedValueOnce(null);
     await component.pick('files');
-    fileSystem.selectFolder.mockResolvedValueOnce('');
+    fileSystem.selectFolder.mockResolvedValueOnce(null);
     await component.pick('folders');
     expect(picked).toEqual([]);
   });

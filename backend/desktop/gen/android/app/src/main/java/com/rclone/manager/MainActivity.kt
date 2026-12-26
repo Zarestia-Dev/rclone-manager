@@ -106,11 +106,14 @@ class MainActivity : TauriActivity() {
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
       override fun handleOnBackPressed() {
         val webView = appWebView
-        if (webView != null && webView.canGoBack()) {
-          webView.goBack()
-        } else {
+        if (webView == null) {
           moveTaskToBack(true)
+          return
         }
+        // The page answers "false" when it closed or left something itself.
+        webView.evaluateJavascript(
+          "window.dispatchEvent(new CustomEvent('android-back',{cancelable:true}))"
+        ) { if (it != "false") moveTaskToBack(true) }
       }
     })
 

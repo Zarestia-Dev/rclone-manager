@@ -506,13 +506,8 @@ export class TiaPlanService {
   }
 
   private async pickFolder(from: string | undefined): Promise<void> {
-    try {
-      const folder = await this.wizard.pickFolder(from);
-      if (folder) this.change({ folder });
-    } catch (error) {
-      // Closing the picker is not a failure.
-      console.debug('[Tia] No folder picked:', error);
-    }
+    const folder = await this.wizard.pickFolder(from);
+    if (folder) this.change({ folder });
   }
 
   private cloudRow(job: ReadJob, side: Side): PlanRow {

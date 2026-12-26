@@ -258,13 +258,9 @@ export class ActionNodeFormComponent implements OnInit {
   }
 
   async browseUnmountFolder(): Promise<void> {
-    try {
-      const path = await this.fileSystemService.selectFolder();
-      if (path) {
-        this.onFieldChange('mountPoint', path);
-      }
-    } catch {
-      // user cancelled
+    const path = await this.fileSystemService.selectFolder();
+    if (path) {
+      this.onFieldChange('mountPoint', path);
     }
   }
 

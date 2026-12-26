@@ -1793,7 +1793,6 @@
     }
   },
   "backup": {
-    "analyzeFailed": "備份檔案解析失敗",
     "restore": {
       "title": "恢復備份",
       "ariaClose": "關閉恢復預覽",
@@ -2637,7 +2636,6 @@
       },
       "notifications": {
         "connectionSuccess": "連線成功",
-        "fileSelectFailed": "選擇檔案失敗",
         "saveFailed": "儲存後端失敗：{{message}}",
         "deleteFailed": "後端刪除失敗：{{message}}",
         "onlyActiveBackend": "請切換到此後端以修改其設定檔案。"

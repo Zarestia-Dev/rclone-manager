@@ -29,7 +29,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatDialog } from '@angular/material/dialog';
 import { CdkMenuModule } from '@angular/cdk/menu';
 
-import { NautilusService } from 'src/app/services/ui/nautilus.service';
+import { FILE_PICKER, NautilusService } from 'src/app/services/ui/nautilus.service';
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
@@ -173,9 +173,10 @@ export class NautilusComponent implements OnInit {
   protected readonly sidenavMode = computed(() => (this.isMobile() ? 'over' : 'side'));
 
   // ── Picker state ─────────────────────────────────────────────────────────────
-  private readonly filePickerState = this.nautilusService.filePickerState;
+  /** Set when this file browser was opened to pick something; one behind it is not affected. */
+  private readonly picker = inject(FILE_PICKER, { optional: true });
 
-  protected readonly isPickerMode = computed(() => this.filePickerState().isOpen);
+  protected readonly isPickerMode = signal(!!this.picker).asReadonly();
   protected readonly isPrimaryRoutedView = computed(() => {
     if (this.isPickerMode()) {
       return false;
@@ -185,9 +186,9 @@ export class NautilusComponent implements OnInit {
       this.uiStateService.activeWorkspace() === 'nautilus'
     );
   });
-  protected readonly pickerOptions = computed(
-    (): FilePickerConfig => this.filePickerState().options ?? DEFAULT_PICKER_OPTIONS
-  );
+  protected readonly pickerOptions = signal<FilePickerConfig>(
+    this.picker ?? DEFAULT_PICKER_OPTIONS
+  ).asReadonly();
   protected readonly isMultiSelect = computed(
     () => !this.isPickerMode() || !!this.pickerOptions().multi
   );
@@ -205,9 +206,8 @@ export class NautilusComponent implements OnInit {
     return count < (opts.minSelection ?? 0);
   });
   protected readonly title = computed(() => {
-    const state = this.filePickerState();
-    if (!state.isOpen) return 'nautilus.titles.files';
-    const sel = state.options?.selection;
+    if (!this.picker) return 'nautilus.titles.files';
+    const sel = this.picker.selection;
     if (sel === 'folders') return 'nautilus.titles.selectFolder';
     if (sel === 'files') return 'nautilus.titles.selectFile';
     return 'nautilus.titles.selectItems';
@@ -220,8 +220,6 @@ export class NautilusComponent implements OnInit {
   protected readonly searchFilter = signal('');
   private readonly initialLocationApplied = signal(false);
   protected readonly navigationHistory = inject(NavigationHistoryService);
-  private releaseSearchHistory?: () => void;
-  private releaseSelectionHistory?: () => void;
   private readonly navigationReady = signal(false);
   private readonly _langChange = toSignal(this.translate.onLangChange.pipe(startWith(null)));
 
@@ -402,22 +400,29 @@ export class NautilusComponent implements OnInit {
     this._registerKeyboard();
     this._registerDragDrop();
 
-    this.uiStateService.registerMobileSidebar({
-      view: 'nautilus',
-      isOver: this.isMobile,
-      isOpen: this.isSidenavOpen,
-      close: () => this.isSidenavOpen.set(false),
-    });
+    const closeSidenav = (): void => this.isSidenavOpen.set(false);
+    if (this.picker) {
+      this.navigationHistory.layerWhile(
+        () => this.isMobile() && this.isSidenavOpen(),
+        closeSidenav
+      );
+    } else {
+      this.uiStateService.registerMobileSidebar({
+        view: 'nautilus',
+        isOver: this.isMobile,
+        isOpen: this.isSidenavOpen,
+        close: closeSidenav,
+      });
+    }
 
     this.tabSvc.onCloseOverlay = (): void => this.closeOverlay.emit(null);
 
     this.destroyRef.onDestroy(() => {
       this._splitDragCleanup?.();
+      // Opened again while this one was still sliding away: the title and the folder are the new one's now.
+      if (this.picker || this.uiStateService.activeWorkspace() === 'nautilus') return;
       this.nautilusService.setWindowTitle('RClone Manager');
-      if (!this.isPickerMode()) this.nautilusService.shownFolder.set(null);
-      this.releaseSearchHistory?.();
-      this.releaseSelectionHistory?.();
-      this.uiStateService.unregisterMobileSidebar('nautilus');
+      this.nautilusService.shownFolder.set(null);
     });
   }
 
@@ -446,21 +451,16 @@ export class NautilusComponent implements OnInit {
   // ---------------------------------------------------------------------------
 
   private _setupEffects(): void {
-    // Back ends the selection before it leaves the folder.
-    effect(() => {
-      const selecting = this.isSelecting();
-      untracked(() => {
-        if (selecting) {
-          this.releaseSelectionHistory ??= this.navigationHistory.openLayer(
-            () => this.selectionSvc.clearSelection(),
-            { preserveNavigationOnClose: true }
-          );
-        } else {
-          this.releaseSelectionHistory?.();
-          this.releaseSelectionHistory = undefined;
-        }
-      });
-    });
+    // Back ends the search and the selection before it leaves the folder.
+    const shown = (): boolean => this.isPrimaryRoutedView() || this.isPickerMode();
+    this.navigationHistory.layerWhile(
+      () => shown() && this.isSearchMode(),
+      () => this.closeSearchMode()
+    );
+    this.navigationHistory.layerWhile(
+      () => shown() && this.isSelecting(),
+      () => this.selectionSvc.clearSelection()
+    );
 
     // What a search, the hidden-files switch or a reload took out of view is no longer selected.
     effect(() => {
@@ -505,24 +505,19 @@ export class NautilusComponent implements OnInit {
 
     // Fallback: apply initialLocation if remote data wasn't ready during setupInitialTab.
     effect(() => {
-      const open = this.isPickerMode();
-      const applied = this.initialLocationApplied();
-      const cfg = this.pickerOptions();
-
-      if (open && !applied && cfg.initialLocation) {
+      const cfg = this.picker;
+      if (cfg?.initialLocation && !this.initialLocationApplied()) {
         if (!this.tabSvc.isDataReadyForConfig(cfg, this.localDrives(), this.cloudRemotes())) return;
         if (this.tabSvc.isLocationAllowedByConfig(cfg.initialLocation, cfg)) {
           this.navigateToPath(cfg.initialLocation);
           this.initialLocationApplied.set(true);
         }
       }
-
-      if (!open && applied) this.initialLocationApplied.set(false);
     });
 
     // Handle remote selection triggered externally (e.g. from system tray).
     effect(() => {
-      if (!this.navigationReady()) return;
+      if (this.picker || !this.navigationReady()) return;
       const selectedMap = this.nautilusService.selectedNautilusRemote();
       if (selectedMap) {
         const remote = this.nautilusService.lookupRemoteByName(selectedMap);
@@ -538,7 +533,7 @@ export class NautilusComponent implements OnInit {
 
     // Handle path navigation triggered externally (e.g. from debug menu).
     effect(() => {
-      if (!this.navigationReady()) return;
+      if (this.picker || !this.navigationReady()) return;
       const targetPath = this.nautilusService.targetPath();
       if (targetPath) {
         untracked(() => {
@@ -564,7 +559,7 @@ export class NautilusComponent implements OnInit {
       };
       untracked(() => {
         this.nautilusService.primaryWorkspace = workspace;
-        if (location) this.navigationHistory.updateNautilus(location, true);
+        if (location) this.navigationHistory.updateNautilus(location);
       });
     });
 
@@ -575,7 +570,11 @@ export class NautilusComponent implements OnInit {
     });
 
     effect(() => {
-      const isPicker = this.isPickerMode();
+      if (this.picker) return;
+      if (this.uiStateService.activeWorkspace() !== 'nautilus') {
+        this.nautilusService.setWindowTitle('RClone Manager');
+        return;
+      }
       const remote = this.tabSvc.activeRemote();
       const path = this.tabSvc.activePath();
       const starred = this.tabSvc.activeStarredMode();
@@ -584,9 +583,7 @@ export class NautilusComponent implements OnInit {
       const appSuffix = 'RClone Browser';
       let segment: string;
 
-      if (isPicker) {
-        segment = this.translate.instant(this.title());
-      } else if (starred) {
+      if (starred) {
         segment = this.translate.instant('nautilus.titles.starred');
       } else if (remote) {
         const seg = pathUtils.getDisplaySegment(remote, path, remote.label || remote.name);
@@ -1018,17 +1015,11 @@ export class NautilusComponent implements OnInit {
   }
 
   toggleSearchMode(): void {
-    if (this.isSearchMode()) {
-      this.closeSearchMode();
-      return;
-    }
-    this.isSearchMode.set(true);
-    this.releaseSearchHistory = this.navigationHistory.openLayer(() => this.closeSearchMode());
+    if (this.isSearchMode()) this.closeSearchMode();
+    else this.isSearchMode.set(true);
   }
 
   protected closeSearchMode(): void {
-    this.releaseSearchHistory?.();
-    this.releaseSearchHistory = undefined;
     this.isSearchMode.set(false);
     this.searchFilter.set('');
   }

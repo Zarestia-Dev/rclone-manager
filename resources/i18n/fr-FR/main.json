@@ -1810,7 +1810,6 @@
     }
   },
   "backup": {
-    "analyzeFailed": "Impossible d'analyser le fichier de sauvegarde",
     "restore": {
       "title": "Restaurer la sauvegarde",
       "ariaClose": "Fermer l'aperçu de restauration",
@@ -2661,7 +2660,6 @@
       },
       "notifications": {
         "connectionSuccess": "Connexion réussie",
-        "fileSelectFailed": "Échec de la sélection du fichier",
         "saveFailed": "Échec de la sauvegarde du backend : {{message}}",
         "deleteFailed": "Échec de la suppression du backend : {{message}}",
         "onlyActiveBackend": "Veuillez basculer vers ce backend pour modifier son fichier de configuration."

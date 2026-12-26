@@ -84,6 +84,27 @@ describe('Nautilus standalone windows', () => {
   });
 });
 
+describe('Nautilus in a window that is a file browser itself', () => {
+  it('shows the folder there instead of opening a second file browser on top', async () => {
+    const context = {
+      vault: { isAccessible: (): boolean => true },
+      uiState: { selectedMainView: (): string => 'nautilus' },
+      flowOverlay: { closeOverlay: vi.fn() },
+      mainOverlay: { closeOverlay: vi.fn() },
+      lookupRemoteByName: (name: string): object => ({ name }),
+      pathService: { getFullDisplayPath: (r: { name: string }, p: string): string => r.name + p },
+      targetPath: signal<string | null>(null),
+      selectedNautilusRemote: signal<string | null>(null),
+      createNautilusOverlay: vi.fn(),
+    };
+    const service = context as unknown as NautilusService;
+    await NautilusService.prototype.openBrowserOverlay.call(service, 'drive:', 'photos');
+    expect(context.targetPath()).toBe('drive:photos');
+    expect(context.flowOverlay.closeOverlay).toHaveBeenCalledOnce();
+    expect(context.createNautilusOverlay).not.toHaveBeenCalled();
+  });
+});
+
 describe('Nautilus remote data', () => {
   const getAllRemoteConfigs = vi.fn();
   const getLocalDrives = vi.fn();

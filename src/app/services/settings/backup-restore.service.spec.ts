@@ -88,22 +88,11 @@ describe('BackupRestoreService', () => {
     expect(notifications.confirmModal).not.toHaveBeenCalled();
   });
 
-  it('returns null without a message when no file is chosen or selection is cancelled', async () => {
+  it('returns null without a message when no file is chosen', async () => {
     selectFile.mockResolvedValueOnce(null);
-    expect(await service.selectAndAnalyzeBackup()).toBeNull();
-
-    selectFile.mockRejectedValueOnce(new Error('File selection cancelled'));
     expect(await service.selectAndAnalyzeBackup()).toBeNull();
 
     expect(invoke).not.toHaveBeenCalled();
     expect(notifications.showError).not.toHaveBeenCalled();
-  });
-
-  it('reports a file picker failure as an analysis error', async () => {
-    selectFile.mockRejectedValueOnce(new Error('dialog crashed'));
-
-    expect(await service.selectAndAnalyzeBackup()).toBeNull();
-
-    expect(notifications.showError).toHaveBeenCalledWith('backup.analyzeFailed');
   });
 });

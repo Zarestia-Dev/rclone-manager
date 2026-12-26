@@ -1,19 +1,17 @@
 import { inject, Injectable } from '@angular/core';
-import { NautilusService } from './nautilus.service';
+import { FILE_PICKER } from './nautilus.service';
 import { NautilusTabService } from './nautilus-tab.service';
 import { FileBrowserItem, Entry, fileBrowserItemKey } from '@app/types';
 
 @Injectable()
 export class NautilusSelectionService {
   private readonly tabSvc = inject(NautilusTabService);
-  private readonly nautilusService = inject(NautilusService);
+  private readonly picker = inject(FILE_PICKER, { optional: true });
 
   private lastSelectedKey: Record<0 | 1, string | null> = { 0: null, 1: null };
 
   isItemSelectable(item: Entry): boolean {
-    const state = this.nautilusService.filePickerState();
-    if (!state.isOpen) return true;
-    const opts = state.options;
+    const opts = this.picker;
     if (!opts) return true;
 
     // Folders are always selectable and navigable in picker mode
@@ -49,7 +47,7 @@ export class NautilusSelectionService {
     paneIndex: 0 | 1,
     currentFiles: FileBrowserItem[]
   ): void {
-    if (this.nautilusService.filePickerState().isOpen && !this.isItemSelectable(item.entry)) return;
+    if (!this.isItemSelectable(item.entry)) return;
 
     if (this.tabSvc.activePaneIndex() !== paneIndex) {
       this.tabSvc.switchPane(paneIndex);
@@ -57,10 +55,8 @@ export class NautilusSelectionService {
 
     const currentSel =
       paneIndex === 0 ? this.tabSvc.selectedItems() : this.tabSvc.selectedItemsRight();
-    const pickerState = this.nautilusService.filePickerState();
-    const isPicker = pickerState.isOpen;
-    const multi = !isPicker || !!pickerState.options?.multi;
-    const isFileOnlyPicker = isPicker && pickerState.options?.selection === 'files';
+    const multi = !this.picker || !!this.picker.multi;
+    const isFileOnlyPicker = this.picker?.selection === 'files';
     const itemKey = fileBrowserItemKey(item);
     const newSel = new Set<string>();
 
@@ -141,22 +137,20 @@ export class NautilusSelectionService {
   }
 
   updateSelection(keys: Set<string>, paneIndex: 0 | 1, files: FileBrowserItem[]): void {
-    const picker = this.nautilusService.filePickerState();
     const items = files.filter(
       item =>
         keys.has(fileBrowserItemKey(item)) &&
         this.isItemSelectable(item.entry) &&
-        !(picker.isOpen && picker.options?.selection === 'files' && item.entry.IsDir)
+        !(this.picker?.selection === 'files' && item.entry.IsDir)
     );
-    const allowed = picker.isOpen && !picker.options?.multi ? items.slice(0, 1) : items;
+    const allowed = this.picker && !this.picker.multi ? items.slice(0, 1) : items;
     this.tabSvc.syncSelection(new Set(allowed.map(item => fileBrowserItemKey(item))), paneIndex);
     this.lastSelectedKey[paneIndex] = null;
   }
 
   selectAll(paneIndex: 0 | 1, currentFiles: FileBrowserItem[]): void {
-    const picker = this.nautilusService.filePickerState();
-    if (picker.isOpen && !picker.options?.multi) return;
-    const isFileOnlyPicker = picker.isOpen && picker.options?.selection === 'files';
+    if (this.picker && !this.picker.multi) return;
+    const isFileOnlyPicker = this.picker?.selection === 'files';
 
     const selectableFiles = currentFiles.filter(
       f => this.isItemSelectable(f.entry) && (!isFileOnlyPicker || !f.entry.IsDir)

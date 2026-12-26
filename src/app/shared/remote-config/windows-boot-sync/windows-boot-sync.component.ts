@@ -211,12 +211,8 @@ export class WindowsBootSyncComponent {
 
   /** The configuration file is on the Windows host, so the picker of that host chooses it. */
   protected async browseConfig(): Promise<void> {
-    try {
-      const path = await this.fileSystem.selectFile(this.configPath.value.trim() || undefined);
-      if (path) this.configPath.setValue(path);
-    } catch {
-      // The picker was closed without a choice.
-    }
+    const path = await this.fileSystem.selectFile(this.configPath.value.trim() || undefined);
+    if (path) this.configPath.setValue(path);
   }
 
   protected async reapprove(): Promise<void> {

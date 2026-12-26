@@ -120,14 +120,8 @@ export class FileViewerService extends TauriBaseService {
       if (this.overlayRef === overlayRef) this.close();
       return true;
     };
-    // Back has already left the layer: when the user keeps the edit, the layer comes back.
-    const closeFromBack = async (): Promise<void> => {
-      if (!(await requestClose()) && this.overlayRef === overlayRef) {
-        this.releaseHistory = this.navigationHistory.openLayer(() => void closeFromBack());
-      }
-    };
     // Register before the lazy import so Back also closes a viewer still loading.
-    this.releaseHistory = this.navigationHistory.openLayer(() => void closeFromBack());
+    this.releaseHistory = this.navigationHistory.openLayer(() => void requestClose());
 
     try {
       const { FileViewerModalComponent } =

@@ -26,14 +26,10 @@ export class PathPickButtonComponent {
 
   async pick(selection: 'files' | 'folders'): Promise<void> {
     const current = this.current() || undefined;
-    try {
-      const selected =
-        selection === 'files'
-          ? await this.fileSystem.selectFile(current)
-          : await this.fileSystem.selectFolder(false, current);
-      if (selected) this.picked.emit(selected);
-    } catch {
-      // The picker was closed without a choice.
-    }
+    const selected =
+      selection === 'files'
+        ? await this.fileSystem.selectFile(current)
+        : await this.fileSystem.selectFolder(false, current);
+    if (selected) this.picked.emit(selected);
   }
 }

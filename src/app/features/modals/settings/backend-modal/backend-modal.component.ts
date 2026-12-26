@@ -21,7 +21,6 @@ import type {
   BackendInfo,
   BackendModalData,
   ConfigEncryption,
-  FilePickerConfig,
   TestConnectionResult,
 } from '@app/types';
 import type { AlertSeverity } from 'src/app/shared/components/alert-banner/alert-banner.component';
@@ -506,34 +505,20 @@ export class BackendModalComponent implements OnInit {
 
     const currentPath = this.backendForm.get('config_path')?.value || undefined;
 
-    try {
-      let selectedPath: string | null = null;
+    const selectedPath = this.editingLocal()
+      ? await this.fileSystemService.selectFile(currentPath)
+      : (
+          await this.fileSystemService.selectPathWithNautilus({
+            mode: 'local',
+            selection: 'files',
+            multi: false,
+            initialLocation: currentPath,
+          })
+        ).paths[0];
 
-      if (this.editingLocal()) {
-        selectedPath = await this.fileSystemService.selectFile(currentPath);
-      } else {
-        const config: FilePickerConfig = {
-          mode: 'local',
-          selection: 'files',
-          multi: false,
-          initialLocation: currentPath,
-        };
-        const result = await this.fileSystemService.selectPathWithNautilus(config);
-        if (!result.cancelled && result.paths.length > 0) {
-          selectedPath = result.paths[0];
-        }
-      }
-
-      if (selectedPath) {
-        this.backendForm.patchValue({ config_path: selectedPath });
-        this.backendForm.markAsDirty();
-      }
-    } catch (error) {
-      const msg = String(error);
-      if (msg.includes('cancelled') || msg.includes('File selection cancelled')) return;
-      this.notificationService.showError(
-        this.translate.instant('modals.backend.notifications.fileSelectFailed')
-      );
+    if (selectedPath) {
+      this.backendForm.patchValue({ config_path: selectedPath });
+      this.backendForm.markAsDirty();
     }
   }
 

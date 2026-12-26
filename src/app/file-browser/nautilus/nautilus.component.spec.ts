@@ -642,37 +642,29 @@ describe('Nautilus search mode', () => {
     self: NautilusComponent;
     isSearchMode: WritableSignal<boolean>;
     searchFilter: WritableSignal<string>;
-    openLayer: ReturnType<typeof vi.fn>;
-    release: ReturnType<typeof vi.fn>;
   } {
-    const release = vi.fn();
-    const openLayer = vi.fn(() => release);
     const isSearchMode = signal(false);
     const searchFilter = signal('');
     const context = {
       isSearchMode,
       searchFilter,
-      navigationHistory: { openLayer },
       closeSearchMode: NautilusComponent.prototype['closeSearchMode'],
     };
     return {
       self: context as unknown as NautilusComponent,
       isSearchMode,
       searchFilter,
-      openLayer,
-      release,
     };
   }
 
-  it('gives back its history layer when the search closes', () => {
-    const { self, isSearchMode, searchFilter, release } = searchContext();
+  it('forgets the words when the search closes', () => {
+    const { self, isSearchMode, searchFilter } = searchContext();
     NautilusComponent.prototype.toggleSearchMode.call(self);
     searchFilter.set('report');
     expect(isSearchMode()).toBe(true);
 
     NautilusComponent.prototype['closeSearchMode'].call(self);
 
-    expect(release).toHaveBeenCalledOnce();
     expect(isSearchMode()).toBe(false);
     expect(searchFilter()).toBe('');
   });
@@ -689,14 +681,6 @@ describe('Nautilus search mode', () => {
     expect(openTia).toHaveBeenCalledExactlyOnceWith({ remote: 'gdrive', query: 'report' });
     expect(isSearchMode()).toBe(false);
     expect(searchFilter()).toBe('');
-  });
-
-  it('holds one layer per search however often it is toggled', () => {
-    const { self, openLayer, release } = searchContext();
-    for (let i = 0; i < 4; i++) NautilusComponent.prototype.toggleSearchMode.call(self);
-
-    expect(openLayer).toHaveBeenCalledTimes(2);
-    expect(release).toHaveBeenCalledTimes(2);
   });
 });
 

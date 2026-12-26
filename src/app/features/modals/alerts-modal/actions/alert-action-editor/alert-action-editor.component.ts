@@ -373,13 +373,9 @@ export class AlertActionEditorComponent {
   // ── Script browse ────────────────────────────────────────────────
 
   async browseScript(): Promise<void> {
-    try {
-      const path = await this.fileSystem.selectFile();
-      if (path) {
-        this.form.patchValue({ command: path });
-      }
-    } catch {
-      /* user cancelled */
+    const path = await this.fileSystem.selectFile();
+    if (path) {
+      this.form.patchValue({ command: path });
     }
   }
 

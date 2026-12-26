@@ -1793,7 +1793,6 @@
     }
   },
   "backup": {
-    "analyzeFailed": "バックアップファイルの解析に失敗しました",
     "restore": {
       "title": "バックアップの復元",
       "ariaClose": "復元プレビューを閉じる",
@@ -2637,7 +2636,6 @@
       },
       "notifications": {
         "connectionSuccess": "接続に成功しました",
-        "fileSelectFailed": "ファイルの選択に失敗しました",
         "saveFailed": "バックエンドの保存に失敗しました: {{message}}",
         "deleteFailed": "バックエンドの削除に失敗しました: {{message}}",
         "onlyActiveBackend": "設定ファイルを変更するには、このバックエンドに切り替えてください。"

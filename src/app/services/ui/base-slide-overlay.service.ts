@@ -1,27 +1,24 @@
-import { Injectable, ComponentRef, inject, effect, signal, Type } from '@angular/core';
-import { Overlay, OverlayRef } from '@angular/cdk/overlay';
-import { ComponentPortal } from '@angular/cdk/portal';
-import { take } from 'rxjs';
+import { Injectable, inject, effect, signal, Type } from '@angular/core';
 
 import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
 import { VaultService } from '../security/vault.service';
 import { isMobile } from '../infrastructure/platform/api-client.service';
-import { CoveringOverlayService } from './covering-overlay.service';
-import { animationsFinished } from '../../shared/utils/animation.util';
+import { CoveringOverlay, CoveringOverlayService } from './covering-overlay.service';
 
 @Injectable()
 export abstract class BaseSlideOverlayService<T> extends TauriBaseService {
   private readonly vault = inject(VaultService);
-  protected readonly overlay = inject(Overlay);
   private readonly covering = inject(CoveringOverlayService);
 
-  protected overlayRef: OverlayRef | null = null;
-  protected componentRef: ComponentRef<T> | null = null;
+  private overlay: CoveringOverlay<T> | null = null;
+  /** Tells an opening that was closed while its component loaded that it is no longer wanted. */
+  private request = 0;
 
-  protected readonly _isOpen = signal<boolean>(false);
+  /** True from the moment it is asked for, so the workspace changes before it has loaded. */
+  private readonly _isOpen = signal<boolean>(false);
   readonly isOpen = this._isOpen.asReadonly();
 
-  protected readonly _isStandaloneWindow = signal<boolean>(false);
+  private readonly _isStandaloneWindow = signal<boolean>(false);
   readonly isStandaloneWindow = this._isStandaloneWindow.asReadonly();
 
   protected abstract loadComponent(): Promise<Type<T>>;
@@ -41,62 +38,24 @@ export abstract class BaseSlideOverlayService<T> extends TauriBaseService {
   }
 
   async openOverlay(): Promise<void> {
-    if (!this.vault.isAccessible() || this.overlayRef) return;
+    if (!this.vault.isAccessible() || this._isOpen()) return;
     this._isOpen.set(true);
-
-    const overlayRef = this.overlay.create({
-      positionStrategy: this.overlay.position().global().top('0').left('0').bottom('0'),
-      width: '100vw',
-      height: '100dvh',
-      scrollStrategy: this.overlay.scrollStrategies.block(),
-    });
-
-    this.overlayRef = overlayRef;
+    const request = ++this.request;
     try {
-      const componentType = await this.loadComponent();
-      if (!this.vault.isAccessible() || this.overlayRef !== overlayRef) return;
-      const componentRef = overlayRef.attach(new ComponentPortal(componentType));
-
-      const host = componentRef.location.nativeElement as HTMLElement;
-      host.classList.add('slide-overlay-left-enter');
-      host.style.width = '100vw';
-      host.style.height = '100dvh';
-
-      overlayRef
-        .backdropClick()
-        .pipe(take(1))
-        .subscribe(() => this.closeOverlay());
-
-      this.componentRef = componentRef;
-      this.covering.cover(overlayRef, host);
+      const component = await this.loadComponent();
+      if (!this.vault.isAccessible() || request !== this.request) return;
+      this.overlay = this.covering.open(component, 'slide-overlay-left');
     } catch (error) {
-      overlayRef.dispose();
-      if (this.overlayRef === overlayRef) {
-        this.overlayRef = null;
-        this.componentRef = null;
-        this._isOpen.set(false);
-      }
+      if (request === this.request) this._isOpen.set(false);
       throw error;
     }
   }
 
-  closeOverlay(): void {
-    if (!this.overlayRef) return;
+  closeOverlay(animate = true): void {
+    this.request++;
     this._isOpen.set(false);
-
-    const overlayRefToDispose = this.overlayRef;
-    const componentRefToAnimate = this.componentRef;
-    this.covering.uncover(overlayRefToDispose);
-    this.overlayRef = null;
-    this.componentRef = null;
-
-    if (!this.vault.isAccessible()) {
-      overlayRefToDispose.dispose();
-      return;
-    }
-    const element = componentRefToAnimate?.location.nativeElement as HTMLElement | undefined;
-    element?.classList.add('slide-overlay-left-leave');
-    void animationsFinished(element).then(() => overlayRefToDispose.dispose());
+    if (this.overlay) this.covering.close(this.overlay, animate);
+    this.overlay = null;
   }
 
   async detachToStandaloneWindow(): Promise<void> {

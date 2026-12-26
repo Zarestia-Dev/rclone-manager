@@ -128,6 +128,19 @@ describe('NautilusKeyboardDirective', () => {
     expect(fileOps.clearClipboard).toHaveBeenCalledOnce();
   });
 
+  it('closes the picker with Escape before the dialog under it sees the key', () => {
+    const dialog = vi.fn();
+    document.addEventListener('keydown', dialog);
+    press('Escape', {}, document.body);
+    expect(dialog).toHaveBeenCalledOnce();
+
+    callbacks.isPickerMode.mockReturnValue(true);
+    press('Escape', {}, document.body);
+    document.removeEventListener('keydown', dialog);
+    expect(TestBed.inject(NautilusService).closeFilePicker).toHaveBeenCalledExactlyOnceWith(null);
+    expect(dialog).toHaveBeenCalledOnce();
+  });
+
   it('renames only a single selected item with F2', () => {
     selected = [item, item];
     press('F2');

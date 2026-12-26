@@ -215,13 +215,9 @@ export class LogicNodeFormComponent {
   }
 
   async browseConditionFilePath(): Promise<void> {
-    try {
-      const path = await this.fileSystemService.selectFile();
-      if (path) {
-        this.onFieldChange('leftValue', path);
-      }
-    } catch {
-      // user cancelled
+    const path = await this.fileSystemService.selectFile();
+    if (path) {
+      this.onFieldChange('leftValue', path);
     }
   }
 

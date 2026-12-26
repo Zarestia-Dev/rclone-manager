@@ -7,6 +7,7 @@ import { NotificationService } from '../ui/notification.service';
 import { NautilusService } from '../ui/nautilus.service';
 import { BackendService } from '../infrastructure/system/backend.service';
 import { PathService } from '../infrastructure/platform/path.service';
+import { BackendTranslationService } from '../i18n/backend-translation.service';
 import { FilePickerResult, LocalDrive } from '@app/types';
 
 describe('FileSystemService', () => {
@@ -122,6 +123,37 @@ describe('FileSystemService', () => {
       expect(service.canSelectDriveLetter()).toBe(false);
       expect(await service.getAvailableDriveLetters()).toEqual([]);
       expect(apiClientMock.invoke).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('file and folder pickers', () => {
+    it('give null when nothing was chosen, on the desktop and in a browser', async () => {
+      Object.defineProperty(service, 'isTauri', { value: true, configurable: true });
+      apiClientMock.invoke.mockResolvedValue(null);
+      expect(await service.selectFile()).toBeNull();
+      expect(await service.selectFolder()).toBeNull();
+
+      Object.defineProperty(service, 'isTauri', { value: false, configurable: true });
+      vi.spyOn(service, 'selectPathWithNautilus').mockResolvedValue({
+        paths: [],
+        items: [],
+        cancelled: true,
+      });
+      expect(await service.selectFile()).toBeNull();
+      expect(await service.selectFolder()).toBeNull();
+      expect(notificationServiceMock.confirmModal).not.toHaveBeenCalled();
+    });
+
+    it('show why the native dialog refused a folder, in the language of the app', async () => {
+      Object.defineProperty(service, 'isTauri', { value: true, configurable: true });
+      apiClientMock.invoke.mockRejectedValue('{"key":"backendErrors.mount.folderNotEmpty"}');
+      vi.spyOn(
+        TestBed.inject(BackendTranslationService),
+        'translateBackendMessage'
+      ).mockReturnValue('The folder is not empty');
+
+      expect(await service.selectFolder(true)).toBeNull();
+      expect(notificationServiceMock.confirmModal.mock.calls[0][1]).toBe('The folder is not empty');
     });
   });
 

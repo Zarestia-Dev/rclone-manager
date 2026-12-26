@@ -55,11 +55,11 @@ export class FileSystemService extends TauriBaseService {
   }
 
   /**
-   * Select a folder with optional empty requirement
+   * Selects a folder. Null when nothing was chosen; a failure was already shown to the user.
    * @param requireEmpty - If true, require the folder to be empty (for mount destinations)
    * @param initialPath - Optional initial path to open the picker to
    */
-  async selectFolder(requireEmpty?: boolean, initialPath?: string): Promise<string> {
+  async selectFolder(requireEmpty?: boolean, initialPath?: string): Promise<string | null> {
     // If internal browser is preferred (the server or a remote backend), use Nautilus
     if (this.isInternalBrowserPreferred()) {
       const config: FilePickerConfig = {
@@ -69,31 +69,31 @@ export class FileSystemService extends TauriBaseService {
         initialLocation: initialPath,
       };
       const result = await this.selectPathWithNautilus(config);
-      if (result.cancelled || (result.items.length === 0 && result.paths.length === 0)) {
-        throw new Error('Folder selection cancelled');
-      }
-      // Return full path constructed by Nautilus
-      return result.paths[0];
+      return result.cancelled ? null : (result.paths[0] ?? null);
     }
 
     // In Tauri mode, use native dialog
+    return this.pickNative('get_folder_location', {
+      requireEmpty: requireEmpty || false,
+      initialPath,
+    });
+  }
+
+  private async pickNative(
+    command: 'get_folder_location' | 'get_file_location',
+    args: Record<string, unknown>
+  ): Promise<string | null> {
     try {
-      return await this.invokeCommand<string>('get_folder_location', {
-        requireEmpty: requireEmpty || false,
-        initialPath,
-      });
+      return await this.invokeCommand<string | null>(command, args);
     } catch (error) {
       this.notificationService.confirmModal(
         this.translate.instant('common.error'),
-        String(error),
+        this.backendTranslation.translateBackendMessage(error),
         '',
         'common.close',
-        {
-          icon: 'circle-exclamation',
-          color: 'warn',
-        }
+        { icon: 'circle-exclamation', color: 'warn' }
       );
-      throw error;
+      return null;
     }
   }
 
@@ -110,10 +110,10 @@ export class FileSystemService extends TauriBaseService {
   }
 
   /**
-   * Select a file
+   * Selects a file. Null when nothing was chosen; a failure was already shown to the user.
    * @param initialPath - Optional initial path to open the picker to
    */
-  async selectFile(initialPath?: string): Promise<string> {
+  async selectFile(initialPath?: string): Promise<string | null> {
     // If internal browser is preferred (the server or a remote backend), use Nautilus
     if (this.isInternalBrowserPreferred()) {
       const config: FilePickerConfig = {
@@ -123,29 +123,11 @@ export class FileSystemService extends TauriBaseService {
         initialLocation: initialPath,
       };
       const result = await this.selectPathWithNautilus(config);
-      if (result.cancelled || (result.items.length === 0 && result.paths.length === 0)) {
-        throw new Error('File selection cancelled');
-      }
-      // Return full path constructed by Nautilus
-      return result.paths[0];
+      return result.cancelled ? null : (result.paths[0] ?? null);
     }
 
     // In Tauri mode, use native dialog
-    try {
-      return await this.invokeCommand<string>('get_file_location', { initialPath });
-    } catch (error) {
-      this.notificationService.confirmModal(
-        this.translate.instant('common.error'),
-        String(error),
-        '',
-        'common.close',
-        {
-          icon: 'circle-exclamation',
-          color: 'warn',
-        }
-      );
-      throw error;
-    }
+    return this.pickNative('get_file_location', { initialPath });
   }
 
   /**

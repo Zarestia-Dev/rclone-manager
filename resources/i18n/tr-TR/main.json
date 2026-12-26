@@ -1810,7 +1810,6 @@
     }
   },
   "backup": {
-    "analyzeFailed": "Yedekleme dosyası analiz edilemedi",
     "restore": {
       "title": "Yedeği Geri Yükle",
       "ariaClose": "Önizlemeyi kapat",
@@ -2661,7 +2660,6 @@
       },
       "notifications": {
         "connectionSuccess": "Bağlantı başarılı",
-        "fileSelectFailed": "Dosya seçimi başarısız oldu",
         "saveFailed": "Arka uç kaydedilemedi: {{message}}",
         "deleteFailed": "Arka uç silinemedi: {{message}}",
         "onlyActiveBackend": "Yapılandırma dosyasını değiştirmek için lütfen bu arka uca geçiş yapın."

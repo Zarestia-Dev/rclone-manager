@@ -20,10 +20,9 @@ class StartupContext {
   };
   appUpdaterService = { initialize: vi.fn() };
   rcloneUpdateService = { initialize: vi.fn() };
-  nautilusService = { initializeFromUrl: vi.fn(), isStandaloneWindow: (): boolean => false };
+  nautilusService = { initializeFromUrl: vi.fn() };
   modalService = { isDialogStandalone: (): boolean => false };
-  flowOverlayService = { isStandaloneWindow: (): boolean => false };
-  mainUiOverlayService = { isStandaloneWindow: (): boolean => false };
+  standaloneView = (): null => null;
   backendService = {
     loadBackends: vi.fn().mockResolvedValue(undefined),
     refreshStatuses: vi.fn().mockResolvedValue(undefined),

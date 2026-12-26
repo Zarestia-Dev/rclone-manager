@@ -9,7 +9,7 @@ import { LocalStorageService } from './state/local-storage.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
 import { RemoteFileOperationsService } from 'src/app/services/remote/remote-file-operations.service';
 import { JobManagementService } from 'src/app/services/operations/job-management.service';
-import { NautilusService } from 'src/app/services/ui/nautilus.service';
+import { FILE_PICKER, NautilusService } from 'src/app/services/ui/nautilus.service';
 import { ListedFields, NautilusSettingsService } from './nautilus-settings.service';
 import { EventListenersService } from 'src/app/services/infrastructure/system/event-listeners.service';
 import {
@@ -71,6 +71,7 @@ export class NautilusTabService {
   private readonly pathService = inject(PathService);
   private readonly localStorage = inject(LocalStorageService);
   private readonly nautilusService = inject(NautilusService);
+  private readonly picker = inject(FILE_PICKER, { optional: true });
   private readonly settings = inject(NautilusSettingsService);
   private readonly eventListenersService = inject(EventListenersService);
   private readonly fileViewerSvc = inject(FileViewerService);
@@ -206,7 +207,6 @@ export class NautilusTabService {
       void this.nautilusService.loadRemoteData();
     }
 
-    const pickerState = this.nautilusService.filePickerState();
     let initialRemote: ExplorerRoot | null = null;
     let initialPath = '';
     let initialLocationApplied = false;
@@ -226,9 +226,9 @@ export class NautilusTabService {
     };
 
     // Priority 1: Picker initial location
-    const cfg = pickerState.options;
+    const cfg = this.picker;
     const loc = cfg?.initialLocation;
-    if (pickerState.isOpen && cfg && loc) {
+    if (cfg && loc) {
       if (
         this.isDataReadyForConfig(cfg, filteredLocalDrives, filteredCloudRemotes) &&
         this.isLocationAllowedByConfig(loc, cfg) &&
@@ -239,7 +239,7 @@ export class NautilusTabService {
     }
 
     // Priority 2: Service-level overrides (Tray / Debug)
-    if (!initialRemote) {
+    if (!cfg) {
       const targetPath = this.nautilusService.targetPath();
       if (targetPath && tryParse(targetPath)) {
         this.nautilusService.targetPath.set(null);
@@ -253,12 +253,11 @@ export class NautilusTabService {
     }
 
     // Priority 3: Picker-mode defaults
-    if (!initialRemote && pickerState.isOpen && pickerState.options) {
-      const opts = pickerState.options;
-      if (opts.mode === 'remote') {
+    if (!initialRemote && cfg) {
+      if (cfg.mode === 'remote') {
         initialRemote =
-          (opts.allowedRemotes?.length
-            ? filteredCloudRemotes.find(r => opts.allowedRemotes?.includes(r.name))
+          (cfg.allowedRemotes?.length
+            ? filteredCloudRemotes.find(r => cfg.allowedRemotes?.includes(r.name))
             : filteredCloudRemotes[0]) ?? null;
       } else {
         initialRemote = filteredLocalDrives[0] ?? null;

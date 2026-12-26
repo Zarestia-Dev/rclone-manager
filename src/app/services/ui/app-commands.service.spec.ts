@@ -64,12 +64,10 @@ describe('AppCommandsService', () => {
   });
 
   it('leaves the config file alone when none is chosen', async () => {
-    // The desktop's dialog gives nothing when it is closed, the file browser throws.
-    selectFile.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('cancelled'));
-    service.run('app.chooseConfigFile');
+    selectFile.mockResolvedValueOnce(null);
     service.run('app.chooseConfigFile');
     await new Promise(resolve => setTimeout(resolve));
-    expect(selectFile).toHaveBeenCalledTimes(2);
+    expect(selectFile).toHaveBeenCalledOnce();
     expect(updateLocalBackendConfigPath).not.toHaveBeenCalled();
     expect(showError).not.toHaveBeenCalled();
   });

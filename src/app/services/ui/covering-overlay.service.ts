@@ -1,5 +1,16 @@
-import { DOCUMENT, inject, Injectable } from '@angular/core';
-import { OverlayRef } from '@angular/cdk/overlay';
+import { ComponentRef, DOCUMENT, inject, Injectable, Injector, Type } from '@angular/core';
+import { Overlay, OverlayRef } from '@angular/cdk/overlay';
+import { ComponentPortal } from '@angular/cdk/portal';
+import { animationsFinished } from '../../shared/utils/animation.util';
+import { VaultService } from '../security/vault.service';
+
+/** An open full-window overlay. */
+export interface CoveringOverlay<T> {
+  readonly overlayRef: OverlayRef;
+  readonly componentRef: ComponentRef<T>;
+  /** Class pair in `animations.scss`: `<name>-enter` and `<name>-leave`. */
+  readonly animation: 'slide-overlay' | 'slide-overlay-left';
+}
 
 interface Cover {
   overlayRef: OverlayRef;
@@ -20,6 +31,43 @@ export class CoveringOverlayService {
   private readonly document = inject(DOCUMENT);
   private readonly covers: Cover[] = [];
   private inertElements: Element[] = [];
+  private readonly overlay = inject(Overlay);
+  private readonly vault = inject(VaultService);
+
+  open<T>(
+    component: Type<T>,
+    animation: CoveringOverlay<T>['animation'],
+    injector?: Injector
+  ): CoveringOverlay<T> {
+    const overlayRef = this.overlay.create({
+      positionStrategy: this.overlay.position().global().top('0').left('0').bottom('0'),
+      width: '100vw',
+      height: '100dvh',
+      scrollStrategy: this.overlay.scrollStrategies.block(),
+    });
+    const componentRef = overlayRef.attach(new ComponentPortal(component, null, injector));
+    const host = componentRef.location.nativeElement as HTMLElement;
+    host.classList.add(`${animation}-enter`);
+    host.style.width = '100vw';
+    host.style.height = '100dvh';
+    this.cover(overlayRef, host);
+    // The content reads its keys from the window. Without a listener here, a dialog under the overlay
+    // would take Escape as its own.
+    overlayRef.keydownEvents().subscribe();
+    return { overlayRef, componentRef, animation };
+  }
+
+  /** Uncovers what is behind at once and removes the overlay after its leave animation. */
+  close({ overlayRef, componentRef, animation }: CoveringOverlay<unknown>, animate = true): void {
+    this.uncover(overlayRef);
+    if (!animate || !this.vault.isAccessible()) {
+      overlayRef.dispose();
+      return;
+    }
+    const host = componentRef.location.nativeElement as HTMLElement;
+    host.classList.add(`${animation}-leave`);
+    void animationsFinished(host).then(() => overlayRef.dispose());
+  }
 
   cover(overlayRef: OverlayRef, host: HTMLElement): void {
     if (this.covers.some(cover => cover.overlayRef === overlayRef)) return;

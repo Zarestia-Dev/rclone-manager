@@ -48,7 +48,6 @@ describe('FlowContainerComponent', () => {
     resetSelectedRemote: ReturnType<typeof vi.fn>;
     endLayoutEdit: ReturnType<typeof vi.fn>;
     registerMobileSidebar: ReturnType<typeof vi.fn>;
-    unregisterMobileSidebar: ReturnType<typeof vi.fn>;
   };
 
   let mockModalService: {
@@ -125,7 +124,6 @@ describe('FlowContainerComponent', () => {
       resetSelectedRemote: vi.fn(),
       endLayoutEdit: vi.fn(),
       registerMobileSidebar: vi.fn(),
-      unregisterMobileSidebar: vi.fn(),
     };
 
     mockModalService = {

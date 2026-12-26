@@ -1,7 +1,13 @@
 import { TestBed } from '@angular/core/testing';
-import { OverlayRef } from '@angular/cdk/overlay';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Component, signal } from '@angular/core';
+import { Overlay, OverlayRef } from '@angular/cdk/overlay';
+import { ComponentPortal } from '@angular/cdk/portal';
+import { VaultService } from '../security/vault.service';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CoveringOverlayService } from './covering-overlay.service';
+
+@Component({ template: '' })
+class Content {}
 
 describe('CoveringOverlayService', () => {
   let service: CoveringOverlayService;
@@ -27,6 +33,9 @@ describe('CoveringOverlayService', () => {
     announcer.setAttribute('aria-live', 'polite');
     container = document.createElement('div');
     document.body.append(app, announcer, container);
+    TestBed.configureTestingModule({
+      providers: [{ provide: VaultService, useValue: { isAccessible: signal(true) } }],
+    });
     service = TestBed.inject(CoveringOverlayService);
   });
 
@@ -34,6 +43,30 @@ describe('CoveringOverlayService', () => {
     app.remove();
     announcer.remove();
     container.remove();
+  });
+
+  it('keeps Escape from the dialog that opened it', () => {
+    const keys = vi.fn();
+    const dialog = TestBed.inject(Overlay).create();
+    dialog.attach(new ComponentPortal(Content));
+    dialog.keydownEvents().subscribe(keys);
+    const overlay = service.open(Content, 'slide-overlay');
+    const press = (): boolean =>
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    press();
+    expect(keys).not.toHaveBeenCalled();
+    overlay.overlayRef.dispose();
+    press();
+    expect(keys).toHaveBeenCalledOnce();
+    dialog.dispose();
+  });
+
+  it('removes an overlay at once when it closes without a movement', () => {
+    const overlay = service.open(Content, 'slide-overlay-left');
+    expect(app.hasAttribute('inert')).toBe(true);
+    service.close(overlay, false);
+    expect(overlay.overlayRef.hasAttached()).toBe(false);
+    expect(app.hasAttribute('inert')).toBe(false);
   });
 
   it('makes the content behind an overlay inert and moves focus into it', () => {

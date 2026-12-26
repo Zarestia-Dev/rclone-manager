@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { Injector, signal } from '@angular/core';
 import { EMPTY } from 'rxjs';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { TranslateService } from '@ngx-translate/core';
@@ -7,7 +7,7 @@ import { createMinimalEntry, ExplorerRoot, FilePickerConfig } from '@app/types';
 import { NautilusNavigation } from './navigation-history.service';
 import { NautilusTabService } from './nautilus-tab.service';
 import { ListedFields, NautilusSettingsService } from './nautilus-settings.service';
-import { NautilusService } from './nautilus.service';
+import { FILE_PICKER, NautilusService } from './nautilus.service';
 import { LocalStorageService } from './state/local-storage.service';
 import { PathService } from '../infrastructure/platform/path.service';
 import { BackendService } from '../infrastructure/system/backend.service';
@@ -44,13 +44,19 @@ describe('NautilusTabService navigation', () => {
   const getRemotePaths = vi.fn();
   const isWindows = vi.fn();
   const listedFields = signal<ListedFields>({ modTime: true, mimeType: true });
-  const pickerState = signal<{ isOpen: boolean; options?: FilePickerConfig }>({ isOpen: false });
+  /** The tabs of a file browser that was opened to pick something. */
+  const openAsPicker = (picker: FilePickerConfig): void => {
+    service = Injector.create({
+      providers: [NautilusTabService, { provide: FILE_PICKER, useValue: picker }],
+      parent: TestBed.inject(Injector),
+    }).get(NautilusTabService);
+  };
+
   beforeEach(() => {
     TestBed.resetTestingModule();
     getStat.mockReset().mockResolvedValue({ item: { IsDir: true } });
     getRemotePaths.mockReset().mockResolvedValue({ list: [] });
     isWindows.mockReset().mockReturnValue(false);
-    pickerState.set({ isOpen: false });
     listedFields.set({ modTime: true, mimeType: true });
     TestBed.configureTestingModule({
       providers: [
@@ -95,7 +101,6 @@ describe('NautilusTabService navigation', () => {
               );
             },
             loadRemoteData: vi.fn().mockResolvedValue(undefined),
-            filePickerState: pickerState,
             localDrives: signal([localDrive, otherDrive]),
             targetPath: signal(null),
             selectedNautilusRemote: signal(null),
@@ -124,14 +129,20 @@ describe('NautilusTabService navigation', () => {
 
   it('reopens the selected Windows drive and folder instead of the first drive', async () => {
     isWindows.mockReturnValue(true);
-    pickerState.set({
-      isOpen: true,
-      options: { mode: 'local', selection: 'folders', initialLocation: 'D:\\Arşiv 2026' },
-    });
+    openAsPicker({ mode: 'local', selection: 'folders', initialLocation: 'D:\\Arşiv 2026' });
     expect(await service.setupInitialTab([localDrive, otherDrive], [])).toBe(true);
     expect(service.activeRemote()).toEqual(otherDrive);
     expect(service.activePath()).toBe('Arşiv 2026');
     expect(getStat).toHaveBeenCalledWith('D:\\', 'Arşiv 2026', { filesOnly: true });
+  });
+
+  it('leaves a folder that was requested for the file browser to the file browser', async () => {
+    const nautilus = TestBed.inject(NautilusService);
+    nautilus.selectedNautilusRemote.set('drive');
+    openAsPicker({ mode: 'local', selection: 'folders' });
+    await service.setupInitialTab([localDrive], [remote]);
+    expect(service.activeRemote()).toEqual(localDrive);
+    expect(nautilus.selectedNautilusRemote()).toBe('drive');
   });
 
   it('opens a selected Windows drive root when the request includes its trailing slash', async () => {
@@ -169,13 +180,10 @@ describe('NautilusTabService navigation', () => {
   it('preserves the cloud file location when reopening a picker on Windows', async () => {
     isWindows.mockReturnValue(true);
     getStat.mockResolvedValueOnce({ item: { IsDir: false } });
-    pickerState.set({
-      isOpen: true,
-      options: {
-        mode: 'remote',
-        selection: 'files',
-        initialLocation: 'drive:photos/a\\b.txt',
-      },
+    openAsPicker({
+      mode: 'remote',
+      selection: 'files',
+      initialLocation: 'drive:photos/a\\b.txt',
     });
     expect(await service.setupInitialTab([], [remote])).toBe(true);
     expect(getStat).toHaveBeenCalledWith('drive:', 'photos/a\\b.txt', { filesOnly: true });

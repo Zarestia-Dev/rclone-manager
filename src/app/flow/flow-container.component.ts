@@ -113,7 +113,6 @@ export class FlowContainerComponent {
     });
 
     this.destroyRef.onDestroy(() => {
-      this.uiStateService.unregisterMobileSidebar('flow');
       this.workflowState.resetMobileUiState();
     });
   }

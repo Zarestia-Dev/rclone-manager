@@ -90,24 +90,16 @@ export class TaskNodeFormComponent {
   }
 
   async browseScriptCommand(): Promise<void> {
-    try {
-      const path = await this.fileSystemService.selectFile();
-      if (path) {
-        this.onFieldChange('command', path);
-      }
-    } catch {
-      // user cancelled
+    const path = await this.fileSystemService.selectFile();
+    if (path) {
+      this.onFieldChange('command', path);
     }
   }
 
   async browseWorkingDir(): Promise<void> {
-    try {
-      const path = await this.fileSystemService.selectFolder();
-      if (path) {
-        this.onFieldChange('workingDir', path);
-      }
-    } catch {
-      // user cancelled
+    const path = await this.fileSystemService.selectFolder();
+    if (path) {
+      this.onFieldChange('workingDir', path);
     }
   }
 }
