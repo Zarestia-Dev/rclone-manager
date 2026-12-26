@@ -69,6 +69,19 @@ fn open_string(name: &JNIStr, value: &str) -> bool {
     .unwrap_or(false)
 }
 
+/// Calls a bridge method without arguments that answers a JSON list; a failed call is empty.
+fn call_list<T: serde::de::DeserializeOwned>(name: &JNIStr) -> Vec<T> {
+    with_bridge(|env, cls| {
+        let value = env
+            .call_static_method(cls, name, jni_sig!("()Ljava/lang/String;"), &[])?
+            .l()?;
+        let json: String = env.cast_local::<JString>(value)?.mutf8_chars(env)?.into();
+        Ok(json)
+    })
+    .and_then(|json| serde_json::from_str(&json).ok())
+    .unwrap_or_default()
+}
+
 /// Opens the system's installer for the APK. 0: it opened, 1: the permission to install apps
 /// was asked for first, -1: the package was refused.
 pub fn install_update_apk(path: &str) -> i32 {
@@ -128,20 +141,12 @@ pub fn update_mounted_remotes(remotes: &[crate::utils::types::remotes::MountedRe
 
 /// The mounts last sent to the documents provider, which it keeps across process restarts.
 pub fn stored_mounted_remotes() -> Vec<crate::utils::types::remotes::MountedRemote> {
-    with_bridge(|env, cls| {
-        let value = env
-            .call_static_method(
-                cls,
-                jni_str!("storedMountedRemotes"),
-                jni_sig!("()Ljava/lang/String;"),
-                &[],
-            )?
-            .l()?;
-        let json: String = env.cast_local::<JString>(value)?.mutf8_chars(env)?.into();
-        Ok(json)
-    })
-    .and_then(|json| serde_json::from_str(&json).ok())
-    .unwrap_or_default()
+    call_list(jni_str!("storedMountedRemotes"))
+}
+
+/// The phone's storage, SD cards and USB drives.
+pub fn storage_volumes() -> Vec<crate::rclone::queries::filesystem::LocalDrive> {
+    call_list(jni_str!("storageVolumes"))
 }
 
 pub fn open_saf_remote(remote_name: &str) -> bool {

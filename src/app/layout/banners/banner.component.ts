@@ -16,8 +16,7 @@ import { EventListenersService } from 'src/app/services/infrastructure/system/ev
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { SystemInfoService } from 'src/app/services/infrastructure/system/system-info.service';
 import { AppUpdaterService } from 'src/app/services/infrastructure/maintenance/app-updater.service';
-import { AndroidKeepAliveService } from 'src/app/services/infrastructure/platform/android-keep-alive.service';
-import { AndroidStorageAccessService } from 'src/app/services/infrastructure/platform/android-storage-access.service';
+import { AndroidPermissionsService } from 'src/app/services/infrastructure/platform/android-permissions.service';
 
 @Component({
   selector: 'app-banner',
@@ -31,11 +30,22 @@ export class BannerComponent {
   private readonly systemInfoService = inject(SystemInfoService);
   private readonly appSettingsService = inject(AppSettingsService);
   private readonly appUpdaterService = inject(AppUpdaterService);
-  private readonly androidKeepAliveService = inject(AndroidKeepAliveService);
-  private readonly androidStorageAccessService = inject(AndroidStorageAccessService);
+  private readonly permissions = inject(AndroidPermissionsService);
 
-  readonly showBatteryPrompt = this.androidKeepAliveService.showBatteryOptimizationPrompt;
-  readonly showStoragePrompt = this.androidStorageAccessService.showAllFilesAccessPrompt;
+  readonly permissionPrompts = [
+    {
+      key: 'banners.battery',
+      visible: this.permissions.showBatteryPrompt,
+      allow: (): void => this.permissions.requestIgnoreBatteryOptimizations(),
+      dismiss: (): void => this.permissions.dismissBatteryPrompt(),
+    },
+    {
+      key: 'banners.storage',
+      visible: this.permissions.showStoragePrompt,
+      allow: (): void => this.permissions.requestAllFilesAccess(),
+      dismiss: (): void => this.permissions.dismissStoragePrompt(),
+    },
+  ];
   readonly showDevelopmentBanner = signal(isDevMode());
   readonly minRcloneVersion = this.systemInfoService.minRcloneVersion;
   private readonly flatpakDismissed = signal(false);
@@ -69,26 +79,8 @@ export class BannerComponent {
       });
   }
 
-  allowBackgroundActivity(): void {
-    this.androidKeepAliveService.requestIgnoreBatteryOptimizations();
-  }
-
-  dismissBatteryPrompt(): void {
-    this.androidKeepAliveService.dismissBatteryOptimizationPrompt();
-  }
-
-  allowAllFilesAccess(): void {
-    this.androidStorageAccessService.requestAllFilesAccess();
-  }
-
-  dismissStoragePrompt(): void {
-    this.androidStorageAccessService.dismissAllFilesAccessPrompt();
-  }
-
   async dismissFlatpakWarning(): Promise<void> {
     this.flatpakDismissed.set(true);
-    if (this.appUpdaterService.buildType() === 'flatpak') {
-      await this.appSettingsService.saveSetting('runtime', 'flatpak_warn', false);
-    }
+    await this.appSettingsService.saveSetting('runtime', 'flatpak_warn', false);
   }
 }

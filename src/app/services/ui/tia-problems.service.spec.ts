@@ -7,7 +7,7 @@ import { RemoteFacadeService } from '../facade/remote-facade.service';
 import { QuickRunService } from '../flow/quick-run.service';
 import { WorkflowEngineService } from '../flow/workflow-engine.service';
 import { WorkflowStorageService } from '../flow/workflow-storage.service';
-import { AndroidStorageAccessService } from '../infrastructure/platform/android-storage-access.service';
+import { AndroidPermissionsService } from '../infrastructure/platform/android-permissions.service';
 import { BackendService } from '../infrastructure/system/backend.service';
 import { AutomationService } from '../operations/automation.service';
 import {
@@ -107,7 +107,7 @@ describe('TiaProblemsService', () => {
           useValue: { runView: (id: string): unknown => runs()[id], executeWorkflow },
         },
         {
-          provide: AndroidStorageAccessService,
+          provide: AndroidPermissionsService,
           useValue: { allFilesAccessGranted, requestAllFilesAccess },
         },
         { provide: ModalService, useValue: { openJobDetail, openRemoteConfig } },

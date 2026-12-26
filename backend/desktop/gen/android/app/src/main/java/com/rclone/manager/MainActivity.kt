@@ -98,6 +98,17 @@ class MainActivity : TauriActivity() {
       copyUploadPick(if (tree == null) 0 else 1) { tree?.let { copyDocumentTree(it) }.orEmpty() }
     }
 
+  // Android refuses without a dialog once the user chose "Don't ask again", and then only the
+  // app's settings grant the permission. A refusal in the dialog itself opens nothing.
+  private var storageRefusedBefore = false
+  private val storagePermissionLauncher =
+    registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+      val permission = Manifest.permission.WRITE_EXTERNAL_STORAGE
+      if (granted[permission] == false && !storageRefusedBefore && !shouldShowRequestPermissionRationale(permission)) {
+        startActivity(settingsIntent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS))
+      }
+    }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     val nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
@@ -120,7 +131,7 @@ class MainActivity : TauriActivity() {
     RcloneSafBridge.ensureInitialized(applicationContext)
 
     if (savedInstanceState == null) {
-      requestAppPermissions()
+      requestNotificationPermission()
       // A window that outlived its activity may still be uploading these.
       if (sAppWebView == null) sharedFilesDir().deleteRecursively()
     }
@@ -193,6 +204,8 @@ class MainActivity : TauriActivity() {
 
   override fun onDestroy() {
     if (current?.get() === this) current = null
+    // Swiped away together with the open picker, which then never answers.
+    if (isFinishing && uploadPickOpen) endUploadPick()
     appWebView?.removeJavascriptInterface("__rclone__")
     if (preservesRustWindow()) {
       Logger.info("MainActivity: Detaching the WebView for the next activity")
@@ -365,11 +378,8 @@ class MainActivity : TauriActivity() {
    * the picked items failed. Nothing picked (the picker was closed) ends at once.
    */
   private fun copyUploadPick(picked: Int, copy: () -> List<String>) {
+    if (picked == 0) return endUploadPick()
     uploadPickOpen = false
-    if (picked == 0) {
-      notifyUploadPick("{stage:\"done\",paths:[],failed:0}")
-      return
-    }
     notifyUploadPick("{stage:\"copying\",count:$picked}")
     shareExecutor.execute {
       val paths = try {
@@ -441,6 +451,12 @@ class MainActivity : TauriActivity() {
   private fun safeDocumentName(name: String?): String? =
     name?.let { File(it).name }?.takeIf { it.isNotBlank() && it != "." && it != ".." }
 
+  /** Ends a pick that brought nothing. */
+  private fun endUploadPick() {
+    uploadPickOpen = false
+    notifyUploadPick("{stage:\"done\",paths:[],failed:0}")
+  }
+
   private fun notifyUploadPick(detail: String) {
     dispatchPageEvent("android-upload-picked", detail)
   }
@@ -448,7 +464,9 @@ class MainActivity : TauriActivity() {
   /** Dispatches the CustomEvent `name` to the page; `detail` is a JavaScript expression. */
   private fun dispatchPageEvent(name: String, detail: String) {
     val js = "window.dispatchEvent(new CustomEvent('$name',{detail:$detail}))"
-    appWebView?.post { appWebView?.evaluateJavascript(js, null) }
+    // Between two activities the page runs this once it is shown again.
+    val webView = appWebView ?: return
+    webView.post { webView.evaluateJavascript(js, null) }
   }
 
   /** The cache folder shared and picked files are copied into, created when missing. */
@@ -502,8 +520,7 @@ class MainActivity : TauriActivity() {
         else activity.pickUploadFilesLauncher.launch(arrayOf("*/*"))
       } catch (e: Exception) {
         Logger.error("Cannot open the upload picker: ${e.message}")
-        uploadPickOpen = false
-        activity.notifyUploadPick("{stage:\"done\",paths:[],failed:0}")
+        activity.endUploadPick()
       }
     }
     return true
@@ -572,10 +589,11 @@ class MainActivity : TauriActivity() {
   @JavascriptInterface
   fun requestNotifications() {
     if (NotificationManagerCompat.from(this).areNotificationsEnabled()) return
+    val activity = current?.get() ?: this
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-      shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+      activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
     ) {
-      runOnUiThread { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100) }
+      activity.runOnUiThread { activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100) }
       return
     }
     try {
@@ -600,9 +618,20 @@ class MainActivity : TauriActivity() {
   @JavascriptInterface
   fun isAllFilesAccessGranted(): Boolean = RcloneSafBridge.isAllFilesAccessGranted()
 
+  /** Before Android 11 this is the storage permission. */
   @JavascriptInterface
   fun requestAllFilesAccess() {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+      val activity = current?.get() ?: this
+      activity.runOnUiThread {
+        activity.storageRefusedBefore =
+          activity.shouldShowRequestPermissionRationale(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        activity.storagePermissionLauncher.launch(
+          arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        )
+      }
+      return
+    }
     try {
       startActivity(settingsIntent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION))
     } catch (e: Exception) {
@@ -661,16 +690,12 @@ class MainActivity : TauriActivity() {
     return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
   }
 
-  // All files access on Android 11+ is asked for from a banner (requestAllFilesAccess) instead of
-  // opening the system settings on every start until it is granted.
-  private fun requestAppPermissions() {
-    val missing = buildList {
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
-      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-        add(Manifest.permission.READ_EXTERNAL_STORAGE)
-        add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-      }
-    }.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-    if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 100)
+  // Access to the phone's files is asked for by the page (requestAllFilesAccess), not at every start.
+  private fun requestNotificationPermission() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+      checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+    ) {
+      requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
+    }
   }
 }

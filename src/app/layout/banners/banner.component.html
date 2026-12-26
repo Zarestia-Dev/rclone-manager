@@ -39,61 +39,39 @@
   </button>
 </mat-toolbar>
 
-<mat-toolbar
-  class="slide-banner battery-banner"
-  [class.visible]="showBatteryPrompt()"
-  [inert]="!showBatteryPrompt()"
-  [attr.aria-hidden]="!showBatteryPrompt()"
-  role="status"
->
-  <mat-icon svgIcon="circle-info" data-tone="accent"></mat-icon>
-  <div class="banner-text-group">
-    <span class="banner-message">{{ 'banners.battery.title' | translate }}</span>
-    <span class="banner-subtitle">{{ 'banners.battery.subtitle' | translate }}</span>
-  </div>
-
-  <button matButton="filled" (click)="allowBackgroundActivity()">
-    {{ 'banners.battery.allow' | translate }}
-  </button>
-  <button
-    class="action-button"
-    [attr.title]="'banners.battery.dismissTooltip' | translate"
-    (click)="dismissBatteryPrompt()"
-    [attr.aria-label]="'banners.battery.dismissTooltip' | translate"
+@for (prompt of permissionPrompts; track prompt.key) {
+  <mat-toolbar
+    class="slide-banner permission-banner"
+    [class.visible]="prompt.visible()"
+    [inert]="!prompt.visible()"
+    [attr.aria-hidden]="!prompt.visible()"
+    role="status"
   >
-    <mat-icon svgIcon="close"></mat-icon>
-  </button>
-</mat-toolbar>
+    <mat-icon svgIcon="circle-info" data-tone="accent"></mat-icon>
+    <div class="banner-text-group">
+      <span class="banner-message">{{ prompt.key + '.title' | translate }}</span>
+      <span class="banner-subtitle">{{ prompt.key + '.subtitle' | translate }}</span>
+    </div>
 
-<mat-toolbar
-  class="slide-banner storage-banner"
-  [class.visible]="showStoragePrompt()"
-  [inert]="!showStoragePrompt()"
-  [attr.aria-hidden]="!showStoragePrompt()"
-  role="status"
->
-  <mat-icon svgIcon="circle-info" data-tone="accent"></mat-icon>
-  <div class="banner-text-group">
-    <span class="banner-message">{{ 'banners.storage.title' | translate }}</span>
-    <span class="banner-subtitle">{{ 'banners.storage.subtitle' | translate }}</span>
-  </div>
-
-  <button matButton="filled" (click)="allowAllFilesAccess()">
-    {{ 'banners.storage.allow' | translate }}
-  </button>
-  <button
-    class="action-button"
-    [attr.title]="'banners.storage.dismissTooltip' | translate"
-    (click)="dismissStoragePrompt()"
-    [attr.aria-label]="'banners.storage.dismissTooltip' | translate"
-  >
-    <mat-icon svgIcon="close"></mat-icon>
-  </button>
-</mat-toolbar>
+    <button matButton="filled" (click)="prompt.allow()">
+      {{ prompt.key + '.allow' | translate }}
+    </button>
+    <button
+      class="action-button"
+      [attr.title]="prompt.key + '.dismissTooltip' | translate"
+      (click)="prompt.dismiss()"
+      [attr.aria-label]="prompt.key + '.dismissTooltip' | translate"
+    >
+      <mat-icon svgIcon="close"></mat-icon>
+    </button>
+  </mat-toolbar>
+}
 
 <mat-toolbar
   class="slide-banner metered-banner"
   [class.visible]="isMeteredConnection()"
+  [inert]="!isMeteredConnection()"
+  [attr.aria-hidden]="!isMeteredConnection()"
   role="alert"
 >
   <mat-icon svgIcon="circle-info" data-tone="accent"></mat-icon>

@@ -29,8 +29,7 @@ import { AppLifecycleService } from 'src/app/services/infrastructure/system/app-
 import { isServerMode } from './services/infrastructure/platform/api-client.service';
 import { SseClientService } from './services/infrastructure/platform/sse-client.service';
 import { AndroidShareService } from './services/ui/android-share.service';
-import { AndroidKeepAliveService } from './services/infrastructure/platform/android-keep-alive.service';
-import { AndroidStorageAccessService } from './services/infrastructure/platform/android-storage-access.service';
+import { AndroidPermissionsService } from './services/infrastructure/platform/android-permissions.service';
 import { VaultService } from './services/security/vault.service';
 import { VaultLockScreenComponent } from './features/components/vault-lock-screen/vault-lock-screen.component';
 import { FlowContainerComponent } from './flow/flow-container.component';
@@ -90,8 +89,7 @@ export class AppComponent implements OnInit {
   private readonly appUpdaterService = inject(AppUpdaterService);
   private readonly rcloneUpdateService = inject(RcloneUpdateService);
   private readonly androidShareService = inject(AndroidShareService);
-  private readonly androidKeepAliveService = inject(AndroidKeepAliveService);
-  private readonly androidStorageAccessService = inject(AndroidStorageAccessService);
+  private readonly androidPermissionsService = inject(AndroidPermissionsService);
   protected readonly vaultService = inject(VaultService);
   protected readonly guide = inject(TiaGuideService);
 
@@ -128,8 +126,7 @@ export class AppComponent implements OnInit {
 
     // Start listening for Android share intents (no-op on desktop/web).
     this.androidShareService.initialize();
-    this.androidKeepAliveService.initialize();
-    this.androidStorageAccessService.initialize();
+    this.androidPermissionsService.initialize();
 
     // Wire overlay signals into UiStateService for mobile-sidebar computation.
     this.uiStateService.setOverlaySignals({

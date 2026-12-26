@@ -219,6 +219,10 @@ mod tests {
                     b"HTTP/1.1 200 OK\r\nContent-Length: 17\r\nConnection: close\r\n\r\n{\"result\":\"YWJj\"}"
                 };
                 socket.write_all(response).await.unwrap();
+                // Closing a socket with unread bytes (the POST body) resets the connection, and
+                // Windows then drops the response the client has not read yet.
+                socket.shutdown().await.unwrap();
+                socket.read_to_end(&mut vec![]).await.unwrap();
                 methods.push(method);
             }
             methods

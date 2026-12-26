@@ -14,8 +14,7 @@ import { SystemHealthService } from 'src/app/services/infrastructure/maintenance
 import { BackupRestoreUiService } from 'src/app/services/settings/backup-restore-ui.service';
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 import { BackendService } from '../../services/infrastructure/system/backend.service';
-import { AndroidKeepAliveService } from '../../services/infrastructure/platform/android-keep-alive.service';
-import { AndroidStorageAccessService } from '../../services/infrastructure/platform/android-storage-access.service';
+import { AndroidPermissionsService } from '../../services/infrastructure/platform/android-permissions.service';
 
 describe('OnboardingComponent', () => {
   let fixture: ComponentFixture<OnboardingComponent>;
@@ -64,13 +63,10 @@ describe('OnboardingComponent', () => {
     setDefaultView: ReturnType<typeof vi.fn>;
   };
 
-  let storageAccessMock: {
+  let permissionsMock: {
     allFilesAccessGranted: ReturnType<typeof signal<boolean>>;
     requestAllFilesAccess: ReturnType<typeof vi.fn>;
-  };
-
-  let keepAliveMock: {
-    isBatteryOptimizationIgnored: ReturnType<typeof signal<boolean>>;
+    batteryOptimizationIgnored: ReturnType<typeof signal<boolean>>;
     requestIgnoreBatteryOptimizations: ReturnType<typeof vi.fn>;
   };
 
@@ -136,13 +132,10 @@ describe('OnboardingComponent', () => {
       setDefaultView: vi.fn(),
     };
 
-    storageAccessMock = {
+    permissionsMock = {
       allFilesAccessGranted: signal(false),
       requestAllFilesAccess: vi.fn(),
-    };
-
-    keepAliveMock = {
-      isBatteryOptimizationIgnored: signal(false),
+      batteryOptimizationIgnored: signal(false),
       requestIgnoreBatteryOptimizations: vi.fn(),
     };
 
@@ -174,8 +167,7 @@ describe('OnboardingComponent', () => {
         { provide: BackupRestoreUiService, useValue: backupRestoreUiServiceMock },
         { provide: UiStateService, useValue: uiStateServiceMock },
         { provide: SystemHealthService, useValue: systemHealthMock },
-        { provide: AndroidStorageAccessService, useValue: storageAccessMock },
-        { provide: AndroidKeepAliveService, useValue: keepAliveMock },
+        { provide: AndroidPermissionsService, useValue: permissionsMock },
       ],
     }).compileComponents();
 
@@ -545,11 +537,11 @@ describe('OnboardingComponent', () => {
       expect(component.primaryButton().disabled).toBe(false);
       expect(component.primaryButton().labelKey).toBe('onboarding.actions.skip');
 
-      storageAccessMock.allFilesAccessGranted.set(true);
+      permissionsMock.allFilesAccessGranted.set(true);
       expect(component.primaryButton().labelKey).toBe('common.next');
 
-      storageAccessMock.allFilesAccessGranted.set(false);
-      keepAliveMock.isBatteryOptimizationIgnored.set(true);
+      permissionsMock.allFilesAccessGranted.set(false);
+      permissionsMock.batteryOptimizationIgnored.set(true);
       expect(component.primaryButton().labelKey).toBe('common.next');
     });
 
@@ -565,16 +557,16 @@ describe('OnboardingComponent', () => {
       expect(buttons.length).toBe(2);
 
       buttons[0].click();
-      expect(storageAccessMock.requestAllFilesAccess).toHaveBeenCalledTimes(1);
-      expect(keepAliveMock.requestIgnoreBatteryOptimizations).not.toHaveBeenCalled();
+      expect(permissionsMock.requestAllFilesAccess).toHaveBeenCalledTimes(1);
+      expect(permissionsMock.requestIgnoreBatteryOptimizations).not.toHaveBeenCalled();
 
       buttons[1].click();
-      expect(keepAliveMock.requestIgnoreBatteryOptimizations).toHaveBeenCalledTimes(1);
+      expect(permissionsMock.requestIgnoreBatteryOptimizations).toHaveBeenCalledTimes(1);
     });
 
     it('shows allowed permissions instead of a button', () => {
-      storageAccessMock.allFilesAccessGranted.set(true);
-      keepAliveMock.isBatteryOptimizationIgnored.set(true);
+      permissionsMock.allFilesAccessGranted.set(true);
+      permissionsMock.batteryOptimizationIgnored.set(true);
       goToAccessCard();
       expect(fixture.nativeElement.querySelectorAll('.mount-toggle-card button').length).toBe(0);
       expect(fixture.nativeElement.querySelectorAll('.mount-toggle-card [appPill]').length).toBe(2);

@@ -229,9 +229,7 @@ describe(WindowsBootSyncComponent.name, () => {
 
   it('fills in the configuration chosen in the picker and keeps the path when it is closed', async () => {
     status.mockResolvedValue({ supported: true, prepared: false });
-    selectFile
-      .mockResolvedValueOnce('C:\\Fixture\\boot.conf')
-      .mockRejectedValueOnce(new Error('File selection cancelled'));
+    selectFile.mockResolvedValueOnce('C:\\Fixture\\boot.conf').mockResolvedValueOnce(null);
     const fixture = await render();
     const host: HTMLElement = fixture.nativeElement;
     const find = (key: string): HTMLButtonElement | undefined =>

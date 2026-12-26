@@ -63,7 +63,7 @@ fn create_fs_params(
     params
 }
 
-#[derive(Serialize, Clone)]
+#[derive(Serialize, Deserialize, Clone)]
 pub struct LocalDrive {
     id: String,
     name: String,
@@ -337,6 +337,21 @@ async fn fetch_linux_drive_labels() -> HashMap<String, String> {
 
 pub async fn get_local_drives(app: AppHandle) -> Result<Vec<LocalDrive>, String> {
     let backend = app.state::<BackendManager>().get_active().await;
+    // rclone's `core/disks` knows no SD cards on Android and names desktop folders that do not
+    // exist there.
+    #[cfg(target_os = "android")]
+    if backend.is_local {
+        let mut drives = crate::rclone::backend::saf_bridge::storage_volumes();
+        // Paths outside the shared storage, such as the app's own folders, open from the root.
+        drives.push(LocalDrive {
+            id: "/".to_string(),
+            name: "/".to_string(),
+            label: "nautilus.titles.fileSystem".to_string(),
+            total_space: 0,
+            file_system: String::new(),
+        });
+        return Ok(drives);
+    }
     let os = backend_os(&app, &backend).await?;
     let is_local_backend = backend.is_local;
     let transport = RoutingTransport::for_backend(app, backend);

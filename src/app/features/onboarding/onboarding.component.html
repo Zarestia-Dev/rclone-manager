@@ -127,7 +127,7 @@
                         <h2 class="toggle-title">{{ 'banners.storage.title' | translate }}</h2>
                         <p class="toggle-desc">{{ 'banners.storage.subtitle' | translate }}</p>
                       </div>
-                      @if (storageAccess.allFilesAccessGranted()) {
+                      @if (permissions.allFilesAccessGranted()) {
                         <span appPill tone="primary">
                           {{ 'onboarding.cards.androidAccess.allowed' | translate }}
                         </span>
@@ -135,7 +135,7 @@
                         <button
                           type="button"
                           matButton="outlined"
-                          (click)="storageAccess.requestAllFilesAccess()"
+                          (click)="permissions.requestAllFilesAccess()"
                         >
                           {{ 'banners.storage.allow' | translate }}
                         </button>
@@ -150,7 +150,7 @@
                         <h2 class="toggle-title">{{ 'banners.battery.title' | translate }}</h2>
                         <p class="toggle-desc">{{ 'banners.battery.subtitle' | translate }}</p>
                       </div>
-                      @if (keepAlive.isBatteryOptimizationIgnored()) {
+                      @if (permissions.batteryOptimizationIgnored()) {
                         <span appPill tone="primary">
                           {{ 'onboarding.cards.androidAccess.allowed' | translate }}
                         </span>
@@ -158,7 +158,7 @@
                         <button
                           type="button"
                           matButton="outlined"
-                          (click)="keepAlive.requestIgnoreBatteryOptimizations()"
+                          (click)="permissions.requestIgnoreBatteryOptimizations()"
                         >
                           {{ 'banners.battery.allow' | translate }}
                         </button>

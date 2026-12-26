@@ -48,6 +48,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Android 10: No Local Files** — On Android 10 every folder of the phone and its SD card looked empty, even with the storage permission granted. Without that permission, Android 10 and older now show the notice about file access too, its **Allow** button asks for the permission, and a job on a phone folder says that the access is missing instead of that the folder does not exist. (#478)
+- **Android: SD Cards Missing in the File Browser** — SD cards and USB drives were not in the sidebar of the file browser. They now are, under the names Android gives them, and folders that do not exist on a phone, such as `/Desktop`, are gone. Android 10 and older let apps only read a card, not write to it, and do not show them USB drives. (#478)
+- **Android 10 and Older: Asked for File Access at Every Start** — The system's question came at every start, even after the notice about it was closed for good. Only the **Allow** buttons ask for it now.
+- **Android: Upload Did Nothing After the App Was Swiped Away** — When the app was swiped away while the system's file picker was open, choosing files to upload did nothing until the app was quit.
+- **Metered Connection Notice for Screen Readers** — Screen readers could read the notice about a metered connection while it was hidden.
 - **Closing a Dialog Moved What Was Behind It** — Closing a dialog could close the file browser or Flow behind it, or play its sliding animation again, for example when the app starts in the file browser or when the dialog was opened while the file browser was still loading.
 - **A Second File Browser on Top of the First** — When the app starts in the file browser, `Ctrl + B` and the links to a folder opened another one over it. They now use the one that is there.
 - **Forward With a Dialog Open** — The browser's Forward button opened the next place over an open dialog. Like Back, it now closes the dialog first.

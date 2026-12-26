@@ -42,8 +42,7 @@ mat-toolbar {
   }
 
   &.flatpak-warning-banner,
-  &.battery-banner,
-  &.storage-banner,
+  &.permission-banner,
   &.metered-banner {
     background-color: var(--banner-bg-color);
   }
@@ -97,7 +96,7 @@ mat-toolbar {
     }
 
     // Action prompts: left-aligned text fills the row, button and dismiss sit inline on the right
-    &.slide-banner.visible:is(.battery-banner, .storage-banner, .flatpak-warning-banner) {
+    &.slide-banner.visible:is(.permission-banner, .flatpak-warning-banner) {
       display: grid;
       grid-template-columns: 1fr auto auto;
       grid-template-areas: "text action close";

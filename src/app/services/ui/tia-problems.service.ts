@@ -20,7 +20,7 @@ import { WorkflowEngineService } from '../flow/workflow-engine.service';
 import { WorkflowStorageService } from '../flow/workflow-storage.service';
 import { BackendTranslationService } from '../i18n/backend-translation.service';
 import { formatDate } from '../i18n/locale-format';
-import { AndroidStorageAccessService } from '../infrastructure/platform/android-storage-access.service';
+import { AndroidPermissionsService } from '../infrastructure/platform/android-permissions.service';
 import { BackendService } from '../infrastructure/system/backend.service';
 import { AutomationService } from '../operations/automation.service';
 import { JobManagementService, profileKey } from '../operations/job-management.service';
@@ -126,7 +126,7 @@ export class TiaProblemsService {
   private readonly modal = inject(ModalService);
   private readonly dispatcher = inject(NavigationDispatcherService);
   private readonly ui = inject(UiStateService);
-  private readonly storageAccess = inject(AndroidStorageAccessService);
+  private readonly androidPermissions = inject(AndroidPermissionsService);
   private readonly guide = inject(TiaGuideService);
   private readonly settings = inject(AppSettingsService);
 
@@ -374,13 +374,13 @@ export class TiaProblemsService {
         open: () => attempt(missed),
       };
     }
-    if (reasonKey === STORAGE_ERROR && !this.storageAccess.allFilesAccessGranted()) {
+    if (reasonKey === STORAGE_ERROR && !this.androidPermissions.allFilesAccessGranted()) {
       return {
         ...base,
         icon: 'folder',
         action: 'banners.storage.allow',
         leaves: true,
-        open: () => this.storageAccess.requestAllFilesAccess(),
+        open: () => this.androidPermissions.requestAllFilesAccess(),
       };
     }
     if (this.attended().has(run) || reasonKey === STORAGE_ERROR) {

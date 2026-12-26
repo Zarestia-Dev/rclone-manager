@@ -1,10 +1,12 @@
 package com.rclone.manager
 
+import android.Manifest
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
@@ -17,6 +19,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.os.storage.StorageManager
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.DocumentsContract.Root
@@ -24,6 +27,7 @@ import android.system.Os
 import androidx.annotation.Keep
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
@@ -309,8 +313,42 @@ object RcloneSafBridge {
   /** Without it Android leaves the files of other apps out of a folder's list, with no error. */
   @JvmStatic
   @Keep
-  fun isAllFilesAccessGranted(): Boolean =
-    Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
+  fun isAllFilesAccessGranted(): Boolean {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return Environment.isExternalStorageManager()
+    // Android 10 also needs the legacy storage mode, which the manifest asks for.
+    if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && !Environment.isExternalStorageLegacy()) return false
+    return appContext?.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+      PackageManager.PERMISSION_GRANTED
+  }
+
+  /**
+   * The phone's own storage, then the cards and USB drives in it under the names Android gives
+   * them, as the backend's `LocalDrive`s.
+   */
+  @JvmStatic
+  @Keep
+  fun storageVolumes(): String {
+    val volumes = JSONArray()
+    val storage = appContext?.getSystemService(StorageManager::class.java) ?: return volumes.toString()
+    for (volume in storage.storageVolumes.sortedByDescending { it.isPrimary }) {
+      if (volume.state != Environment.MEDIA_MOUNTED && volume.state != Environment.MEDIA_MOUNTED_READ_ONLY) continue
+      val directory = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> volume.directory
+        volume.isPrimary -> Environment.getExternalStorageDirectory()
+        // Before Android 11 apps cannot reach USB drives, which then have no folder here.
+        else -> volume.uuid?.let { File("/storage", it) }?.takeIf { it.exists() }
+      } ?: continue
+      volumes.put(
+        JSONObject()
+          .put("id", directory.path)
+          .put("name", directory.path)
+          .put("label", if (volume.isPrimary) "nautilus.titles.internalStorage" else volume.getDescription(appContext))
+          .put("total_space", directory.totalSpace)
+          .put("file_system", "")
+      )
+    }
+    return volumes.toString()
+  }
 
   @JvmStatic
   @Keep
@@ -437,16 +475,9 @@ object RcloneSafBridge {
 
   private fun loadMountedRemotesIfNeeded() {
     if (isMountedRemotesLoaded) return
-    val ctx = appContext ?: return
+    if (appContext == null) return
     synchronized(rootsLock) {
-      if (isMountedRemotesLoaded) return
-      try {
-        val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val jsonStr = prefs.getString(KEY_MOUNTED_REMOTES, "[]") ?: "[]"
-        updateMountedRemotesInternal(jsonStr, saveToPrefs = false)
-      } catch (e: Exception) {
-        Logger.error("loadMountedRemotesIfNeeded error: ${e.message}")
-      }
+      if (!isMountedRemotesLoaded) updateMountedRemotesInternal(storedMountedRemotes(), saveToPrefs = false)
     }
   }
 

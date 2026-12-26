@@ -8,33 +8,27 @@ import { EventListenersService } from 'src/app/services/infrastructure/system/ev
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { SystemInfoService } from 'src/app/services/infrastructure/system/system-info.service';
 import { AppUpdaterService } from 'src/app/services/infrastructure/maintenance/app-updater.service';
-import { AndroidKeepAliveService } from 'src/app/services/infrastructure/platform/android-keep-alive.service';
-import { AndroidStorageAccessService } from 'src/app/services/infrastructure/platform/android-storage-access.service';
+import { AndroidPermissionsService } from 'src/app/services/infrastructure/platform/android-permissions.service';
 
 describe('BannerComponent collapsed content', () => {
   let fixture: ComponentFixture<BannerComponent>;
   const buildType = signal('flatpak');
-  const showBatteryOptimizationPrompt = signal(false);
-  const androidKeepAlive = {
-    showBatteryOptimizationPrompt,
+  const isNetworkMetered = vi.fn();
+  const permissions = {
+    showBatteryPrompt: signal(false),
+    showStoragePrompt: signal(false),
     requestIgnoreBatteryOptimizations: vi.fn(),
-    dismissBatteryOptimizationPrompt: vi.fn(),
-  };
-  const showAllFilesAccessPrompt = signal(false);
-  const androidStorageAccess = {
-    showAllFilesAccessPrompt,
     requestAllFilesAccess: vi.fn(),
-    dismissAllFilesAccessPrompt: vi.fn(),
+    dismissBatteryPrompt: vi.fn(),
+    dismissStoragePrompt: vi.fn(),
   };
 
   beforeEach(() => {
     buildType.set('flatpak');
-    showBatteryOptimizationPrompt.set(false);
-    androidKeepAlive.requestIgnoreBatteryOptimizations.mockClear();
-    androidKeepAlive.dismissBatteryOptimizationPrompt.mockClear();
-    showAllFilesAccessPrompt.set(false);
-    androidStorageAccess.requestAllFilesAccess.mockClear();
-    androidStorageAccess.dismissAllFilesAccessPrompt.mockClear();
+    vi.clearAllMocks();
+    isNetworkMetered.mockResolvedValue(false);
+    permissions.showBatteryPrompt.set(false);
+    permissions.showStoragePrompt.set(false);
     TestBed.configureTestingModule({
       imports: [BannerComponent],
       providers: [
@@ -57,12 +51,11 @@ describe('BannerComponent collapsed content', () => {
           provide: SystemInfoService,
           useValue: {
             minRcloneVersion: signal('1.70'),
-            isNetworkMetered: vi.fn().mockResolvedValue(false),
+            isNetworkMetered,
           },
         },
         { provide: AppUpdaterService, useValue: { buildType } },
-        { provide: AndroidKeepAliveService, useValue: androidKeepAlive },
-        { provide: AndroidStorageAccessService, useValue: androidStorageAccess },
+        { provide: AndroidPermissionsService, useValue: permissions },
       ],
     }).overrideComponent(BannerComponent, {
       set: { imports: [TranslatePipe], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
@@ -86,49 +79,44 @@ describe('BannerComponent collapsed content', () => {
     expect(banner.inert).toBe(true);
     expect(banner.getAttribute('aria-hidden')).toBe('true');
   });
-  it('hides the battery prompt and its actions until the app is not exempt', () => {
-    const banner: HTMLElement = fixture.nativeElement.querySelector('.battery-banner');
+
+  it('hides the metered notice from assistive technology while the connection is not metered', () => {
+    const banner: HTMLElement = fixture.nativeElement.querySelector('.metered-banner');
     expect(banner.inert).toBe(true);
     expect(banner.getAttribute('aria-hidden')).toBe('true');
 
-    showBatteryOptimizationPrompt.set(true);
+    fixture.componentInstance.isMeteredConnection.set(true);
     fixture.detectChanges();
     expect(banner.inert).toBe(false);
-    expect(banner.classList.contains('visible')).toBe(true);
+    expect(banner.getAttribute('aria-hidden')).toBe('false');
   });
 
-  it('requests the exemption and dismisses the battery prompt', () => {
-    showBatteryOptimizationPrompt.set(true);
-    fixture.detectChanges();
-    const banner: HTMLElement = fixture.nativeElement.querySelector('.battery-banner');
-
-    banner.querySelector<HTMLButtonElement>('button[matButton]')?.click();
-    expect(androidKeepAlive.requestIgnoreBatteryOptimizations).toHaveBeenCalledTimes(1);
-
-    banner.querySelector<HTMLButtonElement>('button.action-button')?.click();
-    expect(androidKeepAlive.dismissBatteryOptimizationPrompt).toHaveBeenCalledTimes(1);
-  });
-
-  it('hides the all files access prompt and its actions until access is missing', () => {
-    const banner: HTMLElement = fixture.nativeElement.querySelector('.storage-banner');
+  it.each([
+    [
+      'battery',
+      0,
+      'showBatteryPrompt',
+      'requestIgnoreBatteryOptimizations',
+      'dismissBatteryPrompt',
+    ],
+    ['storage', 1, 'showStoragePrompt', 'requestAllFilesAccess', 'dismissStoragePrompt'],
+  ] as const)('shows the %s prompt only while needed, with its own actions', (...args) => {
+    const [key, index, show, request, dismiss] = args;
+    const banner: HTMLElement = fixture.nativeElement.querySelectorAll('.permission-banner')[index];
     expect(banner.inert).toBe(true);
     expect(banner.getAttribute('aria-hidden')).toBe('true');
 
-    showAllFilesAccessPrompt.set(true);
+    permissions[show].set(true);
     fixture.detectChanges();
     expect(banner.inert).toBe(false);
     expect(banner.classList.contains('visible')).toBe(true);
-  });
-
-  it('requests all files access and dismisses its prompt', () => {
-    showAllFilesAccessPrompt.set(true);
-    fixture.detectChanges();
-    const banner: HTMLElement = fixture.nativeElement.querySelector('.storage-banner');
+    expect(banner.textContent).toContain(`banners.${key}.title`);
 
     banner.querySelector<HTMLButtonElement>('button[matButton]')?.click();
-    expect(androidStorageAccess.requestAllFilesAccess).toHaveBeenCalledTimes(1);
+    expect(permissions[request]).toHaveBeenCalledOnce();
+    expect(permissions[dismiss]).not.toHaveBeenCalled();
 
     banner.querySelector<HTMLButtonElement>('button.action-button')?.click();
-    expect(androidStorageAccess.dismissAllFilesAccessPrompt).toHaveBeenCalledTimes(1);
+    expect(permissions[dismiss]).toHaveBeenCalledOnce();
   });
 });

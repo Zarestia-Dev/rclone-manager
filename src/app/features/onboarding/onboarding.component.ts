@@ -33,8 +33,7 @@ import { BackupRestoreUiService } from 'src/app/services/settings/backup-restore
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 import { BackendService } from '../../services/infrastructure/system/backend.service';
 import { isAndroid, isServerMode } from '../../services/infrastructure/platform/api-client.service';
-import { AndroidKeepAliveService } from '../../services/infrastructure/platform/android-keep-alive.service';
-import { AndroidStorageAccessService } from '../../services/infrastructure/platform/android-storage-access.service';
+import { AndroidPermissionsService } from '../../services/infrastructure/platform/android-permissions.service';
 import { isInputFocused, isKeyboardEventInScope } from '../../shared/utils/keyboard-utils';
 import {
   type BinaryStatus,
@@ -106,8 +105,7 @@ export class OnboardingComponent {
   private readonly backendService = inject(BackendService);
   private readonly backupRestoreUiService = inject(BackupRestoreUiService);
   private readonly uiStateService = inject(UiStateService);
-  readonly storageAccess = inject(AndroidStorageAccessService);
-  readonly keepAlive = inject(AndroidKeepAliveService);
+  readonly permissions = inject(AndroidPermissionsService);
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly systemHealth = inject(SystemHealthService);
 
@@ -248,8 +246,7 @@ export class OnboardingComponent {
 
   // Both permissions are optional, so the step is left with "Skip" until one is allowed.
   private readonly androidAccessChosen = computed(
-    () =>
-      this.storageAccess.allFilesAccessGranted() || this.keepAlive.isBatteryOptimizationIgnored()
+    () => this.permissions.allFilesAccessGranted() || this.permissions.batteryOptimizationIgnored()
   );
 
   readonly isCancellable = computed(
