@@ -137,6 +137,15 @@ export class WorkflowStateService {
   private readonly savedRevision = signal<number>(0);
   private lastIssuedRevision = 0;
 
+  /** The workflow on the canvas is new and was never stored: nothing of it runs by itself yet. */
+  readonly isDraft = signal(false);
+
+  /**
+   * The canvas keeps all of a new draft in view, also while the panels beside it open, until the
+   * user edits the draft or moves the view.
+   */
+  readonly keepInView = signal(false);
+
   /** Hash of the workflow as last loaded or saved */
   readonly lastSavedHash = signal<string>('');
 
@@ -147,6 +156,7 @@ export class WorkflowStateService {
    */
   readonly hasUnsavedChanges = computed<boolean>(() => {
     if (this.currentWorkflowId() === undefined) return false;
+    if (this.isDraft()) return true;
     const baseline = this.lastSavedHash();
     if (!baseline) return false;
     // O(1) fast-path: matching revisions guarantee clean state (e.g. undo back to baseline)
@@ -162,6 +172,7 @@ export class WorkflowStateService {
   );
 
   private nextRevision(): void {
+    this.keepInView.set(false);
     this.currentRevision.set(++this.lastIssuedRevision);
   }
 
@@ -213,6 +224,15 @@ export class WorkflowStateService {
     this.savedRevision.set(0);
     this.updateUndoRedoSignals();
     this.lastSavedHash.set(getWorkflowContentHash(workflow));
+    this.isDraft.set(false);
+    this.keepInView.set(false);
+  }
+
+  /** Puts a workflow on the canvas that is stored only once the user saves or runs it. */
+  loadDraft(workflow: WorkflowDefinition): void {
+    this.loadWorkflow(workflow);
+    this.isDraft.set(true);
+    this.keepInView.set(true);
   }
 
   /**
@@ -223,6 +243,7 @@ export class WorkflowStateService {
     if (target) {
       this.lastSavedHash.set(getWorkflowContentHash(target));
       this.savedRevision.set(this.currentRevision());
+      this.isDraft.set(false);
     }
   }
 
@@ -906,15 +927,16 @@ export class WorkflowStateService {
       maxY = Math.max(maxY, n.y + nodeHeight);
     }
 
-    const contentWidth = maxX - minX + 100;
-    const contentHeight = maxY - minY + 100;
+    const margin = 50;
+    const contentWidth = maxX - minX + 2 * margin;
+    const contentHeight = maxY - minY + 2 * margin;
 
     const zoomX = width / contentWidth;
     const zoomY = height / contentHeight;
     const zoom = Math.max(MIN_ZOOM, Math.min(1.2, Math.min(zoomX, zoomY)));
 
-    const x = (width - contentWidth * zoom) / 2 - minX * zoom;
-    const y = (height - contentHeight * zoom) / 2 - minY * zoom;
+    const x = (width - contentWidth * zoom) / 2 - (minX - margin) * zoom;
+    const y = (height - contentHeight * zoom) / 2 - (minY - margin) * zoom;
 
     this.viewport.set({ x, y, zoom });
   }

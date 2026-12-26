@@ -5211,7 +5211,6 @@
     "workflow": {
       "untitled": "Untitled Workflow",
       "savedWorkflows": "Saved Workflows",
-      "presetRecipes": "Preset Recipes",
       "unsavedChanges": "Unsaved changes",
       "discardConfirm": "The workflow on the canvas has unsaved changes. Discard them?",
       "discard": "Discard",
@@ -5243,7 +5242,7 @@
         "newWorkflow": "New Workflow",
         "run": "Run Workflow",
         "stop": "Stop Workflow",
-        "presets": "Presets & Recipes",
+        "presets": "Recipes",
         "undo": "Undo",
         "redo": "Redo",
         "zoomOut": "Zoom Out",
@@ -5521,11 +5520,7 @@
         "systemPower": "System Power",
         "systemPowerDesc": "Sleep, lock or shutdown host system",
         "logAudit": "Audit Log",
-        "logAuditDesc": "Write entry to workflow execution log",
-        "sync": "Sync",
-        "copy": "Copy",
-        "check": "Check",
-        "mount": "Mount"
+        "logAuditDesc": "Write entry to workflow execution log"
       },
       "run": {
         "title": "Last run",
@@ -5600,27 +5595,9 @@
         "updated": "Updated"
       },
       "recipes": {
-        "driftCheckSync": {
-          "name": "Smart Drift Check & Conditional Sync",
-          "description": "Verifies differences with check; synchronizes only when drift is detected and notifies with volume details.",
-          "nodes": {
-            "node-notify-in-sync": {
-              "title": "No Drift Detected",
-              "message": "Source and destination are already identical. Sync was skipped."
-            },
-            "node-notify-sync-done": {
-              "title": "Sync Completed",
-              "message": "Drift resolved: {{prev.bytesFormatted}} transferred ({{prev.transfers}} files)."
-            },
-            "node-notify-check-failed": {
-              "title": "Drift Check Failed",
-              "message": "The check could not finish, so nothing was synced:\n{{nodes.node-task-check.error}}"
-            }
-          }
-        },
         "integrityAudit": {
-          "name": "Data Integrity Audit & Drift Report",
-          "description": "Runs a scheduled integrity check; sends an alert with a formatted Markdown difference report if differences exist.",
+          "name": "Weekly backup check",
+          "description": "Compares a folder with its backup and reports what differs.",
           "nodes": {
             "node-notify-clean": {
               "title": "Integrity Verified",
@@ -5635,23 +5612,9 @@
             }
           }
         },
-        "safeSyncAlert": {
-          "name": "Safe Sync with Failure Alert",
-          "description": "Runs a sync operation, notifying with transfer volume on success or forwarding exact error details on failure.",
-          "nodes": {
-            "node-notify-success": {
-              "title": "Sync Succeeded",
-              "message": "Transferred: {{prev.bytesFormatted}} (Speed: {{prev.speedFormatted}}). All files up to date."
-            },
-            "node-notify-fail": {
-              "title": "Sync Failed",
-              "message": "Backup encountered an error:\n{{prev.error}}"
-            }
-          }
-        },
         "dailyBackup": {
-          "name": "Daily Backup & Notification",
-          "description": "Runs a scheduled daily sync at 02:00, notifying you on success or alert on failure.",
+          "name": "Daily backup",
+          "description": "Syncs a folder to the cloud every day and tells you how it went.",
           "nodes": {
             "node-action-notify-success": {
               "title": "Backup Complete",
@@ -5664,9 +5627,12 @@
           }
         },
         "watchUpload": {
-          "name": "Folder Watcher & Auto Upload",
-          "description": "Monitors a local folder for changes and copies new\/modified files to cloud storage.",
+          "name": "Upload new files",
+          "description": "Copies a folder to the cloud whenever it changes.",
           "nodes": {
+            "node-notify-fail": {
+              "title": "Upload Failed"
+            },
             "node-action-notify": {
               "title": "Auto Upload Finished",
               "message": "Auto upload completed: {{prev.bytesFormatted}} transferred ({{prev.transfers}} files)."
@@ -5674,9 +5640,13 @@
           }
         },
         "parallelMirror": {
-          "name": "Multi-Cloud Parallel Mirror",
-          "description": "Syncs data simultaneously to two different cloud providers, then verifies completion.",
+          "name": "One folder, two clouds",
+          "description": "Syncs a folder to two clouds at the same time.",
           "nodes": {
+            "node-notify-fail": {
+              "title": "Mirror Failed",
+              "message": "At least one of the two clouds could not be synced."
+            },
             "node-notify-done": {
               "title": "Mirror Complete",
               "message": "All parallel cloud sync operations finished."
@@ -5684,9 +5654,12 @@
           }
         },
         "mountOnDemand": {
-          "name": "Mount on Demand & Notify",
-          "description": "Mounts a remote storage path and notifies desktop when drive is ready.",
+          "name": "Mount a remote",
+          "description": "Mounts a remote and tells you when the drive is ready.",
           "nodes": {
+            "node-notify-fail": {
+              "title": "Mount Failed"
+            },
             "node-notify": {
               "title": "Drive Mounted",
               "message": "Your remote storage is mounted and ready to use."
@@ -5696,8 +5669,8 @@
         "manualTrigger": "Manual",
         "manualTriggerDesc": "Triggered manually on demand",
         "vfsRefresh": {
-          "name": "VFS Cache Refresh Automation",
-          "description": "Sends a vfs\/refresh Remote Control (RC) command to reload directory cache on mounted drives and notifies desktop.",
+          "name": "Refresh mounted drives",
+          "description": "Makes mounted drives show files that were added elsewhere.",
           "nodes": {
             "node-notify-success": {
               "title": "VFS Cache Refreshed",

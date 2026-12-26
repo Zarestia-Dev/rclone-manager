@@ -1,3 +1,4 @@
+import { DEFAULT_NODE_HEIGHT, NODE_WIDTH } from '../../flow/workflow/constants/workflow.constants';
 import type { WorkflowDefinition } from '../../flow/workflow/types/workflow.types';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
@@ -307,6 +308,17 @@ describe('WorkflowStateService', () => {
       service.fitToView();
       expect(service.viewport().zoom).toBeGreaterThan(0);
       expect(service.viewport().x).toBeDefined();
+    });
+
+    it('centres the nodes in fitToView', () => {
+      service.createNewWorkflow();
+      service.canvasDimensions.set({ width: 1000, height: 800 });
+      service.addNode('sync', 'task', 'Node 1', 320, 480);
+
+      service.fitToView();
+      const { x, y, zoom } = service.viewport();
+      expect(x + (320 + NODE_WIDTH / 2) * zoom).toBeCloseTo(500);
+      expect(y + (480 + DEFAULT_NODE_HEIGHT / 2) * zoom).toBeCloseTo(400);
     });
 
     it('manages and resets mobile UI state signals', () => {

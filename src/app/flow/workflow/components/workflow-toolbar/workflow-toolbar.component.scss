@@ -282,6 +282,28 @@
 // ── CDK Menu Styling ─────────────────────────────────────────────────────────
 
 .material-context-menu {
+  &.recipes-menu {
+    max-width: min(420px, 92vw);
+
+    .menu-item {
+      gap: var(--space-md);
+      padding-block: var(--space-xs);
+    }
+
+    .menu-item > mat-icon {
+      flex-shrink: 0;
+      margin-right: 0;
+    }
+
+    .option-content {
+      min-width: 0;
+    }
+
+    .option-label {
+      font-size: var(--font-size-md);
+    }
+  }
+
   .workflow-menu-row {
     display: flex;
     align-items: center;

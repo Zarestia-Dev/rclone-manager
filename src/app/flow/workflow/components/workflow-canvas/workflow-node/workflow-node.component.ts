@@ -94,6 +94,7 @@ export class WorkflowNodeComponent {
     if (n.subtitle) return n.subtitle;
     // A notification is told apart from the others by what it says.
     if (n.type === 'notification') return String(n.config?.['title'] || '');
+    if (n.type === 'rc_command') return String(n.config?.['command'] || '');
     if (n.type === 'cron') {
       const expr = String(n.config?.['cronExpression'] || '').trim();
       if (expr) {

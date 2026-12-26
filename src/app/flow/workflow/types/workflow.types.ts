@@ -97,8 +97,8 @@ export interface WorkflowTemplate {
   id: string;
   nameKey: string;
   descriptionKey: string;
-  category: 'backup' | 'automation' | 'sync' | 'utility';
   icon: string;
+  tone: PillTone;
   definition: Omit<
     WorkflowDefinition,
     'id' | 'name' | 'description' | 'nodes' | 'createdAt' | 'updatedAt' | 'showOnTray'

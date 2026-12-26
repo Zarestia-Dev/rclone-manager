@@ -413,6 +413,38 @@ describe('WorkflowCanvasComponent', () => {
     expect(component.showMinimap()).toBe(true);
   });
 
+  it('keeps all of a new draft in view until the user moves the view or edits it', () => {
+    const fit = vi.spyOn(stateService, 'fitToView');
+    const wf = stateService.createNewWorkflow();
+    const node = stateService.addNode('sync', 'task', 'Sync', 900, 900);
+    layoutService.remove(node.id);
+    stateService.loadDraft({ ...wf, nodes: [node] });
+    TestBed.tick();
+    expect(fit).not.toHaveBeenCalled();
+
+    measureNode(layoutService, node);
+    TestBed.tick();
+    expect(fit).toHaveBeenCalledTimes(1);
+
+    // A panel beside the canvas opened.
+    stateService.canvasDimensions.set({ width: 500, height: 400 });
+    TestBed.tick();
+    expect(fit).toHaveBeenCalledTimes(2);
+
+    (fixture.nativeElement as HTMLElement).dispatchEvent(new Event('wheel'));
+    stateService.canvasDimensions.set({ width: 900, height: 400 });
+    TestBed.tick();
+    expect(fit).toHaveBeenCalledTimes(2);
+
+    stateService.loadDraft({ ...wf, nodes: [node] });
+    TestBed.tick();
+    expect(fit).toHaveBeenCalledTimes(3);
+    stateService.updateNodesPositions(new Map([[node.id, { x: 0, y: 0 }]]));
+    stateService.canvasDimensions.set({ width: 500, height: 400 });
+    TestBed.tick();
+    expect(fit).toHaveBeenCalledTimes(3);
+  });
+
   it('delegates zoomIn, zoomOut, resetZoom, and fitToView to stateService', () => {
     const zoomInSpy = vi.spyOn(stateService, 'zoomIn');
     const zoomOutSpy = vi.spyOn(stateService, 'zoomOut');

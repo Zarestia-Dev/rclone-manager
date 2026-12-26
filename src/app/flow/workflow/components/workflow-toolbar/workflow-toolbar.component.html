@@ -131,12 +131,14 @@
       </div>
     }
 
-    <!-- Templates / Recipes Dropdown (Desktop & Tablet) -->
+    <!-- Recipes (Desktop & Tablet) -->
     <button
       type="button"
       class="toolbar-pill-btn desktop-only"
+      #recipesTrigger="cdkMenuTriggerFor"
       [cdkMenuTriggerFor]="recipesMenu"
-      [attr.title]="'flow.workflow.toolbar.presets' | translate"
+      [attr.title]="recipesTrigger.isOpen() ? null : ('flow.workflow.toolbar.presets' | translate)"
+      [attr.aria-label]="'flow.workflow.toolbar.presets' | translate"
     >
       <mat-icon svgIcon="experiment"></mat-icon>
       <span class="btn-text">{{ 'flow.workflow.toolbar.presets' | translate }}</span>
@@ -144,13 +146,12 @@
     </button>
 
     <ng-template #recipesMenu>
-      <div class="material-context-menu limited" cdkMenu>
-        <div class="menu-group-label">{{ 'flow.workflow.presetRecipes' | translate }}</div>
+      <div class="material-context-menu recipes-menu" cdkMenu>
         @for (tpl of storageService.presetTemplates(); track tpl.id) {
           <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="loadTemplate(tpl)">
-            <mat-icon [svgIcon]="tpl.icon"></mat-icon>
+            <mat-icon [svgIcon]="tpl.icon" [attr.data-tone]="tpl.tone"></mat-icon>
             <div class="option-content">
-              <span class="option-label truncate">{{ tpl.nameKey | translate }}</span>
+              <span class="option-label">{{ tpl.nameKey | translate }}</span>
               <small class="option-description">{{ tpl.descriptionKey | translate }}</small>
             </div>
           </button>
@@ -251,7 +252,7 @@
           </button>
         }
 
-        <!-- Presets & Recipes Submenu -->
+        <!-- Recipes Submenu -->
         <button cdkMenuItem class="menu-item" [cdkMenuTriggerFor]="recipesMenu">
           <mat-icon svgIcon="experiment"></mat-icon>
           <span>{{ 'flow.workflow.toolbar.presets' | translate }}</span>

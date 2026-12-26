@@ -1,0 +1,78 @@
+<button
+  matIconButton
+  class="ellipsis-button"
+  [cdkMenuTriggerFor]="menu"
+  [appKeyboardHint]="'common.moreActions' | translate"
+  [attr.aria-label]="'common.moreActions' | translate"
+>
+  <mat-icon svgIcon="ellipsis-vertical" aria-hidden="true"></mat-icon>
+</button>
+
+<ng-template #menu>
+  <div class="material-context-menu" cdkMenu>
+    @if (isTrayAvailable()) {
+      <button
+        class="menu-item"
+        cdkMenuItemCheckbox
+        [cdkMenuItemChecked]="shownOnTray()"
+        (cdkMenuItemTriggered)="toggleTray()"
+      >
+        <mat-icon svgIcon="desktop"></mat-icon>
+        <span class="item-label">{{ 'home.options.showInTray' | translate }}</span>
+        @if (shownOnTray()) {
+          <mat-icon svgIcon="check-circle" class="ml-auto" data-tone="accent"></mat-icon>
+        }
+      </button>
+      <mat-divider></mat-divider>
+    }
+
+    <button class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="openAbout()">
+      <mat-icon svgIcon="info"></mat-icon>
+      <span class="item-label">{{ 'home.options.aboutRemote' | translate }}</span>
+    </button>
+    @if (canSignInAgain()) {
+      <button class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="signInAgain()">
+        <mat-icon svgIcon="key"></mat-icon>
+        <span class="item-label">{{ 'modals.tia.problems.signInAgain' | translate }}</span>
+      </button>
+    }
+    <button class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="openLogs()">
+      <mat-icon svgIcon="file-lines"></mat-icon>
+      <span class="item-label">{{ 'home.options.viewLogs' | translate }}</span>
+    </button>
+    <button class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="openRcConsole()">
+      <mat-icon svgIcon="terminal"></mat-icon>
+      <span class="item-label">{{ 'home.options.inRcConsole' | translate }}</span>
+    </button>
+    <mat-divider></mat-divider>
+
+    @if (!fromEnvironment()) {
+      <button class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="clone()">
+        <mat-icon svgIcon="copy"></mat-icon>
+        <span class="item-label">{{ 'home.options.cloneRemote' | translate }}</span>
+      </button>
+      <button class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="openExport()">
+        <mat-icon svgIcon="download"></mat-icon>
+        <span class="item-label">{{ 'home.options.exportConfig' | translate }}</span>
+      </button>
+      <mat-divider></mat-divider>
+    }
+
+    @if (canEmptyTrash()) {
+      <button class="menu-item danger-item" cdkMenuItem (cdkMenuItemTriggered)="emptyTrash()">
+        <mat-icon svgIcon="broom"></mat-icon>
+        <span class="item-label">{{ 'home.options.emptyTrash' | translate }}</span>
+      </button>
+    }
+    <button class="menu-item danger-item" cdkMenuItem (cdkMenuItemTriggered)="resetSettings()">
+      <mat-icon svgIcon="rotate-right"></mat-icon>
+      <span class="item-label">{{ 'home.options.resetSettings' | translate }}</span>
+    </button>
+    @if (!fromEnvironment()) {
+      <button class="menu-item danger-item" cdkMenuItem (cdkMenuItemTriggered)="deleteRemote()">
+        <mat-icon svgIcon="trash"></mat-icon>
+        <span class="item-label">{{ 'home.options.deleteRemote' | translate }}</span>
+      </button>
+    }
+  </div>
+</ng-template>

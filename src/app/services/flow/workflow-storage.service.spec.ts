@@ -90,7 +90,6 @@ describe('WorkflowStorageService', () => {
     expect(await service.loadPresetTemplates()).toBe(templates);
     expect(templates.length).toBeGreaterThan(0);
     expect(templates.some(t => t.id === 'tpl-daily-backup-notify')).toBe(true);
-    expect(templates.some(t => t.id === 'tpl-drift-check-sync')).toBe(true);
 
     const instantiated = service.instantiateTemplate(templates[0]);
     expect(instantiated.id).toMatch(/^wf-/);
@@ -445,14 +444,55 @@ describe('WorkflowStorageService', () => {
       expect(backendWorkflows.map(w => w.id)).toContain(state.currentWorkflow()?.id);
     });
 
-    it('opens a template as a stored copy', async () => {
-      const state = TestBed.inject(WorkflowStateService);
-      const [template] = await service.loadPresetTemplates();
+    describe('a template on the canvas', () => {
+      let state: WorkflowStateService;
 
-      await service.openTemplate(template.id);
+      beforeEach(async () => {
+        state = TestBed.inject(WorkflowStateService);
+        const [template] = await service.loadPresetTemplates();
+        await service.openTemplate(template.id);
+        expect(state.currentWorkflow()?.name).toBe(template.nameKey);
+      });
 
-      expect(state.currentWorkflow()?.name).toBe(template.nameKey);
-      expect(backendWorkflows.some(w => w.id === state.currentWorkflow()?.id)).toBe(true);
+      it('is a draft at its first task, stored only when the user saves it', async () => {
+        const stored = (): boolean =>
+          backendWorkflows.some(w => w.id === state.currentWorkflow()?.id);
+        expect(stored()).toBe(false);
+        expect(state.hasUnsavedChanges()).toBe(true);
+        expect(state.selectedNodeIds()).toEqual(new Set(['node-task-sync']));
+
+        expect(await service.saveCurrentWorkflow()).toBe(true);
+        expect(stored()).toBe(true);
+        expect(state.hasUnsavedChanges()).toBe(false);
+      });
+
+      it('stays when the list of workflows is read again', async () => {
+        const id = state.currentWorkflowId();
+        await service.loadAllWorkflows();
+        backendWorkflows = [workflow()];
+        await service.loadAllWorkflows();
+        expect(state.currentWorkflowId()).toBe(id);
+      });
+
+      it('is deleted without asking the backend, which does not know it', async () => {
+        vi.spyOn(TestBed.inject(NotificationService), 'confirmModal').mockResolvedValue(true);
+        const id = state.currentWorkflowId() ?? '';
+        mockApiClient.invoke.mockClear();
+        expect(await service.promptAndDeleteWorkflow(id)).toBe(true);
+        expect(mockApiClient.invoke).not.toHaveBeenCalledWith('delete_workflow', expect.anything());
+        expect(state.currentWorkflow()).toBeNull();
+        // The next list is shown again.
+        backendWorkflows = [workflow()];
+        await service.loadAllWorkflows();
+        expect(state.currentWorkflowId()).toBe('wf-canvas');
+      });
+
+      it('is stored before it is duplicated', async () => {
+        const id = state.currentWorkflowId() ?? '';
+        await service.duplicateAndOpenWorkflow(id);
+        expect(backendWorkflows.map(w => w.id)).toContain(id);
+        expect(state.currentWorkflowId()).not.toBe(id);
+      });
     });
 
     it('stores only the tray setting, leaving edits on the canvas unsaved', async () => {

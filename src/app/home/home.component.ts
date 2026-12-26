@@ -13,17 +13,14 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 import { MatDrawerMode, MatSidenavModule } from '@angular/material/sidenav';
 import { MatCardModule } from '@angular/material/card';
-import { MatDividerModule } from '@angular/material/divider';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatToolbarModule } from '@angular/material/toolbar';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { CdkMenuModule } from '@angular/cdk/menu';
 import { NoRemotesComponent } from '../shared/components/no-remotes/no-remotes.component';
+import { RemoteMenuComponent } from '../shared/components/remote-menu/remote-menu.component';
 import { TiaCornerComponent } from '../features/components/tia-corner/tia-corner.component';
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -32,10 +29,8 @@ import {
   PrimaryActionType,
   JobActionType,
   Remote,
-  RemoteSettings,
   SyncOperationType,
   SYNC_TYPES,
-  isEnvironmentRemote,
 } from '@app/types';
 
 import { RemoteFacadeService } from '../services/facade/remote-facade.service';
@@ -44,13 +39,11 @@ import { GeneralDetailComponent } from '../features/components/dashboard/general
 import { GeneralOverviewComponent } from '../features/components/dashboard/general-overview/general-overview.component';
 import { AppDetailComponent } from '../features/components/dashboard/app-detail/app-detail.component';
 import { AppOverviewComponent } from '../features/components/dashboard/app-overview/app-overview.component';
-import { NotificationService } from 'src/app/services/ui/notification.service';
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { LocalStorageService } from 'src/app/services/ui/state/local-storage.service';
 import { syncResponsiveSidebar } from 'src/app/shared/utils';
-import { quoteToken } from '../shared/utils/rc/rc-console.util';
 import { KeyboardHintDirective } from 'src/app/shared/directives/keyboard-hint.directive';
 
 @Component({
@@ -58,21 +51,19 @@ import { KeyboardHintDirective } from 'src/app/shared/directives/keyboard-hint.d
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     MatSidenavModule,
-    MatDividerModule,
     MatChipsModule,
     MatCardModule,
-    MatCheckboxModule,
     MatIconModule,
     MatButtonModule,
     KeyboardHintDirective,
     MatToolbarModule,
-    CdkMenuModule,
     SidebarComponent,
     GeneralDetailComponent,
     GeneralOverviewComponent,
     AppDetailComponent,
     AppOverviewComponent,
     NoRemotesComponent,
+    RemoteMenuComponent,
     TiaCornerComponent,
     TranslatePipe,
   ],
@@ -82,19 +73,16 @@ export class HomeComponent {
   private readonly capacity = inject(RemoteDiskUsageService);
   private readonly modalService = inject(ModalService);
   private readonly uiStateService = inject(UiStateService);
-  private readonly notificationService = inject(NotificationService);
   private readonly remoteFacadeService = inject(RemoteFacadeService);
   private readonly destroyRef = inject(DestroyRef);
   readonly mascotShown = inject(AppSettingsService).isMascotShown;
 
-  readonly isTrayAvailable = this.uiStateService.isTrayAvailable;
   readonly currentTab = this.uiStateService.currentTab;
   readonly remotes = this.remoteFacadeService.orderedRemotes;
   readonly jobs = this.remoteFacadeService.jobs;
   readonly runningServes = this.remoteFacadeService.runningServes;
 
   readonly selectedRemote = this.remoteFacadeService.selectedRemote;
-  protected readonly isEnvironmentRemote = isEnvironmentRemote;
   private readonly selectedRemoteName = computed(() => this.selectedRemote()?.name);
   private readonly mainContent = viewChild<ElementRef<HTMLElement>>('mainContent');
 
@@ -211,24 +199,6 @@ export class HomeComponent {
 
   // --- Remote Operations ---
 
-  async deleteRemote(remoteName: string): Promise<void> {
-    if (!remoteName) return;
-
-    const dialogRef = this.modalService.openDeleteRemote<boolean>(remoteName);
-    const confirmed = await firstValueFrom(dialogRef.afterClosed());
-    if (!confirmed) return;
-
-    try {
-      await this.remoteFacadeService.deleteRemote(remoteName);
-      if (this.selectedRemote()?.name === remoteName) {
-        this.uiStateService.resetSelectedRemote();
-      }
-    } catch (error) {
-      console.error('Delete remote failed:', error);
-      this.notificationService.showError(error);
-    }
-  }
-
   async openRemoteInFiles(
     remoteName: string,
     pathOrOperation?: string | PrimaryActionType,
@@ -251,48 +221,6 @@ export class HomeComponent {
     await this.capacity.load(remoteName, { force: true });
   }
 
-  openRemoteAbout(remote: Remote): void {
-    this.modalService.openRemoteAbout(remote);
-  }
-
-  openRcConsole(remoteName: string): void {
-    this.modalService.openRcConsole(`operations/fsinfo fs=${quoteToken(`${remoteName}:`)}`);
-  }
-
-  hasCleanUpFeature(remote: Remote): boolean {
-    return this.remoteFacadeService.canEmptyTrash(remote);
-  }
-
-  canSignInAgain(remote: Remote): boolean {
-    return this.remoteFacadeService.canSignInAgain(remote);
-  }
-
-  async signInAgain(remoteName: string): Promise<void> {
-    await this.remoteFacadeService.signInAgain(remoteName);
-    await this.handleRetryDiskUsage(remoteName);
-  }
-
-  async emptyTrash(remote: Remote): Promise<void> {
-    await this.remoteFacadeService.emptyTrash(remote, 'dashboard');
-  }
-
-  // --- Settings ---
-
-  getRemoteSettingValue(
-    remoteName: string,
-    key: keyof RemoteSettings
-  ): RemoteSettings[keyof RemoteSettings] {
-    return this.remoteFacadeService.getRemoteSettings(remoteName)?.[key];
-  }
-
-  async saveRemoteSettings(remoteName: string, settings: Partial<RemoteSettings>): Promise<void> {
-    await this.remoteFacadeService.updateRemoteSettings(remoteName, settings);
-  }
-
-  async resetRemoteSettings(remoteName: string): Promise<void> {
-    await this.remoteFacadeService.resetSettings(remoteName);
-  }
-
   // --- Modals ---
 
   openRemoteConfigModal(
@@ -312,24 +240,6 @@ export class HomeComponent {
       targetProfile,
       autoAddProfile,
     });
-  }
-
-  openLogsModal(remoteName: string): void {
-    this.modalService.openLogs(remoteName);
-  }
-
-  async cloneRemote(remoteName: string): Promise<void> {
-    const remote = this.remoteFacadeService.getRemote(remoteName);
-    if (!remote) return;
-    // Note: Cloned remote creation emits REMOTE_CACHE_CHANGED which updates RemoteFacadeService.
-    this.modalService.openRemoteConfig({
-      cloneFrom: remoteName,
-      remoteType: remote.type,
-    });
-  }
-
-  openExportModal(remoteName: string): void {
-    this.modalService.openExport({ remoteName, defaultExportType: 'SpecificRemote' });
   }
 
   openBackendModal(): void {

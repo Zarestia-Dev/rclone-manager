@@ -87,7 +87,7 @@ export class TiaDialogSearchService {
       { title: 'alerts.title', candidates: this.alertCandidates() },
       { title: 'modals.backend.title', candidates: this.backendCandidates() },
       { title: 'templates.title', candidates: this.templateCandidates() },
-      { title: 'flow.workflow.presetRecipes', candidates: this.recipeCandidates() },
+      { title: 'flow.workflow.toolbar.presets', candidates: this.recipeCandidates() },
       { title: 'modals.remoteConfig.title.add', candidates: this.providerCandidates() },
       {
         title: 'modals.tia.globalFlags',

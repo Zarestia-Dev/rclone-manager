@@ -387,28 +387,6 @@ describe('WorkflowWorkspaceComponent', () => {
     expect(el.querySelector('app-workflow-toolbar')).toBeTruthy();
   });
 
-  describe('getTemplateTone', () => {
-    it('returns primary for backup category', () => {
-      expect(component.getTemplateTone('backup')).toBe('primary');
-    });
-
-    it('returns orange for automation category', () => {
-      expect(component.getTemplateTone('automation')).toBe('orange');
-    });
-
-    it('returns accent for sync category', () => {
-      expect(component.getTemplateTone('sync')).toBe('accent');
-    });
-
-    it('returns purple for utility category', () => {
-      expect(component.getTemplateTone('utility')).toBe('purple');
-    });
-
-    it('returns accent for unknown categories as fallback', () => {
-      expect(component.getTemplateTone('custom')).toBe('accent');
-    });
-  });
-
   describe('Responsive & Mobile Sidenav Behavior', () => {
     it('initializes sidebarMode to side by default', () => {
       expect(component.sidebarMode()).toBe('side');

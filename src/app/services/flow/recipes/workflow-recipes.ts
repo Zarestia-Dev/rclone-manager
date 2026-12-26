@@ -1,906 +1,286 @@
-import { WorkflowTemplate } from '../../../flow/workflow/types/workflow.types';
-import {
-  STANDARD_TASK_INPUTS,
-  STANDARD_TASK_OUTPUTS,
-  BOOLEAN_BRANCH_OUTPUTS,
-  SINGLE_START_OUTPUT,
-  SINGLE_TRIGGER_OUTPUT,
-  SINGLE_CHANGE_OUTPUT,
-  SINGLE_DONE_OUTPUT,
-  FORK_BRANCH_OUTPUTS,
-  JOIN_BRANCH_INPUTS,
-} from '../../../flow/workflow/constants/palette.registry';
+import type { PillTone } from '../../../shared/types/pill';
+import { PALETTE_ITEMS } from '../../../flow/workflow/constants/palette.registry';
+import { TemplateNode, WorkflowTemplate } from '../../../flow/workflow/types/workflow.types';
+
+const COLUMN = 320;
+const ROW = 190;
+
+/** A node of a recipe: its id, its type, the column and row it stands in and its settings. */
+type RecipeNode = [
+  id: string,
+  type: string,
+  column: number,
+  row: number,
+  config?: Record<string, unknown>,
+];
+
+/** A wire, from a port of a node to the input (`in` if not said) of another. */
+type RecipeWire = [source: string, port: string, target: string, input?: string];
+
+/**
+ * A recipe from nodes as the palette makes them, so each has all its ports and no folder or remote
+ * is made up: those stay empty for the user to choose.
+ */
+function recipe(
+  id: string,
+  key: string,
+  look: { icon: string; tone: PillTone },
+  nodes: RecipeNode[],
+  wires: RecipeWire[]
+): WorkflowTemplate {
+  return {
+    id,
+    nameKey: `flow.workflow.recipes.${key}.name`,
+    descriptionKey: `flow.workflow.recipes.${key}.description`,
+    ...look,
+    definition: {
+      viewport: { x: 0, y: 0, zoom: 1 },
+      nodes: nodes.map(([nodeId, type, column, row, config]): TemplateNode => {
+        const item = PALETTE_ITEMS.find(entry => entry.type === type);
+        if (!item) throw new Error(`Unknown workflow node: ${type}`);
+        return {
+          id: nodeId,
+          type,
+          category: item.category,
+          titleKey: item.titleKey,
+          x: column * COLUMN,
+          y: row * ROW,
+          inputs: item.defaultInputs,
+          outputs: item.defaultOutputs,
+          config: { ...item.defaultConfig, ...config },
+        };
+      }),
+      edges: wires.map(([sourceNodeId, sourcePortId, targetNodeId, targetPortId = 'in'], i) => ({
+        id: `edge-${i + 1}`,
+        sourceNodeId,
+        sourcePortId,
+        targetNodeId,
+        targetPortId,
+      })),
+    },
+  };
+}
+
+/** The settings of a notification: its title is a text of the recipe, its message too unless given. */
+function notice(
+  key: string,
+  nodeId: string,
+  severity: string,
+  message = `flow.workflow.recipes.${key}.nodes.${nodeId}.message`
+): Record<string, unknown> {
+  return { title: `flow.workflow.recipes.${key}.nodes.${nodeId}.title`, message, severity };
+}
 
 export const BUILTIN_WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
-  {
-    id: 'tpl-drift-check-sync',
-    nameKey: 'flow.workflow.recipes.driftCheckSync.name',
-    descriptionKey: 'flow.workflow.recipes.driftCheckSync.description',
-    category: 'sync',
-    icon: 'shield',
-    definition: {
-      viewport: { x: 50, y: 150, zoom: 1 },
-      nodes: [
+  recipe(
+    'tpl-daily-backup-notify',
+    'dailyBackup',
+    { icon: 'cloud-arrow-up', tone: 'primary' },
+    [
+      ['node-trigger-cron', 'cron', 0, 0, { cronExpression: '0 18 * * *' }],
+      ['node-task-sync', 'sync', 1, 0],
+      [
+        'node-action-notify-success',
+        'notification',
+        2,
+        0,
+        notice('dailyBackup', 'node-action-notify-success', 'info'),
+      ],
+      [
+        'node-action-notify-fail',
+        'notification',
+        2,
+        1,
+        notice('dailyBackup', 'node-action-notify-fail', 'critical'),
+      ],
+    ],
+    [
+      ['node-trigger-cron', 'out', 'node-task-sync'],
+      ['node-task-sync', 'success', 'node-action-notify-success'],
+      ['node-task-sync', 'failure', 'node-action-notify-fail'],
+    ]
+  ),
+  recipe(
+    'tpl-watch-auto-upload',
+    'watchUpload',
+    { icon: 'eye', tone: 'orange' },
+    [
+      ['node-trigger-watcher', 'watcher', 0, 0],
+      ['node-task-copy', 'copy', 1, 0],
+      [
+        'node-action-notify',
+        'notification',
+        2,
+        0,
+        notice('watchUpload', 'node-action-notify', 'info'),
+      ],
+      [
+        'node-notify-fail',
+        'notification',
+        2,
+        1,
+        notice('watchUpload', 'node-notify-fail', 'critical', '{{prev.error}}'),
+      ],
+    ],
+    [
+      ['node-trigger-watcher', 'out', 'node-task-copy'],
+      ['node-task-copy', 'success', 'node-action-notify'],
+      ['node-task-copy', 'failure', 'node-notify-fail'],
+    ]
+  ),
+  recipe(
+    'tpl-parallel-mirror',
+    'parallelMirror',
+    { icon: 'flow', tone: 'accent' },
+    [
+      ['node-manual', 'manual', 0, 0.5],
+      ['node-fork', 'parallel_fork', 1, 0.5],
+      ['node-sync-a', 'sync', 2, 0],
+      ['node-sync-b', 'sync', 2, 1],
+      ['node-join', 'join', 3, 0],
+      [
+        'node-notify-done',
+        'notification',
+        4,
+        0,
+        notice('parallelMirror', 'node-notify-done', 'info'),
+      ],
+      [
+        'node-notify-fail',
+        'notification',
+        3,
+        1,
+        notice('parallelMirror', 'node-notify-fail', 'critical'),
+      ],
+    ],
+    [
+      ['node-manual', 'out', 'node-fork'],
+      ['node-fork', 'branch1', 'node-sync-a'],
+      ['node-fork', 'branch2', 'node-sync-b'],
+      ['node-sync-a', 'success', 'node-join', 'in1'],
+      ['node-sync-b', 'success', 'node-join', 'in2'],
+      ['node-join', 'out', 'node-notify-done'],
+      ['node-sync-a', 'failure', 'node-notify-fail'],
+      ['node-sync-b', 'failure', 'node-notify-fail'],
+    ]
+  ),
+  recipe(
+    'tpl-integrity-audit',
+    'integrityAudit',
+    { icon: 'shield', tone: 'purple' },
+    [
+      ['node-trigger-cron', 'cron', 0, 0, { cronExpression: '0 18 * * 0' }],
+      ['node-task-check', 'check', 1, 0],
+      [
+        'node-notify-clean',
+        'notification',
+        2,
+        0,
+        notice('integrityAudit', 'node-notify-clean', 'info'),
+      ],
+      [
+        'node-condition',
+        'condition',
+        2,
+        1,
         {
-          id: 'node-manual',
-          type: 'manual',
-          category: 'trigger',
-          titleKey: 'flow.workflow.nodes.manualTrigger',
-          x: 80,
-          y: 220,
-          inputs: [],
-          outputs: SINGLE_START_OUTPUT,
-          config: {},
-        },
-        {
-          id: 'node-task-check',
-          type: 'check',
-          category: 'task',
-          titleKey: 'flow.workflow.nodes.check',
-          subtitle: 'operations/check',
-          x: 340,
-          y: 220,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: STANDARD_TASK_OUTPUTS,
-          config: {
-            remoteName: '',
-            config: {
-              rclone: {
-                srcFs: '/data/source',
-                dstFs: 'backup:destination',
-              },
-            },
-          },
-        },
-        {
-          id: 'node-condition',
-          type: 'condition',
-          category: 'logic',
-          titleKey: 'flow.workflow.nodes.condition',
-          subtitle: 'prev.hasDifferences == true',
-          x: 640,
-          y: 220,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: BOOLEAN_BRANCH_OUTPUTS,
-          config: {
-            operator: 'equals',
-            leftValue: '{{prev.hasDifferences}}',
-            rightValue: 'true',
-            targetNodeId: 'prev',
-            field: 'hasDifferences',
-          },
-        },
-        {
-          id: 'node-notify-in-sync',
-          type: 'notification',
-          category: 'action',
-          titleKey: 'flow.workflow.nodes.notification',
-          x: 640,
-          y: 420,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: SINGLE_DONE_OUTPUT,
-          config: {
-            title: 'flow.workflow.recipes.driftCheckSync.nodes.node-notify-in-sync.title',
-            message: 'flow.workflow.recipes.driftCheckSync.nodes.node-notify-in-sync.message',
-            severity: 'info',
-          },
-        },
-        {
-          id: 'node-task-sync',
-          type: 'sync',
-          category: 'task',
-          titleKey: 'flow.workflow.nodes.sync',
-          x: 940,
-          y: 140,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: STANDARD_TASK_OUTPUTS,
-          config: {
-            remoteName: '',
-            config: {
-              rclone: {
-                srcFs: '/data/source',
-                dstFs: 'backup:destination',
-              },
-            },
-          },
-        },
-        {
-          id: 'node-notify-sync-done',
-          type: 'notification',
-          category: 'action',
-          titleKey: 'flow.workflow.nodes.notification',
-          x: 1240,
-          y: 140,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: SINGLE_DONE_OUTPUT,
-          config: {
-            title: 'flow.workflow.recipes.driftCheckSync.nodes.node-notify-sync-done.title',
-            message: 'flow.workflow.recipes.driftCheckSync.nodes.node-notify-sync-done.message',
-            severity: 'info',
-          },
-        },
-        {
-          id: 'node-notify-check-failed',
-          type: 'notification',
-          category: 'action',
-          titleKey: 'flow.workflow.nodes.notification',
-          x: 940,
-          y: 320,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: SINGLE_DONE_OUTPUT,
-          config: {
-            title: 'flow.workflow.recipes.driftCheckSync.nodes.node-notify-check-failed.title',
-            message: 'flow.workflow.recipes.driftCheckSync.nodes.node-notify-check-failed.message',
-            severity: 'critical',
-          },
+          operator: 'equals',
+          leftValue: '{{prev.hasDifferences}}',
+          rightValue: 'true',
+          targetNodeId: 'prev',
+          field: 'hasDifferences',
         },
       ],
-      edges: [
+      [
+        'node-notify-drift',
+        'notification',
+        3,
+        1,
+        // After the condition `prev` is the condition, so the check is named.
+        notice(
+          'integrityAudit',
+          'node-notify-drift',
+          'warning',
+          '{{nodes.node-task-check.summary}}\n\n{{nodes.node-task-check.report}}'
+        ),
+      ],
+      [
+        'node-notify-audit-failed',
+        'notification',
+        3,
+        2,
+        notice('integrityAudit', 'node-notify-audit-failed', 'critical'),
+      ],
+    ],
+    [
+      ['node-trigger-cron', 'out', 'node-task-check'],
+      // rclone check succeeds only when nothing differs. It fails when files differ, but also when
+      // it could not run: the condition tells which.
+      ['node-task-check', 'success', 'node-notify-clean'],
+      ['node-task-check', 'failure', 'node-condition'],
+      ['node-condition', 'true', 'node-notify-drift'],
+      ['node-condition', 'false', 'node-notify-audit-failed'],
+    ]
+  ),
+  recipe(
+    'tpl-mount-work',
+    'mountOnDemand',
+    { icon: 'mount', tone: 'accent' },
+    [
+      ['node-manual', 'manual', 0, 0],
+      ['node-mount', 'mount', 1, 0],
+      ['node-notify', 'notification', 2, 0, notice('mountOnDemand', 'node-notify', 'info')],
+      [
+        'node-notify-fail',
+        'notification',
+        2,
+        1,
+        notice('mountOnDemand', 'node-notify-fail', 'critical', '{{prev.error}}'),
+      ],
+    ],
+    [
+      ['node-manual', 'out', 'node-mount'],
+      ['node-mount', 'success', 'node-notify'],
+      ['node-mount', 'failure', 'node-notify-fail'],
+    ]
+  ),
+  recipe(
+    'tpl-rc-vfs-refresh',
+    'vfsRefresh',
+    { icon: 'refresh', tone: 'yellow' },
+    [
+      ['node-manual', 'manual', 0, 0],
+      [
+        'node-task-rc',
+        'rc_command',
+        1,
+        0,
         {
-          id: 'edge-1',
-          sourceNodeId: 'node-manual',
-          sourcePortId: 'out',
-          targetNodeId: 'node-task-check',
-          targetPortId: 'in',
-        },
-        {
-          // rclone check succeeds only when nothing differs.
-          id: 'edge-2',
-          sourceNodeId: 'node-task-check',
-          sourcePortId: 'success',
-          targetNodeId: 'node-notify-in-sync',
-          targetPortId: 'in',
-        },
-        {
-          // It fails when files differ, but also when it could not run: the condition tells which.
-          id: 'edge-6',
-          sourceNodeId: 'node-task-check',
-          sourcePortId: 'failure',
-          targetNodeId: 'node-condition',
-          targetPortId: 'in',
-        },
-        {
-          id: 'edge-3',
-          sourceNodeId: 'node-condition',
-          sourcePortId: 'true',
-          targetNodeId: 'node-task-sync',
-          targetPortId: 'in',
-        },
-        {
-          id: 'edge-4',
-          sourceNodeId: 'node-task-sync',
-          sourcePortId: 'success',
-          targetNodeId: 'node-notify-sync-done',
-          targetPortId: 'in',
-        },
-        {
-          id: 'edge-5',
-          sourceNodeId: 'node-condition',
-          sourcePortId: 'false',
-          targetNodeId: 'node-notify-check-failed',
-          targetPortId: 'in',
+          command: 'vfs/refresh',
+          // rclone reads `recursive` as a string and refuses a boolean.
+          params: { recursive: 'true' },
+          sampleOutput: { result: { '': 'OK' } },
         },
       ],
-    },
-  },
-  {
-    id: 'tpl-integrity-audit',
-    nameKey: 'flow.workflow.recipes.integrityAudit.name',
-    descriptionKey: 'flow.workflow.recipes.integrityAudit.description',
-    category: 'utility',
-    icon: 'file-lines',
-    definition: {
-      viewport: { x: 50, y: 150, zoom: 1 },
-      nodes: [
-        {
-          id: 'node-trigger-cron',
-          type: 'cron',
-          category: 'trigger',
-          titleKey: 'flow.workflow.nodes.cronSchedule',
-          subtitle: '0 3 * * 0',
-          x: 80,
-          y: 220,
-          inputs: [],
-          outputs: SINGLE_TRIGGER_OUTPUT,
-          config: {
-            cronExpression: '0 3 * * 0',
-          },
-        },
-        {
-          id: 'node-task-check',
-          type: 'check',
-          category: 'task',
-          titleKey: 'flow.workflow.nodes.check',
-          subtitle: 'operations/check',
-          x: 340,
-          y: 220,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: STANDARD_TASK_OUTPUTS,
-          config: {
-            remoteName: '',
-            config: {
-              rclone: {
-                srcFs: '/data/vault',
-                dstFs: 'cloud:backup/vault',
-              },
-            },
-          },
-        },
-        {
-          id: 'node-condition',
-          type: 'condition',
-          category: 'logic',
-          titleKey: 'flow.workflow.nodes.condition',
-          subtitle: 'prev.hasDifferences == true',
-          x: 640,
-          y: 220,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: BOOLEAN_BRANCH_OUTPUTS,
-          config: {
-            operator: 'equals',
-            leftValue: '{{prev.hasDifferences}}',
-            rightValue: 'true',
-            targetNodeId: 'prev',
-            field: 'hasDifferences',
-          },
-        },
-        {
-          id: 'node-notify-clean',
-          type: 'notification',
-          category: 'action',
-          titleKey: 'flow.workflow.nodes.notification',
-          x: 640,
-          y: 420,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: SINGLE_DONE_OUTPUT,
-          config: {
-            title: 'flow.workflow.recipes.integrityAudit.nodes.node-notify-clean.title',
-            message: 'flow.workflow.recipes.integrityAudit.nodes.node-notify-clean.message',
-            severity: 'info',
-          },
-        },
-        {
-          id: 'node-notify-drift',
-          type: 'notification',
-          category: 'action',
-          titleKey: 'flow.workflow.nodes.notification',
-          x: 940,
-          y: 140,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: SINGLE_DONE_OUTPUT,
-          config: {
-            title: 'flow.workflow.recipes.integrityAudit.nodes.node-notify-drift.title',
-            // After the condition `prev` is the condition, so the check is named.
-            message: '{{nodes.node-task-check.summary}}\n\n{{nodes.node-task-check.report}}',
-            severity: 'warning',
-          },
-        },
-        {
-          id: 'node-notify-audit-failed',
-          type: 'notification',
-          category: 'action',
-          titleKey: 'flow.workflow.nodes.notification',
-          x: 940,
-          y: 320,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: SINGLE_DONE_OUTPUT,
-          config: {
-            title: 'flow.workflow.recipes.integrityAudit.nodes.node-notify-audit-failed.title',
-            message: 'flow.workflow.recipes.integrityAudit.nodes.node-notify-audit-failed.message',
-            severity: 'critical',
-          },
-        },
+      [
+        'node-notify-success',
+        'notification',
+        2,
+        0,
+        notice('vfsRefresh', 'node-notify-success', 'info'),
       ],
-      edges: [
-        {
-          id: 'edge-1',
-          sourceNodeId: 'node-trigger-cron',
-          sourcePortId: 'out',
-          targetNodeId: 'node-task-check',
-          targetPortId: 'in',
-        },
-        {
-          // rclone check succeeds only when nothing differs.
-          id: 'edge-2',
-          sourceNodeId: 'node-task-check',
-          sourcePortId: 'success',
-          targetNodeId: 'node-notify-clean',
-          targetPortId: 'in',
-        },
-        {
-          // It fails when files differ, but also when it could not run: the condition tells which.
-          id: 'edge-5',
-          sourceNodeId: 'node-task-check',
-          sourcePortId: 'failure',
-          targetNodeId: 'node-condition',
-          targetPortId: 'in',
-        },
-        {
-          id: 'edge-3',
-          sourceNodeId: 'node-condition',
-          sourcePortId: 'true',
-          targetNodeId: 'node-notify-drift',
-          targetPortId: 'in',
-        },
-        {
-          id: 'edge-4',
-          sourceNodeId: 'node-condition',
-          sourcePortId: 'false',
-          targetNodeId: 'node-notify-audit-failed',
-          targetPortId: 'in',
-        },
+      [
+        'node-notify-fail',
+        'notification',
+        2,
+        1,
+        notice('vfsRefresh', 'node-notify-fail', 'critical'),
       ],
-    },
-  },
-  {
-    id: 'tpl-safe-sync-alert',
-    nameKey: 'flow.workflow.recipes.safeSyncAlert.name',
-    descriptionKey: 'flow.workflow.recipes.safeSyncAlert.description',
-    category: 'backup',
-    icon: 'bell',
-    definition: {
-      viewport: { x: 50, y: 150, zoom: 1 },
-      nodes: [
-        {
-          id: 'node-manual',
-          type: 'manual',
-          category: 'trigger',
-          titleKey: 'flow.workflow.nodes.manualTrigger',
-          x: 80,
-          y: 220,
-          inputs: [],
-          outputs: SINGLE_START_OUTPUT,
-          config: {},
-        },
-        {
-          id: 'node-task-sync',
-          type: 'sync',
-          category: 'task',
-          titleKey: 'flow.workflow.nodes.sync',
-          x: 360,
-          y: 220,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: STANDARD_TASK_OUTPUTS,
-          config: {
-            remoteName: '',
-            config: {
-              rclone: {
-                srcFs: '/data',
-                dstFs: 'backup:data',
-              },
-            },
-          },
-        },
-        {
-          id: 'node-notify-success',
-          type: 'notification',
-          category: 'action',
-          titleKey: 'flow.workflow.nodes.notification',
-          x: 680,
-          y: 140,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: SINGLE_DONE_OUTPUT,
-          config: {
-            title: 'flow.workflow.recipes.safeSyncAlert.nodes.node-notify-success.title',
-            message: 'flow.workflow.recipes.safeSyncAlert.nodes.node-notify-success.message',
-            severity: 'info',
-          },
-        },
-        {
-          id: 'node-notify-fail',
-          type: 'notification',
-          category: 'action',
-          titleKey: 'flow.workflow.nodes.notification',
-          x: 680,
-          y: 300,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: SINGLE_DONE_OUTPUT,
-          config: {
-            title: 'flow.workflow.recipes.safeSyncAlert.nodes.node-notify-fail.title',
-            message: 'flow.workflow.recipes.safeSyncAlert.nodes.node-notify-fail.message',
-            severity: 'critical',
-          },
-        },
-      ],
-      edges: [
-        {
-          id: 'edge-1',
-          sourceNodeId: 'node-manual',
-          sourcePortId: 'out',
-          targetNodeId: 'node-task-sync',
-          targetPortId: 'in',
-        },
-        {
-          id: 'edge-2',
-          sourceNodeId: 'node-task-sync',
-          sourcePortId: 'success',
-          targetNodeId: 'node-notify-success',
-          targetPortId: 'in',
-        },
-        {
-          id: 'edge-3',
-          sourceNodeId: 'node-task-sync',
-          sourcePortId: 'failure',
-          targetNodeId: 'node-notify-fail',
-          targetPortId: 'in',
-        },
-      ],
-    },
-  },
-  {
-    id: 'tpl-daily-backup-notify',
-    nameKey: 'flow.workflow.recipes.dailyBackup.name',
-    descriptionKey: 'flow.workflow.recipes.dailyBackup.description',
-    category: 'backup',
-    icon: 'cloud-arrow-up',
-    definition: {
-      viewport: { x: 50, y: 150, zoom: 1 },
-      nodes: [
-        {
-          id: 'node-trigger-cron',
-          type: 'cron',
-          category: 'trigger',
-          titleKey: 'flow.workflow.nodes.cronSchedule',
-          subtitle: '0 2 * * *',
-          x: 100,
-          y: 200,
-          inputs: [],
-          outputs: SINGLE_TRIGGER_OUTPUT,
-          config: {
-            cronExpression: '0 2 * * *',
-          },
-        },
-        {
-          id: 'node-task-sync',
-          type: 'sync',
-          category: 'task',
-          titleKey: 'flow.workflow.nodes.sync',
-          x: 400,
-          y: 200,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: STANDARD_TASK_OUTPUTS,
-          config: {
-            remoteName: '',
-            config: {
-              rclone: {
-                srcFs: '/home/user/Documents',
-                dstFs: 'backup/Documents',
-              },
-            },
-          },
-        },
-        {
-          id: 'node-action-notify-success',
-          type: 'notification',
-          category: 'action',
-          titleKey: 'flow.workflow.nodes.notification',
-          x: 740,
-          y: 120,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: SINGLE_DONE_OUTPUT,
-          config: {
-            title: 'flow.workflow.recipes.dailyBackup.nodes.node-action-notify-success.title',
-            message: 'flow.workflow.recipes.dailyBackup.nodes.node-action-notify-success.message',
-            severity: 'info',
-          },
-        },
-        {
-          id: 'node-action-notify-fail',
-          type: 'notification',
-          category: 'action',
-          titleKey: 'flow.workflow.nodes.notification',
-          x: 740,
-          y: 280,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: SINGLE_DONE_OUTPUT,
-          config: {
-            title: 'flow.workflow.recipes.dailyBackup.nodes.node-action-notify-fail.title',
-            message: 'flow.workflow.recipes.dailyBackup.nodes.node-action-notify-fail.message',
-            severity: 'critical',
-          },
-        },
-      ],
-      edges: [
-        {
-          id: 'edge-1',
-          sourceNodeId: 'node-trigger-cron',
-          sourcePortId: 'out',
-          targetNodeId: 'node-task-sync',
-          targetPortId: 'in',
-        },
-        {
-          id: 'edge-2',
-          sourceNodeId: 'node-task-sync',
-          sourcePortId: 'success',
-          targetNodeId: 'node-action-notify-success',
-          targetPortId: 'in',
-        },
-        {
-          id: 'edge-3',
-          sourceNodeId: 'node-task-sync',
-          sourcePortId: 'failure',
-          targetNodeId: 'node-action-notify-fail',
-          targetPortId: 'in',
-        },
-      ],
-    },
-  },
-  {
-    id: 'tpl-watch-auto-upload',
-    nameKey: 'flow.workflow.recipes.watchUpload.name',
-    descriptionKey: 'flow.workflow.recipes.watchUpload.description',
-    category: 'automation',
-    icon: 'sync',
-    definition: {
-      viewport: { x: 50, y: 150, zoom: 1 },
-      nodes: [
-        {
-          id: 'node-trigger-watcher',
-          type: 'watcher',
-          category: 'trigger',
-          titleKey: 'flow.workflow.nodes.folderWatcher',
-          x: 100,
-          y: 200,
-          inputs: [],
-          outputs: SINGLE_CHANGE_OUTPUT,
-          config: {
-            watchPaths: ['/home/user/Downloads'],
-            debounceSeconds: 5,
-          },
-        },
-        {
-          id: 'node-task-copy',
-          type: 'copy',
-          category: 'task',
-          titleKey: 'flow.workflow.nodes.copy',
-          x: 400,
-          y: 200,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: [{ id: 'success', name: 'Success', type: 'success', label: 'On Success' }],
-          config: {
-            remoteName: '',
-            config: {
-              rclone: {
-                srcFs: '/home/user/Downloads',
-                dstFs: 'cloud-inbox',
-              },
-            },
-          },
-        },
-        {
-          id: 'node-action-notify',
-          type: 'notification',
-          category: 'action',
-          titleKey: 'flow.workflow.nodes.notification',
-          x: 720,
-          y: 200,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: SINGLE_DONE_OUTPUT,
-          config: {
-            title: 'flow.workflow.recipes.watchUpload.nodes.node-action-notify.title',
-            message: 'flow.workflow.recipes.watchUpload.nodes.node-action-notify.message',
-            severity: 'info',
-          },
-        },
-      ],
-      edges: [
-        {
-          id: 'edge-1',
-          sourceNodeId: 'node-trigger-watcher',
-          sourcePortId: 'out',
-          targetNodeId: 'node-task-copy',
-          targetPortId: 'in',
-        },
-        {
-          id: 'edge-2',
-          sourceNodeId: 'node-task-copy',
-          sourcePortId: 'success',
-          targetNodeId: 'node-action-notify',
-          targetPortId: 'in',
-        },
-      ],
-    },
-  },
-  {
-    id: 'tpl-parallel-mirror',
-    nameKey: 'flow.workflow.recipes.parallelMirror.name',
-    descriptionKey: 'flow.workflow.recipes.parallelMirror.description',
-    category: 'sync',
-    icon: 'flow',
-    definition: {
-      viewport: { x: 50, y: 150, zoom: 1 },
-      nodes: [
-        {
-          id: 'node-manual',
-          type: 'manual',
-          category: 'trigger',
-          titleKey: 'flow.workflow.nodes.manualTrigger',
-          x: 100,
-          y: 250,
-          inputs: [],
-          outputs: SINGLE_START_OUTPUT,
-          config: {},
-        },
-        {
-          id: 'node-fork',
-          type: 'parallel_fork',
-          category: 'logic',
-          titleKey: 'flow.workflow.nodes.parallelFork',
-          x: 360,
-          y: 250,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: FORK_BRANCH_OUTPUTS,
-          config: {},
-        },
-        {
-          id: 'node-sync-a',
-          type: 'sync',
-          category: 'task',
-          titleKey: 'flow.workflow.nodes.sync',
-          x: 620,
-          y: 150,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: [{ id: 'success', name: 'Success', type: 'success', label: 'Done' }],
-          config: {
-            remoteName: '',
-            config: {
-              rclone: { srcFs: '/data', dstFs: 'remote-a:data' },
-            },
-          },
-        },
-        {
-          id: 'node-sync-b',
-          type: 'sync',
-          category: 'task',
-          titleKey: 'flow.workflow.nodes.sync',
-          x: 620,
-          y: 350,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: [{ id: 'success', name: 'Success', type: 'success', label: 'Done' }],
-          config: {
-            remoteName: '',
-            config: {
-              rclone: { srcFs: '/data', dstFs: 'remote-b:data' },
-            },
-          },
-        },
-        {
-          id: 'node-join',
-          type: 'join',
-          category: 'logic',
-          titleKey: 'flow.workflow.nodes.join',
-          x: 900,
-          y: 250,
-          inputs: JOIN_BRANCH_INPUTS,
-          outputs: SINGLE_DONE_OUTPUT,
-          config: {},
-        },
-        {
-          id: 'node-notify-done',
-          type: 'notification',
-          category: 'action',
-          titleKey: 'flow.workflow.nodes.notification',
-          x: 1140,
-          y: 250,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: [],
-          config: {
-            title: 'flow.workflow.recipes.parallelMirror.nodes.node-notify-done.title',
-            message: 'flow.workflow.recipes.parallelMirror.nodes.node-notify-done.message',
-            severity: 'info',
-          },
-        },
-      ],
-      edges: [
-        {
-          id: 'edge-1',
-          sourceNodeId: 'node-manual',
-          sourcePortId: 'out',
-          targetNodeId: 'node-fork',
-          targetPortId: 'in',
-        },
-        {
-          id: 'edge-2',
-          sourceNodeId: 'node-fork',
-          sourcePortId: 'branch1',
-          targetNodeId: 'node-sync-a',
-          targetPortId: 'in',
-        },
-        {
-          id: 'edge-3',
-          sourceNodeId: 'node-fork',
-          sourcePortId: 'branch2',
-          targetNodeId: 'node-sync-b',
-          targetPortId: 'in',
-        },
-        {
-          id: 'edge-4',
-          sourceNodeId: 'node-sync-a',
-          sourcePortId: 'success',
-          targetNodeId: 'node-join',
-          targetPortId: 'in1',
-        },
-        {
-          id: 'edge-5',
-          sourceNodeId: 'node-sync-b',
-          sourcePortId: 'success',
-          targetNodeId: 'node-join',
-          targetPortId: 'in2',
-        },
-        {
-          id: 'edge-6',
-          sourceNodeId: 'node-join',
-          sourcePortId: 'out',
-          targetNodeId: 'node-notify-done',
-          targetPortId: 'in',
-        },
-      ],
-    },
-  },
-  {
-    id: 'tpl-mount-work',
-    nameKey: 'flow.workflow.recipes.mountOnDemand.name',
-    descriptionKey: 'flow.workflow.recipes.mountOnDemand.description',
-    category: 'utility',
-    icon: 'folder',
-    definition: {
-      viewport: { x: 50, y: 150, zoom: 1 },
-      nodes: [
-        {
-          id: 'node-manual',
-          type: 'manual',
-          category: 'trigger',
-          titleKey: 'flow.workflow.nodes.manualTrigger',
-          x: 100,
-          y: 200,
-          inputs: [],
-          outputs: SINGLE_START_OUTPUT,
-          config: {},
-        },
-        {
-          id: 'node-mount',
-          type: 'mount',
-          category: 'task',
-          titleKey: 'flow.workflow.nodes.mount',
-          x: 380,
-          y: 200,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: [{ id: 'success', name: 'Success', type: 'success', label: 'Mounted' }],
-          config: {
-            remoteName: '',
-            config: {
-              rclone: {
-                fs: '',
-                mountPoint: '/mnt/cloud-drive',
-              },
-            },
-          },
-        },
-        {
-          id: 'node-notify',
-          type: 'notification',
-          category: 'action',
-          titleKey: 'flow.workflow.nodes.notification',
-          x: 680,
-          y: 200,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: [],
-          config: {
-            title: 'flow.workflow.recipes.mountOnDemand.nodes.node-notify.title',
-            message: 'flow.workflow.recipes.mountOnDemand.nodes.node-notify.message',
-            severity: 'info',
-          },
-        },
-      ],
-      edges: [
-        {
-          id: 'edge-1',
-          sourceNodeId: 'node-manual',
-          sourcePortId: 'out',
-          targetNodeId: 'node-mount',
-          targetPortId: 'in',
-        },
-        {
-          id: 'edge-2',
-          sourceNodeId: 'node-mount',
-          sourcePortId: 'success',
-          targetNodeId: 'node-notify',
-          targetPortId: 'in',
-        },
-      ],
-    },
-  },
-  {
-    id: 'tpl-rc-vfs-refresh',
-    nameKey: 'flow.workflow.recipes.vfsRefresh.name',
-    descriptionKey: 'flow.workflow.recipes.vfsRefresh.description',
-    category: 'automation',
-    icon: 'sync',
-    definition: {
-      viewport: { x: 50, y: 150, zoom: 1 },
-      nodes: [
-        {
-          id: 'node-manual',
-          type: 'manual',
-          category: 'trigger',
-          titleKey: 'flow.workflow.nodes.manualTrigger',
-          x: 80,
-          y: 220,
-          inputs: [],
-          outputs: SINGLE_START_OUTPUT,
-          config: {},
-        },
-        {
-          id: 'node-task-rc',
-          type: 'rc_command',
-          category: 'task',
-          titleKey: 'flow.workflow.nodes.rcCommand',
-          subtitle: 'vfs/refresh',
-          x: 360,
-          y: 220,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: STANDARD_TASK_OUTPUTS,
-          config: {
-            command: 'vfs/refresh',
-            // rclone reads `recursive` as a string and refuses a boolean.
-            params: { recursive: 'true' },
-            sampleOutput: { result: { '': 'OK' } },
-          },
-        },
-        {
-          id: 'node-notify-success',
-          type: 'notification',
-          category: 'action',
-          titleKey: 'flow.workflow.nodes.notification',
-          x: 680,
-          y: 140,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: SINGLE_DONE_OUTPUT,
-          config: {
-            title: 'flow.workflow.recipes.vfsRefresh.nodes.node-notify-success.title',
-            message: 'flow.workflow.recipes.vfsRefresh.nodes.node-notify-success.message',
-            severity: 'info',
-          },
-        },
-        {
-          id: 'node-notify-fail',
-          type: 'notification',
-          category: 'action',
-          titleKey: 'flow.workflow.nodes.notification',
-          x: 680,
-          y: 300,
-          inputs: STANDARD_TASK_INPUTS,
-          outputs: SINGLE_DONE_OUTPUT,
-          config: {
-            title: 'flow.workflow.recipes.vfsRefresh.nodes.node-notify-fail.title',
-            message: 'flow.workflow.recipes.vfsRefresh.nodes.node-notify-fail.message',
-            severity: 'critical',
-          },
-        },
-      ],
-      edges: [
-        {
-          id: 'edge-1',
-          sourceNodeId: 'node-manual',
-          sourcePortId: 'out',
-          targetNodeId: 'node-task-rc',
-          targetPortId: 'in',
-        },
-        {
-          id: 'edge-2',
-          sourceNodeId: 'node-task-rc',
-          sourcePortId: 'success',
-          targetNodeId: 'node-notify-success',
-          targetPortId: 'in',
-        },
-        {
-          id: 'edge-3',
-          sourceNodeId: 'node-task-rc',
-          sourcePortId: 'failure',
-          targetNodeId: 'node-notify-fail',
-          targetPortId: 'in',
-        },
-      ],
-    },
-  },
+    ],
+    [
+      ['node-manual', 'out', 'node-task-rc'],
+      ['node-task-rc', 'success', 'node-notify-success'],
+      ['node-task-rc', 'failure', 'node-notify-fail'],
+    ]
+  ),
 ];

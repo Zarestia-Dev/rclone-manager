@@ -5211,7 +5211,6 @@
     "workflow": {
       "untitled": "Flujo sin título",
       "savedWorkflows": "Flujos guardados",
-      "presetRecipes": "Recetas predefinidas",
       "unsavedChanges": "Cambios no guardados",
       "discardConfirm": "El flujo de trabajo del lienzo tiene cambios sin guardar. ¿Descartarlos?",
       "discard": "Descartar",
@@ -5243,7 +5242,7 @@
         "newWorkflow": "Nuevo flujo",
         "run": "Ejecutar flujo",
         "stop": "Detener flujo",
-        "presets": "Plantillas y recetas",
+        "presets": "Recetas",
         "undo": "Deshacer",
         "redo": "Rehacer",
         "zoomOut": "Alejar",
@@ -5521,11 +5520,7 @@
         "systemPower": "Control de energía",
         "systemPowerDesc": "Suspende, bloquea o apaga el sistema anfitrión",
         "logAudit": "Registro de auditoría",
-        "logAuditDesc": "Escribe una entrada en el registro de ejecución del flujo",
-        "sync": "Sincronizar",
-        "copy": "Copiar",
-        "check": "Verificar",
-        "mount": "Montar"
+        "logAuditDesc": "Escribe una entrada en el registro de ejecución del flujo"
       },
       "run": {
         "title": "Última ejecución",
@@ -5600,27 +5595,9 @@
         "updated": "Actualizado"
       },
       "recipes": {
-        "driftCheckSync": {
-          "name": "Comprobación Inteligente de Desviación y Sincronización Condicional",
-          "description": "Verifica diferencias con check; sincroniza solo si se detectan diferencias y notifica con detalles de volumen.",
-          "nodes": {
-            "node-notify-in-sync": {
-              "title": "No se detectaron diferencias",
-              "message": "El origen y el destino ya son idénticos. Se omitió la sincronización."
-            },
-            "node-notify-sync-done": {
-              "title": "Sincronización completada",
-              "message": "Diferencias resueltas: {{prev.bytesFormatted}} transferidos ({{prev.transfers}} archivos)."
-            },
-            "node-notify-check-failed": {
-              "title": "Falló la comprobación de diferencias",
-              "message": "La comprobación no pudo terminar, así que no se sincronizó nada:\n{{nodes.node-task-check.error}}"
-            }
-          }
-        },
         "integrityAudit": {
-          "name": "Auditoría de Integridad de Datos e Informe de Desviación",
-          "description": "Ejecuta una comprobación de integridad programada; envía una alerta con informe Markdown si existen diferencias.",
+          "name": "Revisión semanal de la copia",
+          "description": "Compara una carpeta con su copia de seguridad e informa de las diferencias.",
           "nodes": {
             "node-notify-clean": {
               "title": "Integridad verificada",
@@ -5635,23 +5612,9 @@
             }
           }
         },
-        "safeSyncAlert": {
-          "name": "Sincronización Segura con Alerta de Fallo",
-          "description": "Ejecuta una sincronización, notificando el volumen transferido en éxito o los detalles exactos del error en fallo.",
-          "nodes": {
-            "node-notify-success": {
-              "title": "Sincronización correcta",
-              "message": "Transferido: {{prev.bytesFormatted}} (velocidad: {{prev.speedFormatted}}). Todos los archivos están al día."
-            },
-            "node-notify-fail": {
-              "title": "Falló la sincronización",
-              "message": "La copia de seguridad encontró un error:\n{{prev.error}}"
-            }
-          }
-        },
         "dailyBackup": {
-          "name": "Copia de Seguridad Diaria y Notificación",
-          "description": "Ejecuta una sincronización diaria programada a las 02:00, notificando el éxito o alertando en caso de fallo.",
+          "name": "Copia de seguridad diaria",
+          "description": "Sincroniza una carpeta con la nube cada día y te avisa del resultado.",
           "nodes": {
             "node-action-notify-success": {
               "title": "Copia de seguridad completada",
@@ -5664,9 +5627,12 @@
           }
         },
         "watchUpload": {
-          "name": "Vigilante de Carpeta y Carga Automática",
-          "description": "Supervisa una carpeta local en busca de cambios y copia archivos nuevos\/modificados a la nube.",
+          "name": "Subir archivos nuevos",
+          "description": "Copia una carpeta a la nube cada vez que algo cambia en ella.",
           "nodes": {
+            "node-notify-fail": {
+              "title": "Falló la subida"
+            },
             "node-action-notify": {
               "title": "Subida automática terminada",
               "message": "Subida automática completada: {{prev.bytesFormatted}} transferidos ({{prev.transfers}} archivos)."
@@ -5674,9 +5640,13 @@
           }
         },
         "parallelMirror": {
-          "name": "Espejo Paralelo Multi-Nube",
-          "description": "Sincroniza datos simultáneamente en dos proveedores en la nube y luego verifica la finalización.",
+          "name": "Una carpeta, dos nubes",
+          "description": "Sincroniza una carpeta con dos nubes a la vez.",
           "nodes": {
+            "node-notify-fail": {
+              "title": "Falló la réplica",
+              "message": "Al menos una de las dos nubes no se pudo sincronizar."
+            },
             "node-notify-done": {
               "title": "Réplica completada",
               "message": "Todas las sincronizaciones paralelas en la nube han terminado."
@@ -5684,9 +5654,12 @@
           }
         },
         "mountOnDemand": {
-          "name": "Montaje a Demanda y Notificación",
-          "description": "Monta una ruta de almacenamiento remoto y notifica al escritorio cuando la unidad esté lista.",
+          "name": "Montar un remoto",
+          "description": "Monta un remoto y te avisa cuando la unidad está lista.",
           "nodes": {
+            "node-notify-fail": {
+              "title": "Falló el montaje"
+            },
             "node-notify": {
               "title": "Unidad montada",
               "message": "Su almacenamiento remoto está montado y listo para usar."
@@ -5696,8 +5669,8 @@
         "manualTrigger": "Manual",
         "manualTriggerDesc": "Activado manualmente a demanda",
         "vfsRefresh": {
-          "name": "Automatización de Actualización de Caché VFS",
-          "description": "Envía un comando RC vfs\/refresh para recargar la caché de directorios en unidades montadas y notifica al escritorio.",
+          "name": "Actualizar unidades montadas",
+          "description": "Hace que las unidades montadas muestren los archivos añadidos desde otro lugar.",
           "nodes": {
             "node-notify-success": {
               "title": "Caché VFS actualizada",

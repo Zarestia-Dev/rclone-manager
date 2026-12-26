@@ -5211,7 +5211,6 @@
     "workflow": {
       "untitled": "İsimsiz İş Akışı",
       "savedWorkflows": "Kayıtlı İş Akışları",
-      "presetRecipes": "Hazır Şablonlar & Tarifler",
       "unsavedChanges": "Kaydedilmemiş değişiklikler",
       "discardConfirm": "Tuvaldaki iş akışında kaydedilmemiş değişiklikler var. Bunlar atılsın mı?",
       "discard": "At",
@@ -5243,7 +5242,7 @@
         "newWorkflow": "Yeni İş Akışı",
         "run": "İş Akışını Çalıştır",
         "stop": "İş Akışını Durdur",
-        "presets": "Şablonlar ve Tarifler",
+        "presets": "Tarifler",
         "undo": "Geri Al",
         "redo": "Yinele",
         "zoomOut": "Uzaklaştır",
@@ -5521,11 +5520,7 @@
         "systemPower": "Sistem Güç Eylemi",
         "systemPowerDesc": "Sistemi uyut, kilitle veya kapat",
         "logAudit": "Özel Günlük Kaydı",
-        "logAuditDesc": "İş akışı yürütme günlüğüne özel kayıt ekle",
-        "sync": "Senk",
-        "copy": "Kopyala",
-        "check": "Denetle",
-        "mount": "Bağla"
+        "logAuditDesc": "İş akışı yürütme günlüğüne özel kayıt ekle"
       },
       "run": {
         "title": "Son çalıştırma",
@@ -5600,27 +5595,9 @@
         "updated": "Güncellenme"
       },
       "recipes": {
-        "driftCheckSync": {
-          "name": "Akıllı Fark Kontrolü ve Şartlı Senkronizasyon",
-          "description": "Check ile farkları doğrular; yalnızca fark tespit edildiğinde eşitler ve hacim detaylarıyla bildirir.",
-          "nodes": {
-            "node-notify-in-sync": {
-              "title": "Fark Bulunmadı",
-              "message": "Kaynak ve hedef zaten aynı. Senkronizasyon atlandı."
-            },
-            "node-notify-sync-done": {
-              "title": "Senkronizasyon Tamamlandı",
-              "message": "Fark giderildi: {{prev.bytesFormatted}} aktarıldı ({{prev.transfers}} dosya)."
-            },
-            "node-notify-check-failed": {
-              "title": "Fark Denetimi Başarısız",
-              "message": "Denetim tamamlanamadı, bu yüzden hiçbir şey senkronize edilmedi:\n{{nodes.node-task-check.error}}"
-            }
-          }
-        },
         "integrityAudit": {
-          "name": "Veri Bütünlüğü Denetimi ve Fark Raporu",
-          "description": "Zamanlanmış bütünlük kontrolü çalıştırır; fark varsa biçimlendirilmiş Markdown fark raporuyla uyarı gönderir.",
+          "name": "Haftalık yedek denetimi",
+          "description": "Klasörü yedeğiyle karşılaştırır ve farkları bildirir.",
           "nodes": {
             "node-notify-clean": {
               "title": "Bütünlük Doğrulandı",
@@ -5635,23 +5612,9 @@
             }
           }
         },
-        "safeSyncAlert": {
-          "name": "Hata Bildirimli Güvenli Senkronizasyon",
-          "description": "Eşitleme işlemini çalıştırır, başarıda aktarılan veri miktarını, hatada ise kesin hata detayını iletir.",
-          "nodes": {
-            "node-notify-success": {
-              "title": "Senkronizasyon Başarılı",
-              "message": "Aktarılan: {{prev.bytesFormatted}} (Hız: {{prev.speedFormatted}}). Tüm dosyalar güncel."
-            },
-            "node-notify-fail": {
-              "title": "Senkronizasyon Başarısız",
-              "message": "Yedekleme sırasında hata oluştu:\n{{prev.error}}"
-            }
-          }
-        },
         "dailyBackup": {
-          "name": "Günlük Yedekleme ve Bildirim",
-          "description": "Her gün saat 02:00'de zamanlanmış eşitleme çalıştırır, başarı ve hatalarda sizi bilgilendirir.",
+          "name": "Günlük yedek",
+          "description": "Bir klasörü her gün bulutla eşitler ve sonucu bildirir.",
           "nodes": {
             "node-action-notify-success": {
               "title": "Yedekleme Tamamlandı",
@@ -5664,9 +5627,12 @@
           }
         },
         "watchUpload": {
-          "name": "Klasör İzleyici ve Otomatik Yükleme",
-          "description": "Yerel klasörü değişiklikler için izler ve yeni\/düzenlenen dosyaları buluta kopyalar.",
+          "name": "Yeni dosyaları yükle",
+          "description": "Klasörde bir şey değiştiğinde klasörü buluta kopyalar.",
           "nodes": {
+            "node-notify-fail": {
+              "title": "Yükleme Başarısız"
+            },
             "node-action-notify": {
               "title": "Otomatik Yükleme Bitti",
               "message": "Otomatik yükleme tamamlandı: {{prev.bytesFormatted}} aktarıldı ({{prev.transfers}} dosya)."
@@ -5674,9 +5640,13 @@
           }
         },
         "parallelMirror": {
-          "name": "Çoklu Bulut Paralel Aynalama",
-          "description": "Verileri aynı anda iki farklı bulut sağlayıcısına eşitler ve tamamlanmayı doğrular.",
+          "name": "Tek klasör, iki bulut",
+          "description": "Bir klasörü aynı anda iki bulutla eşitler.",
           "nodes": {
+            "node-notify-fail": {
+              "title": "Yansıtma Başarısız",
+              "message": "İki buluttan en az biri eşitlenemedi."
+            },
             "node-notify-done": {
               "title": "Yansıtma Tamamlandı",
               "message": "Tüm paralel bulut senkronizasyon işlemleri bitti."
@@ -5684,9 +5654,12 @@
           }
         },
         "mountOnDemand": {
-          "name": "İsteğe Bağlı Bağlama ve Bildirim",
-          "description": "Uzak depolama yolunu bağlar ve sürücü hazır olduğunda masaüstüne bildirir.",
+          "name": "Uzak depolamayı bağla",
+          "description": "Uzak depolamayı bağlar ve sürücü hazır olunca haber verir.",
           "nodes": {
+            "node-notify-fail": {
+              "title": "Bağlama Başarısız"
+            },
             "node-notify": {
               "title": "Sürücü Bağlandı",
               "message": "Uzak depolamanız bağlandı ve kullanıma hazır."
@@ -5696,8 +5669,8 @@
         "manualTrigger": "Manuel",
         "manualTriggerDesc": "İsteğe bağlı manuel olarak tetiklenir",
         "vfsRefresh": {
-          "name": "VFS Önbellek Yenileme Otomasyonu",
-          "description": "Bağlı sürücülerde dizin önbelleğini yeniden yüklemek için vfs\/refresh RC komutu gönderir ve masaüstünü bilgilendirir.",
+          "name": "Bağlı sürücüleri yenile",
+          "description": "Başka yerden eklenen dosyaların bağlı sürücülerde görünmesini sağlar.",
           "nodes": {
             "node-notify-success": {
               "title": "VFS Önbelleği Yenilendi",

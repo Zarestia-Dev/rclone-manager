@@ -254,6 +254,16 @@ describe('WorkflowEngineService', () => {
     expect(stateService.hasUnsavedChanges()).toBe(false);
   });
 
+  it('creates a draft before running it, as the backend does not know it yet', async () => {
+    stateService.loadDraft(stateService.createNewWorkflow('Draft'));
+    await service.executeWorkflow(stateService.currentWorkflow() as WorkflowDefinition);
+
+    const commands = mockApiClient.invoke.mock.calls.map(call => call[0]);
+    expect(commands).toContain('create_workflow');
+    expect(commands).not.toContain('update_workflow');
+    expect(stateService.hasUnsavedChanges()).toBe(false);
+  });
+
   it('treats a start that is not answered yet as executing, and refuses a second one', async () => {
     let finishFirst!: () => void;
     mockApiClient.invoke.mockImplementation((command: string, args?: Record<string, unknown>) => {

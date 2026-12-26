@@ -65,6 +65,27 @@ describe('BUILTIN_WORKFLOW_TEMPLATES', () => {
       }
     });
 
+    it('tells when one of its tasks fails', () => {
+      for (const task of nodes.filter(n => n.category === 'task')) {
+        const used = edges.filter(e => e.sourceNodeId === task.id).map(e => e.sourcePortId);
+        expect(used, task.id).toEqual(expect.arrayContaining(['success', 'failure']));
+      }
+    });
+
+    it('leaves room between its nodes', () => {
+      nodes.forEach((a, i) => {
+        for (const b of nodes.slice(i + 1)) {
+          const apart = Math.abs(a.x - b.x) >= 300 || Math.abs(a.y - b.y) >= 180;
+          expect(apart, `${a.id} and ${b.id}`).toBe(true);
+        }
+      });
+    });
+
+    it('makes up no folder: those are for the user to choose', () => {
+      expect(JSON.stringify(nodes)).not.toMatch(/"(srcFs|dstFs|fs|mountPoint|remoteName)":"[^"]/);
+      expect(JSON.stringify(nodes)).not.toMatch(/"watchPaths":\["/);
+    });
+
     it('only asks for notification severities the notification form offers', () => {
       const offered = ['info', 'warning', 'average', 'high', 'critical'];
       for (const n of nodes.filter(n => n.type === 'notification')) {

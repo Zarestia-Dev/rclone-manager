@@ -2,15 +2,13 @@ import { RemoteDiskUsageService } from 'src/app/services/remote/remote-disk-usag
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { of } from 'rxjs';
 import { provideTranslateService } from '@ngx-translate/core';
 import { QuickRunWorkspaceComponent } from './quick-run-workspace.component';
 import { QuickRunService } from 'src/app/services/flow/quick-run.service';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
-import { NotificationService } from 'src/app/services/ui/notification.service';
-import { QuickRun, Remote, ExportType } from '@app/types';
+import { QuickRun, Remote } from '@app/types';
 
 describe('QuickRunWorkspaceComponent', () => {
   let fixture: ComponentFixture<QuickRunWorkspaceComponent>;
@@ -43,11 +41,6 @@ describe('QuickRunWorkspaceComponent', () => {
     activeRemotes: activeRemotesSignal,
     orderedRemotes: orderedRemotesSignal,
     loading: loadingSignal,
-    canEmptyTrash: vi.fn(),
-    emptyTrash: vi.fn().mockResolvedValue(true),
-    cloneRemote: vi.fn().mockResolvedValue(undefined),
-    deleteRemote: vi.fn().mockResolvedValue(undefined),
-    resetSettings: vi.fn().mockResolvedValue(undefined),
   };
 
   const isTrayAvailableSignal = signal<boolean>(true);
@@ -60,21 +53,7 @@ describe('QuickRunWorkspaceComponent', () => {
     isTrayAvailable: isTrayAvailableSignal,
   };
 
-  const mockModalService = {
-    openExport: vi.fn(),
-    openLogs: vi.fn(),
-    openRemoteAbout: vi.fn(),
-    openRemoteConfig: vi.fn(),
-    openDeleteRemote: vi.fn().mockReturnValue({
-      afterClosed: () => of(true),
-    }),
-  };
-
-  const mockNotificationService = {
-    confirmModal: vi.fn().mockResolvedValue(true),
-    showInfo: vi.fn(),
-    showError: vi.fn(),
-  };
+  const mockModalService = { openLogs: vi.fn(), openRemoteConfig: vi.fn() };
 
   const mockRemote: Remote = {
     name: 'gdrive',
@@ -97,7 +76,6 @@ describe('QuickRunWorkspaceComponent', () => {
         { provide: RemoteFacadeService, useValue: mockRemoteFacade },
         { provide: UiStateService, useValue: mockUiStateService },
         { provide: ModalService, useValue: mockModalService },
-        { provide: NotificationService, useValue: mockNotificationService },
       ],
     })
       .overrideComponent(QuickRunWorkspaceComponent, {
@@ -128,62 +106,7 @@ describe('QuickRunWorkspaceComponent', () => {
     loadingSignal.set(false);
   });
 
-  describe('getTargetRemote', () => {
-    it('should find remote by exact name or trailing colon stripped', () => {
-      expect(component.getTargetRemote('gdrive:')).toEqual(mockRemote);
-      expect(component.getTargetRemote('gdrive')).toEqual(mockRemote);
-      expect(component.getTargetRemote('nonexistent:')).toBeUndefined();
-    });
-  });
-
-  describe('Remote About & Trash Cleanup actions', () => {
-    it('should delegate openRemoteAbout to ModalService', () => {
-      component.openRemoteAbout(mockRemote);
-      expect(mockModalService.openRemoteAbout).toHaveBeenCalledWith(mockRemote);
-    });
-
-    it('should delegate canEmptyTrash to RemoteFacadeService', () => {
-      mockRemoteFacade.canEmptyTrash.mockReturnValue(true);
-      expect(component.canEmptyTrash(mockRemote)).toBe(true);
-      expect(mockRemoteFacade.canEmptyTrash).toHaveBeenCalledWith(mockRemote);
-    });
-
-    it('should delegate emptyTrash to RemoteFacadeService with "flow" origin', async () => {
-      await component.emptyTrash(mockRemote);
-      expect(mockRemoteFacade.emptyTrash).toHaveBeenCalledWith(mockRemote);
-    });
-  });
-
-  describe('Other remote actions', () => {
-    it('should open remote config modal for cloning via ModalService', async () => {
-      await component.cloneRemote('gdrive');
-      expect(mockModalService.openRemoteConfig).toHaveBeenCalledWith({
-        cloneFrom: 'gdrive',
-        remoteType: 'drive',
-      });
-    });
-
-    it('should open export modal via ModalService', () => {
-      component.openExportModal('gdrive');
-      expect(mockModalService.openExport).toHaveBeenCalledWith({
-        remoteName: 'gdrive',
-        defaultExportType: ExportType.SpecificRemote,
-      });
-    });
-
-    it('should hand the settings reset (with its confirmation) to the facade', async () => {
-      await component.resetRemoteSettings('gdrive');
-      expect(mockRemoteFacade.resetSettings).toHaveBeenCalledWith('gdrive');
-    });
-
-    it('should delete remote and reset selected remote if it matches', async () => {
-      selectedRemoteSignal.set(mockRemote);
-      await component.deleteRemote('gdrive');
-      expect(mockModalService.openDeleteRemote).toHaveBeenCalledWith('gdrive');
-      expect(mockRemoteFacade.deleteRemote).toHaveBeenCalledWith('gdrive');
-      expect(mockUiStateService.resetSelectedRemote).toHaveBeenCalled();
-    });
-
+  describe('Tray', () => {
     it('should reflect isTrayAvailable from UiStateService', () => {
       isTrayAvailableSignal.set(true);
       expect(component.isTrayAvailable()).toBe(true);

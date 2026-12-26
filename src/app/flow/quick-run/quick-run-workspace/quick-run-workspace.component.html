@@ -13,52 +13,46 @@
     <button
       matIconButton
       [cdkMenuTriggerFor]="quickRunMenu"
-      [attr.title]="'common.moreActions' | translate"
+      [appKeyboardHint]="'common.moreActions' | translate"
       [attr.aria-label]="'common.moreActions' | translate"
       class="ellipsis-button"
     >
-      <mat-icon svgIcon="ellipsis-vertical"></mat-icon>
+      <mat-icon svgIcon="ellipsis-vertical" aria-hidden="true"></mat-icon>
     </button>
     <ng-template #quickRunMenu>
       <div class="material-context-menu" cdkMenu>
         @if (isTrayAvailable()) {
-          <button class="menu-item" cdkMenuItem (click)="$event.stopPropagation()">
-            <mat-checkbox
-              labelPosition="before"
-              [checked]="isShowOnTray(qr)"
-              (change)="toggleShowOnTray(qr, $event.checked)"
-            >
-              <span>{{ 'home.options.showInTray' | translate }}</span>
-            </mat-checkbox>
+          @let shown = isShowOnTray(qr);
+          <button
+            class="menu-item"
+            cdkMenuItemCheckbox
+            [cdkMenuItemChecked]="shown"
+            (cdkMenuItemTriggered)="toggleShowOnTray(qr, !shown)"
+          >
+            <mat-icon svgIcon="desktop"></mat-icon>
+            <span class="item-label">{{ 'home.options.showInTray' | translate }}</span>
+            @if (shown) {
+              <mat-icon svgIcon="check-circle" class="ml-auto" data-tone="accent"></mat-icon>
+            }
           </button>
           <mat-divider></mat-divider>
         }
-        <button class="menu-item" (click)="openLogsModal(qr.remoteName)" cdkMenuItem>
-          <mat-icon svgIcon="terminal" class="menu-item-icon"></mat-icon>
-          <span class="menu-item-label">{{ 'home.options.viewLogs' | translate }}</span>
+        <button class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="openLogsModal(qr.remoteName)">
+          <mat-icon svgIcon="file-lines"></mat-icon>
+          <span class="item-label">{{ 'home.options.viewLogs' | translate }}</span>
         </button>
-        @if (getTargetRemote(qr.remoteName); as targetRemote) {
-          <mat-divider></mat-divider>
-          <button class="menu-item" (click)="openRemoteAbout(targetRemote)" cdkMenuItem>
-            <mat-icon svgIcon="info" class="menu-item-icon"></mat-icon>
-            <span class="menu-item-label">{{ 'home.options.aboutRemote' | translate }}</span>
-          </button>
-          @if (canEmptyTrash(targetRemote)) {
-            <button class="menu-item danger-item" (click)="emptyTrash(targetRemote)" cdkMenuItem>
-              <mat-icon svgIcon="trash" class="menu-item-icon"></mat-icon>
-              <span class="menu-item-label">{{ 'home.options.emptyTrash' | translate }}</span>
-            </button>
-          }
-        }
-        <mat-divider></mat-divider>
-        <button class="menu-item" (click)="duplicateQuickRun(qr.id)" cdkMenuItem>
-          <mat-icon svgIcon="copy" class="menu-item-icon"></mat-icon>
-          <span class="menu-item-label">{{ 'common.duplicate' | translate }}</span>
+        <button class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="duplicateQuickRun(qr.id)">
+          <mat-icon svgIcon="copy"></mat-icon>
+          <span class="item-label">{{ 'common.duplicate' | translate }}</span>
         </button>
         <mat-divider></mat-divider>
-        <button class="menu-item danger-item" (click)="removeQuickRun(qr.id)" cdkMenuItem>
-          <mat-icon svgIcon="trash" class="menu-item-icon"></mat-icon>
-          <span class="menu-item-label">{{ 'common.delete' | translate }}</span>
+        <button
+          class="menu-item danger-item"
+          cdkMenuItem
+          (cdkMenuItemTriggered)="removeQuickRun(qr.id)"
+        >
+          <mat-icon svgIcon="trash"></mat-icon>
+          <span class="item-label">{{ 'common.delete' | translate }}</span>
         </button>
       </div>
     </ng-template>
@@ -74,58 +68,7 @@
       (selectQuickRun)="onSelectQuickRun($event)"
     />
 
-    <button
-      matIconButton
-      [cdkMenuTriggerFor]="remoteOptionsMenu"
-      [attr.title]="'common.moreActions' | translate"
-      [attr.aria-label]="'common.moreActions' | translate"
-      class="ellipsis-button"
-    >
-      <mat-icon svgIcon="ellipsis-vertical"></mat-icon>
-    </button>
-    <ng-template #remoteOptionsMenu>
-      <div class="material-context-menu" cdkMenu>
-        <button class="menu-item" (click)="openRemoteAbout(activeRemote)" cdkMenuItem>
-          <mat-icon svgIcon="info" class="menu-item-icon"></mat-icon>
-          <span class="menu-item-label">{{ 'home.options.aboutRemote' | translate }}</span>
-        </button>
-        @if (canSignInAgain(activeRemote)) {
-          <button class="menu-item" (click)="signInAgain(activeRemote.name)" cdkMenuItem>
-            <mat-icon svgIcon="key" class="menu-item-icon"></mat-icon>
-            <span class="menu-item-label">{{ 'modals.tia.problems.signInAgain' | translate }}</span>
-          </button>
-        }
-        @if (canEmptyTrash(activeRemote)) {
-          <button class="menu-item danger-item" (click)="emptyTrash(activeRemote)" cdkMenuItem>
-            <mat-icon svgIcon="trash" class="menu-item-icon"></mat-icon>
-            <span class="menu-item-label">{{ 'home.options.emptyTrash' | translate }}</span>
-          </button>
-        }
-        <mat-divider></mat-divider>
-        <button class="menu-item" (click)="openLogsModal(activeRemote.name)" cdkMenuItem>
-          <mat-icon svgIcon="terminal" class="menu-item-icon"></mat-icon>
-          <span class="menu-item-label">{{ 'home.options.viewLogs' | translate }}</span>
-        </button>
-        <button class="menu-item" (click)="cloneRemote(activeRemote.name)" cdkMenuItem>
-          <mat-icon svgIcon="copy" class="menu-item-icon"></mat-icon>
-          <span class="menu-item-label">{{ 'home.options.cloneRemote' | translate }}</span>
-        </button>
-        <mat-divider></mat-divider>
-        <button class="menu-item" (click)="openExportModal(activeRemote.name)" cdkMenuItem>
-          <mat-icon svgIcon="download" class="menu-item-icon"></mat-icon>
-          <span class="menu-item-label">{{ 'home.options.exportConfig' | translate }}</span>
-        </button>
-        <button class="menu-item" (click)="resetRemoteSettings(activeRemote.name)" cdkMenuItem>
-          <mat-icon svgIcon="refresh" class="menu-item-icon"></mat-icon>
-          <span class="menu-item-label">{{ 'home.options.resetSettings' | translate }}</span>
-        </button>
-        <mat-divider></mat-divider>
-        <button class="menu-item danger-item" (click)="deleteRemote(activeRemote.name)" cdkMenuItem>
-          <mat-icon svgIcon="trash" class="menu-item-icon"></mat-icon>
-          <span class="menu-item-label">{{ 'home.options.deleteRemote' | translate }}</span>
-        </button>
-      </div>
-    </ng-template>
+    <app-remote-menu [remote]="activeRemote" />
   } @else if (hasNoRemotes()) {
     <app-no-remotes place="quickRun" />
   } @else {

@@ -5135,7 +5135,6 @@
     "workflow": {
       "untitled": "未命名工作流",
       "savedWorkflows": "已保存工作流",
-      "presetRecipes": "预设配方",
       "unsavedChanges": "未保存的更改",
       "discardConfirm": "画布上的工作流有未保存的更改。要放弃吗？",
       "discard": "放弃",
@@ -5167,7 +5166,7 @@
         "newWorkflow": "新建工作流",
         "run": "运行工作流",
         "stop": "停止工作流",
-        "presets": "预设与配方",
+        "presets": "配方",
         "undo": "撤销",
         "redo": "重做",
         "zoomOut": "缩小",
@@ -5445,11 +5444,7 @@
         "systemPower": "系统电源管理",
         "systemPowerDesc": "使主机系统睡眠、锁定或关机",
         "logAudit": "审计日志",
-        "logAuditDesc": "在工作流执行日志中写入记录",
-        "sync": "同步",
-        "copy": "复制",
-        "check": "检查",
-        "mount": "挂载"
+        "logAuditDesc": "在工作流执行日志中写入记录"
       },
       "run": {
         "title": "上次运行",
@@ -5524,27 +5519,9 @@
         "updated": "更新时间"
       },
       "recipes": {
-        "driftCheckSync": {
-          "name": "智能差异检查与条件同步",
-          "description": "使用 check 验证差异；仅在检测到偏差时才执行同步，并通知传输量详情。",
-          "nodes": {
-            "node-notify-in-sync": {
-              "title": "未检测到差异",
-              "message": "源与目标已经一致，已跳过同步。"
-            },
-            "node-notify-sync-done": {
-              "title": "同步完成",
-              "message": "差异已解决：已传输 {{prev.bytesFormatted}}（{{prev.transfers}} 个文件）。"
-            },
-            "node-notify-check-failed": {
-              "title": "差异检查失败",
-              "message": "检查未能完成，因此没有同步任何内容：\n{{nodes.node-task-check.error}}"
-            }
-          }
-        },
         "integrityAudit": {
-          "name": "数据完整性审计与差异报告",
-          "description": "执行定期完整性检查；如果存在差异，则发送带有 Markdown 格式差异报告的告警。",
+          "name": "每周检查备份",
+          "description": "将文件夹与其备份进行比较，并报告差异。",
           "nodes": {
             "node-notify-clean": {
               "title": "完整性已验证",
@@ -5559,23 +5536,9 @@
             }
           }
         },
-        "safeSyncAlert": {
-          "name": "带失败告警的安全同步",
-          "description": "执行同步操作，成功时通知传输量，失败时转发详细错误信息。",
-          "nodes": {
-            "node-notify-success": {
-              "title": "同步成功",
-              "message": "已传输：{{prev.bytesFormatted}}（速度：{{prev.speedFormatted}}）。所有文件均为最新。"
-            },
-            "node-notify-fail": {
-              "title": "同步失败",
-              "message": "备份时出错：\n{{prev.error}}"
-            }
-          }
-        },
         "dailyBackup": {
-          "name": "每日备份与通知",
-          "description": "在每天 02:00 运行预定的每日同步，成功或失败时均会通知。",
+          "name": "每日备份",
+          "description": "每天将文件夹同步到云端，并告知结果。",
           "nodes": {
             "node-action-notify-success": {
               "title": "备份完成",
@@ -5588,9 +5551,12 @@
           }
         },
         "watchUpload": {
-          "name": "文件夹监视与自动上传",
-          "description": "监视本地文件夹的更改，并将新文件\/修改后的文件复制到云端存储。",
+          "name": "上传新文件",
+          "description": "文件夹中有变化时，将其复制到云端。",
           "nodes": {
+            "node-notify-fail": {
+              "title": "上传失败"
+            },
             "node-action-notify": {
               "title": "自动上传完成",
               "message": "自动上传完成：已传输 {{prev.bytesFormatted}}（{{prev.transfers}} 个文件）。"
@@ -5598,9 +5564,13 @@
           }
         },
         "parallelMirror": {
-          "name": "多云并行镜像",
-          "description": "同时同步数据到两个不同的云服务商，并验证完成情况。",
+          "name": "一个文件夹，两个云端",
+          "description": "将一个文件夹同时同步到两个云端。",
           "nodes": {
+            "node-notify-fail": {
+              "title": "镜像失败",
+              "message": "两个云端中至少有一个未能同步。"
+            },
             "node-notify-done": {
               "title": "镜像完成",
               "message": "所有并行云同步操作已完成。"
@@ -5608,9 +5578,12 @@
           }
         },
         "mountOnDemand": {
-          "name": "按需挂载与通知",
-          "description": "挂载远程存储路径，并在驱动器就绪时向桌面发送通知。",
+          "name": "挂载远程存储",
+          "description": "挂载远程存储，并在驱动器就绪时通知你。",
           "nodes": {
+            "node-notify-fail": {
+              "title": "挂载失败"
+            },
             "node-notify": {
               "title": "驱动器已挂载",
               "message": "您的远程存储已挂载，可以使用。"
@@ -5620,8 +5593,8 @@
         "manualTrigger": "手动",
         "manualTriggerDesc": "按需手动触发",
         "vfsRefresh": {
-          "name": "VFS 缓存刷新自动化",
-          "description": "发送 vfs\/refresh 远程控制 (RC) 命令以重新加载已挂载驱动器上的目录缓存，并向桌面发送通知。",
+          "name": "刷新已挂载的驱动器",
+          "description": "让已挂载的驱动器显示在其他地方添加的文件。",
           "nodes": {
             "node-notify-success": {
               "title": "VFS 缓存已刷新",

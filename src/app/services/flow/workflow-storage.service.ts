@@ -81,6 +81,8 @@ export class WorkflowStorageService extends TauriBaseService {
         const list = await this.invokeCommand<WorkflowDefinition[]>('list_workflows');
         const workflows = list || [];
         this.workflows.set(workflows);
+        // A draft is in no list and stays on the canvas.
+        if (this.stateService.isDraft() && this.stateService.currentWorkflow()) return workflows;
 
         if (workflows.length > 0) {
           const current = this.stateService.currentWorkflow();
@@ -190,13 +192,15 @@ export class WorkflowStorageService extends TauriBaseService {
   }
 
   /**
-   * Puts a copy of a template on the canvas and stores it.
+   * Puts a copy of a template on the canvas, at the first step that needs a folder. It is not
+   * stored before the user saves or runs it: a schedule would start it with no folders chosen.
    */
   async openTemplate(templateOrId: WorkflowTemplate | string): Promise<void> {
     if (!(await this.confirmDiscardUnsaved())) return;
     const instantiated = this.instantiateTemplate(templateOrId);
-    this.stateService.loadWorkflow(instantiated);
-    await this.saveWithFeedback(instantiated);
+    this.stateService.loadDraft(instantiated);
+    const first = instantiated.nodes.find(n => n.type === 'watcher' || n.category === 'task');
+    if (first) this.stateService.selectNode(first.id);
   }
 
   /**
@@ -207,6 +211,10 @@ export class WorkflowStorageService extends TauriBaseService {
     const stored = this.workflows().find(w => w.id === workflowId);
     if (!stored) return this.saveCurrentWorkflow();
     return this.saveWithFeedback({ ...stored, showOnTray }, false);
+  }
+
+  private isDraftOnCanvas(id: string): boolean {
+    return this.stateService.isDraft() && this.stateService.currentWorkflowId() === id;
   }
 
   private async saveWithFeedback(
@@ -250,7 +258,10 @@ export class WorkflowStorageService extends TauriBaseService {
    * Duplicates a workflow, and loads it into the active canvas.
    */
   async duplicateAndOpenWorkflow(id: string): Promise<WorkflowDefinition | null> {
-    if (!(await this.confirmDiscardUnsaved())) return null;
+    if (this.isDraftOnCanvas(id)) {
+      // Only a stored workflow can be duplicated.
+      if (!(await this.saveCurrentWorkflow())) return null;
+    } else if (!(await this.confirmDiscardUnsaved())) return null;
     const duplicated = await this.duplicateWorkflow(id);
     if (duplicated) {
       this.stateService.loadWorkflow(duplicated);
@@ -284,7 +295,8 @@ export class WorkflowStorageService extends TauriBaseService {
     );
     if (!confirmed) return false;
 
-    await this.deleteWorkflow(id);
+    if (this.isDraftOnCanvas(id)) this.stateService.forgetRunResults(id);
+    else await this.deleteWorkflow(id);
     if (this.stateService.currentWorkflow()?.id === id) {
       const remaining = this.workflows();
       if (remaining.length > 0) {

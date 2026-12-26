@@ -27,18 +27,9 @@
       <mat-icon [svgIcon]="isSidebarOpen() ? 'left-panel-close' : 'left-panel-open'"></mat-icon>
     </button>
 
-    <!-- Remote Options Menu -->
     @let remote = selectedRemote();
     @if (remote) {
-      <button
-        matIconButton
-        class="ellipsis-button"
-        [cdkMenuTriggerFor]="remoteOptionsMenu"
-        [appKeyboardHint]="'common.moreActions' | translate"
-        [attr.aria-label]="'common.moreActions' | translate"
-      >
-        <mat-icon svgIcon="ellipsis-vertical" aria-hidden="true"></mat-icon>
-      </button>
+      <app-remote-menu [remote]="remote" />
     }
 
     <div #mainContent class="main-content workspace-scroll-region">
@@ -145,66 +136,3 @@
     }
   </mat-sidenav-content>
 </mat-sidenav-container>
-
-<ng-template #remoteOptionsMenu>
-  @let activeRemote = selectedRemote();
-  @if (activeRemote) {
-    <div class="material-context-menu" cdkMenu>
-      <!-- Show in Tray Menu (Toggle) -->
-      @if (isTrayAvailable()) {
-        <button class="menu-item" cdkMenuItem (click)="$event.stopPropagation()">
-          <mat-checkbox
-            labelPosition="before"
-            [checked]="getRemoteSettingValue(activeRemote.name, 'showOnTray')"
-            (change)="saveRemoteSettings(activeRemote.name, { showOnTray: $event.checked })"
-          >
-            <span>{{ 'home.options.showInTray' | translate }}</span>
-          </mat-checkbox>
-        </button>
-        <mat-divider></mat-divider>
-      }
-      <!-- Remote Actions -->
-      <button class="menu-item" cdkMenuItem (click)="openRemoteAbout(activeRemote)">
-        <span>{{ 'home.options.aboutRemote' | translate }}</span>
-      </button>
-      @if (canSignInAgain(activeRemote)) {
-        <button class="menu-item" cdkMenuItem (click)="signInAgain(activeRemote.name)">
-          <span>{{ 'modals.tia.problems.signInAgain' | translate }}</span>
-        </button>
-      }
-      @if (hasCleanUpFeature(activeRemote)) {
-        <button class="menu-item danger-item" cdkMenuItem (click)="emptyTrash(activeRemote)">
-          <span>{{ 'home.options.emptyTrash' | translate }}</span>
-        </button>
-      }
-      <button class="menu-item" cdkMenuItem (click)="openLogsModal(activeRemote.name)">
-        <span>{{ 'home.options.viewLogs' | translate }}</span>
-      </button>
-      <button class="menu-item" cdkMenuItem (click)="openRcConsole(activeRemote.name)">
-        <span>{{ 'home.options.inRcConsole' | translate }}</span>
-      </button>
-      @let fromEnvironment = isEnvironmentRemote(activeRemote.config);
-      @if (!fromEnvironment) {
-        <button class="menu-item" cdkMenuItem (click)="cloneRemote(activeRemote.name)">
-          <span>{{ 'home.options.cloneRemote' | translate }}</span>
-        </button>
-      }
-      <mat-divider></mat-divider>
-      @if (!fromEnvironment) {
-        <button class="menu-item" cdkMenuItem (click)="openExportModal(activeRemote.name)">
-          <span>{{ 'home.options.exportConfig' | translate }}</span>
-        </button>
-      }
-      <button class="menu-item" cdkMenuItem (click)="resetRemoteSettings(activeRemote.name)">
-        <span>{{ 'home.options.resetSettings' | translate }}</span>
-      </button>
-      @if (!fromEnvironment) {
-        <mat-divider></mat-divider>
-        <!-- Delete Remote -->
-        <button class="menu-item" cdkMenuItem (click)="deleteRemote(activeRemote.name)">
-          <span>{{ 'home.options.deleteRemote' | translate }}</span>
-        </button>
-      }
-    </div>
-  }
-</ng-template>

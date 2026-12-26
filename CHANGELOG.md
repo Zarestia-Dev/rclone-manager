@@ -30,6 +30,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Workflow Recipes** — **Presets & Recipes** is now **Recipes**, with short names, and each recipe opens laid out and fully in view, at the step that needs a folder first. Folders are left for you to choose instead of made-up ones, a recipe is stored only when you save or run it, so its schedule does not start before, and each one now also tells you when something fails. **Safe Sync with Failure Alert** did the same as the daily backup, and **Smart Drift Check** checked what a sync checks anyway; both are gone. Workflows you made from them stay as they are.
+- **Clearer Menus for Remotes and Quick Runs** — The ⋮ menu of a remote is now the same in the main view and in **Quick Run**, with an icon for every entry. What deletes something is at the end and red: **Empty Trash**, **Reset Settings** and **Delete Remote**. The menu of a Quick Run holds only what is about that Quick Run; click the name of its remote for the rest.
 - **Disk Usage Says Why** — The **Disk Usage** card now shows the reason when it cannot read a remote; it was only in a tooltip before.
 - **Setup Wizard With Tia** — Tia goes through the setup wizard with you and says what each step is for, in place of the headings and notes that were spread over the steps.
 - **Setup Wizard: Automatic Choice** — With **Automatic** as the place to save what the wizard makes, the choice now depends on where you open the wizard, no longer on the page the app starts on.
@@ -45,6 +47,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Quick Run: Remotes From Environment Variables** — The ⋮ menu offered to clone, export and delete a remote that is set by environment variables, which the app cannot do.
 - **Traditional Chinese: Unmount** — Several buttons and messages called unmounting a remote “uninstall”.
 - **Empty Tab in the Quick Run Editor** — The list of tabs had a second, empty entry named `remote` above **Runtime Remote**. It is gone.
 - **Long Names in Buttons** — Names too long for a button, for example of a profile, a folder in the file browser's sidebar or a file in the configuration editor, were cut off in the middle of a letter. They now end with an ellipsis.

@@ -265,7 +265,8 @@ export class WorkflowEngineService extends TauriBaseService {
 
     const stored = onCanvas ? (this.stateService.workflowToStore() ?? workflow) : workflow;
     const persistable = toPersistableWorkflow(stored);
-    await this.invokeCommand('update_workflow', { workflow: persistable });
+    const command = onCanvas && this.stateService.isDraft() ? 'create_workflow' : 'update_workflow';
+    await this.invokeCommand(command, { workflow: persistable });
     if (onCanvas) this.stateService.markSaved(workflow);
   }
 }

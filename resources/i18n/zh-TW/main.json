@@ -5135,7 +5135,6 @@
     "workflow": {
       "untitled": "未命名工作流",
       "savedWorkflows": "已儲存工作流",
-      "presetRecipes": "預設配方",
       "unsavedChanges": "未儲存的更改",
       "discardConfirm": "畫布上的工作流程有未儲存的變更。要捨棄嗎？",
       "discard": "捨棄",
@@ -5167,7 +5166,7 @@
         "newWorkflow": "新建工作流",
         "run": "執行工作流",
         "stop": "停止工作流",
-        "presets": "預設與配方",
+        "presets": "配方",
         "undo": "復原",
         "redo": "重做",
         "zoomOut": "縮小",
@@ -5445,11 +5444,7 @@
         "systemPower": "系統電源管理",
         "systemPowerDesc": "讓主機系統睡眠、鎖定或關機",
         "logAudit": "稽核日誌",
-        "logAuditDesc": "在工作流程執行日誌中寫入記錄",
-        "sync": "同步",
-        "copy": "複製",
-        "check": "檢查",
-        "mount": "掛載"
+        "logAuditDesc": "在工作流程執行日誌中寫入記錄"
       },
       "run": {
         "title": "上次執行",
@@ -5524,27 +5519,9 @@
         "updated": "更新時間"
       },
       "recipes": {
-        "driftCheckSync": {
-          "name": "智慧差異檢查與條件同步",
-          "description": "使用 check 驗證差異；僅在檢測到偏差時才執行同步，並通知傳輸量詳情。",
-          "nodes": {
-            "node-notify-in-sync": {
-              "title": "未偵測到差異",
-              "message": "來源與目的地已經一致，已略過同步。"
-            },
-            "node-notify-sync-done": {
-              "title": "同步完成",
-              "message": "差異已解決：已傳輸 {{prev.bytesFormatted}}（{{prev.transfers}} 個檔案）。"
-            },
-            "node-notify-check-failed": {
-              "title": "差異檢查失敗",
-              "message": "檢查未能完成，因此沒有同步任何內容：\n{{nodes.node-task-check.error}}"
-            }
-          }
-        },
         "integrityAudit": {
-          "name": "資料完整性審計與差異報告",
-          "description": "執行定期完整性檢查；如果存在差異，則發送帶有 Markdown 格式差異報告的告警。",
+          "name": "每週檢查備份",
+          "description": "將資料夾與其備份進行比較，並回報差異。",
           "nodes": {
             "node-notify-clean": {
               "title": "完整性已驗證",
@@ -5559,23 +5536,9 @@
             }
           }
         },
-        "safeSyncAlert": {
-          "name": "帶失敗告警的安全同步",
-          "description": "執行同步操作，成功時通知傳輸量，失敗時轉發詳細錯誤資訊。",
-          "nodes": {
-            "node-notify-success": {
-              "title": "同步成功",
-              "message": "已傳輸：{{prev.bytesFormatted}}（速度：{{prev.speedFormatted}}）。所有檔案均為最新。"
-            },
-            "node-notify-fail": {
-              "title": "同步失敗",
-              "message": "備份時發生錯誤：\n{{prev.error}}"
-            }
-          }
-        },
         "dailyBackup": {
-          "name": "每日備份與通知",
-          "description": "在每天 02:00 執行排程的每日同步，成功或失敗時均會通知。",
+          "name": "每日備份",
+          "description": "每天將資料夾同步到雲端，並告知結果。",
           "nodes": {
             "node-action-notify-success": {
               "title": "備份完成",
@@ -5588,9 +5551,12 @@
           }
         },
         "watchUpload": {
-          "name": "資料夾監視與自動上傳",
-          "description": "監視本機資料夾的變更，並將新檔案\/修改後的檔案複製到雲端儲存。",
+          "name": "上傳新檔案",
+          "description": "資料夾中有變更時，將其複製到雲端。",
           "nodes": {
+            "node-notify-fail": {
+              "title": "上傳失敗"
+            },
             "node-action-notify": {
               "title": "自動上傳完成",
               "message": "自動上傳完成：已傳輸 {{prev.bytesFormatted}}（{{prev.transfers}} 個檔案）。"
@@ -5598,9 +5564,13 @@
           }
         },
         "parallelMirror": {
-          "name": "多雲平行鏡像",
-          "description": "同時同步資料到兩個不同的雲端服務商，並驗證完成情況。",
+          "name": "一個資料夾，兩個雲端",
+          "description": "將一個資料夾同時同步到兩個雲端。",
           "nodes": {
+            "node-notify-fail": {
+              "title": "鏡像失敗",
+              "message": "兩個雲端中至少有一個未能同步。"
+            },
             "node-notify-done": {
               "title": "鏡像完成",
               "message": "所有平行雲端同步作業已完成。"
@@ -5608,9 +5578,12 @@
           }
         },
         "mountOnDemand": {
-          "name": "按需掛載與通知",
-          "description": "掛載遠端儲存路徑，並在磁碟機就緒時向桌面發送通知。",
+          "name": "掛載遠端儲存",
+          "description": "掛載遠端儲存，並在磁碟機就緒時通知你。",
           "nodes": {
+            "node-notify-fail": {
+              "title": "掛載失敗"
+            },
             "node-notify": {
               "title": "磁碟機已掛載",
               "message": "您的遠端儲存已掛載，可以使用。"
@@ -5620,8 +5593,8 @@
         "manualTrigger": "手動",
         "manualTriggerDesc": "按需手動觸發",
         "vfsRefresh": {
-          "name": "VFS 快取重新整理自動化",
-          "description": "傳送 vfs\/refresh 遠端控制 (RC) 命令以重新載入已掛載磁碟機上的目錄快取，並向桌面發送通知。",
+          "name": "重新整理已掛載的磁碟機",
+          "description": "讓已掛載的磁碟機顯示在其他地方新增的檔案。",
           "nodes": {
             "node-notify-success": {
               "title": "VFS 快取已更新",

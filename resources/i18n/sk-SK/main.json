@@ -5288,7 +5288,6 @@
     "workflow": {
       "untitled": "Pracovný postup bez názvu",
       "savedWorkflows": "Uložené pracovné postupy",
-      "presetRecipes": "Prednastavené recepty",
       "unsavedChanges": "Neuložené zmeny",
       "discardConfirm": "Pracovný postup na plátne má neuložené zmeny. Zahodiť ich?",
       "discard": "Zahodiť",
@@ -5320,7 +5319,7 @@
         "newWorkflow": "Nový pracovný postup",
         "run": "Spustiť pracovný postup",
         "stop": "Zastaviť pracovný postup",
-        "presets": "Predvoľby a recepty",
+        "presets": "Recepty",
         "undo": "Späť",
         "redo": "Znova",
         "zoomOut": "Oddialiť",
@@ -5598,11 +5597,7 @@
         "systemPower": "Napájanie systému",
         "systemPowerDesc": "Uspať, zamknúť alebo vypnúť hostiteľský systém",
         "logAudit": "Záznam auditu",
-        "logAuditDesc": "Zapísať položku do záznamu vykonávania pracovného postupu",
-        "sync": "Synchronizácia",
-        "copy": "Kopírovanie",
-        "check": "Kontrola",
-        "mount": "Pripojenie"
+        "logAuditDesc": "Zapísať položku do záznamu vykonávania pracovného postupu"
       },
       "run": {
         "title": "Posledný beh",
@@ -5677,27 +5672,9 @@
         "updated": "Aktualizované"
       },
       "recipes": {
-        "driftCheckSync": {
-          "name": "Inteligentná kontrola odchýlok a podmienená synchronizácia",
-          "description": "Overí rozdiely príkazom check; synchronizuje iba pri zistení odchýlky a upozorní s údajmi o objeme.",
-          "nodes": {
-            "node-notify-in-sync": {
-              "title": "Nezistila sa žiadna odchýlka",
-              "message": "Zdroj a cieľ sú už identické. Synchronizácia bola preskočená."
-            },
-            "node-notify-sync-done": {
-              "title": "Synchronizácia bola dokončená",
-              "message": "Odchýlka vyriešená: prenesené {{prev.bytesFormatted}} (súbory: {{prev.transfers}})."
-            },
-            "node-notify-check-failed": {
-              "title": "Kontrola odchýlok zlyhala",
-              "message": "Kontrola sa nemohla dokončiť, preto sa nič nesynchronizovalo:\n{{nodes.node-task-check.error}}"
-            }
-          }
-        },
         "integrityAudit": {
-          "name": "Audit integrity údajov a prehľad odchýlok",
-          "description": "Spustí naplánovanú kontrolu integrity; ak existujú rozdiely, odošle výstrahu s formátovaným prehľadom rozdielov v Markdowne.",
+          "name": "Týždenná kontrola zálohy",
+          "description": "Porovná priečinok s jeho zálohou a oznámi rozdiely.",
           "nodes": {
             "node-notify-clean": {
               "title": "Integrita overená",
@@ -5712,23 +5689,9 @@
             }
           }
         },
-        "safeSyncAlert": {
-          "name": "Bezpečná synchronizácia s výstrahou pri zlyhaní",
-          "description": "Spustí synchronizáciu a pri úspechu upozorní s objemom prenosu, pri zlyhaní odošle presné podrobnosti chyby.",
-          "nodes": {
-            "node-notify-success": {
-              "title": "Synchronizácia bola úspešná",
-              "message": "Prenesené: {{prev.bytesFormatted}} (rýchlosť: {{prev.speedFormatted}}). Všetky súbory sú aktuálne."
-            },
-            "node-notify-fail": {
-              "title": "Synchronizácia zlyhala",
-              "message": "Pri zálohovaní sa vyskytla chyba:\n{{prev.error}}"
-            }
-          }
-        },
         "dailyBackup": {
-          "name": "Denná záloha a upozornenie",
-          "description": "Spustí naplánovanú dennú synchronizáciu o 02:00 a upozorní vás na úspech alebo zlyhanie.",
+          "name": "Denná záloha",
+          "description": "Každý deň synchronizuje priečinok s cloudom a oznámi výsledok.",
           "nodes": {
             "node-action-notify-success": {
               "title": "Záloha dokončená",
@@ -5741,9 +5704,12 @@
           }
         },
         "watchUpload": {
-          "name": "Sledovanie priečinka a automatické nahrávanie",
-          "description": "Sleduje zmeny v lokálnom priečinku a kopíruje nové/zmenené súbory do cloudového úložiska.",
+          "name": "Nahrávanie nových súborov",
+          "description": "Skopíruje priečinok do cloudu vždy, keď sa v ňom niečo zmení.",
           "nodes": {
+            "node-notify-fail": {
+              "title": "Nahrávanie zlyhalo"
+            },
             "node-action-notify": {
               "title": "Automatické nahrávanie dokončené",
               "message": "Automatické nahrávanie dokončené: prenesené {{prev.bytesFormatted}} (súbory: {{prev.transfers}})."
@@ -5751,9 +5717,13 @@
           }
         },
         "parallelMirror": {
-          "name": "Paralelné zrkadlenie do viacerých cloudov",
-          "description": "Synchronizuje údaje súčasne k dvom rôznym poskytovateľom cloudu a potom overí dokončenie.",
+          "name": "Jeden priečinok, dva cloudy",
+          "description": "Synchronizuje priečinok s dvoma cloudmi naraz.",
           "nodes": {
+            "node-notify-fail": {
+              "title": "Zrkadlenie zlyhalo",
+              "message": "Aspoň jeden z dvoch cloudov sa nepodarilo synchronizovať."
+            },
             "node-notify-done": {
               "title": "Zrkadlenie dokončené",
               "message": "Všetky paralelné synchronizácie do cloudu boli dokončené."
@@ -5761,9 +5731,12 @@
           }
         },
         "mountOnDemand": {
-          "name": "Pripojenie na požiadanie a upozornenie",
-          "description": "Pripojí cestu vo vzdialenom úložisku a upozorní na pracovnej ploche, keď je jednotka pripravená.",
+          "name": "Pripojiť vzdialené úložisko",
+          "description": "Pripojí vzdialené úložisko a oznámi, keď je jednotka pripravená.",
           "nodes": {
+            "node-notify-fail": {
+              "title": "Pripojenie zlyhalo"
+            },
             "node-notify": {
               "title": "Jednotka pripojená",
               "message": "Vaše vzdialené úložisko je pripojené a pripravené na použitie."
@@ -5773,8 +5746,8 @@
         "manualTrigger": "Ručne",
         "manualTriggerDesc": "Spúšťa sa ručne na požiadanie",
         "vfsRefresh": {
-          "name": "Automatizácia obnovy vyrovnávacej pamäte VFS",
-          "description": "Odošle príkaz vzdialeného ovládania (RC) vfs/refresh na znovunačítanie vyrovnávacej pamäte priečinkov na pripojených jednotkách a upozorní na pracovnej ploche.",
+          "name": "Obnoviť pripojené jednotky",
+          "description": "Na pripojených jednotkách zobrazí súbory pridané inde.",
           "nodes": {
             "node-notify-success": {
               "title": "Vyrovnávacia pamäť VFS bola obnovená",

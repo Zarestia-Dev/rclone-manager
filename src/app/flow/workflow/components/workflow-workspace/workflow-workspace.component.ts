@@ -27,7 +27,6 @@ import { WorkflowEventService } from '../../../../services/flow/workflow-event.s
 import { AppSettingsService } from '../../../../services/settings/app-settings.service';
 import { MascotComponent } from '../../../../shared/components/mascot/mascot.component';
 import { WorkflowTemplate } from '../../types/workflow.types';
-import type { PillTone } from '@app/types';
 import {
   isInputFocused,
   isKeyboardEventInScope,
@@ -168,21 +167,6 @@ export class WorkflowWorkspaceComponent {
 
   loadTemplate(tpl: WorkflowTemplate): void {
     void this.storageService.openTemplate(tpl);
-  }
-
-  getTemplateTone(category: string): PillTone {
-    switch (category) {
-      case 'backup':
-        return 'primary';
-      case 'automation':
-        return 'orange';
-      case 'sync':
-        return 'accent';
-      case 'utility':
-        return 'purple';
-      default:
-        return 'accent';
-    }
   }
 
   @HostListener('window:keydown', ['$event'])

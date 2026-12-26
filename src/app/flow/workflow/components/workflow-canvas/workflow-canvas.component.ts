@@ -11,6 +11,8 @@ import {
   OnDestroy,
   DestroyRef,
   output,
+  effect,
+  untracked,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { WorkflowStateService } from '../../../../services/flow/workflow-state.service';
@@ -63,6 +65,10 @@ export interface RenderedWire {
   ],
   templateUrl: './workflow-canvas.component.html',
   styleUrl: './workflow-canvas.component.scss',
+  host: {
+    '(pointerdown)': 'stateService.keepInView.set(false)',
+    '(wheel)': 'stateService.keepInView.set(false)',
+  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WorkflowCanvasComponent implements OnDestroy {
@@ -176,6 +182,14 @@ export class WorkflowCanvasComponent implements OnDestroy {
   });
 
   constructor() {
+    effect(() => {
+      const nodes = this.stateService.currentWorkflow()?.nodes;
+      this.stateService.canvasDimensions();
+      if (!this.stateService.keepInView()) return;
+      if (!nodes?.every(node => this.layoutService.layoutOf(node.id))) return;
+      untracked(() => this.fitToView());
+    });
+
     afterNextRender(() => {
       this.updateContainerDimensions();
       // The panels beside the canvas open and close without the window changing size.

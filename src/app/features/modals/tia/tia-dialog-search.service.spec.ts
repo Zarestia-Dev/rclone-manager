@@ -153,7 +153,7 @@ describe('TiaDialogSearchService', () => {
 
   it('opens a recipe in the builder', async () => {
     await create();
-    await found('recipe', 'flow.workflow.presetRecipes')[0].open();
+    await found('recipe', 'flow.workflow.toolbar.presets')[0].open();
     expect(openBuilder).toHaveBeenCalledBefore(openTemplate);
     expect(openTemplate).toHaveBeenCalledExactlyOnceWith(presetTemplates()[0]);
   });

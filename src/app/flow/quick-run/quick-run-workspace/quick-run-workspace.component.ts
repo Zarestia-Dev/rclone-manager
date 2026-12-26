@@ -1,32 +1,23 @@
 import { RemoteDiskUsageService } from 'src/app/services/remote/remote-disk-usage.service';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDividerModule } from '@angular/material/divider';
-import { MatCheckboxModule } from '@angular/material/checkbox';
 import { CdkMenuModule } from '@angular/cdk/menu';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import {
-  OpenInFilesEvent,
-  QuickRun,
-  isShownOnTray,
-  Remote,
-  StartJobEvent,
-  StopJobEvent,
-  ExportType,
-} from '@app/types';
+import { OpenInFilesEvent, QuickRun, isShownOnTray, StartJobEvent, StopJobEvent } from '@app/types';
 import { QuickRunService } from 'src/app/services/flow/quick-run.service';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
-import { NotificationService } from 'src/app/services/ui/notification.service';
 import { AppDetailComponent } from 'src/app/features/components/dashboard/app-detail/app-detail.component';
 import { GeneralDetailComponent } from 'src/app/features/components/dashboard/general-detail/general-detail.component';
 import { TiaCornerComponent } from 'src/app/features/components/tia-corner/tia-corner.component';
 import { NoRemotesComponent } from 'src/app/shared/components/no-remotes/no-remotes.component';
+import { RemoteMenuComponent } from 'src/app/shared/components/remote-menu/remote-menu.component';
+import { KeyboardHintDirective } from 'src/app/shared/directives/keyboard-hint.directive';
 import { QuickRunOverviewComponent } from '../quick-run-overview/quick-run-overview.component';
 
 /**
@@ -38,13 +29,14 @@ import { QuickRunOverviewComponent } from '../quick-run-overview/quick-run-overv
     MatIconModule,
     MatButtonModule,
     MatDividerModule,
-    MatCheckboxModule,
     CdkMenuModule,
     TranslatePipe,
     AppDetailComponent,
     GeneralDetailComponent,
     QuickRunOverviewComponent,
     NoRemotesComponent,
+    RemoteMenuComponent,
+    KeyboardHintDirective,
     TiaCornerComponent,
   ],
   templateUrl: './quick-run-workspace.component.html',
@@ -56,7 +48,6 @@ export class QuickRunWorkspaceComponent {
   private readonly uiStateService = inject(UiStateService);
   private readonly capacity = inject(RemoteDiskUsageService);
   private readonly modalService = inject(ModalService);
-  private readonly notificationService = inject(NotificationService);
 
   readonly quickRuns = this.quickRunService.quickRuns;
   readonly selected = this.quickRunService.selected;
@@ -162,65 +153,5 @@ export class QuickRunWorkspaceComponent {
       remoteName: remote?.name,
       editTarget,
     });
-  }
-
-  // ── Remote action helpers ──────────────────────────────────────────────────
-  getTargetRemote(remoteName: string): Remote | undefined {
-    return this.remoteFacade.getRemote(remoteName);
-  }
-
-  openRemoteAbout(remote: Remote): void {
-    this.modalService.openRemoteAbout(remote);
-  }
-
-  canEmptyTrash(remote: Remote): boolean {
-    return this.remoteFacade.canEmptyTrash(remote);
-  }
-
-  canSignInAgain(remote: Remote): boolean {
-    return this.remoteFacade.canSignInAgain(remote);
-  }
-
-  async signInAgain(remoteName: string): Promise<void> {
-    await this.remoteFacade.signInAgain(remoteName);
-    this.onRetryDiskUsage();
-  }
-
-  async emptyTrash(remote: Remote): Promise<void> {
-    await this.remoteFacade.emptyTrash(remote);
-  }
-
-  async cloneRemote(remoteName: string): Promise<void> {
-    if (!remoteName) return;
-    const remote = this.remoteFacade.getRemote(remoteName);
-    if (!remote) return;
-    this.modalService.openRemoteConfig({
-      cloneFrom: remoteName,
-      remoteType: remote.type,
-    });
-  }
-
-  openExportModal(remoteName: string): void {
-    this.modalService.openExport({ remoteName, defaultExportType: ExportType.SpecificRemote });
-  }
-
-  async resetRemoteSettings(remoteName: string): Promise<void> {
-    await this.remoteFacade.resetSettings(remoteName);
-  }
-
-  async deleteRemote(remoteName: string): Promise<void> {
-    if (!remoteName) return;
-    const dialogRef = this.modalService.openDeleteRemote<boolean>(remoteName);
-    const confirmed = await firstValueFrom(dialogRef.afterClosed());
-    if (!confirmed) return;
-    try {
-      await this.remoteFacade.deleteRemote(remoteName);
-      if (this.selectedRemote()?.name === remoteName) {
-        this.uiStateService.resetSelectedRemote();
-      }
-    } catch (error) {
-      console.error('Delete remote failed:', error);
-      this.notificationService.showError(error);
-    }
   }
 }

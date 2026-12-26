@@ -5135,7 +5135,6 @@
     "workflow": {
       "untitled": "無題のワークフロー",
       "savedWorkflows": "保存されたワークフロー",
-      "presetRecipes": "プリセットレシピ",
       "unsavedChanges": "未保存の変更",
       "discardConfirm": "キャンバス上のワークフローに未保存の変更があります。破棄しますか？",
       "discard": "破棄",
@@ -5167,7 +5166,7 @@
         "newWorkflow": "新規ワークフロー",
         "run": "ワークフローを実行",
         "stop": "ワークフローを停止",
-        "presets": "プリセット & レシピ",
+        "presets": "レシピ",
         "undo": "元に戻す",
         "redo": "やり直し",
         "zoomOut": "縮小",
@@ -5445,11 +5444,7 @@
         "systemPower": "システム電源管理",
         "systemPowerDesc": "ホストシステムのスリープ、ロック、またはシャットダウン",
         "logAudit": "監査ログ",
-        "logAuditDesc": "ワークフロー実行ログにエントリを記録",
-        "sync": "同期",
-        "copy": "コピー",
-        "check": "チェック",
-        "mount": "マウント"
+        "logAuditDesc": "ワークフロー実行ログにエントリを記録"
       },
       "run": {
         "title": "前回の実行",
@@ -5524,27 +5519,9 @@
         "updated": "更新日"
       },
       "recipes": {
-        "driftCheckSync": {
-          "name": "スマート差分チェック＆条件付き同期",
-          "description": "checkで差分を検証し、変更が検出された場合のみ同期して転送量の詳細を通知します。",
-          "nodes": {
-            "node-notify-in-sync": {
-              "title": "差分は検出されませんでした",
-              "message": "転送元と転送先はすでに同一です。同期をスキップしました。"
-            },
-            "node-notify-sync-done": {
-              "title": "同期が完了しました",
-              "message": "差分を解消しました: {{prev.bytesFormatted}} を転送しました（{{prev.transfers}} ファイル）。"
-            },
-            "node-notify-check-failed": {
-              "title": "差分チェックに失敗しました",
-              "message": "チェックを完了できなかったため、何も同期されていません:\n{{nodes.node-task-check.error}}"
-            }
-          }
-        },
         "integrityAudit": {
-          "name": "データ整合性監査＆差分レポート",
-          "description": "定期的な整合性チェックを実行し、差分が存在する場合はMarkdownレポートでアラートを送信します。",
+          "name": "毎週のバックアップ確認",
+          "description": "フォルダーをバックアップと比べ、違いを知らせます。",
           "nodes": {
             "node-notify-clean": {
               "title": "整合性を確認しました",
@@ -5559,23 +5536,9 @@
             }
           }
         },
-        "safeSyncAlert": {
-          "name": "障害アラート付き安全同期",
-          "description": "同期を実行し、成功時は転送量を通知し、失敗時は詳細なエラー内容を転送します。",
-          "nodes": {
-            "node-notify-success": {
-              "title": "同期に成功しました",
-              "message": "転送量: {{prev.bytesFormatted}}（速度: {{prev.speedFormatted}}）。すべてのファイルが最新です。"
-            },
-            "node-notify-fail": {
-              "title": "同期に失敗しました",
-              "message": "バックアップ中にエラーが発生しました:\n{{prev.error}}"
-            }
-          }
-        },
         "dailyBackup": {
-          "name": "日次バックアップ＆通知",
-          "description": "毎日02:00に定期同期を実行し、成功または失敗時に通知します。",
+          "name": "毎日のバックアップ",
+          "description": "フォルダーを毎日クラウドに同期し、結果を通知します。",
           "nodes": {
             "node-action-notify-success": {
               "title": "バックアップが完了しました",
@@ -5588,9 +5551,12 @@
           }
         },
         "watchUpload": {
-          "name": "フォルダー監視＆自動アップロード",
-          "description": "ローカルフォルダーの変更を監視し、新規・変更ファイルをクラウドにコピーします。",
+          "name": "新しいファイルをアップロード",
+          "description": "フォルダーの中身が変わるたびにクラウドへコピーします。",
           "nodes": {
+            "node-notify-fail": {
+              "title": "アップロードに失敗しました"
+            },
             "node-action-notify": {
               "title": "自動アップロードが完了しました",
               "message": "自動アップロードが完了しました: {{prev.bytesFormatted}} を転送しました（{{prev.transfers}} ファイル）。"
@@ -5598,9 +5564,13 @@
           }
         },
         "parallelMirror": {
-          "name": "マルチクラウド並列ミラー",
-          "description": "2つの異なるクラウドプロバイダーへ同時に同期し、完了を検証します。",
+          "name": "1つのフォルダーを2つのクラウドへ",
+          "description": "フォルダーを2つのクラウドに同時に同期します。",
           "nodes": {
+            "node-notify-fail": {
+              "title": "ミラーに失敗しました",
+              "message": "2つのクラウドのうち、少なくとも1つを同期できませんでした。"
+            },
             "node-notify-done": {
               "title": "ミラーが完了しました",
               "message": "すべての並列クラウド同期が完了しました。"
@@ -5608,9 +5578,12 @@
           }
         },
         "mountOnDemand": {
-          "name": "オンデマンドマウント＆通知",
-          "description": "リモートストレージパスをマウントし、ドライブの準備完了時にデスクトップへ通知します。",
+          "name": "リモートをマウント",
+          "description": "リモートをマウントし、ドライブの準備ができたら通知します。",
           "nodes": {
+            "node-notify-fail": {
+              "title": "マウントに失敗しました"
+            },
             "node-notify": {
               "title": "ドライブをマウントしました",
               "message": "リモートストレージがマウントされ、使用できます。"
@@ -5620,8 +5593,8 @@
         "manualTrigger": "手動",
         "manualTriggerDesc": "オンデマンドで手動トリガー",
         "vfsRefresh": {
-          "name": "VFSキャッシュ更新自動化",
-          "description": "マウントされたドライブのディレクトリキャッシュを再読み込みするためにvfs\/refresh RCコマンドを送信し、デスクトップへ通知します。",
+          "name": "マウント中のドライブを更新",
+          "description": "ほかの場所で追加されたファイルを、マウント中のドライブに表示します。",
           "nodes": {
             "node-notify-success": {
               "title": "VFS キャッシュを更新しました",

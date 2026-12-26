@@ -5211,7 +5211,6 @@
     "workflow": {
       "untitled": "Flux sans titre",
       "savedWorkflows": "Flux enregistrés",
-      "presetRecipes": "Recettes prédéfinies",
       "unsavedChanges": "Modifications non enregistrées",
       "discardConfirm": "Le workflow du canevas contient des modifications non enregistrées. Les abandonner ?",
       "discard": "Abandonner",
@@ -5243,7 +5242,7 @@
         "newWorkflow": "Nouveau flux",
         "run": "Exécuter le flux",
         "stop": "Arrêter le flux",
-        "presets": "Modèles et recettes",
+        "presets": "Recettes",
         "undo": "Annuler",
         "redo": "Rétablir",
         "zoomOut": "Zoom arrière",
@@ -5521,11 +5520,7 @@
         "systemPower": "Gestion de l'alimentation",
         "systemPowerDesc": "Met en veille, verrouille ou éteint l'ordinateur",
         "logAudit": "Journal d'audit",
-        "logAuditDesc": "Ajoute une entrée au journal d'exécution du flux",
-        "sync": "Synchroniser",
-        "copy": "Copier",
-        "check": "Vérifier",
-        "mount": "Monter"
+        "logAuditDesc": "Ajoute une entrée au journal d'exécution du flux"
       },
       "run": {
         "title": "Dernière exécution",
@@ -5600,27 +5595,9 @@
         "updated": "Mis à jour"
       },
       "recipes": {
-        "driftCheckSync": {
-          "name": "Vérification Intelligente des Écarts et Synchronisation Conditionnelle",
-          "description": "Vérifie les différences avec check; synchronise uniquement si un écart est détecté et notifie avec les détails du volume.",
-          "nodes": {
-            "node-notify-in-sync": {
-              "title": "Aucune différence détectée",
-              "message": "La source et la destination sont déjà identiques. La synchronisation a été ignorée."
-            },
-            "node-notify-sync-done": {
-              "title": "Synchronisation terminée",
-              "message": "Écart résolu : {{prev.bytesFormatted}} transférés ({{prev.transfers}} fichiers)."
-            },
-            "node-notify-check-failed": {
-              "title": "Échec de la vérification des écarts",
-              "message": "La vérification n’a pas pu se terminer, rien n’a donc été synchronisé :\n{{nodes.node-task-check.error}}"
-            }
-          }
-        },
         "integrityAudit": {
-          "name": "Audit d'Intégrité des Données et Rapport d'Écarts",
-          "description": "Exécute une vérification d'intégrité planifiée; envoie une alerte avec rapport Markdown en cas de différences.",
+          "name": "Vérification hebdomadaire",
+          "description": "Compare un dossier à sa sauvegarde et signale les différences.",
           "nodes": {
             "node-notify-clean": {
               "title": "Intégrité vérifiée",
@@ -5635,23 +5612,9 @@
             }
           }
         },
-        "safeSyncAlert": {
-          "name": "Synchronisation Sécurisée avec Alerte d'Échec",
-          "description": "Exécute une synchronisation, notifiant le volume transféré en cas de succès ou l'erreur exacte en cas d'échec.",
-          "nodes": {
-            "node-notify-success": {
-              "title": "Synchronisation réussie",
-              "message": "Transféré : {{prev.bytesFormatted}} (vitesse : {{prev.speedFormatted}}). Tous les fichiers sont à jour."
-            },
-            "node-notify-fail": {
-              "title": "Échec de la synchronisation",
-              "message": "La sauvegarde a rencontré une erreur :\n{{prev.error}}"
-            }
-          }
-        },
         "dailyBackup": {
-          "name": "Sauvegarde Quotidienne et Notification",
-          "description": "Exécute une synchronisation quotidienne planifiée à 02:00, notifiant le succès ou alertant en cas d'échec.",
+          "name": "Sauvegarde quotidienne",
+          "description": "Synchronise un dossier vers le cloud chaque jour et vous informe du résultat.",
           "nodes": {
             "node-action-notify-success": {
               "title": "Sauvegarde terminée",
@@ -5664,9 +5627,12 @@
           }
         },
         "watchUpload": {
-          "name": "Surveillance de Dossier et Téléversement Automatique",
-          "description": "Surveille un dossier local et copie les fichiers nouveaux\/modifiés vers le stockage cloud.",
+          "name": "Envoyer les nouveaux fichiers",
+          "description": "Copie un dossier vers le cloud dès que son contenu change.",
           "nodes": {
+            "node-notify-fail": {
+              "title": "Échec de l’envoi"
+            },
             "node-action-notify": {
               "title": "Envoi automatique terminé",
               "message": "Envoi automatique terminé : {{prev.bytesFormatted}} transférés ({{prev.transfers}} fichiers)."
@@ -5674,9 +5640,13 @@
           }
         },
         "parallelMirror": {
-          "name": "Miroir Parallèle Multi-Cloud",
-          "description": "Synchronise les données simultanément vers deux fournisseurs cloud, puis vérifie l'achèvement.",
+          "name": "Un dossier, deux clouds",
+          "description": "Synchronise un dossier vers deux clouds en même temps.",
           "nodes": {
+            "node-notify-fail": {
+              "title": "Échec du miroir",
+              "message": "Au moins un des deux clouds n’a pas pu être synchronisé."
+            },
             "node-notify-done": {
               "title": "Miroir terminé",
               "message": "Toutes les synchronisations cloud parallèles sont terminées."
@@ -5684,9 +5654,12 @@
           }
         },
         "mountOnDemand": {
-          "name": "Montage à la Demande et Notification",
-          "description": "Monte un stockage distant et notifie le bureau lorsque le disque est prêt.",
+          "name": "Monter un dépôt distant",
+          "description": "Monte un dépôt distant et vous prévient quand le disque est prêt.",
           "nodes": {
+            "node-notify-fail": {
+              "title": "Échec du montage"
+            },
             "node-notify": {
               "title": "Disque monté",
               "message": "Votre stockage distant est monté et prêt à l’emploi."
@@ -5696,8 +5669,8 @@
         "manualTrigger": "Manuel",
         "manualTriggerDesc": "Déclenché manuellement à la demande",
         "vfsRefresh": {
-          "name": "Automatisation du Rafraîchissement du Cache VFS",
-          "description": "Envoie une commande RC vfs\/refresh pour recharger le cache des répertoires sur les disques montés et notifie le bureau.",
+          "name": "Actualiser les disques montés",
+          "description": "Fait apparaître sur les disques montés les fichiers ajoutés ailleurs.",
           "nodes": {
             "node-notify-success": {
               "title": "Cache VFS actualisé",
