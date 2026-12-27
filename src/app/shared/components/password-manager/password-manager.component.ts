@@ -1,6 +1,4 @@
 import { Component, output, input, ChangeDetectionStrategy } from '@angular/core';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -8,7 +6,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 @Component({
   selector: 'app-password-manager',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatFormFieldModule, MatInputModule, MatIconModule, MatCheckboxModule, TranslatePipe],
+  imports: [MatIconModule, MatCheckboxModule, TranslatePipe],
   templateUrl: './password-manager.component.html',
   styleUrls: ['./password-manager.component.scss'],
 })
@@ -20,8 +18,6 @@ export class PasswordManagerComponent {
   errorMessage = input('');
   showStoreOption = input(true);
   disabled = input(false);
-  placeholder = input('shared.passwordManager.placeholder');
-  label = input('shared.passwordManager.label');
 
   passwordChange = output<string>();
   storePasswordChange = output<boolean>();

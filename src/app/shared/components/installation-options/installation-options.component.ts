@@ -7,34 +7,45 @@ import {
   output,
   signal,
   computed,
+  effect,
+  untracked,
 } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { SystemInfoService } from 'src/app/services/infrastructure/system/system-info.service';
-import {
-  InstallationOptionsData,
-  InstallationTabOption,
-  LocationType,
-  BinaryStatus,
-} from '@app/types';
+import { InstallationOptionsData, LocationType, BinaryStatus } from '@app/types';
+
+interface LocationOption {
+  key: LocationType;
+  icon: string;
+}
+
+const INSTALL_OPTIONS: readonly LocationOption[] = [
+  { key: 'default', icon: 'star' },
+  { key: 'custom', icon: 'folder' },
+  { key: 'existing', icon: 'terminal' },
+];
+
+const CONFIG_OPTIONS: readonly LocationOption[] = [
+  { key: 'default', icon: 'star' },
+  { key: 'custom', icon: 'file' },
+];
+
+const STATUS_ICONS: Readonly<Record<BinaryStatus, string>> = {
+  untested: 'help',
+  testing: 'spinner',
+  valid: 'check-circle',
+  invalid: 'circle-xmark',
+};
 
 @Component({
   selector: 'app-installation-options',
-  imports: [
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatButtonModule,
-    MatIconModule,
-    TranslatePipe,
-  ],
+  imports: [ReactiveFormsModule, MatButtonModule, MatIconModule, TranslatePipe],
   templateUrl: './installation-options.component.html',
   styleUrl: './installation-options.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,11 +53,10 @@ import {
 export class InstallationOptionsComponent implements OnInit {
   disabled = input(false);
   mode = input<'install' | 'config'>('install');
-  tabOptions = input<readonly InstallationTabOption[]>([
-    { key: 'default', label: 'shared.installationOptions.tabs.quickFix', icon: 'bolt' },
-    { key: 'custom', label: 'shared.installationOptions.tabs.custom', icon: 'folder' },
-    { key: 'existing', label: 'shared.installationOptions.tabs.existing', icon: 'file' },
-  ]);
+  /** The custom path in use already: the choice starts there. */
+  initialPath = input('');
+
+  readonly options = computed(() => (this.mode() === 'config' ? CONFIG_OPTIONS : INSTALL_OPTIONS));
 
   dataChange = output<InstallationOptionsData>();
   validChange = output<boolean>();
@@ -59,36 +69,24 @@ export class InstallationOptionsComponent implements OnInit {
 
   private fs = inject(FileSystemService);
   private system = inject(SystemInfoService);
-  private translate = inject(TranslateService);
 
-  readonly statusText = computed(() => {
-    const labels: Record<BinaryStatus, string> = {
-      untested: 'shared.installationOptions.status.untested',
-      testing: 'shared.installationOptions.status.testing',
-      valid: 'shared.installationOptions.status.valid',
-      invalid: 'shared.installationOptions.status.invalid',
-    };
-    return this.translate.instant(labels[this.binaryTestResult()]);
-  });
-
-  readonly statusIcon = computed(() => {
-    const icons: Record<BinaryStatus, string> = {
-      untested: 'help',
-      testing: 'spinner',
-      valid: 'check-circle',
-      invalid: 'circle-xmark',
-    };
-    return icons[this.binaryTestResult()];
-  });
+  readonly statusIcons = STATUS_ICONS;
 
   constructor() {
     this.customPathControl.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.emit());
 
     this.existingBinaryControl.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
-      if (this.installLocation() === 'existing') {
-        this.binaryTestResult.set('untested');
-      }
+      this.binaryTestResult.set('untested');
       this.emit();
+    });
+
+    effect(() => {
+      const path = this.initialPath();
+      if (!path) return;
+      untracked(() => {
+        this.customPathControl.setValue(path, { emitEvent: false });
+        this.setLocation('custom');
+      });
     });
   }
 
@@ -98,17 +96,6 @@ export class InstallationOptionsComponent implements OnInit {
 
   setLocation(location: LocationType): void {
     this.installLocation.set(location);
-
-    if (location !== 'custom') this.customPathControl.setValue('', { emitEvent: false });
-    if (location !== 'existing') {
-      this.existingBinaryControl.setValue('', { emitEvent: false });
-      this.binaryTestResult.set('untested');
-    }
-
-    if (location === 'existing' && this.existingBinaryControl.value?.trim()) {
-      this.testBinary();
-    }
-
     this.emit();
   }
 
@@ -122,18 +109,13 @@ export class InstallationOptionsComponent implements OnInit {
     const path = await this.fs.selectFile();
     if (path) {
       this.existingBinaryControl.setValue(path);
-      this.binaryTestResult.set('untested');
       await this.testBinary();
     }
   }
 
   async testBinary(): Promise<void> {
     const path = this.existingBinaryControl.value?.trim();
-    if (!path) {
-      this.binaryTestResult.set('untested');
-      this.emit();
-      return;
-    }
+    if (!path) return;
 
     this.binaryTestResult.set('testing');
     this.emit();
@@ -165,13 +147,9 @@ export class InstallationOptionsComponent implements OnInit {
       case 'default':
         return true;
       case 'custom':
-        return !!this.customPathControl.value?.trim() && this.customPathControl.valid;
+        return !!this.customPathControl.value?.trim();
       case 'existing':
-        return (
-          !!this.existingBinaryControl.value?.trim() &&
-          this.existingBinaryControl.valid &&
-          this.binaryTestResult() === 'valid'
-        );
+        return this.binaryTestResult() === 'valid';
     }
   }
 }

@@ -166,6 +166,8 @@ export class SystemHealthService {
           } catch {
             this.passwordUnlocked.set(false);
           }
+        } else {
+          this.passwordUnlocked.set(false);
         }
       } else {
         this.passwordUnlocked.set(true);

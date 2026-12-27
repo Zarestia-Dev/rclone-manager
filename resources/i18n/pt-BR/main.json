@@ -845,7 +845,8 @@
       },
       "selectConfig": {
         "title": "Selecione a Configuração do Rclone",
-        "content": "Escolha o arquivo de configuração do Rclone para usar: a localização padrão ou um arquivo de configuração personalizado."
+        "content": "Escolha o arquivo de configuração do Rclone para usar: a localização padrão ou um arquivo de configuração personalizado.",
+        "editText": "Colar ou editar como texto"
       },
       "passwordRequired": {
         "title": "Senha de Configuração Requerida",
@@ -885,12 +886,6 @@
       "testBinary": "Testar Binário Primeiro",
       "install": "Instalar o Rclone"
     },
-    "options": {
-      "recommended": "Recomendado",
-      "custom": "Personalizado",
-      "existing": "Existente",
-      "default": "Padrão"
-    },
     "actions": {
       "installPlugin": "Instale o plugin",
       "installingPlugin": "Instalando...",
@@ -925,13 +920,7 @@
       "inferredFromUrl": "Inferido a partir da URL"
     },
     "installationOptions": {
-      "tabs": {
-        "quickFix": "Recomendado",
-        "custom": "Personalizado",
-        "existing": "Existente"
-      },
       "browse": "Navegar",
-      "testingAction": "Testando...",
       "test": "Teste",
       "existingBinaryPlaceholder": "\/caminho\/para\/rclone",
       "status": {
@@ -940,38 +929,34 @@
         "valid": "Binário válido",
         "invalid": "Binário inválido"
       },
-      "errors": {
-        "required": "Este campo é obrigatório"
-      },
       "modes": {
         "install": {
           "default": {
-            "description": "Utilize o local de instalação padrão.",
-            "recommendation": "Recomendado para a maioria dos usuários."
+            "title": "Recomendado",
+            "description": "Utilize o local de instalação padrão."
           },
           "custom": {
+            "title": "Outra pasta",
             "description": "Escolha um caminho de instalação personalizado.",
             "label": "Caminho de Instalação",
             "placeholder": "\/caminho\/para\/a\/instalação"
           },
           "existing": {
+            "title": "Já instalado",
             "description": "Utilize um binária existente do RClone.",
             "label": "Caminho do Binário"
           }
         },
         "config": {
           "default": {
-            "description": "Usar o local de configuração padrão do RClone.",
-            "recommendation": "Selecione essa opção se você não tiver um arquivo de configuração personalizado."
+            "title": "Local padrão",
+            "description": "Selecione essa opção se você não tiver um arquivo de configuração personalizado."
           },
           "custom": {
+            "title": "Outro arquivo",
             "description": "Selecione um arquivo de configuração personalizado do RClone.",
             "label": "Arquivo de Configuração",
             "placeholder": "\/caminho\/para\/rclone.conf"
-          },
-          "existing": {
-            "description": "Usar um binário de rclone existente (opcional).",
-            "label": "Caminho do Binário"
           }
         }
       }
@@ -1347,8 +1332,6 @@
     "passwordManager": {
       "placeholder": "Insira sua senha de configuração do rclone",
       "label": "Senha de Configuração",
-      "verifying": "Verificando...",
-      "required": "É necessário senha",
       "remember": "Lembre-se da senha",
       "keychain": "Armazenado no keychain do sistema"
     },
@@ -5112,10 +5095,6 @@
       "passwordRequired": "A senha é necessária",
       "mountPluginInstallFailed": "A instalação do plug-in falhou: {{error}}",
       "rcloneInstallFailed": "Instalação do rclone falhou: {{error}}"
-    },
-    "configTabs": {
-      "default": "Padrão",
-      "custom": "Personalizado"
     },
     "hideConfigOptions": "Esconder Opções",
     "useDifferentConfig": "Usar configuração diferente",

@@ -18,9 +18,11 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { firstValueFrom } from 'rxjs';
 
 import { InstallationOptionsComponent } from '../../shared/components/installation-options/installation-options.component';
 import { PasswordManagerComponent } from '../../shared/components/password-manager/password-manager.component';
+import { AlertBannerComponent } from '../../shared/components/alert-banner/alert-banner.component';
 import { ProvisionProgressComponent } from '../../shared/components/provision-progress/provision-progress.component';
 
 import { InstallationService } from 'src/app/services/settings/installation.service';
@@ -30,6 +32,9 @@ import { RclonePasswordService } from 'src/app/services/security/rclone-password
 import { SystemHealthService } from 'src/app/services/infrastructure/maintenance/system-health.service';
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 import { BackupRestoreUiService } from 'src/app/services/settings/backup-restore-ui.service';
+import { ModalService } from 'src/app/services/ui/modal.service';
+import { IconService } from 'src/app/services/ui/icon.service';
+import { confSections } from 'src/app/services/remote/utils/rclone-conf-import.util';
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 import { BackendService } from '../../services/infrastructure/system/backend.service';
 import { isAndroid, isServerMode } from '../../services/infrastructure/platform/api-client.service';
@@ -44,9 +49,8 @@ import {
   type MainView,
   DEFAULT_ONBOARDING_IMAGE,
   DEFAULT_INSTALLATION_DATA,
-  RCLONE_INSTALL_TAB_OPTIONS,
-  ONBOARDING_CONFIG_TAB_OPTIONS,
   PillTone,
+  type RcloneConfigFile,
 } from '@app/types';
 
 import { PillDirective } from '../../shared/directives/pill.directive';
@@ -87,6 +91,7 @@ interface PrimaryButton {
     InstallationOptionsComponent,
     PasswordManagerComponent,
     ProvisionProgressComponent,
+    AlertBannerComponent,
     TranslatePipe,
     PillDirective,
   ],
@@ -105,6 +110,8 @@ export class OnboardingComponent {
   private readonly backendService = inject(BackendService);
   private readonly backupRestoreUiService = inject(BackupRestoreUiService);
   private readonly uiStateService = inject(UiStateService);
+  private readonly modalService = inject(ModalService);
+  private readonly iconService = inject(IconService);
   readonly permissions = inject(AndroidPermissionsService);
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly systemHealth = inject(SystemHealthService);
@@ -151,6 +158,10 @@ export class OnboardingComponent {
 
   readonly configData = signal<InstallationOptionsData>({ ...DEFAULT_INSTALLATION_DATA });
   readonly configValid = signal(true);
+  readonly configError = signal('');
+  readonly applyingConfig = signal(false);
+  /** The config file in use, as last read; null while rclone cannot name it yet. */
+  private readonly configFile = signal<RcloneConfigFile | null>(null);
 
   readonly configPassword = signal('');
   readonly passwordValidationError = signal<string | null>(null);
@@ -163,8 +174,6 @@ export class OnboardingComponent {
 
   // ─── Static configuration ───────────────────────────────────────────────────
   readonly defaultImage = DEFAULT_ONBOARDING_IMAGE;
-  readonly installTabOptions = RCLONE_INSTALL_TAB_OPTIONS;
-  readonly configTabOptions = ONBOARDING_CONFIG_TAB_OPTIONS;
 
   private static readonly CARD_ACTIONS: Partial<Record<OnboardingCardKey, OnboardingAction>> = {
     installRclone: 'install-rclone',
@@ -211,6 +220,32 @@ export class OnboardingComponent {
   ];
 
   // ─── Computed ───────────────────────────────────────────────────────────────
+  /** The config file set for the local rclone; empty for rclone's default one. */
+  readonly localConfigPath = computed(
+    () => this.backendService.backends().find(b => b.isLocal)?.configPath ?? ''
+  );
+  private readonly chosenConfigPath = computed(() => {
+    const { installLocation, customPath } = this.configData();
+    return installLocation === 'custom' ? customPath.trim() : '';
+  });
+  /** The choice is not the file in use yet; Next applies it. */
+  private readonly configChanged = computed(
+    () => this.chosenConfigPath() !== this.localConfigPath()
+  );
+  /** The file in use, shown only while it is also the chosen one. */
+  readonly chosenConfigFile = computed(() =>
+    this.configValid() && !this.configChanged() && this.backendService.isLocalBackend()
+      ? this.configFile()
+      : null
+  );
+  readonly configRemotes = computed(() =>
+    confSections(this.configFile()?.content ?? '').map(({ name, type }) => ({
+      name,
+      type,
+      icon: this.iconService.getIconName(type || 'generic'),
+    }))
+  );
+
   readonly cards = computed<OnboardingCard[]>(() => {
     const sys = this.systemHealth;
     return OnboardingComponent.ALL_CARD_KEYS.filter(key => {
@@ -318,10 +353,11 @@ export class OnboardingComponent {
       }
       case 'config-next': {
         const valid = this.configValid();
+        const applying = this.applyingConfig();
         return {
           labelKey: 'common.next',
-          icon: 'right-arrow',
-          disabled: !valid,
+          icon: applying ? 'spinner' : 'right-arrow',
+          disabled: !valid || applying,
           titleKey: !valid ? 'onboarding.validation.selectConfig' : null,
           action: (): void => {
             void this.onConfigNext();
@@ -390,7 +426,10 @@ export class OnboardingComponent {
     this.eventListenersService
       .listenToRcloneEngineReady()
       .pipe(takeUntilDestroyed())
-      .subscribe(() => this.passwordValidationError.set(null));
+      .subscribe(() => {
+        this.passwordValidationError.set(null);
+        void this.loadConfigFile();
+      });
 
     afterRenderEffect(onCleanup => {
       const activeSlide = this.slideEls()[this.currentCardIndex()];
@@ -411,6 +450,16 @@ export class OnboardingComponent {
     });
 
     void this.initialize();
+    void this.loadConfigFile();
+  }
+
+  private async loadConfigFile(): Promise<void> {
+    try {
+      this.configFile.set(await this.backendService.readConfigFile());
+    } catch {
+      // rclone is missing or still starting; it is read again once the engine is ready.
+      this.configFile.set(null);
+    }
   }
 
   private updateViewportHeight(el?: HTMLElement | null): void {
@@ -518,6 +567,8 @@ export class OnboardingComponent {
     const currentIndex = this.currentCardIndex();
     if (targetIndex <= currentIndex) return true;
     if (targetIndex >= this.cards().length || this.primaryButton().disabled) return false;
+    // Only Next applies another config file.
+    if (this.currentAction() === 'config-next' && this.configChanged()) return false;
 
     return this.cards()
       .slice(currentIndex + 1, targetIndex)
@@ -533,7 +584,7 @@ export class OnboardingComponent {
           !this.systemHealth.skipMountPluginCheck() && !this.systemHealth.mountPluginInstalled()
         );
       case 'selectConfig':
-        return !this.configValid();
+        return !this.configValid() || this.configChanged();
       case 'passwordRequired':
         return this.systemHealth.passwordRequired();
       default:
@@ -623,16 +674,30 @@ export class OnboardingComponent {
   }
 
   async onConfigNext(): Promise<void> {
+    this.applyingConfig.set(true);
+    this.configError.set('');
     try {
-      const data = this.configData();
-      if (data.installLocation === 'custom' && data.customPath) {
-        await this.backendService.updateLocalBackendConfigPath(data.customPath);
+      if (this.configChanged()) {
+        await this.backendService.updateLocalBackendConfigPath(this.chosenConfigPath());
+        // Of the old file; the new one is read once the engine is ready with it.
+        this.configFile.set(null);
       }
       await this.systemHealth.checkConfigEncryption();
     } catch (error) {
       console.error('Failed to update config selection:', error);
+      this.configError.set(this.backendTranslation.translateBackendMessage(error));
+      return;
+    } finally {
+      this.applyingConfig.set(false);
     }
     this.nextCard();
+  }
+
+  /** Opens the config editor, where a config from elsewhere can be pasted. */
+  async editConfigText(): Promise<void> {
+    await firstValueFrom(this.modalService.openConfigEditor().afterClosed());
+    // The editor also reaches the encryption settings, so both may have changed.
+    await Promise.all([this.loadConfigFile(), this.systemHealth.checkConfigEncryption()]);
   }
 
   async submitConfigPassword(): Promise<void> {
@@ -644,9 +709,9 @@ export class OnboardingComponent {
       await this.rclonePasswordService.validatePassword(password);
       await this.rclonePasswordService.setConfigPasswordEnv(password);
       await this.rclonePasswordService.storePassword(password);
+      // The password step drops out, which brings the next one under the current index.
       this.systemHealth.markPasswordUnlocked();
       this.passwordValidationError.set(null);
-      this.nextCard();
     } catch (error) {
       console.error('Password validation failed:', error);
       this.passwordValidationError.set('onboarding.validation.wrongPassword');

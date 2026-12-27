@@ -129,12 +129,6 @@ export interface InstallationOptionsData {
   binaryTestResult: BinaryStatus;
 }
 
-export interface InstallationTabOption {
-  key: LocationType;
-  label: string;
-  icon: string;
-}
-
 // ── Remote card display ─────────────────────────────────────────────────────
 export type CardDisplayMode = 'compact' | 'detailed';
 

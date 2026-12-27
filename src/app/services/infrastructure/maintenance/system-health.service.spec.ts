@@ -172,6 +172,15 @@ describe('SystemHealthService', () => {
     expect(service.passwordRequired()).toBe(false);
   });
 
+  it('asks for the password of an encrypted config chosen after a plain one', async () => {
+    await service.checkConfigEncryption();
+    expect(service.passwordRequired()).toBe(false);
+
+    rclonePasswordMock.isConfigEncrypted.mockResolvedValue(true);
+    await service.checkConfigEncryption();
+    expect(service.passwordRequired()).toBe(true);
+  });
+
   it('should treat isInitialized as true when mount plugin is skipped even if mountPluginInstalled is null', () => {
     service.rcloneInstalled.set(true);
     service.mountPluginInstalled.set(null);

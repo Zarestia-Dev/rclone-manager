@@ -34,23 +34,24 @@
     }
 
     @if (requiresPassword()) {
-      <app-password-manager
-        [password]="password()"
-        [storePassword]="storePassword()"
-        [isSubmitting]="isSubmittingPassword()"
-        [hasError]="hasPasswordError()"
-        [errorMessage]="passwordErrorMessage()"
-        [showStoreOption]="!!data.showStoreOption"
-        [disabled]="installing() || showConfigOptions()"
-        (passwordChange)="password.set($event)"
-        (storePasswordChange)="storePassword.set($event)"
-        (unlock)="submitPassword()"
-      ></app-password-manager>
+      @if (!showConfigOptions()) {
+        <app-password-manager
+          [password]="password()"
+          [storePassword]="storePassword()"
+          [isSubmitting]="isSubmittingPassword()"
+          [hasError]="hasPasswordError()"
+          [errorMessage]="passwordErrorMessage()"
+          [showStoreOption]="!!data.showStoreOption"
+          [disabled]="installing()"
+          (passwordChange)="password.set($event)"
+          (storePasswordChange)="storePassword.set($event)"
+          (unlock)="submitPassword()"
+        ></app-password-manager>
+      }
 
       <button
         type="button"
-        matButton="filled"
-        data-tone="accent"
+        matButton
         (click)="toggleConfigOptions()"
         [disabled]="installing() || isSubmittingPassword()"
       >
@@ -64,7 +65,6 @@
       @if (showConfigOptions()) {
         <app-installation-options
           [mode]="'config'"
-          [tabOptions]="configTabOptions"
           [disabled]="installing()"
           (dataChange)="onInstallationOptionsChange($event)"
           (validChange)="onInstallationValidChange($event)"
@@ -73,21 +73,15 @@
     }
 
     @if (isRcloneBinaryRepair()) {
-      <button
-        type="button"
-        matButton="filled"
-        data-tone="accent"
-        (click)="toggleInstallOptions()"
-        [disabled]="installing()"
-      >
+      <button type="button" matButton (click)="toggleInstallOptions()" [disabled]="installing()">
         <mat-icon svgIcon="caret-down" [class.rotated]="showAdvanced()"></mat-icon>
         {{ (showAdvanced() ? 'repairSheet.hideAdvanced' : 'repairSheet.showAdvanced') | translate }}
       </button>
 
       @if (showAdvanced()) {
         <app-installation-options
-          [mode]="'install'"
-          [disabled]="installing()"
+          mode="install"
+          [style.display]="installing() ? 'none' : null"
           (dataChange)="onInstallationOptionsChange($event)"
           (validChange)="onInstallationValidChange($event)"
         ></app-installation-options>
@@ -163,14 +157,14 @@
 
     @if (isMountPluginRepair()) {
       <div class="mount-toggle-card">
-        <div class="toggle-icon-wrapper">
+        <div class="option-icon-wrapper">
           <mat-icon svgIcon="hard-drive"></mat-icon>
         </div>
-        <div class="toggle-body">
-          <span class="toggle-title" id="repair-sheet-mount-title">
+        <div class="option-body">
+          <span class="option-title" id="repair-sheet-mount-title">
             {{ 'repairSheet.mountPreference.title' | translate }}
           </span>
-          <span class="toggle-desc" id="repair-sheet-mount-desc">
+          <span class="option-desc" id="repair-sheet-mount-desc">
             {{ 'repairSheet.mountPreference.desc' | translate }}
           </span>
         </div>

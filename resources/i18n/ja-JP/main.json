@@ -838,7 +838,8 @@
       },
       "selectConfig": {
         "title": "Rclone設定ファイルの選択",
-        "content": "使用するRclone設定ファイル（デフォルトの場所、またはカスタム設定ファイル）を選択してください。"
+        "content": "使用するRclone設定ファイル（デフォルトの場所、またはカスタム設定ファイル）を選択してください。",
+        "editText": "テキストとして貼り付け・編集"
       },
       "passwordRequired": {
         "title": "設定ファイルのパスワードが必要です",
@@ -878,12 +879,6 @@
       "testBinary": "先に実行ファイルをテストしてください",
       "install": "Rcloneをインストール"
     },
-    "options": {
-      "recommended": "推奨",
-      "custom": "カスタム",
-      "existing": "既存のファイル",
-      "default": "デフォルト"
-    },
     "actions": {
       "installPlugin": "プラグインをインストール",
       "installingPlugin": "インストール中...",
@@ -918,13 +913,7 @@
       "inferredFromUrl": "URLから推測"
     },
     "installationOptions": {
-      "tabs": {
-        "quickFix": "推奨",
-        "custom": "カスタム",
-        "existing": "既存"
-      },
       "browse": "参照",
-      "testingAction": "テスト中...",
       "test": "テスト",
       "existingBinaryPlaceholder": "\/path\/to\/rclone",
       "status": {
@@ -933,38 +922,34 @@
         "valid": "有効な実行ファイル",
         "invalid": "無効な実行ファイル"
       },
-      "errors": {
-        "required": "この項目は必須です"
-      },
       "modes": {
         "install": {
           "default": {
-            "description": "標準のインストール場所を使用します。",
-            "recommendation": "ほとんどのユーザーにおすすめです。"
+            "title": "推奨",
+            "description": "標準のインストール場所を使用します。"
           },
           "custom": {
+            "title": "別のフォルダー",
             "description": "カスタムのインストールパスを選択します。",
             "label": "インストールパス",
             "placeholder": "\/path\/to\/install"
           },
           "existing": {
+            "title": "インストール済み",
             "description": "既存のrclone実行ファイルを使用します。",
             "label": "実行ファイルパス"
           }
         },
         "config": {
           "default": {
-            "description": "デフォルトのrclone設定ファイルの場所を使用します。",
-            "recommendation": "カスタム設定がない場合はこれを選択してください。"
+            "title": "デフォルトの場所",
+            "description": "カスタム設定がない場合はこれを選択してください。"
           },
           "custom": {
+            "title": "別のファイル",
             "description": "カスタムのrclone設定ファイルを選択します。",
             "label": "設定ファイル",
             "placeholder": "\/path\/to\/rclone.conf"
-          },
-          "existing": {
-            "description": "既存のrclone実行ファイルを使用します (任意)。",
-            "label": "実行ファイルパス"
           }
         }
       }
@@ -1332,8 +1317,6 @@
     "passwordManager": {
       "placeholder": "rclone設定のパスワードを入力",
       "label": "設定パスワード",
-      "verifying": "検証中...",
-      "required": "パスワードが必要です",
       "remember": "パスワードを記憶",
       "keychain": "システムキーチェーンに保存済み"
     },
@@ -5036,10 +5019,6 @@
       "passwordRequired": "パスワードは必須です",
       "mountPluginInstallFailed": "プラグインのインストールに失敗しました: {{error}}",
       "rcloneInstallFailed": "Rcloneのインストールに失敗しました: {{error}}"
-    },
-    "configTabs": {
-      "default": "デフォルト",
-      "custom": "カスタム"
     },
     "hideConfigOptions": "オプションを非表示",
     "useDifferentConfig": "別の設定を使用",

@@ -852,7 +852,8 @@
       },
       "selectConfig": {
         "title": "Vyberte konfiguráciu rclone",
-        "content": "Vyberte konfiguračný súbor rclone, ktorý sa má použiť: predvolené umiestnenie alebo vlastný konfiguračný súbor."
+        "content": "Vyberte konfiguračný súbor rclone, ktorý sa má použiť: predvolené umiestnenie alebo vlastný konfiguračný súbor.",
+        "editText": "Prilepiť alebo upraviť ako text"
       },
       "passwordRequired": {
         "title": "Vyžaduje sa heslo ku konfigurácii",
@@ -892,12 +893,6 @@
       "testBinary": "Najprv otestujte binárny súbor",
       "install": "Nainštalovať rclone"
     },
-    "options": {
-      "recommended": "Odporúčané",
-      "custom": "Vlastné",
-      "existing": "Existujúce",
-      "default": "Predvolené"
-    },
     "actions": {
       "installPlugin": "Nainštalovať doplnok",
       "installingPlugin": "Inštaluje sa...",
@@ -932,13 +927,7 @@
       "inferredFromUrl": "Odvodené z URL"
     },
     "installationOptions": {
-      "tabs": {
-        "quickFix": "Odporúčané",
-        "custom": "Vlastné",
-        "existing": "Existujúce"
-      },
       "browse": "Prehľadávať",
-      "testingAction": "Testuje sa...",
       "test": "Otestovať",
       "existingBinaryPlaceholder": "/cesta/k/rclone",
       "status": {
@@ -947,38 +936,34 @@
         "valid": "Platný binárny súbor",
         "invalid": "Neplatný binárny súbor"
       },
-      "errors": {
-        "required": "Toto pole je povinné"
-      },
       "modes": {
         "install": {
           "default": {
-            "description": "Použiť štandardné umiestnenie inštalácie.",
-            "recommendation": "Odporúča sa pre väčšinu používateľov."
+            "title": "Odporúčané",
+            "description": "Použiť štandardné umiestnenie inštalácie."
           },
           "custom": {
+            "title": "Iný priečinok",
             "description": "Vyberte vlastnú cestu inštalácie.",
             "label": "Cesta inštalácie",
             "placeholder": "/cesta/k/instalacii"
           },
           "existing": {
+            "title": "Už nainštalovaný",
             "description": "Použiť existujúci binárny súbor rclone.",
             "label": "Cesta k binárnemu súboru"
           }
         },
         "config": {
           "default": {
-            "description": "Použiť predvolené umiestnenie konfiguračného súboru rclone.",
-            "recommendation": "Vyberte túto možnosť, ak nemáte vlastnú konfiguráciu."
+            "title": "Predvolené umiestnenie",
+            "description": "Vyberte túto možnosť, ak nemáte vlastnú konfiguráciu."
           },
           "custom": {
+            "title": "Iný súbor",
             "description": "Vyberte vlastný konfiguračný súbor rclone.",
             "label": "Konfiguračný súbor",
             "placeholder": "/cesta/k/rclone.conf"
-          },
-          "existing": {
-            "description": "Použiť existujúci binárny súbor rclone (voliteľné).",
-            "label": "Cesta k binárnemu súboru"
           }
         }
       }
@@ -1362,8 +1347,6 @@
     "passwordManager": {
       "placeholder": "Zadajte heslo ku konfigurácii rclone",
       "label": "Heslo ku konfigurácii",
-      "verifying": "Overuje sa...",
-      "required": "Vyžaduje sa heslo",
       "remember": "Zapamätať heslo",
       "keychain": "Uložené v systémovej kľúčenke"
     },
@@ -5189,10 +5172,6 @@
       "passwordRequired": "Heslo je povinné",
       "mountPluginInstallFailed": "Inštalácia doplnku zlyhala: {{error}}",
       "rcloneInstallFailed": "Inštalácia rclone zlyhala: {{error}}"
-    },
-    "configTabs": {
-      "default": "Predvolené",
-      "custom": "Vlastné"
     },
     "hideConfigOptions": "Skryť možnosti",
     "useDifferentConfig": "Použiť inú konfiguráciu",

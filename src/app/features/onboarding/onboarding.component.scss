@@ -186,17 +186,8 @@
     }
 
     .mount-toggle-card {
-      display: flex;
-      align-items: center;
-      gap: var(--space-md);
-      padding: var(--space-sm) var(--space-md);
-      text-align: left;
-      box-shadow: 0 0 0 1px var(--border-color);
-      border-radius: var(--radius-md);
-      background: var(--bg-elevated);
-      transition: var(--transition-standard);
-
-      @include mount-toggle-card;
+      @include option-card;
+      @include option-card-row;
     }
 
     .ui-selection-grid {
@@ -207,18 +198,11 @@
     }
 
     .ui-option-card {
-      gap: var(--space-md);
-      padding: var(--space-xs) var(--space-md);
-      text-align: left;
-      font-family: inherit;
-      color: inherit;
-      box-shadow: 0 0 0 1px var(--border-color);
-      border-radius: var(--radius-md);
-      background: var(--bg-elevated);
+      @include option-card;
+      @include option-card-row;
       cursor: pointer;
-      transition: var(--transition-standard);
 
-      &:hover {
+      &:hover:not(.selected) {
         background: var(--hover-bg-color);
       }
 
@@ -226,60 +210,53 @@
         outline: none;
         box-shadow: 0 0 0 2px var(--primary-color);
       }
+    }
 
-      &.selected {
-        background: rgba(var(--primary-color-rgb), 0.08);
+    .config-file {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+      margin-top: var(--space-xs);
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--radius-md);
+      background: var(--bg-elevated);
+      font-size: var(--font-size-sm);
+      color: var(--dim-color-text);
+      text-align: left;
 
-        .option-icon-wrapper {
-          transform: scale(1.06);
-        }
-
-        .option-check {
-          opacity: 1;
-          transform: scale(1);
-        }
-      }
-
-      .option-icon-wrapper {
-        @include feature-icon-badge;
-        transition: var(--transition-standard);
-
-        &[data-tone] {
-          background: rgba(var(--tone-rgb), 0.14);
-          color: var(--tone);
-        }
-      }
-
-      .option-body {
-        flex: 1;
+      .config-info {
+        flex: 1 1 14rem;
+        min-width: 0;
         display: flex;
         flex-direction: column;
-        gap: var(--space-xxs);
-
-        .option-title {
-          font-size: var(--font-size-base);
-          font-weight: 600;
-          color: var(--window-fg-color);
-          margin: 0;
-          line-height: 1.3;
-        }
-
-        .option-desc {
-          font-size: var(--font-size-sm);
-          color: var(--dim-color-text);
-          margin: 0;
-          line-height: 1.4;
-        }
+        gap: var(--space-xs);
       }
 
-      .option-check {
+      .config-path {
+        font-family: var(--font-mono);
+        overflow-wrap: anywhere;
+        user-select: text;
+      }
+
+      .config-remotes {
         display: flex;
-        align-items: center;
-        justify-content: center;
-        color: var(--primary-color);
-        opacity: 0;
-        transform: scale(0.5);
-        transition: var(--transition-fast);
+        flex-wrap: wrap;
+        gap: var(--space-xxs);
+        max-height: 90px;
+        overflow-y: auto;
+      }
+    }
+
+    &:has(.form-section) .icon-container {
+      width: 56px;
+      height: 56px;
+      margin-bottom: var(--space-xs);
+      border-radius: var(--radius-md);
+
+      img {
+        width: 40px;
+        height: 40px;
       }
     }
   }

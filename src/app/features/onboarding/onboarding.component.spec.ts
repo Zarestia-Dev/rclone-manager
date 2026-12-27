@@ -12,6 +12,7 @@ import { EventListenersService } from 'src/app/services/infrastructure/system/ev
 import { RclonePasswordService } from 'src/app/services/security/rclone-password.service';
 import { SystemHealthService } from 'src/app/services/infrastructure/maintenance/system-health.service';
 import { BackupRestoreUiService } from 'src/app/services/settings/backup-restore-ui.service';
+import { ModalService } from 'src/app/services/ui/modal.service';
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 import { BackendService } from '../../services/infrastructure/system/backend.service';
 import { AndroidPermissionsService } from '../../services/infrastructure/platform/android-permissions.service';
@@ -53,6 +54,13 @@ describe('OnboardingComponent', () => {
 
   let backendServiceMock: {
     updateLocalBackendConfigPath: ReturnType<typeof vi.fn>;
+    readConfigFile: ReturnType<typeof vi.fn>;
+    backends: ReturnType<typeof signal<{ isLocal: boolean; configPath?: string }[]>>;
+    isLocalBackend: ReturnType<typeof signal<boolean>>;
+  };
+
+  const modalServiceMock = {
+    openConfigEditor: vi.fn().mockReturnValue({ afterClosed: () => of(true) }),
   };
 
   let backupRestoreUiServiceMock: {
@@ -122,6 +130,14 @@ describe('OnboardingComponent', () => {
 
     backendServiceMock = {
       updateLocalBackendConfigPath: vi.fn().mockResolvedValue(undefined),
+      readConfigFile: vi.fn().mockResolvedValue({
+        path: '/home/me/.config/rclone/rclone.conf',
+        encrypted: false,
+        content: '[drive]\ntype = drive\n\n[box]\ntype = s3\n',
+        revision: 'r1',
+      }),
+      backends: signal([{ isLocal: true }]),
+      isLocalBackend: signal(true),
     };
 
     backupRestoreUiServiceMock = {
@@ -164,6 +180,7 @@ describe('OnboardingComponent', () => {
         { provide: EventListenersService, useValue: eventListenersServiceMock },
         { provide: RclonePasswordService, useValue: rclonePasswordServiceMock },
         { provide: BackendService, useValue: backendServiceMock },
+        { provide: ModalService, useValue: modalServiceMock },
         { provide: BackupRestoreUiService, useValue: backupRestoreUiServiceMock },
         { provide: UiStateService, useValue: uiStateServiceMock },
         { provide: SystemHealthService, useValue: systemHealthMock },
@@ -314,6 +331,95 @@ describe('OnboardingComponent', () => {
   it('opens import settings backup flow', () => {
     component.importSettings();
     expect(backupRestoreUiServiceMock.launchRestoreFlow).toHaveBeenCalled();
+  });
+
+  describe('config step', () => {
+    const custom = (customPath: string): void =>
+      component.configData.set({
+        installLocation: 'custom',
+        customPath,
+        existingBinaryPath: '',
+        binaryTestResult: 'untested',
+      });
+    const text = (): string =>
+      fixture.nativeElement.querySelector('.config-file')?.textContent ?? '';
+
+    beforeEach(async () => {
+      component.goToCard(component.cards().findIndex(c => c.key === 'selectConfig'));
+      await fixture.whenStable();
+      fixture.detectChanges();
+    });
+
+    it('shows the path and the remotes of the file in use', () => {
+      expect(text()).toContain('/home/me/.config/rclone/rclone.conf');
+      expect(component.configRemotes().map(r => r.name)).toEqual(['drive', 'box']);
+
+      custom('/other.conf');
+      fixture.detectChanges();
+      expect(text()).toBe('');
+    });
+
+    it('shows nothing about a file that cannot be read', async () => {
+      backendServiceMock.readConfigFile.mockRejectedValue('not running');
+      await component.editConfigText();
+      fixture.detectChanges();
+      expect(text()).toBe('');
+    });
+
+    it('reads the file again after the config editor closes', async () => {
+      backendServiceMock.readConfigFile.mockResolvedValue({
+        path: '/c',
+        encrypted: true,
+        content: null,
+        revision: 'r2',
+      });
+      await component.editConfigText();
+      fixture.detectChanges();
+      expect(modalServiceMock.openConfigEditor).toHaveBeenCalled();
+      expect(systemHealthMock.checkConfigEncryption).toHaveBeenCalled();
+      expect(text()).toContain('modals.backend.security.encrypted');
+    });
+
+    it('leaves the config alone when the choice did not change', async () => {
+      const step = component.currentCardIndex();
+      await component.onConfigNext();
+      expect(backendServiceMock.updateLocalBackendConfigPath).not.toHaveBeenCalled();
+      expect(component.currentCardIndex()).toBe(step + 1);
+    });
+
+    it('goes back to the default file', async () => {
+      backendServiceMock.backends.set([{ isLocal: true, configPath: '/old.conf' }]);
+      await component.onConfigNext();
+      expect(backendServiceMock.updateLocalBackendConfigPath).toHaveBeenCalledWith('');
+    });
+
+    it('stays on the step and says why when the file is refused', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      backendServiceMock.updateLocalBackendConfigPath.mockRejectedValue('refused');
+      const step = component.currentCardIndex();
+      custom('/broken.conf');
+      await component.onConfigNext();
+      expect(component.currentCardIndex()).toBe(step);
+      expect(component.configError()).toContain('refused');
+    });
+
+    it('does not let the step dots skip a file that is not applied yet', () => {
+      const step = component.currentCardIndex();
+      expect(component.canNavigateToCard(step + 1)).toBe(true);
+      custom('/other.conf');
+      expect(component.canNavigateToCard(step + 1)).toBe(false);
+    });
+  });
+
+  it('goes on to the step after the password, without skipping it', async () => {
+    systemHealthMock.passwordRequired.set(true);
+    systemHealthMock.markPasswordUnlocked.mockImplementation(() =>
+      systemHealthMock.passwordRequired.set(false)
+    );
+    component.currentCardIndex.set(component.cards().findIndex(c => c.key === 'passwordRequired'));
+    component.configPassword.set('secret');
+    await component.submitConfigPassword();
+    expect(component.currentCard()?.key).toBe('selectMainUi');
   });
 
   describe('accessibility', () => {

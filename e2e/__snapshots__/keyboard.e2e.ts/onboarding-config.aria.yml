@@ -1,5 +1,7 @@
 - heading "Select Rclone Config" [level=1]
 - paragraph: 'Choose the Rclone configuration file to use: the default location or a custom configuration file.'
-- button "Default" [pressed]
-- button "Custom"
-- paragraph: Use the default rclone config file location. Select this if you don't have a custom config.
+- radiogroup "Select Rclone Config":
+    - radio "Default location Select this if you don't have a custom config." [checked]
+    - radio "Another file Select a custom rclone config file."
+- text: /rclone\.conf demo-local demo-alias/
+- button "Paste or edit as text"

@@ -838,7 +838,8 @@
       },
       "selectConfig": {
         "title": "選擇 Rclone 設定",
-        "content": "選擇使用的 Rclone 設定檔案：預設位置或自定義設定檔案。"
+        "content": "選擇使用的 Rclone 設定檔案：預設位置或自定義設定檔案。",
+        "editText": "以文字形式貼上或編輯"
       },
       "passwordRequired": {
         "title": "需要設定密碼",
@@ -878,12 +879,6 @@
       "testBinary": "先檢測程式",
       "install": "安裝 Rclone"
     },
-    "options": {
-      "recommended": "推薦",
-      "custom": "自定義",
-      "existing": "已存在",
-      "default": "預設"
-    },
     "actions": {
       "installPlugin": "安裝外掛程式",
       "installingPlugin": "正在安裝...",
@@ -918,13 +913,7 @@
       "inferredFromUrl": "由 URL 推斷"
     },
     "installationOptions": {
-      "tabs": {
-        "quickFix": "推薦設定",
-        "custom": "自定義",
-        "existing": "已存在"
-      },
       "browse": "瀏覽",
-      "testingAction": "檢測中...",
       "test": "檢測",
       "existingBinaryPlaceholder": "\/path\/to\/rclone",
       "status": {
@@ -933,38 +922,34 @@
         "valid": "有效程式",
         "invalid": "無效程式"
       },
-      "errors": {
-        "required": "此欄位為必填項"
-      },
       "modes": {
         "install": {
           "default": {
-            "description": "使用標準安裝路徑",
-            "recommendation": "適合大多數使用者"
+            "title": "推薦",
+            "description": "使用標準安裝路徑"
           },
           "custom": {
+            "title": "其他資料夾",
             "description": "選擇自定義安裝路徑",
             "label": "安裝路徑",
             "placeholder": "\/path\/to\/install"
           },
           "existing": {
+            "title": "已安裝",
             "description": "使用已存在的 rclone 程式",
             "label": "程式路徑"
           }
         },
         "config": {
           "default": {
-            "description": "使用預設的 rclone 設定檔案路徑",
-            "recommendation": "無自定義設定時請選擇此項"
+            "title": "預設位置",
+            "description": "無自定義設定時請選擇此項"
           },
           "custom": {
+            "title": "其他檔案",
             "description": "選擇自定義的 rclone 設定檔案",
             "label": "設定檔案",
             "placeholder": "\/path\/to\/rclone.conf"
-          },
-          "existing": {
-            "description": "使用已存在的 rclone 程式（可選）",
-            "label": "程式路徑"
           }
         }
       }
@@ -1332,8 +1317,6 @@
     "passwordManager": {
       "placeholder": "輸入 rclone 設定密碼",
       "label": "設定密碼",
-      "verifying": "驗證中...",
-      "required": "密碼為必填項",
       "remember": "記住密碼",
       "keychain": "儲存在系統鑰匙串中"
     },
@@ -5036,10 +5019,6 @@
       "passwordRequired": "需要密碼",
       "mountPluginInstallFailed": "外掛程式安裝失敗：{{error}}",
       "rcloneInstallFailed": "Rclone 安裝失敗: {{error}}"
-    },
-    "configTabs": {
-      "default": "預設",
-      "custom": "自定義"
     },
     "hideConfigOptions": "隱藏選項",
     "useDifferentConfig": "使用其他設定",

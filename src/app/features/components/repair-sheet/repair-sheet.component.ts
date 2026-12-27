@@ -20,7 +20,6 @@ import {
   InstallationOptionsData,
   RepairData,
   RepairMode,
-  CONFIG_TAB_OPTIONS,
   DEFAULT_INSTALLATION_DATA,
 } from '@app/types';
 import { InstallationOptionsComponent } from 'src/app/shared/components/installation-options/installation-options.component';
@@ -112,7 +111,6 @@ export class RepairSheetComponent {
     this.data.type === 'rclone_port' ? 'occupied' : 'untested'
   );
 
-  readonly configTabOptions = CONFIG_TAB_OPTIONS;
   readonly minRcloneVersion = this.systemInfoService.minRcloneVersion;
 
   readonly isRemoteBackend = computed(() => {

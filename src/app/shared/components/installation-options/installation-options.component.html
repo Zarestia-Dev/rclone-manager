@@ -1,121 +1,83 @@
-<div class="advanced-options" [class]="mode()">
-  <div
-    class="options-tabs"
-    [style.gridTemplateColumns]="'repeat(' + tabOptions().length + ', 1fr)'"
-  >
-    @for (tab of tabOptions(); track tab.key) {
+<div
+  class="options"
+  role="radiogroup"
+  [attr.aria-label]="
+    (mode() === 'config'
+      ? 'onboarding.cards.selectConfig.title'
+      : 'onboarding.cards.installRclone.title'
+    ) | translate
+  "
+>
+  @for (option of options(); track option.key) {
+    @let selected = installLocation() === option.key;
+    @let text = 'shared.installationOptions.modes.' + mode() + '.' + option.key;
+    <div class="option-card" [class.selected]="selected">
       <button
         type="button"
-        class="option-tab"
-        [class.active]="installLocation() === tab.key"
-        [attr.aria-pressed]="installLocation() === tab.key"
-        (click)="setLocation(tab.key)"
+        class="option-head"
+        role="radio"
+        [attr.aria-checked]="selected"
         [disabled]="disabled()"
+        (click)="setLocation(option.key)"
       >
-        <mat-icon [svgIcon]="tab.icon"></mat-icon>
-        <span>{{ tab.label | translate }}</span>
+        <span class="option-icon-wrapper">
+          <mat-icon [svgIcon]="option.icon"></mat-icon>
+        </span>
+        <span class="option-body">
+          <span class="option-title">{{ text + '.title' | translate }}</span>
+          <span class="option-desc">{{ text + '.description' | translate }}</span>
+        </span>
+        <mat-icon class="option-check" svgIcon="check-circle"></mat-icon>
       </button>
-    }
-  </div>
 
-  <div class="option-content">
-    @switch (installLocation()) {
-      @case ('default') {
-        <div class="option-info">
-          <p>
-            {{ 'shared.installationOptions.modes.' + mode() + '.default.description' | translate }}
-            <br />
-            {{
-              'shared.installationOptions.modes.' + mode() + '.default.recommendation' | translate
-            }}
-          </p>
+      @if (selected && option.key !== 'default') {
+        @let existing = option.key === 'existing';
+        <div class="option-row path-row">
+          <input
+            [formControl]="existing ? existingBinaryControl : customPathControl"
+            spellcheck="false"
+            autocomplete="off"
+            autocapitalize="off"
+            [placeholder]="
+              (existing
+                ? 'shared.installationOptions.existingBinaryPlaceholder'
+                : text + '.placeholder'
+              ) | translate
+            "
+            [attr.aria-label]="text + '.label' | translate"
+          />
+          <button
+            type="button"
+            class="action-button"
+            (click)="existing ? selectBinary() : selectCustomPath()"
+            [disabled]="disabled()"
+            [attr.title]="'shared.installationOptions.browse' | translate"
+            [attr.aria-label]="'shared.installationOptions.browse' | translate"
+          >
+            <mat-icon svgIcon="folder"></mat-icon>
+          </button>
         </div>
-      }
 
-      @case ('custom') {
-        <div class="option-info">
-          <p>
-            {{ 'shared.installationOptions.modes.' + mode() + '.custom.description' | translate }}
-          </p>
-          <mat-form-field [attr.data-tone]="mode() === 'config' ? 'accent' : 'primary'">
-            <mat-label>{{
-              'shared.installationOptions.modes.' + mode() + '.custom.label' | translate
-            }}</mat-label>
-            <input
-              matInput
-              [formControl]="customPathControl"
-              [placeholder]="
-                'shared.installationOptions.modes.' + mode() + '.custom.placeholder' | translate
-              "
-            />
-            <button
-              type="button"
-              matSuffix
-              matIconButton
-              (click)="selectCustomPath()"
-              [disabled]="disabled()"
-              [attr.title]="'shared.installationOptions.browse' | translate"
-            >
-              <mat-icon [svgIcon]="mode() === 'config' ? 'file' : 'folder'"></mat-icon>
-            </button>
-            @if (customPathControl.invalid && customPathControl.touched) {
-              <mat-error>{{ 'shared.installationOptions.errors.required' | translate }}</mat-error>
+        @if (existing && existingBinaryControl.value?.trim()) {
+          <div class="option-row binary-status" [class]="binaryTestResult()">
+            <mat-icon
+              [svgIcon]="statusIcons[binaryTestResult()]"
+              class="colorful-spinner"
+            ></mat-icon>
+            <span>{{ 'shared.installationOptions.status.' + binaryTestResult() | translate }}</span>
+            @if (binaryTestResult() !== 'valid') {
+              <button
+                type="button"
+                matButton
+                (click)="testBinary()"
+                [disabled]="disabled() || binaryTestResult() === 'testing'"
+              >
+                {{ 'shared.installationOptions.test' | translate }}
+              </button>
             }
-          </mat-form-field>
-        </div>
+          </div>
+        }
       }
-
-      @case ('existing') {
-        <div class="option-info">
-          <p>
-            {{ 'shared.installationOptions.modes.' + mode() + '.existing.description' | translate }}
-          </p>
-          <mat-form-field [attr.data-tone]="mode() === 'config' ? 'accent' : 'primary'">
-            <mat-label>{{
-              'shared.installationOptions.modes.' + mode() + '.existing.label' | translate
-            }}</mat-label>
-            <input
-              matInput
-              [formControl]="existingBinaryControl"
-              [placeholder]="'shared.installationOptions.existingBinaryPlaceholder' | translate"
-            />
-            <button
-              type="button"
-              matSuffix
-              matIconButton
-              (click)="selectBinary()"
-              [disabled]="disabled()"
-              [attr.title]="'shared.installationOptions.browse' | translate"
-            >
-              <mat-icon svgIcon="file"></mat-icon>
-            </button>
-            @if (existingBinaryControl.invalid && existingBinaryControl.touched) {
-              <mat-error>{{ 'shared.installationOptions.errors.required' | translate }}</mat-error>
-            }
-          </mat-form-field>
-
-          @if (existingBinaryControl.value?.trim()) {
-            <div class="binary-status" [class]="binaryTestResult()">
-              <mat-icon [svgIcon]="statusIcon()" class="colorful-spinner"></mat-icon>
-              <span>{{ statusText() }}</span>
-              @if (binaryTestResult() !== 'valid') {
-                <button
-                  type="button"
-                  matButton="outlined"
-                  (click)="testBinary()"
-                  [disabled]="disabled() || binaryTestResult() === 'testing'"
-                >
-                  {{
-                    binaryTestResult() === 'testing'
-                      ? ('shared.installationOptions.testingAction' | translate)
-                      : ('shared.installationOptions.test' | translate)
-                  }}
-                </button>
-              }
-            </div>
-          }
-        </div>
-      }
-    }
-  </div>
+    </div>
+  }
 </div>

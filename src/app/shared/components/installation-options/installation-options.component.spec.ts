@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { provideTranslateService } from '@ngx-translate/core';
@@ -24,18 +24,40 @@ describe('InstallationOptionsComponent', () => {
     fixture.detectChanges();
   });
 
-  const tabs = (): HTMLButtonElement[] => [
-    ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.option-tab'),
+  const radios = (): HTMLButtonElement[] => [
+    ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="radio"]'),
   ];
-  const pressed = (): string[] => tabs().map(tab => tab.getAttribute('aria-pressed') ?? '');
+  const checked = (): string[] => radios().map(radio => radio.getAttribute('aria-checked') ?? '');
 
   it('tells assistive tech which location is chosen', () => {
-    expect(pressed()).toEqual(['true', 'false', 'false']);
+    expect(checked()).toEqual(['true', 'false', 'false']);
 
-    tabs()[2].click();
+    radios()[2].click();
     fixture.detectChanges();
-    expect(pressed()).toEqual(['false', 'false', 'true']);
+    expect(checked()).toEqual(['false', 'false', 'true']);
     expect(fixture.componentInstance.installLocation()).toBe('existing');
+  });
+
+  it('offers only the default and another file for a config', () => {
+    fixture.componentRef.setInput('mode', 'config');
+    fixture.detectChanges();
+    expect(radios().length).toBe(2);
+  });
+
+  it('starts at the custom path in use and keeps it while another choice is looked at', () => {
+    const data = vi.fn();
+    fixture.componentInstance.dataChange.subscribe(data);
+    fixture.componentRef.setInput('mode', 'config');
+    fixture.componentRef.setInput('initialPath', '/etc/rclone.conf');
+    fixture.detectChanges();
+    expect(checked()).toEqual(['false', 'true']);
+
+    radios()[0].click();
+    expect(data).toHaveBeenLastCalledWith(expect.objectContaining({ installLocation: 'default' }));
+    radios()[1].click();
+    expect(data).toHaveBeenLastCalledWith(
+      expect.objectContaining({ installLocation: 'custom', customPath: '/etc/rclone.conf' })
+    );
   });
 
   it('has no axe violations', async () => {

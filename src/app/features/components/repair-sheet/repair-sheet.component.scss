@@ -105,16 +105,8 @@
   }
 
   .mount-toggle-card {
-    display: flex;
-    align-items: center;
-    gap: var(--space-md);
-    padding: var(--space-sm) var(--space-md);
-    box-shadow: 0 0 0 1px var(--border-color);
-    border-radius: var(--radius-md);
-    background: var(--bg-elevated);
-    transition: var(--transition-standard);
-
-    @include mount-toggle-card;
+    @include option-card;
+    @include option-card-row;
   }
 }
 
@@ -166,7 +158,7 @@ mat-icon[svgIcon="caret-down"] {
 
   .sheet-actions {
     padding: var(--space-sm) var(--space-md) var(--space-md);
-    flex-direction: column;
+    flex-direction: column-reverse;
     gap: var(--space-xs);
   }
 }

@@ -308,31 +308,109 @@
   color: var(--primary-color);
 }
 
-// Mount feature toggle card used in onboarding and repair-sheet
-@mixin mount-toggle-card {
-  .toggle-icon-wrapper {
-    @include feature-icon-badge;
+// The row of an option card: icon, title and description, then its control
+@mixin option-card-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  text-align: left;
+}
+
+// Card of a choice or a switch, used in onboarding, repair-sheet and installation-options
+@mixin option-card {
+  box-shadow: 0 0 0 1px var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  transition: var(--transition-standard);
+
+  &.selected {
+    background: rgba(var(--primary-color-rgb), 0.08);
+
+    .option-icon-wrapper {
+      transform: scale(1.06);
+    }
+
+    .option-check {
+      opacity: 1;
+      transform: scale(1);
+    }
   }
 
-  .toggle-body {
+  .option-icon-wrapper {
+    @include feature-icon-badge;
+    transition: var(--transition-standard);
+
+    &[data-tone] {
+      background: rgba(var(--tone-rgb), 0.14);
+      color: var(--tone);
+    }
+  }
+
+  .option-body {
     flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: var(--space-xxs);
 
-    .toggle-title {
+    .option-title {
       font-size: var(--font-size-base);
       font-weight: 600;
       color: var(--window-fg-color);
-      line-height: 1.3;
       margin: 0;
+      line-height: 1.3;
     }
 
-    .toggle-desc {
+    .option-desc {
       font-size: var(--font-size-sm);
+      font-weight: 400;
       color: var(--dim-color-text);
-      line-height: 1.4;
       margin: 0;
+      line-height: 1.4;
+    }
+  }
+
+  .option-check {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--primary-color);
+    opacity: 0;
+    transform: scale(0.5);
+    transition: var(--transition-fast);
+  }
+}
+
+// One-line text field with its icons or buttons beside the input, without a Material form field
+@mixin inline-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xxs) var(--space-xxs) var(--space-xxs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  background: var(--window-bg-color);
+  font-size: var(--font-size-md);
+  box-shadow: 0 0 0 1px var(--border-color);
+  transition: var(--transition-fast);
+
+  &:has(input:focus) {
+    box-shadow: 0 0 0 2px var(--primary-color);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--window-fg-color);
+    font-size: inherit;
+
+    &::placeholder {
+      color: var(--dim-color-text);
     }
   }
 }

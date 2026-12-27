@@ -845,7 +845,8 @@
       },
       "selectConfig": {
         "title": "Rclone Yapılandırmasını Seç",
-        "content": "Kullanılacak Rclone yapılandırma dosyasını seçin: varsayılan konum veya özel bir yapılandırma dosyası."
+        "content": "Kullanılacak Rclone yapılandırma dosyasını seçin: varsayılan konum veya özel bir yapılandırma dosyası.",
+        "editText": "Metin olarak yapıştır veya düzenle"
       },
       "passwordRequired": {
         "title": "Yapılandırma Parolası Gerekli",
@@ -885,12 +886,6 @@
       "testBinary": "Önce Dosyayı Test Et",
       "install": "Rclone Kur"
     },
-    "options": {
-      "recommended": "Önerilen",
-      "custom": "Özel",
-      "existing": "Mevcut",
-      "default": "Varsayılan"
-    },
     "actions": {
       "installPlugin": "Eklentiyi Kur",
       "installingPlugin": "Kuruluyor...",
@@ -925,13 +920,7 @@
       "inferredFromUrl": "URL'den çıkarıldı"
     },
     "installationOptions": {
-      "tabs": {
-        "quickFix": "Önerilen",
-        "custom": "Özel",
-        "existing": "Mevcut"
-      },
       "browse": "Gözat",
-      "testingAction": "Test ediliyor...",
       "test": "Test Et",
       "existingBinaryPlaceholder": "\/yol\/to\/rclone",
       "status": {
@@ -940,38 +929,34 @@
         "valid": "Geçerli ikili",
         "invalid": "Geçersiz ikili"
       },
-      "errors": {
-        "required": "Bu alan zorunludur"
-      },
       "modes": {
         "install": {
           "default": {
-            "description": "Varsayılan kurulum konumunu kullanın.",
-            "recommendation": "Çoğu kullanıcı için önerilir."
+            "title": "Önerilen",
+            "description": "Varsayılan kurulum konumunu kullanın."
           },
           "custom": {
+            "title": "Başka bir klasör",
             "description": "Özel bir kurulum yolu seçin.",
             "label": "Kurulum Yolu",
             "placeholder": "\/yol\/kurulum"
           },
           "existing": {
+            "title": "Zaten kurulu",
             "description": "Mevcut bir rclone ikili dosyasını kullanın.",
             "label": "İkili Dosya Yolu"
           }
         },
         "config": {
           "default": {
-            "description": "Varsayılan rclone yapılandırma dosyası konumunu kullanın.",
-            "recommendation": "Özel bir yapılandırmanız yoksa bu seçeneği seçin."
+            "title": "Varsayılan konum",
+            "description": "Özel bir yapılandırmanız yoksa bu seçeneği seçin."
           },
           "custom": {
+            "title": "Başka bir dosya",
             "description": "Özel bir rclone yapılandırma dosyası seçin.",
             "label": "Yapılandırma Dosyası",
             "placeholder": "\/yol\/rclone.conf"
-          },
-          "existing": {
-            "description": "Mevcut bir rclone ikili dosyasını seçin (isteğe bağlı).",
-            "label": "İkili Dosya Yolu"
           }
         }
       }
@@ -1347,8 +1332,6 @@
     "passwordManager": {
       "placeholder": "Rclone yapılandırma şifrenizi girin",
       "label": "Yapılandırma Şifresi",
-      "verifying": "Doğrulanıyor...",
-      "required": "Şifre gerekli",
       "remember": "Şifreyi hatırla",
       "keychain": "Sistem anahtarlığında saklandı"
     },
@@ -5112,10 +5095,6 @@
       "passwordRequired": "Parola gerekli",
       "mountPluginInstallFailed": "Eklenti kurulumu başarısız: {{error}}",
       "rcloneInstallFailed": "Rclone kurulumu başarısız: {{error}}"
-    },
-    "configTabs": {
-      "default": "Varsayılan",
-      "custom": "Özel"
     },
     "hideConfigOptions": "Seçenekleri Gizle",
     "useDifferentConfig": "Farklı Yapılandırma Kullan",

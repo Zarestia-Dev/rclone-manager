@@ -845,7 +845,8 @@
       },
       "selectConfig": {
         "title": "Select Rclone Config",
-        "content": "Choose the Rclone configuration file to use: the default location or a custom configuration file."
+        "content": "Choose the Rclone configuration file to use: the default location or a custom configuration file.",
+        "editText": "Paste or edit as text"
       },
       "passwordRequired": {
         "title": "Configuration Password Required",
@@ -885,12 +886,6 @@
       "testBinary": "Test Binary First",
       "install": "Install Rclone"
     },
-    "options": {
-      "recommended": "Recommended",
-      "custom": "Custom",
-      "existing": "Existing",
-      "default": "Default"
-    },
     "actions": {
       "installPlugin": "Install Plugin",
       "installingPlugin": "Installing...",
@@ -925,13 +920,7 @@
       "inferredFromUrl": "Inferred from URL"
     },
     "installationOptions": {
-      "tabs": {
-        "quickFix": "Recommended",
-        "custom": "Custom",
-        "existing": "Existing"
-      },
       "browse": "Browse",
-      "testingAction": "Testing...",
       "test": "Test",
       "existingBinaryPlaceholder": "\/path\/to\/rclone",
       "status": {
@@ -940,38 +929,34 @@
         "valid": "Valid binary",
         "invalid": "Invalid binary"
       },
-      "errors": {
-        "required": "This field is required"
-      },
       "modes": {
         "install": {
           "default": {
-            "description": "Use the standard installation location.",
-            "recommendation": "Recommended for most users."
+            "title": "Recommended",
+            "description": "Use the standard installation location."
           },
           "custom": {
+            "title": "Another folder",
             "description": "Choose a custom installation path.",
             "label": "Install Path",
             "placeholder": "\/path\/to\/install"
           },
           "existing": {
+            "title": "Already installed",
             "description": "Use an existing rclone binary.",
             "label": "Binary Path"
           }
         },
         "config": {
           "default": {
-            "description": "Use the default rclone config file location.",
-            "recommendation": "Select this if you don't have a custom config."
+            "title": "Default location",
+            "description": "Select this if you don't have a custom config."
           },
           "custom": {
+            "title": "Another file",
             "description": "Select a custom rclone config file.",
             "label": "Config File",
             "placeholder": "\/path\/to\/rclone.conf"
-          },
-          "existing": {
-            "description": "Use an existing rclone binary (optional).",
-            "label": "Binary Path"
           }
         }
       }
@@ -1347,8 +1332,6 @@
     "passwordManager": {
       "placeholder": "Enter your rclone config password",
       "label": "Configuration Password",
-      "verifying": "Verifying...",
-      "required": "Password required",
       "remember": "Remember password",
       "keychain": "Stored in system keychain"
     },
@@ -5112,10 +5095,6 @@
       "passwordRequired": "Password is required",
       "mountPluginInstallFailed": "Plugin installation failed: {{error}}",
       "rcloneInstallFailed": "Rclone installation failed: {{error}}"
-    },
-    "configTabs": {
-      "default": "Default",
-      "custom": "Custom"
     },
     "hideConfigOptions": "Hide Options",
     "useDifferentConfig": "Use Different Config",

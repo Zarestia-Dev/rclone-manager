@@ -859,7 +859,8 @@
       },
       "selectConfig": {
         "title": "Вибір конфігурації Rclone",
-        "content": "Виберіть файл конфігурації Rclone: типове розташування або власний файл конфігурації."
+        "content": "Виберіть файл конфігурації Rclone: типове розташування або власний файл конфігурації.",
+        "editText": "Вставити або редагувати як текст"
       },
       "passwordRequired": {
         "title": "Потрібен пароль конфігурації",
@@ -899,12 +900,6 @@
       "testBinary": "Спочатку перевірте виконуваний файл",
       "install": "Встановити Rclone"
     },
-    "options": {
-      "recommended": "Рекомендовано",
-      "custom": "Власний",
-      "existing": "Наявний",
-      "default": "Типовий"
-    },
     "actions": {
       "installPlugin": "Встановити плагін",
       "installingPlugin": "Встановлення...",
@@ -939,13 +934,7 @@
       "inferredFromUrl": "Визначено з URL"
     },
     "installationOptions": {
-      "tabs": {
-        "quickFix": "Рекомендовано",
-        "custom": "Власне",
-        "existing": "Наявне"
-      },
       "browse": "Огляд",
-      "testingAction": "Перевірка...",
       "test": "Перевірити",
       "existingBinaryPlaceholder": "\/path\/to\/rclone",
       "status": {
@@ -954,38 +943,34 @@
         "valid": "Дійсний виконуваний файл",
         "invalid": "Недійсний виконуваний файл"
       },
-      "errors": {
-        "required": "Це поле обовʼязкове"
-      },
       "modes": {
         "install": {
           "default": {
-            "description": "Використати стандартне розташування встановлення.",
-            "recommendation": "Рекомендовано для більшості користувачів."
+            "title": "Рекомендовано",
+            "description": "Використати стандартне розташування встановлення."
           },
           "custom": {
+            "title": "Інша тека",
             "description": "Виберіть власний шлях встановлення.",
             "label": "Шлях встановлення",
             "placeholder": "\/path\/to\/install"
           },
           "existing": {
+            "title": "Уже встановлено",
             "description": "Використати наявний виконуваний файл rclone.",
             "label": "Шлях до виконуваного файлу"
           }
         },
         "config": {
           "default": {
-            "description": "Використати типове розташування файлу конфігурації rclone.",
-            "recommendation": "Виберіть це, якщо у вас немає власної конфігурації."
+            "title": "Типове розташування",
+            "description": "Виберіть це, якщо у вас немає власної конфігурації."
           },
           "custom": {
+            "title": "Інший файл",
             "description": "Виберіть власний файл конфігурації rclone.",
             "label": "Файл конфігурації",
             "placeholder": "\/path\/to\/rclone.conf"
-          },
-          "existing": {
-            "description": "Використати наявний виконуваний файл rclone (необовʼязково).",
-            "label": "Шлях до виконуваного файлу"
           }
         }
       }
@@ -1377,8 +1362,6 @@
     "passwordManager": {
       "placeholder": "Введіть пароль конфігурації rclone",
       "label": "Пароль конфігурації",
-      "verifying": "Перевірка...",
-      "required": "Потрібен пароль",
       "remember": "Запамʼятати пароль",
       "keychain": "Зберігається у системному сховищі ключів"
     },
@@ -5264,10 +5247,6 @@
       "passwordRequired": "Пароль обовʼязковий",
       "mountPluginInstallFailed": "Не вдалося встановити плагін: {{error}}",
       "rcloneInstallFailed": "Не вдалося встановити Rclone: {{error}}"
-    },
-    "configTabs": {
-      "default": "Типова",
-      "custom": "Власна"
     },
     "hideConfigOptions": "Приховати параметри",
     "useDifferentConfig": "Використати іншу конфігурацію",
