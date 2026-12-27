@@ -138,11 +138,10 @@ async fn download_and_install(
     info: MountPluginInfo,
     cancel_token: &CancellationToken,
 ) -> Result<String, String> {
-    let tmp = std::env::temp_dir().join("rclone_temp");
-    std::fs::create_dir_all(&tmp)
+    let tmp = tempfile::tempdir()
         .map_err(|e| crate::localized_error!("backendErrors.file.ioError", "error" => e))?;
 
-    let local_file = tmp.join(&info.filename);
+    let local_file = tmp.path().join(&info.filename);
     let size = stream_download_to_file(
         app_handle,
         &info.download_url,
@@ -156,9 +155,7 @@ async fn download_and_install(
         |stage| provision_state.set_stage(ProvisionComponent::MountPlugin, stage, size, None);
 
     enter(ProvisionStage::Installing);
-    let result = install_with_elevation(&local_file).await;
-    let _ = std::fs::remove_file(&local_file);
-    result?;
+    install_with_elevation(&local_file).await?;
 
     for attempt in 1..=5 {
         if check_mount_plugin_installed() {

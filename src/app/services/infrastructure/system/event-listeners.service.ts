@@ -38,7 +38,6 @@ import {
   SystemStatusPayload,
   UpdateInfo,
   DownloadStatus,
-  EngineErrorType,
   ActiveOperationsSummary,
   PROVISION_PROGRESS,
   ProvisionProgressPayload,
@@ -101,70 +100,6 @@ export class EventListenersService extends TauriBaseService {
       filter(event => event.status === 'restarted'),
       map(event => event.payload as { reason: string }),
       filter(payload => !reason || payload.reason === reason)
-    );
-  }
-
-  listenToRcloneEnginePathError(): Observable<void> {
-    return this.listenToEngineStatus().pipe(
-      filter(event => event.status === 'pathError'),
-      map(() => undefined)
-    );
-  }
-
-  listenToRcloneEngineVersionError(): Observable<{ version: string; required: string }> {
-    return this.listenToEngineStatus().pipe(
-      filter(event => event.status === 'versionError'),
-      map(event => event.payload as { version: string; required: string })
-    );
-  }
-
-  listenToRcloneEnginePasswordError(): Observable<void> {
-    return this.listenToEngineStatus().pipe(
-      filter(event => event.status === 'passwordError'),
-      map(() => undefined)
-    );
-  }
-
-  listenToRcloneEngineAuthError(): Observable<{ message: string }> {
-    return this.listenToEngineStatus().pipe(
-      filter(
-        (event): event is { status: 'authError'; payload: { message: string } } =>
-          event.status === 'authError'
-      ),
-      map(event => event.payload)
-    );
-  }
-
-  listenToRcloneEnginePortError(): Observable<{ port: number; message: string }> {
-    return this.listenToEngineStatus().pipe(
-      filter(
-        (event): event is { status: 'portError'; payload: { port: number; message: string } } =>
-          event.status === 'portError'
-      ),
-      map(event => event.payload)
-    );
-  }
-
-  listenToEngineErrorState(): Observable<EngineErrorType> {
-    return this.listenToEngineStatus().pipe(
-      map(state => {
-        switch (state.status) {
-          case 'passwordError':
-            return 'password' as const;
-          case 'authError':
-            return 'auth' as const;
-          case 'pathError':
-            return 'path' as const;
-          case 'versionError':
-            return 'version' as const;
-          case 'portError':
-            return 'port' as const;
-          case 'error':
-            return 'generic' as const;
-          default:
-            return null;
-        }
-      })
     );
   }
 

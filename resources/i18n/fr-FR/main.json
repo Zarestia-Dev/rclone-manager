@@ -4551,7 +4551,6 @@
     },
     "security": {
       "passwordEmpty": "Mot de passe ne peut pas être vide",
-      "noPasswordStored": "Aucun mot de passe enregistré",
       "incorrectPassword": "Mot de passe incorrect pour la configuration de rclone",
       "storeFailed": "Échec de l'enregistrement du mot de passe : {{error}}",
       "encryptFailed": "Échec du chiffrement de la configuration : {{error}}",
@@ -4981,10 +4980,7 @@
     "titles": {
       "missingRclone": "Rclone Manquant",
       "missingMountPlugin": "Monter le plugin manquant",
-      "corruptConfig": "Configuration corrompue",
-      "backendError": "Erreur Backend",
       "passwordRequired": "Mot de passe requis",
-      "systemIssue": "Problème Système",
       "versionTooOld": "Rclone obsolète",
       "authRequired": "Authentification requise",
       "portInUse": "Port déjà utilisé"
@@ -4992,11 +4988,8 @@
     "messages": {
       "missingRclone": "Le binaire rclone n'a pas été trouvé. Veuillez l'installer pour continuer.",
       "missingMountPlugin": "Le plugin de montage est requis pour le montage des dépôts distants. Installez-le pour activer cette fonctionnalité.",
-      "corruptConfig": "Le fichier de configuration de rclone semble corrompu. Restaurer à partir de la sauvegarde ?",
-      "backendError": "Le backend de rclone est inaccessible. Redémarrer le moteur peut corriger cela.",
       "passwordRequired": "La configuration de votre rclone est chiffrée. Veuillez entrer votre mot de passe.",
       "versionTooOld": "Votre version de rclone est antérieure à {{required}}. Veuillez la mettre à jour pour continuer.",
-      "defaultParams": "Un composant système ne fonctionne pas correctement.",
       "authRequired": "Le serveur a rejeté la connexion en raison d'un échec d'authentification.",
       "remoteAuthRequired": "Le backend distant a rejeté la connexion en raison d'un échec d'authentification. Veuillez vérifier vos identifiants.",
       "portInUse": "Le port {{port}} est déjà occupé par une autre application ou connexion. Choisissez un autre port pour continuer."
@@ -5004,10 +4997,8 @@
     "progress": {
       "installingRclone": "Installation de rclone...",
       "installingPlugin": "Installation du Plugin...",
-      "restoringBackup": "Restauration de la configuration...",
       "restartingEngine": "Redémarrage du Moteur...",
       "applyingPassword": "Déverrouillage...",
-      "repairing": "Réparation ...",
       "configuring": "Configuration..."
     },
     "mountPreference": {
@@ -5017,12 +5008,10 @@
     "actions": {
       "installRclone": "Installer rclone",
       "installPlugin": "Installer un plugin",
-      "restoreBackup": "Restaurer la sauvegarde",
       "restartEngine": "Redémarrez le moteur",
       "submitPassword": "Déverrouiller",
       "changePort": "Appliquer le port & Redémarrer",
       "configureBackend": "Configurer le backend",
-      "repair": "Réparer",
       "saveAndClose": "Enregistrer et fermer"
     },
     "portConfig": {
@@ -5051,14 +5040,6 @@
         "issue": "Plugin manquant",
         "action": "Installer le plugin"
       },
-      "configCorrupt": {
-        "issue": "Config invalide",
-        "action": "Restaurer la sauvegarde"
-      },
-      "backendUnreachable": {
-        "issue": "API injoignable",
-        "action": "Redémarrez le moteur"
-      },
       "rclonePassword": {
         "issue": "Configuration chiffrée",
         "action": "Déverrouiller"
@@ -5080,19 +5061,12 @@
       "selectConfigFirst": "Veuillez d'abord sélectionner un fichier de configuration",
       "fixValidationErrors": "Merci de corriger les erreurs de validation",
       "enterPasswordFirst": "Veuillez entrer un mot de passe",
-      "accountLocked": "Le compte est bloqué",
       "selectInstallPathFirst": "Veuillez sélectionner un chemin d'installation",
       "selectBinaryFirst": "Veuillez sélectionner un binaire",
       "invalidBinary": "Le binaire sélectionné est invalide",
       "testBinaryFirst": "Veuillez d'abord tester le binaire"
     },
-    "passwordErrors": {
-      "invalid": "Mot de passe incorrect",
-      "locked": "Compte bloqué en raison d'un trop grand nombre de tentatives",
-      "generic": "Erreur : {{error}}"
-    },
     "errors": {
-      "passwordRequired": "Mot de passe requis",
       "mountPluginInstallFailed": "L'installation du plugin a échoué : {{error}}",
       "rcloneInstallFailed": "Échec de l'installation de rclone : {{error}}"
     },

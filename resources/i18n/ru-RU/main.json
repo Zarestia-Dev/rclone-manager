@@ -4701,7 +4701,6 @@
     },
     "security": {
       "passwordEmpty": "Пароль не может быть пустым",
-      "noPasswordStored": "Сохранённый пароль отсутствует",
       "incorrectPassword": "Неверный пароль конфигурации rclone",
       "storeFailed": "Не удалось сохранить пароль: {{error}}",
       "encryptFailed": "Не удалось зашифровать конфигурацию: {{error}}",
@@ -5133,10 +5132,7 @@
     "titles": {
       "missingRclone": "Rclone не найден",
       "missingMountPlugin": "Отсутствует компонент подключения дисков",
-      "corruptConfig": "Конфигурация повреждена",
-      "backendError": "Ошибка бэкенда",
       "passwordRequired": "Требуется пароль",
-      "systemIssue": "Системная проблема",
       "versionTooOld": "Rclone устарел",
       "authRequired": "Требуется аутентификация",
       "portInUse": "Порт уже используется"
@@ -5144,11 +5140,8 @@
     "messages": {
       "missingRclone": "Исполняемый файл rclone не найден. Установите его, чтобы продолжить.",
       "missingMountPlugin": "Для подключения удалённых хранилищ как дисков требуется дополнительный компонент. Установите его, чтобы включить эту функцию.",
-      "corruptConfig": "Файл конфигурации rclone повреждён. Восстановить его из резервной копии?",
-      "backendError": "Бэкенд rclone недоступен. Перезапуск движка может решить проблему.",
       "passwordRequired": "Конфигурация rclone зашифрована. Введите пароль.",
       "versionTooOld": "Версия rclone ниже {{required}}. Обновите её, чтобы продолжить.",
-      "defaultParams": "Один из системных компонентов работает неправильно.",
       "authRequired": "Бэкенд отклонил подключение из-за ошибки аутентификации.",
       "remoteAuthRequired": "Удаленный бэкенд отклонил подключение из-за ошибки аутентификации. Пожалуйста, проверьте учетные данные.",
       "portInUse": "Порт {{port}} уже занят другим приложением или подключением. Выберите другой порт для продолжения."
@@ -5156,10 +5149,8 @@
     "progress": {
       "installingRclone": "Установка Rclone...",
       "installingPlugin": "Установка компонента...",
-      "restoringBackup": "Восстановление конфигурации...",
       "restartingEngine": "Перезапуск движка...",
       "applyingPassword": "Разблокировка...",
-      "repairing": "Исправление...",
       "configuring": "Настройка..."
     },
     "mountPreference": {
@@ -5169,12 +5160,10 @@
     "actions": {
       "installRclone": "Установить Rclone",
       "installPlugin": "Установить компонент",
-      "restoreBackup": "Восстановить резервную копию",
       "restartEngine": "Перезапустить движок",
       "submitPassword": "Разблокировать",
       "changePort": "Применить порт и перезапустить",
       "configureBackend": "Настроить бэкенд",
-      "repair": "Исправить",
       "saveAndClose": "Сохранить и закрыть"
     },
     "portConfig": {
@@ -5203,14 +5192,6 @@
         "issue": "Компонент отсутствует",
         "action": "Установить компонент"
       },
-      "configCorrupt": {
-        "issue": "Конфигурация некорректна",
-        "action": "Восстановить резервную копию"
-      },
-      "backendUnreachable": {
-        "issue": "API недоступен",
-        "action": "Перезапустить движок"
-      },
       "rclonePassword": {
         "issue": "Конфигурация зашифрована",
         "action": "Разблокировать"
@@ -5232,19 +5213,12 @@
       "selectConfigFirst": "Сначала выберите файл конфигурации",
       "fixValidationErrors": "Исправьте ошибки проверки",
       "enterPasswordFirst": "Сначала введите пароль",
-      "accountLocked": "Учётная запись заблокирована",
       "selectInstallPathFirst": "Сначала выберите путь установки",
       "selectBinaryFirst": "Сначала выберите исполняемый файл",
       "invalidBinary": "Выбран некорректный исполняемый файл",
       "testBinaryFirst": "Сначала проверьте исполняемый файл"
     },
-    "passwordErrors": {
-      "invalid": "Неверный пароль",
-      "locked": "Учётная запись заблокирована из-за большого числа попыток",
-      "generic": "Ошибка: {{error}}"
-    },
     "errors": {
-      "passwordRequired": "Введите пароль",
       "mountPluginInstallFailed": "Не удалось установить компонент: {{error}}",
       "rcloneInstallFailed": "Не удалось установить Rclone: {{error}}"
     },

@@ -4551,7 +4551,6 @@
     },
     "security": {
       "passwordEmpty": "Şifre boş olamaz",
-      "noPasswordStored": "Kayıtlı şifre yok",
       "incorrectPassword": "Rclone yapılandırması için yanlış şifre",
       "storeFailed": "Şifre kaydedilemedi: {{error}}",
       "encryptFailed": "Yapılandırma şifrelenemedi: {{error}}",
@@ -4981,10 +4980,7 @@
     "titles": {
       "missingRclone": "Rclone Eksik",
       "missingMountPlugin": "Bağlama Eklentisi Eksik",
-      "corruptConfig": "Yapılandırma Bozuk",
-      "backendError": "Arka Uç Hatası",
       "passwordRequired": "Parola Gerekli",
-      "systemIssue": "Sistem Sorunu",
       "versionTooOld": "Rclone Eski",
       "authRequired": "Kimlik Doğrulama Gerekli",
       "portInUse": "Bağlantı Noktası Zaten Kullanımda"
@@ -4992,11 +4988,8 @@
     "messages": {
       "missingRclone": "Rclone ikili dosyası bulunamadı. Devam etmek için lütfen kurun.",
       "missingMountPlugin": "Uzak bağlantıları bağlamak için bağlama eklentisi gereklidir. Bu özelliği etkinleştirmek için kurun.",
-      "corruptConfig": "Rclone yapılandırma dosyası bozuk görünüyor. Yedekten geri yüklensin mi?",
-      "backendError": "Rclone arka ucuna ulaşılamıyor. Motoru yeniden başlatmak bunu düzeltebilir.",
       "passwordRequired": "Rclone yapılandırmanız şifrelenmiş. Lütfen parolanızı girin.",
       "versionTooOld": "Rclone sürümünüz {{required}} sürümünden daha eski. Devam etmek için lütfen güncelleyin.",
-      "defaultParams": "Bir sistem bileşeni düzgün çalışmıyor.",
       "authRequired": "Kimlik doğrulama hatası nedeniyle bağlantı reddedildi.",
       "remoteAuthRequired": "Uzak backend, kimlik doğrulama hatası nedeniyle bağlantıyı reddetti. Lütfen kimlik bilgilerinizi kontrol edin.",
       "portInUse": "{{port}} bağlantı noktası başka bir uygulama veya bağlantı tarafından kullanılıyor. Devam etmek için farklı bir bağlantı noktası seçin."
@@ -5004,10 +4997,8 @@
     "progress": {
       "installingRclone": "Rclone Kuruluyor...",
       "installingPlugin": "Eklenti Kuruluyor...",
-      "restoringBackup": "Yapılandırma Geri Yükleniyor...",
       "restartingEngine": "Motor Yeniden Başlatılıyor...",
       "applyingPassword": "Kilit Açılıyor...",
-      "repairing": "Onarılıyor...",
       "configuring": "Yapılandırılıyor..."
     },
     "mountPreference": {
@@ -5017,12 +5008,10 @@
     "actions": {
       "installRclone": "Rclone Kur",
       "installPlugin": "Eklenti Kur",
-      "restoreBackup": "Yedeği Geri Yükle",
       "restartEngine": "Motoru Yeniden Başlat",
       "submitPassword": "Kilidi Aç",
       "changePort": "Bağlantı Noktasını Uygula ve Yeniden Başlat",
       "configureBackend": "Backend'i Yapılandır",
-      "repair": "Onar",
       "saveAndClose": "Kaydet ve Kapat"
     },
     "portConfig": {
@@ -5051,14 +5040,6 @@
         "issue": "Eklenti eksik",
         "action": "Eklentiyi Kur"
       },
-      "configCorrupt": {
-        "issue": "Yapılandırma geçersiz",
-        "action": "Yedeği Geri Yükle"
-      },
-      "backendUnreachable": {
-        "issue": "API ulaşılamaz",
-        "action": "Motoru Yeniden Başlat"
-      },
       "rclonePassword": {
         "issue": "Şifreli yapılandırma",
         "action": "Kilidi Aç"
@@ -5080,19 +5061,12 @@
       "selectConfigFirst": "Lütfen önce bir yapılandırma dosyası seçin",
       "fixValidationErrors": "Lütfen doğrulama hatalarını düzeltin",
       "enterPasswordFirst": "Lütfen bir parola girin",
-      "accountLocked": "Hesap kilitlendi",
       "selectInstallPathFirst": "Lütfen bir kurulum yolu seçin",
       "selectBinaryFirst": "Lütfen bir ikili dosya seçin",
       "invalidBinary": "Seçilen ikili dosya geçersiz",
       "testBinaryFirst": "Lütfen önce ikili dosyayı test edin"
     },
-    "passwordErrors": {
-      "invalid": "Geçersiz parola",
-      "locked": "Çok fazla deneme nedeniyle hesap kilitlendi",
-      "generic": "Hata: {{error}}"
-    },
     "errors": {
-      "passwordRequired": "Parola gerekli",
       "mountPluginInstallFailed": "Eklenti kurulumu başarısız: {{error}}",
       "rcloneInstallFailed": "Rclone kurulumu başarısız: {{error}}"
     },

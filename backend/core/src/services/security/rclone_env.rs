@@ -6,24 +6,28 @@ use log::{debug, info};
 
 pub const CONFIG_PASS_VAR: &str = "RCLONE_CONFIG_PASS";
 
-/// Loads the Local backend's stored config password, if it has one.
-pub fn load_stored_config_password(manager: &AppSettingsManager) {
+/// The config password stored for the Local backend, if it has one.
+pub fn stored_config_password(manager: &AppSettingsManager) -> Result<Option<String>, String> {
     let local = manager
         .sub_settings("connections")
-        .map_err(|e| format!("Failed to access connections sub-settings: {e}"))
-        .and_then(|connections| {
-            connections
-                .get_value(LOCAL_BACKEND_NAME)
-                .map_err(|e| format!("Failed to load Local connection settings: {e}"))
-        });
-    match local {
-        Ok(local) => match local.get("config_password").and_then(|v| v.as_str()) {
-            Some(password) if !password.is_empty() => {
-                set_config_password(password);
-                info!("Loaded the stored rclone config password");
-            }
-            _ => debug!("No stored credentials found during initialization"),
-        },
+        .map_err(|e| format!("Failed to access connections settings: {e}"))?
+        .get_value(LOCAL_BACKEND_NAME)
+        .map_err(|e| format!("Failed to load Local connection settings: {e}"))?;
+    Ok(local
+        .get("config_password")
+        .and_then(|v| v.as_str())
+        .filter(|password| !password.is_empty())
+        .map(str::to_owned))
+}
+
+/// Hands the stored config password, if there is one, to this process.
+pub fn load_stored_config_password(manager: &AppSettingsManager) {
+    match stored_config_password(manager) {
+        Ok(Some(password)) => {
+            set_config_password(&password);
+            info!("Loaded the stored rclone config password");
+        }
+        Ok(None) => debug!("No stored credentials found during initialization"),
         Err(e) => debug!("{e}"),
     }
 }

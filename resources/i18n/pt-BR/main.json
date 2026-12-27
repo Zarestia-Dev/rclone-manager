@@ -4551,7 +4551,6 @@
     },
     "security": {
       "passwordEmpty": "A senha não pode estar vazia",
-      "noPasswordStored": "Nenhuma senha armazenada",
       "incorrectPassword": "Senha de acesso incorreta para configuração do rclone",
       "storeFailed": "Falha ao armazenar senha: {{error}}",
       "encryptFailed": "Falha ao criptografar a configuração: {{error}}",
@@ -4981,10 +4980,7 @@
     "titles": {
       "missingRclone": "Faltando Rclone",
       "missingMountPlugin": "Plugin de Montagem Faltando",
-      "corruptConfig": "Configuração Corrompida",
-      "backendError": "Erro no Backend",
       "passwordRequired": "É necessário senha",
-      "systemIssue": "Problema no Sistema",
       "versionTooOld": "Rclone está desatualizado",
       "authRequired": "Autenticação Necessária",
       "portInUse": "Porta já em uso"
@@ -4992,11 +4988,8 @@
     "messages": {
       "missingRclone": "O binário Rclone não foi encontrado. Por favor instale-o para continuar.",
       "missingMountPlugin": "O plug-in de montagem é necessário para montar os repositórios remotos. Instale-o para habilitar essa funcionalidade.",
-      "corruptConfig": "O arquivo de configuração do Rclone parece estar corrompido. Restaurar a partir da reserva de segurança?",
-      "backendError": "O backend do Rclone está indisponível. Reiniciar o motor pode resolver esse problema.",
       "passwordRequired": "A configuração de seu Rclone está criptografada. Por favor insira sua senha.",
       "versionTooOld": "Sua versão do rclone é mais antiga que {{required}}. Por favor atualize para continuar.",
-      "defaultParams": "Um componente do sistema não está funcionando corretamente.",
       "authRequired": "O backend rejeitou a conexão devido a uma falha na autenticação.",
       "remoteAuthRequired": "O backend remoto rejeitou a conexão devido a uma falha de autenticação. Verifique suas credenciais.",
       "portInUse": "A porta {{port}} já está ocupada por outro aplicativo ou conexão. Escolha uma porta diferente para continuar."
@@ -5004,10 +4997,8 @@
     "progress": {
       "installingRclone": "Instalando o Rclone...",
       "installingPlugin": "Instalando o plugin...",
-      "restoringBackup": "Restaurando a configuração...",
       "restartingEngine": "Reiniciando Motor...",
       "applyingPassword": "Desbloqueando...",
-      "repairing": "Reparando...",
       "configuring": "Configurando..."
     },
     "mountPreference": {
@@ -5017,12 +5008,10 @@
     "actions": {
       "installRclone": "Instale o Rclone",
       "installPlugin": "Instale o Plugin",
-      "restoreBackup": "Restaurar Backup",
       "restartEngine": "Reiniciar o Motor",
       "submitPassword": "Desbloquear",
       "changePort": "Aplicar Porta & Reiniciar",
       "configureBackend": "Configurar backend",
-      "repair": "Reparar",
       "saveAndClose": "Salvar e fechar"
     },
     "portConfig": {
@@ -5051,14 +5040,6 @@
         "issue": "Plug-in faltando",
         "action": "Instale o Plugin"
       },
-      "configCorrupt": {
-        "issue": "Configuração inválida",
-        "action": "Restaurar Backup"
-      },
-      "backendUnreachable": {
-        "issue": "API não alcançável",
-        "action": "Reiniciar Motor"
-      },
       "rclonePassword": {
         "issue": "Configuracao criptografada",
         "action": "Desbloquear"
@@ -5080,19 +5061,12 @@
       "selectConfigFirst": "Por favor selecione um arquivo de configuração primeiro.",
       "fixValidationErrors": "Verifique e corrija erros de validação",
       "enterPasswordFirst": "Por favor, insira uma senha",
-      "accountLocked": "A conta está bloqueada",
       "selectInstallPathFirst": "Selecione o caminho da instalação",
       "selectBinaryFirst": "Selecione um binário",
       "invalidBinary": "O binário selecionado é inválido",
       "testBinaryFirst": "Por favor, teste o binário primeiro."
     },
-    "passwordErrors": {
-      "invalid": "Senha inválida",
-      "locked": "Conteúdo bloqueado devido a muitas tentativas",
-      "generic": "Erro: {{error}}"
-    },
     "errors": {
-      "passwordRequired": "A senha é necessária",
       "mountPluginInstallFailed": "A instalação do plug-in falhou: {{error}}",
       "rcloneInstallFailed": "Instalação do rclone falhou: {{error}}"
     },

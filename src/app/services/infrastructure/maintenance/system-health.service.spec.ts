@@ -10,11 +10,15 @@ import { AppSettingsService } from '../../settings/app-settings.service';
 import { RclonePasswordService } from '../../security/rclone-password.service';
 import { EventListenersService } from '../system/event-listeners.service';
 import { BackendService } from '../system/backend.service';
-import { RepairSheetType, SettingMetadata } from '@app/types';
+import { EngineFailure, EngineStatus, RepairSheetType, SettingMetadata } from '@app/types';
 
 describe('SystemHealthService', () => {
   let service: SystemHealthService;
-  let systemInfoMock: { isRcloneAvailable: ReturnType<typeof vi.fn> };
+  let systemInfoMock: {
+    isRcloneAvailable: ReturnType<typeof vi.fn>;
+    getEngineFailure: ReturnType<typeof vi.fn>;
+  };
+  let engineStatus: Subject<EngineStatus>;
   let installationMock: { isMountPluginInstalled: ReturnType<typeof vi.fn> };
   let appSettingsMock: {
     selectSetting: ReturnType<typeof vi.fn>;
@@ -22,17 +26,10 @@ describe('SystemHealthService', () => {
   };
   let rclonePasswordMock: {
     isConfigEncrypted: ReturnType<typeof vi.fn>;
-    getStoredPassword: ReturnType<typeof vi.fn>;
-    validatePassword: ReturnType<typeof vi.fn>;
-    setConfigPasswordEnv: ReturnType<typeof vi.fn>;
+    unlockWithStoredPassword: ReturnType<typeof vi.fn>;
   };
   let eventListenersMock: {
-    listenToRcloneEngineReady: ReturnType<typeof vi.fn>;
-    listenToRcloneEnginePathError: ReturnType<typeof vi.fn>;
-    listenToRcloneEngineVersionError: ReturnType<typeof vi.fn>;
-    listenToRcloneEnginePasswordError: ReturnType<typeof vi.fn>;
-    listenToRcloneEngineAuthError: ReturnType<typeof vi.fn>;
-    listenToRcloneEnginePortError: ReturnType<typeof vi.fn>;
+    listenToEngineStatus: ReturnType<typeof vi.fn>;
     listenToMountPluginInstalled: ReturnType<typeof vi.fn>;
   };
   let backendMock: {
@@ -52,9 +49,11 @@ describe('SystemHealthService', () => {
   beforeEach(() => {
     skipSettingSubject = new Subject<SettingMetadata | undefined>();
     mountPluginInstalledEvent = new Subject<void>();
+    engineStatus = new Subject<EngineStatus>();
 
     systemInfoMock = {
       isRcloneAvailable: vi.fn().mockResolvedValue(true),
+      getEngineFailure: vi.fn().mockResolvedValue(null),
     };
 
     installationMock = {
@@ -68,18 +67,11 @@ describe('SystemHealthService', () => {
 
     rclonePasswordMock = {
       isConfigEncrypted: vi.fn().mockResolvedValue(false),
-      getStoredPassword: vi.fn().mockResolvedValue(null),
-      validatePassword: vi.fn().mockResolvedValue(true),
-      setConfigPasswordEnv: vi.fn().mockResolvedValue(undefined),
+      unlockWithStoredPassword: vi.fn().mockResolvedValue(false),
     };
 
     eventListenersMock = {
-      listenToRcloneEngineReady: vi.fn().mockReturnValue(of(undefined)),
-      listenToRcloneEnginePathError: vi.fn().mockReturnValue(of(undefined)),
-      listenToRcloneEngineVersionError: vi.fn().mockReturnValue(of(undefined)),
-      listenToRcloneEnginePasswordError: vi.fn().mockReturnValue(of(undefined)),
-      listenToRcloneEngineAuthError: vi.fn().mockReturnValue(of({ message: 'auth error' })),
-      listenToRcloneEnginePortError: vi.fn().mockReturnValue(of({ port: 51900, message: 'error' })),
+      listenToEngineStatus: vi.fn().mockReturnValue(engineStatus.asObservable()),
       listenToMountPluginInstalled: vi
         .fn()
         .mockReturnValue(mountPluginInstalledEvent.asObservable()),
@@ -111,6 +103,121 @@ describe('SystemHealthService', () => {
     });
 
     service = TestBed.inject(SystemHealthService);
+  });
+
+  describe('engine failures', () => {
+    const failures: [EngineFailure, RepairSheetType][] = [
+      [{ status: 'passwordError' }, RepairSheetType.RCLONE_PASSWORD],
+      [{ status: 'pathError' }, RepairSheetType.RCLONE_BINARY],
+      [
+        { status: 'versionError', payload: { version: '1.0.0', required: '1.76.0' } },
+        RepairSheetType.RCLONE_VERSION,
+      ],
+      [{ status: 'authError', payload: { message: '401' } }, RepairSheetType.RCLONE_AUTH],
+      [{ status: 'portError', payload: { port: 1, message: '' } }, RepairSheetType.RCLONE_PORT],
+    ];
+    let dismissed: Subject<unknown>;
+    let dismiss: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      dismissed = new Subject();
+      dismiss = vi.fn();
+      bottomSheetMock.open.mockReturnValue({ afterDismissed: () => dismissed, dismiss });
+    });
+
+    const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve));
+    const expectSheet = (type: RepairSheetType, times = 1): Promise<void> =>
+      vi.waitFor(() => {
+        expect(bottomSheetMock.open).toHaveBeenCalledTimes(times);
+        expect(bottomSheetMock.open).toHaveBeenLastCalledWith(
+          expect.anything(),
+          expect.objectContaining({ data: expect.objectContaining({ type }) })
+        );
+      });
+
+    it.each(failures)('shows %o that happened before the app was ready', async (failure, type) => {
+      systemInfoMock.getEngineFailure.mockResolvedValue(failure);
+      service.setOnboardingCompleted(true);
+      await expectSheet(type);
+      expect(service.engineFailure()).toEqual(failure);
+    });
+
+    it.each(failures)('shows %o once when it is sent repeatedly', async (failure, type) => {
+      systemInfoMock.getEngineFailure.mockResolvedValue(failure);
+      service.setOnboardingCompleted(true);
+      engineStatus.next(failure);
+      engineStatus.next(failure);
+      await expectSheet(type);
+      await settle();
+      await expectSheet(type);
+    });
+
+    it('leaves failures to onboarding until it is completed, but reports them', async () => {
+      engineStatus.next({ status: 'passwordError' });
+      await settle();
+      expect(bottomSheetMock.open).not.toHaveBeenCalled();
+      expect(service.engineFailure()).toEqual({ status: 'passwordError' });
+    });
+
+    it('has no sheet for a failure without a repair', async () => {
+      service.setOnboardingCompleted(true);
+      await settle();
+      engineStatus.next({ status: 'error', payload: { message: 'unreachable' } });
+      await settle();
+      expect(bottomSheetMock.open).not.toHaveBeenCalled();
+      expect(service.engineFailure()?.status).toBe('error');
+    });
+
+    it('keeps the sheet when only the connection is ready, and closes it with the engine', async () => {
+      systemInfoMock.getEngineFailure.mockResolvedValue({ status: 'passwordError' });
+      service.setOnboardingCompleted(true);
+      await expectSheet(RepairSheetType.RCLONE_PASSWORD);
+
+      engineStatus.next({ status: 'ready' });
+      await settle();
+      expect(dismiss).not.toHaveBeenCalled();
+
+      systemInfoMock.getEngineFailure.mockResolvedValue(null);
+      engineStatus.next({ status: 'ready' });
+      await vi.waitFor(() => expect(dismiss).toHaveBeenCalledOnce());
+      expect(service.engineFailure()).toBeNull();
+    });
+
+    it('replaces the sheet when the engine fails for another reason', async () => {
+      service.setOnboardingCompleted(true);
+      await settle();
+      engineStatus.next({ status: 'pathError' });
+      await expectSheet(RepairSheetType.RCLONE_BINARY);
+      engineStatus.next({ status: 'passwordError' });
+      expect(dismiss).toHaveBeenCalledOnce();
+      await expectSheet(RepairSheetType.RCLONE_PASSWORD, 2);
+    });
+
+    it('does not open a sheet for a failure that ended while the sheet loaded', async () => {
+      service.setOnboardingCompleted(true);
+      await settle();
+      engineStatus.next({ status: 'pathError' });
+      engineStatus.next({ status: 'error', payload: { message: '' } });
+      await settle();
+      expect(bottomSheetMock.open).not.toHaveBeenCalled();
+    });
+
+    it('asks again when the engine still fails after a repair', async () => {
+      systemInfoMock.getEngineFailure.mockResolvedValue({ status: 'passwordError' });
+      service.setOnboardingCompleted(true);
+      await expectSheet(RepairSheetType.RCLONE_PASSWORD);
+      dismissed.next('success');
+      await expectSheet(RepairSheetType.RCLONE_PASSWORD, 2);
+    });
+
+    it('does not replace an engine sheet with the one of the mount plugin', async () => {
+      systemInfoMock.getEngineFailure.mockResolvedValue({ status: 'pathError' });
+      service.setOnboardingCompleted(true);
+      await expectSheet(RepairSheetType.RCLONE_BINARY);
+      installationMock.isMountPluginInstalled.mockResolvedValue(false);
+      await service.checkMountPluginAndPromptRepair();
+      await expectSheet(RepairSheetType.RCLONE_BINARY);
+    });
   });
 
   describe('why rclone cannot be used', () => {
@@ -169,6 +276,13 @@ describe('SystemHealthService', () => {
     service.configEncrypted.set(true);
     expect(service.passwordRequired()).toBe(true);
     service.markPasswordUnlocked();
+    expect(service.passwordRequired()).toBe(false);
+  });
+
+  it('does not ask for a password that is stored', async () => {
+    rclonePasswordMock.isConfigEncrypted.mockResolvedValue(true);
+    rclonePasswordMock.unlockWithStoredPassword.mockResolvedValue(true);
+    await service.checkConfigEncryption();
     expect(service.passwordRequired()).toBe(false);
   });
 

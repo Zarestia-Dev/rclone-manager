@@ -1,6 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import {
   BandwidthLimitResponse,
+  EngineFailure,
   LocalAddresses,
   LocalDiskUsage,
   SystemStatusPayload,
@@ -53,6 +54,11 @@ export class SystemInfoService extends TauriBaseService {
    */
   async getSystemStatusSnapshot(): Promise<SystemStatusPayload> {
     return this.invokeCommand<SystemStatusPayload>('get_system_status_snapshot');
+  }
+
+  /** Why the engine cannot start, for a window that opened after the status event was sent. */
+  async getEngineFailure(): Promise<EngineFailure | null> {
+    return this.invokeCommand<EngineFailure | null>('get_engine_failure');
   }
 
   /**

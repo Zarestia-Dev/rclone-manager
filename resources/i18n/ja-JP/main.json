@@ -4476,7 +4476,6 @@
     },
     "security": {
       "passwordEmpty": "パスワードを空欄にすることはできません",
-      "noPasswordStored": "保存されているパスワードはありません",
       "incorrectPassword": "rclone設定のパスワードが正しくありません",
       "storeFailed": "パスワードの保存に失敗しました: {{error}}",
       "encryptFailed": "設定の暗号化に失敗しました: {{error}}",
@@ -4905,10 +4904,7 @@
     "titles": {
       "missingRclone": "Rcloneが見つかりません",
       "missingMountPlugin": "マウントプラグインが見つかりません",
-      "corruptConfig": "設定ファイルが破損しています",
-      "backendError": "バックエンドエラー",
       "passwordRequired": "パスワードが必要です",
-      "systemIssue": "システムの問題",
       "versionTooOld": "Rcloneが古すぎます",
       "authRequired": "認証が必要です",
       "portInUse": "ポートは既に使用されています"
@@ -4916,11 +4912,8 @@
     "messages": {
       "missingRclone": "rclone実行ファイルが見つかりませんでした。続行するにはインストールしてください。",
       "missingMountPlugin": "リモートのマウントにはマウントプラグインが必要です。この機能を有効にするにはインストールしてください。",
-      "corruptConfig": "rclone設定ファイルが破損している可能性があります。バックアップから復元しますか?",
-      "backendError": "rcloneバックエンドに接続できません。エンジンを再起動すると解消する場合があります。",
       "passwordRequired": "rclone設定ファイルが暗号化されています。パスワードを入力してください。",
       "versionTooOld": "お使いのrcloneバージョンは {{required}} より古いです。続行するには更新してください。",
-      "defaultParams": "システムコンポーネントが正常に機能していません。",
       "authRequired": "認証失敗のためバックエンドへの接続が拒否されました。",
       "remoteAuthRequired": "認証エラーのため、リモートバックエンドが接続を拒否しました。認証情報を確認してください。",
       "portInUse": "ポート {{port}} は別のアプリケーションまたは接続によって既に使用されています。続行するには別のポートを選択してください。"
@@ -4928,10 +4921,8 @@
     "progress": {
       "installingRclone": "Rcloneをインストール中...",
       "installingPlugin": "プラグインをインストール中...",
-      "restoringBackup": "設定を復元中...",
       "restartingEngine": "エンジンを再起動中...",
       "applyingPassword": "ロック解除中...",
-      "repairing": "修復中...",
       "configuring": "設定中..."
     },
     "mountPreference": {
@@ -4941,12 +4932,10 @@
     "actions": {
       "installRclone": "Rcloneをインストール",
       "installPlugin": "プラグインをインストール",
-      "restoreBackup": "バックアップを復元",
       "restartEngine": "エンジンを再起動",
       "submitPassword": "ロック解除",
       "changePort": "ポートを適用して再起動",
       "configureBackend": "バックエンドを設定",
-      "repair": "修復",
       "saveAndClose": "保存して閉じる"
     },
     "portConfig": {
@@ -4975,14 +4964,6 @@
         "issue": "プラグイン未検出",
         "action": "プラグインをインストール"
       },
-      "configCorrupt": {
-        "issue": "無効な設定",
-        "action": "バックアップを復元"
-      },
-      "backendUnreachable": {
-        "issue": "API応答なし",
-        "action": "エンジンを再起動"
-      },
       "rclonePassword": {
         "issue": "暗号化された設定",
         "action": "ロック解除"
@@ -5004,19 +4985,12 @@
       "selectConfigFirst": "最初に設定ファイルを選択してください",
       "fixValidationErrors": "検証エラーを修正してください",
       "enterPasswordFirst": "パスワードを入力してください",
-      "accountLocked": "アカウントがロックされています",
       "selectInstallPathFirst": "インストールパスを選択してください",
       "selectBinaryFirst": "実行ファイルを選択してください",
       "invalidBinary": "選択された実行ファイルは無効です",
       "testBinaryFirst": "最初に実行ファイルをテストしてください"
     },
-    "passwordErrors": {
-      "invalid": "無効なパスワードです",
-      "locked": "試行回数が多すぎるためアカウントがロックされました",
-      "generic": "エラー: {{error}}"
-    },
     "errors": {
-      "passwordRequired": "パスワードは必須です",
       "mountPluginInstallFailed": "プラグインのインストールに失敗しました: {{error}}",
       "rcloneInstallFailed": "Rcloneのインストールに失敗しました: {{error}}"
     },

@@ -105,11 +105,6 @@ export interface ExportModalData {
   defaultExportType?: ExportType;
 }
 
-export interface PasswordPromptResult {
-  password: string;
-  stored: boolean;
-}
-
 export type Theme = 'light' | 'dark' | 'system';
 
 export type ConnectionStatus = 'online' | 'offline' | 'checking';

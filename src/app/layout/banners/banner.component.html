@@ -82,33 +82,18 @@
 
 <mat-toolbar
   class="slide-banner engine-error-banner"
-  [class.visible]="!!engineError()"
+  [class.visible]="!!engineBanner()"
   role="alert"
 >
-  @if (engineError(); as errorType) {
-    @switch (errorType) {
-      @case ('password') {
-        <mat-icon svgIcon="key"></mat-icon>
-      }
-      @case ('auth') {
-        <mat-icon svgIcon="lock"></mat-icon>
-      }
-      @case ('port') {
-        <mat-icon svgIcon="server"></mat-icon>
-      }
-      @default {
-        <mat-icon svgIcon="circle-exclamation"></mat-icon>
-      }
-    }
+  @if (engineBanner(); as banner) {
+    <mat-icon [svgIcon]="banner.icon"></mat-icon>
     <div class="banner-text-group">
-      <span class="banner-message">{{ 'banners.engine.' + errorType + '.title' | translate }}</span>
-      @if (errorType === 'auth') {
-        <span class="banner-subtitle">{{ 'banners.engine.auth.subtitle' | translate }}</span>
-      } @else {
-        <span class="banner-subtitle">{{
-          'banners.engine.' + errorType + '.subtitle' | translate: { required: minRcloneVersion() }
-        }}</span>
-      }
+      <span class="banner-message">{{
+        'banners.engine.' + banner.key + '.title' | translate
+      }}</span>
+      <span class="banner-subtitle">{{
+        'banners.engine.' + banner.key + '.subtitle' | translate: { required: minRcloneVersion() }
+      }}</span>
     </div>
   }
 </mat-toolbar>

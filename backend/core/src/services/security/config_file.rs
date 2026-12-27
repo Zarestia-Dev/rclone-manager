@@ -313,12 +313,8 @@ async fn rclone_reads(
     password: Option<&str>,
 ) -> Result<Value, String> {
     use crate::services::security::rclone_env::CONFIG_PASS_VAR;
-    let mut command = crate::services::check_binaries::build_rclone_command(
-        app,
-        None,
-        Some(file),
-        Some(&["config", "dump", "--ask-password=false"]),
-    );
+    let mut command = crate::services::check_binaries::build_rclone_command(app, Some(file));
+    command.args(["config", "dump", "--ask-password=false"]);
     if let Some(password) = password {
         command.env(CONFIG_PASS_VAR, password);
     }

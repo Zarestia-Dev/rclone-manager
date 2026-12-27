@@ -4476,7 +4476,6 @@
     },
     "security": {
       "passwordEmpty": "密碼不能為空",
-      "noPasswordStored": "未儲存密碼",
       "incorrectPassword": "rclone 設定密碼錯誤",
       "storeFailed": "儲存密碼失敗：{{error}}",
       "encryptFailed": "加密設定失敗：{{error}}",
@@ -4905,10 +4904,7 @@
     "titles": {
       "missingRclone": "缺少 Rclone",
       "missingMountPlugin": "缺少掛載外掛程式",
-      "corruptConfig": "設定已損壞",
-      "backendError": "後端錯誤",
       "passwordRequired": "需要密碼",
-      "systemIssue": "系統問題",
       "versionTooOld": "Rclone 版本過舊",
       "authRequired": "需要身分驗證",
       "portInUse": "連線埠已被佔用"
@@ -4916,11 +4912,8 @@
     "messages": {
       "missingRclone": "未找到 rclone 可執行檔案，請安裝後繼續。",
       "missingMountPlugin": "掛載遠端連線需要掛載外掛程式，請安裝以啟用此功能。",
-      "corruptConfig": "rclone 設定檔案似乎已損壞，是否從備份恢復？",
-      "backendError": "rclone 後端無法訪問，重新啟動引擎可能修復此問題。",
       "passwordRequired": "rclone 設定已加密，請輸入密碼。",
       "versionTooOld": "您的 rclone 版本低於 {{required}}。請更新以繼續。",
-      "defaultParams": "系統元件執行異常。",
       "authRequired": "由於身分驗證失敗，後端拒絕了連線。",
       "remoteAuthRequired": "由於身份驗證失敗，遠端後端拒絕了連線。請檢查您的憑證。",
       "portInUse": "連線埠 {{port}} 已被其他應用程式或連線佔用。請選擇其他連線埠以繼續。"
@@ -4928,10 +4921,8 @@
     "progress": {
       "installingRclone": "正在安裝 Rclone…",
       "installingPlugin": "正在安裝外掛程式…",
-      "restoringBackup": "正在恢復設定…",
       "restartingEngine": "正在重新啟動引擎…",
       "applyingPassword": "正在解鎖…",
-      "repairing": "正在修復…",
       "configuring": "正在設定…"
     },
     "mountPreference": {
@@ -4941,12 +4932,10 @@
     "actions": {
       "installRclone": "安裝 Rclone",
       "installPlugin": "安裝外掛程式",
-      "restoreBackup": "恢復備份",
       "restartEngine": "重新啟動引擎",
       "submitPassword": "解鎖",
       "changePort": "套用連線埠並重新啟動",
       "configureBackend": "設定後端",
-      "repair": "修復",
       "saveAndClose": "儲存並關閉"
     },
     "portConfig": {
@@ -4975,14 +4964,6 @@
         "issue": "缺少外掛程式",
         "action": "安裝外掛程式"
       },
-      "configCorrupt": {
-        "issue": "設定無效",
-        "action": "恢復備份"
-      },
-      "backendUnreachable": {
-        "issue": "API 無法訪問",
-        "action": "重新啟動引擎"
-      },
       "rclonePassword": {
         "issue": "設定已加密",
         "action": "解鎖"
@@ -5004,19 +4985,12 @@
       "selectConfigFirst": "請先選擇設定檔案",
       "fixValidationErrors": "請修復校驗錯誤",
       "enterPasswordFirst": "請輸入密碼",
-      "accountLocked": "賬號已鎖定",
       "selectInstallPathFirst": "請選擇安裝路徑",
       "selectBinaryFirst": "請選擇可執行檔案",
       "invalidBinary": "所選檔案無效",
       "testBinaryFirst": "請先檢測檔案"
     },
-    "passwordErrors": {
-      "invalid": "密碼無效",
-      "locked": "嘗試次數過多，賬號已鎖定",
-      "generic": "錯誤：{{error}}"
-    },
     "errors": {
-      "passwordRequired": "需要密碼",
       "mountPluginInstallFailed": "外掛程式安裝失敗：{{error}}",
       "rcloneInstallFailed": "Rclone 安裝失敗: {{error}}"
     },

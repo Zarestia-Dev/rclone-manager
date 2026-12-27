@@ -1,5 +1,5 @@
 use crate::context::AppHandle;
-use log::{debug, error, info, warn};
+use log::{debug, error, info};
 use std::sync::atomic::Ordering;
 
 #[cfg(feature = "librclone")]
@@ -28,12 +28,33 @@ pub fn mark_startup_complete(app: &AppHandle) {
 const API_READY_TIMEOUT_SECS: u64 = 10;
 
 impl RcApiEngine {
+    /// Starts the engine and reports why when it cannot start.
     pub async fn init(&mut self, app: &AppHandle) {
-        if self.validate_config(app).await {
-            start(self, app).await;
-        } else {
-            warn!("Engine startup aborted due to configuration validation failure");
+        let before = self.phase.clone();
+        if self.try_start(app).await {
+            return;
         }
+        emit_failure(&self.phase);
+        // The poller keeps retrying, so only a new failure raises a notification.
+        if self.phase != before {
+            notify_failure(app, &self.phase);
+        }
+    }
+
+    /// Ends in `Running` (returns `true`) or in the failed phase that says why not.
+    async fn try_start(&mut self, app: &AppHandle) -> bool {
+        self.mark_starting();
+        match self.validate_config(app).await {
+            #[cfg(feature = "librclone")]
+            Ok(()) => start_librclone(self, app).await,
+            #[cfg(not(feature = "librclone"))]
+            Ok(()) => start_daemon(self, app).await,
+            Err(e) => self.mark_failed(&e),
+        }
+        if !self.is_running() {
+            error!("Rclone engine failed to start: {}", self.phase);
+        }
+        self.is_running()
     }
 
     pub async fn shutdown(&mut self, _app: &AppHandle) {
@@ -69,96 +90,27 @@ impl RcApiEngine {
 }
 
 #[cfg(not(feature = "librclone"))]
-pub async fn set_engine_updating(app: &AppHandle, updating: bool) {
-    let state = app.state::<EngineState>();
-    let mut engine = state.lock().await;
-    engine.set_updating(updating);
-}
-
-#[cfg(not(feature = "librclone"))]
 pub async fn shutdown_engine(app: &AppHandle) {
     let state = app.state::<EngineState>();
     let mut engine = state.lock().await;
     engine.shutdown(app).await;
 }
 
-#[cfg(not(feature = "librclone"))]
-pub async fn resume_engine(app: &AppHandle) {
-    let state = app.state::<EngineState>();
-    let mut engine = state.lock().await;
-    engine.clear_errors();
-    if matches!(engine.phase, EnginePhase::Updating) {
-        engine.mark_stopped();
-    }
-}
-
-/// Clear the engine's failed state so the next `start()` attempt can proceed.
-///
-/// This is called when switching backends — a failure from the *old* backend
-/// (e.g. `FailedOther "remote unreachable"`, `FailedAuth`, `FailedPassword`)
-/// is irrelevant to the *new* backend. Without this, `start()` sees the
-/// stale `start_block_reason()` and bails out immediately, leaving the engine
-/// stuck until the app restarts.
-///
-/// Works on both desktop and mobile (librclone) since `clear_errors` is
-/// platform-agnostic. The `Updating` phase handling is desktop-only and
-/// lives in [`resume_engine`].
-pub async fn clear_engine_errors(app: &AppHandle) {
-    let state = app.state::<EngineState>();
-    let mut engine = state.lock().await;
-    let was_failed = engine.phase.is_failed();
-    engine.clear_errors();
-    drop(engine);
-    if was_failed {
-        log::info!("Cleared stale engine error state before backend switch retry");
-    }
-}
-
-/// Tauri command: clear the engine's auth-failed (or any failed) state and
-/// immediately retry `start_engine_if_not_running`.
-///
-/// Called from the repair sheet's "Clear & Retry" button when the user has
-/// fixed the backend credentials and wants the engine to retry without
-/// restarting the whole app.
-pub async fn clear_engine_auth_error(app: AppHandle) -> Result<(), String> {
-    log::info!("Clearing engine auth error and retrying start");
-    clear_engine_errors(&app).await;
+/// Tries to start an engine that failed, after the user fixed the cause.
+pub async fn retry_engine_start(app: AppHandle) -> Result<(), String> {
     start_engine_if_not_running(&app).await;
     Ok(())
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct EngineStatusInfo {
-    pub running: bool,
-    pub should_exit: bool,
-    pub updating: bool,
-    pub auth_failed: bool,
-}
-
-impl From<&EnginePhase> for EngineStatusInfo {
-    fn from(phase: &EnginePhase) -> Self {
-        Self {
-            running: phase.is_operational(),
-            should_exit: phase.is_shutting_down(),
-            #[cfg(not(feature = "librclone"))]
-            updating: matches!(phase, EnginePhase::Updating),
-            #[cfg(feature = "librclone")]
-            updating: false,
-            auth_failed: phase.is_auth_failure(),
-        }
-    }
-}
-
-impl EngineStatusInfo {
-    #[must_use]
-    pub fn should_skip_poll(self) -> bool {
-        !self.running || self.updating || self.should_exit
-    }
-}
-
 /// Read without the engine's lock, so it answers at once while the engine starts.
-pub async fn get_engine_status(app: &AppHandle) -> EngineStatusInfo {
-    EngineStatusInfo::from(&*app.state::<EnginePhaseWatch>().0.borrow())
+pub fn engine_phase(app: &AppHandle) -> EnginePhase {
+    app.state::<EnginePhaseWatch>().0.borrow().clone()
+}
+
+/// Why the engine cannot start, or `None` while nothing blocks it. The status events are sent
+/// once, so an interface that opens after a failure asks for it here.
+pub async fn get_engine_failure(app: AppHandle) -> Result<Option<EngineStatus>, String> {
+    Ok(EngineStatus::failure(&engine_phase(&app)))
 }
 
 /// Waits until the engine runs, for at most `timeout` when one is given. Returns `false`
@@ -179,10 +131,16 @@ pub async fn wait_until_running(app: &AppHandle, timeout: Option<std::time::Dura
     }
 }
 
+/// Nothing would stop an engine that starts once the app shuts down.
+fn is_shutting_down(app: &AppHandle) -> bool {
+    app.try_state::<RcloneState>()
+        .is_some_and(|state| state.is_shutting_down())
+}
+
 pub async fn start_engine_if_not_running(app: &AppHandle) {
     let state = app.state::<EngineState>();
     let mut engine = state.lock().await;
-    if !engine.is_running() {
+    if !engine.is_running() && !is_shutting_down(app) {
         engine.init(app).await;
     }
 }
@@ -199,9 +157,6 @@ pub async fn select_local_engine(app: &AppHandle) {
         restart_and_report(app, "local_selected").await;
         return;
     }
-    if engine.is_running() {
-        engine.mark_stopped();
-    }
     engine.init(app).await;
 }
 
@@ -211,71 +166,32 @@ pub async fn mark_engine_dead(app: &AppHandle) {
     engine.mark_stopped();
 }
 
-/// Re-emit the current engine phase as a block status event.
-///
-/// Used by callers (e.g. the poller) that mutate the engine phase directly
-/// and need the frontend / notifications to pick up the new state without
-/// going through `start()`.
-pub async fn emit_block_status_for_phase(app: &AppHandle) {
-    let phase = current_phase(app).await;
-    emit_block_status(app, &phase);
-}
-
-/// Re-emit the current engine phase to the frontend without raising a notification,
-/// for a phase whose notification was already sent when it began.
-pub async fn emit_current_phase_status(app: &AppHandle) {
-    let phase = current_phase(app).await;
-    emit_phase_status(&phase);
-}
-
-async fn current_phase(app: &AppHandle) -> EnginePhase {
+/// The running engine began to reject our credentials.
+pub async fn mark_engine_auth_failed(app: &AppHandle, message: String) {
     let state = app.state::<EngineState>();
-    let engine = state.lock().await;
-    engine.phase.clone()
+    let mut engine = state.lock().await;
+    engine.mark_auth_failed(message);
+    emit_failure(&engine.phase);
+    notify_failure(app, &engine.phase);
 }
 
-pub async fn start(engine: &mut RcApiEngine, app: &AppHandle) {
-    if let Some(blocking_phase) = engine.start_block_reason() {
-        debug!("Engine cannot start: {blocking_phase}");
-        emit_block_status(app, blocking_phase);
-        return;
+fn emit_failure(phase: &EnginePhase) {
+    if let Some(status) = EngineStatus::failure(phase) {
+        crate::services::bridge::emit(RCLONE_ENGINE_STATUS_CHANGED, status);
     }
-
-    #[cfg(feature = "librclone")]
-    start_librclone(engine, app).await;
-    #[cfg(not(feature = "librclone"))]
-    start_daemon(engine, app).await;
 }
 
-fn emit_block_status(app: &AppHandle, phase: &EnginePhase) {
-    match phase {
-        EnginePhase::FailedPassword => {
-            notify(
-                app,
-                NotificationEvent::Engine(EngineStage::PasswordRequired),
-            );
-        }
-        EnginePhase::FailedAuth { message } => {
-            notify(
-                app,
-                NotificationEvent::Engine(EngineStage::AuthFailed {
-                    error: message.clone(),
-                }),
-            );
-        }
+fn notify_failure(app: &AppHandle, phase: &EnginePhase) {
+    let stage = match phase {
+        EnginePhase::FailedPassword => EngineStage::PasswordRequired,
+        EnginePhase::FailedAuth { message } => EngineStage::AuthFailed {
+            error: message.clone(),
+        },
         #[cfg(not(feature = "librclone"))]
-        EnginePhase::FailedPath => {
-            notify(app, NotificationEvent::Engine(EngineStage::BinaryNotFound));
-        }
-        _ => {}
-    }
-
-    emit_phase_status(phase);
-}
-
-fn emit_phase_status(phase: &EnginePhase) {
-    let status: EngineStatus = phase.into();
-    crate::services::bridge::emit(RCLONE_ENGINE_STATUS_CHANGED, status);
+        EnginePhase::FailedPath => EngineStage::BinaryNotFound,
+        _ => return,
+    };
+    notify(app, NotificationEvent::Engine(stage));
 }
 
 /// Desktop path: decide whether we need to spawn / respawn the rcd daemon,
@@ -335,12 +251,11 @@ async fn start_daemon(engine: &mut RcApiEngine, app: &AppHandle) {
                     "name" => &backend.name,
                     "address" => format!("{}:{}", backend.host, backend.port)
                 ));
-                emit_block_status(app, &engine.phase);
                 return;
             }
             // Local backend: there's a stale rcd on our port with different
             // credentials. Kill it and spawn our own below.
-            warn!(
+            log::warn!(
                 "Local port {} has an rcd that rejected our credentials — \
                  killing and respawning with fresh auth",
                 backend.port
@@ -358,7 +273,6 @@ async fn start_daemon(engine: &mut RcApiEngine, app: &AppHandle) {
                     "name" => &backend.name,
                     "address" => format!("{}:{}", backend.host, backend.port)
                 ));
-                emit_block_status(app, &engine.phase);
                 return;
             }
             // Local backend: nothing is listening on the port. Good — spawn
@@ -391,11 +305,10 @@ async fn start_daemon(engine: &mut RcApiEngine, app: &AppHandle) {
                         "port" => backend.port
                     ),
                 );
-                emit_block_status(app, &engine.phase);
                 return;
             }
             HealthStatus::Healthy => {
-                warn!(
+                log::warn!(
                     "Port {} became healthy after kill — reusing existing rcd",
                     backend.port
                 );
@@ -418,7 +331,6 @@ async fn start_daemon(engine: &mut RcApiEngine, app: &AppHandle) {
             backend.port,
             crate::localized_error!("backendErrors.rclone.portInUse", "port" => backend.port),
         );
-        emit_block_status(app, &engine.phase);
         return;
     }
 
@@ -431,7 +343,7 @@ async fn start_daemon(engine: &mut RcApiEngine, app: &AppHandle) {
             match engine.wait_until_ready(app, API_READY_TIMEOUT_SECS).await {
                 Ok(()) => {
                     engine.mark_running();
-                    info!("Rclone API started on port {}", engine.current_api_port);
+                    info!("Rclone API started on port {}", backend.port);
                     super::post_start::run_post_start_setup(app).await;
                 }
                 Err(WaitReadyError::RcAuthFailed) => {
@@ -441,7 +353,6 @@ async fn start_daemon(engine: &mut RcApiEngine, app: &AppHandle) {
                         "backendErrors.rclone.rcAuthFailed",
                         "error" => "HTTP 401"
                     ));
-                    emit_block_status(app, &engine.phase);
                 }
                 Err(WaitReadyError::ProcessDied) => {
                     error!("Rclone process exited during startup");
@@ -454,31 +365,24 @@ async fn start_daemon(engine: &mut RcApiEngine, app: &AppHandle) {
                                 "port" => backend.port
                             ),
                         );
-                        emit_block_status(app, &engine.phase);
                     } else {
-                        handle_start_failure(
-                            engine,
-                            app,
-                            crate::localized_error!("backendErrors.rclone.exitedDuringStartup"),
-                        );
+                        engine.mark_other_failed(crate::localized_error!(
+                            "backendErrors.rclone.exitedDuringStartup"
+                        ));
                     }
                 }
                 Err(WaitReadyError::Timeout) => {
                     error!("Failed to start Rclone API within {API_READY_TIMEOUT_SECS}s");
                     let _ = engine.kill_process(app).await;
-                    handle_start_failure(
-                        engine,
-                        app,
-                        crate::localized_error!(
-                            "backendErrors.rclone.startupTimeout",
-                            "seconds" => API_READY_TIMEOUT_SECS
-                        ),
-                    );
+                    engine.mark_other_failed(crate::localized_error!(
+                        "backendErrors.rclone.startupTimeout",
+                        "seconds" => API_READY_TIMEOUT_SECS
+                    ));
                 }
             }
         }
         Err(e) => {
-            handle_start_failure(engine, app, e.to_string());
+            engine.mark_failed(&e);
         }
     }
 }
@@ -493,23 +397,11 @@ async fn start_librclone(engine: &mut RcApiEngine, app: &AppHandle) {
             super::post_start::run_post_start_setup(app).await;
         }
         Err(e) => {
-            handle_start_failure(
-                engine,
-                app,
+            engine.mark_other_failed(
                 crate::localized_error!("backendErrors.rclone.librcloneInitFailed", "error" => e),
             );
         }
     }
-}
-
-fn handle_start_failure(engine: &mut RcApiEngine, app: &AppHandle, e: String) {
-    error!("Rclone engine failed to start: {e}");
-
-    if !engine.phase.is_failed() {
-        engine.mark_other_failed(e);
-    }
-
-    emit_block_status(app, &engine.phase);
 }
 
 pub fn restart_for_config_change(app: &AppHandle, change_type: &str) {
@@ -531,6 +423,10 @@ pub async fn restart_for_config_change_and_wait(app: &AppHandle, change_type: &s
 }
 
 async fn restart_and_report(app: &AppHandle, change_type: &str) -> bool {
+    if is_shutting_down(app) {
+        info!("Not restarting the engine for the {change_type} change: the app shuts down");
+        return false;
+    }
     // The engine changes are the Local engine's. While a remote is selected, the Local engine
     // keeps its mounts and jobs and restarts once it is selected again.
     #[cfg(not(feature = "librclone"))]
@@ -542,7 +438,7 @@ async fn restart_and_report(app: &AppHandle, change_type: &str) -> bool {
             .local_restart_pending = true;
         return false;
     }
-    match restart_engine(app, change_type).await {
+    match restart_engine(app).await {
         Ok(()) => {
             info!("Engine restarted for {change_type} change");
             crate::services::bridge::emit(
@@ -556,24 +452,16 @@ async fn restart_and_report(app: &AppHandle, change_type: &str) -> bool {
         }
         Err(e) => {
             error!("Failed to restart engine for {change_type} change: {e}");
-            crate::services::bridge::emit(
-                RCLONE_ENGINE_STATUS_CHANGED,
-                EngineStatus::Error {
-                    message: e.to_string(),
-                },
-            );
             notify(
                 app,
-                NotificationEvent::Engine(EngineStage::RestartFailed {
-                    error: e.to_string(),
-                }),
+                NotificationEvent::Engine(EngineStage::RestartFailed { error: e }),
             );
             false
         }
     }
 }
 
-async fn restart_engine(app: &AppHandle, change_type: &str) -> super::error::EngineResult<()> {
+async fn restart_engine(app: &AppHandle) -> Result<(), String> {
     let engine_state = app.state::<EngineState>();
     let mut engine = engine_state.lock().await;
 
@@ -588,26 +476,43 @@ async fn restart_engine(app: &AppHandle, change_type: &str) -> super::error::Eng
     }
     #[cfg(feature = "librclone")]
     {
-        log::info!("Restarting librclone (finalize + initialize) for {change_type} change");
-        crate::utils::spawn_blocking(crate::rclone::backend::rclone_ffi::restart)
-            .await
-            .map_err(|error| EngineError::RestartFailed(error.to_string()))?;
+        if let Err(error) =
+            crate::utils::spawn_blocking(crate::rclone::backend::rclone_ffi::restart).await
+        {
+            engine.mark_other_failed(crate::localized_error!(
+                "backendErrors.rclone.restartFailed",
+                "error" => error
+            ));
+            emit_failure(&engine.phase);
+            return Err(failure_message(&engine.phase));
+        }
     }
 
-    if !engine.validate_config(app).await {
-        return Err(EngineError::ConfigValidationFailed(format!(
-            "Configuration validation failed after {change_type} change"
-        )));
-    }
-
-    start(&mut engine, app).await;
-
-    if engine.is_running() {
+    if engine.try_start(app).await {
         Ok(())
     } else {
-        Err(EngineError::RestartFailed(
-            "Engine failed to start after restart".to_string(),
-        ))
+        emit_failure(&engine.phase);
+        Err(failure_message(&engine.phase))
+    }
+}
+
+fn failure_message(phase: &EnginePhase) -> String {
+    match phase {
+        #[cfg(not(feature = "librclone"))]
+        EnginePhase::FailedPath => EngineError::RcloneNotFound.to_string(),
+        #[cfg(not(feature = "librclone"))]
+        EnginePhase::FailedVersion { version, required } => EngineError::VersionTooOld {
+            version: version.clone(),
+            required: required.clone(),
+        }
+        .to_string(),
+        #[cfg(not(feature = "librclone"))]
+        EnginePhase::FailedPort { message, .. } => message.clone(),
+        EnginePhase::FailedPassword => EngineError::PasswordRequired.to_string(),
+        EnginePhase::FailedAuth { message } | EnginePhase::FailedOther { message } => {
+            message.clone()
+        }
+        other => other.to_string(),
     }
 }
 
@@ -616,6 +521,61 @@ mod tests {
     use super::*;
     use crate::rclone::backend::BackendManager;
     use crate::utils::constants::LOCAL_BACKEND_NAME;
+
+    #[tokio::test]
+    async fn a_failure_can_be_read_after_its_event_was_sent() {
+        let app = AppHandle::default();
+        let mut engine = RcApiEngine::default();
+        app.manage(engine.phase_watch());
+        assert_eq!(get_engine_failure(app.clone()).await, Ok(None));
+
+        engine.mark_password_failed();
+        assert_eq!(
+            get_engine_failure(app.clone()).await,
+            Ok(Some(EngineStatus::PasswordError))
+        );
+
+        engine.mark_running();
+        assert_eq!(get_engine_failure(app).await, Ok(None));
+    }
+
+    #[tokio::test]
+    async fn an_engine_that_failed_is_checked_again_and_reports_its_new_failure() {
+        let app = AppHandle::default();
+        let mut engine = RcApiEngine::default();
+        app.manage(engine.phase_watch());
+        engine.mark_auth_failed("of the backend selected before".into());
+
+        // Without a backend manager the configuration cannot be validated.
+        assert!(!engine.try_start(&app).await);
+
+        assert!(matches!(engine.phase, EnginePhase::FailedOther { .. }));
+        assert_eq!(
+            get_engine_failure(app).await,
+            Ok(EngineStatus::failure(&engine.phase))
+        );
+        assert!(failure_message(&engine.phase).contains("configValidationFailed"));
+    }
+
+    #[tokio::test]
+    async fn the_engine_does_not_start_once_the_app_shuts_down() {
+        let app = AppHandle::default();
+        let engine = RcApiEngine::default();
+        app.manage(engine.phase_watch());
+        app.manage(EngineState::new(engine));
+        app.manage(RcloneState::new(
+            reqwest::Client::new(),
+            std::sync::Arc::new(
+                crate::rclone::backend::routing_transport::RoutingTransport::new(app.clone()),
+            ),
+        ));
+        app.state::<RcloneState>().set_shutting_down();
+
+        start_engine_if_not_running(&app).await;
+        assert!(!restart_and_report(&app, "test").await);
+
+        assert_eq!(engine_phase(&app), EnginePhase::Stopped);
+    }
 
     /// If this regresses, shutdown kills the listener's owner, which is the test process itself.
     #[tokio::test]

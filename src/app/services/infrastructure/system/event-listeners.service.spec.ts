@@ -92,14 +92,14 @@ describe('EventListenersService', () => {
     const ready = vi.fn();
     const all = service.listenToEngineStatus().subscribe(event => statuses.push(event));
     const onlyReady = service.listenToRcloneEngineReady().subscribe(ready);
-    const updating: EngineStatus = { status: 'updating' };
+    const failed: EngineStatus = { status: 'pathError' };
     const available: EngineStatus = { status: 'ready' };
 
     sseEventSubject.next({ event: 'unrelated', payload: available });
-    sseEventSubject.next({ event: RCLONE_ENGINE_STATUS_CHANGED, payload: updating });
+    sseEventSubject.next({ event: RCLONE_ENGINE_STATUS_CHANGED, payload: failed });
     expect(ready).not.toHaveBeenCalled();
     sseEventSubject.next({ event: RCLONE_ENGINE_STATUS_CHANGED, payload: available });
-    expect(statuses).toEqual([updating, available]);
+    expect(statuses).toEqual([failed, available]);
     expect(ready).toHaveBeenCalledExactlyOnceWith(undefined);
     expect(TestBed.inject(SseClientService).listen).toHaveBeenCalledExactlyOnceWith(
       RCLONE_ENGINE_STATUS_CHANGED

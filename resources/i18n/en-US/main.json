@@ -4551,7 +4551,6 @@
     },
     "security": {
       "passwordEmpty": "Password cannot be empty",
-      "noPasswordStored": "No password stored",
       "incorrectPassword": "Incorrect password for rclone configuration",
       "storeFailed": "Failed to store password: {{error}}",
       "encryptFailed": "Failed to encrypt configuration: {{error}}",
@@ -4981,10 +4980,7 @@
     "titles": {
       "missingRclone": "Rclone Missing",
       "missingMountPlugin": "Mount Plugin Missing",
-      "corruptConfig": "Configuration Corrupt",
-      "backendError": "Backend Error",
       "passwordRequired": "Password Required",
-      "systemIssue": "System Issue",
       "versionTooOld": "Rclone Outdated",
       "authRequired": "Authentication Required",
       "portInUse": "Port Already In Use"
@@ -4992,11 +4988,8 @@
     "messages": {
       "missingRclone": "The rclone binary could not be found. Please install it to continue.",
       "missingMountPlugin": "The mount plugin is required for mounting remotes. Install it to enable this feature.",
-      "corruptConfig": "The rclone configuration file appears to be corrupt. Restore from backup?",
-      "backendError": "The rclone backend is unreachable. Restarting the engine may fix this.",
       "passwordRequired": "Your rclone configuration is encrypted. Please enter your password.",
       "versionTooOld": "Your rclone version is older than {{required}}. Please update it to continue.",
-      "defaultParams": "A system component is not functioning correctly.",
       "authRequired": "The backend rejected the connection due to an authentication failure.",
       "remoteAuthRequired": "The remote backend rejected the connection due to an authentication failure. Please check your credentials.",
       "portInUse": "Port {{port}} is already occupied by another application or connection. Choose a different port to continue."
@@ -5004,10 +4997,8 @@
     "progress": {
       "installingRclone": "Installing Rclone...",
       "installingPlugin": "Installing Plugin...",
-      "restoringBackup": "Restoring Config...",
       "restartingEngine": "Restarting Engine...",
       "applyingPassword": "Unlocking...",
-      "repairing": "Repairing...",
       "configuring": "Configuring..."
     },
     "mountPreference": {
@@ -5017,12 +5008,10 @@
     "actions": {
       "installRclone": "Install Rclone",
       "installPlugin": "Install Plugin",
-      "restoreBackup": "Restore Backup",
       "restartEngine": "Restart Engine",
       "submitPassword": "Unlock",
       "changePort": "Apply Port & Restart",
       "configureBackend": "Configure Backend",
-      "repair": "Repair",
       "saveAndClose": "Save & Close"
     },
     "portConfig": {
@@ -5051,14 +5040,6 @@
         "issue": "Plugin missing",
         "action": "Install Plugin"
       },
-      "configCorrupt": {
-        "issue": "Config invalid",
-        "action": "Restore Backup"
-      },
-      "backendUnreachable": {
-        "issue": "API unreachable",
-        "action": "Restart Engine"
-      },
       "rclonePassword": {
         "issue": "Encrypted config",
         "action": "Unlock"
@@ -5080,19 +5061,12 @@
       "selectConfigFirst": "Please select a configuration file first",
       "fixValidationErrors": "Please fix validation errors",
       "enterPasswordFirst": "Please enter a password",
-      "accountLocked": "Account is locked",
       "selectInstallPathFirst": "Please select an installation path",
       "selectBinaryFirst": "Please select a binary",
       "invalidBinary": "The selected binary is invalid",
       "testBinaryFirst": "Please test the binary first"
     },
-    "passwordErrors": {
-      "invalid": "Invalid password",
-      "locked": "Account locked due to too many attempts",
-      "generic": "Error: {{error}}"
-    },
     "errors": {
-      "passwordRequired": "Password is required",
       "mountPluginInstallFailed": "Plugin installation failed: {{error}}",
       "rcloneInstallFailed": "Rclone installation failed: {{error}}"
     },

@@ -12,14 +12,15 @@ use serde_json::json;
 use crate::rclone::backend::BackendManager;
 use crate::rclone::binaries::util::RCLONE_EXECUTABLE;
 use crate::rclone::endpoints::core;
-use crate::rclone::engine::lifecycle::{resume_engine, set_engine_updating, shutdown_engine};
-use crate::services::check_binaries::read_rclone_binary;
+use crate::rclone::engine::lifecycle::{
+    restart_for_config_change, shutdown_engine, start_engine_if_not_running,
+};
+use crate::services::check_binaries::{get_rclone_version, read_rclone_binary};
 use crate::services::settings::operations::core::save_setting;
 use crate::utils::app::notification::{NotificationEvent, UpdateStage, notify};
 use crate::utils::github_client;
 use crate::utils::types::events::{
-    APP_EVENT, EngineStatus, RCLONE_ENGINE_STATUS_CHANGED, UPDATER_STATE_CHANGED,
-    UpdaterStateChanged, app_event_status,
+    APP_EVENT, UPDATER_STATE_CHANGED, UpdaterStateChanged, app_event_status,
 };
 use crate::utils::types::state::RcloneState;
 use crate::utils::types::updater::{
@@ -243,7 +244,7 @@ pub async fn get_rclone_update_info(app_handle: AppHandle) -> Result<UpdaterSnap
     };
     // A download completed before the last restart is applied on the next one.
     let staged = match find_pending_new_binary(&app_handle) {
-        Some((_, new_path)) => get_binary_version(&new_path).await,
+        Some((_, new_path)) => get_rclone_version(&new_path).await,
         None => None,
     };
     let Some(version) = staged else {
@@ -361,7 +362,6 @@ async fn update_rclone_inner(
         if !current_path.exists() {
             return Err(Error::BinaryNotFound);
         }
-        crate::services::bridge::emit(RCLONE_ENGINE_STATUS_CHANGED, EngineStatus::Updating);
         let target_path = resolve_update_target_path(&current_path, &app_handle)?;
         // Only completed downloads receive the `.new` name used by startup/shutdown recovery.
         let download_dir = tempfile::Builder::new()
@@ -464,7 +464,14 @@ pub async fn apply_rclone_update(app_handle: AppHandle) -> Result<()> {
             )));
         }
     }
-    let pending_version = activate_pending_rclone_update(&app_handle, true).await?;
+    let pending_version = match activate_pending_rclone_update(&app_handle).await {
+        Ok(version) => version,
+        Err(error) => {
+            // A failed swap put the original binary back.
+            start_engine_if_not_running(&app_handle).await;
+            return Err(error);
+        }
+    };
 
     notify(
         &app_handle,
@@ -473,18 +480,14 @@ pub async fn apply_rclone_update(app_handle: AppHandle) -> Result<()> {
         }),
     );
 
-    crate::rclone::engine::lifecycle::restart_for_config_change(&app_handle, "rclone_update");
+    restart_for_config_change(&app_handle, "rclone_update");
 
     Ok(())
 }
 
 /// Swaps the pending `.new` binary into the active location and returns the
-/// activated version. With `resume`, the engine is marked updating for the swap;
-/// the caller starts it after success, and a failed swap restarts the restored binary.
-pub async fn activate_pending_rclone_update(
-    app_handle: &AppHandle,
-    resume: bool,
-) -> Result<String> {
+/// activated version. The engine is stopped for it; the caller starts it again.
+pub async fn activate_pending_rclone_update(app_handle: &AppHandle) -> Result<String> {
     debug!("Activating rclone update (native binary swap)");
     let updater = app_handle.state::<RcloneUpdaterState>();
     let _operation = updater
@@ -507,39 +510,22 @@ pub async fn activate_pending_rclone_update(
         return Err(Error::BinaryNotFound);
     };
 
-    if resume {
-        set_engine_updating(app_handle, true).await;
-    }
     info!("Stopping rclone engine for binary swap...");
     shutdown_engine(app_handle).await;
 
-    let promoted = promote_binary(&current_path, &new_path);
-    if resume {
-        resume_engine(app_handle).await;
-        if promoted.is_err() {
-            // The engine is stopped and the original binary is back in place.
-            crate::rclone::engine::lifecycle::restart_for_config_change(
-                app_handle,
-                "rclone_update",
-            );
-        }
-    }
-    promoted?;
+    promote_binary(&current_path, &new_path)?;
 
+    // A download beside a binary in a read-only folder went to the app's own folder.
+    if read_rclone_binary(app_handle) != current_path
+        && let Err(e) = save_setting(
+            app_handle.clone(),
+            "core".to_string(),
+            "rclone_binary".to_string(),
+            json!(current_path),
+        )
+        .await
     {
-        let manager = app_handle.state::<crate::services::settings::AppSettingsManager>();
-        let current_setting: PathBuf = manager
-            .inner()
-            .get::<String>("core.rclone_binary")
-            .ok()
-            .map(PathBuf::from)
-            .unwrap_or_default();
-
-        if current_setting != current_path
-            && let Err(e) = update_rclone_binary_in_settings(app_handle, &current_path).await
-        {
-            warn!("Failed to update rclone binary path in settings: {e}");
-        }
+        warn!("Failed to update rclone binary path in settings: {e}");
     }
 
     let updater = app_handle.state::<RcloneUpdaterState>();
@@ -554,7 +540,7 @@ pub async fn activate_pending_rclone_update(
         Ok(metadata.version)
     } else {
         log::warn!("Rclone binary swap completed but no update metadata was found (state lost?)");
-        Ok(get_binary_version(&current_path)
+        Ok(get_rclone_version(&current_path)
             .await
             .unwrap_or_else(|| "unknown".to_string()))
     }
@@ -588,27 +574,6 @@ fn promote_binary(current: &Path, new: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Helper to get the version of a specific rclone binary.
-async fn get_binary_version(path: &Path) -> Option<String> {
-    let output = crate::utils::process::command::command(path)
-        .arg("version")
-        .output()
-        .await
-        .ok()?;
-
-    if output.status.success() {
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        stdout.lines().next().and_then(|line| {
-            line.split_whitespace()
-                .nth(1)
-                .map(clean_version)
-                .map(String::from)
-        })
-    } else {
-        None
-    }
-}
-
 async fn get_cached_rclone_version(app_handle: &AppHandle) -> Option<String> {
     let backend_manager = app_handle.state::<BackendManager>();
     let active_name = backend_manager.get_active_name().await;
@@ -627,15 +592,10 @@ async fn get_cached_rclone_version(app_handle: &AppHandle) -> Option<String> {
         return Some(v);
     }
 
-    let active = backend_manager.get_active().await;
-    if active.is_local {
-        let current_path = read_rclone_binary(app_handle);
-        if let Some(v) = get_binary_version(&current_path).await {
-            return Some(v);
-        }
+    if !backend_manager.is_active_local().await {
+        return None;
     }
-
-    None
+    get_rclone_version(&read_rclone_binary(app_handle)).await
 }
 
 /// Check for and apply any staged rclone updates.
@@ -648,7 +608,7 @@ pub async fn apply_rclone_update_if_staged(app_handle: &AppHandle) -> Result<boo
     }
     if find_pending_new_binary(app_handle).is_some() {
         info!("Applying staged rclone update...");
-        activate_pending_rclone_update(app_handle, false).await?;
+        activate_pending_rclone_update(app_handle).await?;
         return Ok(true);
     }
 
@@ -729,20 +689,6 @@ fn get_local_rclone_binary(app_handle: &AppHandle) -> Result<PathBuf> {
         log::warn!("Configured rclone directory is not writable, falling back to app data dir");
     }
     Ok(app_data)
-}
-
-pub async fn update_rclone_binary_in_settings(
-    app_handle: &AppHandle,
-    new_path: &Path,
-) -> std::result::Result<(), Error> {
-    save_setting(
-        app_handle.clone(),
-        "core".to_string(),
-        "rclone_binary".to_string(),
-        json!(new_path.to_string_lossy()),
-    )
-    .await
-    .map_err(Error::Backend)
 }
 
 // Core Update Logic
@@ -1079,7 +1025,7 @@ mod tests {
         assert!(token.is_cancelled());
         assert_eq!(state.data.lock().state, UpdateState::Downloading);
         assert!(matches!(
-            activate_pending_rclone_update(&app, false).await,
+            activate_pending_rclone_update(&app).await,
             Err(Error::NoPendingUpdate)
         ));
     }
@@ -1098,7 +1044,7 @@ mod tests {
                 .is_none()
         );
         assert!(matches!(
-            activate_pending_rclone_update(&app, false).await,
+            activate_pending_rclone_update(&app).await,
             Err(Error::NoPendingUpdate)
         ));
     }

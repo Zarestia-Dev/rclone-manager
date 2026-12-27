@@ -6,17 +6,28 @@ import {
   ChangeDetectionStrategy,
   computed,
 } from '@angular/core';
-import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
+import { EngineFailure } from '@app/types';
 // Services
 import { EventListenersService } from 'src/app/services/infrastructure/system/event-listeners.service';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { SystemInfoService } from 'src/app/services/infrastructure/system/system-info.service';
 import { AppUpdaterService } from 'src/app/services/infrastructure/maintenance/app-updater.service';
+import { SystemHealthService } from 'src/app/services/infrastructure/maintenance/system-health.service';
 import { AndroidPermissionsService } from 'src/app/services/infrastructure/platform/android-permissions.service';
+
+const ENGINE_BANNERS: Record<EngineFailure['status'], { key: string; icon: string }> = {
+  passwordError: { key: 'password', icon: 'key' },
+  authError: { key: 'auth', icon: 'lock' },
+  portError: { key: 'port', icon: 'server' },
+  pathError: { key: 'path', icon: 'circle-exclamation' },
+  versionError: { key: 'version', icon: 'circle-exclamation' },
+  error: { key: 'generic', icon: 'circle-exclamation' },
+};
 
 @Component({
   selector: 'app-banner',
@@ -61,9 +72,10 @@ export class BannerComponent {
   // Merges the initial network state with real-time updates into a single signal.
   readonly isMeteredConnection = signal(false);
 
-  // Listens to the consolidated engine status stream.
-  readonly engineError = toSignal(this.eventListenersService.listenToEngineErrorState(), {
-    initialValue: null,
+  private readonly systemHealth = inject(SystemHealthService);
+  readonly engineBanner = computed(() => {
+    const failure = this.systemHealth.engineFailure();
+    return failure && ENGINE_BANNERS[failure.status];
   });
 
   constructor() {

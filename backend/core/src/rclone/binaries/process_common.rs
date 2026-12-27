@@ -3,7 +3,6 @@ use log::{debug, error, info, warn};
 use std::time::Duration;
 
 use crate::services::check_binaries::build_rclone_command;
-use crate::services::security::rclone_env;
 use crate::services::settings::AppSettingsManager;
 use crate::services::settings::schema::CoreSettings;
 use crate::utils::security::is_sensitive_field;
@@ -11,14 +10,8 @@ use rcman::SettingsSchema;
 
 pub const GRACEFUL_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Apply environment variables to the rclone command.
-async fn apply_rclone_environment(
-    app: &AppHandle,
-    mut command: tokio::process::Command,
-) -> Result<tokio::process::Command, crate::rclone::engine::error::EngineError> {
-    // `build_rclone_command` already handed the password to the process.
-    let password_found = rclone_env::config_password().is_some();
-
+/// Applies the user's own environment variables to the rclone command.
+fn apply_user_environment(app: &AppHandle, command: &mut tokio::process::Command) {
     let settings_manager = app.state::<AppSettingsManager>();
     if let Ok(settings) = settings_manager.get_all() {
         for env_str in &settings.core.rclone_env_vars {
@@ -39,21 +32,6 @@ async fn apply_rclone_environment(
             }
         }
     }
-
-    if !password_found {
-        match crate::services::security::is_config_encrypted(app.clone()).await {
-            Ok(true) => {
-                info!("Configuration is encrypted but no password available, aborting start");
-                return Err(crate::rclone::engine::error::EngineError::PasswordRequired);
-            }
-            Ok(false) => {}
-            Err(e) => {
-                warn!("Could not determine encryption status: {e}, proceeding without password");
-            }
-        }
-    }
-
-    Ok(command)
 }
 
 fn build_rclone_base_args(host: &str, port: u16) -> Vec<String> {
@@ -137,7 +115,7 @@ pub async fn build_rclone_process_command(
             .await;
     }
 
-    let mut command = build_rclone_command(app, None, config_path.as_deref(), None);
+    let mut command = build_rclone_command(app, config_path.as_deref());
     let mut args = build_rclone_base_args(&backend.host, backend.port);
 
     let log_file_path = crate::services::paths::AppPaths::from_app_handle(app).map_or_else(
@@ -172,7 +150,7 @@ pub async fn build_rclone_process_command(
     // rclone 1.77 turns `core/command` off by default, and archives and cryptcheck run through
     // it. As a variable, because an older rclone does not start with a flag it does not know.
     command.env("RCLONE_RC_ENABLE_COMMAND", "true");
-    let mut command = apply_rclone_environment(app, command).await?;
+    apply_user_environment(app, &mut command);
 
     // After the user's own RCLONE_* variables, so the generated credentials still win,
     // as they did when they were flags.

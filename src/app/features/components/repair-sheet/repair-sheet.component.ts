@@ -127,9 +127,7 @@ export class RepairSheetComponent {
   );
   readonly isMountPluginRepair = computed(() => this.data.type === 'mount_plugin');
   readonly isRclonePortRepair = computed(() => this.data.type === 'rclone_port');
-  readonly requiresPassword = computed(
-    () => this.data.type === 'rclone_password' || this.data.requiresPassword === true
-  );
+  readonly requiresPassword = computed(() => this.data.type === 'rclone_password');
   readonly canSubmitPassword = computed(() => !!this.password() && !this.isSubmittingPassword());
 
   readonly portInputError = computed(() => {
@@ -154,37 +152,19 @@ export class RepairSheetComponent {
       this.isTestingPort()
   );
 
-  readonly repairIcon = computed(() =>
-    this.repairService.getRepairButtonIcon(this.data.type, this.isRemoteBackend())
+  readonly ui = computed(() =>
+    this.repairService.getRepairUi(this.data.type, this.isRemoteBackend())
   );
-  readonly repairDetails = computed(() =>
-    this.repairService.getRepairDetails(this.data.type, this.isRemoteBackend())
-  );
-
-  readonly displayTitle = computed(
-    () =>
-      this.data.title ??
-      this.translate.instant(
-        this.repairService.getRepairTitleKey(this.data.type, this.isRemoteBackend()),
-        {
-          required: this.minRcloneVersion(),
-          port: this.data.port ?? 51900,
-        }
-      )
-  );
+  /** For the texts that name the required version or the port. */
+  readonly textParams = computed(() => ({
+    required: this.minRcloneVersion(),
+    port: this.data.port ?? this.selectedPort(),
+  }));
 
   readonly displayMessage = computed(
-    () =>
-      this.messageOverride() ??
-      this.data.message ??
-      this.translate.instant(
-        this.repairService.getRepairMessageKey(this.data.type, this.isRemoteBackend()),
-        {
-          required: this.minRcloneVersion(),
-          port: this.data.port ?? 51900,
-        }
-      )
+    () => this.messageOverride() ?? this.translate.instant(this.ui().messageKey, this.textParams())
   );
+  readonly errorDetail = this.backendTranslation.translateBackendMessage(this.data.error);
 
   readonly canRepair = computed(() => {
     if (this.isProcessing()) return false;
@@ -208,7 +188,7 @@ export class RepairSheetComponent {
     if (this.showConfigOptions()) return 'file';
     if (this.isRclonePortRepair()) return 'rotate-right';
     if (this.isRemoteAuthRepair()) return 'lock';
-    return this.repairService.getRepairButtonIcon(this.data.type, this.isRemoteBackend());
+    return this.ui().icon;
   });
 
   readonly repairActionTextKey = computed(() => {
@@ -227,7 +207,7 @@ export class RepairSheetComponent {
     if (this.requiresPassword() && !this.password()) return 'repairSheet.buttons.enterPassword';
     if (this.isRcloneBinaryRepair() && this.showAdvanced())
       return this.getInstallModeButtonTextKey();
-    return this.repairService.getRepairButtonTextKey(this.data.type, this.isRemoteBackend());
+    return this.ui().buttonTextKey;
   });
 
   private readonly repairProgressTextKey = computed(() => {
@@ -237,7 +217,7 @@ export class RepairSheetComponent {
     ) {
       return 'repairSheet.progress.configuring';
     }
-    return this.repairService.getRepairProgressTextKey(this.data.type, this.isRemoteBackend());
+    return this.ui().progressKey;
   });
 
   readonly repairTooltip = computed(() => {
@@ -260,9 +240,7 @@ export class RepairSheetComponent {
     }
 
     if (this.requiresPassword()) {
-      return this.password()
-        ? 'repairSheet.tooltips.accountLocked'
-        : 'repairSheet.tooltips.enterPasswordFirst';
+      return 'repairSheet.tooltips.enterPasswordFirst';
     }
 
     if (installLocation === 'custom' && !customPath.trim()) {
@@ -350,15 +328,10 @@ export class RepairSheetComponent {
         await this.executeRepair();
         break;
       case 'standard':
-        if (!this.requiresPassword()) {
-          await this.executeRepair();
-        } else if (this.password()) {
+        if (this.requiresPassword()) {
           await this.submitPassword();
         } else {
-          this.hasPasswordError.set(true);
-          this.passwordErrorMessage.set(
-            this.translate.instant('repairSheet.errors.passwordRequired')
-          );
+          await this.executeRepair();
         }
         break;
     }
@@ -406,23 +379,19 @@ export class RepairSheetComponent {
     try {
       const pwd = this.password();
       await this.passwordService.validatePassword(pwd);
-      if (this.storePassword()) {
-        await this.passwordService
-          .storePassword(pwd)
-          .catch(err => console.warn('Failed to store password:', err));
-      } else {
-        await this.passwordService.setConfigPasswordEnv(pwd);
-      }
+      // Both hand the password to the engine; one that cannot be stored lasts for this session.
+      const stored =
+        this.storePassword() &&
+        (await this.passwordService.storePassword(pwd).then(
+          () => true,
+          () => false
+        ));
+      if (!stored) await this.passwordService.setConfigPasswordEnv(pwd);
       this.password.set('');
-
-      if (this.data.type === 'rclone_password') {
-        this.dismissAfter({ password: pwd, stored: this.storePassword() }, 1000);
-      } else {
-        await this.executeRepair();
-      }
+      this.dismissAfter('success', 1000);
     } catch (error) {
       this.hasPasswordError.set(true);
-      this.passwordErrorMessage.set(this.getPasswordErrorMessage(error));
+      this.passwordErrorMessage.set(this.backendTranslation.translateBackendMessage(error));
     } finally {
       this.isSubmittingPassword.set(false);
     }
@@ -478,7 +447,7 @@ export class RepairSheetComponent {
       if (this.currentMode() === 'install') {
         await this.handleInstallModeRepair();
       } else {
-        await this.repairService.executeRepair(this.data);
+        await this.repairService.executeRepair(this.data.type);
       }
       this.dismissAfter('success', this.isMountPluginRepair() ? 2000 : 1000);
     } catch (error) {
@@ -529,22 +498,7 @@ export class RepairSheetComponent {
       };
       return labels[binaryTestResult];
     }
-    return this.repairService.getRepairButtonTextKey(this.data.type);
-  }
-
-  private getPasswordErrorMessage(error: unknown): string {
-    const msg = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
-    const lower = msg.toLowerCase();
-    if (lower.includes('invalid') || lower.includes('wrong') || lower.includes('incorrect')) {
-      return this.translate.instant('repairSheet.passwordErrors.invalid');
-    }
-    if (lower.includes('locked') || lower.includes('attempt')) {
-      return this.translate.instant('repairSheet.passwordErrors.locked');
-    }
-    if (msg) {
-      return this.translate.instant('repairSheet.passwordErrors.generic', { error: msg });
-    }
-    return this.backendTranslation.translateBackendMessage(error);
+    return this.ui().buttonTextKey;
   }
 
   private resetInstallationOptions(): void {

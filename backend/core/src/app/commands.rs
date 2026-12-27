@@ -216,7 +216,8 @@ macro_rules! MASTER_COMMAND_LIST {
             (remove_backend, $crate::rclone::commands::backend::remove_backend, [name: String]);
             (test_backend_connection, $crate::rclone::commands::backend::test_backend_connection, [name: String]);
             (test_backend_connection_details, $crate::rclone::commands::backend::test_backend_connection_details, [host: String, port: u16, username: Option<String>, password: Option<String>, name: Option<String>]);
-            (clear_engine_auth_error, $crate::rclone::engine::lifecycle::clear_engine_auth_error, []);
+            (get_engine_failure, $crate::rclone::engine::lifecycle::get_engine_failure, []);
+            (retry_engine_start, $crate::rclone::engine::lifecycle::retry_engine_start, []);
             #[cfg(not(feature = "librclone"))]
             (find_available_port, $crate::rclone::commands::backend::find_available_port, [start_port: Option<u16>], [sync, no_app]);
             #[cfg(not(feature = "librclone"))]
@@ -263,7 +264,7 @@ macro_rules! MASTER_COMMAND_LIST {
 
             // SECURITY & PASSWORD MANAGEMENT
             (store_config_password, $crate::services::security::store_config_password, [password: String]);
-            (get_config_password, $crate::services::security::get_config_password, []);
+            (unlock_with_stored_password, $crate::services::security::unlock_with_stored_password, []);
             (has_stored_password, $crate::services::security::has_stored_password, []);
             (remove_config_password, $crate::services::security::remove_config_password, []);
             (validate_rclone_password, $crate::services::security::validate_rclone_password, [password: String]);

@@ -2,36 +2,29 @@
   <div class="sheet-header">
     <div class="repair-header-top" data-tauri-drag-region>
       <div class="repair-icon">
-        <mat-icon [svgIcon]="repairIcon()"></mat-icon>
+        <mat-icon [svgIcon]="ui().icon"></mat-icon>
       </div>
 
       <div class="repair-content">
-        <h3 id="repair-sheet-title">{{ displayTitle() }}</h3>
+        <h3 id="repair-sheet-title">{{ ui().titleKey | translate: textParams() }}</h3>
         <p id="repair-sheet-message">{{ displayMessage() }}</p>
-        @if (data.authError || data.portError) {
-          <div class="error-detail">
-            {{ data.authError || data.portError }}
-          </div>
+        @if (errorDetail) {
+          <div class="error-detail">{{ errorDetail }}</div>
         }
       </div>
     </div>
 
-    @if (repairDetails(); as details) {
-      <div class="repair-details">
-        @for (detail of details; track $index) {
-          <div class="detail-item">
-            <mat-icon [svgIcon]="detail.icon"></mat-icon>
-            <span>
-              <strong>{{ detail.labelKey | translate }}:</strong>
-              {{
-                detail.valueKey
-                  | translate: { required: minRcloneVersion(), port: data.port ?? selectedPort() }
-              }}
-            </span>
-          </div>
-        }
-      </div>
-    }
+    <div class="repair-details">
+      @for (detail of ui().details; track detail.labelKey) {
+        <div class="detail-item">
+          <mat-icon [svgIcon]="detail.icon"></mat-icon>
+          <span>
+            <strong>{{ detail.labelKey | translate }}:</strong>
+            {{ detail.valueKey | translate: textParams() }}
+          </span>
+        </div>
+      }
+    </div>
 
     @if (requiresPassword()) {
       @if (!showConfigOptions()) {
@@ -41,7 +34,6 @@
           [isSubmitting]="isSubmittingPassword()"
           [hasError]="hasPasswordError()"
           [errorMessage]="passwordErrorMessage()"
-          [showStoreOption]="!!data.showStoreOption"
           [disabled]="installing()"
           (passwordChange)="password.set($event)"
           (storePasswordChange)="storePassword.set($event)"

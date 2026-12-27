@@ -12,12 +12,14 @@ use crate::rclone::endpoints::serve;
 use crate::rclone::queries::parse_serves_response;
 use crate::rclone::{
     backend::{BackendError, BackendManager, routing_transport::RoutingTransport, types::Backend},
-    engine::lifecycle::{get_engine_status, start_engine_if_not_running},
+    engine::lifecycle::{
+        engine_phase, mark_engine_auth_failed, mark_engine_dead, start_engine_if_not_running,
+    },
 };
 use crate::utils::app::notification::{EngineStage, NotificationEvent, notify};
 use crate::utils::types::events::SYSTEM_STATUS;
 use crate::utils::types::monitoring::{SystemStatus, SystemStatusPayload};
-use crate::utils::types::state::{EngineState, RcloneState};
+use crate::utils::types::state::RcloneState;
 
 /// Initial ticks at 1s after the engine becomes healthy, so the UI gets
 /// fresh data quickly when the user opens the window or after a job starts.
@@ -69,8 +71,7 @@ impl RestartBackoff {
 pub async fn get_system_status_snapshot(
     app_handle: AppHandle,
 ) -> Result<SystemStatusPayload, String> {
-    let status = get_engine_status(&app_handle).await;
-    if status.should_skip_poll() {
+    if !engine_phase(&app_handle).is_operational() {
         return Ok(SystemStatusPayload::inactive());
     }
 
@@ -129,32 +130,20 @@ pub fn start_system_poller(app_handle: AppHandle) {
                 break;
             }
 
-            let status = get_engine_status(&app_handle).await;
-            if status.should_skip_poll() {
+            let phase = engine_phase(&app_handle);
+            if !phase.is_operational() {
                 burst_ticks = BURST_TICK_COUNT;
-                if !status.running {
-                    // Report the outage once; the start attempts announce their own results.
-                    if !inactive_reported {
-                        inactive_reported = true;
-                        crate::services::bridge::emit(
-                            SYSTEM_STATUS,
-                            SystemStatusPayload::inactive(),
-                        );
-                        if status.auth_failed {
-                            crate::rclone::engine::lifecycle::emit_current_phase_status(
-                                &app_handle,
-                            )
-                            .await;
-                        }
-                    }
-                    if !status.auth_failed
-                        && !status.updating
-                        && !status.should_exit
-                        && restart_backoff.is_due(time::Instant::now())
-                    {
-                        restart_backoff.record_attempt(time::Instant::now());
-                        start_engine_if_not_running(&app_handle).await;
-                    }
+                if !inactive_reported {
+                    inactive_reported = true;
+                    crate::services::bridge::emit(SYSTEM_STATUS, SystemStatusPayload::inactive());
+                }
+                // Rejected credentials and a missing password need the user, not another try.
+                if phase.is_failed()
+                    && !phase.is_auth_failure()
+                    && restart_backoff.is_due(time::Instant::now())
+                {
+                    restart_backoff.record_attempt(time::Instant::now());
+                    start_engine_if_not_running(&app_handle).await;
                 }
                 continue;
             }
@@ -212,7 +201,7 @@ pub fn start_system_poller(app_handle: AppHandle) {
                         // An engine stopped on purpose (an update, the shutdown) is no longer
                         // running by now.
                         if !engine_lost_reported
-                            && get_engine_status(&app_handle).await.running
+                            && engine_phase(&app_handle).is_operational()
                             && !app_handle.state::<RcloneState>().is_shutting_down()
                         {
                             engine_lost_reported = true;
@@ -223,7 +212,7 @@ pub fn start_system_poller(app_handle: AppHandle) {
                                 }),
                             );
                         }
-                        crate::rclone::engine::lifecycle::mark_engine_dead(&app_handle).await;
+                        mark_engine_dead(&app_handle).await;
                         restart_backoff.record_attempt(time::Instant::now());
                         restart = true;
                     }
@@ -265,14 +254,6 @@ fn idle_delay(is_visible: bool, burst_ticks: u32, has_active_jobs: bool) -> Opti
 
 fn is_auth_error(err: &BackendError) -> bool {
     matches!(err.status_code(), Some(401 | 403))
-}
-
-async fn mark_engine_auth_failed(app: &AppHandle, raw_error: String) {
-    let state = app.state::<EngineState>();
-    let mut engine = state.lock().await;
-    engine.mark_auth_failed(raw_error);
-    drop(engine);
-    crate::rclone::engine::lifecycle::emit_block_status_for_phase(app).await;
 }
 
 fn get_batch_result<'a>(

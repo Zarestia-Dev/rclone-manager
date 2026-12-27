@@ -1,3 +1,5 @@
+import { RepairData } from '@app/types';
+
 /** Detail item structure for repair UI */
 export interface RepairDetailItem {
   icon: string;
@@ -11,7 +13,7 @@ export interface RepairUiItem {
   progressKey: string;
   buttonTextKey: string;
   icon: string;
-  details: readonly RepairDetailItem[] | null;
+  details: readonly RepairDetailItem[];
 }
 
 export const REPAIR_UI_CONFIG = {
@@ -69,44 +71,6 @@ export const REPAIR_UI_CONFIG = {
         icon: 'core',
         labelKey: 'repairSheet.details.actionLabel',
         valueKey: 'repairSheet.details.mountPlugin.action',
-      },
-    ],
-  },
-  config_corrupt: {
-    titleKey: 'repairSheet.titles.corruptConfig',
-    messageKey: 'repairSheet.messages.corruptConfig',
-    progressKey: 'repairSheet.progress.restoringBackup',
-    buttonTextKey: 'repairSheet.actions.restoreBackup',
-    icon: 'rotate-right',
-    details: [
-      {
-        icon: 'circle-info',
-        labelKey: 'repairSheet.details.issueLabel',
-        valueKey: 'repairSheet.details.configCorrupt.issue',
-      },
-      {
-        icon: 'rotate-right',
-        labelKey: 'repairSheet.details.actionLabel',
-        valueKey: 'repairSheet.details.configCorrupt.action',
-      },
-    ],
-  },
-  backend_unreachable: {
-    titleKey: 'repairSheet.titles.backendError',
-    messageKey: 'repairSheet.messages.backendError',
-    progressKey: 'repairSheet.progress.restartingEngine',
-    buttonTextKey: 'repairSheet.actions.restartEngine',
-    icon: 'refresh',
-    details: [
-      {
-        icon: 'circle-info',
-        labelKey: 'repairSheet.details.issueLabel',
-        valueKey: 'repairSheet.details.backendUnreachable.issue',
-      },
-      {
-        icon: 'refresh',
-        labelKey: 'repairSheet.details.actionLabel',
-        valueKey: 'repairSheet.details.backendUnreachable.action',
       },
     ],
   },
@@ -186,13 +150,4 @@ export const REPAIR_UI_CONFIG = {
       },
     ],
   },
-} as const;
-
-export const DEFAULT_REPAIR_UI_CONFIG: RepairUiItem = {
-  titleKey: 'repairSheet.titles.systemIssue',
-  messageKey: 'repairSheet.messages.defaultParams',
-  progressKey: 'repairSheet.progress.repairing',
-  buttonTextKey: 'repairSheet.actions.repair',
-  icon: 'wrench',
-  details: null,
-};
+} as const satisfies Record<RepairData['type'] | 'rclone_auth_remote', RepairUiItem>;

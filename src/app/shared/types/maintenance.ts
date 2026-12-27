@@ -1,22 +1,11 @@
 import { InstallationOptionsData } from './components';
+import { RepairSheetType } from './system';
 
 export interface RepairData {
-  type:
-    | 'rclone_binary'
-    | 'rclone_version'
-    | 'mount_plugin'
-    | 'config_corrupt'
-    | 'backend_unreachable'
-    | 'rclone_password'
-    | 'rclone_auth'
-    | 'rclone_port';
-  title?: string;
-  message?: string;
-  requiresPassword?: boolean;
-  showStoreOption?: boolean;
-  authError?: string;
+  type: `${RepairSheetType}`;
+  /** The backend's reason, in the shape `BackendTranslationService` reads. */
+  error?: string;
   port?: number;
-  portError?: string;
   isRemote?: boolean;
 }
 

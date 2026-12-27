@@ -12,16 +12,9 @@ export class RclonePasswordService extends TauriBaseService {
     return await this.invokeCommand<boolean>('has_stored_password');
   }
 
-  /**
-   * Get stored password if available
-   */
-  async getStoredPassword(): Promise<string | null> {
-    try {
-      return await this.invokeCommand<string>('get_config_password');
-    } catch (error) {
-      console.debug('No stored password found:', error);
-      return null;
-    }
+  /** Unlocks the config with the stored password; false when none is stored or it is wrong. */
+  async unlockWithStoredPassword(): Promise<boolean> {
+    return await this.invokeCommand<boolean>('unlock_with_stored_password');
   }
 
   /**
@@ -45,7 +38,7 @@ export class RclonePasswordService extends TauriBaseService {
   }
 
   /**
-   * Set password environment variable for current session (deprecated)
+   * Set password environment variable for the current session
    */
   async setConfigPasswordEnv(password: string): Promise<boolean> {
     await this.invokeCommand('set_config_password_env', { password });

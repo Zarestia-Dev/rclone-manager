@@ -3,15 +3,18 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
 import { EMPTY } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { EngineFailure } from '@app/types';
 import { BannerComponent } from './banner.component';
 import { EventListenersService } from 'src/app/services/infrastructure/system/event-listeners.service';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { SystemInfoService } from 'src/app/services/infrastructure/system/system-info.service';
 import { AppUpdaterService } from 'src/app/services/infrastructure/maintenance/app-updater.service';
+import { SystemHealthService } from 'src/app/services/infrastructure/maintenance/system-health.service';
 import { AndroidPermissionsService } from 'src/app/services/infrastructure/platform/android-permissions.service';
 
 describe('BannerComponent collapsed content', () => {
   let fixture: ComponentFixture<BannerComponent>;
+  const engineFailure = signal<EngineFailure | null>(null);
   const buildType = signal('flatpak');
   const isNetworkMetered = vi.fn();
   const permissions = {
@@ -36,7 +39,6 @@ describe('BannerComponent collapsed content', () => {
         {
           provide: EventListenersService,
           useValue: {
-            listenToEngineErrorState: (): typeof EMPTY => EMPTY,
             listenToNetworkStatusChanged: (): typeof EMPTY => EMPTY,
           },
         },
@@ -54,6 +56,7 @@ describe('BannerComponent collapsed content', () => {
             isNetworkMetered,
           },
         },
+        { provide: SystemHealthService, useValue: { engineFailure } },
         { provide: AppUpdaterService, useValue: { buildType } },
         { provide: AndroidPermissionsService, useValue: permissions },
       ],
@@ -63,6 +66,20 @@ describe('BannerComponent collapsed content', () => {
     fixture = TestBed.createComponent(BannerComponent);
     fixture.componentInstance.showDevelopmentBanner.set(false);
     fixture.detectChanges();
+  });
+
+  it('says why the engine cannot run for as long as it cannot', () => {
+    const banner: HTMLElement = fixture.nativeElement.querySelector('.engine-error-banner');
+    expect(banner.classList.contains('visible')).toBe(false);
+
+    engineFailure.set({ status: 'passwordError' });
+    fixture.detectChanges();
+    expect(banner.classList.contains('visible')).toBe(true);
+    expect(banner.textContent).toContain('banners.engine.password.title');
+
+    engineFailure.set(null);
+    fixture.detectChanges();
+    expect(banner.classList.contains('visible')).toBe(false);
   });
 
   it('keeps a visible warning and its link interactive', () => {

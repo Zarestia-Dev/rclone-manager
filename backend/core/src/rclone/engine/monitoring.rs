@@ -16,26 +16,6 @@ fn next_ready_poll(current: Duration) -> Duration {
 }
 
 impl RcApiEngine {
-    /// Check if the process is still alive using native PID checking.
-    #[must_use]
-    pub fn is_process_alive(&self) -> bool {
-        if let Some(child) = &self.process {
-            if let Some(pid) = child.id() {
-                let alive = crate::utils::process::process_manager::is_process_alive(pid);
-                if !alive {
-                    debug!("Process {pid} is no longer running");
-                }
-                alive
-            } else {
-                debug!("Process has no PID");
-                false
-            }
-        } else {
-            debug!("No tracked child process (engine may still be running externally)");
-            false
-        }
-    }
-
     pub async fn check_api_health_with_status(app: &AppHandle) -> HealthStatus {
         let transport = app.state::<RcloneState>().transport.clone();
 
@@ -53,20 +33,12 @@ impl RcApiEngine {
         let check_future = async {
             let mut poll = API_READY_POLL_START;
             loop {
-                // Check if the spawned child process has exited (try_wait reaps status & handles zombies immediately)
-                if let Some(child) = &mut self.process {
-                    match child.try_wait() {
-                        Ok(Some(status)) => {
-                            debug!("Child process exited with status: {status}");
-                            return Err(WaitReadyError::ProcessDied);
-                        }
-                        Ok(None) => {}
-                        Err(e) => {
-                            debug!("Error checking child process status: {e}");
-                            return Err(WaitReadyError::ProcessDied);
-                        }
-                    }
-                } else if !self.is_process_alive() {
+                // `try_wait` also reaps an exited child.
+                let exited = match &mut self.process {
+                    Some(child) => !matches!(child.try_wait(), Ok(None)),
+                    None => true,
+                };
+                if exited {
                     return Err(WaitReadyError::ProcessDied);
                 }
 
@@ -106,27 +78,9 @@ pub enum WaitReadyError {
     Timeout,
 }
 
-impl std::fmt::Display for WaitReadyError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::RcAuthFailed => write!(f, "RC API rejected credentials (HTTP 401)"),
-            Self::ProcessDied => write!(f, "Rclone process exited during startup"),
-            Self::Timeout => write!(f, "Timed out waiting for RC API to become ready"),
-        }
-    }
-}
-
-impl std::error::Error for WaitReadyError {}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn test_engine_process_alive_no_process() {
-        let engine = RcApiEngine::default();
-        assert!(!engine.is_process_alive());
-    }
-
     #[test]
     fn ready_polling_backs_off_to_its_ceiling() {
         let mut poll = API_READY_POLL_START;
@@ -138,22 +92,6 @@ mod tests {
         assert_eq!(
             seen,
             [25, 50, 100, 200, 400, 500, 500].map(Duration::from_millis)
-        );
-    }
-
-    #[test]
-    fn test_wait_ready_error_display() {
-        assert_eq!(
-            WaitReadyError::RcAuthFailed.to_string(),
-            "RC API rejected credentials (HTTP 401)"
-        );
-        assert_eq!(
-            WaitReadyError::ProcessDied.to_string(),
-            "Rclone process exited during startup"
-        );
-        assert_eq!(
-            WaitReadyError::Timeout.to_string(),
-            "Timed out waiting for RC API to become ready"
         );
     }
 }

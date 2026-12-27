@@ -60,7 +60,6 @@ pub async fn switch_backend(app: AppHandle, name: String) -> Result<(), String> 
         .stop_all()
         .await;
 
-    crate::rclone::engine::lifecycle::clear_engine_errors(&app).await;
     info!("Re-evaluating engine after backend switch to '{name}'");
     if backend.is_local {
         crate::rclone::engine::lifecycle::select_local_engine(&app).await;
@@ -348,7 +347,6 @@ pub async fn update_backend(app: AppHandle, params: UpdateBackendParams) -> Resu
             "Restarting engine — connection or credentials of '{}' changed",
             params.name
         );
-        crate::rclone::engine::lifecycle::clear_engine_errors(&app).await;
         crate::rclone::engine::lifecycle::restart_for_config_change(&app, "backend_settings");
     } else if conn_changed && backend_manager.get_active_name().await == params.name {
         // A restart would stop the Local engine, which keeps running while a remote is selected.
@@ -356,7 +354,6 @@ pub async fn update_backend(app: AppHandle, params: UpdateBackendParams) -> Resu
             "Reconnecting to '{}' after its connection changed",
             params.name
         );
-        crate::rclone::engine::lifecycle::clear_engine_errors(&app).await;
         start_engine_if_not_running(&app).await;
         configure_remote_backend(&app, &backend).await;
         if let Err(error) = backend_manager

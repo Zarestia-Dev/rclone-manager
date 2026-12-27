@@ -6,7 +6,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { RepairService } from './repair.service';
 import { BackendService } from '../infrastructure/system/backend.service';
 import { InstallationService } from '../settings/installation.service';
-import { RepairData } from '@app/types';
+import { REPAIR_UI_CONFIG } from './repair-ui.config';
+import { ApiClientService } from '../infrastructure/platform/api-client.service';
 
 describe('RepairService', () => {
   let service: RepairService;
@@ -42,65 +43,26 @@ describe('RepairService', () => {
     expect(service).toBeTruthy();
   });
 
-  it('should return correct UI keys for rclone_port repair', () => {
-    expect(service.getRepairTitleKey('rclone_port')).toBe('repairSheet.titles.portInUse');
-    expect(service.getRepairMessageKey('rclone_port')).toBe('repairSheet.messages.portInUse');
-    expect(service.getRepairButtonTextKey('rclone_port')).toBe('repairSheet.actions.changePort');
-    expect(service.getRepairButtonIcon('rclone_port')).toBe('server');
-
-    const details = service.getRepairDetails('rclone_port');
-    expect(details).toHaveLength(2);
-    expect(details?.[0].valueKey).toBe('repairSheet.details.rclonePort.issue');
-    expect(details?.[1].icon).toBe('rotate-right');
-    expect(details?.[1].valueKey).toBe('repairSheet.details.rclonePort.action');
+  it('takes the texts of a rejected remote from its own entry', () => {
+    expect(service.getRepairUi('rclone_auth', false)).toBe(REPAIR_UI_CONFIG.rclone_auth);
+    expect(service.getRepairUi('rclone_auth', true)).toBe(REPAIR_UI_CONFIG.rclone_auth_remote);
+    expect(service.getRepairUi('rclone_port', true)).toBe(REPAIR_UI_CONFIG.rclone_port);
   });
 
-  it('should execute rclone_port repair by calling updateLocalBackendPort', async () => {
-    const repairData: RepairData = {
-      type: 'rclone_port',
-      port: 51901,
-    };
-
-    await service.executeRepair(repairData);
-    expect(backendServiceMock.updateLocalBackendPort).toHaveBeenCalledWith(51901);
+  it('starts the engine again for rejected local credentials', async () => {
+    const invoke = vi.spyOn(TestBed.inject(ApiClientService), 'invoke').mockResolvedValue(null);
+    await service.executeRepair('rclone_auth');
+    expect(invoke.mock.calls[0][0]).toBe('retry_engine_start');
   });
 
-  it('should return correct UI keys for rclone_auth repair based on isRemote flag', () => {
-    // Local backend
-    expect(service.getRepairTitleKey('rclone_auth', false)).toBe('repairSheet.titles.authRequired');
-    expect(service.getRepairMessageKey('rclone_auth', false)).toBe(
-      'repairSheet.messages.authRequired'
-    );
-    expect(service.getRepairButtonTextKey('rclone_auth', false)).toBe(
-      'repairSheet.actions.restartEngine'
-    );
-    expect(service.getRepairButtonIcon('rclone_auth', false)).toBe('skull');
-    const localDetails = service.getRepairDetails('rclone_auth', false);
-    expect(localDetails?.[1].icon).toBe('skull');
-    expect(localDetails?.[1].valueKey).toBe('repairSheet.details.rcloneAuth.action');
-
-    // Remote backend
-    expect(service.getRepairTitleKey('rclone_auth', true)).toBe('repairSheet.titles.authRequired');
-    expect(service.getRepairMessageKey('rclone_auth', true)).toBe(
-      'repairSheet.messages.remoteAuthRequired'
-    );
-    expect(service.getRepairButtonTextKey('rclone_auth', true)).toBe(
-      'repairSheet.actions.configureBackend'
-    );
-    expect(service.getRepairButtonIcon('rclone_auth', true)).toBe('lock');
-    const remoteDetails = service.getRepairDetails('rclone_auth', true);
-    expect(remoteDetails?.[1].icon).toBe('lock');
-    expect(remoteDetails?.[1].valueKey).toBe('repairSheet.details.rcloneAuthRemote.action');
+  it('asks the backend about ports, also in the web interface', async () => {
+    const invoke = vi.spyOn(TestBed.inject(ApiClientService), 'invoke');
+    invoke.mockResolvedValueOnce(false).mockResolvedValueOnce(51905);
+    expect(await service.checkPortAvailable(51900)).toBe(false);
+    expect(await service.findNextAvailablePort(51901)).toBe(51905);
   });
 
-  it('should handle findNextAvailablePort fallback when not in Tauri', async () => {
-    // In test environment, isTauri is false
-    const nextPort = await service.findNextAvailablePort(51900);
-    expect(nextPort).toBe(51901);
-  });
-
-  it('should handle checkPortAvailable fallback when not in Tauri', async () => {
-    const isAvailable = await service.checkPortAvailable(51900);
-    expect(isAvailable).toBe(true);
+  it('refuses a repair that needs input', async () => {
+    await expect(service.executeRepair('rclone_password')).rejects.toThrow();
   });
 });

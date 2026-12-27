@@ -19,6 +19,7 @@ import { BackendService } from 'src/app/services/infrastructure/system/backend.s
 import { SystemInfoService } from 'src/app/services/infrastructure/system/system-info.service';
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
+import { REPAIR_UI_CONFIG, RepairUiItem } from 'src/app/services/operations/repair-ui.config';
 import { RepairData } from '@app/types';
 
 describe('RepairSheetComponent', () => {
@@ -36,7 +37,7 @@ describe('RepairSheetComponent', () => {
   const defaultRepairData: RepairData = {
     type: 'rclone_port',
     port: 51900,
-    portError: 'Port 51900 could not be bound',
+    error: 'Port 51900 could not be bound',
   };
 
   const createComponent = async (data: RepairData = defaultRepairData): Promise<void> => {
@@ -49,29 +50,8 @@ describe('RepairSheetComponent', () => {
     repairServiceMock = {
       rcloneProgress: signal(null),
       mountPluginProgress: signal(null),
-      getRepairButtonIcon: vi.fn().mockImplementation((type: string) => {
-        if (type === 'rclone_port') return 'server';
-        return 'wrench';
-      }),
-      getRepairDetails: vi.fn().mockReturnValue([
-        {
-          icon: 'circle-info',
-          labelKey: 'repairSheet.details.issueLabel',
-          valueKey: 'repairSheet.details.rclonePort.issue',
-        },
-        {
-          icon: 'rotate-right',
-          labelKey: 'repairSheet.details.actionLabel',
-          valueKey: 'repairSheet.details.rclonePort.action',
-        },
-      ]),
-      getRepairTitleKey: vi.fn().mockReturnValue('repairSheet.titles.portInUse'),
-      getRepairMessageKey: vi.fn().mockReturnValue('repairSheet.messages.portInUse'),
-      getRepairButtonTextKey: vi.fn().mockImplementation((type: string) => {
-        if (type === 'mount_plugin') return 'repairSheet.actions.installPlugin';
-        return 'repairSheet.actions.changePort';
-      }),
-      getRepairProgressTextKey: vi.fn().mockReturnValue('repairSheet.progress.restartingEngine'),
+      getRepairUi: (type, isRemote): RepairUiItem =>
+        REPAIR_UI_CONFIG[type === 'rclone_auth' && isRemote ? 'rclone_auth_remote' : type],
       executeRepair: vi.fn().mockResolvedValue(undefined),
       repairRclonePath: vi.fn().mockResolvedValue('success'),
       cancelRcloneRepair: vi.fn().mockResolvedValue(undefined),
@@ -274,11 +254,17 @@ describe('RepairSheetComponent', () => {
       expect(passwordServiceMock.validatePassword).toHaveBeenCalledWith('my-secret-password');
       expect(passwordServiceMock.storePassword).toHaveBeenCalledWith('my-secret-password');
       vi.advanceTimersByTime(1000);
-      expect(sheetRefMock.dismiss).toHaveBeenCalledWith({
-        password: 'my-secret-password',
-        stored: true,
-      });
+      expect(sheetRefMock.dismiss).toHaveBeenCalledWith('success');
       vi.useRealTimers();
+    });
+
+    it('uses a password that could not be stored for this session', async () => {
+      (passwordServiceMock.storePassword as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+        new Error('no keychain')
+      );
+      component.password.set('my-secret-password');
+      await component.submitPassword();
+      expect(passwordServiceMock.setConfigPasswordEnv).toHaveBeenCalledWith('my-secret-password');
     });
 
     it('should set error message when password validation fails', async () => {
@@ -333,9 +319,7 @@ describe('RepairSheetComponent', () => {
       expect(component.isRemoteAuthRepair()).toBe(false);
       await component.repair();
 
-      expect(repairServiceMock.executeRepair).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'rclone_auth' })
-      );
+      expect(repairServiceMock.executeRepair).toHaveBeenCalledWith('rclone_auth');
       expect(modalServiceMock.openBackend).not.toHaveBeenCalled();
     });
 
@@ -414,7 +398,7 @@ describe('RepairSheetComponent', () => {
       const dialog = document.querySelector('mat-bottom-sheet-container[role="dialog"]');
       const text = (attr: string): string | undefined =>
         document.getElementById(dialog?.getAttribute(attr) ?? '')?.textContent?.trim();
-      expect(text('aria-labelledby')).toBe(component.displayTitle());
+      expect(text('aria-labelledby')).toBe('repairSheet.titles.missingMountPlugin');
       expect(text('aria-describedby')).toBe(component.displayMessage());
       ref.dismiss();
     });

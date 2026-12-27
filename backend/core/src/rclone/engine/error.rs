@@ -7,7 +7,6 @@ pub enum EngineError {
     #[cfg(not(feature = "librclone"))]
     InvalidPath,
     ConfigValidationFailed(String),
-    RestartFailed(String),
     PasswordRequired,
     #[cfg(not(feature = "librclone"))]
     RcloneNotFound,
@@ -30,9 +29,6 @@ impl fmt::Display for EngineError {
             Self::InvalidPath => crate::localized_error!("backendErrors.rclone.invalidPath"),
             Self::ConfigValidationFailed(err) => {
                 crate::localized_error!("backendErrors.rclone.configValidationFailed", "error" => err)
-            }
-            Self::RestartFailed(err) => {
-                crate::localized_error!("backendErrors.rclone.restartFailed", "error" => err)
             }
             Self::PasswordRequired => {
                 crate::localized_error!("backendErrors.rclone.configEncrypted")
@@ -65,22 +61,12 @@ mod tests {
 
     #[test]
     fn engine_errors_preserve_localization_keys_and_parameters() {
-        for (error, key, value) in [
-            (
-                EngineError::ConfigValidationFailed("bad config\n特殊".into()),
-                "configValidationFailed",
-                "bad config\n特殊",
-            ),
-            (
-                EngineError::RestartFailed("hung".into()),
-                "restartFailed",
-                "hung",
-            ),
-        ] {
-            let parsed: serde_json::Value = serde_json::from_str(&error.to_string()).unwrap();
-            assert_eq!(parsed["key"], format!("backendErrors.rclone.{key}"));
-            assert_eq!(parsed["params"]["error"], value);
-        }
+        let parsed: serde_json::Value = serde_json::from_str(
+            &EngineError::ConfigValidationFailed("bad config\n特殊".into()).to_string(),
+        )
+        .unwrap();
+        assert_eq!(parsed["key"], "backendErrors.rclone.configValidationFailed");
+        assert_eq!(parsed["params"]["error"], "bad config\n特殊");
         assert_eq!(
             EngineError::PasswordRequired.to_string(),
             "backendErrors.rclone.configEncrypted"

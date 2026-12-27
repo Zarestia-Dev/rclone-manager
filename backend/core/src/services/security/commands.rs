@@ -2,7 +2,7 @@ use crate::context::AppHandle;
 use log::{debug, error, info, warn};
 
 use crate::rclone::backend::BackendManager;
-use crate::rclone::commands::system::unlock_rclone_config;
+use crate::rclone::commands::system::unlock_config;
 #[cfg(not(feature = "librclone"))]
 use crate::services::check_binaries::build_rclone_command;
 use crate::services::security::rclone_env;
@@ -51,41 +51,33 @@ pub async fn store_config_password(app: AppHandle, password: String) -> Result<(
     Ok(())
 }
 
-pub async fn get_config_password(app: AppHandle) -> Result<String, String> {
-    let manager = app.state::<AppSettingsManager>();
-    let connections = manager
-        .inner()
-        .sub_settings("connections")
-        .map_err(|e| format!("Failed to access connections settings: {e}"))?;
-
-    if let Ok(local) = connections.get_value(LOCAL_BACKEND_NAME)
-        && let Some(password) = local.get("config_password").and_then(|v| v.as_str())
-        && !password.is_empty()
-    {
-        return Ok(password.to_string());
-    }
-
-    Err(crate::localized_error!(
-        "backendErrors.security.noPasswordStored"
-    ))
+pub async fn has_stored_password(app: AppHandle) -> Result<bool, String> {
+    // Local has no saved settings before its first change.
+    Ok(
+        rclone_env::stored_config_password(app.state::<AppSettingsManager>().inner())
+            .ok()
+            .flatten()
+            .is_some(),
+    )
 }
 
-pub async fn has_stored_password(app: AppHandle) -> Result<bool, String> {
-    let manager = app.state::<AppSettingsManager>();
-    let connections = manager
-        .inner()
-        .sub_settings("connections")
-        .map_err(|e| format!("Failed to access connections settings: {e}"))?;
-
-    if let Ok(local) = connections.get_value(LOCAL_BACKEND_NAME) {
-        let has_password = local
-            .get("config_password")
-            .and_then(|v| v.as_str())
-            .is_some_and(|v| !v.is_empty());
-        return Ok(has_password);
+/// Unlocks the config with the stored password. `false` when none is stored or it is wrong. The
+/// password itself never leaves the backend.
+pub async fn unlock_with_stored_password(app: AppHandle) -> Result<bool, String> {
+    let stored = rclone_env::stored_config_password(app.state::<AppSettingsManager>().inner())
+        .ok()
+        .flatten();
+    let Some(password) = stored else {
+        return Ok(false);
+    };
+    if validate_rclone_password(app, password.clone())
+        .await
+        .is_err()
+    {
+        return Ok(false);
     }
-
-    Ok(false)
+    set_config_password_env(password).await?;
+    Ok(true)
 }
 
 pub async fn remove_config_password(app: AppHandle) -> Result<(), String> {
@@ -103,12 +95,69 @@ pub async fn remove_config_password(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-pub async fn validate_rclone_password(app: AppHandle, password: String) -> Result<(), String> {
+/// Why rclone could not read its config file.
+#[cfg(not(feature = "librclone"))]
+#[derive(Debug, PartialEq)]
+pub enum ConfigLoadError {
+    /// Encrypted, and the password is missing or wrong.
+    Locked,
+    /// Damaged or not readable.
+    Unreadable(String),
+    /// rclone could not be run, or did not answer.
+    NotRun(String),
+    Other(String),
+}
+
+/// Reading the config is local work, so a longer wait means a hung binary.
+#[cfg(not(feature = "librclone"))]
+const CONFIG_LOAD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// Has rclone read the Local config file with `password`, or without any.
+#[cfg(not(feature = "librclone"))]
+pub async fn load_config(app: &AppHandle, password: Option<&str>) -> Result<(), ConfigLoadError> {
+    let config_path = app.state::<BackendManager>().get_local().await.config_path;
+    let mut command = build_rclone_command(app, config_path.as_deref());
+    command.args(["listremotes", "--ask-password=false"]);
+    match password {
+        Some(password) => command.env(rclone_env::CONFIG_PASS_VAR, password),
+        None => command.env_remove(rclone_env::CONFIG_PASS_VAR),
+    };
+
+    let output = tokio::time::timeout(CONFIG_LOAD_TIMEOUT, command.output())
+        .await
+        .map_err(|_| ConfigLoadError::NotRun(format!("timed out after {CONFIG_LOAD_TIMEOUT:?}")))?
+        .map_err(|e| ConfigLoadError::NotRun(e.to_string()))?;
+    if output.status.success() {
+        return Ok(());
+    }
+
+    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+    // Also printed as part of "Failed to load config file", so it is looked for first.
+    Err(
+        if stderr.contains("unable to decrypt configuration")
+            || stderr.contains("Couldn't decrypt configuration")
+        {
+            ConfigLoadError::Locked
+        } else if stderr.contains("Failed to load config file") {
+            ConfigLoadError::Unreadable(stderr)
+        } else {
+            ConfigLoadError::Other(stderr)
+        },
+    )
+}
+
+/// rclone reports success for a blank password but leaves the file unencrypted.
+fn require_password(password: &str) -> Result<(), String> {
     if password.trim().is_empty() {
         return Err(crate::localized_error!(
             "backendErrors.security.passwordEmpty"
         ));
     }
+    Ok(())
+}
+
+pub async fn validate_rclone_password(app: AppHandle, password: String) -> Result<(), String> {
+    require_password(&password)?;
 
     #[cfg(feature = "librclone")]
     {
@@ -154,38 +203,25 @@ pub async fn validate_rclone_password(app: AppHandle, password: String) -> Resul
     }
 
     #[cfg(not(feature = "librclone"))]
-    {
-        let backend_manager = app.state::<BackendManager>();
-        let config_path = backend_manager.get_local().await.config_path;
-
-        let output = build_rclone_command(&app, None, config_path.as_deref(), None)
-            .args(["listremotes", "--ask-password=false"])
-            .env("RCLONE_CONFIG_PASS", &password)
-            .output()
-            .await
-            .map_err(
-                |e| crate::localized_error!("backendErrors.rclone.executionFailed", "error" => e),
-            )?;
-
-        if output.status.success() {
+    match load_config(&app, Some(&password)).await {
+        Ok(()) => {
             info!("Password validation successful");
-            return Ok(());
+            Ok(())
         }
-
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        error!("Password validation failed: {stderr}");
-
-        let error_msg = if stderr
-            .contains("Couldn't decrypt configuration, most likely wrong password")
-            || stderr.contains("unable to decrypt configuration")
-            || stderr.contains("wrong password")
-        {
-            crate::localized_error!("backendErrors.security.incorrectPassword")
-        } else {
-            crate::localized_error!("backendErrors.security.rcloneError", "error" => stderr.trim())
-        };
-
-        Err(error_msg)
+        Err(error) => {
+            error!("Password validation failed: {error:?}");
+            Err(match error {
+                ConfigLoadError::Locked => {
+                    crate::localized_error!("backendErrors.security.incorrectPassword")
+                }
+                ConfigLoadError::NotRun(e) => {
+                    crate::localized_error!("backendErrors.rclone.executionFailed", "error" => e)
+                }
+                ConfigLoadError::Unreadable(e) | ConfigLoadError::Other(e) => {
+                    crate::localized_error!("backendErrors.security.rcloneError", "error" => e)
+                }
+            })
+        }
     }
 }
 
@@ -220,41 +256,9 @@ pub async fn is_config_encrypted(app: AppHandle) -> Result<bool, String> {
     }
     #[cfg(not(feature = "librclone"))]
     {
-        let backend_manager = app.state::<BackendManager>();
-        let config_path = backend_manager.get_local().await.config_path;
-
-        let output = match build_rclone_command(&app, None, config_path.as_deref(), None)
-            .args(["listremotes", "--ask-password=false"])
-            .env_remove("RCLONE_CONFIG_PASS")
-            .output()
-            .await
-        {
-            Ok(out) => out,
-            Err(e) => {
-                debug!(
-                    "Rclone binary not available or failed to execute in is_config_encrypted: {e}"
-                );
-                return Ok(false);
-            }
-        };
-
-        let stderr = String::from_utf8_lossy(&output.stderr);
-
-        let is_encrypted = stderr
-            .contains("unable to decrypt configuration and not allowed to ask for password")
-            || (stderr.contains("Failed to load config file")
-                && stderr.contains("unable to decrypt"));
-
-        debug!(
-            "Configuration is {}",
-            if is_encrypted {
-                "encrypted"
-            } else {
-                "not encrypted"
-            }
-        );
-
-        Ok(is_encrypted)
+        let encrypted = load_config(&app, None).await == Err(ConfigLoadError::Locked);
+        debug!("Configuration encryption status: {encrypted}");
+        Ok(encrypted)
     }
 }
 
@@ -278,7 +282,7 @@ async fn run_encryption_command(
         format!("printenv {PASSWORD_ENV}")
     };
 
-    let output = build_rclone_command(app, None, config_path.as_deref(), None)
+    let output = build_rclone_command(app, config_path.as_deref())
         .args([
             "config",
             "encryption",
@@ -368,6 +372,7 @@ async fn decrypt_config_file(app: &AppHandle, password: &str) -> Result<(), Stri
 
 pub async fn encrypt_config(app: AppHandle, password: String) -> Result<(), String> {
     info!("Encrypting rclone configuration");
+    require_password(&password)?;
 
     encrypt_config_file(&app, &password).await?;
 
@@ -380,7 +385,11 @@ pub async fn encrypt_config(app: AppHandle, password: String) -> Result<(), Stri
     }
 
     rclone_env::set_config_password(&password);
-    unlock_rclone_config(app.clone(), password).await?;
+    // The file is encrypted by now. An engine that does not run reads the password when it starts.
+    let local = app.state::<BackendManager>().get_local().await;
+    if let Err(e) = unlock_config(&app, local, &password).await {
+        warn!("The engine did not take the new config password: {e}");
+    }
 
     info!("Configuration encrypted successfully");
     Ok(())
@@ -410,16 +419,17 @@ pub async fn change_config_password(
     new_password: String,
 ) -> Result<(), String> {
     info!("Changing rclone configuration password");
+    require_password(&new_password)?;
 
-    unencrypt_config(app.clone(), current_password)
-        .await
-        .map_err(
-            |e| crate::localized_error!("backendErrors.security.decryptFailed", "error" => e),
-        )?;
+    unencrypt_config(app.clone(), current_password.clone()).await?;
 
-    encrypt_config(app.clone(), new_password).await.map_err(
-        |e| crate::localized_error!("backendErrors.security.encryptFailed", "error" => e),
-    )?;
+    if let Err(error) = encrypt_config(app.clone(), new_password).await {
+        // The file must not stay readable because the new password was refused.
+        if let Err(e) = encrypt_config(app, current_password).await {
+            error!("The rclone configuration is left unencrypted: {e}");
+        }
+        return Err(error);
+    }
 
     info!("Configuration password changed successfully");
     Ok(())
@@ -453,5 +463,55 @@ mod tests {
 
         update_local_config_password(&manager, None).unwrap();
         assert_eq!(credentials.get(&key).unwrap(), None);
+    }
+
+    /// An app whose rclone is a script that prints `stderr` and fails, or succeeds with the
+    /// password `right`.
+    #[cfg(all(unix, not(feature = "librclone")))]
+    fn app_with_rclone(directory: &std::path::Path, stderr: &str) -> AppHandle {
+        use std::os::unix::fs::PermissionsExt;
+
+        let binary = directory.join("rclone");
+        std::fs::write(
+            &binary,
+            format!(
+                "#!/bin/sh\n[ \"$RCLONE_CONFIG_PASS\" = right ] && exit 0\necho '{stderr}' >&2\nexit 1\n"
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let manager: AppSettingsManager = rcman::SettingsManager::builder("load-config-test", "1")
+            .with_config_dir(directory)
+            .with_schema::<crate::services::settings::schema::AppSettings>()
+            .build()
+            .unwrap();
+        manager
+            .save_setting("core", "rclone_binary", &serde_json::json!(binary))
+            .unwrap();
+        let app = AppHandle::default();
+        app.manage(manager);
+        app.manage(BackendManager::new());
+        app
+    }
+
+    #[cfg(all(unix, not(feature = "librclone")))]
+    #[tokio::test]
+    async fn a_config_that_does_not_load_says_why() {
+        // What rclone 1.76.1 prints.
+        let missing = r#"CRITICAL: Failed to load config file "/r.conf": unable to decrypt configuration and not allowed to ask for password - set RCLONE_CONFIG_PASS to your configuration password"#;
+        let wrong = r#"CRITICAL: Failed to load config file "/r.conf": using RCLONE_CONFIG_PASS env password, unable to decrypt configuration"#;
+        let broken = r#"CRITICAL: Failed to load config file "/r.conf": could not parse line: x"#;
+        for (stderr, expected, encrypted) in [
+            (missing, ConfigLoadError::Locked, true),
+            (wrong, ConfigLoadError::Locked, true),
+            (broken, ConfigLoadError::Unreadable(broken.into()), false),
+            ("unknown", ConfigLoadError::Other("unknown".into()), false),
+        ] {
+            let directory = tempfile::tempdir().unwrap();
+            let app = app_with_rclone(directory.path(), stderr);
+            assert_eq!(load_config(&app, None).await, Err(expected), "{stderr}");
+            assert_eq!(load_config(&app, Some("right")).await, Ok(()));
+            assert_eq!(is_config_encrypted(app).await, Ok(encrypted));
+        }
     }
 }

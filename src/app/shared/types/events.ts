@@ -174,7 +174,7 @@ export type EngineStatus =
   | { status: 'pathError' }
   | { status: 'versionError'; payload: { version: string; required: string } }
   | { status: 'portError'; payload: { port: number; message: string } }
-  | { status: 'updating' }
   | { status: 'restarted'; payload: { reason: string } };
 
-export type EngineErrorType = 'password' | 'path' | 'version' | 'auth' | 'port' | 'generic' | null;
+/** The states that keep the engine from running. */
+export type EngineFailure = Exclude<EngineStatus, { status: 'ready' | 'restarted' }>;

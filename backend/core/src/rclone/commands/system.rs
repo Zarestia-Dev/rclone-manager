@@ -27,18 +27,9 @@ pub async fn try_auto_unlock_config(app: &AppHandle) -> Result<(), String> {
         _ => return Ok(()),
     };
 
-    let payload = json!({ "configPassword": password });
-    let transport = crate::rclone::backend::routing_transport::RoutingTransport::for_backend(
-        app.clone(),
-        backend,
-    );
-
-    transport
-        .rpc(config::UNLOCK, Some(&payload))
+    unlock_config(app, backend, &password)
         .await
         .map_err(|e| crate::localized_error!("backendErrors.system.unlockFailed", "error" => e))?;
-
-    crate::services::bridge::emit(RCLONE_CONFIG_UNLOCKED, ());
 
     info!("Remote config unlocked");
     Ok(())
@@ -190,14 +181,16 @@ pub async fn bandwidth_limit(
     Ok(response_data)
 }
 
-pub async fn unlock_rclone_config(app: AppHandle, password: String) -> Result<(), String> {
-    let payload = json!({ "configPassword": password });
-    let transport = app.state::<RcloneState>().transport.clone();
-
-    let _ = transport
-        .rpc(config::UNLOCK, Some(&payload))
+/// Gives `backend`'s running rclone the password of its config file.
+pub async fn unlock_config(
+    app: &AppHandle,
+    backend: crate::rclone::backend::types::Backend,
+    password: &str,
+) -> Result<(), String> {
+    crate::rclone::backend::routing_transport::RoutingTransport::for_backend(app.clone(), backend)
+        .rpc(config::UNLOCK, Some(&json!({ "configPassword": password })))
         .await
-        .map_err(|e| crate::localized_error!("backendErrors.request.failed", "error" => e))?;
+        .map_err(|e| e.to_string())?;
 
     crate::services::bridge::emit(RCLONE_CONFIG_UNLOCKED, ());
 

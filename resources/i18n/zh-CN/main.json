@@ -4476,7 +4476,6 @@
     },
     "security": {
       "passwordEmpty": "密码不能为空",
-      "noPasswordStored": "未存储密码",
       "incorrectPassword": "rclone 配置密码错误",
       "storeFailed": "存储密码失败：{{error}}",
       "encryptFailed": "加密配置失败：{{error}}",
@@ -4905,10 +4904,7 @@
     "titles": {
       "missingRclone": "缺少 Rclone",
       "missingMountPlugin": "缺少挂载插件",
-      "corruptConfig": "配置已损坏",
-      "backendError": "后端错误",
       "passwordRequired": "需要密码",
-      "systemIssue": "系统问题",
       "versionTooOld": "Rclone 版本过旧",
       "authRequired": "需要身份验证",
       "portInUse": "端口已被占用"
@@ -4916,11 +4912,8 @@
     "messages": {
       "missingRclone": "未找到 rclone 可执行文件，请安装后继续。",
       "missingMountPlugin": "挂载远程存储需要挂载插件，请安装以启用此功能。",
-      "corruptConfig": "rclone 配置文件似乎已损坏，是否从备份恢复？",
-      "backendError": "rclone 后端无法访问，重启引擎可能修复此问题。",
       "passwordRequired": "rclone 配置已加密，请输入密码。",
       "versionTooOld": "您的 rclone 版本低于 {{required}}。请更新以继续。",
-      "defaultParams": "系统组件运行异常。",
       "authRequired": "由于身份验证失败，后端拒绝了连接。",
       "remoteAuthRequired": "由于身份验证失败，远程后端拒绝了连接。请检查您的凭据。",
       "portInUse": "端口 {{port}} 已被其他应用程序或连接占用。请选择其他端口以继续。"
@@ -4928,10 +4921,8 @@
     "progress": {
       "installingRclone": "正在安装 Rclone…",
       "installingPlugin": "正在安装插件…",
-      "restoringBackup": "正在恢复配置…",
       "restartingEngine": "正在重启引擎…",
       "applyingPassword": "正在解锁…",
-      "repairing": "正在修复…",
       "configuring": "正在配置…"
     },
     "mountPreference": {
@@ -4941,12 +4932,10 @@
     "actions": {
       "installRclone": "安装 Rclone",
       "installPlugin": "安装插件",
-      "restoreBackup": "恢复备份",
       "restartEngine": "重启引擎",
       "submitPassword": "解锁",
       "changePort": "应用端口并重启",
       "configureBackend": "配置后端",
-      "repair": "修复",
       "saveAndClose": "保存并关闭"
     },
     "portConfig": {
@@ -4975,14 +4964,6 @@
         "issue": "缺少插件",
         "action": "安装插件"
       },
-      "configCorrupt": {
-        "issue": "配置无效",
-        "action": "恢复备份"
-      },
-      "backendUnreachable": {
-        "issue": "API 无法访问",
-        "action": "重启引擎"
-      },
       "rclonePassword": {
         "issue": "配置已加密",
         "action": "解锁"
@@ -5004,19 +4985,12 @@
       "selectConfigFirst": "请先选择配置文件",
       "fixValidationErrors": "请修复校验错误",
       "enterPasswordFirst": "请输入密码",
-      "accountLocked": "账号已锁定",
       "selectInstallPathFirst": "请选择安装路径",
       "selectBinaryFirst": "请选择可执行文件",
       "invalidBinary": "所选文件无效",
       "testBinaryFirst": "请先检测文件"
     },
-    "passwordErrors": {
-      "invalid": "密码无效",
-      "locked": "尝试次数过多，账号已锁定",
-      "generic": "错误：{{error}}"
-    },
     "errors": {
-      "passwordRequired": "需要密码",
       "mountPluginInstallFailed": "插件安装失败：{{error}}",
       "rcloneInstallFailed": "Rclone 安装失败: {{error}}"
     },

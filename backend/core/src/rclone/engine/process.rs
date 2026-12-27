@@ -1,5 +1,5 @@
 use crate::context::AppHandle;
-use log::{error, info};
+use log::info;
 
 use crate::rclone::backend::{BackendManager, types::Backend};
 use crate::rclone::binaries::process_common::build_rclone_process_command;
@@ -17,40 +17,14 @@ impl RcApiEngine {
         let backend_manager = app.state::<BackendManager>();
         let backend = backend_manager.get_active().await;
 
-        self.current_api_port = backend.port;
-
-        let mut engine_cmd = match build_rclone_process_command(app).await {
-            Ok(cmd) => cmd,
-            Err(e) => {
-                error!("Failed to create engine command: {e}");
-                if let EngineError::PasswordRequired = e {
-                    self.mark_password_failed();
-                }
-                return Err(e);
-            }
-        };
-
-        match engine_cmd.spawn() {
+        match build_rclone_process_command(app).await?.spawn() {
             Ok(child) => {
                 info!("Rclone process spawned");
                 self.process_backend = Some(backend.name.clone());
-                if matches!(
-                    self.phase,
-                    crate::utils::types::state::EnginePhase::FailedPath
-                ) {
-                    self.clear_errors();
-                }
                 Ok(child)
             }
-            Err(e) => {
-                error!("Failed to spawn rclone process: {e}");
-                if e.kind() == std::io::ErrorKind::NotFound {
-                    self.mark_path_failed();
-                    return Err(EngineError::InvalidPath);
-                }
-                self.mark_other_failed(e.to_string());
-                Err(EngineError::SpawnFailed(e.to_string()))
-            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(EngineError::InvalidPath),
+            Err(e) => Err(EngineError::SpawnFailed(e.to_string())),
         }
     }
 

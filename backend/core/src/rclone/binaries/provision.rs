@@ -13,9 +13,7 @@ use crate::utils::types::provision::ProvisionStage;
 use crate::utils::types::provision::ProvisionState;
 use crate::utils::types::provision::ProvisionStatus;
 
-use super::util::{
-    RCLONE_EXECUTABLE, fetch_text, get_arch, safe_copy_rclone, verify_rclone_sha256,
-};
+use super::util::{RCLONE_EXECUTABLE, fetch_text, get_arch, install_binary, verify_rclone_sha256};
 
 pub async fn provision_rclone(
     app_handle: crate::context::AppHandle,
@@ -47,18 +45,18 @@ pub async fn provision_rclone(
     let provision_state = app_handle.state::<ProvisionState>();
     let _token_guard = provision_state.set_rclone_token(cancel_token.clone());
 
-    let temp_dir = std::env::temp_dir().join("rclone_temp");
+    let temp_dir = tempfile::tempdir()
+        .map_err(|e| crate::localized_error!("backendErrors.file.ioError", "error" => e))?;
     let release = format!("rclone-{version}-{os_name}-{arch}");
     let installed = download_and_install(
         &app_handle,
         &version,
         &release,
-        &temp_dir,
+        temp_dir.path(),
         &install_dir,
         &cancel_token,
     )
     .await;
-    let _ = std::fs::remove_dir_all(&temp_dir);
     let size = installed.inspect_err(|e| {
         error!("Installing rclone failed: {e}");
         provision_state.fail(ProvisionComponent::Rclone, &cancel_token, e);
@@ -66,20 +64,18 @@ pub async fn provision_rclone(
 
     // Store the full path to the binary file, not the directory.
     let binary_path = install_dir.join(RCLONE_EXECUTABLE);
-    let binary_path_str = binary_path
-        .to_str()
-        .ok_or_else(|| crate::localized_error!("backendErrors.rclone.binaryNotFound"))?;
-
-    if let Err(e) = save_setting(
+    // The saved path is what restarts the engine with the new binary.
+    save_setting(
         app_handle.clone(),
         "core".to_string(),
         "rclone_binary".to_string(),
-        serde_json::json!(binary_path_str),
+        serde_json::json!(binary_path),
     )
     .await
-    {
-        error!("Failed to save settings: {e}");
-    }
+    .inspect_err(|e| {
+        error!("Failed to save the path of the installed rclone: {e}");
+        provision_state.fail(ProvisionComponent::Rclone, &cancel_token, e);
+    })?;
 
     info!("Rclone installed at {}", binary_path.display());
     provision_state.set_stage(
@@ -102,8 +98,6 @@ async fn download_and_install(
     install_dir: &Path,
     cancel_token: &CancellationToken,
 ) -> Result<u64, String> {
-    std::fs::create_dir_all(temp_dir)
-        .map_err(|e| crate::localized_error!("backendErrors.file.ioError", "error" => e))?;
     let zip_name = format!("{release}.zip");
     let zip_path = temp_dir.join(&zip_name);
 
@@ -135,7 +129,7 @@ async fn download_and_install(
 
     enter(ProvisionStage::Installing);
     info!("Copying rclone to {}...", install_dir.display());
-    safe_copy_rclone(&extracted, install_dir).map_err(|e| {
+    install_binary(&extracted, install_dir).map_err(|e| {
         crate::localized_error!(
             "backendErrors.file.ioError",
             "error" => format!("{}: {e}", install_dir.display())

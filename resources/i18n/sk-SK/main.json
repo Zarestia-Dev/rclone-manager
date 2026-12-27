@@ -4627,7 +4627,6 @@
     },
     "security": {
       "passwordEmpty": "Heslo nemôže byť prázdne",
-      "noPasswordStored": "Nie je uložené žiadne heslo",
       "incorrectPassword": "Nesprávne heslo ku konfigurácii rclone",
       "storeFailed": "Uloženie hesla zlyhalo: {{error}}",
       "encryptFailed": "Zašifrovanie konfigurácie zlyhalo: {{error}}",
@@ -5058,10 +5057,7 @@
     "titles": {
       "missingRclone": "Chýba rclone",
       "missingMountPlugin": "Chýba doplnok na pripojenie",
-      "corruptConfig": "Poškodená konfigurácia",
-      "backendError": "Chyba backendu",
       "passwordRequired": "Vyžaduje sa heslo",
-      "systemIssue": "Systémový problém",
       "versionTooOld": "Zastaraný rclone",
       "authRequired": "Vyžaduje sa overenie",
       "portInUse": "Port sa už používa"
@@ -5069,11 +5065,8 @@
     "messages": {
       "missingRclone": "Binárny súbor rclone sa nenašiel. Ak chcete pokračovať, nainštalujte ho.",
       "missingMountPlugin": "Na pripájanie vzdialených úložísk je potrebný doplnok na pripojenie. Nainštalujte ho, aby ste túto funkciu zapli.",
-      "corruptConfig": "Konfiguračný súbor rclone je zrejme poškodený. Obnoviť ho zo zálohy?",
-      "backendError": "Backend rclone je nedostupný. Problém môže vyriešiť reštart jadra.",
       "passwordRequired": "Vaša konfigurácia rclone je zašifrovaná. Zadajte heslo.",
       "versionTooOld": "Vaša verzia rclone je staršia ako {{required}}. Ak chcete pokračovať, aktualizujte ju.",
-      "defaultParams": "Systémový komponent nefunguje správne.",
       "authRequired": "Backend odmietol spojenie z dôvodu zlyhania overenia.",
       "remoteAuthRequired": "Vzdialený backend odmietol spojenie z dôvodu zlyhania overenia. Skontrolujte svoje prihlasovacie údaje.",
       "portInUse": "Port {{port}} už obsadila iná aplikácia alebo spojenie. Ak chcete pokračovať, vyberte iný port."
@@ -5081,10 +5074,8 @@
     "progress": {
       "installingRclone": "Inštaluje sa rclone...",
       "installingPlugin": "Inštaluje sa doplnok...",
-      "restoringBackup": "Obnovuje sa konfigurácia...",
       "restartingEngine": "Reštartuje sa jadro...",
       "applyingPassword": "Odomyká sa...",
-      "repairing": "Opravuje sa...",
       "configuring": "Konfiguruje sa..."
     },
     "mountPreference": {
@@ -5094,12 +5085,10 @@
     "actions": {
       "installRclone": "Nainštalovať rclone",
       "installPlugin": "Nainštalovať doplnok",
-      "restoreBackup": "Obnoviť zálohu",
       "restartEngine": "Reštartovať jadro",
       "submitPassword": "Odomknúť",
       "changePort": "Použiť port a reštartovať",
       "configureBackend": "Konfigurovať backend",
-      "repair": "Opraviť",
       "saveAndClose": "Uložiť a zavrieť"
     },
     "portConfig": {
@@ -5128,14 +5117,6 @@
         "issue": "Chýba doplnok",
         "action": "Nainštalovať doplnok"
       },
-      "configCorrupt": {
-        "issue": "Neplatná konfigurácia",
-        "action": "Obnoviť zálohu"
-      },
-      "backendUnreachable": {
-        "issue": "API je nedostupné",
-        "action": "Reštartovať jadro"
-      },
       "rclonePassword": {
         "issue": "Zašifrovaná konfigurácia",
         "action": "Odomknúť"
@@ -5157,19 +5138,12 @@
       "selectConfigFirst": "Najprv vyberte konfiguračný súbor",
       "fixValidationErrors": "Opravte chyby overenia",
       "enterPasswordFirst": "Zadajte heslo",
-      "accountLocked": "Účet je zamknutý",
       "selectInstallPathFirst": "Vyberte cestu inštalácie",
       "selectBinaryFirst": "Vyberte binárny súbor",
       "invalidBinary": "Vybraný binárny súbor je neplatný",
       "testBinaryFirst": "Najprv otestujte binárny súbor"
     },
-    "passwordErrors": {
-      "invalid": "Neplatné heslo",
-      "locked": "Účet bol zamknutý pre príliš veľa pokusov",
-      "generic": "Chyba: {{error}}"
-    },
     "errors": {
-      "passwordRequired": "Heslo je povinné",
       "mountPluginInstallFailed": "Inštalácia doplnku zlyhala: {{error}}",
       "rcloneInstallFailed": "Inštalácia rclone zlyhala: {{error}}"
     },

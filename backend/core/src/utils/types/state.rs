@@ -83,10 +83,6 @@ pub enum EnginePhase {
     Starting,
     /// Engine is up and the API responds to `core/ping`.
     Running,
-    /// Engine is up but a binary update is in progress; polls should pause.
-    /// Only used on desktop (`not(feature = "librclone")`).
-    #[cfg(not(feature = "librclone"))]
-    Updating,
     /// `shutdown()` has been called; waiting for the child process to exit.
     Stopping,
     /// Cannot start: rclone binary not found / wrong path.
@@ -109,33 +105,14 @@ pub enum EnginePhase {
 impl EnginePhase {
     #[must_use]
     pub fn is_operational(&self) -> bool {
-        match self {
-            Self::Running => true,
-            #[cfg(not(feature = "librclone"))]
-            Self::Updating => true,
-            _ => false,
-        }
-    }
-
-    #[must_use]
-    pub fn start_block_reason(&self) -> Option<&Self> {
-        if self.is_failed() { Some(self) } else { None }
-    }
-
-    /// True if the engine is shutting down or already stopped.
-    #[must_use]
-    pub fn is_shutting_down(&self) -> bool {
-        matches!(self, Self::Stopping | Self::Stopped)
+        matches!(self, Self::Running)
     }
 
     #[must_use]
     pub fn is_failed(&self) -> bool {
         match self {
             #[cfg(not(feature = "librclone"))]
-            Self::FailedPath
-            | Self::FailedVersion { .. }
-            | Self::FailedPort { .. }
-            | Self::Updating => true,
+            Self::FailedPath | Self::FailedVersion { .. } | Self::FailedPort { .. } => true,
             Self::FailedPassword | Self::FailedAuth { .. } | Self::FailedOther { .. } => true,
             _ => false,
         }
@@ -153,8 +130,6 @@ impl std::fmt::Display for EnginePhase {
             Self::Stopped => write!(f, "Stopped"),
             Self::Starting => write!(f, "Starting"),
             Self::Running => write!(f, "Running"),
-            #[cfg(not(feature = "librclone"))]
-            Self::Updating => write!(f, "Updating"),
             Self::Stopping => write!(f, "Stopping"),
             #[cfg(not(feature = "librclone"))]
             Self::FailedPath => write!(f, "Path Error"),
@@ -180,8 +155,6 @@ pub struct RcApiEngine {
     /// child keeps running, so shutdown must not address its quit request to the active one.
     #[cfg(not(feature = "librclone"))]
     pub process_backend: Option<String>,
-    #[cfg(not(feature = "librclone"))]
-    pub current_api_port: u16,
     /// A restart asked for while a remote was selected. The Local engine kept running with
     /// its mounts and jobs, and restarts when it is selected again.
     #[cfg(not(feature = "librclone"))]

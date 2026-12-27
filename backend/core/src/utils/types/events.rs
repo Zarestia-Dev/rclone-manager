@@ -14,8 +14,8 @@
 
 // --- Core Engine Events ---
 
-/// Emitted when rclone engine transitions between phases (Ready, Updating, Error, etc.).
-/// - Emitted by: `rclone::engine::lifecycle`, `services::check_binaries`, `rclone::binaries::updater`
+/// Emitted when rclone engine transitions between phases (Ready, Error, Restarted).
+/// - Emitted by: `rclone::engine::lifecycle`, `rclone::engine::post_start`
 /// - Handled by: `RcloneStatusService`, `SystemHealthService`, `BannerComponent`
 pub const RCLONE_ENGINE_STATUS_CHANGED: &str = "rclone_engine_status_changed";
 
@@ -259,17 +259,14 @@ pub enum EngineStatus {
     PathError,
     VersionError { version: String, required: String },
     PortError { port: u16, message: String },
-    Updating,
     Restarted { reason: String },
 }
 
-impl From<&crate::utils::types::state::EnginePhase> for EngineStatus {
-    fn from(phase: &crate::utils::types::state::EnginePhase) -> Self {
+impl EngineStatus {
+    /// Why the engine cannot start, or `None` in a phase that is no failure.
+    pub fn failure(phase: &crate::utils::types::state::EnginePhase) -> Option<Self> {
         use crate::utils::types::state::EnginePhase;
-        match phase {
-            EnginePhase::Running => Self::Ready,
-            #[cfg(not(feature = "librclone"))]
-            EnginePhase::Updating => Self::Updating,
+        Some(match phase {
             #[cfg(not(feature = "librclone"))]
             EnginePhase::FailedPath => Self::PathError,
             #[cfg(not(feature = "librclone"))]
@@ -289,10 +286,11 @@ impl From<&crate::utils::types::state::EnginePhase> for EngineStatus {
             EnginePhase::FailedOther { message } => Self::Error {
                 message: message.clone(),
             },
-            EnginePhase::Stopped | EnginePhase::Starting | EnginePhase::Stopping => Self::Error {
-                message: format!("engine phase: {phase}"),
-            },
-        }
+            EnginePhase::Stopped
+            | EnginePhase::Starting
+            | EnginePhase::Running
+            | EnginePhase::Stopping => return None,
+        })
     }
 }
 
@@ -445,14 +443,16 @@ mod tests {
             port: 51901,
             message: "Address already in use".to_string(),
         };
-        let status: EngineStatus = (&phase).into();
+        let status = EngineStatus::failure(&phase);
         assert_eq!(
             status,
-            EngineStatus::PortError {
+            Some(EngineStatus::PortError {
                 port: 51901,
                 message: "Address already in use".to_string(),
-            }
+            })
         );
+        assert_eq!(EngineStatus::failure(&EnginePhase::Running), None);
+        assert_eq!(EngineStatus::failure(&EnginePhase::Stopped), None);
     }
 
     #[test]

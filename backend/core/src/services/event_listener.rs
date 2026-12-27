@@ -83,7 +83,6 @@ fn handle_termination_signals(app: &AppHandle) {
 fn handle_rclone_password_stored(app: &AppHandle) {
     let app = app.clone();
     spawn(async move {
-        crate::rclone::engine::lifecycle::clear_engine_errors(&app).await;
         crate::rclone::engine::lifecycle::start_engine_if_not_running(&app).await;
     });
 }

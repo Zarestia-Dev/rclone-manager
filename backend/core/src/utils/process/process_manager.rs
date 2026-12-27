@@ -1,13 +1,11 @@
 use log::{info, warn};
 
 #[cfg(unix)]
-use libc::{EPERM, ESRCH, SIGKILL, kill};
+use libc::{ESRCH, SIGKILL, kill};
 #[cfg(windows)]
 use windows_sys::Win32::{
-    Foundation::{CloseHandle, ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER},
-    System::Threading::{
-        OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, TerminateProcess,
-    },
+    Foundation::{CloseHandle, ERROR_INVALID_PARAMETER},
+    System::Threading::{OpenProcess, PROCESS_TERMINATE, TerminateProcess},
 };
 
 // Unix reserves zero and negative PIDs for process groups and broadcast signals.
@@ -59,37 +57,6 @@ pub fn kill_process_by_pid(pid: u32) -> Result<(), String> {
             ))
         } else {
             Ok(())
-        }
-    }
-}
-
-/// Check if a process with the given PID is still running
-#[must_use]
-pub fn is_process_alive(pid: u32) -> bool {
-    #[cfg(unix)]
-    unsafe {
-        let Some(native_pid) = positive_pid(pid) else {
-            return false;
-        };
-        // signal 0 checks existence
-        if kill(native_pid, 0) == 0 {
-            return true;
-        }
-        let errno = std::io::Error::last_os_error().raw_os_error();
-        // EPERM means it exists but we can't signal it (owned by another user/root)
-        errno == Some(EPERM)
-    }
-
-    #[cfg(windows)]
-    unsafe {
-        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
-        if handle.is_null() {
-            let errno = std::io::Error::last_os_error().raw_os_error();
-            // ACCESS_DENIED means it exists but we can't open it
-            errno == Some(ERROR_ACCESS_DENIED as i32)
-        } else {
-            CloseHandle(handle);
-            true
         }
     }
 }
@@ -172,14 +139,8 @@ mod tests {
     fn process_ids_cannot_select_groups_or_broadcast_signals() {
         for pid in [0, i32::MAX as u32 + 1, u32::MAX] {
             assert_eq!(positive_pid(pid), None);
-            assert!(!is_process_alive(pid));
         }
         assert_eq!(positive_pid(1), Some(1));
         assert_eq!(positive_pid(i32::MAX as u32), Some(i32::MAX));
-    }
-
-    #[test]
-    fn current_process_remains_queryable() {
-        assert!(is_process_alive(std::process::id()));
     }
 }

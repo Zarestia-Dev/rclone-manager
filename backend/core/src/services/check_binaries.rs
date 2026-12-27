@@ -5,8 +5,6 @@ use log::{debug, error, info};
 
 use crate::rclone::binaries::util::RCLONE_EXECUTABLE;
 use crate::services::security::rclone_env::{CONFIG_PASS_VAR, config_password};
-use crate::utils::types::events::EngineStatus;
-use crate::utils::types::events::RCLONE_ENGINE_STATUS_CHANGED;
 
 pub const MIN_RCLONE_VERSION: &str = "1.76.0";
 
@@ -21,16 +19,6 @@ fn resolve_path(path: &std::path::Path) -> PathBuf {
     }
 
     path.to_path_buf()
-}
-
-fn resolve_rclone_binary(app: &AppHandle, override_path: Option<&std::path::Path>) -> PathBuf {
-    if let Some(path) = override_path
-        .filter(|p| !p.to_string_lossy().is_empty() && *p != std::path::Path::new("system"))
-    {
-        return resolve_path(path);
-    }
-
-    read_rclone_binary(app)
 }
 
 /// `rclone version` answers instantly; a binary that does not is hung or blocked.
@@ -66,17 +54,14 @@ pub fn is_version_at_least(current: &str, required: &str) -> bool {
 }
 
 pub async fn check_rclone_available(app: AppHandle, path: String) -> Result<bool, String> {
-    let rclone_binary = resolve_rclone_binary(
-        &app,
-        if path.is_empty() {
-            None
-        } else {
-            Some(std::path::Path::new(&path))
-        },
-    );
+    let rclone_binary = if matches!(path.as_str(), "" | "system") {
+        read_rclone_binary(&app)
+    } else {
+        resolve_path(std::path::Path::new(&path))
+    };
     debug!("Checking rclone at: {}", rclone_binary.display());
 
-    if rclone_binary.exists() && rclone_binary.is_file() {
+    if rclone_binary.is_file() {
         match get_rclone_version(&rclone_binary).await {
             Some(version) => {
                 if is_version_at_least(&version, MIN_RCLONE_VERSION) {
@@ -95,9 +80,6 @@ pub async fn check_rclone_available(app: AppHandle, path: String) -> Result<bool
             )),
         }
     } else {
-        if path.is_empty() {
-            crate::services::bridge::emit(RCLONE_ENGINE_STATUS_CHANGED, EngineStatus::PathError);
-        }
         Err(crate::localized_error!(
             "backendErrors.rclone.notFound",
             "path" => rclone_binary.display()
@@ -105,23 +87,19 @@ pub async fn check_rclone_available(app: AppHandle, path: String) -> Result<bool
     }
 }
 
+/// The configured rclone with the config password this process holds, reading `config` when one
+/// is given.
 pub fn build_rclone_command(
     app: &AppHandle,
-    bin_override: Option<&str>,
-    config_override: Option<&std::path::Path>,
-    args: Option<&[&str]>,
+    config: Option<&std::path::Path>,
 ) -> tokio::process::Command {
-    let binary_path = resolve_rclone_binary(app, bin_override.map(std::path::Path::new));
-    let mut cmd = crate::utils::process::command::command(binary_path);
+    let mut cmd = crate::utils::process::command::command(read_rclone_binary(app));
 
     if let Some(password) = config_password() {
         cmd.env(CONFIG_PASS_VAR, password);
     }
-    if let Some(cfg) = config_override.filter(|c| !c.to_string_lossy().is_empty()) {
+    if let Some(cfg) = config.filter(|c| !c.as_os_str().is_empty()) {
         cmd.arg("--config").arg(cfg);
-    }
-    if let Some(a) = args.filter(|a| !a.is_empty()) {
-        cmd.args(a);
     }
 
     cmd
@@ -132,27 +110,17 @@ pub fn build_rclone_command(
 /// `core.rclone_binary` stores the **full path to the rclone binary file**.
 /// The special value `"system"` means: search the system PATH.
 pub fn read_rclone_binary(app: &AppHandle) -> PathBuf {
-    let configured: PathBuf = app
+    let configured = app
         .try_state::<crate::services::settings::AppSettingsManager>()
-        .and_then(|m| {
-            m.inner()
-                .get::<String>("core.rclone_binary")
-                .ok()
-                .map(PathBuf::from)
-        })
-        .unwrap_or_else(|| PathBuf::from("system"));
+        .and_then(|m| m.inner().get::<String>("core.rclone_binary").ok())
+        .unwrap_or_default();
+    debug!("Configured rclone binary: {configured}");
 
-    debug!("Configured rclone binary: {}", configured.to_string_lossy());
-
-    let configured =
-        if configured.to_string_lossy() != "system" && !configured.to_string_lossy().is_empty() {
-            resolve_path(&configured)
-        } else {
-            configured
-        };
-
-    if configured.to_string_lossy() != "system" && configured.is_file() {
-        return configured;
+    if !matches!(configured.as_str(), "" | "system") {
+        let binary = resolve_path(std::path::Path::new(&configured));
+        if binary.is_file() {
+            return binary;
+        }
     }
 
     if let Ok(p) = which::which(RCLONE_EXECUTABLE) {

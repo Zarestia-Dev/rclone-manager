@@ -35,28 +35,29 @@ fn arch_name(arch: &str, v7: bool, v6: bool) -> String {
     .into()
 }
 
-pub fn safe_copy_rclone(from: &Path, to: &Path) -> io::Result<()> {
+/// Puts the rclone at `from` into the folder `to`. It is copied beside the target and moved over
+/// it: a running binary cannot be written to, and a copy that fails leaves the old one whole.
+pub fn install_binary(from: &Path, to: &Path) -> io::Result<()> {
     fs::create_dir_all(to)?;
 
-    let target = to.join(RCLONE_EXECUTABLE);
-
-    if target.exists() && fs::metadata(&target).map(|m| m.len() == 0).unwrap_or(true) {
-        info!("⚠️ Found broken Rclone binary. Deleting...");
-        fs::remove_file(&target)?;
-    }
-
-    fs::copy(from, &target)?;
-    info!("✅ Copied Rclone binary to {target:?}");
-
+    let mut staged = tempfile::Builder::new()
+        .prefix(".rclone-install-")
+        .tempfile_in(to)?;
+    io::copy(&mut File::open(from)?, staged.as_file_mut())?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
 
         let mode = crate::utils::constants::EXEC_MODE;
-        fs::set_permissions(&target, fs::Permissions::from_mode(mode))?;
-        File::open(&target)?.sync_all()?;
+        staged
+            .as_file()
+            .set_permissions(fs::Permissions::from_mode(mode))?;
     }
+    staged.as_file().sync_all()?;
 
+    let target = to.join(RCLONE_EXECUTABLE);
+    staged.into_temp_path().persist(&target)?;
+    info!("Installed rclone at {}", target.display());
     Ok(())
 }
 
@@ -159,6 +160,35 @@ mod tests {
             checksum_for("-----BEGIN PGP SIGNATURE-----", "file.zip"),
             None
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_install_replaces_a_running_binary() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join(RCLONE_EXECUTABLE);
+        fs::copy("/bin/sleep", &target).unwrap();
+        let mut running = std::process::Command::new(&target)
+            .arg("30")
+            .spawn()
+            .unwrap();
+        let new = dir.path().join("new");
+        fs::write(&new, "new version").unwrap();
+
+        let installed = install_binary(&new, dir.path());
+        running.kill().unwrap();
+        running.wait().unwrap();
+
+        installed.unwrap();
+        assert_eq!(fs::read_to_string(&target).unwrap(), "new version");
+        assert_ne!(
+            fs::metadata(&target).unwrap().permissions().mode() & 0o111,
+            0
+        );
+        // Nothing but the two binaries is left behind.
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
     }
 
     #[test]

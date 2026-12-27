@@ -11,8 +11,6 @@ impl Default for RcApiEngine {
             #[cfg(not(feature = "librclone"))]
             process_backend: None,
             #[cfg(not(feature = "librclone"))]
-            current_api_port: DEFAULT_API_PORT,
-            #[cfg(not(feature = "librclone"))]
             local_restart_pending: false,
         }
     }
@@ -50,15 +48,6 @@ impl RcApiEngine {
         self.set_phase(EnginePhase::Starting);
     }
 
-    #[cfg(not(feature = "librclone"))]
-    pub fn set_updating(&mut self, updating: bool) {
-        if updating {
-            self.set_phase(EnginePhase::Updating);
-        } else if matches!(self.phase, EnginePhase::Updating) {
-            self.set_phase(EnginePhase::Stopped);
-        }
-    }
-
     /// Mark the engine as having a password-related failure
     /// (rclone config file encryption password missing/wrong).
     pub fn mark_password_failed(&mut self) {
@@ -94,77 +83,15 @@ impl RcApiEngine {
         self.set_phase(EnginePhase::FailedOther { message });
     }
 
-    pub fn clear_errors(&mut self) {
-        if self.phase.is_failed() {
-            self.set_phase(EnginePhase::Stopped);
-        }
-    }
-
     #[must_use]
     pub fn is_running(&self) -> bool {
         self.phase.is_operational()
-    }
-
-    #[must_use]
-    pub fn start_block_reason(&self) -> Option<&EnginePhase> {
-        self.phase.start_block_reason()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn test_start_block_reason() {
-        let mut engine = RcApiEngine::default();
-        assert!(engine.start_block_reason().is_none());
-
-        engine.mark_password_failed();
-        assert!(matches!(
-            engine.start_block_reason(),
-            Some(EnginePhase::FailedPassword)
-        ));
-
-        engine.clear_errors();
-        engine.mark_auth_failed("HTTP 401 from rcd".to_string());
-        assert!(matches!(
-            engine.start_block_reason(),
-            Some(EnginePhase::FailedAuth { .. })
-        ));
-        assert!(engine.phase.is_auth_failure());
-
-        #[cfg(not(feature = "librclone"))]
-        {
-            engine.clear_errors();
-            engine.set_updating(true);
-            assert!(matches!(
-                engine.start_block_reason(),
-                Some(EnginePhase::Updating)
-            ));
-
-            engine.clear_errors();
-            engine.mark_path_failed();
-            assert!(matches!(
-                engine.start_block_reason(),
-                Some(EnginePhase::FailedPath)
-            ));
-
-            engine.clear_errors();
-            engine.mark_version_failed("1.50".into(), "1.70".into());
-            assert!(matches!(
-                engine.start_block_reason(),
-                Some(EnginePhase::FailedVersion { .. })
-            ));
-
-            engine.clear_errors();
-            engine.mark_port_failed(51900, "Port in use".into());
-            assert!(matches!(
-                engine.start_block_reason(),
-                Some(EnginePhase::FailedPort { .. })
-            ));
-        }
-    }
 
     #[test]
     fn test_phase_transitions() {
@@ -187,18 +114,6 @@ mod tests {
         engine.mark_stopped();
         assert!(matches!(engine.phase, EnginePhase::Stopped));
         assert!(!engine.is_running());
-    }
-
-    #[test]
-    fn test_clear_errors_only_clears_failed_states() {
-        let mut engine = RcApiEngine::default();
-        engine.mark_running();
-        engine.clear_errors();
-        assert!(matches!(engine.phase, EnginePhase::Running));
-
-        engine.mark_password_failed();
-        engine.clear_errors();
-        assert!(matches!(engine.phase, EnginePhase::Stopped));
     }
 
     #[test]
@@ -235,11 +150,5 @@ mod tests {
             .is_auth_failure()
         );
         assert!(!EnginePhase::Stopped.is_auth_failure());
-
-        // Test is_shutting_down
-        assert!(EnginePhase::Stopping.is_shutting_down());
-        assert!(EnginePhase::Stopped.is_shutting_down());
-        assert!(!EnginePhase::Running.is_shutting_down());
-        assert!(!EnginePhase::FailedPassword.is_shutting_down());
     }
 }
