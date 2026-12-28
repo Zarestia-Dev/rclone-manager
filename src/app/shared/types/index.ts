@@ -11,6 +11,7 @@ export * from './remote-config';
 export * from './remotes';
 export * from './automation';
 export * from './serve';
+export * from './activity';
 export * from './system';
 export * from './ui';
 export * from './origin';

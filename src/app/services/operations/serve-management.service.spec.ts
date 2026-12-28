@@ -1,13 +1,13 @@
+import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { Observable, Subject } from 'rxjs';
 import { ServeManagementService } from './serve-management.service';
 import { ApiClientService } from '../infrastructure/platform/api-client.service';
 import { NotificationService } from '../ui/notification.service';
-import { EventListenersService } from '../infrastructure/system/event-listeners.service';
 import { PathService } from '../infrastructure/platform/path.service';
-import { ServeListItem, ServeListResponse, ServeStartResponse } from '@app/types';
+import { Activity, ServeStartResponse } from '@app/types';
+import { ActivityService } from './activity.service';
 
 describe('ServeManagementService', () => {
   let service: ServeManagementService;
@@ -19,33 +19,24 @@ describe('ServeManagementService', () => {
     showSuccess: ReturnType<typeof vi.fn>;
     showError: ReturnType<typeof vi.fn>;
   };
-  let serveStateChanged$: Subject<void>;
-  let rcloneEngineReady$: Subject<void>;
+  let activities: WritableSignal<Activity[]>;
 
-  const mockServes: ServeListItem[] = [
-    {
-      id: 'http-1',
-      addr: '127.0.0.1:8080',
-      starter: { kind: 'profile', name: 'Default' },
-      params: { fs: 'Dropbox:/photos', type: 'http' },
-    },
-    {
-      id: 'webdav-1',
-      addr: '127.0.0.1:8081',
-      starter: { kind: 'profile', name: 'Backup' },
-      params: { fs: 'Drive:/backup', type: 'webdav' },
-    },
-    {
-      id: 'http-2',
-      addr: '127.0.0.1:8082',
-      starter: { kind: 'profile', name: 'Media' },
-      params: { fs: 'Dropbox:/media', type: 'http' },
-    },
-  ];
+  const serve = (id: string, fs: string, profile: string): Activity => ({
+    id: `activity-${id}`,
+    operation: 'serve',
+    state: 'running',
+    remoteName: fs.split(':')[0],
+    fs,
+    starter: { kind: 'profile', name: profile },
+    resource: { kind: 'serve', id, addr: '127.0.0.1:8080', params: { fs, type: 'http' } },
+  });
 
   beforeEach(() => {
-    serveStateChanged$ = new Subject<void>();
-    rcloneEngineReady$ = new Subject<void>();
+    activities = signal([
+      serve('http-1', 'Dropbox:/photos', 'Default'),
+      serve('webdav-1', 'Drive:/backup', 'Backup'),
+      serve('http-2', 'Dropbox:/media', 'Media'),
+    ]);
 
     apiClientMock = {
       invoke: vi.fn().mockResolvedValue([]),
@@ -69,13 +60,7 @@ describe('ServeManagementService', () => {
               `${k}:${p ? JSON.stringify(p) : ''}`,
           },
         },
-        {
-          provide: EventListenersService,
-          useValue: {
-            listenToServeStateChanged: (): Observable<void> => serveStateChanged$,
-            listenToRcloneEngineReady: (): Observable<void> => rcloneEngineReady$,
-          },
-        },
+        { provide: ActivityService, useValue: { activities } },
         {
           provide: PathService,
           useValue: {
@@ -93,9 +78,11 @@ describe('ServeManagementService', () => {
     vi.restoreAllMocks();
   });
 
-  it('should be created and trigger initial refreshServes', () => {
-    expect(service).toBeTruthy();
-    expect(apiClientMock.invoke).toHaveBeenCalledWith('get_cached_serves', undefined);
+  it('lists a serve once rclone runs it', () => {
+    activities.update(([first]) => [{ ...first, state: 'starting', resource: null }]);
+    expect(service.runningServes()).toEqual([]);
+    activities.set([serve('http-1', 'Dropbox:/photos', 'Default')]);
+    expect(service.runningServes()[0].id).toBe('http-1');
   });
 
   describe('stopServe', () => {
@@ -154,43 +141,7 @@ describe('ServeManagementService', () => {
     });
   });
 
-  describe('refreshServesFromCache & refreshServes', () => {
-    it('updates runningServes signal when cache returns an array', async () => {
-      apiClientMock.invoke.mockResolvedValueOnce(mockServes);
-
-      await service.refreshServesFromCache();
-
-      expect(service.runningServes()).toHaveLength(3);
-      expect(service.runningServes()[0].id).toBe('http-1');
-    });
-
-    it('updates runningServes signal when cache returns an object with list', async () => {
-      const response: ServeListResponse = { list: mockServes };
-      apiClientMock.invoke.mockResolvedValueOnce(response);
-
-      await service.refreshServesFromCache();
-
-      expect(service.runningServes()).toHaveLength(3);
-    });
-
-    it('falls back to listServes API when cache refresh fails', async () => {
-      apiClientMock.invoke
-        .mockRejectedValueOnce(new Error('cache error'))
-        .mockResolvedValueOnce({ list: [mockServes[0]] });
-
-      await service.refreshServes();
-
-      expect(service.runningServes()).toHaveLength(1);
-      expect(service.runningServes()[0].id).toBe('http-1');
-    });
-  });
-
   describe('servesByRemote computed & getServesForRemoteProfile', () => {
-    beforeEach(async () => {
-      apiClientMock.invoke.mockResolvedValueOnce(mockServes);
-      await service.refreshServesFromCache();
-    });
-
     it('groups serves by remote name correctly', () => {
       const grouped = service.servesByRemote();
       expect(grouped['Dropbox']).toHaveLength(2);
@@ -210,50 +161,12 @@ describe('ServeManagementService', () => {
     });
   });
 
-  describe('Event listeners', () => {
-    it('refreshes serves when serveStateChanged event fires', async () => {
-      apiClientMock.invoke.mockResolvedValueOnce([mockServes[0]]);
-
-      serveStateChanged$.next();
-
-      // Wait a microtask tick for async handler
-      await Promise.resolve();
-      expect(apiClientMock.invoke).toHaveBeenCalledWith('get_cached_serves', undefined);
-    });
-
-    it('refreshes serves when rcloneEngineReady event fires', async () => {
-      apiClientMock.invoke.mockResolvedValueOnce([mockServes[0]]);
-
-      rcloneEngineReady$.next();
-
-      await Promise.resolve();
-      expect(apiClientMock.invoke).toHaveBeenCalledWith('get_cached_serves', undefined);
-    });
-  });
-
   describe('Other methods', () => {
     it('getServeTypes invokes get_serve_types', async () => {
       apiClientMock.invoke.mockResolvedValueOnce(['http', 'webdav', 'ftp']);
       const types = await service.getServeTypes();
       expect(types).toEqual(['http', 'webdav', 'ftp']);
       expect(apiClientMock.invoke).toHaveBeenCalledWith('get_serve_types', undefined);
-    });
-
-    it('forceCheckServes invokes force_check_serves', async () => {
-      apiClientMock.invoke.mockResolvedValueOnce(undefined);
-      await service.forceCheckServes();
-      expect(apiClientMock.invoke).toHaveBeenCalledWith('force_check_serves', undefined);
-    });
-
-    it('renameProfileInServeCache invokes rename_serve_profile_in_cache', async () => {
-      apiClientMock.invoke.mockResolvedValueOnce(2);
-      const count = await service.renameProfileInServeCache('Dropbox', 'Old', 'New');
-      expect(count).toBe(2);
-      expect(apiClientMock.invoke).toHaveBeenCalledWith('rename_serve_profile_in_cache', {
-        remoteName: 'Dropbox',
-        oldName: 'Old',
-        newName: 'New',
-      });
     });
   });
 });

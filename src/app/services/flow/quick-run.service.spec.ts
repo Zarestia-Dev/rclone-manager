@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { signal, WritableSignal } from '@angular/core';
 import { of, Subject, Observable, filter } from 'rxjs';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { QuickRunService } from './quick-run.service';
@@ -7,6 +7,7 @@ import { QuickRun, QuickRunInput, SettingsChangeEvent } from '@app/types';
 import { NotificationService } from '../ui/notification.service';
 import { ModalService } from '../ui/modal.service';
 import { JobManagementService } from '../operations/job-management.service';
+import { ActivityService } from '../operations/activity.service';
 import { MountManagementService } from '../operations/mount-management.service';
 import { ServeManagementService } from '../operations/serve-management.service';
 import { EventListenersService } from '../infrastructure/system/event-listeners.service';
@@ -20,6 +21,7 @@ describe('QuickRunService', () => {
   let invokeSpy: ReturnType<typeof vi.fn>;
   let systemSettingsChanged$: Subject<SettingsChangeEvent>;
   let backendSwitched$: Subject<string>;
+  let actionsByQuickRun: WritableSignal<Record<string, 'start' | 'stop'>>;
   let notificationSpy: {
     showSuccess: ReturnType<typeof vi.fn>;
     showError: ReturnType<typeof vi.fn>;
@@ -42,6 +44,7 @@ describe('QuickRunService', () => {
   beforeEach(() => {
     systemSettingsChanged$ = new Subject<SettingsChangeEvent>();
     backendSwitched$ = new Subject<string>();
+    actionsByQuickRun = signal({});
     notificationSpy = {
       showSuccess: vi.fn(),
       showError: vi.fn(),
@@ -75,12 +78,16 @@ describe('QuickRunService', () => {
           },
         },
         {
+          provide: ActivityService,
+          useValue: { actionsByQuickRun, refresh: vi.fn() },
+        },
+        {
           provide: MountManagementService,
-          useValue: { mountedRemotes: signal([]), getMountedRemotes: vi.fn() },
+          useValue: { mountedRemotes: signal([]) },
         },
         {
           provide: ServeManagementService,
-          useValue: { runningServes: signal([]), refreshServes: vi.fn() },
+          useValue: { runningServes: signal([]) },
         },
         {
           provide: TranslateService,
@@ -382,34 +389,22 @@ describe('QuickRunService', () => {
       expect(service.actionInProgress()['qr-1']).toBeUndefined();
     });
 
-    it('start refreshes the job, mount and serve stores before the button is released', async () => {
+    it('start asks for nothing but the start: what runs arrives as an event', async () => {
       invokeSpy.mockResolvedValue([mockQuickRun]);
       await service.refresh();
-      invokeSpy.mockResolvedValue({ status: 'running', jobId: 42 });
-      let busyDuringRefresh: 'start' | 'stop' | undefined;
-      vi.mocked(TestBed.inject(JobManagementService).refreshJobs).mockImplementation(async () => {
-        busyDuringRefresh = service.actionInProgress()['qr-1'];
-        return [];
-      });
+      invokeSpy.mockClear().mockResolvedValue({ status: 'running', jobId: 42 });
 
-      await service.start('qr-1');
+      expect((await service.start('qr-1'))?.jobId).toBe(42);
 
-      expect(busyDuringRefresh).toBe('start');
-      expect(TestBed.inject(MountManagementService).getMountedRemotes).toHaveBeenCalled();
-      expect(TestBed.inject(ServeManagementService).refreshServes).toHaveBeenCalled();
+      expect(invokeSpy).toHaveBeenCalledOnce();
+      expect(TestBed.inject(JobManagementService).refreshJobs).not.toHaveBeenCalled();
+      expect(TestBed.inject(ActivityService).refresh).not.toHaveBeenCalled();
     });
 
-    it('start survives a failing store refresh and returns the result', async () => {
-      invokeSpy.mockResolvedValue([mockQuickRun]);
-      await service.refresh();
-      invokeSpy.mockResolvedValue({ status: 'running', jobId: 42 });
-      vi.mocked(TestBed.inject(MountManagementService).getMountedRemotes).mockRejectedValue(
-        new Error('offline')
-      );
-
-      const res = await service.start('qr-1');
-
-      expect(res?.jobId).toBe(42);
+    it('is busy with a quick run the backend starts without this page asking', () => {
+      actionsByQuickRun.set({ 'qr-1': 'start' });
+      expect(service.actionInProgress()['qr-1']).toBe('start');
+      actionsByQuickRun.set({});
       expect(service.actionInProgress()['qr-1']).toBeUndefined();
     });
 

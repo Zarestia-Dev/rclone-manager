@@ -1,130 +1,55 @@
 import * as pathUtils from 'src/app/shared/utils/path.utils';
-import { DestroyRef, inject, Injectable, signal, computed } from '@angular/core';
-import { merge } from 'rxjs';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { computed, inject, Injectable } from '@angular/core';
 import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
-import {
-  OperationContext,
-  ServeStartResponse,
-  ServeListResponse,
-  ServeListItem,
-  profileOf,
-} from '@app/types';
+import { OperationContext, ServeStartResponse, ServeListItem, profileOf } from '@app/types';
+import { deepEqual } from 'src/app/shared/utils';
 import { PathService } from '../infrastructure/platform/path.service';
-import { EventListenersService } from 'src/app/services/infrastructure/system/event-listeners.service';
 import { groupBy } from '../remote/utils/remote-config.utils';
+import { ActivityService } from './activity.service';
 
 /**
  * Service for managing rclone serve instances
- * Handles starting/stopping serves and serve state management
+ * Handles starting/stopping serves; what runs comes from the activities
  */
 @Injectable({
   providedIn: 'root',
 })
 export class ServeManagementService extends TauriBaseService {
-  private readonly eventListeners = inject(EventListenersService);
   private readonly pathService = inject(PathService);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly activityService = inject(ActivityService);
 
-  // Observable for running serves list
-  private readonly _runningServes = signal<ServeListItem[]>([]);
-  public readonly runningServes = this._runningServes.asReadonly();
-
-  public readonly servesByRemote = computed(() =>
-    groupBy(this._runningServes(), s => this.pathService.getRemoteNameFromFs(s.params?.fs))
+  /** The serves rclone runs; one that is still starting is not among them. */
+  public readonly runningServes = computed<ServeListItem[]>(
+    () =>
+      this.activityService.activities().flatMap(({ state, resource, ...activity }) =>
+        state !== 'starting' && resource?.kind === 'serve'
+          ? [
+              {
+                id: resource.id,
+                addr: resource.addr,
+                starter: activity.starter,
+                execute_id: activity.executeId,
+                origin: activity.origin,
+                params: {
+                  ...resource.params,
+                  fs: pathUtils.normalizeFs(resource.params.fs),
+                },
+              },
+            ]
+          : []
+      ),
+    { equal: deepEqual }
   );
 
-  private normalizeServeItem(serve: ServeListItem): ServeListItem {
-    return {
-      ...serve,
-      params: {
-        ...serve.params,
-        fs: pathUtils.normalizeFs(serve.params?.fs),
-      },
-    };
-  }
-
-  private normalizeServeList(serves: ServeListItem[]): ServeListItem[] {
-    return serves.map(serve => this.normalizeServeItem(serve));
-  }
-
-  constructor() {
-    super();
-    this.refreshServes().catch(error => {
-      console.error('Failed to initialize running serves:', error);
-    });
-
-    merge(
-      this.eventListeners.listenToServeStateChanged(),
-      this.eventListeners.listenToRcloneEngineReady()
-    )
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.refreshServes().catch(err => {
-          console.error('[ServeManagementService] Failed to refresh serves:', err);
-        });
-      });
-  }
+  public readonly servesByRemote = computed(() =>
+    groupBy(this.runningServes(), s => this.pathService.getRemoteNameFromFs(s.params.fs))
+  );
 
   /**
    * Get all supported serve types
    */
   async getServeTypes(): Promise<string[]> {
     return this.invokeCommand<string[]>('get_serve_types');
-  }
-
-  /**
-   * List all currently running serve instances
-   */
-  async listServes(): Promise<ServeListResponse> {
-    return this.invokeCommand<ServeListResponse>('list_serves');
-  }
-
-  /**
-   * Refresh serves from cache
-   */
-  async refreshServesFromCache(): Promise<void> {
-    try {
-      const response = await this.invokeCommand<ServeListItem[] | ServeListResponse>(
-        'get_cached_serves'
-      );
-
-      let servesToUpdate: ServeListItem[] = [];
-      if (Array.isArray(response)) {
-        servesToUpdate = this.normalizeServeList(response);
-      } else if (response && 'list' in response && Array.isArray(response.list)) {
-        servesToUpdate = this.normalizeServeList(response.list);
-      }
-
-      this._runningServes.set(servesToUpdate);
-    } catch (error) {
-      console.error('[ServeManagementService] Failed to refresh serves from cache:', error);
-      throw error;
-    }
-  }
-
-  /**
-   * Refresh the list of running serves with fallback logic
-   */
-  async refreshServes(): Promise<void> {
-    try {
-      await this.refreshServesFromCache();
-    } catch (cacheErr) {
-      console.debug('[ServeManagementService] Cache failed, falling back to API:', cacheErr);
-      try {
-        const response = await this.listServes();
-        this._runningServes.set(this.normalizeServeList(response?.list ?? []));
-      } catch (apiErr) {
-        console.error('[ServeManagementService] Both cache and API failed:', apiErr);
-      }
-    }
-  }
-
-  /**
-   * Force check running serves
-   */
-  public async forceCheckServes(): Promise<void> {
-    await this.invokeCommand('force_check_serves');
   }
 
   /**
@@ -182,31 +107,10 @@ export class ServeManagementService extends TauriBaseService {
   }
 
   /**
-   * Rename a profile in all cached serves for a given remote
-   * Returns the number of serves updated
-   */
-  async renameProfileInServeCache(
-    remoteName: string,
-    oldName: string,
-    newName: string
-  ): Promise<number> {
-    return this.invokeCommand<number>('rename_serve_profile_in_cache', {
-      remoteName,
-      oldName,
-      newName,
-    });
-  }
-
-  /**
    * Get serves for a specific remote and profile
    */
   getServesForRemoteProfile(remoteName: string, profile?: string): ServeListItem[] {
-    return this._runningServes().filter(serve => {
-      const matchesRemote = this.pathService.getRemoteNameFromFs(serve.params?.fs) === remoteName;
-      if (profile) {
-        return matchesRemote && profileOf(serve) === profile;
-      }
-      return matchesRemote;
-    });
+    const all = this.servesByRemote()[remoteName] ?? [];
+    return profile ? all.filter(serve => profileOf(serve) === profile) : all;
   }
 }

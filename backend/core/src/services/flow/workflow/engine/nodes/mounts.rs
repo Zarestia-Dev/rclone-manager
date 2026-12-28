@@ -1,5 +1,6 @@
 //! Mount, unmount, serve and stop-serve nodes.
 
+use crate::rclone::state::activity::Launch;
 use std::collections::HashMap;
 
 use log::{info, warn};
@@ -10,23 +11,33 @@ use crate::rclone::commands::{
     mount::{MountParams, mount_remote},
     serve::{ServeParams, start_serve},
 };
+use crate::rclone::{
+    commands::activity::stop_activity,
+    state::{
+        activity::{Activity, Resource},
+        cache::fs_belongs_to_remote,
+    },
+};
 use crate::services::flow::workflow::engine::RunContext;
 use crate::services::flow::workflow::engine::nodes::{extract_node_op_config, simulated_output};
 use crate::services::flow::workflow::types::{NodeExecutionOutput, WorkflowNode};
-use crate::utils::types::starter::{self, Starter};
+use crate::utils::types::{
+    remotes::OperationType,
+    starter::{self, Starter},
+};
 
 /// Whether a mounted remote is the one this node would create: started by this
 /// node, or the same remote already at the same mount point. Anything else at
 /// that mount point is a conflict for `mount_remote` to report.
 fn is_own_mount(
-    mounted: &crate::utils::types::remotes::MountedRemote,
+    mounted: &Activity,
     workflow_id: &str,
     node_id: &str,
     params: &MountParams,
 ) -> bool {
-    starter::is_workflow_node(mounted.starter.as_ref(), workflow_id, node_id)
+    starter::is_workflow_node(mounted.launch.starter.as_ref(), workflow_id, node_id)
         || (!params.mount_point.is_empty()
-            && mounted.mount_point == params.mount_point
+            && mounted.mount_point() == Some(params.mount_point.as_str())
             && mounted.fs.trim_end_matches('/') == params.source.trim_end_matches('/'))
 }
 
@@ -74,8 +85,11 @@ pub(crate) async fn mount_node(
         MountParams::from_config(op.remote.to_string(), op.config, &op.empty_settings)?;
 
     mount_params.backend = Some(backend.clone());
-    mount_params.starter = Some(Starter::Workflow(ctx.workflow_run(node)));
-    mount_params.execute_id = Some(ctx.run_id.clone());
+    mount_params.launch = Launch {
+        starter: Some(Starter::Workflow(ctx.workflow_run(node))),
+        origin: None,
+        execute_id: Some(ctx.run_id.clone()),
+    };
     // Normalised here, not only inside `mount_remote`, to match the mounts already listed.
     mount_params
         .normalize_windows_mount_point(app, backend)
@@ -96,23 +110,20 @@ pub(crate) async fn mount_node(
     }
 
     let backend_manager = app.state::<BackendManager>();
-    let existing_mount = {
-        let mounted = backend_manager
-            .remote_cache_for(&backend.name)
-            .get_mounted_remotes()
-            .await;
-        mounted
-            .into_iter()
-            .find(|m| is_own_mount(m, &workflow.id, &node.id, &mount_params))
-    };
+    let existing_mount = backend_manager
+        .activities_for(&backend.name)
+        .find_running(OperationType::Mount, |m| {
+            is_own_mount(m, &workflow.id, &node.id, &mount_params)
+        })
+        .and_then(|m| m.mount_point().map(str::to_owned));
 
     let is_already_mounted = existing_mount.is_some();
-    let mount_point = if let Some(mount) = existing_mount {
+    let mount_point = if let Some(mount_point) = existing_mount {
         info!(
             "Remote '{}' or mount point '{}' is already mounted for node '{}'. Continuing workflow.",
             op.remote, mount_params.mount_point, node.id
         );
-        mount.mount_point
+        mount_point
     } else {
         mount_remote(app.clone(), mount_params).await?
     };
@@ -202,8 +213,11 @@ pub(crate) async fn serve_node(
         ServeParams::from_config(op.remote.to_string(), op.config, &op.empty_settings)?;
 
     serve_params.backend = Some(backend.clone());
-    serve_params.starter = Some(Starter::Workflow(ctx.workflow_run(node)));
-    serve_params.execute_id = Some(ctx.run_id.clone());
+    serve_params.launch = Launch {
+        starter: Some(Starter::Workflow(ctx.workflow_run(node))),
+        origin: None,
+        execute_id: Some(ctx.run_id.clone()),
+    };
 
     if ctx.dry_run {
         info!(
@@ -219,32 +233,26 @@ pub(crate) async fn serve_node(
     }
 
     let backend_manager = app.state::<BackendManager>();
-    let existing_serve = {
-        let serves = backend_manager
-            .remote_cache_for(&backend.name)
-            .get_serves()
-            .await;
-        serves
-            .iter()
-            .find(|s| starter::is_workflow_node(s.starter.as_ref(), &workflow.id, &node.id))
-            .cloned()
-    };
+    let existing_serve = backend_manager
+        .activities_for(&backend.name)
+        .find_running(OperationType::Serve, |s| {
+            starter::is_workflow_node(s.launch.starter.as_ref(), &workflow.id, &node.id)
+        });
 
-    if let Some(s) = existing_serve {
-        let addr = s
-            .params
-            .get("addr")
-            .and_then(|v| v.as_str())
-            .unwrap_or(&s.addr)
-            .to_string();
+    if let Some(Activity {
+        resource: Some(Resource::Serve { id, addr, params }),
+        ..
+    }) = existing_serve
+    {
+        let addr = params["addr"].as_str().unwrap_or(&addr);
         info!(
             "Remote '{}' is already being served for node '{}' (id: {}). Continuing workflow.",
-            op.remote, node.id, s.id
+            op.remote, node.id, id
         );
         Ok(NodeExecutionOutput::new(json!({
             "served": true,
             "alreadyServing": true,
-            "id": s.id,
+            "id": id,
             "addr": addr,
             "remote": op.remote,
             "nodeId": node.id,
@@ -325,36 +333,19 @@ pub(crate) async fn stop_serve_node(
     }
 
     let backend_manager = app.state::<BackendManager>();
-    let prefix = format!("{remote_name}:");
-    let matching_serves: Vec<_> = backend_manager
-        .remote_cache_for(&backend.name)
-        .get_serves()
-        .await
-        .into_iter()
-        .filter(|s| {
-            let fs = s
-                .params
-                .get("fs")
-                .and_then(|v| v.as_str())
-                .unwrap_or_default();
-            fs.starts_with(&prefix) || fs == remote_name
-        })
-        .collect();
+    let mut matching_serves = backend_manager
+        .activities_for(&backend.name)
+        .running(OperationType::Serve);
+    matching_serves.retain(|s| fs_belongs_to_remote(&s.fs, &remote_name));
 
     if matching_serves.is_empty() {
         info!("No active serves found for remote '{remote_name}' to stop");
     }
     let mut stopped_count = 0;
     for serve in matching_serves {
-        if let Err(e) = crate::rclone::commands::serve::stop_serve_on_backend(
-            app.clone(),
-            backend.clone(),
-            serve.id.clone(),
-            remote_name.clone(),
-        )
-        .await
-        {
-            warn!("Failed stopping serve {} during workflow: {e}", serve.id);
+        let fs = serve.fs.clone();
+        if let Err(e) = stop_activity(app, backend, serve).await {
+            warn!("Failed stopping a serve of '{fs}' during workflow: {e}");
         } else {
             stopped_count += 1;
         }
@@ -489,14 +480,21 @@ mod tests {
 
     #[test]
     fn only_a_mount_this_node_would_create_counts_as_already_mounted() {
-        use crate::utils::types::remotes::MountedRemote;
+        use crate::rclone::state::activity::Launch;
         let params = MountParams::from_config(
             "drive".into(),
             &json!({"fs": "drive:photos", "mountPoint": "/mnt/photos"}),
             &json!({"name": "drive"}),
         )
         .unwrap();
-        let at = |fs: &str, mount_point: &str| MountedRemote::new(fs, mount_point);
+        let at = |fs: &str, mount_point: &str| {
+            let resource = Resource::Mount {
+                mount_point: mount_point.into(),
+                mounted_on: None,
+                mount_type: None,
+            };
+            Activity::listed(fs, resource, Launch::default())
+        };
 
         assert!(is_own_mount(
             &at("drive:photos", "/mnt/photos"),
@@ -525,7 +523,7 @@ mod tests {
         ));
 
         let mut earlier_run = at("drive:photos", "/mnt/elsewhere");
-        earlier_run.starter = Some(Starter::Workflow(WorkflowRun::new(
+        earlier_run.launch.starter = Some(Starter::Workflow(WorkflowRun::new(
             "wf",
             "Workflow",
             "n",

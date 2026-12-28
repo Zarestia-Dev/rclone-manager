@@ -74,6 +74,16 @@ async fn read_invoke_body(
     serde_json::from_slice(&bytes).map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))
 }
 
+/// Reads that go straight to rclone, which ends its own work when the request is dropped. Reads
+/// that run as a job are not among them: the job's end is recorded by the command that waits.
+const ENDS_WITH_ITS_CLIENT: &[&str] = &[
+    "get_remote_paths",
+    "get_stat",
+    "get_fs_info",
+    "get_disk_usage",
+    "check_links",
+];
+
 async fn invoke(State(state): State<WebServerState>, request: Request) -> Response {
     let body = match read_invoke_body(&state.app_handle, request).await {
         Ok(body) => body,
@@ -97,10 +107,21 @@ async fn invoke(State(state): State<WebServerState>, request: Request) -> Respon
             format!("Command '{}' not found", body.command),
         );
     }
-    match bridge_dispatch(&state.app_handle, &body.command, body.args).await {
-        Ok(result) => Json(ApiResponse::success(result)).into_response(),
-        Err(error) => invoke_error(&state.app_handle, &body.command, &error),
+    let ends_with_client = ENDS_WITH_ITS_CLIENT.contains(&body.command.as_str());
+    let command = async move {
+        match bridge_dispatch(&state.app_handle, &body.command, body.args).await {
+            Ok(result) => Json(ApiResponse::success(result)).into_response(),
+            Err(error) => invoke_error(&state.app_handle, &body.command, &error),
+        }
+    };
+    if ends_with_client {
+        return command.await;
     }
+    // A task of its own: hyper drops this handler when the client disconnects, and a mount
+    // or a stop must not be left half done by a page reload.
+    crate::utils::spawn(command)
+        .await
+        .unwrap_or_else(|error| failure(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))
 }
 
 /// Plain errors arrive as strings; localized ones as `{key, params}` objects that
@@ -155,6 +176,13 @@ mod tests {
                 body_of(response).await,
                 json!({"success": false, "error": message})
             );
+        }
+    }
+
+    #[test]
+    fn the_reads_that_end_with_their_client_exist() {
+        for command in ENDS_WITH_ITS_CLIENT {
+            assert!(is_command(command), "{command}");
         }
     }
 
@@ -313,5 +341,92 @@ mod tests {
         assert!(plain.headers().get("content-encoding").is_none());
         let gzip = router.oneshot(request(Some("gzip"))).await.unwrap();
         assert_eq!(gzip.headers()["content-encoding"], "gzip");
+    }
+
+    /// Reads one rclone call; returns its path and the connection to answer it on.
+    async fn next_rc_call(
+        listener: &tokio::net::TcpListener,
+    ) -> (String, tokio::io::BufReader<tokio::net::TcpStream>) {
+        use tokio::io::{AsyncBufReadExt, AsyncReadExt};
+        let (stream, _) = listener.accept().await.unwrap();
+        let mut stream = tokio::io::BufReader::new(stream);
+        let mut line = String::new();
+        stream.read_line(&mut line).await.unwrap();
+        let path = line.split_whitespace().nth(1).unwrap().to_owned();
+        let mut length = 0;
+        while !line.trim().is_empty() {
+            line.clear();
+            stream.read_line(&mut line).await.unwrap();
+            if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                length = value.trim().parse().unwrap();
+            }
+        }
+        stream.read_exact(&mut vec![0; length]).await.unwrap();
+        (path, stream)
+    }
+
+    #[tokio::test]
+    async fn a_command_finishes_after_its_client_disconnects() {
+        use rclone_manager_core::{
+            rclone::backend::{
+                BackendManager,
+                routing_transport::RoutingTransport,
+                types::{Backend, rc_client},
+            },
+            utils::{constants::LOCAL_BACKEND_NAME, types::state::RcloneState},
+        };
+        use std::time::Duration;
+        use tokio::io::AsyncWriteExt;
+
+        let rclone = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = rclone.local_addr().unwrap().port();
+        let (state, _directory) = state_with_limit(None);
+        let app = state.app_handle.clone();
+        let manager = BackendManager::new();
+        manager
+            .update(
+                LOCAL_BACKEND_NAME,
+                Backend::new_remote(LOCAL_BACKEND_NAME, "127.0.0.1", port),
+            )
+            .await
+            .unwrap();
+        app.manage(manager);
+        app.manage(RcloneState::new(
+            rc_client(),
+            std::sync::Arc::new(RoutingTransport::new(app.clone())),
+        ));
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let address = listener.local_addr().unwrap();
+        let router = generate_bridge_router().with_state(state);
+        let server = rclone_manager_core::utils::spawn(
+            axum_server::from_tcp(listener)
+                .unwrap()
+                .serve(router.into_make_service()),
+        );
+
+        let body =
+            r#"{"command":"unmount_remote","args":{"mountPoint":"/mnt/a","remoteName":"drive"}}"#;
+        let request = format!(
+            "POST /invoke HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        );
+        let mut client = tokio::net::TcpStream::connect(address).await.unwrap();
+        client.write_all(request.as_bytes()).await.unwrap();
+
+        let (path, mut unmount) = next_rc_call(&rclone).await;
+        assert_eq!(path, "/mount/unmount");
+        drop(client);
+        // The server has to notice the closed connection before rclone answers.
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        let answer = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}";
+        let _ = unmount.write_all(answer).await;
+
+        let (path, _refresh) = tokio::time::timeout(Duration::from_secs(2), next_rc_call(&rclone))
+            .await
+            .expect("the command stopped with its client");
+        assert_eq!(path, "/mount/listmounts");
+        server.abort();
     }
 }

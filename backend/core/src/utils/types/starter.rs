@@ -252,27 +252,27 @@ mod tests {
     #[test]
     fn work_nothing_started_leaves_the_field_out_and_started_work_carries_it() {
         use crate::utils::types::jobs::JobInfo;
-        use crate::utils::types::remotes::{MountedRemote, ServeInstance};
+        use crate::{
+            rclone::state::activity::{Activity, Launch},
+            utils::types::remotes::OperationType,
+        };
 
         let starter = Starter::profile("Daily");
         let mut job = JobInfo::for_test();
-        let mut mount = MountedRemote::new("drive:", "/mnt");
-        let mut serve = ServeInstance::new("id", "127.0.0.1:1", json!({}));
+        let mut activity =
+            Activity::starting(OperationType::Mount, "drive", "drive:", Launch::default());
         for value in [
             serde_json::to_value(&job).unwrap(),
-            serde_json::to_value(&mount).unwrap(),
-            serde_json::to_value(&serve).unwrap(),
+            serde_json::to_value(&activity).unwrap(),
         ] {
             assert!(value.get("starter").is_none());
         }
 
         job.starter = Some(starter.clone());
-        mount.starter = Some(starter.clone());
-        serve.starter = Some(starter);
+        activity.launch.starter = Some(starter);
         for value in [
             serde_json::to_value(&job).unwrap(),
-            serde_json::to_value(&mount).unwrap(),
-            serde_json::to_value(&serve).unwrap(),
+            serde_json::to_value(&activity).unwrap(),
         ] {
             assert_eq!(
                 value["starter"],

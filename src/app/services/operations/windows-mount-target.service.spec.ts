@@ -11,6 +11,7 @@ import { BackendService } from '../infrastructure/system/backend.service';
 import { RemoteFacadeService } from '../facade/remote-facade.service';
 import { QuickRunService } from '../flow/quick-run.service';
 import { FileSystemService } from './file-system.service';
+import { ActivityService } from './activity.service';
 import { MountManagementService } from './mount-management.service';
 import { WindowsMountTargetService } from './windows-mount-target.service';
 
@@ -22,7 +23,6 @@ describe('WindowsMountTargetService', () => {
   };
   const physicalFree = vi.fn();
   const getSettings = vi.fn();
-  const getMounts = vi.fn();
   let cachedMounts: object[] = [];
   let quickRuns: QuickRun[] = [];
   const refreshMounts = vi.fn();
@@ -37,7 +37,6 @@ describe('WindowsMountTargetService', () => {
       { mount_point: 'X:', fs: 'office:share', starter: { kind: 'profile', name: 'Main' } },
       { mount_point: 'U:', fs: 'office:', starter: { kind: 'profile', name: 'Other' } },
     ];
-    getMounts.mockReset().mockImplementation(() => Promise.resolve(cachedMounts));
     TestBed.configureTestingModule({
       providers: [
         { provide: BackendService, useValue: { activeBackend: (): string => 'Local' } },
@@ -48,12 +47,11 @@ describe('WindowsMountTargetService', () => {
             getAvailableDriveLetters: physicalFree,
           },
         },
+        { provide: ActivityService, useValue: { recheck: refreshMounts } },
         {
           provide: MountManagementService,
           useValue: {
             mountedRemotes: (): object[] => cachedMounts,
-            getMountedRemotes: getMounts,
-            forceCheckMountedRemotes: refreshMounts,
           },
         },
         { provide: RemoteFacadeService, useValue: { remoteSettings: getSettings } },

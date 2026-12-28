@@ -16,6 +16,8 @@ import { MultiFileLoader } from './services/i18n/multi-file-loader';
 import { LocaleService } from './services/i18n/locale.service';
 import { DialogLabelsService } from './services/ui/dialog-labels.service';
 import { PluralCompiler } from './services/i18n/plural';
+import { isServerMode } from './services/infrastructure/platform/api-client.service';
+import { SseClientService } from './services/infrastructure/platform/sse-client.service';
 
 /**
  * Defaults for every MatDialog. Material uses this object in place of `new MatDialogConfig()`, not
@@ -33,6 +35,7 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => {
       inject(LocaleService);
       inject(DialogLabelsService);
+      return isServerMode() ? inject(SseClientService).start() : undefined;
     }),
     { provide: MAT_DIALOG_DEFAULT_OPTIONS, useValue: DIALOG_DEFAULT_OPTIONS },
     provideHttpClient(),

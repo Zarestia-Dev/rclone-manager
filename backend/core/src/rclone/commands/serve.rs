@@ -6,7 +6,10 @@ use serde_json::{Value, json};
 
 use crate::rclone::backend::{BackendManager, routing_transport::RoutingTransport, types::Backend};
 use crate::rclone::endpoints::serve;
-use crate::rclone::state::remote_refresh::refresh_serves_quietly;
+use crate::rclone::state::{
+    activity::{Activity, Launch, Resource},
+    remote_refresh::refresh,
+};
 use crate::services::paths::AppPaths;
 use crate::utils::app::notification::NotificationEvent;
 use crate::utils::app::notification::notify;
@@ -23,9 +26,8 @@ use super::common::{
 };
 
 /// Parameters for starting a serve instance
-#[derive(Debug, serde::Deserialize, Clone)]
+#[derive(Debug, Clone)]
 pub struct ServeParams {
-    #[serde(skip)]
     pub backend: Option<Backend>,
     pub remote_name: String,
     pub source: String,
@@ -34,10 +36,8 @@ pub struct ServeParams {
     pub filter_options: Option<HashMap<String, Value>>,
     pub vfs_options: Option<HashMap<String, Value>>,
     pub runtime_remote_options: Option<HashMap<String, Value>>,
-    pub starter: Option<Starter>,
+    pub launch: Launch,
     pub serve_type: String,
-    pub origin: Option<crate::utils::types::origin::Origin>,
-    pub execute_id: Option<String>,
 }
 
 impl ServeParams {
@@ -71,10 +71,8 @@ impl ServeParams {
             filter_options: common.filter_options,
             vfs_options: common.vfs_options,
             runtime_remote_options: common.runtime_remote_options,
-            starter: None,
+            launch: Launch::default(),
             serve_type,
-            origin: None,
-            execute_id: None,
         }
     }
 
@@ -127,7 +125,15 @@ pub async fn start_serve(
     let transport = RoutingTransport::for_backend(app.clone(), backend.clone());
 
     let serve_type = &params.serve_type;
-    let profile = starter::profile_name(params.starter.as_ref()).map(str::to_string);
+    let profile = starter::profile_name(params.launch.starter.as_ref()).map(str::to_string);
+
+    let activities = backend_manager.activities_for(&backend.name);
+    let start = activities.start(Activity::starting(
+        OperationType::Serve,
+        &params.remote_name,
+        params.source.clone(),
+        params.launch.clone(),
+    ));
 
     debug!("🚀 Starting {serve_type} serve for {}", params.remote_name);
 
@@ -200,7 +206,10 @@ pub async fn start_serve(
                     protocol: serve_type.clone(),
                     stage: ServeStage::Failed {
                         error: mapped_error.clone(),
-                        origin: Origin::of_work(params.origin.as_ref(), params.starter.as_ref()),
+                        origin: Origin::of_work(
+                            params.launch.origin.as_ref(),
+                            params.launch.starter.as_ref(),
+                        ),
                     },
                 },
             );
@@ -236,22 +245,12 @@ pub async fn start_serve(
         Some(response_json),
     );
 
-    // Pre-seed metadata so the reconciliation attaches the starter atomically
-    let cache = backend_manager.remote_cache_for(&backend.name);
-    cache
-        .preseed_serve_metadata(crate::utils::types::remotes::ServeInstance {
-            id: serve_id,
-            addr: addr.clone(),
-            params: payload,
-            starter: params.starter.clone(),
-            origin: params.origin.clone(),
-            execute_id: params.execute_id.clone(),
-        })
-        .await;
-    refresh_serves_quietly(&app, &backend).await;
-    // The refresh finds nothing to change (the preseeded entry is what rclone lists), so it
-    // writes nothing: record the starter here.
-    cache.save_started(&app, &backend).await;
+    start.running(Resource::Serve {
+        id: serve_id,
+        addr,
+        params: payload,
+    });
+    activities.save_started(&app, &backend).await;
     info!(
         "✅ Serve {} started: ID={}, Address={}",
         params.remote_name, serve_response.id, serve_response.addr
@@ -267,8 +266,8 @@ pub async fn start_serve(
             },
             protocol: serve_type.clone(),
             stage: ServeStage::Started(Origin::of_work(
-                params.origin.as_ref(),
-                params.starter.as_ref(),
+                params.launch.origin.as_ref(),
+                params.launch.starter.as_ref(),
             )),
         },
     );
@@ -304,20 +303,19 @@ pub(crate) async fn stop_serve_on_backend(
     let backend_manager = app.state::<BackendManager>();
     let payload = json!({ "id": server_id });
 
-    // Get serve details from cache before stopping
-    let serve_info = backend_manager
-        .remote_cache_for(&backend.name)
-        .get_serve_by_id(&server_id)
-        .await;
-    let profile = serve_info
+    let activities = backend_manager.activities_for(&backend.name);
+    let serve = activities.find(|a| a.serve_id() == Some(server_id.as_str()));
+    let _stopping = serve.as_ref().map(|a| activities.stop(&a.id));
+    let profile = serve
         .as_ref()
-        .and_then(|s| starter::profile_name(s.starter.as_ref()))
+        .and_then(|a| starter::profile_name(a.launch.starter.as_ref()))
         .map(str::to_string);
-    let protocol = serve_info
-        .as_ref()
-        .and_then(|s| s.params.get("type").and_then(|v| v.as_str()))
-        .unwrap_or("unknown")
-        .to_string();
+    let protocol = match serve.as_ref().and_then(|a| a.resource.as_ref()) {
+        Some(Resource::Serve { params, .. }) => params["type"].as_str(),
+        _ => None,
+    }
+    .unwrap_or("unknown")
+    .to_string();
 
     let backend_name_for_err = backend.name.clone();
 
@@ -351,7 +349,7 @@ pub(crate) async fn stop_serve_on_backend(
         });
 
     if let Err(err) = result {
-        refresh_serves_quietly(&app, &backend).await;
+        let _ = refresh(&app, &backend, OperationType::Serve).await;
         return Err(err);
     }
 
@@ -363,7 +361,7 @@ pub(crate) async fn stop_serve_on_backend(
         None,
     );
 
-    refresh_serves_quietly(&app, &backend).await;
+    let _ = refresh(&app, &backend, OperationType::Serve).await;
     info!("✅ Serve {server_id} stopped successfully");
 
     let backend_name = backend.name.clone();
@@ -392,11 +390,13 @@ pub async fn stop_serve_profile(
     profile_name: String,
 ) -> Result<String, String> {
     let backend = app.state::<BackendManager>().get_active().await;
-    let serve = app
+    let server_id = app
         .state::<BackendManager>()
-        .remote_cache_for(&backend.name)
-        .find_serve_by_profile(&remote_name, &profile_name)
-        .await
+        .activities_for(&backend.name)
+        .find_running(OperationType::Serve, |a| {
+            a.is_profile(&remote_name, &profile_name)
+        })
+        .and_then(|a| a.serve_id().map(str::to_owned))
         .ok_or_else(|| {
             crate::localized_error!(
                 "backendErrors.serve.profileNotRunning",
@@ -404,7 +404,7 @@ pub async fn stop_serve_profile(
                 "profile" => profile_name
             )
         })?;
-    stop_serve_on_backend(app, backend, serve.id, remote_name).await
+    stop_serve_on_backend(app, backend, server_id, remote_name).await
 }
 
 /// Stop all serves on the backend selected when the command starts (the Local one on shutdown).
@@ -423,7 +423,7 @@ pub async fn stop_all_serves(app: AppHandle, context: OperationContext) -> Resul
     if let Err(e) = transport.rpc(serve::STOPALL, None).await {
         if !context.is_shutdown() {
             // rclone removes server registrations even when Shutdown returns an error.
-            refresh_serves_quietly(&app, &backend).await;
+            let _ = refresh(&app, &backend, OperationType::Serve).await;
             return Err(crate::localized_error!("backendErrors.serve.stopFailed", "error" => e));
         }
         warn!("Failed to stop all serves during shutdown: {e}");
@@ -431,7 +431,7 @@ pub async fn stop_all_serves(app: AppHandle, context: OperationContext) -> Resul
     }
 
     if !context.is_shutdown() {
-        refresh_serves_quietly(&app, &backend).await;
+        let _ = refresh(&app, &backend, OperationType::Serve).await;
         notify(&app, NotificationEvent::AllServesStopped);
     }
 
@@ -459,11 +459,13 @@ pub async fn start_serve_profile(
 
     // Ensure profile is set from the function parameter, not the config object
     serve_params.backend = Some(resolved.backend);
-    serve_params.starter = Some(Starter::profile(params.profile_name.clone()));
-    serve_params.origin = params
-        .source
-        .or(Some(crate::utils::types::origin::Origin::Dashboard));
-    serve_params.execute_id = Some(uuid::Uuid::new_v4().to_string());
+    serve_params.launch = Launch {
+        starter: Some(Starter::profile(params.profile_name.clone())),
+        origin: params
+            .source
+            .or(Some(crate::utils::types::origin::Origin::Dashboard)),
+        execute_id: Some(uuid::Uuid::new_v4().to_string()),
+    };
 
     start_serve(app, serve_params).await
 }
@@ -561,9 +563,10 @@ mod tests {
                 ("CacheMode".to_string(), json!("off")),
             ])),
             runtime_remote_options: None,
-            starter: Some(Starter::profile("serve_profile")),
-            origin: None,
-            execute_id: None,
+            launch: Launch {
+                starter: Some(Starter::profile("serve_profile")),
+                ..Launch::default()
+            },
             serve_type: "webdav".to_string(),
         };
 

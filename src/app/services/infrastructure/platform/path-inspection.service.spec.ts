@@ -2,7 +2,7 @@ import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideTranslateService } from '@ngx-translate/core';
-import { PathStyle } from '@app/types';
+import { MountedRemote, PathStyle, profileOf } from '@app/types';
 import * as pathUtils from '../../../shared/utils/path.utils';
 
 import {
@@ -26,7 +26,7 @@ import { QuickRunService } from '../../flow/quick-run.service';
 describe('PathInspectionService', () => {
   let service: PathInspectionService;
   let mockApiClient: { invoke: ReturnType<typeof vi.fn> };
-  let mountedRemotes: WritableSignal<unknown[]>;
+  let mountedRemotes: WritableSignal<MountedRemote[]>;
   let quickRuns: WritableSignal<unknown[]>;
   let mockAppSettings: { getSettingValue: ReturnType<typeof vi.fn> };
   let remoteSettings: ReturnType<typeof vi.fn>;
@@ -50,7 +50,7 @@ describe('PathInspectionService', () => {
 
   beforeEach(() => {
     mockApiClient = { invoke: vi.fn() };
-    mountedRemotes = signal<unknown[]>([]);
+    mountedRemotes = signal<MountedRemote[]>([]);
     quickRuns = signal<unknown[]>([]);
     mockAppSettings = { getSettingValue: vi.fn().mockResolvedValue(null) };
     remoteSettings = vi.fn().mockReturnValue({});
@@ -83,7 +83,15 @@ describe('PathInspectionService', () => {
         { provide: RemoteFacadeService, useValue: { remoteSettings } },
         { provide: RemoteFileOperationsService, useValue: mockRemoteFileOps },
         { provide: PathService, useValue: mockPathService },
-        { provide: MountManagementService, useValue: { mountedRemotes } },
+        {
+          provide: MountManagementService,
+          useValue: {
+            getMountsForRemoteProfile: (remote: string, profile?: string): MountedRemote[] =>
+              mountedRemotes().filter(
+                m => m.fs.startsWith(`${remote}:`) && (!profile || profileOf(m) === profile)
+              ),
+          },
+        },
         { provide: QuickRunService, useValue: { quickRuns } },
       ],
     });

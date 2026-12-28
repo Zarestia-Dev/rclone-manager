@@ -356,10 +356,7 @@ pub async fn update_backend(app: AppHandle, params: UpdateBackendParams) -> Resu
         );
         start_engine_if_not_running(&app).await;
         configure_remote_backend(&app, &backend).await;
-        if let Err(error) = backend_manager
-            .remote_cache_for(&backend.name)
-            .refresh_all(app.clone(), &backend)
-            .await
+        if let Err(error) = crate::rclone::state::remote_refresh::refresh_all(&app, &backend).await
         {
             warn!(
                 "Failed to refresh '{}' after its connection changed: {error}",
@@ -601,9 +598,7 @@ async fn refresh_or_switch_back(
     let name = &backend.name;
     let refresh = tokio::time::timeout(
         std::time::Duration::from_secs(15),
-        backend_manager
-            .remote_cache_for(name)
-            .refresh_all(app.clone(), backend),
+        crate::rclone::state::remote_refresh::refresh_all(app, backend),
     )
     .await;
     let error = match refresh {

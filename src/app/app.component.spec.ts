@@ -24,7 +24,7 @@ class StartupContext {
   modalService = { isDialogStandalone: (): boolean => false };
   standaloneView = (): null => null;
   backendService = {
-    loadBackends: vi.fn().mockResolvedValue(undefined),
+    ensureLoaded: vi.fn().mockResolvedValue(undefined),
     refreshStatuses: vi.fn().mockResolvedValue(undefined),
   };
   applyDefaultView = vi.fn().mockResolvedValue(undefined);

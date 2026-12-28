@@ -8,8 +8,11 @@ use tokio::time;
 
 use crate::rclone::endpoints::core;
 use crate::rclone::endpoints::job;
+use crate::rclone::endpoints::mount;
 use crate::rclone::endpoints::serve;
-use crate::rclone::queries::parse_serves_response;
+use crate::rclone::queries::{parse_mounts, parse_serves};
+use crate::rclone::state::activity::Activities;
+use crate::rclone::state::remote_refresh::apply_listing;
 use crate::rclone::{
     backend::{BackendError, BackendManager, routing_transport::RoutingTransport, types::Backend},
     engine::lifecycle::{
@@ -19,6 +22,7 @@ use crate::rclone::{
 use crate::utils::app::notification::{EngineStage, NotificationEvent, notify};
 use crate::utils::types::events::SYSTEM_STATUS;
 use crate::utils::types::monitoring::{SystemStatus, SystemStatusPayload};
+use crate::utils::types::remotes::OperationType;
 use crate::utils::types::state::RcloneState;
 
 /// Initial ticks at 1s after the engine becomes healthy, so the UI gets
@@ -276,29 +280,33 @@ fn get_batch_result<'a>(
     Some(result_obj)
 }
 
+/// What one poll asks rclone. A list that has to wait for a start or stop is left out: the whole
+/// answer would wait with it, and the engine would look offline.
+fn polled_paths(activities: &Activities, is_local: bool) -> Vec<&'static str> {
+    // The jobs rclone runs, to follow the ones this app did not start in this session.
+    let mut paths = vec![core::STATS, core::MEMSTATS, job::LIST];
+    if !activities.is_changing(OperationType::Serve) {
+        paths.push(serve::LIST);
+    }
+    // The mounts of the phone's own engine are the documents provider's, which the app keeps
+    // itself: rclone lists none of them, and its empty list would remove them.
+    // A remote engine's mounts are rclone's, on Android too.
+    if !(cfg!(target_os = "android") && is_local) && !activities.is_changing(OperationType::Mount) {
+        paths.push(mount::LISTMOUNTS);
+    }
+    paths
+}
+
 async fn perform_batch_poll(
     app: &AppHandle,
     backend: &Backend,
 ) -> Result<SystemStatusPayload, BackendError> {
     let backend_manager = app.state::<BackendManager>();
     let transport = RoutingTransport::for_backend(app.clone(), backend.clone());
-    let cache = backend_manager.remote_cache_for(&backend.name);
 
-    // The mounts of the phone's own engine are the documents provider's, which the app keeps
-    // itself: rclone lists none of them, and its empty list would remove them from the cache.
-    // A remote engine's mounts are rclone's, on Android too.
-    let lists_mounts = !(cfg!(target_os = "android") && backend.is_local);
-    let mut inputs = vec![
-        json!({ "_path": core::STATS }),
-        json!({ "_path": core::MEMSTATS }),
-        json!({ "_path": serve::LIST }),
-    ];
-    if lists_mounts {
-        inputs.push(json!({ "_path": crate::rclone::endpoints::mount::LISTMOUNTS }));
-    }
-    // The jobs rclone runs, to follow the ones this app did not start in this session.
-    inputs.push(json!({ "_path": job::LIST }));
-    let min_results = inputs.len();
+    let activities = backend_manager.activities_for(&backend.name);
+    let paths = polled_paths(&activities, backend.is_local);
+    let inputs: Vec<_> = paths.iter().map(|path| json!({ "_path": path })).collect();
     let batch_payload = json!({ "inputs": inputs });
 
     let response = transport.rpc(job::BATCH, Some(&batch_payload)).await?;
@@ -313,30 +321,29 @@ async fn perform_batch_poll(
         BackendError::Other("Invalid batch response: missing results array".to_string())
     })?;
 
-    if results.len() < min_results {
+    if results.len() < paths.len() {
         return Err(BackendError::Other(
             "Invalid batch response: insufficient results".to_string(),
         ));
     }
 
-    let stats = get_batch_result(&results[0], "stats")
-        .cloned()
-        .unwrap_or(serde_json::Value::Null);
-    let memory = get_batch_result(&results[1], "memstats")
-        .cloned()
-        .unwrap_or(serde_json::Value::Null);
+    let result_of = |path: &str| {
+        let index = paths.iter().position(|polled| *polled == path)?;
+        get_batch_result(&results[index], path)
+    };
+    let stats = result_of(core::STATS).cloned().unwrap_or_default();
+    let memory = result_of(core::MEMSTATS).cloned().unwrap_or_default();
 
-    let job_list = get_batch_result(&results[min_results - 1], "job list");
+    let job_list = result_of(job::LIST);
     if let Some(run) = job_list.and_then(|list| list["executeId"].as_str()) {
-        cache.attach_run(app, backend, run).await;
+        activities.attach_run(app, backend, run).await;
     }
 
-    if let Some(serve_result) = get_batch_result(&results[2], "serves") {
-        update_serve_cache(app, backend, &cache, serve_result).await;
+    if let Some(serves) = result_of(serve::LIST) {
+        apply_listing(app, backend, OperationType::Serve, parse_serves(serves)).await;
     }
-
-    if lists_mounts && let Some(mount_result) = get_batch_result(&results[3], "mounts") {
-        update_mount_cache(app, backend, &cache, mount_result).await;
+    if let Some(mounts) = result_of(mount::LISTMOUNTS) {
+        apply_listing(app, backend, OperationType::Mount, parse_mounts(mounts)).await;
     }
 
     if let Some(running) = job_list.and_then(|list| list["runningIds"].as_array()) {
@@ -363,36 +370,39 @@ async fn perform_batch_poll(
     })
 }
 
-async fn update_mount_cache(
-    app: &AppHandle,
-    backend: &Backend,
-    cache: &crate::utils::types::remotes::RemoteCache,
-    result: &serde_json::Value,
-) {
-    let mounts: Vec<crate::utils::types::remotes::MountedRemote> = result["mountPoints"]
-        .as_array()
-        .map_or_else(Vec::new, |arr| {
-            arr.iter()
-                .filter_map(crate::utils::types::remotes::MountedRemote::from_listmounts_entry)
-                .collect()
-        });
-
-    cache.update_mounts_from_engine(app, backend, mounts).await;
-}
-
-async fn update_serve_cache(
-    app: &AppHandle,
-    backend: &Backend,
-    cache: &crate::utils::types::remotes::RemoteCache,
-    result: &serde_json::Value,
-) {
-    let serves = parse_serves_response(result);
-    cache.update_serves_from_engine(app, backend, serves).await;
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_poll_does_not_ask_for_a_list_that_waits_for_a_start_or_stop() {
+        use crate::rclone::state::activity::{Activity, Launch, Resource};
+        let activities = std::sync::Arc::new(Activities::new("NAS"));
+        let polls = |path: &str| polled_paths(&activities, false).contains(&path);
+        assert!(polls(serve::LIST) && polls(mount::LISTMOUNTS));
+
+        let start = activities.start(Activity::starting(
+            OperationType::Serve,
+            "drive",
+            "drive:",
+            Launch::default(),
+        ));
+        assert!(!polls(serve::LIST) && polls(mount::LISTMOUNTS));
+        drop(start);
+
+        let resource = Resource::Mount {
+            mount_point: "/mnt".into(),
+            mounted_on: None,
+            mount_type: None,
+        };
+        let mounted = Activity::listed("drive:", resource, Launch::default());
+        let id = mounted.id.clone();
+        activities.add(mounted);
+        let stop = activities.stop(&id);
+        assert!(polls(serve::LIST) && !polls(mount::LISTMOUNTS));
+        drop(stop);
+        assert!(polls(serve::LIST) && polls(mount::LISTMOUNTS));
+    }
 
     #[test]
     fn restart_delays_double_up_to_their_ceiling() {

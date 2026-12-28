@@ -92,7 +92,6 @@ macro_rules! MASTER_COMMAND_LIST {
             (stop_all_serves, $crate::rclone::commands::serve::stop_all_serves, [context: $crate::rclone::commands::common::OperationContext]);
             (get_serve_types, $crate::rclone::queries::get_serve_types, []);
             (get_serve_flags, $crate::rclone::queries::flags::get_serve_flags, [serve_type: Option<String>]);
-            (list_serves, $crate::rclone::queries::list_serves, []);
 
             // REMOTE MANAGEMENT
             (create_remote, $crate::rclone::commands::remote::create_remote, [name: String, rclone_type: String, parameters: std::collections::HashMap<String, serde_json::Value>, opt: Option<serde_json::Value>, backend_name: Option<String>]);
@@ -175,15 +174,16 @@ macro_rules! MASTER_COMMAND_LIST {
             #[cfg(any(target_os = "macos", target_os = "windows"))]
             (cancel_mount_plugin_install, $crate::rclone::binaries::mount::cancel_mount_plugin_install, []);
 
+            // ACTIVITIES
+            (get_activities, $crate::rclone::commands::activity::get_activities, []);
+            (refresh_activities, $crate::rclone::commands::activity::refresh_activities, [operation: $crate::utils::types::remotes::OperationType]);
+            (rename_activity_profile, $crate::rclone::commands::activity::rename_activity_profile, [operation: $crate::utils::types::remotes::OperationType, remote_name: String, old_name: String, new_name: String]);
+
             // CACHE
             (get_cached_remotes, $crate::rclone::state::cache::get_cached_remotes, []);
             (get_configs, $crate::rclone::state::cache::get_configs, []);
             (refresh_configs, $crate::rclone::state::cache::refresh_configs, []);
             (get_settings, $crate::rclone::state::cache::get_settings, []);
-            (get_cached_mounted_remotes, $crate::rclone::state::cache::get_cached_mounted_remotes, []);
-            (get_cached_serves, $crate::rclone::state::cache::get_cached_serves, []);
-            (rename_mount_profile_in_cache, $crate::rclone::state::cache::rename_mount_profile_in_cache, [remote_name: String, old_name: String, new_name: String]);
-            (rename_serve_profile_in_cache, $crate::rclone::state::cache::rename_serve_profile_in_cache, [remote_name: String, old_name: String, new_name: String]);
 
             // BINARIES
             #[cfg(not(feature = "librclone"))]
@@ -251,8 +251,6 @@ macro_rules! MASTER_COMMAND_LIST {
             (stop_workflow, $crate::services::flow::workflow::commands::stop_workflow, [workflow_id: String]);
 
             // WATCHERS
-            (force_check_mounted_remotes, $crate::rclone::state::remote_refresh::force_check_mounted_remotes, []);
-            (force_check_serves, $crate::rclone::state::remote_refresh::force_check_serves, []);
             (set_poller_visibility, $crate::rclone::engine::poller::set_poller_visibility, [visible: bool], [sync]);
             (get_system_status_snapshot, $crate::rclone::engine::poller::get_system_status_snapshot, []);
 

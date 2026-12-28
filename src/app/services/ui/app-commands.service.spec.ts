@@ -4,8 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BackendTranslationService } from '../i18n/backend-translation.service';
 import { BackendService } from '../infrastructure/system/backend.service';
 import { FileSystemService } from '../operations/file-system.service';
-import { MountManagementService } from '../operations/mount-management.service';
-import { ServeManagementService } from '../operations/serve-management.service';
+import { ActivityService } from '../operations/activity.service';
 import { BackupRestoreUiService } from '../settings/backup-restore-ui.service';
 import { AppCommandsService } from './app-commands.service';
 import { AppNavigationService } from './app-navigation.service';
@@ -37,8 +36,7 @@ describe('AppCommandsService', () => {
           TranslateService,
           ModalService,
           WindowService,
-          MountManagementService,
-          ServeManagementService,
+          ActivityService,
           NautilusService,
           BackupRestoreUiService,
           FlowOverlayService,

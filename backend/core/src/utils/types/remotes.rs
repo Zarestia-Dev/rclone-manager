@@ -1,3 +1,5 @@
+#[cfg(any(target_os = "android", test))]
+use crate::rclone::state::activity::{Activity, Launch, Resource};
 use crate::utils::types::jobs::{JobStatus, JobType};
 use crate::utils::types::origin::Origin;
 use crate::utils::types::starter::Starter;
@@ -42,72 +44,53 @@ pub fn dest_path(rclone: &Value) -> Option<String> {
         .find_map(|key| paths_at(rclone, key).into_iter().next())
 }
 
+/// A mount as the Android documents provider stores it, across updates of the app.
+#[cfg(any(target_os = "android", test))]
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
 pub struct MountedRemote {
     pub fs: String,
     pub mount_point: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub starter: Option<Starter>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub execute_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub origin: Option<Origin>,
-    /// When rclone mounted it (`MountedOn` of `mount/listmounts`).
+    #[serde(flatten)]
+    pub launch: Launch,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mounted_on: Option<DateTime<Utc>>,
-    /// The `mountType` it was started with. rclone does not report it, so it is unknown for a
-    /// mount this app did not start, or one started without choosing a type.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mount_type: Option<String>,
 }
 
+#[cfg(any(target_os = "android", test))]
 impl MountedRemote {
+    /// None for anything but a mount.
     #[must_use]
-    pub fn new(fs: impl Into<String>, mount_point: impl Into<String>) -> Self {
-        Self {
-            fs: fs.into(),
-            mount_point: mount_point.into(),
-            starter: None,
-            execute_id: None,
-            origin: None,
-            mounted_on: None,
-            mount_type: None,
-        }
+    pub fn of(activity: Activity) -> Option<Self> {
+        let Some(Resource::Mount {
+            mount_point,
+            mounted_on,
+            mount_type,
+        }) = activity.resource
+        else {
+            return None;
+        };
+        Some(Self {
+            fs: activity.fs,
+            mount_point,
+            launch: activity.launch,
+            mounted_on,
+            mount_type,
+        })
     }
 
-    /// One entry of the `mountPoints` list of `mount/listmounts`.
     #[must_use]
-    pub fn from_listmounts_entry(entry: &Value) -> Option<Self> {
-        let mut mount = Self::new(entry["Fs"].as_str()?, entry["MountPoint"].as_str()?);
-        mount.mounted_on = serde_json::from_value(entry["MountedOn"].clone()).ok();
-        Some(mount)
-    }
-}
-
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
-pub struct ServeInstance {
-    pub id: String,
-    pub addr: String,
-    pub params: Value,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub starter: Option<Starter>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub execute_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub origin: Option<Origin>,
-}
-
-impl ServeInstance {
-    #[must_use]
-    pub fn new(id: impl Into<String>, addr: impl Into<String>, params: Value) -> Self {
-        Self {
-            id: id.into(),
-            addr: addr.into(),
-            params,
-            starter: None,
-            execute_id: None,
-            origin: None,
-        }
+    pub fn into_activity(self) -> Activity {
+        Activity::listed(
+            self.fs,
+            Resource::Mount {
+                mount_point: self.mount_point,
+                mounted_on: self.mounted_on,
+                mount_type: self.mount_type,
+            },
+            self.launch,
+        )
     }
 }
 
@@ -141,10 +124,6 @@ pub struct RemoteCache {
     /// The backend's remote names; none until they were read once.
     pub remotes: RwLock<Option<Vec<String>>>,
     pub configs: RwLock<serde_json::Value>,
-    pub mounted: RwLock<Vec<MountedRemote>>,
-    pub serves: RwLock<Vec<ServeInstance>>,
-    /// What the app wrote down about the mounts and serves of this backend's rclone process.
-    pub(crate) started: parking_lot::Mutex<crate::rclone::state::started::StartedState>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -623,33 +602,16 @@ mod tests {
     }
 
     #[test]
-    fn listmounts_entry_reads_the_mount_time_and_skips_entries_without_a_path() {
-        let entry = serde_json::json!({
-            "Fs": "drive:", "MountPoint": "/mnt/drive", "MountedOn": "2026-11-19T10:00:00.123456789+01:00"
+    fn a_mount_stored_by_an_earlier_version_is_read_and_written_the_same() {
+        let stored = serde_json::json!({
+            "fs": "drive:",
+            "mount_point": "saf://drive",
+            "starter": { "kind": "profile", "name": "Default" },
+            "mount_type": "saf",
         });
-        let mount = MountedRemote::from_listmounts_entry(&entry).unwrap();
-        assert_eq!(mount.fs, "drive:");
-        assert_eq!(
-            mount.mounted_on.map(|t| t.to_rfc3339()),
-            Some("2026-11-19T09:00:00.123456789+00:00".to_string())
-        );
-        assert_eq!(mount.mount_type, None);
-
-        // A missing or malformed time is unknown, not an error.
-        for entry in [
-            serde_json::json!({"Fs": "drive:", "MountPoint": "/mnt"}),
-            serde_json::json!({"Fs": "drive:", "MountPoint": "/mnt", "MountedOn": "yesterday"}),
-        ] {
-            assert_eq!(
-                MountedRemote::from_listmounts_entry(&entry)
-                    .unwrap()
-                    .mounted_on,
-                None
-            );
-        }
-        assert!(
-            MountedRemote::from_listmounts_entry(&serde_json::json!({"Fs": "drive:"})).is_none()
-        );
+        let mount: MountedRemote = serde_json::from_value(stored.clone()).unwrap();
+        let written = MountedRemote::of(mount.into_activity()).unwrap();
+        assert_eq!(serde_json::to_value(written).unwrap(), stored);
     }
 
     #[test]

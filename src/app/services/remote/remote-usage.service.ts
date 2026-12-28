@@ -4,7 +4,8 @@ import { RemoteFacadeService } from '../facade/remote-facade.service';
 import { JobManagementService } from '../operations/job-management.service';
 import { QuickRunService } from '../flow/quick-run.service';
 import { AutomationService } from '../operations/automation.service';
-import { PathService } from '../infrastructure/platform/path.service';
+import { MountManagementService } from '../operations/mount-management.service';
+import { ServeManagementService } from '../operations/serve-management.service';
 import {
   Automation,
   JobInfo,
@@ -45,16 +46,13 @@ export class RemoteUsageService {
   private readonly jobService = inject(JobManagementService);
   private readonly quickRunService = inject(QuickRunService);
   private readonly automationService = inject(AutomationService);
-  private readonly pathService = inject(PathService);
+  private readonly mountService = inject(MountManagementService);
+  private readonly serveService = inject(ServeManagementService);
 
   usage(remoteName: string): RemoteUsage {
     return {
-      mounts: this.remoteFacade
-        .mountedRemotes()
-        .filter(m => this.pathService.getRemoteNameFromFs(m.fs) === remoteName),
-      serves: this.remoteFacade
-        .runningServes()
-        .filter(s => this.pathService.getRemoteNameFromFs(s.params?.fs) === remoteName),
+      mounts: this.mountService.getMountsForRemoteProfile(remoteName),
+      serves: this.serveService.getServesForRemoteProfile(remoteName),
       // The file browser names the remote as rclone writes it (`drive:`), a profile without the colon.
       jobs: this.jobService
         .jobs()

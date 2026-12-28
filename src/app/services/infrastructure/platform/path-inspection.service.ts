@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { LocalDrive, DefaultPathOp, PathInspectionStatus, PathStyle, profileOf } from '@app/types';
+import { LocalDrive, DefaultPathOp, PathInspectionStatus, PathStyle } from '@app/types';
 import {
   isWindowsMountNetworkPath,
   mountDriveLetter,
@@ -211,13 +211,8 @@ export class PathInspectionService extends TauriBaseService {
       normalizeForPlatform(value, 'windows').replace(/\\+$/, '').toLowerCase();
     const target = normalize(path);
     return this.mounts
-      .mountedRemotes()
-      .some(
-        mount =>
-          normalize(mount.mount_point) === target &&
-          profileOf(mount) === profileName &&
-          this.pathService.getRemoteNameFromFs(mount.fs) === remoteName
-      );
+      .getMountsForRemoteProfile(remoteName, profileName)
+      .some(mount => normalize(mount.mount_point) === target);
   }
 
   /**

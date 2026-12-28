@@ -6,6 +6,7 @@ import { BackendService } from '../infrastructure/system/backend.service';
 import { RemoteFacadeService } from '../facade/remote-facade.service';
 import { QuickRunService } from '../flow/quick-run.service';
 import { FileSystemService } from './file-system.service';
+import { ActivityService } from './activity.service';
 import { MountManagementService } from './mount-management.service';
 
 /**
@@ -28,6 +29,7 @@ export interface MountDriveOption {
 export class WindowsMountTargetService {
   private readonly backend = inject(BackendService);
   private readonly files = inject(FileSystemService);
+  private readonly activities = inject(ActivityService);
   private readonly mounts = inject(MountManagementService);
   private readonly paths = inject(PathService);
   private readonly quickRuns = inject(QuickRunService);
@@ -88,9 +90,8 @@ export class WindowsMountTargetService {
       !mounts.some(mount => mountDriveLetter(mount.mount_point) === selectedLetter)
     ) {
       try {
-        await this.mounts.forceCheckMountedRemotes();
-        checkScope();
-        mounts = await this.mounts.getMountedRemotes();
+        await this.activities.recheck('mount');
+        mounts = this.mounts.mountedRemotes();
       } catch {
         // A failed refresh cannot establish ownership of an occupied letter.
       }

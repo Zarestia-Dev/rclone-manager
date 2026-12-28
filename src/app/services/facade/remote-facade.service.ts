@@ -20,6 +20,7 @@ import {
   JobManagementService,
   profileKey,
 } from '../operations/job-management.service';
+import { ActivityService } from '../operations/activity.service';
 import { MountManagementService } from '../operations/mount-management.service';
 import { ServeManagementService } from '../operations/serve-management.service';
 import { RemoteDiskUsageService } from '../remote/remote-disk-usage.service';
@@ -58,7 +59,6 @@ import {
   OPERATION_TYPE_KEYS,
   MountPathCollision,
   isProfileScoped,
-  profileOf,
   isEnvironmentRemote,
 } from '@app/types';
 import {
@@ -86,6 +86,7 @@ const ENGINE_START_MS = 5000;
 @Injectable({ providedIn: 'root' })
 export class RemoteFacadeService {
   private readonly jobService = inject(JobManagementService);
+  private readonly activityService = inject(ActivityService);
   private readonly mountService = inject(MountManagementService);
   private readonly serveService = inject(ServeManagementService);
   private readonly remoteService = inject(RemoteManagementService);
@@ -132,8 +133,16 @@ export class RemoteFacadeService {
 
   private readonly remoteStates = new Map<string, RemoteState>();
 
-  private readonly _actionInProgress = signal<Record<string, ActionState[]>>({});
-  readonly actionInProgress = this._actionInProgress.asReadonly();
+  /** The requests of this page that are not answered yet. */
+  private readonly requests = signal<Record<string, ActionState[]>>({});
+  /** Those, and everything the backend is starting or stopping, whoever asked for it. */
+  readonly actionInProgress = computed(() => {
+    const merged: Record<string, ActionState[]> = { ...this.requests() };
+    for (const [remote, actions] of Object.entries(this.activityService.actionsByRemote())) {
+      merged[remote] = [...(merged[remote] ?? []), ...actions];
+    }
+    return merged;
+  });
 
   /**
    * The remotes are not known yet. Reading them again later changes nothing on screen until it is
@@ -233,9 +242,8 @@ export class RemoteFacadeService {
       this.scope.abort();
       clearTimeout(this.settleTimer);
     });
-    if (this.canLoad()) {
-      void this.refreshAll();
-    }
+    // The status, activity and job services load themselves when they are created.
+    void this.loadRemotes();
 
     this.eventListeners
       .listenToVaultState()
@@ -256,12 +264,21 @@ export class RemoteFacadeService {
     let wasAccessible = this.canLoad();
     let previousStatus = this.statusService.rcloneStatus();
     let statusRead = false;
+    let wasLocked = false;
     effect(() => {
+      wasLocked ||= this.vault.isVaultLocked();
       const accessible = this.canLoad();
       const status = this.statusService.rcloneStatus();
       const reconnected = statusRead && status === 'active' && previousStatus !== 'active';
-      if (accessible && (!wasAccessible || reconnected)) {
+      if (accessible && (reconnected || (!wasAccessible && wasLocked))) {
+        wasLocked = false;
         untracked(() => void this.refreshAll());
+      } else if (accessible && !wasAccessible) {
+        // The vault turned out not to be locked: the activities and jobs were read already.
+        untracked(() => {
+          void this.loadRemotes();
+          void this.statusService.refreshStatus();
+        });
       }
       wasAccessible = accessible;
       previousStatus = status;
@@ -304,7 +321,7 @@ export class RemoteFacadeService {
     this.catalogue.set('unread');
     this.remoteNames.set([]);
     this.remoteStates.clear();
-    this._actionInProgress.set({});
+    this.requests.set({});
   }
 
   // --- Settings & Path Collisions ---
@@ -451,8 +468,7 @@ export class RemoteFacadeService {
         Promise.allSettled([
           this.loadRemotes(),
           this.statusService.refreshStatus(),
-          this.mountService.getMountedRemotes(),
-          this.serveService.refreshServes(),
+          this.activityService.refresh(),
           this.jobService.refreshJobs(),
         ])
       );
@@ -619,14 +635,14 @@ export class RemoteFacadeService {
   }
 
   private addAction(remoteName: string, entry: ActionState): void {
-    this._actionInProgress.update(state => ({
+    this.requests.update(state => ({
       ...state,
       [remoteName]: [...(state[remoteName] ?? []), entry],
     }));
   }
 
   private removeAction(remoteName: string, entry: ActionState): void {
-    this._actionInProgress.update(state => {
+    this.requests.update(state => {
       const actions = state[remoteName];
       if (!actions?.includes(entry)) return state;
       const next = { ...state };
@@ -730,24 +746,19 @@ export class RemoteFacadeService {
     profileName?: string
   ): Promise<void> {
     if (type === 'serve') {
-      const serves = this.runningServes().filter(
-        s => this.pathService.getRemoteNameFromFs(s.params?.fs) === remoteName && isProfileScoped(s)
-      );
       const idToStop =
         serveId ??
-        (profileName ? serves.find(s => profileOf(s) === profileName)?.id : serves[0]?.id);
+        this.serveService.getServesForRemoteProfile(remoteName, profileName).find(isProfileScoped)
+          ?.id;
       if (!idToStop) throw new Error('Serve ID required to stop serve');
       await this.serveService.stopServe(idToStop, remoteName);
       return;
     }
 
     if (type === 'mount') {
-      const mounts = this.mountedRemotes().filter(
-        m => this.pathService.getRemoteNameFromFs(m.fs) === remoteName && isProfileScoped(m)
-      );
-      const mountPoint = profileName
-        ? mounts.find(m => profileOf(m) === profileName)?.mount_point
-        : mounts[0]?.mount_point;
+      const mountPoint = this.mountService
+        .getMountsForRemoteProfile(remoteName, profileName)
+        .find(isProfileScoped)?.mount_point;
       if (!mountPoint) throw new Error(`Active mount not found for ${remoteName}`);
       await this.mountService.unmountRemote(mountPoint, remoteName);
       return;
@@ -767,7 +778,7 @@ export class RemoteFacadeService {
     const backendName = this.backendService.activeBackend();
     await this.executeAction(remoteName, 'delete', async () => {
       await this.remoteService.deleteRemote(remoteName, backendName);
-      await this.refreshAll();
+      await this.loadRemotes();
     });
   }
 

@@ -101,7 +101,7 @@ export class SystemHealthService {
 
   setOnboardingCompleted(completed: boolean): void {
     this.onboardingCompleted = completed;
-    if (completed) void this.syncEngineFailure();
+    void this.syncEngineFailure();
   }
 
   async checkMountPluginAndPromptRepair(): Promise<void> {

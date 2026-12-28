@@ -1,12 +1,11 @@
 //! What the tray shows, read from the active backend and the settings.
 use crate::context::AppHandle;
 use crate::rclone::backend::BackendManager;
+use crate::rclone::state::activity::{Activity, ActivityState};
 use crate::services::settings::AppSettingsManager;
-use crate::utils::json_helpers::{extract_remote_name_from_fs, normalize_remote_name};
 use crate::utils::types::jobs::{JobInfo, JobStatus, JobType};
-use crate::utils::types::remotes::{MountedRemote, OperationType, ServeInstance};
+use crate::utils::types::remotes::OperationType;
 use crate::utils::types::starter;
-use std::borrow::Cow;
 use std::collections::HashSet;
 
 #[derive(Clone)]
@@ -46,14 +45,12 @@ pub struct TrayRunSummary {
 /// out: they belong to the quick run, not to the profile they were copied from.
 struct ActiveProfiles<'a> {
     jobs: HashSet<(&'a str, &'a str, &'a JobType)>,
-    // Mounts and serves are matched by remote name, so a serve of `remote:sub/path`
-    // is found the same way as a mount of `remote:`.
-    mounts: HashSet<(Cow<'a, str>, &'a str)>,
-    serves: HashSet<(Cow<'a, str>, &'a str)>,
+    /// The running mounts and serves.
+    activities: &'a [Activity],
 }
 
 impl<'a> ActiveProfiles<'a> {
-    fn new(jobs: &'a [JobInfo], mounts: &'a [MountedRemote], serves: &'a [ServeInstance]) -> Self {
+    fn new(jobs: &'a [JobInfo], activities: &'a [Activity]) -> Self {
         Self {
             jobs: jobs
                 .iter()
@@ -62,32 +59,16 @@ impl<'a> ActiveProfiles<'a> {
                     Some((j.remote_name.as_str(), profile, &j.job_type))
                 })
                 .collect(),
-            mounts: mounts
-                .iter()
-                .filter_map(|m| {
-                    let profile = starter::profile_name(m.starter.as_ref())?;
-                    Some((extract_remote_name_from_fs(&m.fs), profile))
-                })
-                .collect(),
-            serves: serves
-                .iter()
-                .filter_map(|s| {
-                    let fs = s.params.get("fs").and_then(|v| v.as_str())?;
-                    let profile = starter::profile_name(s.starter.as_ref())?;
-                    Some((extract_remote_name_from_fs(fs), profile))
-                })
-                .collect(),
+            activities,
         }
     }
 
     fn contains(&self, remote: &str, op: OperationType, profile: &str) -> bool {
         match op {
-            OperationType::Mount => self
-                .mounts
-                .contains(&(normalize_remote_name(remote), profile)),
-            OperationType::Serve => self
-                .serves
-                .contains(&(normalize_remote_name(remote), profile)),
+            OperationType::Mount | OperationType::Serve => self
+                .activities
+                .iter()
+                .any(|a| a.operation == op && a.is_profile(remote, profile)),
             op => op
                 .as_job_type()
                 .is_some_and(|job_type| self.jobs.contains(&(remote, profile, &job_type))),
@@ -114,12 +95,17 @@ impl TraySnapshot {
         let backend = backend_manager.get_active().await;
         let jobs = backend_manager.job_cache_for(&backend.name);
         let remotes = backend_manager.remote_cache_for(&backend.name);
-        let (active_jobs_raw, mounted_remotes, active_serves, remote_names) = tokio::join!(
-            jobs.get_active_jobs(),
-            remotes.get_mounted_remotes(),
-            remotes.get_serves(),
-            remotes.get_remotes(),
-        );
+        let (active_jobs_raw, remote_names) =
+            tokio::join!(jobs.get_active_jobs(), remotes.get_remotes(),);
+
+        // Only mounts and serves stay listed once they have started.
+        let mut activities = backend_manager.activities_for(&backend.name).all();
+        activities.retain(|a| a.state != ActivityState::Starting);
+        let mount_count = activities
+            .iter()
+            .filter(|a| a.operation == OperationType::Mount)
+            .count();
+        let serve_count = activities.len() - mount_count;
 
         let active_job_remotes = active_jobs_raw
             .iter()
@@ -127,20 +113,9 @@ impl TraySnapshot {
             .map(|j| j.remote_name.clone())
             .collect();
 
-        let active_profiles =
-            ActiveProfiles::new(&active_jobs_raw, &mounted_remotes, &active_serves);
+        let active_profiles = ActiveProfiles::new(&active_jobs_raw, &activities);
 
         // Index active quick run IDs
-        let active_qr_mounts: HashSet<&str> = mounted_remotes
-            .iter()
-            .filter_map(|mt| starter::quick_run_id(mt.starter.as_ref()))
-            .collect();
-
-        let active_qr_serves: HashSet<&str> = active_serves
-            .iter()
-            .filter_map(|srv| starter::quick_run_id(srv.starter.as_ref()))
-            .collect();
-
         let active_qr_jobs: HashSet<&str> = active_jobs_raw
             .iter()
             .filter(|j| j.status == JobStatus::Running)
@@ -200,8 +175,9 @@ impl TraySnapshot {
             .map(|qr| {
                 let show_on_tray = qr.is_show_on_tray();
                 let is_active = match qr.operation_type {
-                    OperationType::Mount => active_qr_mounts.contains(qr.id.as_str()),
-                    OperationType::Serve => active_qr_serves.contains(qr.id.as_str()),
+                    OperationType::Mount | OperationType::Serve => activities.iter().any(|a| {
+                        starter::quick_run_id(a.launch.starter.as_ref()) == Some(qr.id.as_str())
+                    }),
                     _ => active_qr_jobs.contains(qr.id.as_str()),
                 };
 
@@ -236,8 +212,8 @@ impl TraySnapshot {
 
         Self {
             active_job_remotes,
-            mount_count: mounted_remotes.len(),
-            serve_count: active_serves.len(),
+            mount_count,
+            serve_count,
             remotes,
             quick_runs,
             workflows,
@@ -248,6 +224,7 @@ impl TraySnapshot {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::rclone::state::activity::Launch;
     use crate::utils::types::starter::Starter;
 
     fn job(remote: &str, profile: &str, job_type: JobType) -> JobInfo {
@@ -266,24 +243,28 @@ mod tests {
         .unwrap()
     }
 
-    fn serve(fs: &str, profile: &str) -> ServeInstance {
-        let mut serve = ServeInstance::new("id", "127.0.0.1:1", serde_json::json!({ "fs": fs }));
-        serve.starter = Some(Starter::profile(profile));
-        serve
-    }
-
-    fn mount(fs: &str, profile: &str) -> MountedRemote {
-        let mut mount = MountedRemote::new(fs, "/mnt");
-        mount.starter = Some(Starter::profile(profile));
-        mount
+    fn activity(operation: OperationType, fs: &str, starter: Starter) -> Activity {
+        let launch = Launch {
+            starter: Some(starter),
+            ..Launch::default()
+        };
+        Activity::starting(
+            operation,
+            &crate::utils::json_helpers::extract_remote_name_from_fs(fs),
+            fs,
+            launch,
+        )
     }
 
     #[test]
     fn running_profiles_are_matched_by_remote_operation_and_name() {
         let jobs = [job("gdrive", "Default", JobType::Sync)];
-        let mounts = [mount("gdrive:", "Default")];
-        let serves = [serve("gdrive:photos/2024", "Default")];
-        let active = ActiveProfiles::new(&jobs, &mounts, &serves);
+        let default = || Starter::profile("Default");
+        let activities = [
+            activity(OperationType::Mount, "gdrive:", default()),
+            activity(OperationType::Serve, "gdrive:photos/2024", default()),
+        ];
+        let active = ActiveProfiles::new(&jobs, &activities);
 
         assert!(active.contains("gdrive", OperationType::Sync, "Default"));
         assert!(active.contains("gdrive", OperationType::Mount, "Default"));
@@ -301,17 +282,13 @@ mod tests {
 
     #[test]
     fn quick_run_executions_do_not_mark_profiles_active() {
-        let quick_run = Some(Starter::quick_run("qr-1", "Default", None));
+        let quick_run = Starter::quick_run("qr-1", "Default", None);
         let mut quick_job = job("gdrive", "Default", JobType::Sync);
-        quick_job.starter.clone_from(&quick_run);
-        let mut quick_mount = mount("gdrive:", "Default");
-        quick_mount.starter.clone_from(&quick_run);
-        let mut quick_serve = serve("gdrive:", "Default");
-        quick_serve.starter = quick_run;
+        quick_job.starter = Some(quick_run.clone());
         let jobs = [quick_job];
-        let mounts = [quick_mount];
-        let serves = [quick_serve];
-        let active = ActiveProfiles::new(&jobs, &mounts, &serves);
+        let activities = [OperationType::Mount, OperationType::Serve]
+            .map(|operation| activity(operation, "gdrive:", quick_run.clone()));
+        let active = ActiveProfiles::new(&jobs, &activities);
         assert!(!active.contains("gdrive", OperationType::Sync, "Default"));
         assert!(!active.contains("gdrive", OperationType::Mount, "Default"));
         assert!(!active.contains("gdrive", OperationType::Serve, "Default"));

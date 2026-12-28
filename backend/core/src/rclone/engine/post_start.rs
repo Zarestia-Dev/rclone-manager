@@ -53,11 +53,7 @@ async fn refresh_caches_and_tray(app: &AppHandle) {
         error!("Post-start: Failed to fetch '{active_name}' backend runtime info: {e}");
     }
 
-    if let Err(e) = backend_manager
-        .remote_cache_for(&backend.name)
-        .refresh_all(app.clone(), &backend)
-        .await
-    {
+    if let Err(e) = crate::rclone::state::remote_refresh::refresh_all(app, &backend).await {
         error!("Post-start: Failed to refresh backend connection caches: {e}");
     } else {
         debug!("Post-start: Successfully refreshed backend connection caches");

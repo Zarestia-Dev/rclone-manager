@@ -6,8 +6,7 @@ import type { MainView } from '@app/types';
 import { provideTranslateService } from '@ngx-translate/core';
 import { MatDialog } from '@angular/material/dialog';
 import { ShortcutHandlerDirective } from './shortcut-handler.directive';
-import { MountManagementService } from 'src/app/services/operations/mount-management.service';
-import { ServeManagementService } from 'src/app/services/operations/serve-management.service';
+import { ActivityService } from 'src/app/services/operations/activity.service';
 import { NautilusService } from 'src/app/services/ui/nautilus.service';
 import { WindowService } from 'src/app/services/ui/window.service';
 import { BackupRestoreUiService } from 'src/app/services/settings/backup-restore-ui.service';
@@ -88,12 +87,8 @@ describe('ShortcutHandlerDirective', () => {
           useValue: { showSuccess: vi.fn(), showError: vi.fn() },
         },
         {
-          provide: MountManagementService,
-          useValue: { forceCheckMountedRemotes: vi.fn() },
-        },
-        {
-          provide: ServeManagementService,
-          useValue: { forceCheckServes: vi.fn() },
+          provide: ActivityService,
+          useValue: { recheck: vi.fn() },
         },
         {
           provide: BackupRestoreUiService,

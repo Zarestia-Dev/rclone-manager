@@ -5,6 +5,7 @@ use log::info;
 use parking_lot::RwLock as SyncRwLock;
 use tokio::sync::RwLock;
 
+use crate::rclone::state::activity::Activities;
 use crate::services::settings::AppSettingsManager;
 use crate::utils::constants::{
     ENGINE_SUB_SETTINGS, LOCAL_BACKEND_NAME, SUB_BACKEND, SUB_QUICK_RUNS, SUB_REMOTES,
@@ -12,7 +13,7 @@ use crate::utils::constants::{
 };
 use crate::utils::types::{
     jobs::{JobCache, JobProgress},
-    remotes::RemoteCache,
+    remotes::{OperationType, RemoteCache},
 };
 
 use super::{
@@ -22,10 +23,21 @@ use super::{
 
 /// A backend's live caches. They stay while another backend is selected, so jobs and
 /// mounts keep their monitors.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 struct BackendState {
     jobs: Arc<JobCache>,
     remotes: Arc<RemoteCache>,
+    activities: Arc<Activities>,
+}
+
+impl BackendState {
+    fn new(backend_name: &str) -> Self {
+        Self {
+            jobs: Arc::default(),
+            remotes: Arc::default(),
+            activities: Arc::new(Activities::new(backend_name)),
+        }
+    }
 }
 
 /// Inner state that must always be read/written together to avoid index drift.
@@ -174,6 +186,10 @@ impl BackendManager {
         self.backend_state(backend_name, |state| state.remotes.clone())
     }
 
+    pub fn activities_for(&self, backend_name: &str) -> Arc<Activities> {
+        self.backend_state(backend_name, |state| state.activities.clone())
+    }
+
     /// Reads a backend's cached state, creating it on first use.
     fn backend_state<T>(&self, backend_name: &str, read: impl Fn(&BackendState) -> T) -> T {
         if let Some(state) = self.per_backend_state.read().get(backend_name) {
@@ -183,7 +199,7 @@ impl BackendManager {
             self.per_backend_state
                 .write()
                 .entry(backend_name.to_string())
-                .or_default(),
+                .or_insert_with(|| BackendState::new(backend_name)),
         )
     }
 
@@ -205,9 +221,12 @@ impl BackendManager {
         for jobs in other_jobs {
             progress.add(jobs.own_job_progress().await);
         }
-        let remotes = self.remote_cache_for(LOCAL_BACKEND_NAME);
-        let (mounts, serves) = tokio::join!(remotes.get_mounted_remotes(), remotes.get_serves());
-        (progress, mounts.len(), serves.len())
+        let activities = self.activities_for(LOCAL_BACKEND_NAME);
+        (
+            progress,
+            activities.running(OperationType::Mount).len(),
+            activities.running(OperationType::Serve).len(),
+        )
     }
 
     /// Check if the active backend is a local backend
@@ -633,6 +652,7 @@ pub fn save_active_backend_to_settings(manager: &AppSettingsManager, name: &str)
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::rclone::state::activity::{Activity, Launch, Resource};
 
     #[tokio::test]
     async fn runtime_status_updates_initialize_missing_entries_and_preserve_existing_metadata() {
@@ -699,6 +719,14 @@ mod tests {
         }
         assert!(!Arc::ptr_eq(&caches[0].0, &manager.job_cache_for("B")));
         assert!(!Arc::ptr_eq(&caches[0].1, &manager.remote_cache_for("B")));
+    }
+
+    fn mount_at(point: &str) -> Resource {
+        Resource::Mount {
+            mount_point: point.into(),
+            mounted_on: None,
+            mount_type: None,
+        }
     }
 
     fn settings_with_profiles(include_backend: bool) -> (tempfile::TempDir, AppSettingsManager) {
@@ -1064,7 +1092,6 @@ mod tests {
 
     #[tokio::test]
     async fn mount_and_serve_results_stay_with_their_backend_after_switching() {
-        use crate::utils::types::remotes::{MountedRemote, ServeInstance};
         let (_directory, settings) = settings_with_profiles(true);
         let manager = BackendManager::new();
         manager
@@ -1075,78 +1102,27 @@ mod tests {
             )
             .await
             .unwrap();
-        let local = manager.remote_cache().await;
-        local
-            .preseed_mount_metadata(MountedRemote::new("local:", "/mount"))
-            .await;
-        local
-            .preseed_serve_metadata(ServeInstance::new(
-                "http-1",
-                "local:8080",
-                serde_json::json!({}),
-            ))
-            .await;
-
+        let start = manager
+            .activities_for(LOCAL_BACKEND_NAME)
+            .start(Activity::starting(
+                OperationType::Mount,
+                "local",
+                "local:",
+                Launch::default(),
+            ));
         manager.switch_to(&settings, "Other").await.unwrap();
-        let other = manager.remote_cache().await;
-        other
-            .preseed_mount_metadata(MountedRemote::new("other:", "/mount"))
-            .await;
-        other
-            .preseed_serve_metadata(ServeInstance::new(
-                "http-1",
-                "other:8080",
-                serde_json::json!({}),
-            ))
-            .await;
-        // A late result from Local is written after the other backend is selected.
-        let mut late = MountedRemote::new("local:", "/mount");
-        late.starter = Some(crate::utils::types::starter::Starter::profile(
-            "late-local-result",
-        ));
-        local.preseed_mount_metadata(late).await;
-        assert!(
-            other
-                .get_mount_by_point("/mount")
-                .await
-                .unwrap()
-                .starter
-                .is_none()
-        );
-        assert_eq!(
-            other.get_serve_by_id("http-1").await.unwrap().addr,
-            "other:8080"
-        );
+        // The result from Local arrives after the other backend is selected.
+        start.running(mount_at("/mount"));
 
-        manager
-            .switch_to(&settings, LOCAL_BACKEND_NAME)
-            .await
-            .unwrap();
-        let restored = manager.remote_cache().await;
-        assert!(Arc::ptr_eq(&restored, &local));
-        assert_eq!(
-            restored
-                .get_mount_by_point("/mount")
-                .await
-                .unwrap()
-                .starter
-                .as_ref()
-                .and_then(crate::utils::types::starter::Starter::profile_name),
-            Some("late-local-result")
-        );
-        assert_eq!(
-            restored.get_serve_by_id("http-1").await.unwrap().addr,
-            "local:8080"
-        );
+        assert!(manager.activities_for("Other").all().is_empty());
+        let local = manager.activities_for(LOCAL_BACKEND_NAME).all();
+        assert_eq!(local[0].mount_point(), Some("/mount"));
     }
 
     #[tokio::test]
     async fn device_work_is_what_stops_with_the_app() {
         use crate::rclone::commands::job::JobMetadata;
-        use crate::utils::types::{
-            jobs::JobType,
-            remotes::{MountedRemote, ServeInstance},
-        };
+        use crate::utils::types::jobs::JobType;
         let manager = BackendManager::new();
         let metadata = JobMetadata::new("drive", JobType::Copy, vec!["src".into()], "dst");
         for (name, id) in [(LOCAL_BACKEND_NAME, 1), ("NAS", 2), ("NAS", 3)] {
@@ -1165,17 +1141,15 @@ mod tests {
             },
         );
         for name in [LOCAL_BACKEND_NAME, "NAS"] {
-            let remotes = manager.remote_cache_for(name);
-            remotes
-                .preseed_mount_metadata(MountedRemote::new("drive:", "/mount"))
-                .await;
-            remotes
-                .preseed_serve_metadata(ServeInstance::new(
-                    "http-1",
-                    "localhost:8080",
-                    serde_json::json!({}),
-                ))
-                .await;
+            let activities = manager.activities_for(name);
+            let serve = Resource::Serve {
+                id: "http-1".into(),
+                addr: "localhost:8080".into(),
+                params: serde_json::json!({}),
+            };
+            for resource in [mount_at("/mount"), serve] {
+                activities.add(Activity::listed("drive:", resource, Launch::default()));
+            }
         }
 
         let (progress, mounts, serves) = manager.device_work().await;

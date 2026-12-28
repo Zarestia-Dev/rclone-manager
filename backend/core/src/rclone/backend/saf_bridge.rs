@@ -125,9 +125,21 @@ pub fn notify_roots_changed() {
     call_void(jni_str!("notifyRootsChanged"), &jni_sig!("()V"), &[]);
 }
 
-pub fn update_mounted_remotes(remotes: &[crate::utils::types::remotes::MountedRemote]) {
-    let json_str = serde_json::to_string(remotes).unwrap_or_else(|_| "[]".to_string());
-    with_bridge(|env, cls| {
+/// Sends the mounts to the documents provider, which then tells the system that its roots
+/// changed; a list it already has is not sent again. `read` runs under the lock, so of two
+/// updates at once the later one sends the newer list.
+pub fn update_mounted_remotes(
+    read: impl FnOnce() -> Vec<crate::utils::types::remotes::MountedRemote>,
+) {
+    static SENT: parking_lot::Mutex<Option<Vec<crate::utils::types::remotes::MountedRemote>>> =
+        parking_lot::Mutex::new(None);
+    let mut sent = SENT.lock();
+    let remotes = read();
+    if sent.as_ref() == Some(&remotes) {
+        return;
+    }
+    let json_str = serde_json::to_string(&remotes).unwrap_or_else(|_| "[]".to_string());
+    let delivered = with_bridge(|env, cls| {
         let jstr = env.new_string(&json_str)?;
         env.call_static_method(
             cls,
@@ -137,6 +149,7 @@ pub fn update_mounted_remotes(remotes: &[crate::utils::types::remotes::MountedRe
         )
         .map(|_| ())
     });
+    *sent = delivered.map(|()| remotes);
 }
 
 /// The mounts last sent to the documents provider, which it keeps across process restarts.
@@ -295,7 +308,7 @@ pub extern "C" fn Java_com_rclone_manager_RcloneSafBridge_nativeInitSaf<'local>(
             // stored roots belong to the chosen one, and a remote of the same name here is
             // another account.
             if rclone_ffi::config_choice(&data_dir).is_some_and(|chosen| chosen != config) {
-                update_mounted_remotes(&[]);
+                update_mounted_remotes(Vec::new);
             }
 
             Ok::<(), jni::errors::Error>(())

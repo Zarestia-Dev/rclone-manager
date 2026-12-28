@@ -198,17 +198,24 @@ pub unsafe extern "C" fn Java_com_rclone_manager_RcloneSafBridge_nativeNotifyVfs
             return Ok::<(), jni::errors::Error>(());
         };
         if let Some(core) = running() {
+            use rclone_manager_core::rclone::state::{
+                activity::{Activity, Launch, Resource},
+                remote_refresh::add_listed,
+            };
             crate::utils::spawn(async move {
                 let backend_manager =
                     core.state::<rclone_manager_core::rclone::backend::BackendManager>();
                 let backend = backend_manager.get_local().await;
-                let mut mounted =
-                    rclone_manager_core::utils::types::remotes::MountedRemote::new(fs, mount_point);
-                mounted.mount_type = Some("saf".to_string());
-                backend_manager
-                    .remote_cache_for(rclone_manager_core::utils::constants::LOCAL_BACKEND_NAME)
-                    .add_mount_from_engine(&core, &backend, mounted)
-                    .await;
+                let mounted = Activity::listed(
+                    fs,
+                    Resource::Mount {
+                        mount_point,
+                        mounted_on: None,
+                        mount_type: Some("saf".to_string()),
+                    },
+                    Launch::default(),
+                );
+                add_listed(&core, &backend, mounted).await;
             });
         }
         Ok::<(), jni::errors::Error>(())

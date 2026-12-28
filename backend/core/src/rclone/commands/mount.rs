@@ -5,7 +5,14 @@ use log::{info, warn};
 use serde_json::{Value, json};
 
 use crate::{
-    rclone::{backend::BackendManager, state::remote_refresh::refresh_mounts_quietly},
+    rclone::{
+        backend::BackendManager,
+        state::{
+            activity::{Activity, Launch, Resource},
+            cache::normalize_mount_path,
+            remote_refresh::refresh,
+        },
+    },
     utils::{
         app::notification::{MountStage, NotificationEvent, Target, notify},
         logging::log::log_operation,
@@ -25,9 +32,8 @@ use super::common::{
 };
 
 /// Parameters for mounting a remote filesystem
-#[derive(Debug, serde::Deserialize, Clone)]
+#[derive(Debug, Clone)]
 pub struct MountParams {
-    #[serde(skip)]
     pub backend: Option<Backend>,
     pub remote_name: String,
     pub source: String,
@@ -38,9 +44,7 @@ pub struct MountParams {
     pub filter_options: Option<HashMap<String, Value>>,
     pub backend_options: Option<HashMap<String, Value>>,
     pub runtime_remote_options: Option<HashMap<String, Value>>,
-    pub starter: Option<Starter>,
-    pub origin: Option<crate::utils::types::origin::Origin>,
-    pub execute_id: Option<String>,
+    pub launch: Launch,
     pub no_cache: Option<bool>,
 }
 
@@ -88,9 +92,7 @@ impl MountParams {
             filter_options: common.filter_options,
             backend_options: common.backend_options,
             runtime_remote_options: common.runtime_remote_options,
-            starter: None,
-            origin: None,
-            execute_id: None,
+            launch: Launch::default(),
             no_cache: None,
         })
     }
@@ -141,8 +143,28 @@ pub async fn mount_remote(app: AppHandle, mut params: MountParams) -> Result<Str
         None => backend_manager.get_active().await,
     };
     params.normalize_windows_mount_point(&app, &backend).await;
-    let cache = backend_manager.remote_cache_for(&backend.name);
-    let profile = starter::profile_name(params.starter.as_ref()).map(str::to_string);
+    let activities = backend_manager.activities_for(&backend.name);
+    let mut resource = Resource::Mount {
+        mount_point: params.mount_point.clone(),
+        // rclone reports the start time once it is mounted.
+        mounted_on: None,
+        // Only a type the user chose is sent; otherwise rclone picks one and does not say which.
+        mount_type: params
+            .rclone_config
+            .get("mountType")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+    };
+    let starting = Activity {
+        resource: Some(resource.clone()),
+        ..Activity::starting(
+            OperationType::Mount,
+            &params.remote_name,
+            params.source.clone(),
+            params.launch.clone(),
+        )
+    };
+    let profile = starter::profile_name(params.launch.starter.as_ref()).map(str::to_string);
 
     #[cfg(target_os = "android")]
     if params.mount_type == "saf" {
@@ -165,6 +187,7 @@ pub async fn mount_remote(app: AppHandle, mut params: MountParams) -> Result<Str
             })),
         );
 
+        let start = activities.start(starting);
         let transport = RoutingTransport::for_backend(app.clone(), backend.clone());
         if let Err(e) = transport.rpc("vfs/stream/mount", Some(&payload)).await {
             let error_msg = format!("Failed to initialize SAF VFS stream: {e}");
@@ -178,17 +201,10 @@ pub async fn mount_remote(app: AppHandle, mut params: MountParams) -> Result<Str
             return Err(error_msg);
         }
 
-        let mounted_remote = crate::utils::types::remotes::MountedRemote {
-            fs: params.source.clone(),
-            mount_point: mount_point.clone(),
-            starter: params.starter.clone(),
-            execute_id: params.execute_id.clone(),
-            origin: params.origin.clone(),
-            mounted_on: Some(chrono::Utc::now()),
-            mount_type: Some(params.mount_type.clone()),
-        };
-
-        cache.preseed_mount_metadata(mounted_remote).await;
+        if let Resource::Mount { mounted_on, .. } = &mut resource {
+            *mounted_on = Some(chrono::Utc::now());
+        }
+        start.running(resource);
 
         let backend_name = backend.name.clone();
         notify(
@@ -201,7 +217,10 @@ pub async fn mount_remote(app: AppHandle, mut params: MountParams) -> Result<Str
                 },
                 MountStage::Mounted {
                     mount_point: mount_point.clone(),
-                    origin: Origin::of_work(params.origin.as_ref(), params.starter.as_ref()),
+                    origin: Origin::of_work(
+                        params.launch.origin.as_ref(),
+                        params.launch.starter.as_ref(),
+                    ),
                 },
             ),
         );
@@ -209,11 +228,9 @@ pub async fn mount_remote(app: AppHandle, mut params: MountParams) -> Result<Str
         return Ok(mount_point);
     }
 
-    let mounted_remotes = cache.get_mounted_remotes().await;
-    if let Some(existing) = mounted_remotes
-        .iter()
-        .find(|m| m.mount_point == params.mount_point)
-    {
+    if let Some(existing) = activities.find_running(OperationType::Mount, |a| {
+        a.mount_point() == Some(params.mount_point.as_str())
+    }) {
         let error_msg = crate::localized_error!(
             "backendErrors.mount.alreadyInUse",
             "mountPoint" => &params.mount_point,
@@ -222,6 +239,7 @@ pub async fn mount_remote(app: AppHandle, mut params: MountParams) -> Result<Str
         log::warn!("{error_msg}");
         return Err(error_msg);
     }
+    let start = activities.start(starting);
 
     let payload = params.to_rclone_body()?;
 
@@ -247,10 +265,10 @@ pub async fn mount_remote(app: AppHandle, mut params: MountParams) -> Result<Str
         vec![params.source.clone()],
         params.mount_point.clone(),
     )
-    .with_starter(params.starter.clone())
-    .with_origin(params.origin.clone())
+    .with_starter(params.launch.starter.clone())
+    .with_origin(params.launch.origin.clone())
     .with_no_cache(params.no_cache.unwrap_or(false))
-    .with_execute_id(params.execute_id.clone());
+    .with_execute_id(params.launch.execute_id.clone());
 
     // Submit as a job and wait for completion for mount operations.
     let submission = super::job::submit_job_with_options(
@@ -274,25 +292,14 @@ pub async fn mount_remote(app: AppHandle, mut params: MountParams) -> Result<Str
         .unwrap_or(&params.mount_point)
         .to_owned();
 
-    // Pre-seed metadata so the reconciliation attaches the starter atomically
-    cache
-        .preseed_mount_metadata(crate::utils::types::remotes::MountedRemote {
-            fs: params.source.clone(),
-            mount_point: mount_point.clone(),
-            starter: params.starter.clone(),
-            origin: params.origin.clone(),
-            execute_id: params.execute_id.clone(),
-            // rclone reports the start time at the refresh below.
-            mounted_on: None,
-            // Only a type the user chose was sent; otherwise rclone picked one and does not say which.
-            mount_type: params
-                .rclone_config
-                .get("mountType")
-                .and_then(Value::as_str)
-                .map(str::to_owned),
-        })
-        .await;
-    refresh_mounts_quietly(&app, &backend).await;
+    if let Resource::Mount {
+        mount_point: point, ..
+    } = &mut resource
+    {
+        point.clone_from(&mount_point);
+    }
+    start.running(resource);
+    let _ = refresh(&app, &backend, OperationType::Mount).await;
 
     let backend_name = backend.name.clone();
     notify(
@@ -305,7 +312,10 @@ pub async fn mount_remote(app: AppHandle, mut params: MountParams) -> Result<Str
             },
             MountStage::Mounted {
                 mount_point: mount_point.clone(),
-                origin: Origin::of_work(params.origin.as_ref(), params.starter.as_ref()),
+                origin: Origin::of_work(
+                    params.launch.origin.as_ref(),
+                    params.launch.starter.as_ref(),
+                ),
             },
         ),
     );
@@ -330,11 +340,13 @@ pub async fn unmount_remote_profile(
     profile_name: String,
 ) -> Result<String, String> {
     let backend = app.state::<BackendManager>().get_active().await;
-    let mounted = app
+    let mount_point = app
         .state::<BackendManager>()
-        .remote_cache_for(&backend.name)
-        .find_mount_by_profile(&remote_name, &profile_name)
-        .await
+        .activities_for(&backend.name)
+        .find_running(OperationType::Mount, |a| {
+            a.is_profile(&remote_name, &profile_name)
+        })
+        .and_then(|a| a.mount_point().map(str::to_owned))
         .ok_or_else(|| {
             crate::localized_error!(
                 "backendErrors.mount.profileNotMounted",
@@ -342,7 +354,7 @@ pub async fn unmount_remote_profile(
                 "profile" => profile_name
             )
         })?;
-    unmount_remote_on_backend(app, backend, mounted.mount_point, remote_name).await
+    unmount_remote_on_backend(app, backend, mount_point, remote_name).await
 }
 
 pub(crate) async fn unmount_remote_on_backend(
@@ -376,26 +388,28 @@ pub(crate) async fn unmount_remote_on_backend(
         return Err(error_msg);
     }
 
+    let activities = backend_manager.activities_for(&backend.name);
+    let point = normalize_mount_path(&mount_point);
+    let mounted = activities.find_running(OperationType::Mount, |a| {
+        a.mount_point()
+            .is_some_and(|p| normalize_mount_path(p) == point)
+    });
+    let _stopping = mounted.as_ref().map(|a| activities.stop(&a.id));
+    let profile = mounted
+        .as_ref()
+        .and_then(|a| starter::profile_name(a.launch.starter.as_ref()))
+        .filter(|name| !name.trim().is_empty())
+        .map(str::to_string);
+
     #[cfg(target_os = "android")]
     if mount_point.starts_with("saf://") {
-        let mounted_entry = backend_manager
-            .remote_cache_for(&backend.name)
-            .get_mount_by_point(&mount_point)
-            .await;
-        let profile = mounted_entry
-            .as_ref()
-            .and_then(|m| starter::profile_name(m.starter.as_ref()).map(str::to_string))
-            .filter(|p| !p.trim().is_empty());
-        let fs_name = mounted_entry
-            .as_ref()
-            .map(|m| m.fs.clone())
-            .unwrap_or_else(|| {
-                if remote_name.ends_with(':') {
-                    remote_name.clone()
-                } else {
-                    format!("{remote_name}:")
-                }
-            });
+        let fs_name = mounted.as_ref().map(|m| m.fs.clone()).unwrap_or_else(|| {
+            if remote_name.ends_with(':') {
+                remote_name.clone()
+            } else {
+                format!("{remote_name}:")
+            }
+        });
 
         let transport = RoutingTransport::for_backend(app.clone(), backend.clone());
         if let Err(error) = transport
@@ -420,16 +434,11 @@ pub(crate) async fn unmount_remote_on_backend(
             return Err(error_msg);
         }
 
-        let mut current_mounts = backend_manager
-            .remote_cache_for(&backend.name)
-            .get_mounted_remotes()
-            .await;
-        current_mounts
-            .retain(|m| m.mount_point != mount_point && m.fs != remote_name && m.fs != fs_name);
-        backend_manager
-            .remote_cache_for(&backend.name)
-            .update_mounts_if_changed(current_mounts)
-            .await;
+        let mut left = activities.running(OperationType::Mount);
+        left.retain(|a| {
+            a.mount_point() != Some(mount_point.as_str()) && a.fs != remote_name && a.fs != fs_name
+        });
+        activities.reconcile(OperationType::Mount, left);
 
         let backend_name = backend.name.clone();
         notify(
@@ -444,7 +453,7 @@ pub(crate) async fn unmount_remote_on_backend(
             ),
         );
 
-        refresh_mounts_quietly(&app, &backend).await;
+        let _ = refresh(&app, &backend, OperationType::Mount).await;
 
         return Ok(crate::localized_success!(
             "backendSuccess.mount.unmounted",
@@ -462,13 +471,6 @@ pub(crate) async fn unmount_remote_on_backend(
         format!("Attempting to unmount {mount_point}"),
         None,
     );
-
-    let profile = backend_manager
-        .remote_cache_for(&backend.name)
-        .get_mount_by_point(&mount_point)
-        .await
-        .and_then(|m| starter::profile_name(m.starter.as_ref()).map(str::to_string))
-        .filter(|p| !p.trim().is_empty());
 
     let backend_name_for_err = backend.name.clone();
 
@@ -500,7 +502,7 @@ pub(crate) async fn unmount_remote_on_backend(
                 MountStage::UnmountFailed(error_msg.clone()),
             ),
         );
-        refresh_mounts_quietly(&app, &backend).await;
+        let _ = refresh(&app, &backend, OperationType::Mount).await;
         return Err(error_msg);
     }
 
@@ -525,7 +527,7 @@ pub(crate) async fn unmount_remote_on_backend(
         ),
     );
 
-    refresh_mounts_quietly(&app, &backend).await;
+    let _ = refresh(&app, &backend, OperationType::Mount).await;
 
     Ok(crate::localized_success!(
         "backendSuccess.mount.unmounted",
@@ -548,23 +550,17 @@ pub async fn unmount_all_remotes(
     #[cfg(target_os = "android")]
     if backend.is_local {
         info!("🗑️ Unmounting all SAF remotes");
-        let mounted = backend_manager
-            .remote_cache_for(&backend.name)
-            .get_mounted_remotes()
-            .await;
+        let activities = backend_manager.activities_for(&backend.name);
         let transport = RoutingTransport::for_backend(app.clone(), backend.clone());
-        for m in &mounted {
+        for m in activities.running(OperationType::Mount) {
             let _ = transport
                 .rpc("vfs/stream/unmount", Some(&json!({ "fs": &m.fs })))
                 .await;
         }
-        backend_manager
-            .remote_cache_for(&backend.name)
-            .update_mounts_if_changed(vec![])
-            .await;
+        activities.reconcile(OperationType::Mount, vec![]);
         crate::rclone::backend::saf_bridge::notify_roots_changed();
         if !context.is_shutdown() {
-            refresh_mounts_quietly(&app, &backend).await;
+            let _ = refresh(&app, &backend, OperationType::Mount).await;
         }
         notify(&app, NotificationEvent::AllUnmounted);
         return Ok(crate::localized_success!(
@@ -593,7 +589,7 @@ pub async fn unmount_all_remotes(
             })?;
 
         if !context.is_shutdown() {
-            refresh_mounts_quietly(&app, &backend).await;
+            let _ = refresh(&app, &backend, OperationType::Mount).await;
             notify(&app, NotificationEvent::AllUnmounted);
         }
 
@@ -661,11 +657,13 @@ pub async fn mount_remote_profile(app: AppHandle, params: ProfileParams) -> Resu
 
     // Ensure profile is set from the function parameter, not the config object
     mount_params.backend = Some(resolved.backend);
-    mount_params.starter = Some(Starter::profile(params.profile_name.clone()));
-    mount_params.origin = params
-        .source
-        .or(Some(crate::utils::types::origin::Origin::Dashboard));
-    mount_params.execute_id = Some(uuid::Uuid::new_v4().to_string());
+    mount_params.launch = Launch {
+        starter: Some(Starter::profile(params.profile_name.clone())),
+        origin: params
+            .source
+            .or(Some(crate::utils::types::origin::Origin::Dashboard)),
+        execute_id: Some(uuid::Uuid::new_v4().to_string()),
+    };
     mount_params.no_cache = params.no_cache;
 
     mount_remote(app, mount_params).await.map(drop)
@@ -675,6 +673,7 @@ pub async fn mount_remote_profile(app: AppHandle, params: ProfileParams) -> Resu
 mod tests {
     use super::*;
     use crate::rclone::backend::runtime::RuntimeInfo;
+    use crate::rclone::state::activity::ActivityState;
     use serde_json::json;
 
     #[tokio::test]
@@ -794,7 +793,7 @@ Connection: close
             )
             .unwrap();
             params.backend = Some(backend.clone());
-            params.starter = Some(Starter::profile("Example"));
+            params.launch.starter = Some(Starter::profile("Example"));
             params.no_cache = Some(true);
 
             let server = crate::utils::spawn(serve_rc_calls(
@@ -823,15 +822,49 @@ Connection: close
             })
             .await
             .unwrap();
-            let cache = app
+            let all = app
                 .state::<BackendManager>()
-                .remote_cache_for(&backend.name);
-            let mount = cache
-                .find_mount_by_profile("drive", "Example")
-                .await
-                .unwrap();
-            assert_eq!(mount.mount_point, "W:");
+                .activities_for(&backend.name)
+                .all();
+            assert_eq!(all.len(), 1);
+            assert!(all[0].is_profile("drive", "Example"));
+            assert_eq!(all[0].mount_point(), Some("W:"));
+            assert_eq!(all[0].state, ActivityState::Running);
         }
+    }
+
+    #[tokio::test]
+    async fn a_mount_is_listed_as_starting_until_rclone_answers() {
+        use crate::utils::types::state::RcloneState;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let backend = Backend::new_remote("NAS", "127.0.0.1", port);
+        let app = AppHandle::default();
+        app.manage(BackendManager::new());
+        app.manage(RcloneState::new(
+            reqwest::Client::new(),
+            std::sync::Arc::new(RoutingTransport::new(app.clone())),
+        ));
+        let config = json!({"rclone": {"fs": "drive:", "mountPoint": "/mnt/a"}});
+        let mut params = MountParams::from_config("drive".into(), &config, &json!({})).unwrap();
+        params.backend = Some(backend);
+        params.launch.starter = Some(Starter::profile("daily"));
+        params.no_cache = Some(true);
+        let mounting = crate::utils::spawn(mount_remote(app.clone(), params));
+
+        let (connection, _) = listener.accept().await.unwrap();
+        // What a page that loads right now is given.
+        let activities = app.state::<BackendManager>().activities_for("NAS");
+        let all = activities.all();
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0].state, ActivityState::Starting);
+        assert!(all[0].is_profile("drive", "daily"));
+        // It is not a mount yet.
+        assert!(activities.running(OperationType::Mount).is_empty());
+
+        drop((connection, listener));
+        assert!(mounting.await.unwrap().is_err());
+        assert!(activities.all().is_empty());
     }
 
     #[test]
@@ -968,9 +1001,10 @@ Connection: close
                 ("AutoConfirm".to_string(), json!(true)),
             ])),
             runtime_remote_options: None,
-            starter: Some(Starter::profile("my_profile")),
-            execute_id: None,
-            origin: None,
+            launch: Launch {
+                starter: Some(Starter::profile("my_profile")),
+                ..Launch::default()
+            },
             no_cache: None,
         };
 

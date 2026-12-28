@@ -4,7 +4,8 @@ import { listen } from '@tauri-apps/api/event';
 import { SseClientService } from '../platform/sse-client.service';
 import {
   AppEventPayload,
-  MOUNT_STATE_CHANGED,
+  ACTIVITY_CHANGED,
+  ActivityChange,
   REMOTE_CACHE_CHANGED,
   JOB_CACHE_CHANGED,
   JOB_STATS_UPDATED,
@@ -18,7 +19,6 @@ import {
   NETWORK_STATUS_CHANGED,
   BANDWIDTH_LIMIT_CHANGED,
   BandwidthLimitResponse,
-  SERVE_STATE_CHANGED,
   SYSTEM_STATUS,
   RCLONE_ENGINE_STATUS_CHANGED,
   BACKEND_SWITCHED,
@@ -139,16 +139,12 @@ export class EventListenersService extends TauriBaseService {
     );
   }
 
-  listenToMountCacheUpdated(): Observable<string> {
-    return this.listenToEvent<string>(MOUNT_STATE_CHANGED);
+  listenToActivityChanged(): Observable<ActivityChange> {
+    return this.listenToEvent<ActivityChange>(ACTIVITY_CHANGED);
   }
 
   listenToRemoteCacheUpdated(): Observable<string | undefined> {
     return this.listenToEvent<string | undefined>(REMOTE_CACHE_CHANGED);
-  }
-
-  listenToServeStateChanged(): Observable<string> {
-    return this.listenToEvent<string>(SERVE_STATE_CHANGED);
   }
 
   listenToJobCacheChanged(): Observable<JobChangeEvent> {

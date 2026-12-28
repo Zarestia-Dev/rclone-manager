@@ -1,5 +1,7 @@
 //! Tauri commands for the Flow workspace Quick Run feature.
 use crate::context::AppHandle;
+use crate::rclone::commands::activity::stop_activity;
+use crate::rclone::state::activity::Launch;
 use log::{info, warn};
 use serde_json::json;
 
@@ -178,8 +180,11 @@ pub(crate) async fn start_quick_run_snapshot(
         let mut mount_params =
             MountParams::from_config(qr.remote_name.clone(), &qr.config, &owner_settings)?;
         mount_params.backend = Some(backend.clone());
-        mount_params.starter = Some(starter.clone());
-        mount_params.execute_id = Some(execute_id.clone());
+        mount_params.launch = Launch {
+            starter: Some(starter.clone()),
+            origin: None,
+            execute_id: Some(execute_id.clone()),
+        };
 
         let mount_point = mount_remote(app.clone(), mount_params).await?;
 
@@ -193,8 +198,11 @@ pub(crate) async fn start_quick_run_snapshot(
         let mut serve_params =
             ServeParams::from_config(qr.remote_name.clone(), &qr.config, &owner_settings)?;
         serve_params.backend = Some(backend.clone());
-        serve_params.starter = Some(starter.clone());
-        serve_params.execute_id = Some(execute_id.clone());
+        serve_params.launch = Launch {
+            starter: Some(starter.clone()),
+            origin: None,
+            execute_id: Some(execute_id.clone()),
+        };
 
         let serve_res = start_serve(app.clone(), serve_params).await?;
 
@@ -266,34 +274,11 @@ pub async fn stop_quick_run(
         let Some(backend) = manager.get(&info.name).await else {
             continue;
         };
-        let cache = manager.remote_cache_for(&backend.name);
-        for mount in cache.get_mounted_remotes().await {
-            if starter::quick_run_id(mount.starter.as_ref()) == Some(quick_run_id.as_str()) {
-                crate::rclone::commands::mount::unmount_remote_on_backend(
-                    app.clone(),
-                    backend.clone(),
-                    mount.mount_point,
-                    mount.fs,
-                )
-                .await?;
-                stopped_any = true;
-            }
-        }
-        for serve in cache.get_serves().await {
-            if starter::quick_run_id(serve.starter.as_ref()) == Some(quick_run_id.as_str()) {
-                let remote = serve
-                    .params
-                    .get("fs")
-                    .and_then(serde_json::Value::as_str)
-                    .unwrap_or_default()
-                    .to_string();
-                crate::rclone::commands::serve::stop_serve_on_backend(
-                    app.clone(),
-                    backend.clone(),
-                    serve.id,
-                    remote,
-                )
-                .await?;
+        for activity in manager.activities_for(&backend.name).all() {
+            if starter::quick_run_id(activity.launch.starter.as_ref())
+                == Some(quick_run_id.as_str())
+            {
+                stop_activity(&app, &backend, activity).await?;
                 stopped_any = true;
             }
         }

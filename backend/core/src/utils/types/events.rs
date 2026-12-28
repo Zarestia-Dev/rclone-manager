@@ -108,15 +108,11 @@ pub const JOB_CACHE_CHANGED: &str = "job_cache_changed";
 /// - Handled by: `JobManagementService`, `services::event_listener` (Android notification progress)
 pub const JOB_STATS_UPDATED: &str = "job_stats_updated";
 
-/// Emitted when a remote mount state changes (mounted, unmounted, error).
-/// - Emitted by: `rclone::state::cache`
-/// - Handled by: `services::event_listener` (tray update & power inhibition), `MountManagementService`
-pub const MOUNT_STATE_CHANGED: &str = "mount_state_changed";
-
-/// Emitted when a serve daemon state changes (started, stopped, error).
-/// - Emitted by: `rclone::state::cache`
-/// - Handled by: `services::event_listener` (tray update & power inhibition), `ServeManagementService`
-pub const SERVE_STATE_CHANGED: &str = "serve_state_changed";
+/// Emitted when a mount, a serve or the start of any operation changes, with the activity
+/// itself (`ActivityChange`), so a listener need not fetch the list again.
+/// - Emitted by: `rclone::state::activity`
+/// - Handled by: `services::event_listener` (tray, power inhibition), `ActivityService`
+pub const ACTIVITY_CHANGED: &str = "activity_changed";
 
 /// Emitted with system CPU, memory, and disk health metrics.
 /// - Emitted by: `services::initialization`
@@ -230,8 +226,7 @@ pub const SSE_FORWARD_EVENTS: &[&str] = &[
     SYSTEM_THEME_CHANGED,
     JOB_CACHE_CHANGED,
     JOB_STATS_UPDATED,
-    MOUNT_STATE_CHANGED,
-    SERVE_STATE_CHANGED,
+    ACTIVITY_CHANGED,
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     MOUNT_PLUGIN_INSTALLED,
     PROVISION_PROGRESS,

@@ -26,8 +26,6 @@ import { ModalService } from 'src/app/services/ui/modal.service';
 import { AppUpdaterService } from 'src/app/services/infrastructure/maintenance/app-updater.service';
 import { RcloneUpdateService } from 'src/app/services/infrastructure/maintenance/rclone-update.service';
 import { AppLifecycleService } from 'src/app/services/infrastructure/system/app-lifecycle.service';
-import { isServerMode } from './services/infrastructure/platform/api-client.service';
-import { SseClientService } from './services/infrastructure/platform/sse-client.service';
 import { AndroidShareService } from './services/ui/android-share.service';
 import { AndroidPermissionsService } from './services/infrastructure/platform/android-permissions.service';
 import { VaultService } from './services/security/vault.service';
@@ -84,7 +82,6 @@ export class AppComponent implements OnInit {
   private readonly appSettingsService = inject(AppSettingsService);
   private readonly onboardingStateService = inject(OnboardingStateService);
   private readonly backendService = inject(BackendService);
-  private readonly sseClient = inject(SseClientService);
   private readonly loadingService = inject(GlobalLoadingService);
   private readonly appUpdaterService = inject(AppUpdaterService);
   private readonly rcloneUpdateService = inject(RcloneUpdateService);
@@ -121,7 +118,6 @@ export class AppComponent implements OnInit {
     inject(WorkflowEventService);
 
     this.loadingService.bindToShutdownEvents();
-    this.connectSseIfServer();
     this.preloadMainUi();
 
     // Start listening for Android share intents (no-op on desktop/web).
@@ -202,7 +198,7 @@ export class AppComponent implements OnInit {
         await this.modalService.resolveDialogWindow();
       } else if (!this.standaloneView()) {
         void this.backendService
-          .loadBackends()
+          .ensureLoaded()
           .then(() => this.backendService.refreshStatuses())
           .catch(error => console.error('Backend startup checks failed:', error));
         await this.applyDefaultView();
@@ -273,12 +269,6 @@ export class AppComponent implements OnInit {
     import('./layout/main-ui-container.component').catch(() => {
       /* The @defer block loads it again and reports any error. */
     });
-  }
-
-  private connectSseIfServer(): void {
-    if (isServerMode()) {
-      this.sseClient.connect();
-    }
   }
 
   async finishOnboarding(): Promise<void> {

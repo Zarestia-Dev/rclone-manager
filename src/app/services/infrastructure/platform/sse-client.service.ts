@@ -1,5 +1,5 @@
 import { DestroyRef, inject, Injectable } from '@angular/core';
-import { Observable, Subject } from 'rxjs';
+import { firstValueFrom, Observable, race, Subject, timer } from 'rxjs';
 import { filter, map } from 'rxjs/operators';
 import { RCLONE_ENGINE_STATUS_CHANGED } from '@app/types';
 import { ApiClientService } from './api-client.service';
@@ -18,6 +18,11 @@ export class SseClientService {
   private readonly connections = new Subject<void>();
   readonly connected$ = this.connections.asObservable();
 
+  /** The first attempt opened or failed. */
+  private readonly attempted = new Subject<void>();
+  /** Nothing is loaded yet, so a connection that opens now has nothing to reload. */
+  private starting = false;
+
   private source: EventSource | null = null;
   private pendingConnection: Promise<void> | null = null;
   private reconnectAttempt = 0;
@@ -30,6 +35,18 @@ export class SseClientService {
       this.events$.complete();
       this.connections.complete();
     });
+  }
+
+  /**
+   * Connects before the app loads anything, so no event is missed between a first load and the
+   * connection. A connection that fails or is slow (a proxy that buffers) does not hold the app
+   * back: it announces itself once it opens, and what is loaded by then is loaded again.
+   */
+  async start(): Promise<void> {
+    this.starting = true;
+    void this.connect();
+    await firstValueFrom(race(this.attempted, timer(2000)), { defaultValue: undefined });
+    this.starting = false;
   }
 
   connect(): Promise<void> {
@@ -75,6 +92,8 @@ export class SseClientService {
     source.onopen = (): void => {
       if (this.source !== source) return;
       this.reconnectAttempt = 0;
+      this.attempted.next();
+      if (this.starting) return;
       this.connections.next();
       this.events$.next({ event: RCLONE_ENGINE_STATUS_CHANGED, payload: { status: 'ready' } });
     };
@@ -83,6 +102,7 @@ export class SseClientService {
       if (this.source !== source) return;
       source.close();
       this.source = null;
+      this.attempted.next();
 
       if (this.reconnectAttempt >= this.maxReconnectAttempts) return;
 

@@ -3,8 +3,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { BackendTranslationService } from '../i18n/backend-translation.service';
 import { BackendService } from '../infrastructure/system/backend.service';
 import { FileSystemService } from '../operations/file-system.service';
-import { MountManagementService } from '../operations/mount-management.service';
-import { ServeManagementService } from '../operations/serve-management.service';
+import { ActivityService } from '../operations/activity.service';
 import { BackupRestoreUiService } from '../settings/backup-restore-ui.service';
 import { AppNavigationService } from './app-navigation.service';
 import { FlowOverlayService } from './flow-overlay.service';
@@ -21,8 +20,7 @@ export class AppCommandsService {
   private readonly modalService = inject(ModalService);
   private readonly notificationService = inject(NotificationService);
   private readonly windowService = inject(WindowService);
-  private readonly mountManagementService = inject(MountManagementService);
-  private readonly serveManagementService = inject(ServeManagementService);
+  private readonly activityService = inject(ActivityService);
   private readonly nautilusService = inject(NautilusService);
   private readonly backupRestoreUiService = inject(BackupRestoreUiService);
   private readonly flowOverlayService = inject(FlowOverlayService);
@@ -79,7 +77,7 @@ export class AppCommandsService {
 
   private async forceRefreshMountedRemotes(): Promise<void> {
     try {
-      await this.mountManagementService.forceCheckMountedRemotes();
+      await this.activityService.recheck('mount');
       this.notificationService.showSuccess(
         this.translate.instant('shortcuts.mountsRefreshSuccess')
       );
@@ -92,7 +90,7 @@ export class AppCommandsService {
 
   private async forceRefreshServes(): Promise<void> {
     try {
-      await this.serveManagementService.forceCheckServes();
+      await this.activityService.recheck('serve');
       this.notificationService.showSuccess(
         this.translate.instant('shortcuts.servesRefreshSuccess')
       );

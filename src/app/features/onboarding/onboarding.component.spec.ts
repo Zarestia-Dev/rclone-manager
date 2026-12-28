@@ -43,7 +43,7 @@ describe('OnboardingComponent', () => {
     listenToBackendSwitched: ReturnType<typeof vi.fn>;
     listenToVaultState: ReturnType<typeof vi.fn>;
     listenToServerConnection: ReturnType<typeof vi.fn>;
-    listenToMountCacheUpdated: ReturnType<typeof vi.fn>;
+    listenToActivityChanged: ReturnType<typeof vi.fn>;
   };
 
   let rclonePasswordServiceMock: {
@@ -119,7 +119,7 @@ describe('OnboardingComponent', () => {
         .mockReturnValue(of({ isLocked: false, isEnabled: false, event: 'unlocked' })),
       listenToServerConnection: vi.fn().mockReturnValue(of(undefined)),
       // PathSelectionService now reads mounted drives through MountManagementService.
-      listenToMountCacheUpdated: vi.fn().mockReturnValue(NEVER),
+      listenToActivityChanged: vi.fn().mockReturnValue(NEVER),
     };
 
     rclonePasswordServiceMock = {

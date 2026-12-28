@@ -1,31 +1,39 @@
 use log::debug;
 use serde_json::Value;
 
-use crate::rclone::backend::{BackendManager, routing_transport::RoutingTransport, types::Backend};
+use crate::context::AppHandle;
+use crate::rclone::backend::{routing_transport::RoutingTransport, types::Backend};
 use crate::rclone::endpoints::serve;
-use crate::utils::types::remotes::ServeInstance;
+use crate::rclone::state::activity::{Activity, Launch, Resource};
 
-/// Parse serves list from API JSON response
-pub fn parse_serves_response(response: &Value) -> Vec<ServeInstance> {
-    response
-        .get("list")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|item| {
-                    let id = item.get("id")?.as_str()?;
-                    let addr = item.get("addr")?.as_str()?;
-                    let params = item.get("params")?.clone();
-
-                    Some(ServeInstance::new(id, addr, params))
-                })
-                .collect()
-        })
+/// The serves of a `serve/list` response.
+pub fn parse_serves(response: &Value) -> Vec<Activity> {
+    let parse = |entry: &Value| {
+        let params = entry.get("params")?.clone();
+        let fs = params["fs"].as_str().unwrap_or_default().to_owned();
+        let resource = Resource::Serve {
+            id: entry["id"].as_str()?.to_owned(),
+            addr: entry["addr"].as_str()?.to_owned(),
+            params,
+        };
+        Some(Activity::listed(fs, resource, Launch::default()))
+    };
+    response["list"]
+        .as_array()
+        .map(|list| list.iter().filter_map(parse).collect())
         .unwrap_or_default()
 }
 
+pub async fn list_serves(app: &AppHandle, backend: &Backend) -> Result<Vec<Activity>, String> {
+    RoutingTransport::for_backend(app.clone(), backend.clone())
+        .rpc(serve::LIST, None)
+        .await
+        .map(|list| parse_serves(&list))
+        .map_err(|error| error.to_string())
+}
+
 /// Get all supported serve types from rclone
-pub async fn get_serve_types(app: crate::context::AppHandle) -> Result<Vec<String>, String> {
+pub async fn get_serve_types(app: AppHandle) -> Result<Vec<String>, String> {
     let json = crate::rclone::commands::common::transport(&app)
         .rpc(serve::TYPES, None)
         .await
@@ -43,23 +51,4 @@ pub async fn get_serve_types(app: crate::context::AppHandle) -> Result<Vec<Strin
     debug!("✅ Serve types: {serve_types:?}");
 
     Ok(serve_types)
-}
-
-pub async fn list_serves(app: crate::context::AppHandle) -> Result<Vec<ServeInstance>, String> {
-    let backend = app.state::<BackendManager>().get_active().await;
-    list_serves_for_backend(app, &backend).await
-}
-
-pub async fn list_serves_for_backend(
-    app: crate::context::AppHandle,
-    backend: &Backend,
-) -> Result<Vec<ServeInstance>, String> {
-    let json = RoutingTransport::for_backend(app, backend.clone())
-        .rpc(serve::LIST, None)
-        .await
-        .map_err(|e| format!("Failed to list serves: {e}"))?;
-
-    debug!("✅ Running serves: {json}");
-
-    Ok(parse_serves_response(&json))
 }

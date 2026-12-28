@@ -75,7 +75,7 @@ fn restorable_mounts(
     use crate::utils::types::starter::Starter;
     stored
         .into_iter()
-        .filter(|mount| !matches!(mount.starter, Some(Starter::Workflow(_))))
+        .filter(|mount| !matches!(mount.launch.starter, Some(Starter::Workflow(_))))
         .collect()
 }
 
@@ -84,16 +84,22 @@ fn restorable_mounts(
 /// it would also send to the provider on the next mount change.
 #[cfg(target_os = "android")]
 async fn restore_saf_mounts(app: &AppHandle) {
-    let backend_manager = app.state::<BackendManager>();
-    let cache = backend_manager.remote_cache_for(crate::utils::constants::LOCAL_BACKEND_NAME);
-    if !cache.get_mounted_remotes().await.is_empty() {
+    use crate::{
+        rclone::state::remote_refresh::apply_listing, utils::types::remotes::OperationType,
+    };
+    let backend = app.state::<BackendManager>().get_local().await;
+    let activities = app.state::<BackendManager>().activities_for(&backend.name);
+    if !activities.running(OperationType::Mount).is_empty() {
         return;
     }
     let stored = restorable_mounts(crate::rclone::backend::saf_bridge::stored_mounted_remotes());
     if !stored.is_empty() {
         info!("Restoring {} documents provider mount(s)", stored.len());
-        let backend = backend_manager.get_local().await;
-        cache.update_mounts_from_engine(app, &backend, stored).await;
+        let stored = stored
+            .into_iter()
+            .map(crate::utils::types::remotes::MountedRemote::into_activity)
+            .collect();
+        apply_listing(app, &backend, OperationType::Mount, stored).await;
     }
 }
 
@@ -291,10 +297,7 @@ async fn initialize_caches(app_handle: &AppHandle, refresh_remotes: bool) -> Res
         info!("Refreshing caches...");
         let backend_manager = app_handle.state::<BackendManager>();
         let backend = backend_manager.get_active().await;
-        result = backend_manager
-            .remote_cache_for(&backend.name)
-            .refresh_all(app_handle.clone(), &backend)
-            .await;
+        result = crate::rclone::state::remote_refresh::refresh_all(app_handle, &backend).await;
         match &result {
             Ok(()) => debug!("Refreshed backend caches"),
             Err(e) => error!("Failed to refresh backend caches: {e}"),
@@ -421,11 +424,17 @@ mod tests {
         use crate::utils::types::remotes::MountedRemote;
         use crate::utils::types::starter::{Starter, WorkflowRun};
 
-        let manual = MountedRemote::new("drive:", "saf://drive");
-        let mut profile = MountedRemote::new("photos:", "saf://photos");
-        profile.starter = Some(Starter::profile("Default"));
-        let mut workflow = MountedRemote::new("backup:", "saf://backup");
-        workflow.starter = Some(Starter::Workflow(WorkflowRun::new(
+        let stored = |remote: &str| -> MountedRemote {
+            serde_json::from_value(serde_json::json!({
+                "fs": format!("{remote}:"), "mount_point": format!("saf://{remote}"),
+            }))
+            .unwrap()
+        };
+        let manual = stored("drive");
+        let mut profile = stored("photos");
+        profile.launch.starter = Some(Starter::profile("Default"));
+        let mut workflow = stored("backup");
+        workflow.launch.starter = Some(Starter::Workflow(WorkflowRun::new(
             "wf",
             "Nightly",
             "mount-1",

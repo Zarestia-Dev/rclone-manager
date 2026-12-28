@@ -6,7 +6,8 @@ import { RemoteFacadeService } from '../facade/remote-facade.service';
 import { JobManagementService } from '../operations/job-management.service';
 import { QuickRunService } from '../flow/quick-run.service';
 import { AutomationService } from '../operations/automation.service';
-import { PathService } from '../infrastructure/platform/path.service';
+import { MountManagementService } from '../operations/mount-management.service';
+import { ServeManagementService } from '../operations/serve-management.service';
 import { RemoteUsageService } from './remote-usage.service';
 
 describe('RemoteUsageService', () => {
@@ -30,8 +31,6 @@ describe('RemoteUsageService', () => {
         {
           provide: RemoteFacadeService,
           useValue: {
-            mountedRemotes: mounts,
-            runningServes: serves,
             getRemoteSettings: (name: string): object | undefined => settings[name],
           },
         },
@@ -39,8 +38,18 @@ describe('RemoteUsageService', () => {
         { provide: QuickRunService, useValue: { quickRuns } },
         { provide: AutomationService, useValue: { automations } },
         {
-          provide: PathService,
-          useValue: { getRemoteNameFromFs: (fs?: string): string => fs?.replace(/:.*$/, '') ?? '' },
+          provide: MountManagementService,
+          useValue: {
+            getMountsForRemoteProfile: (remote: string): MountedRemote[] =>
+              mounts().filter(m => m.fs.startsWith(`${remote}:`)),
+          },
+        },
+        {
+          provide: ServeManagementService,
+          useValue: {
+            getServesForRemoteProfile: (remote: string): ServeListItem[] =>
+              serves().filter(s => s.params.fs.startsWith(`${remote}:`)),
+          },
         },
       ],
     });

@@ -1,48 +1,47 @@
 use crate::context::AppHandle;
+#[cfg(target_os = "android")]
+use crate::{rclone::backend::BackendManager, utils::types::remotes::OperationType};
 use log::debug;
 
-use crate::rclone::backend::{BackendManager, routing_transport::RoutingTransport, types::Backend};
+use crate::rclone::backend::{routing_transport::RoutingTransport, types::Backend};
 use crate::rclone::endpoints::mount;
-use crate::utils::types::remotes::MountedRemote;
+use crate::rclone::state::activity::{Activity, Launch, Resource};
+use serde_json::Value;
 
-pub async fn get_mounted_remotes(app: AppHandle) -> Result<Vec<MountedRemote>, String> {
-    let backend = app.state::<BackendManager>().get_active().await;
-    get_mounted_remotes_for_backend(app, &backend).await
-}
-
-pub async fn get_mounted_remotes_for_backend(
-    app: AppHandle,
-    backend: &Backend,
-) -> Result<Vec<MountedRemote>, String> {
+pub async fn list_mounts(app: &AppHandle, backend: &Backend) -> Result<Vec<Activity>, String> {
+    // The documents provider's mounts are not in rclone's list.
     #[cfg(target_os = "android")]
     if backend.is_local {
-        let backend_manager = app.state::<BackendManager>();
-        let mounts = backend_manager
-            .remote_cache_for(&backend.name)
-            .get_mounted_remotes()
-            .await;
-        debug!("📂 Android SAF Mounted Remotes: {mounts:?}");
-        return Ok(mounts);
+        return Ok(app
+            .state::<BackendManager>()
+            .activities_for(&backend.name)
+            .running(OperationType::Mount));
     }
+    RoutingTransport::for_backend(app.clone(), backend.clone())
+        .rpc(mount::LISTMOUNTS, None)
+        .await
+        .map(|list| parse_mounts(&list))
+        .map_err(|error| error.to_string())
+}
 
-    {
-        let json = RoutingTransport::for_backend(app, backend.clone())
-            .rpc(mount::LISTMOUNTS, None)
-            .await
-            .map_err(|e| format!("❌ Failed to fetch mounted remotes: {e}"))?;
-
-        let mounts = json["mountPoints"]
-            .as_array()
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(MountedRemote::from_listmounts_entry)
-                    .collect()
-            })
-            .unwrap_or_default();
-
-        debug!("📂 Mounted Remotes: {mounts:?}");
-        Ok(mounts)
-    }
+/// The mounts of a `mount/listmounts` response.
+pub fn parse_mounts(response: &Value) -> Vec<Activity> {
+    let parse = |entry: &Value| {
+        let resource = Resource::Mount {
+            mount_point: entry["MountPoint"].as_str()?.to_owned(),
+            mounted_on: serde_json::from_value(entry["MountedOn"].clone()).ok(),
+            mount_type: None,
+        };
+        Some(Activity::listed(
+            entry["Fs"].as_str()?,
+            resource,
+            Launch::default(),
+        ))
+    };
+    response["mountPoints"]
+        .as_array()
+        .map(|list| list.iter().filter_map(parse).collect())
+        .unwrap_or_default()
 }
 
 pub async fn get_mount_types(app: AppHandle) -> Result<Vec<String>, String> {

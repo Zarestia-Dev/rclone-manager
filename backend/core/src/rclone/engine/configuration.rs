@@ -193,11 +193,13 @@ pub async fn use_local_config_file(app: &AppHandle) -> Result<(), String> {
     // start that switches files does not restore them (`restore_saf_mounts`).
     #[cfg(target_os = "android")]
     if switched {
-        crate::rclone::backend::saf_bridge::update_mounted_remotes(&[]);
+        crate::rclone::backend::saf_bridge::update_mounted_remotes(Vec::new);
         backend_manager
-            .remote_cache_for(crate::utils::constants::LOCAL_BACKEND_NAME)
-            .update_mounts_if_changed(Vec::new())
-            .await;
+            .activities_for(crate::utils::constants::LOCAL_BACKEND_NAME)
+            .reconcile(
+                crate::utils::types::remotes::OperationType::Mount,
+                Vec::new(),
+            );
     }
     #[cfg(not(target_os = "android"))]
     let _ = switched;

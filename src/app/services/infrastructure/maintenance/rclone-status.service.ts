@@ -50,10 +50,6 @@ export class RcloneStatusService {
 
   private isVisible = signal(!this.document.hidden);
 
-  readonly isPollingActive = computed(() => {
-    return this.canLoad() && this.isVisible();
-  });
-
   constructor() {
     this.setupReconciliationTriggers();
     this.setupPollingControl();
@@ -73,8 +69,9 @@ export class RcloneStatusService {
 
   private setupPollingControl(): void {
     effect(() => {
-      const active = this.isPollingActive();
-      void this.systemInfoService.setPollerVisibility(active).catch(error => {
+      // The backend refuses the call while the vault is locked.
+      if (!this.canLoad()) return;
+      void this.systemInfoService.setPollerVisibility(this.isVisible()).catch(error => {
         console.error('[RcloneStatusService] Failed to update polling visibility:', error);
       });
     });

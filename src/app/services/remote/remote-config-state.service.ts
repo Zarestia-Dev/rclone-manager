@@ -70,6 +70,7 @@ import { AppSettingsService } from '../settings/app-settings.service';
 import { ValidatorRegistryService } from '../ui/validation/validator-registry.service';
 import { RemoteManagementService } from './remote-management.service';
 import { FileSystemService } from '../operations/file-system.service';
+import { ActivityService } from '../operations/activity.service';
 import { MountManagementService } from '../operations/mount-management.service';
 import { ServeManagementService } from '../operations/serve-management.service';
 import { FlagConfigService } from './flag-config.service';
@@ -129,6 +130,7 @@ export class RemoteConfigStateService {
   private readonly configSearch = inject(ConfigSearchService);
   private readonly authStateService = inject(AuthStateService);
   private readonly remoteManagementService = inject(RemoteManagementService);
+  private readonly activityService = inject(ActivityService);
   private readonly mountManagementService = inject(MountManagementService);
   private readonly fileSystemService = inject(FileSystemService);
   private readonly serveManagementService = inject(ServeManagementService);
@@ -1226,10 +1228,8 @@ export class RemoteConfigStateService {
     const r = this.currentRemoteName();
     if (!r) return;
     try {
-      if (type === 'mount')
-        await this.mountManagementService.renameProfileInMountCache(r, oldName, newName);
-      else if (type === 'serve')
-        await this.serveManagementService.renameProfileInServeCache(r, oldName, newName);
+      if (type === 'mount' || type === 'serve')
+        await this.activityService.renameProfile(type, r, oldName, newName);
     } catch (e) {
       console.warn(e);
     }

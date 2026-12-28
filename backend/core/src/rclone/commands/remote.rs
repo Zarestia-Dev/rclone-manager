@@ -7,12 +7,12 @@ use std::time::Duration;
 use crate::rclone::backend::{
     BackendError, BackendManager, RcloneTransport, routing_transport::RoutingTransport,
 };
+use crate::rclone::commands::activity::stop_activity;
 use crate::rclone::commands::common::redact_value;
 use crate::rclone::commands::job::stop_job_on_backend;
-use crate::rclone::commands::mount::unmount_remote_on_backend;
-use crate::rclone::commands::serve::stop_serve_on_backend;
 use crate::rclone::endpoints::config;
 use crate::rclone::endpoints::operations;
+use crate::rclone::state::cache::fs_belongs_to_remote;
 use crate::services::automation::commands::sync_flow_automations;
 use crate::services::flow::quick_run::commands::delete_quick_runs_for_remote;
 use crate::services::settings::AppSettingsManager;
@@ -344,27 +344,9 @@ pub async fn delete_remote(
     let _selection = manager.switch_lock.lock().await;
     let backend = manager.get_active_checked(backend_name.as_deref()).await?;
     let transport = RoutingTransport::for_backend(app.clone(), backend.clone());
-    let prefix = format!("{name}:");
-    let remotes = manager.remote_cache_for(&backend.name);
-    for mount in remotes.get_mounted_remotes().await {
-        if mount.fs.starts_with(&prefix) {
-            unmount_remote_on_backend(
-                app.clone(),
-                backend.clone(),
-                mount.mount_point,
-                name.clone(),
-            )
-            .await?;
-        }
-    }
-    for serve in remotes.get_serves().await {
-        if serve
-            .params
-            .get("fs")
-            .and_then(Value::as_str)
-            .is_some_and(|fs| fs.starts_with(&prefix))
-        {
-            stop_serve_on_backend(app.clone(), backend.clone(), serve.id, name.clone()).await?;
+    for activity in manager.activities_for(&backend.name).all() {
+        if fs_belongs_to_remote(&activity.fs, &name) {
+            stop_activity(&app, &backend, activity).await?;
         }
     }
     let jobs = manager.job_cache_for(&backend.name);

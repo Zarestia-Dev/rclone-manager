@@ -6,10 +6,11 @@ import { signal, computed, WritableSignal } from '@angular/core';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { Subject, from, of } from 'rxjs';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
-import { RemoteFeatures, VaultStatePayload, JobInfo } from '@app/types';
+import { ActionState, RemoteFeatures, VaultStatePayload, JobInfo } from '@app/types';
 import { VaultService } from '../security/vault.service';
 import { RemoteFacadeService } from './remote-facade.service';
 import { JobManagementService } from '../operations/job-management.service';
+import { ActivityService } from '../operations/activity.service';
 import { MountManagementService } from '../operations/mount-management.service';
 import { ServeManagementService } from '../operations/serve-management.service';
 import { RemoteManagementService } from '../remote/remote-management.service';
@@ -39,6 +40,7 @@ describe('RemoteFacadeService', () => {
   let backendSwitched$: Subject<void>;
   let systemSettingsChanged$: Subject<SettingsChangeEvent>;
   let vaultState$: Subject<VaultStatePayload>;
+  let actionsByRemote: WritableSignal<Record<string, ActionState[]>>;
   let isStatusKnown: WritableSignal<boolean>;
   let isVaultLocked: WritableSignal<boolean>;
 
@@ -92,6 +94,7 @@ describe('RemoteFacadeService', () => {
       isLoading: signal(true),
     };
 
+    actionsByRemote = signal({});
     isStatusKnown = signal(true);
     isVaultLocked = signal(false);
 
@@ -120,11 +123,15 @@ describe('RemoteFacadeService', () => {
           },
         },
         {
+          provide: ActivityService,
+          useValue: { actionsByRemote, refresh: vi.fn().mockResolvedValue(undefined) },
+        },
+        {
           provide: MountManagementService,
           useValue: {
             mountedRemotes: signal([]),
             mountsByRemote: signal({}),
-            getMountedRemotes: vi.fn().mockResolvedValue([]),
+            getMountsForRemoteProfile: vi.fn().mockReturnValue([]),
             unmountRemote: vi.fn().mockResolvedValue(undefined),
           },
         },
@@ -133,7 +140,6 @@ describe('RemoteFacadeService', () => {
           useValue: {
             runningServes: signal([]),
             servesByRemote: signal({}),
-            refreshServes: vi.fn().mockResolvedValue([]),
           },
         },
         { provide: RemoteManagementService, useValue: mockRemoteService },
@@ -316,7 +322,24 @@ describe('RemoteFacadeService', () => {
     expect(mockRemoteService.getAllRemoteConfigs).toHaveBeenCalled();
   });
 
-  it('leaves engine ready reloads to the status, mount, serve and job services', async () => {
+  it('reads the jobs and activities again after an unlock, not when no lock was there', async () => {
+    const jobs = vi.mocked(TestBed.inject(JobManagementService).refreshJobs);
+    isStatusKnown.set(false);
+    TestBed.tick();
+    vi.clearAllMocks();
+    isStatusKnown.set(true);
+    TestBed.tick();
+    expect(mockRemoteService.getAllRemoteConfigs).toHaveBeenCalled();
+    expect(jobs).not.toHaveBeenCalled();
+
+    isVaultLocked.set(true);
+    TestBed.tick();
+    isVaultLocked.set(false);
+    TestBed.tick();
+    expect(jobs).toHaveBeenCalledOnce();
+  });
+
+  it('leaves engine ready reloads to the status, activity and job services', async () => {
     TestBed.tick();
     await service.refreshAll();
     vi.clearAllMocks();
@@ -324,7 +347,7 @@ describe('RemoteFacadeService', () => {
     await service.loadRemotes();
     expect(mockRemoteService.getAllRemoteConfigs).toHaveBeenCalled();
     expect(mockStatusService.refreshStatus).not.toHaveBeenCalled();
-    expect(TestBed.inject(MountManagementService).getMountedRemotes).not.toHaveBeenCalled();
+    expect(TestBed.inject(ActivityService).refresh).not.toHaveBeenCalled();
     expect(TestBed.inject(JobManagementService).refreshJobs).not.toHaveBeenCalled();
   });
 
@@ -748,6 +771,24 @@ describe('RemoteFacadeService', () => {
     expect(service.actionInProgress()).toEqual({});
   });
 
+  it('is busy with what the backend starts, also when this page did not ask for it', async () => {
+    const starting: ActionState = {
+      type: 'mount',
+      profileName: 'main',
+      operationType: 'mount',
+    };
+    actionsByRemote.set({ drive: [starting] });
+    expect(service.actionInProgress()).toEqual({ drive: [starting] });
+
+    // A request of this page that ends leaves the work of the backend listed.
+    await service.executeAction('drive', 'open', async () => {
+      expect(service.actionInProgress()['drive']).toHaveLength(2);
+    });
+    expect(service.actionInProgress()).toEqual({ drive: [starting] });
+    actionsByRemote.set({});
+    expect(service.actionInProgress()).toEqual({});
+  });
+
   it('does not let an old backend action clear a new backend action', async () => {
     let finishOld!: () => void;
     let finishNew!: () => void;
@@ -796,22 +837,18 @@ describe('RemoteFacadeService', () => {
   });
 
   it('does not unmount another profile when the requested profile is missing', async () => {
-    const mounts = TestBed.inject(MountManagementService).mountedRemotes as WritableSignal<
-      import('@app/types').MountedRemote[]
-    >;
-    mounts.set([
-      { fs: 'drive:', mount_point: '/tmp/other', starter: { kind: 'profile', name: 'other' } },
-    ]);
     await expect(service.stopJob('drive', 'mount', undefined, 'missing')).rejects.toThrow(
       'Active mount not found'
     );
-    expect(TestBed.inject(MountManagementService).unmountRemote).not.toHaveBeenCalled();
+    const mounts = TestBed.inject(MountManagementService);
+    expect(mounts.getMountsForRemoteProfile).toHaveBeenCalledWith('drive', 'missing');
+    expect(mounts.unmountRemote).not.toHaveBeenCalled();
     expect(service.actionInProgress()).toEqual({});
   });
 
   it('unmounts a mount that no profile started when no profile is given', async () => {
     const mountService = TestBed.inject(MountManagementService);
-    (mountService.mountedRemotes as WritableSignal<import('@app/types').MountedRemote[]>).set([
+    vi.mocked(mountService.getMountsForRemoteProfile).mockReturnValue([
       { fs: 'drive:', mount_point: 'saf://drive' },
     ]);
     await service.stopJob('drive', 'mount', undefined, undefined);

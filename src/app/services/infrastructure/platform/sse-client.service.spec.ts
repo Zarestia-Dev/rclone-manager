@@ -128,6 +128,37 @@ describe('SseClientService connection ownership', () => {
     expect(MockEventSource.instances).toHaveLength(2);
   });
 
+  it('announces only a connection that opens after the app may have loaded something', async () => {
+    const ready = vi.fn();
+    service.listen<EngineStatus>(RCLONE_ENGINE_STATUS_CHANGED).subscribe(ready);
+    const started = service.start();
+    await vi.advanceTimersByTimeAsync(0);
+    MockEventSource.instances[0].onopen?.();
+    await started;
+    expect(ready).not.toHaveBeenCalled();
+
+    MockEventSource.instances[0].onerror?.();
+    vi.advanceTimersByTime(1000);
+    MockEventSource.instances[1].onopen?.();
+    expect(ready).toHaveBeenCalledOnce();
+  });
+
+  it('does not hold the app back when the connection fails or is slow', async () => {
+    const ready = vi.fn();
+    service.listen<EngineStatus>(RCLONE_ENGINE_STATUS_CHANGED).subscribe(ready);
+    const slow = service.start();
+    await vi.advanceTimersByTimeAsync(2000);
+    await slow;
+    MockEventSource.instances[0].onopen?.();
+    expect(ready).toHaveBeenCalledOnce();
+
+    service.disconnect();
+    const failing = service.start();
+    await vi.advanceTimersByTimeAsync(0);
+    MockEventSource.instances[1].onerror?.();
+    await failing;
+  });
+
   it('ignores malformed and keep-alive frames while forwarding valid payloads', async () => {
     await service.connect();
     const ready: null[] = [];

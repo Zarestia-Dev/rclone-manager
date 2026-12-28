@@ -4,8 +4,9 @@ use crate::context::AppHandle;
 use futures::future::join_all;
 use serde_json::{Map, Value, json};
 
-use crate::rclone::backend::{routing_transport::RoutingTransport, types::Backend};
+use crate::rclone::backend::{BackendManager, routing_transport::RoutingTransport, types::Backend};
 use crate::rclone::endpoints::operations;
+use crate::rclone::state::activity::{Activity, Launch, StartingGuard};
 use crate::utils::json_helpers::build_full_path;
 use crate::utils::types::jobs::JobType;
 use crate::utils::types::origin::Origin;
@@ -567,18 +568,57 @@ pub async fn submit_transfer_batch(
     chain: ChainMode,
     mut metadata: JobMetadata,
 ) -> Result<u64, String> {
-    if !common.use_vss {
-        return submit_transfer_batch_inner(
-            app,
-            backend,
+    // The paths are checked before rclone gives a job id, which takes long on a slow remote.
+    let start = app
+        .state::<BackendManager>()
+        .activities_for(&backend.name)
+        .start(Activity::starting(
+            transfer_type,
+            &metadata.remote_name,
+            metadata.source.first().cloned().unwrap_or_default(),
+            Launch {
+                starter: metadata.starter.clone(),
+                origin: metadata.origin.clone(),
+                execute_id: metadata.execute_id.clone(),
+            },
+        ));
+    let snapshot = if common.use_vss {
+        let snapshot =
+            snapshot_sources(&backend, transfer_type, &mut target_pairs, &metadata).await?;
+        metadata.vss_session = Some(snapshot.clone());
+        Some(snapshot)
+    } else {
+        None
+    };
+    let result = async {
+        let transfer = prepare_transfer(
+            &app,
+            &backend,
             transfer_type,
             target_pairs,
             common,
-            chain,
-            metadata,
+            &metadata,
         )
-        .await;
+        .await?;
+        submit_transfer(app, backend, transfer, chain, metadata, start).await
     }
+    .await;
+    if result.is_err()
+        && let Some(snapshot) = snapshot
+        && let Err(error) = snapshot.finish().await
+    {
+        log::warn!("VSS cleanup also failed after transfer submission failed: {error}");
+    }
+    result
+}
+
+/// Points the sources at a VSS snapshot of their volumes.
+async fn snapshot_sources(
+    backend: &Backend,
+    transfer_type: OperationType,
+    target_pairs: &mut [(String, String)],
+    metadata: &JobMetadata,
+) -> Result<std::sync::Arc<crate::services::backup::vss::Session>, String> {
     if !matches!(transfer_type, OperationType::Sync | OperationType::Copy) {
         return Err(crate::localized_error!(
             "backendErrors.backup.vssOperationUnsupported"
@@ -598,7 +638,7 @@ pub async fn submit_transfer_batch(
     {
         let checked_sources =
             crate::services::backup::vss::validate_sources(&sources, backend.is_local, windows)?;
-        verify_vss_destinations(checked_sources, &mut target_pairs).await?;
+        verify_vss_destinations(checked_sources, target_pairs).await?;
     }
     let snapshot = crate::services::backup::vss::prepare(
         &sources,
@@ -613,23 +653,7 @@ pub async fn submit_transfer_batch(
     for ((source, _), prepared) in target_pairs.iter_mut().zip(snapshot.sources()) {
         source.clone_from(prepared);
     }
-    metadata.vss_session = Some(snapshot.clone());
-    let result = submit_transfer_batch_inner(
-        app,
-        backend,
-        transfer_type,
-        target_pairs,
-        common,
-        chain,
-        metadata,
-    )
-    .await;
-    if result.is_err()
-        && let Err(error) = snapshot.finish().await
-    {
-        log::warn!("VSS cleanup also failed after transfer submission failed: {error}");
-    }
-    result
+    Ok(snapshot)
 }
 
 #[cfg(windows)]
@@ -738,15 +762,22 @@ fn shared_storage_read(
         .find(|path| path.starts_with("/storage/") || path.starts_with("/sdcard"))
 }
 
-async fn submit_transfer_batch_inner(
-    app: AppHandle,
-    backend: Backend,
+/// The checked and encoded requests of a transfer.
+enum PreparedTransfer {
+    /// Jobs that must run one after another.
+    Chain(Vec<ChainJob>),
+    /// The calls of one `job/batch`.
+    Batch(Vec<Value>),
+}
+
+async fn prepare_transfer(
+    app: &AppHandle,
+    backend: &Backend,
     transfer_type: OperationType,
     target_pairs: Vec<(String, String)>,
     common: &crate::rclone::commands::common::CommonConfigParams,
-    chain: ChainMode,
-    metadata: JobMetadata,
-) -> Result<u64, String> {
+    metadata: &JobMetadata,
+) -> Result<PreparedTransfer, String> {
     let dry_run = metadata.dry_run;
     let delete_mode = if transfer_type == OperationType::Delete {
         DeleteMode::from_config(&common.rclone_config)?
@@ -788,7 +819,7 @@ async fn submit_transfer_batch_inner(
     }
 
     let transport = RoutingTransport::for_backend(app.clone(), backend.clone());
-    let windows = backend_os(&app, &backend).await? == "windows";
+    let windows = backend_os(app, backend).await? == "windows";
     let mut tasks = Vec::with_capacity(target_pairs.len());
     for (source, _) in &target_pairs {
         let transport = transport.as_ref();
@@ -924,8 +955,7 @@ async fn submit_transfer_batch_inner(
             transfer_type,
             OperationType::Archivecreate | OperationType::Cryptcheck
         ) {
-            let (endpoint, payload) =
-                build_special_transfer_payload(&app, &backend, &params).await?;
+            let (endpoint, payload) = build_special_transfer_payload(app, backend, &params).await?;
             (endpoint.to_string(), payload)
         } else if one_by_one || then_rmdirs {
             let mut payload = params.to_rclone_body(windows)?;
@@ -977,26 +1007,48 @@ async fn submit_transfer_batch_inner(
         return Err(crate::localized_error!("backendErrors.backup.vssLeaseLost"));
     }
 
-    // Every input is validated and encoded above, before the first mutating request is sent.
-    if !chain_jobs.is_empty() {
-        if metadata.vss_session.is_some() {
-            let preceding_jobs = chain_jobs.len() - 1;
-            for job in chain_jobs.iter_mut().take(preceding_jobs) {
-                job.metadata.vss_chain_continues = true;
+    Ok(if chain_jobs.is_empty() {
+        PreparedTransfer::Batch(inputs)
+    } else {
+        PreparedTransfer::Chain(chain_jobs)
+    })
+}
+
+async fn submit_transfer(
+    app: AppHandle,
+    backend: Backend,
+    transfer: PreparedTransfer,
+    chain: ChainMode,
+    metadata: JobMetadata,
+    start: StartingGuard,
+) -> Result<u64, String> {
+    match transfer {
+        PreparedTransfer::Chain(mut jobs) => {
+            // A foreground chain returns only when its earlier jobs, listed themselves, have
+            // ended.
+            let _start = (chain == ChainMode::Background).then_some(start);
+            if metadata.vss_session.is_some() {
+                let preceding_jobs = jobs.len() - 1;
+                for job in jobs.iter_mut().take(preceding_jobs) {
+                    job.metadata.vss_chain_continues = true;
+                }
             }
+            run_chain(app, backend, jobs, chain).await
         }
-        return run_chain(app, backend, chain_jobs, chain).await;
+        PreparedTransfer::Batch(inputs) => {
+            let _start = start;
+            crate::rclone::commands::job::submit_batch_job_with_options(
+                app,
+                inputs,
+                metadata,
+                SubmitJobOptions {
+                    backend: Some(backend),
+                    ..Default::default()
+                },
+            )
+            .await
+        }
     }
-    crate::rclone::commands::job::submit_batch_job_with_options(
-        app,
-        inputs,
-        metadata,
-        SubmitJobOptions {
-            backend: Some(backend),
-            ..Default::default()
-        },
-    )
-    .await
 }
 
 pub async fn start_profile_batch(
@@ -1287,6 +1339,56 @@ mod batch_tests {
     }
 
     #[tokio::test]
+    async fn a_transfer_is_listed_under_its_remote_until_rclone_has_a_job() {
+        use crate::utils::types::state::RcloneState;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let app = AppHandle::default();
+        app.manage(BackendManager::new());
+        app.manage(RcloneState::new(
+            reqwest::Client::new(),
+            std::sync::Arc::new(RoutingTransport::new(app.clone())),
+        ));
+        let mut common = common_config();
+        common.source = vec!["/home/photos".into()];
+        common.dest = "drive:photos".into();
+        let metadata = JobMetadata::new(
+            "drive:",
+            JobType::Sync,
+            common.source.clone(),
+            common.dest.clone(),
+        )
+        .with_starter(Some(Starter::profile("daily")))
+        .with_no_cache(true);
+        let transfer = crate::utils::spawn({
+            let app = app.clone();
+            async move {
+                submit_transfer_batch(
+                    app,
+                    Backend::new_remote("NAS", "127.0.0.1", port),
+                    OperationType::Sync,
+                    vec![("/home/photos".into(), "drive:photos".into())],
+                    &common,
+                    ChainMode::Background,
+                    metadata,
+                )
+                .await
+            }
+        });
+
+        let (connection, _) = listener.accept().await.unwrap();
+        let activities = app.state::<BackendManager>().activities_for("NAS");
+        let all = activities.all();
+        assert_eq!(all.len(), 1);
+        assert!(all[0].is_profile("drive", "daily"));
+        assert_eq!(all[0].fs, "/home/photos");
+
+        drop((connection, listener));
+        assert!(transfer.await.unwrap().is_err());
+        assert!(activities.all().is_empty());
+    }
+
+    #[tokio::test]
     async fn prepared_vss_directories_run_as_one_read_only_union() {
         let mut runner = BatchBackend::new(
             vec![("First folder", Ok(true)), ("Second's folder", Ok(true))],
@@ -1314,7 +1416,7 @@ mod batch_tests {
         )
         .with_no_cache(true);
 
-        let error = submit_transfer_batch_inner(
+        let error = submit_transfer_batch(
             runner.app.clone(),
             runner.backend.clone(),
             OperationType::Sync,

@@ -28,7 +28,7 @@ use crate::{
         not(any(target_os = "android", target_os = "ios"))
     )
 ))]
-use crate::utils::types::events::{MOUNT_STATE_CHANGED, SERVE_STATE_CHANGED};
+use crate::utils::types::events::ACTIVITY_CHANGED;
 
 #[cfg(target_os = "android")]
 use crate::utils::types::events::JOB_STATS_UPDATED;
@@ -322,8 +322,7 @@ fn dispatch_bridge_event(app: &AppHandle, event: &BridgeEvent) {
             handle_job_cache_changed(app, &event.payload);
         }
         #[cfg(feature = "tray")]
-        SERVE_STATE_CHANGED
-        | MOUNT_STATE_CHANGED
+        ACTIVITY_CHANGED
         | BACKEND_SWITCHED
         | REMOTE_SETTINGS_CHANGED
         | WORKFLOW_EXECUTION_STATE_CHANGED
@@ -338,22 +337,24 @@ fn dispatch_bridge_event(app: &AppHandle, event: &BridgeEvent) {
     #[cfg(target_os = "android")]
     if matches!(
         event.event.as_str(),
-        JOB_CACHE_CHANGED | JOB_STATS_UPDATED | MOUNT_STATE_CHANGED | SERVE_STATE_CHANGED
+        JOB_CACHE_CHANGED | JOB_STATS_UPDATED | ACTIVITY_CHANGED
     ) {
         crate::services::lifecycle::keep_alive::request_sync(app);
     }
 
     #[cfg(target_os = "android")]
-    if event.event == MOUNT_STATE_CHANGED {
-        let app = app.clone();
+    if event.event == ACTIVITY_CHANGED {
+        let activities = app
+            .state::<BackendManager>()
+            .activities_for(crate::utils::constants::LOCAL_BACKEND_NAME);
         spawn(async move {
-            let mounts = app
-                .state::<BackendManager>()
-                .remote_cache_for(crate::utils::constants::LOCAL_BACKEND_NAME)
-                .get_mounted_remotes()
-                .await;
-            // Also notifies the documents provider that its roots changed.
-            crate::rclone::backend::saf_bridge::update_mounted_remotes(&mounts);
+            crate::rclone::backend::saf_bridge::update_mounted_remotes(|| {
+                activities
+                    .running(crate::utils::types::remotes::OperationType::Mount)
+                    .into_iter()
+                    .filter_map(crate::utils::types::remotes::MountedRemote::of)
+                    .collect()
+            });
         });
     }
 
@@ -361,7 +362,7 @@ fn dispatch_bridge_event(app: &AppHandle, event: &BridgeEvent) {
         feature = "desktop",
         not(any(target_os = "android", target_os = "ios"))
     ))]
-    if event.event == SERVE_STATE_CHANGED || event.event == MOUNT_STATE_CHANGED {
+    if event.event == ACTIVITY_CHANGED {
         let app_clone = app.clone();
         spawn(async move {
             crate::services::power::update_power_inhibition(&app_clone).await;

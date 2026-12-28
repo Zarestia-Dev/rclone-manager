@@ -89,21 +89,20 @@ describe('RcloneStatusService status refresh', () => {
     expect(updateBackend).not.toHaveBeenCalled();
   });
 
-  it('enables polling only while the vault is accessible and the page is visible', () => {
-    expect(service.isPollingActive()).toBe(false);
+  it('tells the poller whether the page is visible, and nothing while the vault is locked', () => {
+    const visibility = vi.mocked(TestBed.inject(SystemInfoService).setPollerVisibility);
+    TestBed.tick();
+    expect(visibility).not.toHaveBeenCalled();
     accessible.set(true);
-    expect(service.isPollingActive()).toBe(!document.hidden);
+    TestBed.tick();
+    expect(visibility).toHaveBeenLastCalledWith(!document.hidden);
 
-    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
-    document.dispatchEvent(new Event('visibilitychange'));
-    expect(service.isPollingActive()).toBe(false);
-
-    hidden.mockReturnValue(false);
-    document.dispatchEvent(new Event('visibilitychange'));
-    expect(service.isPollingActive()).toBe(true);
-
-    accessible.set(false);
-    expect(service.isPollingActive()).toBe(false);
+    for (const hidden of [true, false]) {
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(hidden);
+      document.dispatchEvent(new Event('visibilitychange'));
+      TestBed.tick();
+      expect(visibility).toHaveBeenLastCalledWith(!hidden);
+    }
   });
 
   it('refreshes status, telemetry and bandwidth from the backend snapshot', async () => {

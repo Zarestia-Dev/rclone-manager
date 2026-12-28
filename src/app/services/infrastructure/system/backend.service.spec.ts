@@ -191,6 +191,23 @@ describe('BackendService resource loading', () => {
     ]);
   });
 
+  it('waits for the first load instead of asking again, unless it failed', async () => {
+    const settle = async (request: Promise<void>): Promise<void> => {
+      TestBed.tick();
+      await TestBed.inject(ApplicationRef).whenStable();
+      TestBed.tick();
+      await request;
+    };
+    invoke.mockReset().mockRejectedValueOnce(new Error('locked')).mockResolvedValue([localBackend]);
+    const service = TestBed.inject(BackendService);
+    await settle(service.ensureLoaded());
+    expect(service.backends()).toEqual([localBackend]);
+    expect(invoke).toHaveBeenCalledTimes(2);
+
+    await settle(service.ensureLoaded());
+    expect(invoke).toHaveBeenCalledTimes(2);
+  });
+
   it('rejects failed loads and allows a later retry', async () => {
     const error = new Error('list unavailable');
     invoke.mockRejectedValue(error);

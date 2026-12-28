@@ -54,8 +54,7 @@ pub const SETTINGS_WILDCARD: &str = "*";
 
 // ── Tauri event payload strings ──────────────────────────────────────────
 
-/// Payload sent with `MOUNT_STATE_CHANGED` / `SERVE_STATE_CHANGED` /
-/// `REMOTE_CACHE_CHANGED` when the cache was refreshed. Replaces the
+/// Payload sent with `REMOTE_CACHE_CHANGED` when the cache was refreshed. Replaces the
 /// previously-duplicated `"cache_updated"` literal.
 pub const CACHE_UPDATED: &str = "cache_updated";
 

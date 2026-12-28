@@ -1,11 +1,11 @@
 //! Which workflows are running, and stopping them.
 
+use crate::rclone::commands::activity::stop_activity;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use log::{info, warn};
 use parking_lot::RwLock;
-use serde_json::Value;
 
 use crate::context::AppHandle;
 use crate::rclone::backend::{BackendManager, types::Backend};
@@ -226,54 +226,16 @@ pub(crate) async fn cleanup_workflow_resources(
     workflow_id: &str,
     run_id: &str,
 ) {
-    let backend_manager = app.state::<BackendManager>();
-    let mounted = backend_manager
-        .remote_cache_for(&backend.name)
-        .get_mounted_remotes()
-        .await;
-    for m in mounted {
-        if starter::workflow_id(m.starter.as_ref()) == Some(workflow_id)
-            && m.execute_id.as_deref() == Some(run_id)
+    let activities = app.state::<BackendManager>().activities_for(&backend.name);
+    for activity in activities.all() {
+        if starter::workflow_id(activity.launch.starter.as_ref()) == Some(workflow_id)
+            && activity.launch.execute_id.as_deref() == Some(run_id)
         {
             info!(
-                "Unmounting mount '{}' spawned by workflow '{workflow_id}'",
-                m.mount_point
+                "Stopping the {:?} of '{}' spawned by workflow '{workflow_id}'",
+                activity.operation, activity.fs
             );
-            let _ = crate::rclone::commands::mount::unmount_remote_on_backend(
-                app.clone(),
-                backend.clone(),
-                m.mount_point,
-                m.fs,
-            )
-            .await;
-        }
-    }
-
-    let serves = backend_manager
-        .remote_cache_for(&backend.name)
-        .get_serves()
-        .await;
-    for s in serves {
-        if starter::workflow_id(s.starter.as_ref()) == Some(workflow_id)
-            && s.execute_id.as_deref() == Some(run_id)
-        {
-            info!(
-                "Stopping serve '{}' spawned by workflow '{workflow_id}'",
-                s.id
-            );
-            let remote_name = s
-                .params
-                .get("fs")
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_string();
-            let _ = crate::rclone::commands::serve::stop_serve_on_backend(
-                app.clone(),
-                backend.clone(),
-                s.id,
-                remote_name,
-            )
-            .await;
+            let _ = stop_activity(app, backend, activity).await;
         }
     }
 }

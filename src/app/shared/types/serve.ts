@@ -32,13 +32,6 @@ export interface ServeListItem {
   };
 }
 
-/**
- * Response from listing serves
- */
-export interface ServeListResponse {
-  list: ServeListItem[];
-}
-
 export interface TypeInfo {
   icon: string;
 }

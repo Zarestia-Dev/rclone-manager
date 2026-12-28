@@ -11,6 +11,7 @@ import {
   quickRunIdOf,
 } from '@app/types';
 import { JobManagementService } from '../operations/job-management.service';
+import { ActivityService } from '../operations/activity.service';
 import { MountManagementService } from '../operations/mount-management.service';
 import { ServeManagementService } from '../operations/serve-management.service';
 import { ModalService } from '../ui/modal.service';
@@ -24,6 +25,7 @@ import { findUniqueName } from '../remote/utils/unique-name.util';
 @Injectable({ providedIn: 'root' })
 export class QuickRunService extends TauriBaseService {
   private readonly jobService = inject(JobManagementService);
+  private readonly activityService = inject(ActivityService);
   private readonly mountService = inject(MountManagementService);
   private readonly serveService = inject(ServeManagementService);
   private readonly modalService = inject(ModalService);
@@ -34,7 +36,8 @@ export class QuickRunService extends TauriBaseService {
   private readonly _selectedId = signal<string | null>(null);
   private readonly _isLoading = signal(false);
   private readonly _isSaving = signal(false);
-  private readonly _actionInProgress = signal<Record<string, 'start' | 'stop'>>({});
+  /** The requests of this page that are not answered yet. */
+  private readonly requests = signal<Record<string, 'start' | 'stop'>>({});
 
   private readonly refreshTask = new CoalescedTask(() => this.load());
 
@@ -72,8 +75,11 @@ export class QuickRunService extends TauriBaseService {
     },
     { equal: (a, b) => a.size === b.size && [...a].every(id => b.has(id)) }
   );
-  /** In-flight action states per quick-run ID (e.g. 'start' or 'stop'). */
-  readonly actionInProgress = this._actionInProgress.asReadonly();
+  /** What each Quick Run is doing right now ('start' or 'stop'), whoever asked for it. */
+  readonly actionInProgress = computed(() => ({
+    ...this.activityService.actionsByQuickRun(),
+    ...this.requests(),
+  }));
 
   /** The currently-selected quick run, or `null`. */
   readonly selected = computed<QuickRun | null>(
@@ -225,11 +231,11 @@ export class QuickRunService extends TauriBaseService {
     action: 'start' | 'stop',
     operation: () => Promise<T>
   ): Promise<T> {
-    this._actionInProgress.update(state => ({ ...state, [id]: action }));
+    this.requests.update(state => ({ ...state, [id]: action }));
     try {
       return await operation();
     } finally {
-      this._actionInProgress.update(state => {
+      this.requests.update(state => {
         const next = { ...state };
         delete next[id];
         return next;
@@ -238,8 +244,8 @@ export class QuickRunService extends TauriBaseService {
   }
 
   /**
-   * Start a quick run. Returns the execution result descriptor on success. The button stays
-   * busy until the job, mount and serve stores have caught up, so it never flashes "idle".
+   * Start a quick run. Returns the execution result descriptor on success. The job, mount or
+   * serve it starts arrives as an event.
    */
   async start(id: string): Promise<OperationExecutionResult | null> {
     const qr = this._quickRuns().find(q => q.id === id);
@@ -247,7 +253,7 @@ export class QuickRunService extends TauriBaseService {
 
     return await this.executeAction(id, 'start', async () => {
       try {
-        const result = await this.jobService.trackStart(id, () =>
+        return await this.jobService.trackStart(id, () =>
           this.invokeWithNotification<OperationExecutionResult>(
             'start_quick_run',
             { quickRunId: id },
@@ -259,8 +265,6 @@ export class QuickRunService extends TauriBaseService {
             }
           )
         );
-        await this.refreshOperationStates();
-        return result;
       } catch (err) {
         console.error('[QuickRunService] start_quick_run failed:', err);
         return null;
@@ -283,18 +287,8 @@ export class QuickRunService extends TauriBaseService {
         );
       } catch (err) {
         console.error('[QuickRunService] stop_quick_run failed:', err);
-      } finally {
-        await this.refreshOperationStates();
       }
     });
-  }
-
-  private async refreshOperationStates(): Promise<void> {
-    await Promise.allSettled([
-      this.jobService.refreshJobs(),
-      this.mountService.getMountedRemotes(),
-      this.serveService.refreshServes(),
-    ]);
   }
 
   // ── Private helpers ──────────────────────────────────────────────────────

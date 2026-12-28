@@ -1,3 +1,5 @@
+import { MountManagementService } from 'src/app/services/operations/mount-management.service';
+import { ServeManagementService } from 'src/app/services/operations/serve-management.service';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
@@ -90,6 +92,20 @@ describe('DeleteRemoteModalComponent', () => {
         provideTranslateService(),
         { provide: MatDialogRef, useValue: dialogRefSpy },
         { provide: MAT_DIALOG_DATA, useValue: mockData },
+        {
+          provide: MountManagementService,
+          useValue: {
+            getMountsForRemoteProfile: (remote: string): MountedRemote[] =>
+              remoteFacadeSpy.mountedRemotes().filter(m => m.fs.startsWith(`${remote}:`)),
+          },
+        },
+        {
+          provide: ServeManagementService,
+          useValue: {
+            getServesForRemoteProfile: (remote: string): ServeListItem[] =>
+              remoteFacadeSpy.runningServes().filter(s => s.params.fs.startsWith(`${remote}:`)),
+          },
+        },
         { provide: RemoteFacadeService, useValue: remoteFacadeSpy },
         { provide: JobManagementService, useValue: jobServiceSpy },
         { provide: QuickRunService, useValue: quickRunServiceSpy },

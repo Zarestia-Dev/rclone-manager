@@ -191,20 +191,16 @@ fn stop_job_profile_from_tray(app: &AppHandle, remote: String, profile: String, 
 fn browse_mount(app: &AppHandle, remote: String, profile: String) {
     let app = app.clone();
     spawn(async move {
-        let mount = app
+        let mount_point = app
             .state::<BackendManager>()
-            .remote_cache()
-            .await
-            .find_mount_by_profile(&remote, &profile)
-            .await;
-        let Some(mount) = mount else {
+            .activities_for(&app.state::<BackendManager>().get_active_name().await)
+            .find_running(OperationType::Mount, |a| a.is_profile(&remote, &profile))
+            .and_then(|a| a.mount_point().map(str::to_owned));
+        let Some(mount_point) = mount_point else {
             error!("Tray: {remote} / {profile} is not mounted, nothing to browse");
             return;
         };
-        match app
-            .host()
-            .open_folder(std::path::Path::new(&mount.mount_point))
-        {
+        match app.host().open_folder(std::path::Path::new(&mount_point)) {
             Ok(()) => info!("Tray: opened file manager for {remote} / {profile}"),
             Err(e) => error!("Tray: failed to open file manager for {remote} / {profile}: {e}"),
         }

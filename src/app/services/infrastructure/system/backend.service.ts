@@ -106,6 +106,12 @@ export class BackendService extends TauriBaseService {
     if (error) throw error;
   }
 
+  /** Waits for the load the service began with; one that failed (a locked vault) runs again. */
+  async ensureLoaded(): Promise<void> {
+    await firstValueFrom(this.backendLoading$.pipe(filter(() => !this.isLoading())));
+    if (this.backendData.error()) await this.loadBackends();
+  }
+
   /** Probes every remote backend; each card updates as its result arrives. */
   async refreshStatuses(): Promise<void> {
     await Promise.all(

@@ -7,6 +7,7 @@ import { DialogData, RemoteConfigStateService } from './remote-config-state.serv
 import { AuthStateService } from '../security/auth-state.service';
 import { RemoteManagementService } from './remote-management.service';
 import { FileSystemService } from '../operations/file-system.service';
+import { ActivityService } from '../operations/activity.service';
 import { MountManagementService } from '../operations/mount-management.service';
 import { ServeManagementService } from '../operations/serve-management.service';
 import { FlagConfigService } from './flag-config.service';
@@ -63,6 +64,7 @@ describe('RemoteConfigStateService', () => {
             canSelectDriveLetter: (): boolean => false,
           },
         },
+        { provide: ActivityService, useValue: { renameProfile: vi.fn() } },
         {
           provide: MountManagementService,
           useValue: {
