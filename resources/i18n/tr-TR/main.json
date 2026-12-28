@@ -2099,14 +2099,14 @@
       "deleteSettings": "Silme Ayarları",
       "copyUrlSettings": "URL Kopyalama Ayarları",
       "archivecreateSettings": "Arşiv Ayarları",
-      "syncDesc": "Tek yönlü senkronizasyon",
+      "syncDesc": "Hedefi kaynakla aynı yap (fazla dosyaları sil)",
       "bisyncDesc": "Çift yönlü senkronizasyon",
       "moveDesc": "Dosyaları taşı (kaynaktan sil)",
       "copyDesc": "Dosyaları kopyala (kaynağı koru)",
       "checkDesc": "Kaynak ve hedefin eşleştiğini denetle",
       "cryptcheckDesc": "Şifreli uzak sunucuların bütünlüğünü doğrula",
       "deleteDesc": "Filtrelerle eşleşen dosyaları kalıcı olarak sil",
-      "copyUrlDesc": "Dosyalar için genel indirme bağlantıları (URL) oluşturun",
+      "copyUrlDesc": "Dosyaları URL'lerden hedefe indir",
       "archivecreateDesc": "Klasörleri\/dosyaları bir arşive (Zip, Tar vb.) sıkıştırın",
       "default": "Varsayılan",
       "serveBehave": "Sunucu protokollerini yapılandırın (HTTP, FTP, vb.). Çoklu profil desteklenir.",
@@ -2699,6 +2699,7 @@
       "aria": {
         "stepIndicator": "Yapılandırma Adımları"
       },
+      "optionalOperation": "Bu adım isteğe bağlıdır. Yalnızca kullanmak istediğiniz işlemleri ayarlayın; her birinin kendi yolları vardır.",
       "title": {
         "add": "Yeni Uzak Sunucu Ekle",
         "edit": "{{target}} Ayarlarını Düzenle"

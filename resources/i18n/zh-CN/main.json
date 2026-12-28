@@ -2075,14 +2075,14 @@
       "deleteSettings": "删除设置",
       "copyUrlSettings": "复制 URL 设置",
       "archivecreateSettings": "归档设置",
-      "syncDesc": "单向同步",
+      "syncDesc": "使目标与源一致（删除多余文件）",
       "bisyncDesc": "双向同步",
       "moveDesc": "移动文件（删除源）",
       "copyDesc": "复制文件（保留源）",
       "checkDesc": "检查源和目的地是否匹配",
       "cryptcheckDesc": "验证加密远程连接的完整性",
       "deleteDesc": "永久删除符合过滤条件的文件",
-      "copyUrlDesc": "为文件生成公开下载 URL",
+      "copyUrlDesc": "从 URL 下载文件到目标位置",
       "archivecreateDesc": "将文件夹\/文件压缩到归档文件（Zip、Tar 等）中",
       "default": "默认",
       "serveBehave": "配置服务协议（HTTP、FTP 等），支持多配置文件。",
@@ -2675,6 +2675,7 @@
       "aria": {
         "stepIndicator": "配置步骤"
       },
+      "optionalOperation": "此步骤为可选。只需设置您想使用的操作；每个操作都有各自的路径。",
       "title": {
         "add": "添加新远程存储",
         "edit": "编辑 {{target}} 设置"

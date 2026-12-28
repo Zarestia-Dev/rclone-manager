@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { ElementRef, signal, WritableSignal } from '@angular/core';
+import { computed, ElementRef, NO_ERRORS_SCHEMA, signal, WritableSignal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormControl, FormGroup } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditTarget } from '@app/types';
 import { RemoteConfigModalComponent } from './remote-config-modal.component';
@@ -126,6 +127,14 @@ describe('RemoteConfigModalComponent', () => {
         { provide: RemoteManagementService, useValue: {} },
         { provide: NotificationService, useValue: { confirmModal, showError: vi.fn() } },
       ],
+    });
+    // A test that renders sees this template only, not the forms in it.
+    TestBed.overrideComponent(RemoteConfigModalComponent, {
+      set: {
+        imports: [NgTemplateOutlet, TranslatePipe],
+        schemas: [NO_ERRORS_SCHEMA],
+        providers: [],
+      },
     });
     component = TestBed.runInInjectionContext(() => new RemoteConfigModalComponent());
   });
@@ -259,5 +268,59 @@ describe('RemoteConfigModalComponent', () => {
     component.onEscape(new KeyboardEvent('keydown', { key: 'Escape' }));
     await Promise.resolve();
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it('names the operation of a step and says it is optional, only for a new remote', async () => {
+    const flagType = signal('copy');
+    const editTarget = signal<EditTarget>(null);
+    Object.assign(TestBed.inject(RemoteConfigStateService), {
+      editTarget,
+      activeFlagType: flagType,
+      currentStep: signal(2),
+      stepConfigs: computed(() => [
+        { type: 'remote' },
+        { type: flagType(), icon: 'copy', label: `modals.remoteConfig.steps.${flagType()}` },
+      ]),
+      isInitializing: signal(false),
+      isPopulatingForm: signal(false),
+      isLoadingFlags: signal(false),
+      isLoadingServeFields: signal(false),
+      editTargetStepKey: signal(null),
+      isSearchVisible: signal(false),
+      searchQuery: signal(''),
+      showCliImport: signal(false),
+      showObscureTool: signal(false),
+      activeSensitiveFields: signal([]),
+      profileNamesMap: signal({}),
+      profileOptions: signal({}),
+      selectedProfileName: signal({}),
+      existingRemotes: signal([]),
+      linkedProfileSelectFields: signal([]),
+      highlightedFieldsForActiveProfiles: signal([]),
+      isActiveStepInvalid: signal(false),
+      canSelectWindowsMountTarget: signal(false),
+      oauthHelperUrl: signal(null),
+      getOperationConfigGroup: () => new FormGroup({}),
+      getDynamicFlagFields: () => [],
+    });
+    const fixture = TestBed.createComponent(RemoteConfigModalComponent);
+    await fixture.whenStable();
+    const intro = (): string | undefined =>
+      fixture.nativeElement.querySelector('.step-intro')?.textContent;
+
+    expect(intro()).toContain('modals.remoteConfig.steps.copy');
+    expect(intro()).toContain('dashboard.appDetail.copyDesc');
+    expect(intro()).toContain('modals.remoteConfig.optionalOperation');
+
+    // Shared settings are not an operation.
+    flagType.set('vfs');
+    await fixture.whenStable();
+    expect(intro()).toContain('modals.remoteConfig.steps.vfs');
+    expect(intro()).not.toContain('optionalOperation');
+
+    editTarget.set('vfs');
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('app-profile-switcher')).not.toBeNull();
+    expect(intro()).toBeUndefined();
   });
 });
