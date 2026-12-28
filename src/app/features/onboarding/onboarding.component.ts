@@ -148,6 +148,8 @@ export class OnboardingComponent {
   readonly stepChanged = signal(false);
   /** Whether keyboard focus was last inside the wizard (not moved out on purpose). */
   private focusInside = false;
+  /** The step dot that holds focus while the only button is busy; Next takes it back after. */
+  private stepWithFocus: HTMLElement | null = null;
 
   readonly installing = signal(false);
   readonly downloadingPlugin = signal(false);
@@ -509,6 +511,7 @@ export class OnboardingComponent {
 
   @HostListener('focusout', ['$event'])
   onFocusOut(event: FocusEvent): void {
+    this.stepWithFocus = null;
     const next = event.relatedTarget;
     if (next instanceof Node && !this.elementRef.nativeElement.contains(next)) {
       this.focusInside = false;
@@ -518,20 +521,26 @@ export class OnboardingComponent {
   private recoverFocus(): void {
     if (!this.focusInside) return;
     const active = document.activeElement;
+    const primary = this.primaryButtonEl()?.nativeElement;
+    const enabledPrimary = primary && !primary.disabled ? primary : null;
     const lost =
       !active ||
+      (enabledPrimary !== null && active === this.stepWithFocus) ||
       active === document.body ||
       (active instanceof HTMLButtonElement &&
         active.disabled &&
         this.elementRef.nativeElement.contains(active));
     if (!lost) return;
 
-    const primary = this.primaryButtonEl()?.nativeElement;
-    const target =
-      (primary && !primary.disabled ? primary : null) ??
-      this.cancelButtonEl()?.nativeElement ??
-      this.elementRef.nativeElement.querySelector<HTMLElement>('[aria-current="step"]');
-    target?.focus();
+    const button = enabledPrimary ?? this.cancelButtonEl()?.nativeElement;
+    if (button) {
+      button.focus();
+      return;
+    }
+    const step = this.elementRef.nativeElement.querySelector<HTMLElement>('[aria-current="step"]');
+    step?.focus();
+    // After the move, whose focusout clears it.
+    this.stepWithFocus = step;
   }
 
   @HostListener('document:keydown', ['$event'])
