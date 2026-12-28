@@ -3530,10 +3530,10 @@
         "browseNothing": "不會變更任何內容。"
       },
       "advice": {
-        "tooBigForDisk": "這些內容有 {{size}}，但此裝置只剩 {{free}}。放不下。",
+        "tooBigForDisk": "這些內容有 {{size}}，但此裝置只剩 {{free}}。可能放不下。",
         "tightOnDisk": "這些內容有 {{size}}，此裝置剩餘 {{free}}。放得下，但磁碟會幾乎滿載。",
         "fitsOnDisk": "這些內容有 {{size}}，此裝置剩餘 {{free}}。完全放得下。",
-        "cloudTooFull": "該資料夾有 {{size}}，但雲端只剩 {{free}}。放不下。",
+        "cloudTooFull": "該資料夾有 {{size}}，但雲端只剩 {{free}}。可能放不下。",
         "streamSavesSpace": "你的雲端有 {{cloud}}，此裝置剩餘 {{free}}，所以這是正確的選擇：只有你開啟的檔案才佔用空間。"
       },
       "preview": {

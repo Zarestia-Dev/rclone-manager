@@ -3604,10 +3604,10 @@
         "browseNothing": "Nič sa nemení."
       },
       "advice": {
-        "tooBigForDisk": "Má to {{size}}, ale toto zariadenie má voľných len {{free}}. Nezmestí sa to.",
+        "tooBigForDisk": "Má to {{size}}, ale toto zariadenie má voľných len {{free}}. Nemusí sa to zmestiť.",
         "tightOnDisk": "Má to {{size}} a toto zariadenie má voľných {{free}}. Zmestí sa to, ale disk bude takmer plný.",
         "fitsOnDisk": "Má to {{size}} a toto zariadenie má voľných {{free}}. Pohodlne sa to zmestí.",
-        "cloudTooFull": "Priečinok má {{size}}, ale cloud má voľných len {{free}}. Nezmestí sa to.",
+        "cloudTooFull": "Priečinok má {{size}}, ale cloud má voľných len {{free}}. Nemusí sa to zmestiť.",
         "streamSavesSpace": "V cloude máte {{cloud}} a toto zariadenie má voľných {{free}}, preto je toto správna voľba: miesto zaberajú len súbory, ktoré otvoríte."
       },
       "preview": {
