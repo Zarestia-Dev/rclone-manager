@@ -37,6 +37,12 @@ impl QuickRun {
         self.config.get("app")
     }
 
+    /// Saved only to run once, such as the dry run of the setup wizard; it goes when that run ends.
+    #[must_use]
+    pub fn is_temporary(&self) -> bool {
+        self.app_flag("temporary")
+    }
+
     #[must_use]
     pub fn is_autostart(&self) -> bool {
         self.app_flag("autoStart")

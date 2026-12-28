@@ -15,7 +15,10 @@ use crate::{
             runtime::{RuntimeTasks, WorkflowSnapshot},
         },
         flow::{
-            quick_run::{commands::start_quick_run_snapshot, types::QuickRun},
+            quick_run::{
+                commands::{delete_temporary_quick_runs, start_quick_run_snapshot},
+                types::QuickRun,
+            },
             workflow::{
                 engine::{RunTrigger, execute_workflow_snapshot},
                 types::WorkflowDefinition,
@@ -157,6 +160,7 @@ pub(super) async fn initialize_automations(
         .load_from_remote_configs(&all_settings, &backend_name)
         .await?;
     info!("📅 Loaded {} remote automation(s)", result.added.len());
+    delete_temporary_quick_runs(&manager)?;
     let (quick_runs, workflows) = load_flow_automations(&app_handle, &backend_name).await?;
     info!(
         "🚀 Synced {} Quick Run(s) and {} Workflow(s)",

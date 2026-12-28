@@ -826,7 +826,7 @@ export function asDryRun(input: QuickRunInput): QuickRunInput {
   return {
     ...input,
     config: {
-      app: { showOnTray: false },
+      app: { showOnTray: false, temporary: true },
       rclone: withFileReport(
         { ...input.config.rclone, dry_run: true },
         FILE_REPORT_OPERATIONS.has(input.operationType)

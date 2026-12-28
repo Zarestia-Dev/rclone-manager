@@ -374,7 +374,7 @@ describe('WizardService', () => {
         expect.objectContaining({
           name: 'Drive backup (test)',
           config: {
-            app: { showOnTray: false },
+            app: { showOnTray: false, temporary: true },
             rclone: expect.objectContaining({ dry_run: true, combined: true }),
           },
         })

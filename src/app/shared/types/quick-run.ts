@@ -26,7 +26,11 @@ export type FlowSubMode = 'builder' | 'quick_run';
  */
 export interface QuickRunConfig extends ConfigWithSubConfigs {
   /** App-level config: autostart, cron schedule, watch, etc. */
-  app: AppConfig & { showOnTray?: boolean };
+  app: AppConfig & {
+    showOnTray?: boolean;
+    /** Made for one run: the backend deletes it when that ends, or at the next start. */
+    temporary?: boolean;
+  };
   /** Categorized or flat rclone config (opType, vfs, filter, backend). */
   rclone: Record<string, unknown>;
 }

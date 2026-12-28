@@ -115,6 +115,28 @@ pub(crate) async fn end_resync(app: &AppHandle, id: &str) -> Result<(), String> 
     quick_run_changed(app, id).await
 }
 
+/// Deletes a temporary quick run once its run ended. The page that made it does this too, but it
+/// may be closed by then.
+pub(crate) async fn end_temporary(app: &AppHandle, id: &str) -> Result<(), String> {
+    let manager = app.state::<AppSettingsManager>();
+    if !get_quick_run(&manager, id)?.is_some_and(|quick_run| quick_run.is_temporary()) {
+        return Ok(());
+    }
+    delete_quick_run_by_id(&manager, id)?;
+    quick_run_changed(app, id).await
+}
+
+/// Deletes the temporary quick runs that are left when the app stopped before their run ended.
+pub(crate) fn delete_temporary_quick_runs(manager: &AppSettingsManager) -> Result<(), String> {
+    for quick_run in get_all_quick_runs(manager)? {
+        if quick_run.is_temporary() {
+            info!("Deleting temporary quick run: {}", quick_run.id);
+            delete_quick_run_by_id(manager, &quick_run.id)?;
+        }
+    }
+    Ok(())
+}
+
 /// Delete a quick run record by ID.
 pub async fn delete_quick_run(app: AppHandle, quick_run_id: String) -> Result<(), String> {
     info!("Deleting quick run: {quick_run_id}");
@@ -394,7 +416,7 @@ mod tests {
     use super::*;
     use crate::services::settings::schema::AppSettings;
     use crate::utils::types::remotes::OperationType;
-    use serde_json::json;
+    use serde_json::{Value, json};
     use tempfile::TempDir;
 
     #[tokio::test]
@@ -482,6 +504,39 @@ mod tests {
             .map(|qr| qr.id)
             .collect();
         assert_eq!(left, vec!["other"]);
+    }
+
+    #[test]
+    fn a_start_deletes_only_the_temporary_quick_runs_that_were_left() {
+        let (_temp_dir, manager) = test_manager();
+        let make = |id: &str, app: Value| QuickRun {
+            id: id.to_string(),
+            // A name is no sign of it: the user may choose the same one.
+            name: "Notes (test)".to_string(),
+            description: None,
+            operation_type: OperationType::Copy,
+            remote_name: "drive".to_string(),
+            config: json!({"app": app, "rclone": {"dry_run": true}}),
+        };
+        for qr in [
+            make("left", json!({"temporary": true})),
+            make("own", json!({})),
+            make("off", json!({"temporary": false})),
+        ] {
+            save_quick_run(&manager, &qr).unwrap();
+        }
+
+        delete_temporary_quick_runs(&manager).unwrap();
+
+        let mut kept: Vec<_> = get_all_quick_runs(&manager)
+            .unwrap()
+            .into_iter()
+            .map(|qr| qr.id)
+            .collect();
+        kept.sort();
+        assert_eq!(kept, vec!["off", "own"]);
+        // The page that made it deletes it as well, whoever is first.
+        delete_quick_run_by_id(&manager, "left").unwrap();
     }
 
     #[test]
