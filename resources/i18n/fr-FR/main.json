@@ -3567,10 +3567,10 @@
         "browseNothing": "Rien ne change."
       },
       "advice": {
-        "tooBigForDisk": "Cela fait {{size}}, mais cet appareil n'a que {{free}} de libre. Cela ne tiendra pas.",
+        "tooBigForDisk": "Cela fait {{size}}, mais cet appareil n'a que {{free}} de libre. Cela risque de ne pas tenir.",
         "tightOnDisk": "Cela fait {{size}} et cet appareil a {{free}} de libre. Cela tient, mais le disque sera presque plein.",
         "fitsOnDisk": "Cela fait {{size}} et cet appareil a {{free}} de libre. Cela tient largement.",
-        "cloudTooFull": "Le dossier fait {{size}}, mais le cloud n'a que {{free}} de libre. Cela ne tiendra pas.",
+        "cloudTooFull": "Le dossier fait {{size}}, mais le cloud n'a que {{free}} de libre. Cela risque de ne pas tenir.",
         "streamSavesSpace": "Votre cloud contient {{cloud}} et cet appareil a {{free}} de libre : c'est donc le bon choix, seuls les fichiers ouverts prennent de la place."
       },
       "preview": {

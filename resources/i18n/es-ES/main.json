@@ -3567,10 +3567,10 @@
         "browseNothing": "No cambia nada."
       },
       "advice": {
-        "tooBigForDisk": "Esto ocupa {{size}}, pero este dispositivo solo tiene {{free}} libres. No cabe.",
+        "tooBigForDisk": "Esto ocupa {{size}}, pero este dispositivo solo tiene {{free}} libres. Puede que no quepa.",
         "tightOnDisk": "Esto ocupa {{size}} y este dispositivo tiene {{free}} libres. Cabe, pero el disco quedará casi lleno.",
         "fitsOnDisk": "Esto ocupa {{size}} y este dispositivo tiene {{free}} libres. Cabe de sobra.",
-        "cloudTooFull": "La carpeta ocupa {{size}}, pero la nube solo tiene {{free}} libres. No cabe.",
+        "cloudTooFull": "La carpeta ocupa {{size}}, pero la nube solo tiene {{free}} libres. Puede que no quepa.",
         "streamSavesSpace": "Tu nube ocupa {{cloud}} y este dispositivo tiene {{free}} libres, así que esta es la opción correcta: solo ocupan espacio los archivos que abras."
       },
       "preview": {
