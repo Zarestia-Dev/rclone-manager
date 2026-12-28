@@ -10,6 +10,7 @@ import { FileSystemService } from 'src/app/services/operations/file-system.servi
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
 import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
+import { ModalService } from 'src/app/services/ui/modal.service';
 import { JobInfo } from '@app/types';
 
 describe('JobDetailModalComponent', () => {
@@ -29,6 +30,8 @@ describe('JobDetailModalComponent', () => {
     openInFiles: ReturnType<typeof vi.fn>;
     openAction: ReturnType<typeof vi.fn>;
   };
+
+  const openLogs = vi.fn();
 
   const mockJob: JobInfo = {
     jobid: 42,
@@ -112,6 +115,7 @@ describe('JobDetailModalComponent', () => {
         { provide: MAT_DIALOG_DATA, useValue: { jobid: 42 } },
         { provide: JobManagementService, useValue: jobManagementSpy },
         { provide: FileSystemService, useValue: fileSystemSpy },
+        { provide: ModalService, useValue: { openLogs } },
         { provide: BackendService, useValue: { isWindows: vi.fn().mockReturnValue(false) } },
         PathService,
       ],
@@ -171,6 +175,21 @@ describe('JobDetailModalComponent', () => {
     expect(copy).toHaveBeenCalledWith(error);
   });
 
+  it('opens the log of the remote at this job', () => {
+    openLogs.mockClear();
+    fixture.nativeElement.querySelector('footer .view-logs').click();
+    expect(openLogs).toHaveBeenLastCalledWith('remote', 42);
+
+    // As a job of the file browser names it; the log leaves the colon out.
+    jobManagementSpy.getJob.mockReturnValue({ ...mockJob, remote_name: 'remote:' });
+    fixture.destroy();
+    fixture = TestBed.createComponent(JobDetailModalComponent);
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('footer .view-logs').click();
+    expect(openLogs).toHaveBeenCalledTimes(2);
+    expect(openLogs).toHaveBeenLastCalledWith('remote', 42);
+  });
+
   it('resets only the displayed job group', async () => {
     await component.onResetStats();
     expect(jobManagementSpy.resetGroupStats).toHaveBeenCalledWith(mockJob.group);
@@ -187,7 +206,7 @@ describe('JobDetailModalComponent', () => {
     jobManagementSpy.getJob.mockImplementation(() => jobManagementSpy.jobs()[0]);
     fixture = TestBed.createComponent(JobDetailModalComponent);
     const retryButton = (): HTMLButtonElement | null =>
-      fixture.nativeElement.querySelector('footer button');
+      fixture.nativeElement.querySelector('footer .retry');
     const show = (job: JobInfo): void => {
       jobManagementSpy.jobs.set([job]);
       fixture.detectChanges();

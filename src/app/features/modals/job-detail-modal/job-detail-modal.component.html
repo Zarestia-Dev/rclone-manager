@@ -208,11 +208,19 @@
   }
 </main>
 
-@if (canRetry()) {
+@if (jobData().remote_name || canRetry()) {
   <footer>
-    <button matButton="filled" (click)="onRetry()">
-      <mat-icon svgIcon="rotate-right"></mat-icon>
-      {{ 'detailShared.jobs.actions.retry' | translate }}
-    </button>
+    @if (jobData().remote_name) {
+      <button matButton="tonal" class="view-logs" (click)="onViewLogs()">
+        <mat-icon svgIcon="terminal"></mat-icon>
+        {{ 'home.options.viewLogs' | translate }}
+      </button>
+    }
+    @if (canRetry()) {
+      <button matButton="filled" class="retry" (click)="onRetry()">
+        <mat-icon svgIcon="rotate-right"></mat-icon>
+        {{ 'detailShared.jobs.actions.retry' | translate }}
+      </button>
+    }
   </footer>
 }

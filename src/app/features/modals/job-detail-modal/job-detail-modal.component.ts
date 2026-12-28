@@ -26,6 +26,7 @@ import { JobMonitorComponent } from '../../../shared/detail-shared/job-monitor/j
 import { PathDisplayComponent } from '../../../shared/detail-shared/path-display/path-display.component';
 import { JobManagementService } from 'src/app/services/operations/job-management.service';
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
+import { ModalService } from 'src/app/services/ui/modal.service';
 import { EscapeCloseDirective } from '../../../shared/directives/escape-close.directive';
 
 import { PillDirective } from '../../../shared/directives/pill.directive';
@@ -73,6 +74,7 @@ export class JobDetailModalComponent {
   private readonly translate = inject(TranslateService);
   private readonly formatTime = inject(FormatTimePipe);
   private readonly backendTranslation = inject(BackendTranslationService);
+  private readonly modalService = inject(ModalService);
 
   readonly jobData = computed<JobInfo>(() => {
     return (
@@ -226,6 +228,12 @@ export class JobDetailModalComponent {
     } catch (error) {
       console.error('Failed to reset job stats:', error);
     }
+  }
+
+  onViewLogs(): void {
+    const { remote_name, jobid } = this.jobData();
+    // A job started in the file browser names its remote as `drive:`; the log says `drive`.
+    this.modalService.openLogs(pathUtils.normalizeRemoteName(remote_name), jobid);
   }
 
   /** Runs the job again; the new run shows in the job lists, so this one closes. */
