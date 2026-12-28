@@ -31,6 +31,9 @@ services:
     volumes:
       - rclone-data:/data # App data, and the rclone you update from the app
       - rclone-config:/config # rclone.conf
+      # Your own files. With 'rslave', ZFS datasets, disks or shares mounted below this folder
+      # after the container started show up too, instead of as empty folders (Linux hosts).
+      # - /mnt/tank:/mnt/tank:rslave
 
     environment:
       # Match these to your host user to avoid permission issues on mounted volumes.
