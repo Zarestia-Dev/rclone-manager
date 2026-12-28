@@ -605,6 +605,35 @@ describe('OnboardingComponent', () => {
       fixture.nativeElement.remove();
     });
 
+    it('gives focus back to Next after it was busy applying the config', async () => {
+      let finishCheck = (): void => undefined;
+      systemHealthMock.checkConfigEncryption.mockReturnValue(
+        new Promise<void>(resolve => (finishCheck = resolve))
+      );
+      document.body.appendChild(fixture.nativeElement);
+      component.currentCardIndex.set(component.cards().findIndex(c => c.key === 'selectConfig'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const next: HTMLButtonElement = fixture.nativeElement.querySelector(
+        '.footer-navigation button[data-tone="primary"]'
+      );
+      next.focus();
+      next.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(next.disabled).toBe(true);
+      expect(document.activeElement?.getAttribute('aria-current')).toBe('step');
+
+      finishCheck();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(component.currentCard()?.key).toBe('selectMainUi');
+      expect(document.activeElement).toBe(next);
+      fixture.nativeElement.remove();
+    });
+
     it('has no axe violations', async () => {
       fixture.detectChanges();
       expect(await axeViolations(fixture.nativeElement)).toEqual([]);
