@@ -3,7 +3,7 @@ import { computed, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { JOB_STATUS, JobInfo, QuickRun, QuickRunInput } from '@app/types';
-import { WizardService } from './wizard.service';
+import { UploadsWaitingError, WizardService } from './wizard.service';
 import { QuickRunService } from './quick-run.service';
 import { WorkflowStorageService } from './workflow-storage.service';
 import { ApiClientService } from '../infrastructure/platform/api-client.service';
@@ -1018,9 +1018,7 @@ describe('WizardService', () => {
       ])('keeps the %s when they do not arrive, and says why', async (_, setup) => {
         finishUploads.mockResolvedValue(false);
 
-        await expect(service.undo(setup, 'drive', 'mount')).rejects.toThrow(
-          'modals.wizard.undo.uploading'
-        );
+        await expect(service.undo(setup, 'drive', 'mount')).rejects.toThrow(UploadsWaitingError);
         for (const change of [unmountRemote, stop, remove, saveRemoteSettings]) {
           expect(change).not.toHaveBeenCalled();
         }

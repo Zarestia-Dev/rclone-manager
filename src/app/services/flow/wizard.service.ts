@@ -124,6 +124,13 @@ export interface WizardApplyResult extends WizardSetupRef {
   readonly firstRunDone?: boolean;
 }
 
+/** A mount stays because files saved in it are not in the cloud yet. */
+export class UploadsWaitingError extends Error {
+  constructor() {
+    super('Files in the mount are still being uploaded');
+  }
+}
+
 const ORIGIN = 'quickrun';
 
 /** A job that was started shows up in the list within this long, or it is taken as lost. */
@@ -560,7 +567,7 @@ export class WizardService extends TauriBaseService {
   private async finishUploads(mounts: readonly MountedRemote[]): Promise<void> {
     const done = await Promise.all(mounts.map(({ fs }) => this.vfs.finishUploads(fs)));
     if (done.includes(false)) {
-      throw new Error(JSON.stringify({ key: 'modals.wizard.undo.uploading' }));
+      throw new UploadsWaitingError();
     }
   }
 

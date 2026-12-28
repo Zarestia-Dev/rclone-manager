@@ -26,6 +26,7 @@ import {
   SetupIdentity,
   WizardEnvironment,
   WizardService,
+  UploadsWaitingError,
 } from 'src/app/services/flow/wizard.service';
 import {
   ModalService,
@@ -744,7 +745,7 @@ export class WizardState {
   }
 
   /** Taking back what was set up: working, gone, or not possible. */
-  readonly undoState = signal<'idle' | 'working' | 'removed' | 'failed'>('idle');
+  readonly undoState = signal<'idle' | 'working' | 'removed' | 'failed' | 'uploading'>('idle');
   /** Why it could not be taken back, in the words of the app's language; empty when it is not known. */
   readonly undoReason = signal('');
 
@@ -1617,6 +1618,10 @@ export class WizardState {
       this.undoState.set('removed');
       void this.refreshSetups();
     } catch (error) {
+      if (error instanceof UploadsWaitingError) {
+        this.undoState.set('uploading');
+        return;
+      }
       console.error('[Wizard] Could not remove the setup:', error);
       this.undoReason.set(this.backendTranslation.translateBackendMessage(error));
       this.undoState.set('failed');

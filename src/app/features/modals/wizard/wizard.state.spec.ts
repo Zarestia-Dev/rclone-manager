@@ -8,7 +8,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TiaGuideService } from 'src/app/services/ui/tia-guide.service';
 import { WizardState } from './wizard.state';
 import { NavigationDispatcherService } from 'src/app/services/ui/navigation-dispatcher.service';
-import { WizardEnvironment, WizardService } from 'src/app/services/flow/wizard.service';
+import {
+  UploadsWaitingError,
+  WizardEnvironment,
+  WizardService,
+} from 'src/app/services/flow/wizard.service';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { WorkflowStateService } from 'src/app/services/flow/workflow-state.service';
 import { QuickRunService } from 'src/app/services/flow/quick-run.service';
@@ -1478,6 +1482,14 @@ describe('WizardState', () => {
       wizard.undo.mockResolvedValue(undefined);
       await component.undo();
       expect(component.undoState()).toBe('removed');
+    });
+
+    it('keeps a mount whose files are still uploading, and is not a failure to work around', async () => {
+      const component = await toDone();
+      wizard.undo.mockRejectedValue(new UploadsWaitingError());
+      await component.undo();
+      expect(component.undoState()).toBe('uploading');
+      expect(component.undoReason()).toBe('');
     });
 
     it('starts clean when another setup begins', async () => {
