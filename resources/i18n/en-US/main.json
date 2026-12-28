@@ -1688,6 +1688,7 @@
       "ofTheMonth": "of the month",
       "every": "every",
       "at": "at",
+      "timeOfDay": "Time",
       "advancedUsers": "For advanced users:",
       "advancedHelp": "Configure individual cron fields or enter a complete cron expression manually.",
       "fieldBuilder": "Field Builder",

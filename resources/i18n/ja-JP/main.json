@@ -1672,6 +1672,7 @@
       "ofTheMonth": "月内",
       "every": "間隔:",
       "at": "時間:",
+      "timeOfDay": "時刻",
       "advancedUsers": "上級者向け:",
       "advancedHelp": "個別cronフィールドを設定するか、完全なcron式を手動入力します。",
       "fieldBuilder": "フィールドビルダー",

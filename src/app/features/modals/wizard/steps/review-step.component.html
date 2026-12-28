@@ -183,7 +183,7 @@
 
     @if (p.canPreview) {
       @let pv = state.preview();
-      <div class="preview-card">
+      <div #previewCard class="preview-card" tabindex="-1">
         @switch (pv.state) {
           @case ('idle') {
             <div class="preview-intro">

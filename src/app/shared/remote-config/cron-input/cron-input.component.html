@@ -104,7 +104,12 @@
       @if (simpleFrequency() !== 'interval') {
         <span class="builder-label">{{ 'wizards.appOperation.at' | translate }}</span>
         <mat-form-field class="inline-field" subscriptSizing="dynamic">
-          <input matInput [matTimepicker]="timePicker" formControlName="time" />
+          <input
+            matInput
+            [matTimepicker]="timePicker"
+            formControlName="time"
+            [attr.aria-label]="'wizards.appOperation.timeOfDay' | translate"
+          />
           <mat-timepicker-toggle matSuffix [for]="timePicker"></mat-timepicker-toggle>
           <mat-timepicker #timePicker></mat-timepicker>
         </mat-form-field>
