@@ -692,8 +692,9 @@ export class ModalService extends TauriBaseService {
     );
   }
 
-  openLogs<TResult = unknown>(remoteName: string): DialogRefLike<TResult> {
-    const data = { remoteName };
+  /** The log of a remote, showing only one job's entries at first when `jobid` is given. */
+  openLogs<TResult = unknown>(remoteName: string, jobid?: number): DialogRefLike<TResult> {
+    const data = { remoteName, jobid };
     return this.openModal(
       'logs',
       { ...STANDARD_MODAL_SIZE, disableClose: true, data },
@@ -701,7 +702,7 @@ export class ModalService extends TauriBaseService {
         title: this.translate.instant('modals.logs.remoteLogs', { name: remoteName }),
         width: 680,
         height: 600,
-        suffix: remoteName,
+        suffix: jobid === undefined ? remoteName : `${remoteName}-${jobid}`,
       }
     );
   }

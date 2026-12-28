@@ -18,8 +18,11 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatButtonModule } from '@angular/material/button';
 import { UpperCasePipe } from '@angular/common';
-import { LogContext, RemoteLogEntry, LOG_LEVELS, LogLevel } from '@app/types';
+import { LogContext, OpenAction, RemoteLogEntry, LOG_LEVELS, LogLevel } from '@app/types';
 import { LoggingService } from 'src/app/services/infrastructure/platform/logging.service';
+import { DebugService } from 'src/app/services/infrastructure/system/debug.service';
+import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
+import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 import { AnsiToHtmlPipe, FormatDatePipe } from '@app/pipes';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -54,11 +57,14 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
 export class LogsModalComponent implements OnInit {
   // --- Dependencies ---
   private readonly dialogRef = inject(MatDialogRef<LogsModalComponent>);
-  public readonly data = inject(MAT_DIALOG_DATA) as { remoteName: string };
+  public readonly data = inject(MAT_DIALOG_DATA) as { remoteName: string; jobid?: number };
   private readonly snackBar = inject(MatSnackBar);
   private readonly loggingService = inject(LoggingService);
   private readonly backendTranslation = inject(BackendTranslationService);
   private readonly translate = inject(TranslateService);
+  private readonly debugService = inject(DebugService);
+  private readonly fileSystemService = inject(FileSystemService);
+  private readonly backendService = inject(BackendService);
 
   public readonly logLevels = LOG_LEVELS;
 
@@ -67,6 +73,10 @@ export class LogsModalComponent implements OnInit {
   readonly loading = signal(false);
   readonly selectedLevel = signal<LogLevel | ''>('');
   readonly searchText = signal<string>('');
+  /** Shows only the entries of this job; null shows all of the remote's. */
+  readonly jobid = signal(this.data.jobid ?? null);
+  /** Holds rclone's own log file. A remote engine writes its log on its own computer. */
+  readonly logsFolder = signal<{ path: string; action: OpenAction } | null>(null);
   readonly expandedLogs = signal<Set<string>>(new Set());
 
   // --- Computed Logic ---
@@ -83,10 +93,12 @@ export class LogsModalComponent implements OnInit {
   readonly filteredLogs = computed(() => {
     const level = this.selectedLevel();
     const search = this.searchText().toLowerCase();
+    const jobid = this.jobid();
     const items = this.searchableLogs();
 
     return items
       .filter(({ log, haystack }) => {
+        if (jobid !== null && log.context?.['jobid'] !== jobid) return false;
         const matchesLevel = level ? log.level === level : true;
         const matchesSearch = search ? haystack.includes(search) : true;
         return matchesLevel && matchesSearch;
@@ -128,6 +140,24 @@ export class LogsModalComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadLogs();
+    if (this.backendService.isLocalBackend()) void this.findLogsFolder();
+  }
+
+  private async findLogsFolder(): Promise<void> {
+    try {
+      const { logsDir: path } = await this.debugService.getDebugInfo();
+      this.logsFolder.set({ path, action: this.fileSystemService.openAction(path) });
+    } catch (error) {
+      console.error('Failed to read the logs folder:', error);
+    }
+  }
+
+  async openLogsFolder(path: string): Promise<void> {
+    try {
+      await this.fileSystemService.openInFiles(path);
+    } catch {
+      // openInFiles has already shown the error.
+    }
   }
 
   async loadLogs(): Promise<void> {
