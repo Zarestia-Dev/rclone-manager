@@ -3704,6 +3704,7 @@
         "hint": "Deja de ejecutarse y desaparece de la aplicación. Tus archivos no se tocan.",
         "confirm": "«{{name}}» deja de ejecutarse y desaparece de la aplicación. Tus archivos no se tocan.",
         "working": "Quitando…",
+        "uploading": "Los archivos que guardaste en la carpeta aún se están subiendo a la nube. Espera a que terminen y después quítala.",
         "failed": "No se pudo quitar. Aún puedes quitarla desde el lugar donde aparece.",
         "removedTitle": "Quitada",
         "removed": "Tus archivos no han cambiado.",

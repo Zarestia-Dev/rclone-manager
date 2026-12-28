@@ -33,6 +33,9 @@ export interface VfsQueueItem {
   uploading: boolean;
 }
 
+/** An upload and the VFS it waits in. */
+type WaitingUpload = VfsQueueItem & { readonly vfs: string };
+
 export interface VfsQueueResponse {
   queue: VfsQueueItem[];
 }
@@ -47,6 +50,13 @@ export interface VfsPollIntervalResponse {
 export interface VfsForgetResponse {
   forgotten: string[];
 }
+
+/** An upload is asked about this often, and given up on when nothing changed for this long. */
+const UPLOAD_POLL_MS = 1_000;
+const UPLOAD_STALLED_MS = 60_000;
+
+/** Sooner than any other upload that waits for its delay to pass. */
+const UPLOAD_NOW = -1;
 
 @Injectable({ providedIn: 'root' })
 export class VfsService extends TauriBaseService {
@@ -80,5 +90,59 @@ export class VfsService extends TauriBaseService {
 
   async setQueueExpiry(fs: string, id: number, expiry: number, relative: boolean): Promise<void> {
     return this.invokeCommand('vfs_queue_set_expiry', { fs, id, expiry, relative });
+  }
+
+  /**
+   * Uploads what is still waiting in the cache, because unmounting leaves it there. False when
+   * something was waiting and it is not known to have arrived. A mount that cannot say what waits,
+   * for example one without a cache, counts as having nothing.
+   */
+  async finishUploads(fs: string): Promise<boolean> {
+    let last = '[]';
+    let changedAt = Date.now();
+    while (true) {
+      let waiting: WaitingUpload[];
+      try {
+        waiting = await this.waitingUploads(fs);
+      } catch (error) {
+        console.debug('[VfsService] The upload queue cannot be read:', error);
+        return last === '[]';
+      }
+      if (!waiting.length) return true;
+
+      const state = JSON.stringify(waiting.map(({ vfs, id, uploading }) => [vfs, id, uploading]));
+      if (state !== last) {
+        last = state;
+        changedAt = Date.now();
+        await Promise.allSettled(
+          waiting
+            .filter(({ uploading, tries }) => !uploading && !tries)
+            .map(({ vfs, id }) => this.setQueueExpiry(vfs, id, UPLOAD_NOW, false))
+        );
+      } else if (Date.now() - changedAt >= UPLOAD_STALLED_MS) {
+        return false;
+      }
+      await new Promise(resolve => setTimeout(resolve, UPLOAD_POLL_MS));
+    }
+  }
+
+  private async waitingUploads(fs: string): Promise<WaitingUpload[]> {
+    try {
+      return await this.queueOf(fs);
+    } catch (error) {
+      // Several mounts of one folder are told apart by a number, `drive:[0]`, and their folder may
+      // go by another name (an alias), so then every numbered one is asked.
+      const numbered = ((await this.listVfs()).vfses ?? []).filter(name => /\[\d+\]$/.test(name));
+      const same = numbered.filter(name => name.replace(/\[\d+\]$/, '') === fs);
+      const names = same.length ? same : numbered;
+      if (!names.length) throw error;
+      return (await Promise.all(names.map(name => this.queueOf(name)))).flat();
+    }
+  }
+
+  private async queueOf(vfs: string): Promise<WaitingUpload[]> {
+    // In a steady order: rclone lists by the time that is left, which changes on every call.
+    const queue = (await this.getQueue(vfs)).queue ?? [];
+    return queue.map(item => ({ ...item, vfs })).sort((a, b) => a.id - b.id);
   }
 }

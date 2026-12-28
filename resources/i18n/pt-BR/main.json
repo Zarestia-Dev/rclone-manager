@@ -3704,6 +3704,7 @@
         "hint": "Ela para de funcionar e some do aplicativo. Seus arquivos não são tocados.",
         "confirm": "“{{name}}” para de funcionar e some do aplicativo. Seus arquivos não são tocados.",
         "working": "Removendo…",
+        "uploading": "Os arquivos que você salvou na pasta ainda estão sendo enviados para a nuvem. Espere terminar e depois remova.",
         "failed": "Não foi possível remover. Você ainda pode removê-la pelo lugar onde ela aparece.",
         "removedTitle": "Removida",
         "removed": "Seus arquivos não foram alterados.",
