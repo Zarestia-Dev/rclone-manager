@@ -650,6 +650,21 @@ export class WizardService extends TauriBaseService {
     if (job && job.status === JOB_STATUS.Running) await this.jobs.stopJob(job.jobid);
   }
 
+  /** Stops a dry run, whose job may not be in the list yet. */
+  async cancelPreview(executeId: string): Promise<void> {
+    try {
+      await firstValueFrom(
+        toObservable(this.jobs.jobs, { injector: this.injector }).pipe(
+          filter(list => list.some(job => job.execute_id === executeId)),
+          timeout(JOB_APPEARS_WITHIN_MS)
+        )
+      );
+      await this.cancel(executeId);
+    } catch (error) {
+      console.warn('[Wizard] Could not stop the dry run:', error);
+    }
+  }
+
   /** The system folder picker, for the folder a Windows mount is made in. */
   pickFolder(initialPath?: string): Promise<string | null> {
     return this.fileSystem.selectFolder(false, initialPath);

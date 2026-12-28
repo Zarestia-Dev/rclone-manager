@@ -1169,4 +1169,15 @@ describe('WizardService', () => {
     await service.cancel('exec-1');
     expect(stopJob).not.toHaveBeenCalled();
   });
+
+  it('cancels a dry run also when its job is not in the list yet', async () => {
+    jobs.set([]);
+    const cancelled = service.cancelPreview('exec-1');
+    await Promise.resolve();
+    expect(stopJob).not.toHaveBeenCalled();
+    jobs.set([job(JOB_STATUS.Running)]);
+    TestBed.tick();
+    await cancelled;
+    expect(stopJob).toHaveBeenCalledWith(7);
+  });
 });

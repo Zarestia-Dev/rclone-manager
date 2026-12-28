@@ -590,6 +590,8 @@ export class WizardState {
 
   // ── Preview and result ───────────────────────────────────────────────────
   readonly preview = signal<PreviewState>({ state: 'idle' });
+  /** Tells the dry run on the screen from one that was given up but still reports. */
+  private previewRun = 0;
   readonly previewResult = computed(() => {
     const p = this.preview();
     return p.state === 'done' ? p.result : null;
@@ -804,7 +806,10 @@ export class WizardState {
       () => this.step() !== 'goal' || !!this.addingJob(),
       () => this.back()
     );
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.portTimer));
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.portTimer);
+      this.cancelPreview();
+    });
     // The signals follow what the fields hold at once; the measurements wait for a pause in typing.
     const local = this.localGroup.controls.path;
     const cloud = this.cloudGroup.controls.path;
@@ -992,7 +997,7 @@ export class WizardState {
     if (!this.waiting.length) this.wish.set(null);
     this.goalId.set(id);
     this.answers.set({});
-    this.preview.set({ state: 'idle' });
+    this.cancelPreview();
     if (id === 'chain') {
       // Who comes back to the list finds it as it was.
       if (!this.chain().length) this.resetSchedule(MANUAL_SCHEDULE);
@@ -1081,7 +1086,7 @@ export class WizardState {
         this.step.set(this.isChain() ? 'chain' : 'where');
         return;
       case 'review':
-        this.preview.set({ state: 'idle' });
+        this.cancelPreview();
         this.step.set(this.hasWhen() ? 'when' : 'where');
         return;
       default:
@@ -1263,14 +1268,14 @@ export class WizardState {
   /** From the folders to the schedule, or straight to the review when nothing can be scheduled. */
   afterWhere(): void {
     if (!this.whereValid()) return;
-    this.preview.set({ state: 'idle' });
+    this.cancelPreview();
     // Tia showed the times of a wish before the wizard opened.
     this.step.set(this.hasWhen() && !this.wished() ? 'when' : 'review');
   }
 
   toReview(): void {
     if (!this.scheduleValid()) return;
-    this.preview.set({ state: 'idle' });
+    this.cancelPreview();
     this.step.set('review');
   }
 
@@ -1384,26 +1389,34 @@ export class WizardState {
   async runPreview(): Promise<void> {
     const input = this.buildInput();
     if (!input) return;
+    this.cancelPreview();
+    const run = this.previewRun;
     this.preview.set({ state: 'running' });
     try {
       const result = await this.service.preview(
         input,
         this.translate.instant('modals.wizard.preview.runName', { name: input.name }),
-        executeId => this.preview.set({ state: 'running', executeId })
+        executeId => {
+          if (run === this.previewRun) this.preview.set({ state: 'running', executeId });
+          else void this.service.cancelPreview(executeId);
+        }
       );
-      if (this.preview().state === 'running') {
+      if (run === this.previewRun) {
         this.preview.set(result ? { state: 'done', result } : { state: 'failed' });
       }
     } catch (error) {
+      if (run !== this.previewRun) return;
       console.error('[Wizard] The dry run failed:', error);
-      if (this.preview().state === 'running') this.preview.set({ state: 'failed' });
+      this.preview.set({ state: 'failed' });
     }
   }
 
-  async cancelPreview(): Promise<void> {
+  /** Gives up the dry run, also one that has yet to start: it is stopped as soon as it does. */
+  cancelPreview(): void {
     const p = this.preview();
+    this.previewRun++;
     this.preview.set({ state: 'idle' });
-    if (p.state === 'running' && p.executeId) await this.service.cancel(p.executeId);
+    if (p.state === 'running' && p.executeId) void this.service.cancelPreview(p.executeId);
   }
 
   /** Saves the setup, and starts it unless the user only wants it saved. */
@@ -1618,7 +1631,7 @@ export class WizardState {
     this.goalId.set(null);
     this.answers.set({});
     this.result.set(null);
-    this.preview.set({ state: 'idle' });
+    this.cancelPreview();
     this.step.set('goal');
   }
 
