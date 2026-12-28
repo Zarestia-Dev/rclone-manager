@@ -123,6 +123,12 @@ export interface WizardApplyResult extends WizardSetupRef {
 
 const ORIGIN = 'quickrun';
 
+/** A folder as rclone's file operations take it: the fs and the path in it. */
+interface FolderRef {
+  readonly root: string;
+  readonly relative: string;
+}
+
 /** A job that was started shows up in the list within this long, or it is taken as lost. */
 const JOB_APPEARS_WITHIN_MS = 30_000;
 const HOME_LABEL = 'titlebar.home';
@@ -360,7 +366,8 @@ export class WizardService extends TauriBaseService {
     previewName: string,
     onStarted?: (executeId: string) => void
   ): Promise<PreviewResult | null> {
-    const saved = await this.quickRuns.save({ ...asDryRun(input), name: previewName });
+    const runnable = await this.previewable(input);
+    const saved = await this.quickRuns.save({ ...asDryRun(runnable), name: previewName });
     if (!saved) return null;
     try {
       const execution = await this.quickRuns.start(saved.id);
@@ -369,15 +376,58 @@ export class WizardService extends TauriBaseService {
       const job = await this.waitForJob(execution.executeId);
       if (job.status === JOB_STATUS.Failed) throw new Error(job.error || job.stats.lastError);
       // A sync, copy or move keeps a report of every file; the report is gone with the job.
-      const report = FILE_REPORT_OPERATIONS.has(input.operationType)
+      const report = FILE_REPORT_OPERATIONS.has(runnable.operationType)
         ? await this.jobs.getJobReport(job.jobid).catch(() => null)
         : null;
       // The job list carries a finished job without its file rows.
       const stats = await this.jobs.getJobStats(job.jobid, job.execute_id).catch(() => null);
-      return buildPreview(input.operationType, { ...job.stats, ...stats }, report);
+      return buildPreview(runnable.operationType, { ...job.stats, ...stats }, report);
     } finally {
       await this.quickRuns.remove(saved.id);
     }
+  }
+
+  /**
+   * Bisync cannot run, not even dry, while one of its folders does not exist. Its first run then
+   * only fills the new folder, so the dry run is a copy from the folder that is there.
+   */
+  private async previewable(input: QuickRunInput): Promise<QuickRunInput> {
+    if (input.operationType !== 'bisync') return input;
+    const { path1, path2 } = input.config.rclone as { path1?: string; path2?: string };
+    if (!path1 || !path2) return input;
+    const [localMissing, cloudMissing] = await Promise.all([
+      this.isMissing(this.paths.splitLocalForStat(path1)),
+      this.isMissing(this.cloudFolder(path2)),
+    ]);
+    if (localMissing === cloudMissing) return input;
+    const [srcFs, dstFs] = cloudMissing ? [path1, path2] : [path2, path1];
+    return {
+      ...input,
+      operationType: 'copy',
+      config: { ...input.config, rclone: { srcFs, dstFs } },
+    };
+  }
+
+  /** The folder is known not to exist; a remote that cannot tell counts as having it. */
+  private async isMissing({ root, relative }: FolderRef): Promise<boolean> {
+    if (!relative) return false;
+    try {
+      return (await this.fileOps.getStat(root, relative, undefined, ORIGIN)).item === null;
+    } catch {
+      return false;
+    }
+  }
+
+  private cloudFolder(fs: string): FolderRef {
+    const { remote, path } = this.paths.splitFsPath(fs);
+    return { root: this.paths.normalizeRemoteForRclone(remote), relative: path };
+  }
+
+  /** The first run of a two-way copy fails when its cloud folder does not exist yet. */
+  private async createCloudFolder(input: QuickRunInput): Promise<void> {
+    if (input.operationType !== 'bisync') return;
+    const { root, relative } = this.cloudFolder(String(input.config.rclone['path2'] ?? ''));
+    if (relative) await this.fileOps.makeDirectory(root, relative, ORIGIN);
   }
 
   /** The wizard's own settings. */
@@ -421,6 +471,9 @@ export class WizardService extends TauriBaseService {
     if (!saved) return null;
     if (options.startWithDevice) await this.startWithDevice();
     if (!start) return saved;
+    await this.createCloudFolder(input).catch(error =>
+      console.warn('[Wizard] Could not create the cloud folder:', error)
+    );
     try {
       return await this.run(input, wizardPlan, saved, onStarted);
     } catch (error) {
