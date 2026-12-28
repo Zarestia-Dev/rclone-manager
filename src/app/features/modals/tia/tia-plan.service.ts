@@ -201,8 +201,8 @@ export class TiaPlanService {
     return (this.read()?.jobs ?? []).map(job => ({
       ...job,
       localPath: folder ?? job.localPath,
-      cloud: cloud ? { remote: cloud } : job.cloud,
-      target: target ? { remote: target } : job.target,
+      cloud: cloud && cloud !== job.cloud?.remote ? { remote: cloud } : job.cloud,
+      target: target && target !== job.target?.remote ? { remote: target } : job.target,
     }));
   });
 

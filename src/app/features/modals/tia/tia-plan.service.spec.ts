@@ -126,6 +126,15 @@ describe('TiaPlanService', () => {
     });
   });
 
+  it('opens the wizard with the folder in the cloud', async () => {
+    await create('mirror /srv/Mirror to gdrive/MirrorDst');
+    expect(row('cloud').title).toBe('gdrive › MirrorDst');
+    choose('cloud', 'gdrive');
+    expect(opened()).toMatchObject({
+      wish: { jobs: [{ cloud: { remote: 'gdrive', path: 'MirrorDst' } }] },
+    });
+  });
+
   it('shows every part of a sentence with what it stands for', async () => {
     await create('every evening back up my photos to gdrive');
     const plan = service.plan();
