@@ -87,6 +87,26 @@ which on a large share takes a long time and can break other apps' access to it.
 Setting `HOME` does not put anything in that folder: the image keeps Rclone's cache in
 `/data/cache` (`XDG_CACHE_HOME`) and the other settings in `/config` and `/data`.
 
+### Folders with other mounts inside (ZFS datasets, disks, network shares)
+
+A mounted folder includes what was mounted below it when the container started. A ZFS
+dataset, disk or share mounted on the host later shows up as an empty folder. Restart the
+container after mounting it, or add `rslave` so that new host mounts reach the running
+container:
+
+```bash
+docker run -d \
+  ... \
+  -v /mnt/tank:/mnt/tank:rslave \
+  ghcr.io/zarestia-dev/rclone-manager:latest
+```
+
+`rslave` works on Linux hosts, not with Docker Desktop, and needs a shared mount on the
+host. If Docker answers `not a shared or slave mount`, run `sudo mount --make-rshared` on
+the mount point that holds the folder. To also show remotes mounted in the container on
+the host, use `rshared` instead. See Docker's
+[bind propagation](https://docs.docker.com/engine/storage/bind-mounts/#configure-bind-propagation).
+
 For a remote server, an SSH tunnel lets you keep the web port bound to localhost:
 
 ```bash
