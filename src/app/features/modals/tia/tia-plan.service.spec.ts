@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { Automation } from '@app/types';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../../resources/i18n/en-US/main.json';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { WizardService } from 'src/app/services/flow/wizard.service';
@@ -64,6 +64,7 @@ describe('TiaPlanService', () => {
     loadSetups: vi.fn(),
     pickFolder: vi.fn(),
     isRemoteHost: vi.fn(),
+    isLocalFolderMissing: vi.fn(),
   };
 
   const settle = async (): Promise<void> => {
@@ -132,6 +133,43 @@ describe('TiaPlanService', () => {
     choose('cloud', 'gdrive');
     expect(opened()).toMatchObject({
       wish: { jobs: [{ cloud: { remote: 'gdrive', path: 'MirrorDst' } }] },
+    });
+  });
+
+  describe('a folder that is not there', () => {
+    const NO_FOLDER = en.modals.tia.plan.gaps.noFolder;
+    beforeEach(() => {
+      vi.useFakeTimers();
+      wizard.isLocalFolderMissing.mockImplementation(async (path: string) => path.includes('Gone'));
+    });
+    afterEach(() => vi.useRealTimers());
+
+    const write = async (query: string): Promise<void> => {
+      await create(query);
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(300);
+    };
+
+    it('is pointed out on its row, and is still a question', async () => {
+      await write('mirror /srv/Gone to gdrive');
+      expect(row('folder')).toMatchObject({ title: '/srv/Gone', detail: NO_FOLDER, unclear: true });
+      expect(service.plan()?.status).toBe(en.modals.tia.plan.asks.where);
+      choose('folder', 'Documents');
+      expect(row('folder')).toMatchObject({ unclear: false });
+    });
+
+    it('is pointed out for the step of a workflow that reads it', async () => {
+      await write('first back up /srv/Gone to gdrive, then back up my photos to nas');
+      expect(row('noFolder:0')).toMatchObject({ title: '/srv/Gone', unclear: true });
+    });
+
+    it('says nothing about one that is there, or that a two-way copy makes', async () => {
+      await write('mirror /srv/Here to gdrive');
+      expect(row('folder').unclear).toBe(false);
+      service.query.set('sync /srv/Gone with gdrive');
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(300);
+      expect(row('folder').unclear).toBe(false);
     });
   });
 
