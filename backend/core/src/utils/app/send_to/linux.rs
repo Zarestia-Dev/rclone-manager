@@ -50,6 +50,43 @@ fn install_template(
     }
 }
 
+/// The command the Nautilus extension runs, as a Python list. A JSON list of strings is one.
+fn python_args(exec_path: &str, remote: &str, path: &str) -> String {
+    let mut args: Vec<&str> = match exec_path
+        .strip_prefix('"')
+        .and_then(|program| program.strip_suffix('"'))
+    {
+        Some(program) => vec![program],
+        None => exec_path.split(' ').collect(),
+    };
+    args.extend(["--send-to-remote", remote, "--send-to-path", path]);
+    serde_json::json!(args).to_string()
+}
+
+fn install_nautilus_extension(
+    directory: &Path,
+    name: &str,
+    exec_path: &str,
+    remote: &str,
+    path: &str,
+) {
+    let uuid = uuid::Uuid::new_v4().to_string().replace('-', "");
+    let class_name = format!("RCloneManagerExtension_{uuid}");
+    install_template(
+        directory,
+        &format!("{name}.py"),
+        include_str!("../../../../resources/send_to/nautilus_extension.py"),
+        &[
+            ("class_name", &class_name),
+            ("uuid", &uuid),
+            ("name", name),
+            // Last, so that a path with braces in its name is not taken for a placeholder.
+            ("args", &python_args(exec_path, remote, path)),
+        ],
+        false,
+    );
+}
+
 pub async fn register(
     remote: &str,
     path_val: &str,
@@ -80,22 +117,7 @@ pub async fn register(
     );
 
     // 2. Nautilus Python extension
-    let uuid = uuid::Uuid::new_v4().to_string().replace('-', "");
-    let class_name = format!("RCloneManagerExtension_{uuid}");
-    install_template(
-        &paths.nautilus_python,
-        &format!("{name}.py"),
-        include_str!("../../../../resources/send_to/nautilus_extension.py"),
-        &[
-            ("class_name", &class_name),
-            ("exec_path", &exec_path),
-            ("remote", remote),
-            ("path", path_val),
-            ("uuid", &uuid),
-            ("name", name),
-        ],
-        false,
-    );
+    install_nautilus_extension(&paths.nautilus_python, name, &exec_path, remote, path_val);
 
     // 3. Dolphin
     install_template(
@@ -235,5 +257,44 @@ mod tests {
             ]
         );
         assert!(entries_named_in(&LinuxPaths::new(&home.path().join("none")), "x").is_empty());
+    }
+
+    #[test]
+    fn the_nautilus_extension_is_valid_python_with_its_own_type_name() {
+        let home = tempfile::tempdir().unwrap();
+        let name = "gdrive - a (RClone Manager)";
+        let path = r#"a "b"\c {name}"#;
+        install_nautilus_extension(home.path(), name, "\"/opt/my app/rcm\"", "gdrive", path);
+
+        let text = std::fs::read_to_string(home.path().join(format!("{name}.py"))).unwrap();
+        let class_name = text
+            .split_once("class ")
+            .and_then(|(_, rest)| rest.split_once('('))
+            .unwrap()
+            .0;
+        assert!(class_name.starts_with("RCloneManagerExtension_"));
+        assert!(
+            text.contains(&format!("__gtype_name__ = \"{class_name}\"\n")),
+            "{text}"
+        );
+        assert!(
+            text.contains(
+                r#"args = ["/opt/my app/rcm","--send-to-remote","gdrive","--send-to-path","a \"b\"\\c {name}"]"#
+            ),
+            "{text}"
+        );
+        assert!(text.contains(r#""Upload to gdrive - a (RClone Manager)""#));
+    }
+
+    #[test]
+    fn the_command_becomes_a_python_list() {
+        assert_eq!(
+            python_args("\"/opt/it's\\rcm\"", "gdrive", ""),
+            r#"["/opt/it's\\rcm","--send-to-remote","gdrive","--send-to-path",""]"#
+        );
+        assert_eq!(
+            python_args("flatpak run io.example.App", "gdrive", "a b"),
+            r#"["flatpak","run","io.example.App","--send-to-remote","gdrive","--send-to-path","a b"]"#
+        );
     }
 }

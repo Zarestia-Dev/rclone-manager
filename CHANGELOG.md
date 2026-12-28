@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **White Flash at Start in Dark Mode** — The window now starts in the system's light or dark colours instead of always starting white.
 - **Android: Shared Files Lost During an Upload** — Swiping the app away and opening it again deleted the copies of files shared to it, even while they were still uploading.
 - **Android: Remotes in the Files App** — Copying, moving or renaming onto a name that already exists now keeps both items instead of replacing the old one. Moving or copying a folder keeps its empty subfolders, folders on remotes such as SFTP open at the right place, and a remote that is not mounted is refused for every action.
+- **Linux: Send To Missing From the Nautilus Menu** — **Upload to …** did not appear in the right-click menu of GNOME Files. Entries added before this version are not rewritten: turn Send To off and on again for the folder, then restart Files.
 
 ## [0.3.9] - 2026-12-21
 
