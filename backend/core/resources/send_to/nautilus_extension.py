@@ -4,15 +4,14 @@ from gi.repository import Nautilus, GObject
 from typing import List
 
 class {class_name}(GObject.GObject, Nautilus.MenuProvider):
+	# The default name contains the file's name, whose spaces and brackets GObject refuses.
+	__gtype_name__ = "{class_name}"
+
 	def __init__(self):
 		super().__init__()
 
 	def menu_activate_cb(self, menu, files):
-		exec_path = "{exec_path}".strip('"')
-		if exec_path.startswith("flatpak "):
-			args = exec_path.split() + ["--send-to-remote", "{remote}", "--send-to-path", "{path}"]
-		else:
-			args = [exec_path, "--send-to-remote", "{remote}", "--send-to-path", "{path}"]
+		args = {args}
 		for f in files:
 			uri = f.get_uri()
 			if uri.startswith("file://"):
