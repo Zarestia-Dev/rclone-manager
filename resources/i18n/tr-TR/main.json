@@ -3567,10 +3567,10 @@
         "browseNothing": "Hiçbir şey değişmez."
       },
       "advice": {
-        "tooBigForDisk": "Bu {{size}}, ama bu cihazda sadece {{free}} boş yer var. Sığmaz.",
+        "tooBigForDisk": "Bu {{size}}, ama bu cihazda sadece {{free}} boş yer var. Sığmayabilir.",
         "tightOnDisk": "Bu {{size}}, bu cihazda {{free}} boş yer var. Sığar ama disk neredeyse dolar.",
         "fitsOnDisk": "Bu {{size}}, bu cihazda {{free}} boş yer var. Rahatça sığar.",
-        "cloudTooFull": "Klasör {{size}}, ama bulutta sadece {{free}} boş yer var. Sığmaz.",
+        "cloudTooFull": "Klasör {{size}}, ama bulutta sadece {{free}} boş yer var. Sığmayabilir.",
         "streamSavesSpace": "Bulutunda {{cloud}} var, bu cihazda {{free}} boş yer var; bu yüzden doğru seçim bu: sadece açtığın dosyalar yer kaplar."
       },
       "preview": {

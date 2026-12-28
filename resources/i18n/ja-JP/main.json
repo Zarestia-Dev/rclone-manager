@@ -3530,10 +3530,10 @@
         "browseNothing": "何も変更されません。"
       },
       "advice": {
-        "tooBigForDisk": "{{size}} ありますが、この端末の空きは {{free}} だけです。入りきりません。",
+        "tooBigForDisk": "{{size}} ありますが、この端末の空きは {{free}} だけです。入りきらない可能性があります。",
         "tightOnDisk": "{{size}} あり、この端末の空きは {{free}} です。入りますが、ディスクがほぼいっぱいになります。",
         "fitsOnDisk": "{{size}} あり、この端末の空きは {{free}} です。余裕で入ります。",
-        "cloudTooFull": "フォルダーは {{size}} ありますが、クラウドの空きは {{free}} だけです。入りきりません。",
+        "cloudTooFull": "フォルダーは {{size}} ありますが、クラウドの空きは {{free}} だけです。入りきらない可能性があります。",
         "streamSavesSpace": "クラウドには {{cloud}} あり、この端末の空きは {{free}} です。開いたファイルだけが容量を使うので、この方法が最適です。"
       },
       "preview": {

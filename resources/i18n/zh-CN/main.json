@@ -3530,10 +3530,10 @@
         "browseNothing": "不会更改任何内容。"
       },
       "advice": {
-        "tooBigForDisk": "这些内容有 {{size}}，但此设备只剩 {{free}}。放不下。",
+        "tooBigForDisk": "这些内容有 {{size}}，但此设备只剩 {{free}}。可能放不下。",
         "tightOnDisk": "这些内容有 {{size}}，此设备剩余 {{free}}。能放下，但磁盘会几乎占满。",
         "fitsOnDisk": "这些内容有 {{size}}，此设备剩余 {{free}}。完全放得下。",
-        "cloudTooFull": "该文件夹有 {{size}}，但云端只剩 {{free}}。放不下。",
+        "cloudTooFull": "该文件夹有 {{size}}，但云端只剩 {{free}}。可能放不下。",
         "streamSavesSpace": "你的云端有 {{cloud}}，此设备剩余 {{free}}，所以这是正确的选择：只有你打开的文件才占用空间。"
       },
       "preview": {
