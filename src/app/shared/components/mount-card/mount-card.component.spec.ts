@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
 import { MountCardComponent } from './mount-card.component';
 import { MountedRemote, Starter } from '@app/types';
+import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
 
 describe('MountCardComponent', () => {
@@ -22,6 +23,10 @@ describe('MountCardComponent', () => {
       imports: [MountCardComponent],
       providers: [
         provideTranslateService(),
+        {
+          provide: FileSystemService,
+          useValue: { openAction: vi.fn(() => ({ icon: 'folder', titleKey: 'manager' })) },
+        },
         {
           provide: PathService,
           useValue: { getRemoteNameFromFs: (fs: string): string => fs.split(':')[0] },
@@ -69,6 +74,7 @@ describe('MountCardComponent', () => {
     const [openBtn, unmountBtn] = Array.from(
       el.querySelectorAll<HTMLButtonElement>('button:not(.card-primary-action)')
     );
+    expect(openBtn.title).toBe('manager');
     openBtn.click();
     unmountBtn.click();
 

@@ -1,4 +1,3 @@
-import * as pathUtils from 'src/app/shared/utils/path.utils';
 import { TitleCasePipe } from '@angular/common';
 import { Component, computed, input, inject, output, ChangeDetectionStrategy } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -31,7 +30,7 @@ import {
   sharedClientIdNotice,
 } from '@app/types';
 import { IconService } from 'src/app/services/ui/icon.service';
-import { PathService } from 'src/app/services/infrastructure/platform/path.service';
+import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import {
   StatusIndicatorViewModel,
@@ -74,7 +73,7 @@ import { SEVERITY_TONE } from '../../components/alert-banner/alert-banner.compon
 export class RemoteCardComponent {
   private readonly remoteFacade = inject(RemoteFacadeService);
   readonly iconService = inject(IconService);
-  readonly pathService = inject(PathService);
+  private readonly fileSystem = inject(FileSystemService);
   readonly ACTION_ANIMATION_CLASS = ACTION_ANIMATION_CLASS;
   readonly SEVERITY_TONE = SEVERITY_TONE;
 
@@ -162,7 +161,7 @@ export class RemoteCardComponent {
           tooltipKey: this.tooltipKey(operation, isActive),
           openPaths: openPaths.map<ProfilePathViewModel>(path => ({
             path,
-            icon: this.pathService.isLocalPath(path) ? 'folder' : 'folder-open',
+            ...this.fileSystem.openAction(path),
           })),
         };
       }),
@@ -191,9 +190,8 @@ export class RemoteCardComponent {
             profile,
             path,
             label: profile,
-            detail: pathUtils.getFilename(path) || '/',
             isOpening,
-            icon: this.pathService.isLocalPath(path) ? 'folder' : 'folder-open',
+            ...this.fileSystem.openAction(path),
             tone: OPERATION_META[op].tone,
           });
         }
@@ -370,34 +368,12 @@ export class RemoteCardComponent {
     return profile in (this.getActiveProfiles(op) ?? {});
   }
 
+  /** The folders of a running profile: where a mount is mounted, then the configured paths. */
   private getProfileOpenPaths(op: PrimaryActionType, profile: string): string[] {
-    if (op === 'serve') return [];
-
-    const paths: string[] = [];
-
-    if (op === 'mount') {
-      if (!this.isProfileActive(op, profile)) return paths;
-      const active = this.getActiveProfiles('mount')?.[profile];
-      if (typeof active === 'string') paths.push(active);
-    }
-
-    if ((SYNC_TYPES as PrimaryActionType[]).includes(op) && !this.isProfileActive(op, profile))
-      return paths;
-
-    const browsePaths = (this.opStatus(op) as RemoteOperationState)?.profileBrowsePaths;
-    const configuredPaths = browsePaths?.[profile];
-
-    if (Array.isArray(configuredPaths)) {
-      paths.push(...configuredPaths);
-    } else if (typeof configuredPaths === 'string') {
-      paths.push(configuredPaths);
-    }
-
-    const activeProfileValue = this.getActiveProfiles(op)?.[profile];
-    if (typeof activeProfileValue === 'string' && !paths.includes(activeProfileValue)) {
-      paths.push(activeProfileValue);
-    }
-
-    return [...new Set(paths)];
+    if (op === 'serve' || !this.isProfileActive(op, profile)) return [];
+    // A mount runs under its mount point, a job under its id.
+    const active = this.getActiveProfiles(op)?.[profile];
+    const configured = this.opStatus(op).profileBrowsePaths?.[profile] ?? [];
+    return [...new Set(typeof active === 'string' ? [active, ...configured] : configured)];
   }
 }

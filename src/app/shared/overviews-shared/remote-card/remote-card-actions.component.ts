@@ -5,7 +5,6 @@ import { CdkMenuModule } from '@angular/cdk/menu';
 import { TranslatePipe } from '@ngx-translate/core';
 import { OpenableFolder, PrimaryActionType, QuickActionButton } from '@app/types';
 import { FolderBrowseButtonComponent } from '../../components/folder-browse-button/folder-browse-button.component';
-import { PillDirective } from '../../directives/pill.directive';
 import { ProfilePickerGroup, ProfileTarget } from './remote-card.types';
 
 @Component({
@@ -17,7 +16,6 @@ import { ProfilePickerGroup, ProfileTarget } from './remote-card.types';
     MatButtonModule,
     CdkMenuModule,
     TranslatePipe,
-    PillDirective,
     FolderBrowseButtonComponent,
   ],
   templateUrl: './remote-card-actions.component.html',

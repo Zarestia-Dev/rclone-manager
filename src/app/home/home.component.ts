@@ -197,14 +197,14 @@ export class HomeComponent {
 
   async openRemoteInFiles(
     remoteName: string,
-    pathOrOperation?: string | PrimaryActionType,
+    path: string,
     profileName?: string,
     operationType?: PrimaryActionType
   ): Promise<void> {
     try {
       await this.remoteFacadeService.openRemoteInFiles(
         remoteName,
-        pathOrOperation,
+        path,
         profileName,
         operationType
       );

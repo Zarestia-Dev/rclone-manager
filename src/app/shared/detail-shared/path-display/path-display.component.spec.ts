@@ -1,7 +1,9 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { OpenAction } from '@app/types';
 import { PathDisplayComponent } from './path-display.component';
+import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
 import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
 
@@ -10,6 +12,8 @@ describe('PathDisplayComponent path state', () => {
   let component: PathDisplayComponent;
   let paths: PathService;
   const isWindows = signal(false);
+  const manager: OpenAction = { icon: 'folder', titleKey: 'manager' };
+  const browser: OpenAction = { icon: 'folder-open', titleKey: 'browser' };
 
   beforeEach(() => {
     isWindows.set(false);
@@ -23,7 +27,15 @@ describe('PathDisplayComponent path state', () => {
     );
     TestBed.configureTestingModule({
       imports: [PathDisplayComponent],
-      providers: [{ provide: BackendService, useValue: { isWindows } }],
+      providers: [
+        { provide: BackendService, useValue: { isWindows } },
+        {
+          provide: FileSystemService,
+          useValue: {
+            openAction: (path: string): OpenAction => (paths.isLocalPath(path) ? manager : browser),
+          },
+        },
+      ],
     }).overrideComponent(PathDisplayComponent, { set: { template: '', imports: [] } });
     paths = TestBed.inject(PathService);
     paths.setRemoteNames(['drive']);
@@ -37,10 +49,10 @@ describe('PathDisplayComponent path state', () => {
     fixture.componentRef.setInput('config', { source, destination: '' });
     expect(component.sourceIsMultiPath()).toBe(false);
     expect(component.sourcePrimaryPath()).toBe('');
-    expect(component.sourcePrimaryPathIsLocal()).toBe(false);
+    expect(component.sourceOpenAction()).toEqual(browser);
     expect(component.sourceDisplay()).toBe('');
     expect(component.sourceTooltip()).toBe('');
-    expect(component.destinationIsLocal()).toBe(false);
+    expect(component.destinationOpenAction()).toEqual(browser);
   });
 
   it('formats mixed sources and reacts when remote classification changes', () => {
@@ -52,24 +64,24 @@ describe('PathDisplayComponent path state', () => {
     });
     expect(component.sourceIsMultiPath()).toBe(true);
     expect(component.sourcePrimaryPath()).toBe(remote);
-    expect(component.sourcePrimaryPathIsLocal()).toBe(false);
+    expect(component.sourceOpenAction()).toEqual(browser);
     expect(component.sourcePathItems()).toEqual([
-      { path: remote, displayPath: remote, isLocal: false },
-      { path: local, displayPath: local, isLocal: true },
+      { path: remote, displayPath: remote, ...browser },
+      { path: local, displayPath: local, ...manager },
     ]);
     expect(component.sourceDisplay()).toBe(`${remote}, ${local}`);
     expect(component.sourceTooltip()).toBe(`${remote}\n${local}`);
-    expect(component.destinationIsLocal()).toBe(true);
+    expect(component.destinationOpenAction()).toEqual(manager);
 
     paths.setRemoteNames([]);
-    expect(component.sourcePrimaryPathIsLocal()).toBe(true);
-    expect(component.sourcePathItems()[0].isLocal).toBe(true);
+    expect(component.sourceOpenAction()).toEqual(manager);
+    expect(component.sourcePathItems()[0]).toMatchObject(manager);
 
     fixture.componentRef.setInput('config', { source: local, destination: remote });
     paths.setRemoteNames(['drive']);
     expect(component.sourceIsMultiPath()).toBe(false);
     expect(component.sourcePrimaryPath()).toBe(local);
-    expect(component.destinationIsLocal()).toBe(false);
+    expect(component.destinationOpenAction()).toEqual(browser);
   });
 
   it('renders Windows local paths with native separators while retaining operation paths', () => {
@@ -85,8 +97,8 @@ describe('PathDisplayComponent path state', () => {
     expect(component.destinationDisplay()).toBe('D:\\Yedek\\Arşiv');
     expect(component.sourcePrimaryPath()).toBe(source);
     expect(component.sourcePathItems()).toEqual([
-      { path: source, displayPath: 'C:\\Users\\hakan\\Arşiv 2026', isLocal: true },
-      { path: remote, displayPath: remote, isLocal: false },
+      { path: source, displayPath: 'C:\\Users\\hakan\\Arşiv 2026', ...manager },
+      { path: remote, displayPath: remote, ...browser },
     ]);
     expect(component.config().destination).toBe('D:/Yedek/Arşiv');
   });

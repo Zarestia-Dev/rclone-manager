@@ -42,7 +42,6 @@ import {
   DEFAULT_STARTUP_DELAY,
   DEFAULT_WATCH_DELAY,
   EffectTone,
-  AUTOMATIC_DRIVE,
   WishCloud,
   WishJob,
   WizardWish,
@@ -427,7 +426,7 @@ export class WizardState {
   readonly mountVolumeName = new FormControl('');
   /** The local folder for a sentence; the automatic drive has no letter yet. */
   readonly localLabel = computed(() =>
-    this.localPath() === AUTOMATIC_DRIVE
+    this.localPath() === pathUtils.AUTOMATIC_DRIVE
       ? this.translate.instant('modals.wizard.places.automaticDrive')
       : this.localPath()
   );
@@ -549,7 +548,7 @@ export class WizardState {
   private streamKey(): string {
     if (this.usesSaf()) return 'streamSaf';
     if (!this.localIsDrive()) return 'stream';
-    return this.localPath() === AUTOMATIC_DRIVE ? 'streamAutoDrive' : 'streamDrive';
+    return this.localPath() === pathUtils.AUTOMATIC_DRIVE ? 'streamAutoDrive' : 'streamDrive';
   }
 
   /** `modals.wizard.review.summary.<key>`: one sentence that says what was set up. */
@@ -1500,7 +1499,7 @@ export class WizardState {
     }
     if (env?.isAndroid) return null;
     if (p.flow === 'stream') {
-      const folder = this.localPath() === AUTOMATIC_DRIVE ? '' : this.localPath();
+      const folder = this.localPath() === pathUtils.AUTOMATIC_DRIVE ? '' : this.localPath();
       return this.result()?.execution?.mountPoint || folder || null;
     }
     if (p.flow === 'download' || p.flow === 'twoWay') return this.localPath() || null;

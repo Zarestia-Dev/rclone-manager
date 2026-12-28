@@ -88,7 +88,7 @@ import { SettingsPanelComponent } from '../../../../shared/detail-shared/setting
 import { ServeCardComponent } from '../../../../shared/components/serve-card/serve-card.component';
 import { IconService } from 'src/app/services/ui/icon.service';
 import { JobManagementService } from 'src/app/services/operations/job-management.service';
-import { mountDriveLetter } from 'src/app/shared/utils/path.utils';
+import { AUTOMATIC_DRIVE, mountDriveLetter } from 'src/app/shared/utils/path.utils';
 import { QuickRunService } from 'src/app/services/flow/quick-run.service';
 import { AutomationService } from 'src/app/services/operations/automation.service';
 import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
@@ -1152,9 +1152,10 @@ export class AppDetailComponent {
     quickRunId?: string
   ): ReadonlyMap<string, string> | undefined {
     const rclone = getRcloneCfg(settings);
-    const flat = rclone?.['mountPoint'] === '*';
+    const flat = rclone?.['mountPoint'] === AUTOMATIC_DRIVE;
     const nested =
-      (rclone?.['mount'] as Record<string, unknown> | undefined)?.['mountPoint'] === '*';
+      (rclone?.['mount'] as Record<string, unknown> | undefined)?.['mountPoint'] ===
+      AUTOMATIC_DRIVE;
     if (!flat && !nested) return undefined;
 
     this._lang();
@@ -1198,7 +1199,7 @@ export class AppDetailComponent {
     const rawDest = isSafMount
       ? `saf://${this.selectedRemote().name}`
       : ((extractProfileDest(opData) ?? extractProfileDest(rawRclone)) as string | undefined);
-    const isAutomaticMount = isMount && rawDest === '*';
+    const isAutomaticMount = isMount && rawDest === AUTOMATIC_DRIVE;
     const resolvedDest = isAutomaticMount
       ? isActive
         ? this.assignedMountDrive(profileName, qr?.id)

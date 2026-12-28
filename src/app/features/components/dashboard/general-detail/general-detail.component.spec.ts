@@ -32,6 +32,7 @@ describe('GeneralDetailComponent controls', () => {
   const remoteToSignIn = vi.fn();
   const signInAgain = vi.fn();
   const openWizard = vi.fn();
+  const openRemoteInFiles = vi.fn();
   const remoteNames = new Set(['remote', 'other']);
   const pathService = {
     isLocalPath: (path: string): boolean => pathUtils.isLocalPath(path, remoteNames),
@@ -59,7 +60,14 @@ describe('GeneralDetailComponent controls', () => {
         provideTranslateService(),
         {
           provide: RemoteFacadeService,
-          useValue: { selectedRemote, actionInProgress, jobs, remoteToSignIn, signInAgain },
+          useValue: {
+            selectedRemote,
+            actionInProgress,
+            jobs,
+            remoteToSignIn,
+            signInAgain,
+            openRemoteInFiles,
+          },
         },
         { provide: AutomationService, useValue: { automations } },
         { provide: WorkflowStorageService, useValue: { workflows, listWorkflowsUsingRemote } },
@@ -93,6 +101,11 @@ describe('GeneralDetailComponent controls', () => {
     translate.use('en-US');
     fixture = TestBed.createComponent(GeneralDetailComponent);
     fixture.detectChanges();
+  });
+
+  it('opens a path of an automation as it is written, on whichever remote it is', () => {
+    fixture.componentInstance.onOpenAutomationInFiles('other:docs');
+    expect(openRemoteInFiles).toHaveBeenCalledWith('remote', 'other:docs');
   });
 
   it('leads from a remote without Quick Runs to the wizard for it', () => {

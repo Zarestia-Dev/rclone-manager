@@ -154,7 +154,7 @@
       "changedOnlyShort": "仅子目录"
     },
     "startup": {
-      "badge": "启动时",
+      "badge": "每次启动应用时",
       "startsIn": {
         "other": "{{count}} 秒后启动"
       },
@@ -175,7 +175,7 @@
         "other": "监控中 · {{count}} 秒"
       },
       "startupAfter": {
-        "other": "启动时 · {{count}} 秒后"
+        "other": "每次启动应用时 · {{count}} 秒后"
       },
       "lastFailed": "上次运行失败",
       "whenItRuns": "运行时机",
@@ -186,7 +186,7 @@
       "folders": {
         "other": "{{count}} 个文件夹"
       },
-      "onAppStart": "应用启动时",
+      "onAppStart": "每次应用启动时",
       "lastStart": "上次启动",
       "servingAt": "正在 {{address}} 提供服务",
       "notServing": "未运行",
@@ -252,8 +252,7 @@
     },
     "pathDisplay": {
       "source": "源路径",
-      "destination": "目标路径",
-      "openInExplorer": "在文件管理器中打开"
+      "destination": "目标路径"
     },
     "jobs": {
       "title": "任务",
@@ -1128,7 +1127,6 @@
     "actions": {
       "hide": "隐藏",
       "show": "显示",
-      "open": "打开",
       "cancel": "取消"
     },
     "overviewHeader": {
@@ -1172,11 +1170,14 @@
         "active": "运行中"
       }
     },
+    "openPath": {
+      "fileManager": "在系统文件管理器中打开",
+      "fileBrowser": "在应用的文件浏览器中打开"
+    },
     "mountCard": {
       "copyPath": "点击复制挂载点",
       "mountType": "挂载类型",
       "mountedOn": "挂载时间",
-      "open": "在文件浏览器中打开",
       "unmount": "卸载此远程"
     },
     "vfsControl": {
@@ -4216,7 +4217,7 @@
     "automations": {
       "activeCount": "活动 {{active}} \/ 总计 {{total}}",
       "noScheduled": "暂无自动化",
-      "noConfigured": "未配置任何自动化。可通过配置 Cron 表达式或实时文件监控来创建自动化。",
+      "noConfigured": "未配置任何自动化。为操作设置 Cron 计划、实时文件监控或随应用启动，即可创建自动化。",
       "nextRun": "下次运行："
     },
     "serves": {

@@ -19,6 +19,7 @@ import {
 } from '@app/types';
 
 import { compareJobsNewestFirst } from 'src/app/shared/utils/job-query.util';
+import { AUTOMATIC_DRIVE } from 'src/app/shared/utils/path.utils';
 
 interface ConfiguredProfiles {
   names: string[];
@@ -173,7 +174,9 @@ function buildProfileBrowsePaths(profileMap: ProfileConfigMap): Record<string, s
 
     const paths = rawPaths
       .flat()
-      .filter((val): val is string => typeof val === 'string' && val.length > 0);
+      .filter(
+        (val): val is string => typeof val === 'string' && val.length > 0 && val !== AUTOMATIC_DRIVE
+      );
 
     if (paths.length > 0) {
       result[name] = Array.from(new Set(paths));

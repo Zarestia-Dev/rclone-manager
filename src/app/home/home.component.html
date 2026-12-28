@@ -50,7 +50,7 @@
               (browseRemote)="
                 openRemoteInFiles(
                   $event.remoteName,
-                  $event.path ?? 'mount',
+                  $event.path,
                   $event.profileName,
                   $event.operationType
                 )
@@ -67,7 +67,7 @@
               (openInFiles)="
                 openRemoteInFiles(
                   $event.remoteName,
-                  $event.path ?? currentTab(),
+                  $event.path,
                   $event.profileName,
                   $event.operationType
                 )

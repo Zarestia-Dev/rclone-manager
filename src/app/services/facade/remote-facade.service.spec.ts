@@ -1049,18 +1049,13 @@ describe('RemoteFacadeService', () => {
     });
   });
 
-  it('opens the requested profile using the canonical nested rclone fields', async () => {
-    mockRemoteService.getAllRemoteConfigs.mockResolvedValue({ drive: { type: 'drive' } });
-    mockAppSettingsService.getRemoteSettings.mockResolvedValue({
-      drive: {
-        mountConfigs: {
-          first: { rclone: { mountPoint: '/tmp/first' } },
-          selected: { rclone: { mountPoint: '/tmp/selected' } },
-        },
-      },
-    });
-    await service.loadRemotes();
-    await service.openRemoteInFiles('drive', 'mount', 'selected');
+  it('leaves where a path opens to the file system service', async () => {
+    await service.openRemoteInFiles('drive', '/tmp/selected');
     expect(TestBed.inject(FileSystemService).openInFiles).toHaveBeenCalledWith('/tmp/selected');
+  });
+
+  it('opens the remote itself when there is no path', async () => {
+    await service.openRemoteInFiles('drive');
+    expect(TestBed.inject(NautilusService).newNautilusWindow).toHaveBeenCalledWith('drive', '');
   });
 });

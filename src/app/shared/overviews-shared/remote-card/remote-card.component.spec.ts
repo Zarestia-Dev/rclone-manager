@@ -14,7 +14,7 @@ import {
   OPERATION_TONE,
   ALL_PRIMARY_ACTIONS,
 } from '@app/types';
-import { PathService } from 'src/app/services/infrastructure/platform/path.service';
+import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { IconService } from 'src/app/services/ui/icon.service';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 
@@ -55,10 +55,13 @@ describe('RemoteCardComponent', () => {
       providers: [
         provideTranslateService(),
         {
-          provide: PathService,
+          provide: FileSystemService,
           useValue: {
-            isLocalPath: vi.fn(() => false),
-            getFilename: vi.fn((p: string) => p),
+            openAction: vi.fn((path: string) =>
+              path.startsWith('/')
+                ? { icon: 'folder', titleKey: 'manager' }
+                : { icon: 'folder-open', titleKey: 'browser' }
+            ),
           },
         },
         {
@@ -240,6 +243,7 @@ describe('RemoteCardComponent', () => {
           active: true,
           configuredProfiles: ['default'],
           activeProfiles: { default: '/mnt/drive' },
+          profileBrowsePaths: { default: ['/mnt/drive', 'test-remote:'] },
         },
       })
     );
@@ -251,9 +255,11 @@ describe('RemoteCardComponent', () => {
         profile: 'default',
         path: '/mnt/drive',
         label: 'default',
-        detail: 'drive',
+        icon: 'folder',
+        titleKey: 'manager',
         isOpening: false,
       }),
+      expect.objectContaining({ path: 'test-remote:', icon: 'folder-open', titleKey: 'browser' }),
     ]);
   });
 
@@ -267,8 +273,8 @@ describe('RemoteCardComponent', () => {
       profile: 'default',
       path: '/mnt/drive',
       icon: 'folder',
+      titleKey: 'manager',
       tone: 'primary',
-      detail: 'drive',
       isOpening: false,
     });
 

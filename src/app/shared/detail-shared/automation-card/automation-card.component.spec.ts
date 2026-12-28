@@ -4,6 +4,7 @@ import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Automation, MountedRemote, ServeListItem } from '@app/types';
+import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
 import { AutomationService } from 'src/app/services/operations/automation.service';
 import { MountManagementService } from 'src/app/services/operations/mount-management.service';
@@ -77,9 +78,18 @@ describe('AutomationCardComponent', () => {
         { provide: MountManagementService, useValue: { mountedRemotes: mounts } },
         { provide: ServeManagementService, useValue: { runningServes: serves } },
         {
+          provide: FileSystemService,
+          useValue: {
+            openAction: vi.fn((path: string) =>
+              path.startsWith('/')
+                ? { icon: 'folder', titleKey: 'manager' }
+                : { icon: 'folder-open', titleKey: 'browser' }
+            ),
+          },
+        },
+        {
           provide: PathService,
           useValue: {
-            isLocalPath: (p: string): boolean => p.startsWith('/'),
             getRemoteNameFromFs: (fs = ''): string => fs.split(':')[0],
           },
         },
@@ -363,7 +373,19 @@ describe('AutomationCardComponent', () => {
         sources: [{ path: '/home/a', icon: 'folder' }],
         destinations: [{ path: 'drive:b', icon: 'folder-open' }],
       });
+      const titles = Array.from<HTMLButtonElement>(
+        fixture.nativeElement.querySelectorAll('.path-value button')
+      ).map(button => button.title);
+      expect(titles).toEqual(['manager', 'browser']);
       expect(icons.length).toBe(2);
+    });
+
+    it('shows no destination for a drive letter that is chosen only when it is mounted', () => {
+      render({
+        automationType: 'mount',
+        args: { ...base.args, srcPaths: ['drive:'], dstPaths: ['*'] },
+      });
+      expect(card()['paths']()).toMatchObject({ destinations: [] });
     });
 
     it('opens and closes as a panel, and its buttons do not toggle it', () => {

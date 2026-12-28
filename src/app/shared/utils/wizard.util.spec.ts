@@ -32,7 +32,6 @@ import {
   shortPath,
   type SetupSource,
   buildPlanProfile,
-  AUTOMATIC_DRIVE,
   buildPlanQuickRun,
   isDrivePath,
   desktopAppProvider,
@@ -56,6 +55,7 @@ import {
   WishJob,
   wishedSchedule,
 } from './wizard.util';
+import { AUTOMATIC_DRIVE } from './path.utils';
 
 const resolved = (goal: WizardGoalId, answers: WizardAnswers): WizardPlan => {
   const plan = resolvePlan(goal, answers);

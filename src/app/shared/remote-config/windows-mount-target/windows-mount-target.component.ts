@@ -25,6 +25,7 @@ import { generatePrefixedId } from '../../utils/id.util';
 import { PillDirective } from '../../directives/pill.directive';
 import { controlVersion } from '../../utils/form-signal';
 import {
+  AUTOMATIC_DRIVE,
   isWindowsDriveFolder,
   isWindowsDrivePath,
   isWindowsMountNetworkPath,
@@ -237,7 +238,7 @@ export class WindowsMountTargetComponent {
     source: () => ({ context: this.targetContext(), path: this.mountPath() }),
     computation: () => false,
   });
-  protected readonly automaticDrive = '*';
+  protected readonly automaticDrive = AUTOMATIC_DRIVE;
   private readonly legacyNetworkPath = computed(() => {
     const path = this.mountPath();
     return this.targetDraft().location !== 'folder' && isWindowsMountNetworkPath(path) ? path : '';

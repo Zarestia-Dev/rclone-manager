@@ -120,6 +120,9 @@ export function unquoteWindowsPath(path: string): string {
   return /^"[a-z]:[\\/][^"]*"$/i.test(path) ? path.slice(1, -1) : path;
 }
 
+/** The automatic drive of a Windows mount: rclone picks a free letter when it connects. */
+export const AUTOMATIC_DRIVE = '*';
+
 /** The drive letter (`X:`) of a drive-only mount target such as `x:` or `X:\`. */
 export function mountDriveLetter(path: unknown): string | undefined {
   if (typeof path !== 'string') return undefined;

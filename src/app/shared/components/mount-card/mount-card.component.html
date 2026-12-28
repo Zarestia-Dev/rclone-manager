@@ -52,9 +52,9 @@
         type="button"
         class="action-button"
         (click)="openMount.emit(mount()); $event.stopPropagation()"
-        [attr.title]="'shared.mountCard.open' | translate"
+        [attr.title]="openAction().titleKey | translate"
       >
-        <mat-icon svgIcon="folder-open"></mat-icon>
+        <mat-icon [svgIcon]="openAction().icon"></mat-icon>
       </button>
       <button
         type="button"

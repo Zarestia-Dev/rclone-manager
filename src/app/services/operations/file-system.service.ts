@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
 import { NautilusService } from '../ui/nautilus.service';
-import { FilePickerConfig, FilePickerResult, LocalDrive } from '@app/types';
+import { FilePickerConfig, FilePickerResult, LocalDrive, OpenAction } from '@app/types';
 import { PathService } from '../infrastructure/platform/path.service';
 import { filter, firstValueFrom } from 'rxjs';
 import { androidBridge, isMobile } from '../infrastructure/platform/api-client.service';
@@ -217,30 +217,34 @@ export class FileSystemService extends TauriBaseService {
   }
 
   /**
-   * Open a path in the system file manager, or in our file browser when the path is not on this
-   * computer (the server, a remote engine).
+   * Whether a path opens in the system file manager. The rest opens in our file browser: a remote,
+   * a path that is not on this computer (the server, a remote engine) and, on a phone, the app's
+   * own folders, which the system file manager may not read.
    */
+  private opensInFileManager(path: string): boolean {
+    if (!this.isTauri || this.backendService.activeBackend() !== 'Local') return false;
+    if (isMobile() && (path.startsWith('/data/') || path.includes('com.rclone.manager'))) {
+      return false;
+    }
+    return path.startsWith('saf://') || this.pathService.isLocalPath(path);
+  }
+
+  /** The icon and title of a button that opens a path, so both say where it opens. */
+  openAction(path: string): OpenAction {
+    return this.opensInFileManager(path)
+      ? { icon: 'folder', titleKey: 'shared.openPath.fileManager' }
+      : { icon: 'folder-open', titleKey: 'shared.openPath.fileBrowser' };
+  }
+
+  /** Opens a path where `openAction` says it opens. */
   async openInFiles(path: string): Promise<void> {
     if (!path) return;
 
-    // A path on the web server or on a remote engine does not exist on this computer, so the
-    // system file manager cannot open it: our file browser reads it through the engine.
-    if (!this.isTauri || this.backendService.activeBackend() !== 'Local') {
-      const { remote, remainder } = this.pathService.splitLocalPath(path);
-      return this.nautilusService.newNautilusWindow(remote, remainder);
-    }
-
-    if (!this.pathService.isTrulyLocalPath(path) && !path.startsWith('saf://')) {
+    if (!this.opensInFileManager(path)) {
       const { remote, path: relativePath } = this.pathService.splitFsPath(path);
-      if (remote) {
-        return this.nautilusService.newNautilusWindow(remote, relativePath);
-      }
-    }
-
-    // The app's own folders, which the system file manager may not read.
-    if (isMobile() && (path.startsWith('/data/') || path.includes('com.rclone.manager'))) {
-      const { remote, remainder } = this.pathService.splitLocalPath(path);
-      return this.nautilusService.newNautilusWindow(remote, remainder);
+      if (remote) return this.nautilusService.newNautilusWindow(remote, relativePath);
+      const local = this.pathService.splitLocalPath(path);
+      return this.nautilusService.newNautilusWindow(local.remote, local.remainder);
     }
 
     try {

@@ -5,15 +5,14 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { BrowseTarget, PILL_TONE_VAR } from '@app/types';
-import { PillDirective } from '../../directives/pill.directive';
 
 /**
  * The "open in files" button of a card: a plain button for one folder, a button with a menu
- * and a count for several. Place it inside the card's `.quick-actions` row.
+ * for several. Place it inside the card's `.quick-actions` row.
  */
 @Component({
   selector: 'app-folder-browse-button',
-  imports: [MatButtonModule, MatIconModule, CdkMenuModule, TranslatePipe, PillDirective],
+  imports: [MatButtonModule, MatIconModule, CdkMenuModule, TranslatePipe],
   templateUrl: './folder-browse-button.component.html',
   styleUrl: './folder-browse-button.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,6 +27,11 @@ export class FolderBrowseButtonComponent<T extends BrowseTarget> {
   ];
 
   protected readonly isOpening = computed(() => this.folders().some(f => f.isOpening));
+
+  /** Whether the menu has to say for each folder where it opens. */
+  protected readonly opensInBoth = computed(
+    () => new Set(this.folders().map(f => f.titleKey)).size > 1
+  );
 
   /** Folders of different colours get a gradient trigger instead of one tone. */
   protected readonly blossomStyle = computed(() => {

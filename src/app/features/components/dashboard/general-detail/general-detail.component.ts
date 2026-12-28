@@ -155,17 +155,13 @@ export class GeneralDetailComponent {
     this.modalService.openWizard({ remoteName: this.selectedRemote().name });
   }
 
-  onOpenQuickRunInFiles(event: OpenInFilesEvent | string, qr?: QuickRun): void {
-    if (typeof event === 'string' && qr) {
-      void this.remoteFacade.openRemoteInFiles(qr.remoteName, event, undefined, qr.operationType);
-    } else if (typeof event !== 'string') {
-      void this.remoteFacade.openRemoteInFiles(
-        event.remoteName,
-        event.path,
-        event.profileName,
-        event.operationType
-      );
-    }
+  onOpenQuickRunInFiles(event: OpenInFilesEvent): void {
+    void this.remoteFacade.openRemoteInFiles(
+      event.remoteName,
+      event.path,
+      event.profileName,
+      event.operationType
+    );
   }
 
   // Derivations
@@ -381,7 +377,6 @@ export class GeneralDetailComponent {
   // --- Automation Helpers ---
 
   onOpenAutomationInFiles(path: string): void {
-    const { remote: remoteName, path: relativePath } = this.pathService.splitFsPath(path);
-    void this.remoteFacade.openRemoteInFiles(remoteName, relativePath);
+    void this.remoteFacade.openRemoteInFiles(this.selectedRemote().name, path);
   }
 }

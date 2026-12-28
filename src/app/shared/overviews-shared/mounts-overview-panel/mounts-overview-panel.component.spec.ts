@@ -8,6 +8,7 @@ import { MountManagementService } from 'src/app/services/operations/mount-manage
 import { NavigationDispatcherService } from 'src/app/services/ui/navigation-dispatcher.service';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { OriginFilterService } from 'src/app/services/ui/state/origin-filter.service';
+import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
 
 describe('MountsOverviewPanelComponent', () => {
@@ -61,6 +62,10 @@ describe('MountsOverviewPanelComponent', () => {
         { provide: MountManagementService, useValue: { mountedRemotes, unmountRemote } },
         { provide: NavigationDispatcherService, useValue: { navigateToOwner } },
         { provide: RemoteFacadeService, useValue: { openRemoteInFiles } },
+        {
+          provide: FileSystemService,
+          useValue: { openAction: vi.fn(() => ({ icon: 'folder', titleKey: 'manager' })) },
+        },
         {
           provide: PathService,
           useValue: { getRemoteNameFromFs: (fs: string): string => fs.split(':')[0] },

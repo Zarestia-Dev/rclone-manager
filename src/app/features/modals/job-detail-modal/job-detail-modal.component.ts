@@ -24,11 +24,8 @@ import { AlertBannerComponent } from '../../../shared/components/alert-banner/al
 import { CopyToClipboardDirective } from '../../../shared/directives/copy-to-clipboard.directive';
 import { JobMonitorComponent } from '../../../shared/detail-shared/job-monitor/job-monitor.component';
 import { PathDisplayComponent } from '../../../shared/detail-shared/path-display/path-display.component';
-import { IconService } from 'src/app/services/ui/icon.service';
 import { JobManagementService } from 'src/app/services/operations/job-management.service';
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
-import { NautilusService } from 'src/app/services/ui/nautilus.service';
-import { PathService } from 'src/app/services/infrastructure/platform/path.service';
 import { EscapeCloseDirective } from '../../../shared/directives/escape-close.directive';
 
 import { PillDirective } from '../../../shared/directives/pill.directive';
@@ -71,11 +68,8 @@ function describeStarter(starter: Starter | undefined): { label: string; name: s
 export class JobDetailModalComponent {
   private readonly dialogRef = inject(MatDialogRef<JobDetailModalComponent>);
   readonly initialData: Partial<JobInfo> & { jobid: number } = inject(MAT_DIALOG_DATA);
-  readonly iconService = inject(IconService);
   private readonly jobService = inject(JobManagementService);
   private readonly fileSystemService = inject(FileSystemService);
-  private readonly nautilusService = inject(NautilusService);
-  private readonly pathService = inject(PathService);
   private readonly translate = inject(TranslateService);
   private readonly formatTime = inject(FormatTimePipe);
   private readonly backendTranslation = inject(BackendTranslationService);
@@ -254,14 +248,6 @@ export class JobDetailModalComponent {
   }
 
   async onOpenPath(path: string): Promise<void> {
-    if (this.pathService.isLocalPath(path)) {
-      await this.fileSystemService.openInFiles(path);
-    } else {
-      const { remote: targetRemoteName, path: relativePath } = this.pathService.splitFsPath(path);
-      await this.nautilusService.newNautilusWindow(
-        targetRemoteName || this.jobData().remote_name,
-        relativePath
-      );
-    }
+    await this.fileSystemService.openInFiles(path);
   }
 }

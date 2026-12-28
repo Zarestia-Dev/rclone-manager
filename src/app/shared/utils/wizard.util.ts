@@ -14,7 +14,7 @@ import type {
 } from '@app/types';
 import { FILE_REPORT_OPERATIONS, parseReportLine, withFileReport } from './job-report.util';
 import { getRcloneCfg } from './profile-config.util';
-import { mountDriveLetter } from './path.utils';
+import { AUTOMATIC_DRIVE, mountDriveLetter } from './path.utils';
 
 // ── Goals and questions ─────────────────────────────────────────────────────
 //
@@ -1132,9 +1132,6 @@ export function baseName(path: string): string {
 }
 
 // ── What is already set up ──────────────────────────────────────────────────
-
-/** The automatic drive of a Windows mount: rclone picks a free letter when it connects. */
-export const AUTOMATIC_DRIVE = '*';
 
 /** What a Windows mount path is: a drive (a letter or the automatic one) or a folder. */
 export const isDrivePath = (path: string): boolean =>

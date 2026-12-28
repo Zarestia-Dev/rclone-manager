@@ -1,4 +1,3 @@
-import * as pathUtils from 'src/app/shared/utils/path.utils';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -15,11 +14,12 @@ import {
   QuickRun,
   QuickRunConfig,
 } from '@app/types';
-import { PathService } from 'src/app/services/infrastructure/platform/path.service';
+import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { IconService } from 'src/app/services/ui/icon.service';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { QuickRunService } from 'src/app/services/flow/quick-run.service';
 
+import { AUTOMATIC_DRIVE } from '../../../shared/utils/path.utils';
 import { FolderBrowseButtonComponent } from '../../../shared/components/folder-browse-button/folder-browse-button.component';
 import { PillDirective } from '../../../shared/directives/pill.directive';
 
@@ -45,7 +45,7 @@ import { PillDirective } from '../../../shared/directives/pill.directive';
   },
 })
 export class QuickRunCardComponent {
-  private readonly pathService = inject(PathService);
+  private readonly fileSystem = inject(FileSystemService);
   private readonly iconService = inject(IconService);
   private readonly remoteFacade = inject(RemoteFacadeService);
   private readonly quickRunService = inject(QuickRunService);
@@ -134,14 +134,13 @@ export class QuickRunCardComponent {
     ];
 
     return entries
-      .filter(({ path }) => path.trim().length > 0)
+      .filter(({ path }) => path.trim().length > 0 && path !== AUTOMATIC_DRIVE)
       .map(({ kind, path }) => ({
         key: `${kind}:${path}`,
         path,
-        icon: this.pathService.isLocalPath(path) ? 'folder' : 'folder-open',
+        ...this.fileSystem.openAction(path),
         tone,
         labelKey: `detailShared.pathDisplay.${kind}`,
-        detail: pathUtils.getFilename(path) || path,
         isOpening,
       }));
   });

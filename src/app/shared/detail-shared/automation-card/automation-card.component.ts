@@ -21,12 +21,14 @@ import {
   Automation,
   getOperationDef,
   HasStarter,
+  OpenAction,
   ORIGIN_META,
   PillTone,
   profileOf,
   quickRunIdOf,
 } from '@app/types';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
+import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { AutomationService } from 'src/app/services/operations/automation.service';
 import { MountManagementService } from 'src/app/services/operations/mount-management.service';
 import { ServeManagementService } from 'src/app/services/operations/serve-management.service';
@@ -34,6 +36,7 @@ import { BackendTranslationService } from 'src/app/services/i18n/backend-transla
 import { formatCronHumanReadable } from 'src/app/services/i18n/cron-locale.mapper';
 import { CopyToClipboardDirective } from '../../directives/copy-to-clipboard.directive';
 import { PillDirective } from '../../directives/pill.directive';
+import { AUTOMATIC_DRIVE } from '../../utils/path.utils';
 import { relativeTimeText } from '../../utils/relative-time.util';
 
 /** A trigger as the card shows it: a coloured pill in the compact card, a row in the detailed one. */
@@ -68,6 +71,7 @@ type LiveState =
 export class AutomationCardComponent {
   private readonly translate = inject(TranslateService);
   private readonly pathService = inject(PathService);
+  private readonly fileSystem = inject(FileSystemService);
   private readonly automationService = inject(AutomationService);
   private readonly mountService = inject(MountManagementService);
   private readonly serveService = inject(ServeManagementService);
@@ -278,10 +282,9 @@ export class AutomationCardComponent {
   protected readonly paths = computed(() => {
     const { srcPaths, dstPaths } = this.automation().args;
     const type = this.automation().automationType;
-    const withIcon = (path: string): { path: string; icon: string } => ({
+    const openable = (path: string): OpenAction & { path: string } => ({
       path,
-      // The open button: a local folder or a remote one.
-      icon: this.pathService.isLocalPath(path) ? 'folder' : 'folder-open',
+      ...this.fileSystem.openAction(path),
     });
     // A label for one source and one for several; a workflow names what it watches either way.
     const labels = this.isWorkflow()
@@ -303,9 +306,11 @@ export class AutomationCardComponent {
           };
     return {
       labels,
-      sources: srcPaths.map(withIcon),
-      // A serve has an address, not a destination; the live row shows it.
-      destinations: type === 'serve' ? [] : dstPaths.map(withIcon),
+      sources: srcPaths.map(openable),
+      // A serve has an address, not a destination, and an automatic drive no letter until it is
+      // mounted; the live pill shows both.
+      destinations:
+        type === 'serve' ? [] : dstPaths.filter(path => path !== AUTOMATIC_DRIVE).map(openable),
     };
   });
 

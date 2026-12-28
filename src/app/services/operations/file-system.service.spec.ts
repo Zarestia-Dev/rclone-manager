@@ -261,6 +261,33 @@ describe('FileSystemService', () => {
     });
   });
 
+  describe('openAction', () => {
+    const manager = { icon: 'folder', titleKey: 'shared.openPath.fileManager' };
+    const browser = { icon: 'folder-open', titleKey: 'shared.openPath.fileBrowser' };
+    const setTauri = (value: boolean): void => {
+      Object.defineProperty(service, 'isTauri', { value, configurable: true });
+    };
+
+    beforeEach(() => TestBed.inject(PathService).setRemoteNames(['gdrive']));
+
+    it('names the system file manager only for a path on this computer', () => {
+      setTauri(true);
+      expect(service.openAction('/home/user')).toEqual(manager);
+      expect(service.openAction('saf://Dropbox')).toEqual(manager);
+      expect(service.openAction('gdrive:docs')).toEqual(browser);
+    });
+
+    it('names the file browser for a local path of a remote engine or a web server', () => {
+      setTauri(true);
+      backendServiceMock.activeBackend.mockReturnValue('NAS');
+      expect(service.openAction('/mnt/media')).toEqual(browser);
+
+      backendServiceMock.activeBackend.mockReturnValue('Local');
+      setTauri(false);
+      expect(service.openAction('/mnt/media')).toEqual(browser);
+    });
+  });
+
   describe('openInFiles', () => {
     it('should return immediately if path is empty', async () => {
       await service.openInFiles('');
@@ -346,6 +373,13 @@ describe('FileSystemService', () => {
 
         expect(nautilusServiceMock.newNautilusWindow).toHaveBeenCalledWith('/', 'mnt/media');
         expect(apiClientMock.invoke).not.toHaveBeenCalled();
+      });
+
+      it('should open a remote path at its folder', async () => {
+        TestBed.inject(PathService).setRemoteNames(['gdrive']);
+        await service.openInFiles('gdrive:docs/a');
+
+        expect(nautilusServiceMock.newNautilusWindow).toHaveBeenCalledWith('gdrive', 'docs/a');
       });
     });
 

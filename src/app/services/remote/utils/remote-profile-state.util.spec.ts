@@ -97,6 +97,14 @@ describe('remote profile state', () => {
     expect(remote.status.sync.profileBrowsePaths?.['__proto__']).toEqual(['drive:a']);
   });
 
+  it('leaves out a Windows drive that gets its letter only when it is mounted', () => {
+    const { status } = view(
+      { mountConfigs: { auto: { rclone: { fs: 'drive:', mountPoint: '*' } } } },
+      []
+    );
+    expect(status.mount.profileBrowsePaths?.['auto']).toEqual(['drive:']);
+  });
+
   it('handles invalid profile data and chooses the most recent running job', () => {
     const settings = {
       mountConfigs: null,

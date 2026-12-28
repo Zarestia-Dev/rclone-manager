@@ -347,7 +347,7 @@
                     <button
                       type="button"
                       class="action-button"
-                      [attr.title]="'shared.actions.open' | translate"
+                      [attr.title]="src.titleKey | translate"
                       (click)="onOpenInFiles(src.path, $event)"
                     >
                       <mat-icon [svgIcon]="src.icon"></mat-icon>
@@ -365,7 +365,7 @@
                       <button
                         type="button"
                         class="action-button"
-                        [attr.title]="'shared.actions.open' | translate"
+                        [attr.title]="dest.titleKey | translate"
                         (click)="onOpenInFiles(dest.path, $event)"
                       >
                         <mat-icon [svgIcon]="dest.icon"></mat-icon>

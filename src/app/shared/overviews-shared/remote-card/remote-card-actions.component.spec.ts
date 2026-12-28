@@ -62,7 +62,7 @@ describe('RemoteCardActionsComponent', () => {
     expect(buttons()[0].disabled).toBe(true);
   });
 
-  it('replaces the plain button by a counted profile menu when several profiles exist', () => {
+  it('replaces the plain button by a profile menu when several profiles exist', () => {
     const picker: ProfilePickerGroup = {
       operation: 'mount',
       tone: 'accent',
@@ -98,7 +98,6 @@ describe('RemoteCardActionsComponent', () => {
     fixture.detectChanges();
 
     expect(buttons()).toHaveLength(1);
-    expect(fixture.nativeElement.querySelector('.folder-badge').textContent.trim()).toBe('2');
     buttons()[0].click();
     expect(emitted).not.toHaveBeenCalled();
   });
@@ -119,7 +118,7 @@ describe('RemoteCardActionsComponent', () => {
       profile: 'default',
       path: '/mnt/test',
       tone: 'accent',
-      detail: 'test',
+      titleKey: 'manager',
       isOpening: false,
       icon: 'folder',
     };
@@ -141,7 +140,7 @@ describe('RemoteCardActionsComponent', () => {
       path: '/data/a',
       tone: 'accent',
       label: 'daily',
-      detail: 'a',
+      titleKey: 'manager',
       isOpening: false,
       icon: 'folder',
       ...over,
@@ -156,16 +155,41 @@ describe('RemoteCardActionsComponent', () => {
       expect(buttons()).toHaveLength(0);
     });
 
-    it('names the single folder by label and short name in its tooltip', () => {
+    it('says where the single folder opens, with its path', () => {
       set([folder()]);
-      expect(buttons()[0].getAttribute('title')).toBe('overviews.remoteCard.browse: daily (a)');
+      expect(buttons()[0].getAttribute('title')).toBe('manager: /data/a');
     });
 
-    it('uses a translated label key instead of the raw label when there is one', () => {
-      set([folder({ labelKey: 'detailShared.pathDisplay.source', label: undefined })]);
-      expect(buttons()[0].getAttribute('title')).toBe(
-        'overviews.remoteCard.browse: detailShared.pathDisplay.source (a)'
+    it('says for every folder of the menu where it opens when that differs', () => {
+      set([
+        folder({ key: '1' }),
+        folder({
+          key: '2',
+          path: 'drive:',
+          titleKey: 'browser',
+          labelKey: 'detailShared.pathDisplay.source',
+        }),
+      ]);
+      buttons()[0].click();
+      fixture.detectChanges();
+
+      const texts = Array.from(document.querySelectorAll('.folder-text')).map(entry =>
+        Array.from(entry.children).map(line => line.textContent?.trim())
       );
+      expect(texts).toEqual([
+        ['daily · /data/a', 'manager'],
+        ['detailShared.pathDisplay.source · drive:', 'browser'],
+      ]);
+    });
+
+    it('leaves where the folders open to the tooltip when it is the same for all', () => {
+      set([folder({ key: '1' }), folder({ key: '2', path: '/data/b' })]);
+      buttons()[0].click();
+      fixture.detectChanges();
+
+      const entries = Array.from(document.querySelectorAll<HTMLButtonElement>('.menu-item'));
+      expect(document.querySelector('.folder-target')).toBeNull();
+      expect(entries.map(entry => entry.title)).toEqual(['manager: /data/a', 'manager: /data/b']);
     });
 
     it('disables the single button and shows a spinner while its folder opens', () => {
@@ -176,10 +200,10 @@ describe('RemoteCardActionsComponent', () => {
       ).toBe('spinner');
     });
 
-    it('collapses several folders into one counted menu button', () => {
+    it('collapses several folders into one menu button without a number', () => {
       set([folder({ key: '1' }), folder({ key: '2', path: '/data/b' })]);
       expect(buttons()).toHaveLength(1);
-      expect(fixture.nativeElement.querySelector('.folder-badge').textContent.trim()).toBe('2');
+      expect(buttons()[0].textContent?.trim()).toBe('');
       expect(buttons()[0].getAttribute('title')).toBe('overviews.remoteCard.browse');
     });
 

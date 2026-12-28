@@ -168,17 +168,12 @@ export class QuickRunOverviewComponent {
     }
   }
 
-  openInFiles(event: OpenInFilesEvent | string): void {
-    if (typeof event === 'string') {
-      const { remote: remoteName, path: relativePath } = this.pathService.splitFsPath(event);
-      void this.remoteFacade.openRemoteInFiles(remoteName, relativePath);
-    } else {
-      void this.remoteFacade.openRemoteInFiles(
-        event.remoteName,
-        event.path,
-        event.profileName,
-        event.operationType
-      );
-    }
+  openInFiles(event: OpenInFilesEvent): void {
+    void this.remoteFacade.openRemoteInFiles(
+      event.remoteName,
+      event.path,
+      event.profileName,
+      event.operationType
+    );
   }
 }

@@ -154,7 +154,7 @@
       "changedOnlyShort": "Solo subdirectorios"
     },
     "startup": {
-      "badge": "Al iniciar",
+      "badge": "En cada inicio de la aplicación",
       "startsIn": {
         "one": "Se inicia en {{count}} segundo",
         "other": "Se inicia en {{count}} segundos"
@@ -178,8 +178,8 @@
         "other": "Vigilando · {{count}} s"
       },
       "startupAfter": {
-        "one": "Al iniciar · tras {{count}} s",
-        "other": "Al iniciar · tras {{count}} s"
+        "one": "En cada inicio de la aplicación · tras {{count}} s",
+        "other": "En cada inicio de la aplicación · tras {{count}} s"
       },
       "lastFailed": "La última ejecución falló",
       "whenItRuns": "Cuándo se ejecuta",
@@ -192,7 +192,7 @@
         "one": "{{count}} carpeta",
         "other": "{{count}} carpetas"
       },
-      "onAppStart": "Cuando se inicia la aplicación",
+      "onAppStart": "Cada vez que se inicia la aplicación",
       "lastStart": "Último inicio",
       "servingAt": "Sirviendo en {{address}}",
       "notServing": "No está en ejecución",
@@ -258,8 +258,7 @@
     },
     "pathDisplay": {
       "source": "Fuente",
-      "destination": "Destino",
-      "openInExplorer": "Abrir en el explorador de archivos"
+      "destination": "Destino"
     },
     "jobs": {
       "title": "Trabajos",
@@ -1141,7 +1140,6 @@
     "actions": {
       "hide": "Ocultar",
       "show": "Mostrar",
-      "open": "Abrir",
       "cancel": "Cancelar"
     },
     "overviewHeader": {
@@ -1185,11 +1183,14 @@
         "active": "activo"
       }
     },
+    "openPath": {
+      "fileManager": "Abrir en el administrador de archivos del sistema",
+      "fileBrowser": "Abrir en el explorador de archivos de la aplicación"
+    },
     "mountCard": {
       "copyPath": "Haz clic para copiar el punto de montaje",
       "mountType": "Tipo de montaje",
       "mountedOn": "Montado el",
-      "open": "Abrir en el explorador de archivos",
       "unmount": "Desmontar este remoto"
     },
     "vfsControl": {
@@ -4286,9 +4287,9 @@
       "noRunning": "No hay trabajos activos en ejecución."
     },
     "automations": {
-      "activeCount": "{{active}} activo \/ {{total}} total",
+      "activeCount": "Activas: {{active}} de {{total}}",
       "noScheduled": "No hay automatizaciones",
-      "noConfigured": "No hay automatizaciones configuradas. Configure operaciones con cron o monitoreo de archivos en tiempo real para crear automatizaciones.",
+      "noConfigured": "No hay automatizaciones configuradas. Para crear una, configure en una operación una programación cron, el monitoreo de archivos en tiempo real o el inicio con la aplicación.",
       "nextRun": "Próxima ejecución:"
     },
     "serves": {

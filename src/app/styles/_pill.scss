@@ -19,8 +19,6 @@
     --pill-fill-selected: 25%;
     --pill-fg: var(--pill-color);
     --pill-edge: transparent;
-    // An outer shadow, for a pill drawn over other content (a count on a button).
-    --pill-shadow: 0 0 transparent;
 
     display: inline-flex;
     align-items: center;
@@ -38,8 +36,7 @@
     box-sizing: border-box;
 
     // A long label never runs out of its container: its text parts (spans) end in an ellipsis
-    // instead. A pill of bare text cannot shorten its text and keeps its own width, as a count
-    // on a button must: the percentage would be taken of the button's label around the icon.
+    // instead. A pill of bare text cannot shorten its text and keeps its own width.
     &:has(> span) {
       max-width: 100%;
     }
@@ -111,9 +108,7 @@
     &[data-variant] {
       background: color-mix(in srgb, rgb(var(--pill-rgb)) var(--pill-fill), transparent);
       color: var(--pill-fg);
-      box-shadow:
-        inset 0 0 0 1px var(--pill-edge),
-        var(--pill-shadow);
+      box-shadow: inset 0 0 0 1px var(--pill-edge);
     }
 
     // --- Role: interactive pills --------------------------------------------------------------

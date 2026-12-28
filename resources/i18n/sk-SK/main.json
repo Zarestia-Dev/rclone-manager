@@ -154,7 +154,7 @@
       "changedOnlyShort": "Iba podpriečinky"
     },
     "startup": {
-      "badge": "Pri spustení",
+      "badge": "Pri každom spustení aplikácie",
       "startsIn": {
         "one": "Spustí sa o {{count}} sekundu",
         "few": "Spustí sa o {{count}} sekundy",
@@ -181,9 +181,9 @@
         "other": "Sledovanie · {{count}} s"
       },
       "startupAfter": {
-        "one": "Pri spustení · po {{count}} s",
-        "few": "Pri spustení · po {{count}} s",
-        "other": "Pri spustení · po {{count}} s"
+        "one": "Pri každom spustení aplikácie · po {{count}} s",
+        "few": "Pri každom spustení aplikácie · po {{count}} s",
+        "other": "Pri každom spustení aplikácie · po {{count}} s"
       },
       "lastFailed": "Posledné spustenie zlyhalo",
       "whenItRuns": "Kedy sa spúšťa",
@@ -198,7 +198,7 @@
         "few": "{{count}} priečinky",
         "other": "{{count}} priečinkov"
       },
-      "onAppStart": "Pri spustení aplikácie",
+      "onAppStart": "Pri každom spustení aplikácie",
       "lastStart": "Naposledy spustené",
       "servingAt": "Dostupné na adrese {{address}}",
       "notServing": "Nebeží",
@@ -264,8 +264,7 @@
     },
     "pathDisplay": {
       "source": "Zdroj",
-      "destination": "Cieľ",
-      "openInExplorer": "Otvoriť v správcovi súborov"
+      "destination": "Cieľ"
     },
     "jobs": {
       "title": "Úlohy",
@@ -1154,7 +1153,6 @@
     "actions": {
       "hide": "Skryť",
       "show": "Zobraziť",
-      "open": "Otvoriť",
       "cancel": "Zrušiť"
     },
     "overviewHeader": {
@@ -1198,11 +1196,14 @@
         "active": "aktívne"
       }
     },
+    "openPath": {
+      "fileManager": "Otvoriť v správcovi súborov systému",
+      "fileBrowser": "Otvoriť v prehliadači súborov aplikácie"
+    },
     "mountCard": {
       "copyPath": "Kliknutím skopírujete prípojný bod",
       "mountType": "Typ pripojenia",
       "mountedOn": "Pripojené",
-      "open": "Otvoriť v prehliadači súborov",
       "unmount": "Odpojiť toto úložisko"
     },
     "vfsControl": {
@@ -4361,7 +4362,7 @@
     "automations": {
       "activeCount": "Aktívne: {{active}} / celkom: {{total}}",
       "noScheduled": "Žiadne automatizácie",
-      "noConfigured": "Nie sú nakonfigurované žiadne automatizácie. Automatizácie vytvoríte nastavením operácií s plánom cron alebo so sledovaním súborov v reálnom čase.",
+      "noConfigured": "Nie sú nakonfigurované žiadne automatizácie. Automatizáciu vytvoríte tak, že operácii nastavíte plán cron, sledovanie súborov v reálnom čase alebo spustenie spolu s aplikáciou.",
       "nextRun": "Ďalšie spustenie:"
     },
     "serves": {

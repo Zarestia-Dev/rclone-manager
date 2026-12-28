@@ -1,5 +1,4 @@
 @use "card-actions";
-@use "card-action-mixins" as mixins;
 
 :host {
   position: relative;
@@ -97,12 +96,6 @@
   gap: var(--space-xs);
   align-items: center;
   flex-shrink: 0;
-}
-
-// ── Quick Actions ─────────────────────────────────────────────────────────────
-
-.folder-badge {
-  @include mixins.count-badge;
 }
 
 // ── Responsive Breakpoints ───────────────────────────────────────────────────

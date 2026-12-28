@@ -8,10 +8,16 @@ button[matMiniFab] {
   @include mixins.action-fab;
 }
 
-.folder-badge {
-  @include mixins.count-badge;
-}
-
 .menu-item mat-icon {
   color: var(--tone-on);
+}
+
+.folder-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.folder-target {
+  font-size: var(--font-size-sm);
 }

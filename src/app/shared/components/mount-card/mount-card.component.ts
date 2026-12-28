@@ -4,6 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MountedRemote, OPERATION_TONE } from '@app/types';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
+import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { CopyToClipboardDirective } from '../../directives/copy-to-clipboard.directive';
 import { StarterPillComponent } from '../starter-pill/starter-pill.component';
 import { PillDirective } from '../../directives/pill.directive';
@@ -24,6 +25,7 @@ import { PillDirective } from '../../directives/pill.directive';
 })
 export class MountCardComponent {
   private readonly pathService = inject(PathService);
+  private readonly fileSystem = inject(FileSystemService);
 
   readonly mount = input.required<MountedRemote>();
 
@@ -35,6 +37,10 @@ export class MountCardComponent {
 
   protected readonly remoteName = computed(() =>
     this.pathService.getRemoteNameFromFs(this.mount().fs)
+  );
+
+  protected readonly openAction = computed(() =>
+    this.fileSystem.openAction(this.mount().mount_point)
   );
 
   protected readonly mountedOn = computed(() => {

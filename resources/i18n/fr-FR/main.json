@@ -154,7 +154,7 @@
       "changedOnlyShort": "Sous-dossiers uniquement"
     },
     "startup": {
-      "badge": "Au démarrage",
+      "badge": "À chaque démarrage de l'application",
       "startsIn": {
         "one": "Démarre dans {{count}} seconde",
         "other": "Démarre dans {{count}} secondes"
@@ -178,8 +178,8 @@
         "other": "Surveillance · {{count}} s"
       },
       "startupAfter": {
-        "one": "Au démarrage · après {{count}} s",
-        "other": "Au démarrage · après {{count}} s"
+        "one": "À chaque démarrage de l'application · après {{count}} s",
+        "other": "À chaque démarrage de l'application · après {{count}} s"
       },
       "lastFailed": "La dernière exécution a échoué",
       "whenItRuns": "Déclenchement",
@@ -192,7 +192,7 @@
         "one": "{{count}} dossier",
         "other": "{{count}} dossiers"
       },
-      "onAppStart": "Au démarrage de l'application",
+      "onAppStart": "À chaque démarrage de l'application",
       "lastStart": "Dernier démarrage",
       "servingAt": "Servi à l'adresse {{address}}",
       "notServing": "Non démarré",
@@ -258,8 +258,7 @@
     },
     "pathDisplay": {
       "source": "Source",
-      "destination": "Destination",
-      "openInExplorer": "Ouvrir dans l’explorateur de fichiers"
+      "destination": "Destination"
     },
     "jobs": {
       "title": "Tâches",
@@ -1141,7 +1140,6 @@
     "actions": {
       "hide": "Masquer",
       "show": "Afficher",
-      "open": "Ouvrir",
       "cancel": "Annuler"
     },
     "overviewHeader": {
@@ -1185,11 +1183,14 @@
         "active": "actif"
       }
     },
+    "openPath": {
+      "fileManager": "Ouvrir dans le gestionnaire de fichiers du système",
+      "fileBrowser": "Ouvrir dans l'explorateur de fichiers de l'application"
+    },
     "mountCard": {
       "copyPath": "Cliquer pour copier le point de montage",
       "mountType": "Type de montage",
       "mountedOn": "Monté le",
-      "open": "Ouvrir dans l'explorateur de fichiers",
       "unmount": "Démonter ce remote"
     },
     "vfsControl": {
@@ -4286,9 +4287,9 @@
       "noRunning": "Aucun travail actif n'est en cours d'exécution."
     },
     "automations": {
-      "activeCount": "{{active}} actif\/ {{total}} total",
+      "activeCount": "Actives : {{active}} sur {{total}}",
       "noScheduled": "Aucune automatisation",
-      "noConfigured": "Aucune automatisation configurée. Configurez des opérations avec des calendriers de cron ou une surveillance de fichiers en temps réel pour créer des automatisations.",
+      "noConfigured": "Aucune automatisation configurée. Pour en créer une, ajoutez à une opération une planification cron, la surveillance des fichiers en temps réel ou le démarrage avec l'application.",
       "nextRun": "Prochaine exécution :"
     },
     "serves": {

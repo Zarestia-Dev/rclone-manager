@@ -2,6 +2,7 @@ import {
   ALL_PRIMARY_ACTIONS,
   OPERATION_ICONS,
   OPERATION_TONE,
+  OpenAction,
   PillTone,
   PrimaryActionType,
 } from '@app/types';
@@ -13,9 +14,8 @@ export interface StatusIndicatorViewModel {
   profiles: string;
 }
 
-export interface ProfilePathViewModel {
+export interface ProfilePathViewModel extends OpenAction {
   path: string;
-  icon: string;
 }
 
 export interface ProfileChipViewModel {

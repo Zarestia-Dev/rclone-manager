@@ -34,9 +34,7 @@
                 type="button"
                 class="profile-open-btn"
                 [disabled]="profileVm.isOpening"
-                [attr.title]="
-                  ('overviews.remoteCard.browse' | translate) + ' (' + profileVm.name + ')'
-                "
+                [attr.title]="(pathVm.titleKey | translate) + ': ' + pathVm.path"
                 (click)="onOpen(opVm.operation, profileVm.name, pathVm.path, $event)"
               >
                 @if (profileVm.isOpening) {

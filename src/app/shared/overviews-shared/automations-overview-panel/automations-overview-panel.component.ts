@@ -60,19 +60,12 @@ export class AutomationsOverviewPanelComponent {
 
   /** Every automation, whatever the chip: the header counts what is set up, not what the chip shows. */
   readonly totalCount = computed(() => this.automationService.automations().length);
-  /**
-   * What is running or will run by itself: a schedule, a watcher or a start that waits for its
-   * delay. A start with the app that is done is not active until the next start.
-   */
+  /** What is turned on: it runs now or will by itself, also one that waits for the next app start. */
   readonly activeCount = computed(
     () =>
       this.automationService
         .automations()
-        .filter(
-          t =>
-            t.status === 'running' ||
-            (t.status === 'enabled' && (!!t.cronExpression || t.watchEnabled || !!t.autoStartAt))
-        ).length
+        .filter(({ status }) => status !== 'disabled' && status !== 'stopping').length
   );
 
   /** Items the origin chip hides. */

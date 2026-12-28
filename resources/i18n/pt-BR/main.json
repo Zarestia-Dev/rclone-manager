@@ -154,7 +154,7 @@
       "changedOnlyShort": "Apenas subdiretórios"
     },
     "startup": {
-      "badge": "Na inicialização",
+      "badge": "Sempre que o aplicativo inicia",
       "startsIn": {
         "one": "Inicia em {{count}} segundo",
         "other": "Inicia em {{count}} segundos"
@@ -178,8 +178,8 @@
         "other": "Monitorando · {{count}} s"
       },
       "startupAfter": {
-        "one": "Na inicialização · após {{count}} s",
-        "other": "Na inicialização · após {{count}} s"
+        "one": "Sempre que o aplicativo inicia · após {{count}} s",
+        "other": "Sempre que o aplicativo inicia · após {{count}} s"
       },
       "lastFailed": "A última execução falhou",
       "whenItRuns": "Quando é executado",
@@ -192,7 +192,7 @@
         "one": "{{count}} pasta",
         "other": "{{count}} pastas"
       },
-      "onAppStart": "Quando o aplicativo inicia",
+      "onAppStart": "Sempre que o aplicativo inicia",
       "lastStart": "Última inicialização",
       "servingAt": "Servindo em {{address}}",
       "notServing": "Não está em execução",
@@ -258,8 +258,7 @@
     },
     "pathDisplay": {
       "source": "Origem",
-      "destination": "Destino",
-      "openInExplorer": "Abrir no explorador de arquivos"
+      "destination": "Destino"
     },
     "jobs": {
       "title": "Tarefas",
@@ -1141,7 +1140,6 @@
     "actions": {
       "hide": "Esconder",
       "show": "Mostrar",
-      "open": "Abrir",
       "cancel": "Cancelar"
     },
     "overviewHeader": {
@@ -1185,11 +1183,14 @@
         "active": "ativo"
       }
     },
+    "openPath": {
+      "fileManager": "Abrir no gerenciador de arquivos do sistema",
+      "fileBrowser": "Abrir no gerenciador de arquivos do aplicativo"
+    },
     "mountCard": {
       "copyPath": "Clique para copiar o ponto de montagem",
       "mountType": "Tipo de montagem",
       "mountedOn": "Montado em",
-      "open": "Abrir no navegador de arquivos",
       "unmount": "Desmontar este remoto"
     },
     "vfsControl": {
@@ -4286,9 +4287,9 @@
       "noRunning": "Nenhuma tarefa ativa está sendo executada atualmente."
     },
     "automations": {
-      "activeCount": "{{active}} ativo \/ {{total}} total",
+      "activeCount": "Ativas: {{active}} de {{total}}",
       "noScheduled": "Sem automação",
-      "noConfigured": "Nenhuma automação configurada. Configure operações com agendas de cron ou monitoramento em tempo real de arquivos para criar automações.",
+      "noConfigured": "Nenhuma automação configurada. Para criar uma, configure em uma operação um agendamento cron, o monitoramento de arquivos em tempo real ou o início com o aplicativo.",
       "nextRun": "Próxima Execução:"
     },
     "serves": {

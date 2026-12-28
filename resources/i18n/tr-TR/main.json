@@ -154,7 +154,7 @@
       "changedOnlyShort": "Yalnızca Alt Dizinler"
     },
     "startup": {
-      "badge": "Başlangıçta",
+      "badge": "Uygulama her başladığında",
       "startsIn": {
         "one": "{{count}} saniye sonra başlar",
         "other": "{{count}} saniye sonra başlar"
@@ -178,8 +178,8 @@
         "other": "İzleniyor · {{count}} sn"
       },
       "startupAfter": {
-        "one": "Başlangıçta · {{count}} sn sonra",
-        "other": "Başlangıçta · {{count}} sn sonra"
+        "one": "Uygulama her başladığında · {{count}} sn sonra",
+        "other": "Uygulama her başladığında · {{count}} sn sonra"
       },
       "lastFailed": "Son çalışma başarısız oldu",
       "whenItRuns": "Ne zaman çalışır",
@@ -192,7 +192,7 @@
         "one": "{{count}} klasör",
         "other": "{{count}} klasör"
       },
-      "onAppStart": "Uygulama başladığında",
+      "onAppStart": "Uygulama her başladığında",
       "lastStart": "Son başlatma",
       "servingAt": "{{address}} adresinde sunuluyor",
       "notServing": "Çalışmıyor",
@@ -258,8 +258,7 @@
     },
     "pathDisplay": {
       "source": "Kaynak",
-      "destination": "Hedef",
-      "openInExplorer": "Dosya gezgininde aç"
+      "destination": "Hedef"
     },
     "jobs": {
       "title": "Görevler",
@@ -1141,7 +1140,6 @@
     "actions": {
       "hide": "Gizle",
       "show": "Göster",
-      "open": "Aç",
       "cancel": "İptal"
     },
     "overviewHeader": {
@@ -1185,11 +1183,14 @@
         "active": "aktif"
       }
     },
+    "openPath": {
+      "fileManager": "Sistemin dosya yöneticisinde aç",
+      "fileBrowser": "Uygulamanın dosya gezgininde aç"
+    },
     "mountCard": {
       "copyPath": "Bağlama noktasını kopyalamak için tıkla",
       "mountType": "Bağlama türü",
       "mountedOn": "Bağlanma zamanı",
-      "open": "Dosya tarayıcısında aç",
       "unmount": "Bu uzak bağlantının bağlantısını kes"
     },
     "vfsControl": {
@@ -4288,7 +4289,7 @@
     "automations": {
       "activeCount": "{{active}} aktif \/ {{total}} toplam",
       "noScheduled": "Otomasyon yok",
-      "noConfigured": "Otomasyon yapılandırılmamış. Otomasyon oluşturmak için cron zamanlamaları veya gerçek zamanlı dosya izlemeyi yapılandırın.",
+      "noConfigured": "Otomasyon yapılandırılmamış. Otomasyon oluşturmak için bir işleme cron zamanlaması, gerçek zamanlı dosya izleme veya uygulamayla birlikte başlatma ekleyin.",
       "nextRun": "Sonraki Çalışma:"
     },
     "serves": {

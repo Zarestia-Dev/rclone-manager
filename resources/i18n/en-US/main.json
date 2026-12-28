@@ -154,7 +154,7 @@
       "changedOnlyShort": "Subdirectories Only"
     },
     "startup": {
-      "badge": "At startup",
+      "badge": "At every app start",
       "startsIn": {
         "one": "Starts in {{count}} second",
         "other": "Starts in {{count}} seconds"
@@ -178,8 +178,8 @@
         "other": "Watching · {{count}} s"
       },
       "startupAfter": {
-        "one": "At startup · after {{count}} s",
-        "other": "At startup · after {{count}} s"
+        "one": "At every app start · after {{count}} s",
+        "other": "At every app start · after {{count}} s"
       },
       "lastFailed": "The last run failed",
       "whenItRuns": "When it runs",
@@ -192,7 +192,7 @@
         "one": "{{count}} folder",
         "other": "{{count}} folders"
       },
-      "onAppStart": "When the app starts",
+      "onAppStart": "Every time the app starts",
       "lastStart": "Last start",
       "servingAt": "Serving at {{address}}",
       "notServing": "Not running",
@@ -258,8 +258,7 @@
     },
     "pathDisplay": {
       "source": "Source",
-      "destination": "Destination",
-      "openInExplorer": "Open in file explorer"
+      "destination": "Destination"
     },
     "jobs": {
       "title": "Jobs",
@@ -1141,7 +1140,6 @@
     "actions": {
       "hide": "Hide",
       "show": "Show",
-      "open": "Open",
       "cancel": "Cancel"
     },
     "overviewHeader": {
@@ -1185,11 +1183,14 @@
         "active": "active"
       }
     },
+    "openPath": {
+      "fileManager": "Open in the system file manager",
+      "fileBrowser": "Open in the app's file browser"
+    },
     "mountCard": {
       "copyPath": "Click to copy the mount point",
       "mountType": "Mount type",
       "mountedOn": "Mounted on",
-      "open": "Open in the file browser",
       "unmount": "Unmount this remote"
     },
     "vfsControl": {
@@ -4288,7 +4289,7 @@
     "automations": {
       "activeCount": "{{active}} active \/ {{total}} total",
       "noScheduled": "No automations",
-      "noConfigured": "No automations configured. Configure operations with cron schedules or real-time file monitoring to create automations.",
+      "noConfigured": "No automations configured. Give an operation a schedule, real-time file monitoring or a start with the app to create one.",
       "nextRun": "Next Run:"
     },
     "serves": {

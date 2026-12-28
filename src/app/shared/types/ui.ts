@@ -469,23 +469,27 @@ export const OPERATION_META = Object.freeze(
 
 export interface OpenInFilesEvent {
   remoteName: string;
-  path?: string;
+  path: string;
   profileName?: string;
   operationType?: PrimaryActionType;
 }
 
-/** A folder a card button can open in the file browser. */
-export interface BrowseTarget {
+/** How a button that opens a path looks; see `FileSystemService.openAction`. */
+export interface OpenAction {
+  icon: string;
+  /** i18n key that says where the path opens. */
+  titleKey: string;
+}
+
+/** A folder a card button can open. */
+export interface BrowseTarget extends OpenAction {
   /** Stable identity, used to track the menu entries. */
   key: string;
   path: string;
-  icon: string;
   tone: PillTone;
   /** i18n key of the label; `label` is shown as is when there is none. */
   labelKey?: string;
   label?: string;
-  /** Short folder name, shown in brackets after the label. */
-  detail: string;
   isOpening: boolean;
 }
 

@@ -4,7 +4,7 @@ import { signal } from '@angular/core';
 import { provideTranslateService } from '@ngx-translate/core';
 import { QuickRunCardComponent } from './quick-run-card.component';
 import { QuickRun } from '@app/types';
-import { PathService } from 'src/app/services/infrastructure/platform/path.service';
+import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { IconService } from 'src/app/services/ui/icon.service';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { QuickRunService } from 'src/app/services/flow/quick-run.service';
@@ -48,10 +48,8 @@ describe('QuickRunCardComponent', () => {
       providers: [
         provideTranslateService(),
         {
-          provide: PathService,
-          useValue: {
-            isLocalPath: vi.fn((p: string) => p.startsWith('/')),
-          },
+          provide: FileSystemService,
+          useValue: { openAction: vi.fn(() => ({ icon: 'folder', titleKey: 'manager' })) },
         },
         {
           provide: IconService,
@@ -219,6 +217,12 @@ describe('QuickRunCardComponent', () => {
       setQuickRun({ config: { app: {}, rclone: { srcFs: '   ', dstFs: '' } } });
 
       expect(component.browseTargets()).toEqual([]);
+    });
+
+    it('offers no folder for a drive letter that is chosen only when it is mounted', () => {
+      setQuickRun({ config: { app: {}, rclone: { fs: 'x:a', mountPoint: '*' } } });
+
+      expect(targets().map(t => t.path)).toEqual(['x:a']);
     });
 
     it('keeps both entries when source and destination are the same path', () => {

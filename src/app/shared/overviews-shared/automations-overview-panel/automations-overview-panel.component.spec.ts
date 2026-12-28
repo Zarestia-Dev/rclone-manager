@@ -123,26 +123,25 @@ describe('AutomationsOverviewPanelComponent', () => {
     expect(component.selectedOriginFilter()).toBe('all');
   });
 
-  it('counts as active only what runs or will run by itself', () => {
+  it('counts as active everything that is turned on', () => {
     const automations = TestBed.inject(AutomationService).automations as WritableSignal<
       Automation[]
     >;
-    const make = (overrides: Partial<Automation>): Automation =>
-      ({
-        ...mockAutomations[0],
-        cronExpression: null,
-        watchEnabled: false,
-        autoStartAt: null,
-        ...overrides,
-      }) as Automation;
+    const make = (id: string, status: Automation['status'], autoStart = false): Automation => ({
+      ...mockAutomations[0],
+      id,
+      status,
+      autoStart,
+    });
     automations.set([
-      make({ id: 'schedule', cronExpression: '0 2 * * *' }),
-      make({ id: 'watch', watchEnabled: true }),
-      make({ id: 'waiting', autoStart: true, autoStartAt: '2099-01-01T00:00:00Z' }),
-      make({ id: 'running', status: 'running' }),
-      // Started with the app and done: nothing more happens until the next start.
-      make({ id: 'started', autoStart: true }),
-      make({ id: 'paused', status: 'disabled', cronExpression: '0 2 * * *' }),
+      make('schedule', 'enabled'),
+      // Started with the app and done: it is on, and starts again the next time.
+      make('started', 'enabled', true),
+      make('running', 'running'),
+      // A failed run does not turn the automation off.
+      make('failed', 'failed'),
+      make('off', 'disabled'),
+      make('turning-off', 'stopping'),
     ]);
     expect(component.activeCount()).toBe(4);
     expect(component.totalCount()).toBe(6);

@@ -13,14 +13,14 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { CdkMenuModule } from '@angular/cdk/menu';
-import { PathDisplayConfig } from '@app/types';
+import { OpenAction, PathDisplayConfig } from '@app/types';
 import { TranslatePipe } from '@ngx-translate/core';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
+import { FileSystemService } from 'src/app/services/operations/file-system.service';
 
-interface SourcePathItem {
+interface SourcePathItem extends OpenAction {
   path: string;
   displayPath: string;
-  isLocal: boolean;
 }
 
 @Component({
@@ -49,9 +49,9 @@ interface SourcePathItem {
                     class="menu-item"
                     cdkMenuItem
                     (cdkMenuItemTriggered)="openPath.emit(item.path)"
-                    [attr.title]="item.displayPath"
+                    [attr.title]="(item.titleKey | translate) + ': ' + item.displayPath"
                   >
-                    <mat-icon [svgIcon]="item.isLocal ? 'folder' : 'folder-open'"></mat-icon>
+                    <mat-icon [svgIcon]="item.icon"></mat-icon>
                     <span class="menu-path-text">{{ item.displayPath }}</span>
                   </button>
                 }
@@ -62,11 +62,9 @@ interface SourcePathItem {
               matIconButton
               class="folder-button active"
               (click)="openPath.emit(sourcePrimaryPath())"
-              [attr.title]="'detailShared.pathDisplay.openInExplorer' | translate"
+              [attr.title]="sourceOpenAction().titleKey | translate"
             >
-              <mat-icon
-                [svgIcon]="sourcePrimaryPathIsLocal() ? 'folder' : 'folder-open'"
-              ></mat-icon>
+              <mat-icon [svgIcon]="sourceOpenAction().icon"></mat-icon>
             </button>
           }
         } @else {
@@ -95,12 +93,12 @@ interface SourcePathItem {
               [class.inactive]="!config().isDestinationActive"
               [disabled]="config().actionInProgress === 'open' || !config().isDestinationActive"
               (click)="openPath.emit(config().destination)"
-              [attr.title]="'detailShared.pathDisplay.openInExplorer' | translate"
+              [attr.title]="destinationOpenAction().titleKey | translate"
             >
               @if (config().actionInProgress === 'open') {
                 <mat-icon svgIcon="spinner"></mat-icon>
               } @else {
-                <mat-icon [svgIcon]="destinationIsLocal() ? 'folder' : 'folder-open'"></mat-icon>
+                <mat-icon [svgIcon]="destinationOpenAction().icon"></mat-icon>
               }
             </button>
           } @else {
@@ -122,6 +120,7 @@ export class PathDisplayComponent {
   readonly openPath = output<string>();
 
   private readonly pathService = inject(PathService);
+  private readonly fileSystem = inject(FileSystemService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly mediaQuery = window.matchMedia('(max-width: 768px)');
 
@@ -132,23 +131,21 @@ export class PathDisplayComponent {
     pathUtils.asPathArray(this.config().source).map(p => ({
       path: p,
       displayPath: this.formatDisplayPath(p),
-      isLocal: this.pathService.isLocalPath(p),
+      ...this.fileSystem.openAction(p),
     }))
   );
   readonly sourcePrimaryPath = computed<string>(() =>
     pathUtils.getPrimaryPath(this.config().source)
   );
-  readonly sourcePrimaryPathIsLocal = computed<boolean>(() =>
-    this.pathService.isLocalPath(this.sourcePrimaryPath())
-  );
+  readonly sourceOpenAction = computed(() => this.fileSystem.openAction(this.sourcePrimaryPath()));
   readonly sourceDisplay = computed<string>(() =>
     pathUtils.formatPathDisplay(this.sourcePathItems().map(item => item.displayPath))
   );
   readonly sourceTooltip = computed<string>(() =>
     pathUtils.formatPathTooltip(this.sourcePathItems().map(item => item.displayPath))
   );
-  readonly destinationIsLocal = computed<boolean>(() =>
-    this.pathService.isLocalPath(this.config().destination)
+  readonly destinationOpenAction = computed(() =>
+    this.fileSystem.openAction(this.config().destination)
   );
   readonly destinationDisplay = computed(() => this.formatDisplayPath(this.config().destination));
 

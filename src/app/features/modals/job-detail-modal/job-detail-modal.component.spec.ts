@@ -7,10 +7,8 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { JobDetailModalComponent } from './job-detail-modal.component';
 import { JobManagementService } from 'src/app/services/operations/job-management.service';
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
-import { NautilusService } from 'src/app/services/ui/nautilus.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
 import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
-import { IconService } from 'src/app/services/ui/icon.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
 import { JobInfo } from '@app/types';
 
@@ -29,9 +27,7 @@ describe('JobDetailModalComponent', () => {
   };
   let fileSystemSpy: {
     openInFiles: ReturnType<typeof vi.fn>;
-  };
-  let nautilusSpy: {
-    newNautilusWindow: ReturnType<typeof vi.fn>;
+    openAction: ReturnType<typeof vi.fn>;
   };
 
   const mockJob: JobInfo = {
@@ -105,9 +101,7 @@ describe('JobDetailModalComponent', () => {
     };
     fileSystemSpy = {
       openInFiles: vi.fn().mockResolvedValue(undefined),
-    };
-    nautilusSpy = {
-      newNautilusWindow: vi.fn().mockResolvedValue(undefined),
+      openAction: vi.fn(() => ({ icon: 'folder', titleKey: 'manager' })),
     };
 
     await TestBed.configureTestingModule({
@@ -118,10 +112,8 @@ describe('JobDetailModalComponent', () => {
         { provide: MAT_DIALOG_DATA, useValue: { jobid: 42 } },
         { provide: JobManagementService, useValue: jobManagementSpy },
         { provide: FileSystemService, useValue: fileSystemSpy },
-        { provide: NautilusService, useValue: nautilusSpy },
         { provide: BackendService, useValue: { isWindows: vi.fn().mockReturnValue(false) } },
         PathService,
-        { provide: IconService, useValue: {} },
       ],
     }).compileComponents();
 
@@ -212,14 +204,9 @@ describe('JobDetailModalComponent', () => {
     expect(dialogRefSpy.close).toHaveBeenCalled();
   });
 
-  it('should open path locally when local path is passed', async () => {
+  it('leaves where a path opens to the file system service', async () => {
     await component.onOpenPath('/local/test');
     expect(fileSystemSpy.openInFiles).toHaveBeenCalledWith('/local/test');
-  });
-
-  it('should open nautilus window when remote path is passed', async () => {
-    await component.onOpenPath('remote:backup');
-    expect(nautilusSpy.newNautilusWindow).toHaveBeenCalledWith('remote', 'backup');
   });
 
   it('should query jobService.getJob with execute_id and jobid', () => {

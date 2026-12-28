@@ -154,7 +154,7 @@
       "changedOnlyShort": "僅子目錄"
     },
     "startup": {
-      "badge": "啟動時",
+      "badge": "每次啟動應用程式時",
       "startsIn": {
         "other": "{{count}} 秒後啟動"
       },
@@ -175,7 +175,7 @@
         "other": "監控中 · {{count}} 秒"
       },
       "startupAfter": {
-        "other": "啟動時 · {{count}} 秒後"
+        "other": "每次啟動應用程式時 · {{count}} 秒後"
       },
       "lastFailed": "上次執行失敗",
       "whenItRuns": "執行時機",
@@ -186,7 +186,7 @@
       "folders": {
         "other": "{{count}} 個資料夾"
       },
-      "onAppStart": "應用程式啟動時",
+      "onAppStart": "每次應用程式啟動時",
       "lastStart": "上次啟動",
       "servingAt": "正在 {{address}} 提供服務",
       "notServing": "未執行",
@@ -252,8 +252,7 @@
     },
     "pathDisplay": {
       "source": "源路徑",
-      "destination": "目標路徑",
-      "openInExplorer": "在檔案瀏覽器中開啟"
+      "destination": "目標路徑"
     },
     "jobs": {
       "title": "任務",
@@ -1128,7 +1127,6 @@
     "actions": {
       "hide": "隱藏",
       "show": "顯示",
-      "open": "開啟",
       "cancel": "取消"
     },
     "overviewHeader": {
@@ -1172,11 +1170,14 @@
         "active": "執行中"
       }
     },
+    "openPath": {
+      "fileManager": "在系統的檔案管理員中開啟",
+      "fileBrowser": "在應用程式的檔案瀏覽器中開啟"
+    },
     "mountCard": {
       "copyPath": "點擊複製掛載點",
       "mountType": "掛載類型",
       "mountedOn": "掛載時間",
-      "open": "在檔案瀏覽器中開啟",
       "unmount": "卸載此遠端"
     },
     "vfsControl": {
@@ -4216,7 +4217,7 @@
     "automations": {
       "activeCount": "活動 {{active}} \/ 總計 {{total}}",
       "noScheduled": "暫無自動化",
-      "noConfigured": "未設定任何自動化。可透過設定 Cron 運算式或實時檔案監控來建立自動化。",
+      "noConfigured": "未設定任何自動化。為操作設定 Cron 排程、即時檔案監控或隨應用程式啟動，即可建立自動化。",
       "nextRun": "下次執行："
     },
     "serves": {

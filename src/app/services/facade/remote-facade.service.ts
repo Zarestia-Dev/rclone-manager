@@ -51,7 +51,6 @@ import {
   Origin,
   RemoteConfig,
   PrimaryActionType,
-  ProfileConfigMap,
   REMOTE_CONFIG_KEYS,
   BackendsRemotesLayout,
   RemotesLayout,
@@ -65,12 +64,7 @@ import {
   buildRemoteProfileStatus,
   readRemoteProfiles,
 } from '../remote/utils/remote-profile-state.util';
-import {
-  deepEqual,
-  extractProfileDest,
-  extractProfileSource,
-  getRcloneCfg,
-} from 'src/app/shared/utils';
+import { deepEqual } from 'src/app/shared/utils';
 import { CoalescedTask } from 'src/app/shared/utils/coalesced-task.util';
 import { abortableRequest, isAbortError } from 'src/app/shared/utils/abortable-request.util';
 
@@ -784,46 +778,20 @@ export class RemoteFacadeService {
 
   async openRemoteInFiles(
     remoteName: string,
-    pathOrOperation?: string,
+    path?: string,
     profileName?: string,
     operationType?: PrimaryActionType
   ): Promise<void> {
-    let path = pathOrOperation ?? '';
-
-    if (OPERATION_TYPE_KEYS.has(path)) {
-      const settings = this.getRemoteSettings(remoteName);
-      const configKey = REMOTE_CONFIG_KEYS[path as keyof typeof REMOTE_CONFIG_KEYS];
-      const profiles = settings[configKey as keyof RemoteSettings] as ProfileConfigMap | undefined;
-      const profile = profileName ? profiles?.[profileName] : Object.values(profiles ?? {})[0];
-      const rclone = getRcloneCfg(profile) ?? profile;
-      const destination = extractProfileDest(rclone) ?? extractProfileSource(rclone);
-      path = typeof destination === 'string' ? destination : '';
-    }
-
-    if (this.pathService.isLocalPath(path) || path.startsWith('saf://')) {
-      await this.executeAction(
-        remoteName,
-        'open',
-        () => this.fileSystemService.openInFiles(path),
-        profileName,
-        operationType
-      );
-    } else {
-      await this.executeAction(
-        remoteName,
-        'open',
-        async () => {
-          const { remote: targetRemoteName, path: relativePath } =
-            this.pathService.splitFsPath(path);
-          await this.nautilusService.newNautilusWindow(
-            targetRemoteName || remoteName,
-            relativePath
-          );
-        },
-        profileName,
-        operationType
-      );
-    }
+    await this.executeAction(
+      remoteName,
+      'open',
+      () =>
+        path
+          ? this.fileSystemService.openInFiles(path)
+          : this.nautilusService.newNautilusWindow(remoteName, ''),
+      profileName,
+      operationType
+    );
   }
 
   async cloneRemote(remoteName: string): Promise<RemoteSettings | null> {

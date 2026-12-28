@@ -1,13 +1,10 @@
 @let list = folders();
 @if (list.length === 1) {
   @let folder = list[0];
-  @let name = folder.labelKey ? (folder.labelKey | translate) : folder.label;
   <button
     matMiniFab
     [attr.data-tone]="folder.tone"
-    [attr.title]="
-      ('overviews.remoteCard.browse' | translate) + ': ' + name + ' (' + folder.detail + ')'
-    "
+    [attr.title]="(folder.titleKey | translate) + ': ' + folder.path"
     [disabled]="folder.isOpening"
     (click)="choose(folder, $event)"
   >
@@ -27,11 +24,17 @@
           class="menu-item"
           [attr.data-tone]="folder.tone"
           data-variant="solid"
+          [attr.title]="(folder.titleKey | translate) + ': ' + folder.path"
           [disabled]="folder.isOpening"
           (click)="choose(folder, $event)"
         >
           <mat-icon [svgIcon]="folder.icon"></mat-icon>
-          <span>{{ name }} ({{ folder.detail }})</span>
+          <span class="folder-text">
+            <span class="truncate">{{ name }} · {{ folder.path }}</span>
+            @if (opensInBoth()) {
+              <span class="folder-target">{{ folder.titleKey | translate }}</span>
+            }
+          </span>
         </button>
       }
     </div>
@@ -52,8 +55,5 @@
     } @else {
       <mat-icon svgIcon="folder"></mat-icon>
     }
-    <span appPill="solid" size="xs" tone="accent" class="folder-badge" aria-hidden="true">
-      {{ list.length }}
-    </span>
   </button>
 }

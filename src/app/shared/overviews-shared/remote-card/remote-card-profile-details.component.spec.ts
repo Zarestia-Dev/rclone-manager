@@ -19,7 +19,7 @@ describe('RemoteCardProfileDetailsComponent', () => {
         isActive: true,
         isOpening: false,
         tooltipKey: 'overviews.remoteCard.actions.unmount',
-        openPaths: [{ path: '/media/test', icon: 'folder' }],
+        openPaths: [{ path: '/media/test', icon: 'folder', titleKey: 'manager' }],
       },
     ],
   };
@@ -78,7 +78,9 @@ describe('RemoteCardProfileDetailsComponent', () => {
     fixture.componentRef.setInput('detailedOperationViewModels', [mountVm]);
     fixture.detectChanges();
 
-    el().querySelector<HTMLButtonElement>('.profile-open-btn')?.click();
+    const button = el().querySelector<HTMLButtonElement>('.profile-open-btn');
+    expect(button?.title).toBe('manager: /media/test');
+    button?.click();
 
     expect(emitted).toHaveBeenCalledWith({
       operation: 'mount',

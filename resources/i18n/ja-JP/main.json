@@ -154,7 +154,7 @@
       "changedOnlyShort": "サブディレクトリのみ"
     },
     "startup": {
-      "badge": "起動時",
+      "badge": "アプリ起動のたび",
       "startsIn": {
         "other": "{{count}} 秒後に開始"
       },
@@ -175,7 +175,7 @@
         "other": "監視中 · {{count}} 秒"
       },
       "startupAfter": {
-        "other": "起動時 · {{count}} 秒後"
+        "other": "アプリ起動のたび · {{count}} 秒後"
       },
       "lastFailed": "前回の実行は失敗しました",
       "whenItRuns": "実行タイミング",
@@ -186,7 +186,7 @@
       "folders": {
         "other": "{{count}} フォルダー"
       },
-      "onAppStart": "アプリの起動時",
+      "onAppStart": "アプリが起動するたび",
       "lastStart": "前回の起動",
       "servingAt": "{{address}} で提供中",
       "notServing": "停止中",
@@ -252,8 +252,7 @@
     },
     "pathDisplay": {
       "source": "転送元",
-      "destination": "転送先",
-      "openInExplorer": "ファイルエクスプローラーで開く"
+      "destination": "転送先"
     },
     "jobs": {
       "title": "ジョブ",
@@ -1128,7 +1127,6 @@
     "actions": {
       "hide": "非表示",
       "show": "表示",
-      "open": "開く",
       "cancel": "キャンセル"
     },
     "overviewHeader": {
@@ -1172,11 +1170,14 @@
         "active": "アクティブ"
       }
     },
+    "openPath": {
+      "fileManager": "システムのファイルマネージャーで開く",
+      "fileBrowser": "アプリのファイルブラウザで開く"
+    },
     "mountCard": {
       "copyPath": "クリックしてマウントポイントをコピー",
       "mountType": "マウントの種類",
       "mountedOn": "マウント日時",
-      "open": "ファイルブラウザーで開く",
       "unmount": "このリモートをアンマウント"
     },
     "vfsControl": {
@@ -4216,7 +4217,7 @@
     "automations": {
       "activeCount": "{{active}} 有効 \/ 全 {{total}} 件",
       "noScheduled": "自動化はありません",
-      "noConfigured": "自動化が設定されていません。Cronスケジュールやリアルタイムファイル監視を伴う操作を設定して自動化を作成してください。",
+      "noConfigured": "自動化が設定されていません。操作に Cron スケジュール、リアルタイムのファイル監視、またはアプリ起動時の実行を設定すると作成されます。",
       "nextRun": "次回実行:"
     },
     "serves": {
