@@ -1,509 +1,317 @@
-<mat-card>
-  <mat-card-header>
-    <mat-card-title>
-      <mat-icon svgIcon="vfs" style="color: var(--mat-sys-primary)"></mat-icon>
-      <span>{{ 'shared.vfsControl.title' | translate }}</span>
-    </mat-card-title>
-  </mat-card-header>
-  <mat-card-content>
-    @if (vfsNotFound()) {
-      <div class="empty-state">
+@if (listed.error(); as error) {
+  <div class="list-error">
+    <app-alert-banner
+      severity="error"
+      [description]="'shared.vfsControl.loadFailed' | translate: { error: errorText(error) }"
+    ></app-alert-banner>
+    <button matButton type="button" (click)="listed.reload()">
+      {{ 'common.retry' | translate }}
+    </button>
+  </div>
+} @else {
+  <mat-card class="monitor-card">
+    <header class="monitor-header">
+      <div class="monitor-heading">
         <mat-icon svgIcon="vfs"></mat-icon>
-        <span>{{ 'shared.vfsControl.noVfsFound' | translate }}</span>
-        <p>{{ 'shared.vfsControl.noVfsRunning' | translate }}</p>
+        <h2>{{ 'shared.vfsControl.title' | translate }}</h2>
       </div>
-    } @else if (vfsInstances().length > 0) {
-      @if (vfsInstances().length > 1) {
-        <mat-form-field>
-          <mat-label>{{ 'shared.vfsControl.vfsInstance' | translate }}</mat-label>
+      @if (names().length > 1) {
+        <mat-form-field class="vfs-select" subscriptSizing="dynamic">
           <mat-select
-            [ngModel]="selectedVfs()"
-            (ngModelChange)="onVfsSelectionChange($event)"
-            [compareWith]="compareVfs"
+            [value]="selected()"
+            (valueChange)="selected.set($event)"
+            [attr.aria-label]="'shared.vfsControl.vfsInstance' | translate"
           >
-            @for (vfs of vfsInstances(); track vfs.name) {
-              <mat-option [value]="vfs">
-                {{ vfs.name }}
-                @if (vfs.queue.length > 0) {
-                  <span class="option-badge"
-                    >({{
-                      'shared.vfsControl.queued' | translate: { count: vfs.queue.length }
-                    }})</span
-                  >
-                }
-              </mat-option>
+            @for (option of names(); track option) {
+              <mat-option [value]="option">{{ option }}</mat-option>
             }
           </mat-select>
         </mat-form-field>
       }
+    </header>
 
-      <!-- Warning for indexed VFS entries -->
-      @if (isIndexedVfs()) {
+    @if (!selected()) {
+      @if (listed.isLoading()) {
+        <div class="loading-container">
+          <mat-icon svgIcon="spinner"></mat-icon>
+        </div>
+      } @else {
+        <div class="card-list-container">
+          <div class="empty-state">
+            <mat-icon svgIcon="vfs"></mat-icon>
+            <span>{{ 'shared.vfsControl.empty' | translate }}</span>
+          </div>
+        </div>
+      }
+    } @else if (indexed()) {
+      <app-alert-banner
+        class="monitor-notice"
+        [title]="'shared.vfsControl.controlsUnavailable' | translate"
+        [description]="'shared.vfsControl.indexedWarning' | translate"
+      ></app-alert-banner>
+    } @else {
+      @if (loadError(); as error) {
         <app-alert-banner
-          [title]="'shared.vfsControl.controlsUnavailable' | translate"
-          [description]="'shared.vfsControl.indexedWarning' | translate: { suffix: ':[0]' }"
-          severity="warning"
-          linkUrl="https://github.com/rclone/rclone/issues/9120"
-          linkText="#9120"
-        />
+          class="monitor-notice"
+          severity="error"
+          [description]="'shared.vfsControl.loadFailed' | translate: { error }"
+        ></app-alert-banner>
       }
 
-      @if (selectedVfs(); as vfs) {
-        <!-- VFS Stats & Controls - Only for usable (non-indexed) VFS -->
-        @if (hasUsableVfs()) {
-          @if (vfs.stats) {
-            <div class="stats-grid">
-              @if (vfs.stats.metadataCache; as metadataCache) {
-                <div class="stat-item">
-                  <span class="label">{{ 'shared.vfsControl.stats.metadata' | translate }}</span>
-                  <span class="value">
-                    {{ metadataCache.dirs + metadataCache.files }}
-                    {{ 'shared.vfsControl.stats.items' | translate }}
-                  </span>
-                </div>
-              }
+      @if (snapshot(); as vfs) {
+        @if (vfs.stats.diskCache?.outOfSpace) {
+          <app-alert-banner
+            class="monitor-notice"
+            severity="error"
+            [description]="'shared.vfsControl.cache.outOfSpace' | translate"
+          ></app-alert-banner>
+        }
+        @if (vfs.stats.diskCache?.erroredFiles; as count) {
+          <app-alert-banner
+            class="monitor-notice"
+            [description]="'shared.vfsControl.cache.errored' | translate: { count }"
+          ></app-alert-banner>
+        }
 
-              @if (vfs.stats.diskCache; as diskCache) {
-                <div class="stat-item">
-                  <span class="label">{{ 'shared.vfsControl.stats.diskCache' | translate }}</span>
-                  <span class="value">
-                    {{ diskCache.bytesUsed | formatFileSize }}
-                  </span>
-                </div>
-                <div class="stat-item">
-                  <span class="label">{{ 'shared.vfsControl.stats.cachedFiles' | translate }}</span>
-                  <span class="value">{{ diskCache.files }}</span>
-                </div>
-                <div class="stat-item">
-                  <span class="label">{{
-                    'shared.vfsControl.stats.pendingUploads' | translate
-                  }}</span>
-                  <span class="value">
-                    {{ diskCache.uploadsQueued }}
-                  </span>
-                </div>
-                <div class="stat-item">
-                  <span class="label">{{ 'shared.vfsControl.stats.inProgress' | translate }}</span>
-                  <span class="value">
-                    {{ diskCache.uploadsInProgress }}
-                  </span>
-                </div>
-                @if (diskCache.erroredFiles > 0) {
-                  <div class="stat-item error">
-                    <span class="label">{{ 'shared.vfsControl.stats.errors' | translate }}</span>
-                    <span class="value">{{ diskCache.erroredFiles }}</span>
+        @if (kpis().length > 0) {
+          <app-kpi-strip [kpis]="kpis()"></app-kpi-strip>
+        }
+
+        <div class="monitor-toolbar">
+          <app-tab-strip
+            [tabs]="tabs()"
+            [selected]="tab()"
+            [label]="'shared.vfsControl.title' | translate"
+            (selectTab)="tab.set($event)"
+          ></app-tab-strip>
+          @if (tab() === 'uploads' && waiting().length > 0) {
+            <button
+              type="button"
+              class="action-button"
+              [disabled]="busy()"
+              (click)="uploadAll()"
+              [attr.title]="'shared.vfsControl.queue.uploadAll' | translate"
+              [attr.aria-label]="'shared.vfsControl.queue.uploadAll' | translate"
+            >
+              <mat-icon svgIcon="cloud-arrow-up"></mat-icon>
+            </button>
+          }
+          @if (tab() === 'settings') {
+            <button
+              type="button"
+              class="action-button"
+              [attr.aria-pressed]="searchVisible()"
+              (click)="toggleSearch()"
+              [attr.title]="'shared.search.toggle' | translate"
+              [attr.aria-label]="'shared.search.toggle' | translate"
+            >
+              <mat-icon svgIcon="search"></mat-icon>
+            </button>
+          }
+        </div>
+
+        <div role="tabpanel">
+          @switch (tab()) {
+            @case ('uploads') {
+              <div class="card-list-container">
+                @for (row of rows(); track row.id) {
+                  <div class="card-row-item">
+                    <div class="card-header">
+                      <div class="card-info-left">
+                        <mat-icon svgIcon="file" class="card-primary-icon"></mat-icon>
+                        <span class="card-title" [attr.title]="row.name">
+                          <span class="file-dir truncate">{{ row.dir }}</span>
+                          <span class="card-title-text truncate">{{ row.base }}</span>
+                        </span>
+                      </div>
+                      <div class="card-info-right">
+                        <span appPill size="xs" [tone]="stateTones[row.state]">{{
+                          'shared.vfsControl.queue.state.' + row.state
+                            | translate: { time: row.expiry | formatEta }
+                        }}</span>
+                        @if (!row.uploading) {
+                          <button
+                            type="button"
+                            class="action-button"
+                            [disabled]="busy()"
+                            (click)="setExpiry(row, uploadNowExpiry)"
+                            [attr.title]="'shared.vfsControl.queue.uploadNow' | translate"
+                            [attr.aria-label]="'shared.vfsControl.queue.uploadNow' | translate"
+                          >
+                            <mat-icon svgIcon="cloud-arrow-up"></mat-icon>
+                          </button>
+                          <button
+                            type="button"
+                            class="action-button"
+                            [disabled]="busy()"
+                            [cdkMenuTriggerFor]="delayMenu"
+                            [cdkMenuTriggerData]="{ $implicit: row }"
+                            [attr.title]="'shared.vfsControl.queue.delay.title' | translate"
+                            [attr.aria-label]="'shared.vfsControl.queue.delay.title' | translate"
+                          >
+                            <mat-icon svgIcon="clock"></mat-icon>
+                          </button>
+                        }
+                      </div>
+                    </div>
+                    @if (row.uploading) {
+                      <app-activity-progress [state]="row.progress"></app-activity-progress>
+                    }
+                    @if (!row.progress || row.tries > 1) {
+                      <div class="card-footer">
+                        @if (!row.progress) {
+                          <span class="size-text">{{ row.size | formatFileSize }}</span>
+                        }
+                        @if (row.tries > (row.uploading ? 1 : 0)) {
+                          <span>{{
+                            'shared.vfsControl.queue.attempts' | translate: { count: row.tries }
+                          }}</span>
+                        }
+                      </div>
+                    }
+                  </div>
+                } @empty {
+                  <div class="empty-state">
+                    <mat-icon svgIcon="cloud-arrow-up"></mat-icon>
+                    <span>{{ 'shared.vfsControl.queue.empty' | translate }}</span>
+                    <p>
+                      {{
+                        (vfs.stats.diskCache
+                          ? 'shared.vfsControl.queue.emptyHint'
+                          : 'shared.vfsControl.queue.noCache'
+                        ) | translate
+                      }}
+                    </p>
                   </div>
                 }
-              } @else {
-                <div class="stat-item">
-                  <span class="label">{{ 'shared.vfsControl.stats.diskCache' | translate }}</span>
-                  <span class="value disabled">{{
-                    'shared.vfsControl.stats.disabled' | translate
-                  }}</span>
-                </div>
-              }
-
-              <div class="stat-item">
-                <span class="label">{{ 'shared.vfsControl.stats.inUse' | translate }}</span>
-                <span class="value">{{ vfs.stats.inUse }}</span>
               </div>
-            </div>
-          } @else {
-            <div class="loading-container">
-              <mat-icon svgIcon="spinner" class="colorful-spinner"></mat-icon>
-              <p>{{ 'shared.vfsControl.loadingStats' | translate }}</p>
-            </div>
-          }
+            }
 
-          <div class="queue-section">
-            <div class="section-header">
-              <h3>
-                <mat-icon svgIcon="file-arrow-up"></mat-icon>
-                {{ 'shared.vfsControl.queue.title' | translate }}
-                @if (vfs.queue.length > 0) {
-                  <span class="queue-info">
-                    ({{
-                      'shared.vfsControl.queue.uploadingCount'
-                        | translate
-                          : {
-                              uploading: uploadingCount(),
-                              total: totalQueueSize() | formatFileSize,
-                            }
-                    }})
-                  </span>
+            @case ('cache') {
+              <div class="rows">
+                @for (folder of folders(); track folder.labelKey) {
+                  <app-setting-row layout="inline" [title]="folder.labelKey | translate">
+                    <code caption class="folder-path">{{ folder.path }}</code>
+                    <button
+                      type="button"
+                      class="action-button"
+                      (click)="openFolder(folder.path)"
+                      [attr.title]="folder.titleKey | translate"
+                      [attr.aria-label]="folder.titleKey | translate"
+                    >
+                      <mat-icon [svgIcon]="folder.icon"></mat-icon>
+                    </button>
+                  </app-setting-row>
+                } @empty {
+                  <p class="hint">{{ 'shared.vfsControl.queue.noCache' | translate }}</p>
                 }
-              </h3>
-            </div>
+                <app-setting-row
+                  layout="inline"
+                  [title]="'shared.vfsControl.listings.title' | translate"
+                  [subtitle]="'shared.vfsControl.listings.hint' | translate"
+                >
+                  <button
+                    type="button"
+                    class="action-button"
+                    [disabled]="busy()"
+                    (click)="refreshListings()"
+                    [attr.title]="'common.refresh' | translate"
+                    [attr.aria-label]="'common.refresh' | translate"
+                  >
+                    <mat-icon svgIcon="refresh"></mat-icon>
+                  </button>
+                  <button
+                    type="button"
+                    class="action-button"
+                    [disabled]="busy()"
+                    (click)="clearListings()"
+                    [attr.title]="'common.clear' | translate"
+                    [attr.aria-label]="'common.clear' | translate"
+                  >
+                    <mat-icon svgIcon="broom"></mat-icon>
+                  </button>
+                </app-setting-row>
+              </div>
+            }
 
-            <div class="queue-container">
-              @if (vfs.queue.length === 0) {
-                @if (!vfs.stats) {
-                  <div class="empty-state">
-                    <mat-icon svgIcon="spinner" class="colorful-spinner"></mat-icon>
-                    <span>{{ 'shared.vfsControl.fetchingQueue' | translate }}</span>
+            @case ('settings') {
+              <app-search-container
+                [visible]="searchVisible()"
+                (searchToggle)="toggleSearch()"
+                [searchText]="settingsSearch()"
+                (searchTextChange)="settingsSearch.set($event)"
+              ></app-search-container>
+              <div class="rows">
+                @if (pollIntervalInput() !== null) {
+                  <app-setting-row
+                    layout="compact"
+                    [title]="'shared.vfsControl.settings.pollInterval' | translate"
+                    [subtitle]="'shared.vfsControl.settings.pollIntervalHint' | translate"
+                  >
+                    <form (ngSubmit)="savePollInterval()">
+                      <mat-form-field subscriptSizing="dynamic">
+                        <input
+                          matInput
+                          name="pollInterval"
+                          autocomplete="off"
+                          [ngModel]="pollIntervalInput()"
+                          (ngModelChange)="pollIntervalInput.set($event)"
+                          [attr.aria-label]="'shared.vfsControl.settings.pollInterval' | translate"
+                        />
+                        @if (pollIntervalChanged()) {
+                          <button
+                            matSuffix
+                            type="submit"
+                            class="action-button"
+                            [disabled]="busy()"
+                            [attr.title]="'shared.vfsControl.settings.apply' | translate"
+                            [attr.aria-label]="'shared.vfsControl.settings.apply' | translate"
+                          >
+                            <mat-icon svgIcon="floppy-disk"></mat-icon>
+                          </button>
+                        }
+                      </mat-form-field>
+                    </form>
+                  </app-setting-row>
+                }
+                @if (shownSettings().length > 0) {
+                  <div class="settings">
+                    @for (setting of shownSettings(); track setting.key) {
+                      <div
+                        appPill
+                        [tone]="setting.changed ? 'primary' : 'dim'"
+                        [attr.title]="setting.key"
+                      >
+                        <span>{{ setting.title }}</span>
+                        <code class="truncate">{{ setting.value }}</code>
+                      </div>
+                    }
                   </div>
                 } @else {
                   <div class="empty-state">
-                    <mat-icon svgIcon="check-circle"></mat-icon>
-                    <span>{{ 'shared.vfsControl.queue.empty' | translate }}</span>
-                    <p>{{ 'shared.vfsControl.queue.emptyHint' | translate }}</p>
+                    <mat-icon svgIcon="search"></mat-icon>
+                    <span>{{ 'shared.search.title' | translate }}</span>
                   </div>
                 }
-              } @else {
-                <table mat-table [dataSource]="queueRows()" multiTemplateDataRows>
-                  <ng-container matColumnDef="name">
-                    <th mat-header-cell *matHeaderCellDef>
-                      {{ 'shared.vfsControl.queue.name' | translate }}
-                    </th>
-                    <td mat-cell *matCellDef="let item">
-                      <span class="file-name-cell">{{ item.name }}</span>
-                    </td>
-                  </ng-container>
-
-                  <ng-container matColumnDef="size">
-                    <th mat-header-cell *matHeaderCellDef>
-                      {{ 'shared.vfsControl.queue.size' | translate }}
-                    </th>
-                    <td mat-cell *matCellDef="let item">
-                      <span appPill tone="dim" size="xs">{{ item.size | formatFileSize }}</span>
-                    </td>
-                  </ng-container>
-
-                  <ng-container matColumnDef="status">
-                    <th mat-header-cell *matHeaderCellDef>
-                      {{ 'shared.vfsControl.queue.status' | translate }}
-                    </th>
-                    <td mat-cell *matCellDef="let item">
-                      <div class="status-cell">
-                        <div class="status-left">
-                          <span class="status-text" [class.uploading]="item.uploading">
-                            {{ item.status }}
-                          </span>
-                          @if (item.tries > 0) {
-                            <span appPill tone="orange" size="xs"
-                              >{{ item.tries }}
-                              {{ 'shared.vfsControl.queue.tries' | translate }}</span
-                            >
-                          }
-                        </div>
-                        <div class="status-right">
-                          @if (!item.uploading && item.expiry > 5) {
-                            <button
-                              matIconButton
-                              (click)="prioritizeUpload(item); $event.stopPropagation()"
-                              [attr.title]="
-                                'shared.vfsControl.queue.tooltips.uploadNext' | translate
-                              "
-                            >
-                              <mat-icon svgIcon="file-arrow-up" data-tone="primary"></mat-icon>
-                            </button>
-                          }
-                          @if (!item.uploading) {
-                            <button
-                              matIconButton
-                              (click)="delayUpload(item); $event.stopPropagation()"
-                              [attr.title]="
-                                'shared.vfsControl.queue.tooltips.delayLong' | translate
-                              "
-                            >
-                              <mat-icon svgIcon="stop" data-tone="warn"></mat-icon>
-                            </button>
-                            <button
-                              matIconButton
-                              (click)="toggleDelaySlider(item); $event.stopPropagation()"
-                              [attr.title]="
-                                showDelaySlider() === item.id
-                                  ? ('shared.vfsControl.queue.tooltips.hideSlider' | translate)
-                                  : ('shared.vfsControl.queue.tooltips.setDelay' | translate)
-                              "
-                              [attr.data-tone]="
-                                (showDelaySlider() === item.id ? 'primary' : undefined) || null
-                              "
-                            >
-                              <mat-icon svgIcon="clock" data-tone="accent"></mat-icon>
-                            </button>
-                          }
-                        </div>
-                      </div>
-                    </td>
-                  </ng-container>
-
-                  <ng-container matColumnDef="expandedDetail">
-                    <td mat-cell *matCellDef="let item" [attr.colspan]="displayedColumns.length">
-                      <div class="delay-slider-container">
-                        <div class="slider-header">
-                          <mat-icon svgIcon="clock"></mat-icon>
-                          <span>{{ 'shared.vfsControl.queue.slider.title' | translate }}</span>
-                        </div>
-                        <div class="slider-content">
-                          <mat-slider
-                            [min]="10"
-                            [max]="86400"
-                            [step]="10"
-                            [displayWith]="formatSliderLabel"
-                            discrete
-                          >
-                            <input
-                              matSliderThumb
-                              [ngModel]="delaySliderValue()"
-                              (ngModelChange)="delaySliderValue.set($event)"
-                            />
-                          </mat-slider>
-                          <div class="slider-value">
-                            {{ delaySliderLabel() }}
-                          </div>
-                        </div>
-                        <div class="slider-actions">
-                          <button matButton="text" (click)="showDelaySlider.set(null)">
-                            {{ 'shared.vfsControl.queue.slider.cancel' | translate }}
-                          </button>
-                          <button
-                            matButton="elevated"
-                            data-tone="primary"
-                            (click)="setCustomDelay(item)"
-                          >
-                            {{ 'shared.vfsControl.queue.slider.apply' | translate }}
-                          </button>
-                        </div>
-                      </div>
-                    </td>
-                  </ng-container>
-
-                  <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
-                  <tr
-                    mat-row
-                    *matRowDef="let row; columns: displayedColumns"
-                    class="element-row"
-                  ></tr>
-                  <tr
-                    mat-row
-                    *matRowDef="let row; columns: ['expandedDetail']; when: isDetailRow"
-                    class="detail-row"
-                  ></tr>
-                </table>
-              }
-            </div>
-          </div>
-
-          @if (vfs.stats?.diskCache; as diskCache) {
-            <div class="cache-info-section">
-              <div class="section-header">
-                <h3>
-                  <mat-icon svgIcon="database"></mat-icon>
-                  {{ 'shared.vfsControl.cacheInfo.title' | translate }}
-                </h3>
               </div>
-              <div class="cache-info-content">
-                <div class="info-row">
-                  <div class="info-text">
-                    <div class="path-header">
-                      <strong>{{ 'shared.vfsControl.cacheInfo.location' | translate }}</strong>
-                    </div>
-                    <code
-                      >{{ diskCache.path }}
-                      <button
-                        matIconButton
-                        (click)="openFolder(diskCache.path)"
-                        [attr.title]="'shared.vfsControl.cacheInfo.openFolder' | translate"
-                        class="folder-button"
-                      >
-                        <mat-icon svgIcon="folder"></mat-icon>
-                      </button>
-                    </code>
-                  </div>
-                </div>
-                <div class="info-row">
-                  <div class="info-text">
-                    <div class="path-header">
-                      <strong>{{ 'shared.vfsControl.cacheInfo.metaLocation' | translate }}</strong>
-                    </div>
-                    <code
-                      >{{ diskCache.pathMeta }}
-                      <button
-                        matIconButton
-                        (click)="openFolder(diskCache.pathMeta)"
-                        [attr.title]="'shared.vfsControl.cacheInfo.openMetaFolder' | translate"
-                        class="folder-button"
-                      >
-                        <mat-icon svgIcon="folder"></mat-icon></button
-                    ></code>
-                  </div>
-                </div>
-                <div class="info-row">
-                  <mat-icon svgIcon="circle-info"></mat-icon>
-                  <div class="info-text">
-                    <span class="info-note">
-                      <strong>{{ 'shared.vfsControl.cacheInfo.note' | translate }}</strong>
-                      {{ 'shared.vfsControl.cacheInfo.noteText' | translate }}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
+            }
           }
-
-          <!-- Advanced Configuration Section -->
-          @if (vfs.stats?.opt) {
-            <div class="advanced-config-section">
-              <div
-                class="section-header clickable"
-                tabindex="0"
-                (click)="showAdvancedConfig.set(!showAdvancedConfig())"
-                (keydown.enter)="showAdvancedConfig.set(!showAdvancedConfig())"
-              >
-                <h3>
-                  <mat-icon
-                    [svgIcon]="showAdvancedConfig() ? 'chevron-down' : 'chevron-right'"
-                  ></mat-icon>
-                  <mat-icon svgIcon="gear"></mat-icon>
-                  {{ 'shared.vfsControl.advancedConfig.title' | translate }}
-                </h3>
-              </div>
-
-              @if (showAdvancedConfig()) {
-                <div class="advanced-config-content">
-                  <div class="config-search">
-                    <mat-form-field class="no-subscript">
-                      <mat-label>{{
-                        'shared.vfsControl.advancedConfig.search' | translate
-                      }}</mat-label>
-                      <input
-                        matInput
-                        [ngModel]="configSearchTerm()"
-                        (ngModelChange)="configSearchTerm.set($event)"
-                        [placeholder]="
-                          'shared.vfsControl.advancedConfig.searchPlaceholder' | translate
-                        "
-                      />
-                      <mat-icon matPrefix svgIcon="search"></mat-icon>
-                      @if (configSearchTerm()) {
-                        <button
-                          matIconButton
-                          matSuffix
-                          (click)="configSearchTerm.set('')"
-                          [attr.title]="'shared.vfsControl.advancedConfig.clearSearch' | translate"
-                        >
-                          <mat-icon svgIcon="close"></mat-icon>
-                        </button>
-                      }
-                    </mat-form-field>
-                  </div>
-
-                  @if (vfsConfigGroups().length === 0) {
-                    <div class="empty-state">
-                      <mat-icon svgIcon="search"></mat-icon>
-                      <span>{{ 'shared.vfsControl.advancedConfig.noResults' | translate }}</span>
-                    </div>
-                  } @else {
-                    @for (group of vfsConfigGroups(); track group.name) {
-                      <div class="config-group">
-                        <h4 class="group-title">
-                          <mat-icon svgIcon="folder"></mat-icon>
-                          {{
-                            'shared.vfsControl.advancedConfig.categories.' + group.name | translate
-                          }}
-                        </h4>
-                        <div class="config-table">
-                          @for (item of group.items; track item.key) {
-                            <div class="config-row">
-                              <div class="config-key" [attr.title]="item.key">{{ item.key }}</div>
-                              <div class="config-value" [attr.title]="'Raw: ' + item.rawValue">
-                                {{ item.value }}
-                              </div>
-                            </div>
-                          }
-                        </div>
-                      </div>
-                    }
-                  }
-                </div>
-              }
-            </div>
-          }
-        }
+        </div>
+      } @else if (!loadError()) {
+        <div class="loading-container">
+          <mat-icon svgIcon="spinner"></mat-icon>
+        </div>
       }
-    } @else if (loading()) {
-      <div class="loading-container">
-        <mat-icon svgIcon="spinner" class="colorful-spinner"></mat-icon>
-        <p>{{ 'shared.vfsControl.loading' | translate }}</p>
-      </div>
     }
-  </mat-card-content>
+  </mat-card>
+}
 
-  @if (selectedVfs(); as vfs) {
-    <div class="quick-actions">
-      @if (!changeNotify()) {
-        <div class="poll-interval-container">
-          <mat-icon svgIcon="circle-info"></mat-icon>
-          <span>{{ 'shared.vfsControl.actions.pollIntervalNotSupported' | translate }}</span>
-        </div>
-      } @else if (pollIntervalLoading()) {
-        <div class="poll-interval-container">
-          <mat-icon svgIcon="spinner"></mat-icon>
-          <span>{{ 'common.loading' | translate }}</span>
-        </div>
-      } @else {
-        <mat-form-field class="no-subscript">
-          <mat-label>{{ 'shared.vfsControl.actions.pollInterval' | translate }}</mat-label>
-          <input
-            matInput
-            [ngModel]="pollIntervalInput()"
-            (ngModelChange)="pollIntervalInput.set($event)"
-            [placeholder]="'shared.vfsControl.pollIntervalPlaceholder' | translate"
-            [disabled]="!hasUsableVfs() || loading()"
-          />
-          <button
-            matIconButton
-            matSuffix
-            (click)="updatePollInterval()"
-            [attr.title]="'shared.vfsControl.actions.updateInterval' | translate"
-            [disabled]="!hasUsableVfs() || !pollIntervalInput().trim() || loading()"
-          >
-            <mat-icon svgIcon="bolt"></mat-icon>
-          </button>
-        </mat-form-field>
-      }
-      <button
-        matIconButton
-        (click)="refreshDirectory()"
-        [attr.title]="'shared.vfsControl.actions.refreshMetadata' | translate"
-        [disabled]="!hasUsableVfs() || loading()"
-      >
-        @if (loading()) {
-          <mat-icon svgIcon="spinner"></mat-icon>
-        } @else {
-          <mat-icon svgIcon="refresh" data-tone="purple"></mat-icon>
-        }
+<ng-template #delayMenu let-row>
+  <div class="material-context-menu" cdkMenu>
+    @for (delay of delays; track delay.expiry) {
+      <button class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="setExpiry(row, delay.expiry)">
+        <span class="item-label">{{ delay.labelKey | translate }}</span>
       </button>
-
-      <button
-        matIconButton
-        (click)="clearMetadataCache()"
-        [attr.title]="'shared.vfsControl.actions.clearCache' | translate"
-        [disabled]="!hasUsableVfs() || loading()"
-      >
-        <mat-icon svgIcon="trash" data-tone="warn"></mat-icon>
-      </button>
-
-      <button
-        matIconButton
-        (click)="loadAll()"
-        [attr.title]="'shared.vfsControl.actions.refreshAll' | translate"
-        [disabled]="loading()"
-      >
-        @if (loading()) {
-          <mat-icon svgIcon="spinner"></mat-icon>
-        } @else {
-          <mat-icon svgIcon="rotate-right" data-tone="accent"></mat-icon>
-        }
-      </button>
-    </div>
-  }
-
-  @if (loading() && vfsInstances().length > 0) {
-    <div class="loading-container">
-      <mat-icon svgIcon="spinner" class="colorful-spinner"></mat-icon>
-      <span>{{ 'shared.vfsControl.loading' | translate }}</span>
-    </div>
-  }
-</mat-card>
+    }
+  </div>
+</ng-template>

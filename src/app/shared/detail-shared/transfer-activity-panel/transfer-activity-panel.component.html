@@ -1,26 +1,13 @@
 <section class="activity" [attr.aria-label]="titleKey() | translate">
   @if (showToolbar()) {
-    <div class="activity-toolbar">
-      <div
-        class="activity-tabs hide-scrollbar"
-        role="tablist"
-        [attr.aria-label]="titleKey() | translate"
-      >
-        @for (tab of tabs(); track tab.id) {
-          <button
-            type="button"
-            role="tab"
-            class="activity-tab"
-            [class.is-selected]="tab.id === currentTab().id"
-            [attr.aria-selected]="tab.id === currentTab().id"
-            [attr.tabindex]="tab.id === currentTab().id ? 0 : -1"
-            (click)="selectTab(tab.id)"
-            (keydown)="onTabKey($event)"
-          >
-            {{ tab.labelKey | translate: { count: tab.count } }}
-          </button>
-        }
-      </div>
+    <div class="monitor-toolbar">
+      <app-tab-strip
+        class="activity-tabs"
+        [tabs]="tabs()"
+        [selected]="currentTab().id"
+        [label]="titleKey() | translate"
+        (selectTab)="selectTab($event)"
+      ></app-tab-strip>
 
       <div class="activity-actions">
         @if (canOpenDetail()) {
@@ -39,7 +26,6 @@
           <button
             type="button"
             class="action-button"
-            [class.search-open]="searchVisible()"
             (click)="toggleSearch()"
             [attr.title]="'shared.search.toggle' | translate"
             [attr.aria-label]="'shared.search.toggle' | translate"

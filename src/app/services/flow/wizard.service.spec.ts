@@ -368,6 +368,17 @@ describe('WizardService', () => {
     expect(await service.localFolders('/home/me')).toEqual([]);
   });
 
+  it('says that a local folder is missing only when rclone knows it', async () => {
+    getStat.mockResolvedValueOnce({ item: null });
+    expect(await service.isLocalFolderMissing('/home/me/Gone')).toBe(true);
+    expect(getStat.mock.lastCall?.slice(0, 2)).toEqual(['/', 'home/me/Gone']);
+    getStat.mockResolvedValueOnce({ item: { IsDir: true } });
+    expect(await service.isLocalFolderMissing('/home/me/Notes')).toBe(false);
+    getStat.mockRejectedValueOnce(new Error('offline'));
+    expect(await service.isLocalFolderMissing('/home/me/Notes')).toBe(false);
+    expect(await service.isLocalFolderMissing('/')).toBe(false);
+  });
+
   describe('preview', () => {
     it('runs a hidden dry run, lists its files and removes it', async () => {
       save.mockResolvedValue({ id: 'tmp' });

@@ -31,29 +31,14 @@ export const REPORT_PILLS: Readonly<Record<JobReportKey, PillTone>> = {
 /** The operations whose jobs keep file reports (the others return nothing worth keeping). */
 export const FILE_REPORT_OPERATIONS: ReadonlySet<string> = new Set(['sync', 'copy', 'move']);
 
-/**
- * The options with file reports on or off. On asks for the combined report, which lists every
- * file with its result, and keeps any other report already on; off clears every report.
- */
-export function withFileReport(
+/** The options asking for exactly these reports, every other option as it was. */
+export function withReports(
   rclone: Readonly<Record<string, unknown>> | undefined,
-  on: boolean
+  reports: readonly JobReportKey[]
 ): Record<string, unknown> {
-  if (on) return { ...rclone, combined: true };
   const options = { ...rclone };
   for (const key of JOB_REPORT_KEYS) delete options[key];
-  return options;
-}
-
-/** The options with one report on or off, every other option as it was. */
-export function withReport(
-  rclone: Readonly<Record<string, unknown>> | undefined,
-  key: JobReportKey,
-  on: boolean
-): Record<string, unknown> {
-  const options = { ...rclone };
-  if (on) options[key] = true;
-  else delete options[key];
+  for (const key of reports) options[key] = true;
   return options;
 }
 

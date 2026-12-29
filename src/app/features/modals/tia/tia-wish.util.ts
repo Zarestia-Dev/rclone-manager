@@ -204,6 +204,42 @@ const SUBPATH = '((?:[\\\\/][^\\s,;"“”\\\\/]+)+)';
 /** A full path, up to the space, the comma or the ending of the next word. */
 const PATH = /(?<![^\s"“'])((?:~|[a-z]:)?[\\/][^\s,;"“”']*)/giu;
 
+/** The same between quotation marks, where a name may have spaces. */
+const QUOTED_PATH = /(?:(?<=["“„«])|(?<=(?<!\S)'))((?:~|[a-z]:)?[\\/][^"“”„«»']*)(?=["“”»']|$)/giu;
+/** A letter of a folder's name in a sentence; a name with brackets has both of them. */
+const NAME_LETTER = `(?:(?![${UNSPACED}])[^\\s,;、。"“”„«»'()\\\\/:]|\\([^\\s()]*\\)|'s(?!${LETTER}))`;
+/** One in a script without spaces ends before the particle that follows it. */
+const UNSPACED_NAME =
+  '[\\p{Script=Han}\\p{Script=Katakana}ー][\\p{Script=Han}\\p{Script=Katakana}ー\\w.-]*';
+const NAME = `(?:${UNSPACED_NAME}|${NAME_LETTER}+)`;
+/** A sentence with no such sign names no folder in a cloud. */
+const PATH_SIGN = /[:\\/]/;
+/** The folder in a cloud right after its name: `/Photos/2024`, `:"My photos"`. */
+const CLOUD_PATH = new RegExp(
+  `[:\\\\/]+(?:["“„][^"“”„]+["“”]|${NAME}(?:[\\\\/]+${NAME})*(?<![.!?])[\\\\/]?)`,
+  'uy'
+);
+/** With the name in quotation marks, up to the closing one: `"gdrive/My photos"`. */
+const CLOUD_PATHS_QUOTED: Readonly<Record<string, RegExp>> = {
+  '"': /[:\\/]+[^"]+"/y,
+  '“': /[:\\/]+[^”]+”/y,
+  '„': /[:\\/]+[^“”]+[“”]/y,
+  '«': /[:\\/]+[^»]+»/y,
+  "'": /[:\\/]+[^']+'/y,
+};
+/** What stands before a name when it is a part of a longer word or path. */
+const INSIDE = new RegExp(`(?:${LETTER}|[\\\\/])$`, 'u');
+
+/** The folder in a cloud as the wizard keeps it, without the signs around it. */
+const folderIn = (path: string): string =>
+  path
+    .replace(/^([:\\/]+)["“„]|["“”»']$/g, '$1')
+    .split(/[\\/]+/)
+    .map(name => name.trim())
+    .filter(Boolean)
+    .join('/')
+    .replace(/^:\/?/, '');
+
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // A sentence is read again for each key pressed, always with the same hundreds of phrases.
@@ -303,6 +339,12 @@ interface Place<P> {
   readonly provider?: P;
 }
 
+const namesOf = ({ name, description }: WishProvider): string[] => [
+  description,
+  ...(EVERYDAY_TYPES.has(name) ? [] : [name]),
+  ...(NICKNAMES[name] ? [NICKNAMES[name]] : []),
+];
+
 /** Every way a cloud can be named: each remote by its name, each provider by what it is called. */
 function placeOptions<P extends WishProvider>(
   remotes: readonly WishRemote[],
@@ -326,11 +368,7 @@ function placeOptions<P extends WishProvider>(
     ...providers.flatMap(provider => {
       const remote = remotes.find(({ type }) => type === provider.name);
       const place = remote ? { remote } : { provider };
-      return [
-        provider.description,
-        ...(EVERYDAY_TYPES.has(provider.name) ? [] : [provider.name]),
-        ...(NICKNAMES[provider.name] ? [NICKNAMES[provider.name]] : []),
-      ].flatMap(name => ways(place, name));
+      return namesOf(provider).flatMap(name => ways(place, name));
     }),
   ];
 }
@@ -588,7 +626,8 @@ function kindFolders({ words, home, lang }: WishContext): Option<Token>[] {
 
 type Token =
   | PlaceToken
-  | { readonly kind: 'folder'; readonly path: string | undefined }
+  /** `full` is written out from the root on, so it is a folder of this device. */
+  | { readonly kind: 'folder'; readonly path: string | undefined; readonly full?: boolean }
   | TimeToken
   | { readonly kind: 'goal'; readonly goal: WizardGoalId }
   | { readonly kind: 'answer'; readonly word: AnswerWord }
@@ -626,6 +665,55 @@ const is =
 const list = (value: Token, phrases: string, whole = false, slot?: string): Option<Token>[] =>
   phrasesOf(phrases).map(phrase => ({ value, pattern: pattern(phrase, whole, slot) }));
 
+/**
+ * The folders written after the names of clouds, and what to cut so that only the names are left:
+ * the folder, and the quotation marks around both.
+ */
+function cloudFolders(
+  text: string,
+  { remotes, providers, home, lang }: WishContext
+): { readonly cuts: readonly Span[]; readonly folders: readonly Span[] } {
+  const cuts: Span[] = [];
+  const folders: Span[] = [];
+  if (!PATH_SIGN.test(text)) return { cuts, folders };
+  const own = new Set((home?.folders ?? []).map(name => fold(name, lang)));
+  const taken: Span[] = [PATH, QUOTED_PATH].flatMap(regex =>
+    Array.from(text.matchAll(regex), ({ index, 0: path }) => ({
+      start: index,
+      end: index + path.length,
+    }))
+  );
+  const names = [...remotes.map(({ name }) => name), ...providers.flatMap(namesOf)].map(name =>
+    fold(name)
+  );
+  // "my drive/Photos" is in "my drive", not in "drive".
+  for (const name of [...new Set(names)].sort((a, b) => b.length - a.length)) {
+    for (let at = text.indexOf(name); name && at >= 0; at = text.indexOf(name, at + 1)) {
+      const end = at + name.length;
+      if (!PATH_SIGN.test(text[end] ?? '')) continue;
+      // "photos/2020" is the folder of this device when a cloud has the same name.
+      if (text[end] !== ':' && own.has(name)) continue;
+      if (!UNSPACED_START.test(name) && INSIDE.test(text.slice(0, at))) continue;
+      if (taken.some(span => at < span.end && end > span.start)) continue;
+      const quote = text[at - 1] ?? '';
+      const quoted =
+        quote === "'" && /\S/.test(text[at - 2] ?? ' ') ? undefined : CLOUD_PATHS_QUOTED[quote];
+      const [inside, plain] = [quoted, CLOUD_PATH].map(regex => {
+        if (!regex) return undefined;
+        regex.lastIndex = end;
+        return regex.exec(text)?.[0].length;
+      });
+      const length = inside ?? plain;
+      if (!length) continue;
+      if (inside) cuts.push({ start: at - 1, end: at });
+      cuts.push({ start: end, end: end + length });
+      folders.push({ start: end, end: end + length });
+      taken.push({ start: at - 1, end: end + length });
+    }
+  }
+  return { cuts: cuts.sort((a, b) => a.start - b.start), folders };
+}
+
 /** Everything in the sentence that means something, in the order it was written. */
 function tokens(original: string, context: WishContext): TokenHit[] {
   const { words, goals, home, lang } = context;
@@ -640,7 +728,20 @@ function tokens(original: string, context: WishContext): TokenHit[] {
   const hour =
     `(?:(\\d{1,2})(?:[:.h時点點](\\d{2}))?(?!\\d)|` +
     `(${numbers.join('|')})(?:${LETTER}){0,3}(?!${LETTER}))${half}`;
-  return findAll<Token>(fold(original, lang), [
+  // The folders in clouds are cut out, so that the phrases find the names as if they stood alone.
+  const folded = fold(original, lang);
+  const { cuts, folders } = cloudFolders(folded, context);
+  const short = cuts.reduceRight(
+    (rest, { start, end }) => rest.slice(0, start) + rest.slice(end),
+    folded
+  );
+  /** A place in the short text, in the sentence; one at a cut is before it, or after it. */
+  const whole = (at: number, isAfter: boolean): number =>
+    cuts.reduce(
+      (to, { start, end }) => (to > start || (isAfter && to === start) ? to + end - start : to),
+      at
+    );
+  const hits = findAll<Token>(short, [
     placeOptions(context.remotes, context.providers, words.place).map(option => ({
       pattern: option.pattern,
       value: {
@@ -652,7 +753,10 @@ function tokens(original: string, context: WishContext): TokenHit[] {
         },
       },
     })),
-    [{ value: { kind: 'path' }, pattern: PATH }],
+    [
+      { value: { kind: 'path' }, pattern: PATH },
+      { value: { kind: 'path' }, pattern: QUOTED_PATH },
+    ],
     kindFolders(context),
     [
       { value: time('clock'), pattern: DIGITAL_CLOCK },
@@ -681,21 +785,42 @@ function tokens(original: string, context: WishContext): TokenHit[] {
     })),
     // Last, so that a folder called "Download" does not take the word from what to do.
     namedFolders(context),
-  ]).map((hit): TokenHit => {
-    if (hit.value.kind === 'path') {
-      const path = original.slice(hit.start, hit.end).replace(/^~/, home?.path ?? '~');
-      return { ...hit, value: { kind: 'folder', path } };
-    }
-    const subpath = hit.value.kind === 'folder' && hit.value.path && hit.slots[0];
-    if (!subpath) return hit;
-    return {
-      ...hit,
-      value: {
-        kind: 'folder',
-        path: `${hit.value.path}${original.slice(hit.end - subpath.length, hit.end)}`,
-      },
-    };
-  });
+  ]).map(hit => ({
+    ...hit,
+    start: whole(hit.start, true),
+    end: whole(hit.end, hit.value.kind === 'place'),
+  }));
+  // The sign in "gdrive / Photos" is not the root folder of this device.
+  const isSign = ({ value, start, end }: TokenHit, index: number): boolean =>
+    value.kind === 'path' &&
+    end - start === 1 &&
+    hits[index - 1]?.value.kind === 'place' &&
+    !original.slice(hits[index - 1].end, start).trim();
+  return hits
+    .filter((hit, index) => !isSign(hit, index))
+    .map((hit): TokenHit => {
+      if (hit.value.kind === 'path') {
+        const path = original.slice(hit.start, hit.end).replace(/^~/, home?.path ?? '~');
+        return { ...hit, value: { kind: 'folder', path, full: true } };
+      }
+      if (hit.value.kind === 'place') {
+        const at = folders.find(({ start, end }) => start >= hit.start && end <= hit.end);
+        const path = at && folderIn(original.slice(at.start, at.end));
+        return path
+          ? { ...hit, value: { ...hit.value, cloud: { ...hit.value.cloud, path } } }
+          : hit;
+      }
+      if (hit.value.kind !== 'folder' || !hit.value.path) return hit;
+      const subpath = hit.slots[0];
+      if (!subpath) return hit;
+      return {
+        ...hit,
+        value: {
+          kind: 'folder',
+          path: `${hit.value.path}${original.slice(hit.end - subpath.length, hit.end)}`,
+        },
+      };
+    });
 }
 
 /**
@@ -845,7 +970,11 @@ export function readWish(written: string, context: WishContext): ReadWish | null
   const text = fold(original, context.lang);
   const said = ({ start, end }: Span): string => original.slice(start, end).trim();
   const gaps: WishGap[] = [];
-  const all = withoutRefused(text, tokens(original, context), said, gaps);
+  const read = tokens(original, context);
+  const all = withoutRefused(text, read, said, gaps);
+  gaps.push(
+    ...unreadPaths(original, read).map((path): WishGap => ({ said: path, reason: 'unknown' }))
+  );
   gaps.push(...limits(original, all).map((limit): WishGap => ({ said: limit, reason: 'unknown' })));
   gaps.push(
     ...all.filter(is('cannot')).map((hit): WishGap => ({ said: said(hit), reason: 'cannot' }))
@@ -890,7 +1019,7 @@ export function readWish(written: string, context: WishContext): ReadWish | null
   for (const words of new Set(found.filter(one => !kept.includes(one)).map(one => one.words))) {
     gaps.push({ said: words, reason: 'alone' });
   }
-  const jobs = kept.map(({ job }) => job);
+  const jobs = apart(kept.map(({ job }) => job));
   const time = readTime(all, context.words.numbers, said, gaps);
 
   const [job] = jobs;
@@ -903,13 +1032,62 @@ export function readWish(written: string, context: WishContext): ReadWish | null
   ];
   if (jobs.length === 1 && !known.some(Boolean)) return null;
 
+  const fitting = time && fitTime(jobs, time, gaps);
   return {
     jobs,
-    time: time && fitTime(jobs, time, gaps),
-    gaps,
+    time: fitting,
+    gaps: gaps.filter(
+      (gap, i) =>
+        i === gaps.findIndex(({ said, reason }) => said === gap.said && reason === gap.reason)
+    ),
     goOn: all.some(is('goOn')),
     notify: all.some(is('notify')),
   };
+}
+
+/** What looks like a folder in a cloud and was not read as one: a folder may not go unsaid. */
+function unreadPaths(original: string, all: readonly TokenHit[]): string[] {
+  const isRead = (start: number, end: number, hits = all): boolean =>
+    hits.some(hit => hit.start < end && hit.end > start);
+  const afterClouds = all.filter(is('place')).flatMap(({ value, end }) => {
+    const rest = original.slice(end);
+    const more = value.cloud.path
+      ? // The name went on: "gdrive/Backup照片".
+        (/^[^\s,;、。.!?"“”„«»'()]+/.exec(rest)?.[0] ?? '')
+      : (/^\s*[\\/>›]\s*[^\s,;、。]+/.exec(rest)?.[0] ?? /^:[^\s,;、。]+/.exec(rest)?.[0] ?? '');
+    // After a sign it is a name, also when it begins like a word for something to do: "MirrorDst".
+    const readers = value.cloud.path ? all : all.filter(is('place'));
+    const isOpen = !!more && !isEmptyGap(more) && !isRead(end, end + more.length, readers);
+    return isOpen ? [more.trim()] : [];
+  });
+  // "nope/Backup": no cloud of that name is there.
+  const ofOthers = Array.from(
+    original.matchAll(
+      /(?<![^\s"“„'(])(\p{L}[^\s,;:"“”„'\\/]+)[:\\/]+[^\s,;"“”„'\\/:]{3,}[^\s,;"“”„']*/gu
+    )
+  ).flatMap(({ 0: path, 1: name, index }) => (isRead(index, index + name.length) ? [] : [path]));
+  return [...afterClouds, ...ofOthers];
+}
+
+/**
+ * Jobs that go to one folder of a cloud, each in a folder of its own there: "my documents and my
+ * photos to gdrive/Backup". Two copies in one place would overwrite or delete each other's files.
+ */
+function apart(jobs: readonly ReadJob[]): ReadJob[] {
+  const placeOf = ({ goal, answers, cloud, localPath }: ReadJob): string | null => {
+    const flow = flowOfGoal(goal, answers);
+    return (flow === 'upload' || flow === 'twoWay') && cloud?.path && localPath
+      ? JSON.stringify([cloud.remote, cloud.provider, cloud.path])
+      : null;
+  };
+  const places = jobs.map(placeOf);
+  return jobs.map((job, index) => {
+    const isShared = !!places[index] && places.filter(one => one === places[index]).length > 1;
+    const name = job.localPath?.split(/[\\/]/).filter(Boolean).at(-1);
+    return isShared && name
+      ? { ...job, cloud: { ...job.cloud, path: `${job.cloud?.path}/${name}` } }
+      : job;
+  });
 }
 
 /**
@@ -1041,29 +1219,34 @@ interface Side {
 function readJobs(
   spoken: WizardGoalId,
   part: readonly TokenHit[],
-  { here, remotes, remoteHere }: WishContext,
+  { here, home, remotes, remoteHere }: WishContext,
   said: (span: Span) => string,
   gaps: WishGap[]
 ): ReadJob[] {
   const answers = readAnswers(part);
   const hereHit = here && part.find(is('here'));
-  const folders: { path?: string; said: string }[] = part
-    .filter(is('folder'))
-    .map(hit => ({ path: hit.value.path, said: said(hit) }));
+  const written = part.filter(is('folder'));
+  const folders: { path?: string; said: string }[] = written.map(hit => ({
+    path: hit.value.path,
+    said: said(hit),
+  }));
   if (hereHit && 'localPath' in here && !folders.length) {
     folders.push({ path: here.localPath, said: said(hereHit) });
   }
 
   // The cloud the files come from leads; the order decides when the words do not.
-  const places = part
-    .filter(is('place'))
-    .filter(
-      ({ value: { cloud } }, index, every) =>
-        index ===
-        every.findIndex(
-          ({ value }) =>
-            value.cloud.remote === cloud.remote && value.cloud.provider === cloud.provider
-        )
+  const isSame = (a: WishCloud, b: WishCloud): boolean =>
+    a.remote === b.remote && a.provider === b.provider;
+  const named = part.filter(is('place'));
+  const places = named
+    .filter(({ value: { cloud } }, index) => {
+      const first = named.findIndex(({ value }) => isSame(value.cloud, cloud));
+      return index === first;
+    })
+    // "In gdrive, to gdrive/Backup": the one that says more.
+    .map(
+      hit =>
+        named.find(({ value: { cloud } }) => isSame(cloud, hit.value.cloud) && cloud.path) ?? hit
     )
     .sort((a, b) => rank(a.value.role) - rank(b.value.role));
   const sides: Side[] = places.map(hit => ({ cloud: hit.value.cloud, said: said(hit) }));
@@ -1112,15 +1295,36 @@ function readJobs(
 
   // "My photos from gdrive" are in the cloud, where nobody can tell which folder is meant.
   const inCloud = flow === 'download' || flow === 'cloudToCloud';
-  if (inCloud && cloud && part.some(is('folder'))) {
-    const folder = part.filter(is('folder')).map(said).join(', ');
-    cloud = { ...cloud, cloud: { ...cloud.cloud, folder } };
+  // "gdrive/Photos to /home/me/Photos" says both: the full path is where the files go.
+  const goesTo =
+    flow === 'download'
+      ? written.find(
+          ({ value }) =>
+            value.full && (!!cloud?.cloud.path || value.path?.startsWith(home?.path ?? '\0'))
+        )
+      : undefined;
+  const inside = written.filter(hit => hit !== goesTo);
+  if (inCloud && cloud && inside.length) {
+    const folder = inside.map(said).join(', ');
+    if (cloud.cloud.path === undefined) cloud = { ...cloud, cloud: { ...cloud.cloud, folder } };
+    else gaps.push(...inside.map((hit): WishGap => ({ said: said(hit), reason: 'unknown' })));
+  }
+  // A folder in a cloud this job has no place for.
+  const used = [cloud, between ? target : undefined];
+  for (const hit of named) {
+    const { path } = hit.value.cloud;
+    const isUsed = used.some(
+      side => side && isSame(side.cloud, hit.value.cloud) && side.cloud.path === path
+    );
+    if (path && !isUsed) gaps.push({ said: said(hit), reason: 'unknown' });
   }
 
   const usesFolder = flow === 'upload' || flow === 'twoWay' || flow === 'compare';
   // The folder a download goes to is one that is open here; a word names one in the cloud.
   const isOpenFolder = flow === 'download' && !!hereHit && 'localPath' in here;
-  const sources = usesFolder && folders.length ? folders : [isOpenFolder ? folders[0] : undefined];
+  const into = goesTo && { path: goesTo.value.path, said: said(goesTo) };
+  const sources =
+    usesFolder && folders.length ? folders : [into ?? (isOpenFolder ? folders[0] : undefined)];
   return sources.map(folder => {
     if (folder && folder.path === undefined) gaps.push({ said: folder.said, reason: 'noFolder' });
     return {

@@ -143,7 +143,6 @@ pub(crate) fn validate_sources(
         .collect()
 }
 
-#[cfg(windows)]
 pub(crate) fn unverified_destination() -> String {
     crate::localized_error!("backendErrors.backup.vssDestinationUnverified")
 }

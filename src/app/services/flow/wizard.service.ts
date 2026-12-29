@@ -270,6 +270,17 @@ export class WizardService extends TauriBaseService {
     return this.listFolders(root, relative);
   }
 
+  /** Whether a local folder is known not to exist; false when that cannot be told. */
+  async isLocalFolderMissing(dir: string): Promise<boolean> {
+    const { root, relative } = this.paths.splitLocalForStat(dir.trim());
+    if (!relative) return false;
+    try {
+      return (await this.fileOps.getStat(root, relative, NAMES_ONLY, ORIGIN)).item === null;
+    } catch {
+      return false;
+    }
+  }
+
   private async listFolders(root: string, relative: string): Promise<string[]> {
     try {
       const { list } = await this.fileOps.getRemotePaths(

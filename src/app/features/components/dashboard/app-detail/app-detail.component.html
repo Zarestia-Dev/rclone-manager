@@ -168,52 +168,44 @@
     <mat-tab [label]="'dashboard.appDetail.monitoring' | translate">
       <div class="operation-monitor">
         @if (mode() === 'remote' && showProfileSelector()) {
-          <div class="profile-selector-container">
-            <div class="profile-selector-header">
-              <span class="profile-selector-label">{{
-                'dashboard.appDetail.selectedProfile' | translate
-              }}</span>
-              <span appPill size="xs" [tone]="operationColor()">{{
-                'dashboard.appDetail.profilesCount'
-                  | translate: { count: enrichedProfiles().length }
-              }}</span>
-            </div>
-
-            <div class="profile-pills">
-              @for (profile of enrichedProfiles(); track profile.name) {
-                <button
-                  appPill
-                  [selected]="selectedProfile() === profile.name"
-                  [tone]="profile.status === 'running' ? operationColor() : null"
-                  (click)="onProfileSelect(profile.name)"
-                >
-                  @if (profile.status === 'running') {
-                    <mat-icon
-                      [svgIcon]="currentOpMetadata().icon || 'refresh'"
-                      [class]="iconAnimationClass()"
-                    ></mat-icon>
-                  } @else if (profile.status === 'scheduled') {
-                    @if (profile.hasWatcher && !profile.hasSchedule) {
-                      <mat-icon svgIcon="eye"></mat-icon>
-                    } @else {
-                      <mat-icon svgIcon="clock"></mat-icon>
-                    }
-                  }
-                  <span>{{ profile.label }}</span>
-                </button>
-              }
+          <div
+            class="profile-pills"
+            role="group"
+            [attr.aria-label]="'dashboard.appDetail.aria.profileSelection' | translate"
+          >
+            @for (profile of enrichedProfiles(); track profile.name) {
               <button
                 appPill
-                (click)="onAddProfile()"
-                [attr.title]="'dashboard.appDetail.addProfile' | translate"
+                [selected]="selectedProfile() === profile.name"
+                [tone]="profile.status === 'running' ? operationColor() : null"
+                (click)="onProfileSelect(profile.name)"
               >
-                <mat-icon svgIcon="plus"></mat-icon>
+                @if (profile.status === 'running') {
+                  <mat-icon
+                    [svgIcon]="currentOpMetadata().icon || 'refresh'"
+                    [class]="iconAnimationClass()"
+                  ></mat-icon>
+                } @else if (profile.status === 'scheduled') {
+                  @if (profile.hasWatcher && !profile.hasSchedule) {
+                    <mat-icon svgIcon="eye"></mat-icon>
+                  } @else {
+                    <mat-icon svgIcon="clock"></mat-icon>
+                  }
+                }
+                <span>{{ profile.label }}</span>
               </button>
-            </div>
+            }
+            <button
+              appPill
+              (click)="onAddProfile()"
+              [attr.title]="'dashboard.appDetail.addProfile' | translate"
+            >
+              <mat-icon svgIcon="plus"></mat-icon>
+            </button>
           </div>
         }
 
-        @for (opConfig of controlConfigs(); track opConfig.profileName || opConfig.operationType) {
+        @if (controlConfig(); as opConfig) {
           <app-operation-control
             [config]="opConfig"
             [dryRun]="isDryRun()"
@@ -221,8 +213,8 @@
             [reports]="activeReports()"
             (toggleDryRun)="toggleDryRun()"
             (toggleResync)="toggleResync()"
-            (toggleFileReport)="toggleFileReport()"
-            (toggleReport)="toggleReport($event)"
+            (reportsChange)="setReports($event)"
+            (configure)="onConfigure(opConfig.profileName)"
             (startJob)="
               startJob.emit({
                 type: $event,
@@ -382,8 +374,12 @@
         }
 
         @if (currentOpMetadata().supportsVfs) {
-          <mat-divider></mat-divider>
-          <app-vfs-control-panel [remoteName]="selectedRemote().name"></app-vfs-control-panel>
+          <app-vfs-control-panel
+            [remoteName]="selectedRemote().name"
+            [operation]="currentOpType() === 'serve' ? 'serve' : 'mount'"
+            [profile]="selectedProfile()"
+            [quickRunId]="mode() === 'quickRun' ? quickRun()?.id : undefined"
+          ></app-vfs-control-panel>
         }
       </div>
     </mat-tab>

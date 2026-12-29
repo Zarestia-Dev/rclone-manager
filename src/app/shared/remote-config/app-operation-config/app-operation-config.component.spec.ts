@@ -149,6 +149,7 @@ describe('OperationConfigComponent', () => {
         {
           provide: WindowsVssService,
           useValue: {
+            review: vi.fn(),
             supported: vssSupported,
             status: vssStatus,
             setupAllowed: vssSetupAllowed,
@@ -263,6 +264,44 @@ describe('OperationConfigComponent', () => {
     (field.querySelector('button.action-button') as HTMLButtonElement).click();
     await fixture.whenStable();
   };
+
+  it.each(['sync', 'copy'] as const)(
+    'checks a saved %s without authorizing it and invalidates on edit',
+    async operation => {
+      vssSupported.set(true);
+      const { form, component, fixture } = setupComponent(operation, 'store', false);
+      const review = vi.mocked(component.vss.review);
+      const target = {
+        id: 'selected',
+        server: 'backup@example.org:22',
+        destination: 'store:safe',
+        sources: ['C:\\data'],
+        approved: false,
+      };
+      review.mockResolvedValue(target);
+      fixture.componentRef.setInput('currentProfileName', 'nightly');
+      form.patchValue({
+        source: [{ type: 'local', path: 'C:/data' }],
+        dest: { type: 'currentRemote', path: 'safe' },
+        useVss: true,
+      });
+      component.onCronChange('* * * * *');
+      expect(form.dirty).toBe(true);
+      await settle();
+      expect(review).toHaveBeenCalledWith(
+        { remote: 'store', profile: 'nightly', operation },
+        undefined
+      );
+      expect(component.vssReview()?.approved).toBe(false);
+      review.mockResolvedValue({ ...target, approved: true });
+      await component.refreshVssReview(target.id);
+      expect(component.vssReview()?.approved).toBe(true);
+      form.get('dest.path')?.setValue('other');
+      await settle();
+      expect(component.vssReview()).toBeNull();
+      expect(form.value).not.toHaveProperty('approval');
+    }
+  );
 
   it('hides an enabled VSS switch on an unsupported backend and preserves the profile value', async () => {
     vssSupported.set(true);

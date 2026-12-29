@@ -240,11 +240,11 @@
     },
     "diskUsage": {
       "title": "Disk Kullanımı",
+      "mountHint": "Depolama alanında kullanılan toplam yer; diğer uygulama ve hizmetlerin orada tuttukları da dahildir. Uzak bağlantı için gösterilen kullanımdan yüksek olabilir.",
       "notSupported": "Desteklenmiyor",
       "total": "Toplam:",
       "used": "Kullanılan:",
       "free": "Boş:",
-      "loading": "Yükleniyor...",
       "errorLoading": "Disk kullanımı yüklenirken sorun oluştu",
       "retry": "Disk kullanımını yeniden yükle"
     },
@@ -1195,98 +1195,65 @@
     },
     "vfsControl": {
       "title": "VFS Denetimi",
-      "noVfsFound": "VFS Bulunamadı",
-      "noVfsRunning": "Bu uzak bağlantı için çalışan VFS örneği yok.",
-      "loading": "VFS verileri yükleniyor...",
-      "loadingStats": "VFS istatistikleri yükleniyor...",
-      "fetchingQueue": "Yükleme kuyruğu alınıyor...",
+      "empty": "Sanal dosya sistemi etkinliği yok",
       "vfsInstance": "VFS Örneği",
-      "queued": "{{count}} kuyrukta",
       "controlsUnavailable": "VFS Denetimleri Kullanılamıyor",
-      "indexedWarning": "Bu VFS örneği, rclone'un VFS API'si tarafından desteklenmeyen bir dizin sonekine (örn. {{suffix}}) sahip. Bu, aynı uzak bağlantı için birden fazla bağlama olduğunda bilinen bir kısıtlamadır.",
-      "stats": {
-        "metadata": "Meta Veri",
-        "items": "öge",
-        "diskCache": "Disk Önbelleği",
-        "cachedFiles": "Önbelleğe Alınan Dosyalar",
-        "pendingUploads": "Bekleyen Yüklemeler",
-        "inProgress": "Devam Ediyor",
-        "errors": "Hatalar",
-        "inUse": "Kullanımda",
-        "disabled": "Devre Dışı"
+      "indexedWarning": "Bu uzak bağlantı, farklı VFS ayarlarıyla birden fazla kez bağlanmış veya sunuluyor. rclone bunları birbirinden ayıramadığı için buradan denetlenemezler.",
+      "loadFailed": "VFS okunamadı: {{error}}",
+      "actionFailed": "İşlem başarısız: {{error}}",
+      "tabs": {
+        "uploads": "Yüklemeler ({{count}})",
+        "cache": "Önbellek",
+        "settings": "Ayarlar"
       },
       "queue": {
-        "title": "Yükleme Kuyruğu",
-        "uploadingCount": "{{uploading}} yükleniyor, toplam {{total}}",
-        "empty": "Yükleme için kuyrukta dosya yok",
-        "emptyHint": "Dosyalar, VFS önbellek moduna bağlı olarak otomatik olarak yüklenir",
-        "name": "Ad",
-        "size": "Boyut",
-        "status": "Durum",
-        "tries": "deneme",
-        "statusText": {
-          "uploading": "Şimdi yükleniyor",
-          "delayed": "Ertelenmiş",
-          "ready": "Hazır ({{seconds}}sn gecikmiş)",
-          "waiting": "Bekliyor ({{seconds}}sn)"
+        "toUpload": "Yüklenecek",
+        "uploadAll": "Tümünü şimdi yükle",
+        "empty": "Yüklenmeyi bekleyen dosya yok",
+        "emptyHint": "Burada değiştirdiğiniz dosyalar, kapatıldıktan birkaç saniye sonra yüklenir.",
+        "noCache": "Bu VFS diskte dosya tutmadığı için yükleme kuyruğu yok. Bunu değiştirmek için VFS önbellek modunu ayarlayın.",
+        "uploadNow": "Şimdi yükle",
+        "state": {
+          "uploading": "Yükleniyor",
+          "due": "Boş yer bekliyor",
+          "scheduled": "{{time}} sonra yüklenecek",
+          "retrying": "{{time}} sonra yeniden denenecek",
+          "held": "Bekletiliyor"
         },
-        "tooltips": {
-          "uploadNext": "Bu dosyayı sıradaki olarak yükle",
-          "delayLong": "Yüklemeyi 11.5 gün ertele",
-          "hideSlider": "Gecikme kaydırıcısını gizle",
-          "setDelay": "Özel gecikme ayarla"
+        "delay": {
+          "title": "Daha sonra yükle",
+          "tenMinutes": "10 dakika sonra",
+          "oneHour": "1 saat sonra",
+          "hold": "Ben yükleyene kadar beklet"
         },
-        "slider": {
-          "title": "Özel gecikme süresi ayarla",
-          "cancel": "İptal",
-          "apply": "Gecikmeyi Uygula"
+        "attempts": {
+          "one": "{{count}} deneme",
+          "other": "{{count}} deneme"
         }
       },
-      "cacheInfo": {
-        "title": "Önbellek Bilgisi",
-        "location": "Önbellek Konumu:",
-        "metaLocation": "Meta Veri Konumu:",
-        "openFolder": "Önbellek klasörünü aç",
-        "openMetaFolder": "Meta veri klasörünü aç",
-        "note": "Not:",
-        "noteText": "\"Meta Veriyi Temizle\" sadece dizin listeleme önbelleğini kaldırır. Önbelleğe alınan dosyalar, rclone bunları otomatik olarak temizleyene kadar önbellek dizininde kalır."
-      },
-      "advancedConfig": {
-        "title": "Gelişmiş Yapılandırma",
-        "search": "Seçenekleri ara",
-        "searchPlaceholder": "Seçenek adı veya değerine göre filtrele...",
-        "clearSearch": "Aramayı temizle",
-        "noResults": "Aramanızla eşleşen seçenek yok",
-        "categories": {
-          "Booleans": "Mantıksal Seçenekler",
-          "Durations": "Süreler",
-          "Sizes": "Boyutlar",
-          "Permissions": "İzinler",
-          "Numbers": "Sayılar",
-          "Strings": "Metinler"
-        },
-        "booleanEnabled": "✓ Etkin",
-        "booleanDisabled": "✗ Devre Dışı"
-      },
-      "actions": {
-        "pollInterval": "Yoklama Aralığı",
-        "pollIntervalNotSupported": "Yoklama aralığı desteklenmiyor",
-        "updateInterval": "Yoklama Aralığını Güncelle",
-        "refreshMetadata": "Meta Veriyi Yenile",
-        "clearCache": "Meta Veri Önbelleğini Temizle",
-        "refreshAll": "Tüm Verileri Yenile",
-        "messages": {
-          "actionFailed": "İşlem başarısız: {{error}}",
-          "cleared": {
-            "one": "{{count}} öge temizlendi",
-            "other": "{{count}} öge temizlendi"
-          },
-          "directoryRefreshed": "Dizin yenilendi",
-          "intervalSet": "Aralık {{val}} olarak ayarlandı",
-          "error": "Hata: {{error}}"
+      "cache": {
+        "limit": "sınır",
+        "files": "Dosyalar",
+        "location": "Önbellek konumu",
+        "metaLocation": "Meta veri konumu",
+        "outOfSpace": "Önbelleğin bulunduğu disk dolu.",
+        "errored": {
+          "one": "Önbellekteki {{count}} dosyada hata var. Nedeni rclone günlüğünde yazar.",
+          "other": "Önbellekteki {{count}} dosyada hata var. Nedeni rclone günlüğünde yazar."
         }
       },
-      "pollIntervalPlaceholder": "Anket aralığını girin (saniye)"
+      "listings": {
+        "title": "Klasör listeleri",
+        "hint": "rclone her klasörün içeriğini hatırlar. Yenile, tüm klasörleri hemen yeniden okur; Temizle, her klasörün bir sonraki açılışta yeniden okunmasını sağlar. Hiçbir dosya silinmez.",
+        "refreshed": "Klasör listeleri yenilendi",
+        "cleared": "Klasör listeleri temizlendi"
+      },
+      "settings": {
+        "pollInterval": "Yoklama aralığı",
+        "pollIntervalHint": "rclone'un uzak bağlantıdaki değişiklikleri ne sıklıkta soracağı, örneğin 1m. 0 kapatır. VFS durana kadar geçerlidir.",
+        "pollIntervalSet": "Yoklama aralığı {{interval}} olarak ayarlandı",
+        "apply": "Uygula"
+      }
     },
     "codeEditor": {
       "tools": "Editör araçları",
@@ -1688,6 +1655,7 @@
       "ofTheMonth": "gününde",
       "every": "her",
       "at": "saat",
+      "timeOfDay": "Saat",
       "advancedUsers": "Gelişmiş kullanıcılar için:",
       "advancedHelp": "Bireysel cron alanlarını yapılandırın veya manuel olarak tam bir cron ifadesi girin.",
       "fieldBuilder": "Alan Oluşturucu",
@@ -1760,7 +1728,11 @@
       },
       "cronPlaceholder": "Bir cron ifadesi girin (ör. 0 0 * * *)",
       "vssTitle": "Windows anlık görüntüsünden oku (VSS)",
-      "vssHelp": "Kilitli dosyalar dahil yerel kaynakları belirli bir andaki durumuyla okur. Anlık görüntü alınamazsa görev durur. Kaydedilmemiş veriler dahil edilmez. Hedef sabit bir yerel sürücüde olmalıdır. VSS ile ağ ve bulut hedefleri kullanılamaz.",
+      "vssHelp": "Sabit bir NTFS birimindeki kilitli dosyaları da okur. Anlık görüntü alınamazsa görev durur. Kaydedilmemiş değişiklikler dahil edilmez. Sabit disk seçin veya aşağıdan uzak hedefi denetleyin. (SFTP)",
+      "vssPending": "Bu hedefi onaylayana kadar zamanlanmış aktarımlar engellenir.",
+      "vssTrust": "{{server}} → {{destination}}. Yalnızca bağımsız depolamayı onaylayın. Eşitleme ve kopyalama daha yeni kaynak dosyalarının üzerine yazabilir. Her gerçek aktarımdan önce geçici dosyayla yapılan sınama gecikmeli değişiklikleri kaçırabilir.",
+      "vssReview": "Hedefi denetle ve onayla",
+      "vssReviewed": "Hedef onaylandı",
       "vssHelperReady": "VSS yardımcısı etkin",
       "vssHelperEnable": "VSS yardımcısını etkinleştir",
       "vssHelperSetupHelp": "Windows yönetici onayı ister. Uygulama normal izinleriyle çalışır. Yardımcı yalnızca kendi anlık görüntülerini oluşturur ve siler.",
@@ -2070,11 +2042,6 @@
       "selectOperationMode": "İşlem modunu seç",
       "monitoring": "İzleme",
       "configuration": "Yapılandırma",
-      "selectedProfile": "Seçili Profil",
-      "profilesCount": {
-        "one": "{{count}} profil",
-        "other": "{{count}} profil"
-      },
       "addProfile": "Profil Ekle",
       "activeServes": "Aktif Sunucular",
       "sharedSettings": "Paylaşılan Ayarlar",
@@ -2099,14 +2066,14 @@
       "deleteSettings": "Silme Ayarları",
       "copyUrlSettings": "URL Kopyalama Ayarları",
       "archivecreateSettings": "Arşiv Ayarları",
-      "syncDesc": "Tek yönlü senkronizasyon",
+      "syncDesc": "Hedefi kaynakla aynı yap (fazla dosyaları sil)",
       "bisyncDesc": "Çift yönlü senkronizasyon",
       "moveDesc": "Dosyaları taşı (kaynaktan sil)",
       "copyDesc": "Dosyaları kopyala (kaynağı koru)",
       "checkDesc": "Kaynak ve hedefin eşleştiğini denetle",
       "cryptcheckDesc": "Şifreli uzak sunucuların bütünlüğünü doğrula",
       "deleteDesc": "Filtrelerle eşleşen dosyaları kalıcı olarak sil",
-      "copyUrlDesc": "Dosyalar için genel indirme bağlantıları (URL) oluşturun",
+      "copyUrlDesc": "Dosyaları URL'lerden hedefe indir",
       "archivecreateDesc": "Klasörleri\/dosyaları bir arşive (Zip, Tar vb.) sıkıştırın",
       "default": "Varsayılan",
       "serveBehave": "Sunucu protokollerini yapılandırın (HTTP, FTP, vb.). Çoklu profil desteklenir.",
@@ -2289,27 +2256,20 @@
     "jobDetail": {
       "title": "İş Detayları #{{id}}",
       "sections": {
-        "overview": "İş Bilgileri",
-        "paths": "Yollar",
         "errors": "Hatalar",
-        "execution": "Yürütme",
-        "serverSideFlags": "Sunucu Tarafı ve Bayraklar"
+        "execution": "Yürütme"
       },
       "fields": {
-        "type": "İş Türü",
         "profile": "Profil",
         "quickRun": "Hızlı Çalıştırma",
         "workflow": "İş Akışı",
-        "status": "Durum",
         "started": "Başlangıç",
         "finished": "Bitiş",
         "duration": "Süre",
-        "files": "Dosyalar",
         "deleted": "Silinenler",
         "renamed": "Yeniden Adlandırılanlar",
         "updatedDirs": "Güncellenen Dizinler",
         "listed": "Listelenenler",
-        "errorsCount": "Hatalar",
         "remoteSource": "Uzak Kaynak",
         "mountPoint": "Bağlama Noktası",
         "executeId": "Yürütme Kimliği",
@@ -2699,6 +2659,7 @@
       "aria": {
         "stepIndicator": "Yapılandırma Adımları"
       },
+      "optionalOperation": "Bu adım isteğe bağlıdır. Yalnızca kullanmak istediğiniz işlemleri ayarlayın; her birinin kendi yolları vardır.",
       "title": {
         "add": "Yeni Uzak Sunucu Ekle",
         "edit": "{{target}} Ayarlarını Düzenle"
@@ -4569,7 +4530,13 @@
       "wrongPassword": "Yanlış şifre. Lütfen tekrar deneyin.",
       "passwordRequired": "Bu yedeğin şifresini çözmek için parola gerekiyor.",
       "vssUnsupported": "VSS, RClone Manager’ın Windows üzerinde yerel bir rclone motoruyla çalışmasını gerektirir.",
-      "vssDestinationUnverified": "VSS yazma hedefini doğrulayamadı. Ayrı bir yedekleme dizini veya son ek olmadan sabit bir yerel sürücüdeki mutlak yolu kullanın.",
+      "vssDestinationUnverified": "Hedef doğrulanamadı. Sabit diskte ayrı bir klasör seçin veya yapılandırılmış uzak klasörü yeniden denetleyin.",
+      "vssReviewRequired": "SFTP hedefini incelemek için profili kaydedip yeniden açın. Zamanlanmış görevler onay gerektirir.",
+      "vssRemoteUnavailable": "Erişim doğrulanamadı. Bağlantıyı, kimlik bilgilerini, izinleri ve kalan .rcm-probe dosyalarını denetleyin.",
+      "vssPinningRequired": "VSS kullanmadan önce rclone uygulamasını SFTP için host_keys destekleyen bir sürüme güncelleyin.",
+      "vssHostKey": "SFTP için güvenilir bir known_hosts_file dosyası belirtin ve yerleşik SSH istemcisini kullanın.",
+      "vssLoop": "Sınama dosyası kaynakta veya üst klasörde göründü. Bağımsız depolama seçin.",
+      "vssProbeCleanup": "{{path}} sınama dosyasını kontrol edip kaldırın. Aktarım durduruldu.",
       "vssSourceInvalid": "VSS, tek bir sabit NTFS biriminde yerel yollar gerektirir. Üst dizine geçiş ve alternatif veri akışları desteklenmez.",
       "vssHelperFailed": "VSS yardımcısı doğrulanamadı veya ona bağlanılamadı. Windows sunucusunda RClone Manager’ı çalıştıran hesap için kurulumu yeniden çalıştırın.",
       "vssRecoveryRequired": "VSS yardımcısı, yarıda kesilen anlık görüntünün sahibini doğrulayamadı. Anlık görüntü korundu. Bir Windows yöneticisinden VSS kurtarma kayıtlarını incelemesini isteyin.",

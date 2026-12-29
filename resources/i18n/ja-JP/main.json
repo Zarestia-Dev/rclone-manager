@@ -234,11 +234,11 @@
     },
     "diskUsage": {
       "title": "ディスク使用量",
+      "mountHint": "ストレージ全体の使用量です。ほかのアプリやサービスが保存しているデータも含まれるため、リモートに表示される使用量より大きくなることがあります。",
       "notSupported": "サポートされていません",
       "total": "合計:",
       "used": "使用量:",
       "free": "空き容量:",
-      "loading": "読み込み中...",
       "errorLoading": "ディスク使用量の読み込みで問題が発生しました",
       "retry": "ディスク使用量の再読み込み"
     },
@@ -1182,97 +1182,63 @@
     },
     "vfsControl": {
       "title": "VFSコントロール",
-      "noVfsFound": "VFSが見つかりません",
-      "noVfsRunning": "このリモートで実行中のVFSインスタンスはありません。",
-      "loading": "VFSデータを読み込み中...",
-      "loadingStats": "VFS統計情報を読み込み中...",
-      "fetchingQueue": "アップロードキューを取得中...",
+      "empty": "仮想ファイルシステムのアクティビティはありません",
       "vfsInstance": "VFSインスタンス",
-      "queued": "{{count}} キューに追加済み",
       "controlsUnavailable": "VFSコントロール利用不可",
-      "indexedWarning": "このVFSインスタンスには、rcloneのVFS APIでサポートされていないインデックスサフィックス（例: {{suffix}}）があります。同一リモートに対して複数のマウントが存在する場合の既知の制限です。",
-      "stats": {
-        "metadata": "メタデータ",
-        "items": "個の項目",
-        "diskCache": "ディスクキャッシュ",
-        "cachedFiles": "キャッシュ済みファイル",
-        "pendingUploads": "保留中のアップロード",
-        "inProgress": "処理中",
-        "errors": "エラー",
-        "inUse": "使用中",
-        "disabled": "無効"
+      "indexedWarning": "このリモートは、異なるVFS設定で複数回マウントまたは公開されています。rcloneはこれらを区別できないため、ここでは操作できません。",
+      "loadFailed": "VFSを読み取れませんでした: {{error}}",
+      "actionFailed": "操作に失敗しました: {{error}}",
+      "tabs": {
+        "uploads": "アップロード ({{count}})",
+        "cache": "キャッシュ",
+        "settings": "設定"
       },
       "queue": {
-        "title": "アップロードキュー",
-        "uploadingCount": "{{uploading}} 件アップロード中、合計 {{total}} 件",
+        "toUpload": "アップロード待ち",
+        "uploadAll": "すべて今すぐアップロード",
         "empty": "アップロード待ちのファイルはありません",
-        "emptyHint": "ファイルはVFSキャッシュモードに基づいて自動的にアップロードされます",
-        "name": "名前",
-        "size": "サイズ",
-        "status": "ステータス",
-        "tries": "回試行",
-        "statusText": {
+        "emptyHint": "ここで変更したファイルは、閉じてから数秒後にアップロードされます。",
+        "noCache": "このVFSはファイルをディスクに保存しないため、アップロードキューはありません。変更するには、VFSキャッシュモードを設定してください。",
+        "uploadNow": "今すぐアップロード",
+        "state": {
           "uploading": "アップロード中",
-          "delayed": "遅延中",
-          "ready": "準備完了 ({{seconds}}秒遅延)",
-          "waiting": "待機中 ({{seconds}}秒)"
+          "due": "空き待ち",
+          "scheduled": "{{time}}後にアップロード",
+          "retrying": "{{time}}後に再試行",
+          "held": "保留中"
         },
-        "tooltips": {
-          "uploadNext": "このファイルを次にアップロード",
-          "delayLong": "アップロードを11.5日間遅延",
-          "hideSlider": "遅延スライダーを隠す",
-          "setDelay": "カスタム遅延を設定"
+        "delay": {
+          "title": "後でアップロード",
+          "tenMinutes": "10分後",
+          "oneHour": "1時間後",
+          "hold": "手動でアップロードするまで保留"
         },
-        "slider": {
-          "title": "カスタム遅延時間を設定",
-          "cancel": "キャンセル",
-          "apply": "遅延を適用"
+        "attempts": {
+          "other": "{{count}}回試行"
         }
       },
-      "cacheInfo": {
-        "title": "キャッシュ情報",
-        "location": "キャッシュの場所:",
-        "metaLocation": "メタデータの場所:",
-        "openFolder": "キャッシュフォルダを開く",
-        "openMetaFolder": "メタデータフォルダを開く",
-        "note": "注記:",
-        "noteText": "「メタデータのクリア」はディレクトリ一覧のキャッシュのみを削除します。キャッシュされたファイルはrcloneが自動消去するまでディレクトリに残ります。"
+      "cache": {
+        "limit": "上限",
+        "files": "ファイル数",
+        "location": "キャッシュの場所",
+        "metaLocation": "メタデータの場所",
+        "outOfSpace": "キャッシュのあるディスクがいっぱいです。",
+        "errored": {
+          "other": "キャッシュ内の{{count}}個のファイルにエラーがあります。理由はrcloneのログで確認できます。"
+        }
       },
-      "advancedConfig": {
-        "title": "高度な設定",
-        "search": "オプションを検索",
-        "searchPlaceholder": "オプション名または値でフィルタ...",
-        "clearSearch": "検索をクリア",
-        "noResults": "検索に一致するオプションはありません",
-        "categories": {
-          "Booleans": "真偽値 (Boolean) オプション",
-          "Durations": "時間 (Duration)",
-          "Sizes": "サイズ (Size)",
-          "Permissions": "権限 (Permission)",
-          "Numbers": "数値 (Number)",
-          "Strings": "文字列 (String)"
-        },
-        "booleanEnabled": "✓ 有効",
-        "booleanDisabled": "✗ 無効"
+      "listings": {
+        "title": "フォルダ一覧",
+        "hint": "rcloneは各フォルダの内容を記憶しています。「更新」はすべてのフォルダを今すぐ読み直し、「クリア」は次に開いたときに読み直します。ファイルは削除されません。",
+        "refreshed": "フォルダ一覧を更新しました",
+        "cleared": "フォルダ一覧をクリアしました"
       },
-      "actions": {
+      "settings": {
         "pollInterval": "ポーリング間隔",
-        "pollIntervalNotSupported": "ポーリング間隔はサポートされていません",
-        "updateInterval": "ポーリング間隔の更新",
-        "refreshMetadata": "メタデータの更新",
-        "clearCache": "メタデータキャッシュのクリア",
-        "refreshAll": "全てのデータを更新",
-        "messages": {
-          "actionFailed": "アクションに失敗しました: {{error}}",
-          "cleared": {
-            "other": "{{count}} 個の項目を消去しました"
-          },
-          "directoryRefreshed": "ディレクトリを更新しました",
-          "intervalSet": "間隔を {{val}} に設定しました",
-          "error": "エラー: {{error}}"
-        }
-      },
-      "pollIntervalPlaceholder": "ポーリング間隔を入力（秒）"
+        "pollIntervalHint": "rcloneがリモートの変更を確認する間隔です（例: 1m）。0で無効になります。VFSが停止するまで有効です。",
+        "pollIntervalSet": "ポーリング間隔を {{interval}} に設定しました",
+        "apply": "適用"
+      }
     },
     "codeEditor": {
       "tools": "エディターのツール",
@@ -1672,6 +1638,7 @@
       "ofTheMonth": "月内",
       "every": "間隔:",
       "at": "時間:",
+      "timeOfDay": "時刻",
       "advancedUsers": "上級者向け:",
       "advancedHelp": "個別cronフィールドを設定するか、完全なcron式を手動入力します。",
       "fieldBuilder": "フィールドビルダー",
@@ -1743,7 +1710,11 @@
       },
       "cronPlaceholder": "Cron式を入力してください (例: 0 0 * * *)",
       "vssTitle": "Windows スナップショット（VSS）から読み取る",
-      "vssHelp": "ロック中のファイルを含め、ローカルソースをある時点の状態から読み取ります。作成に失敗すると処理を停止します。未保存のデータは含まれません。 保存先はローカルの固定ドライブに限られます。VSS ではネットワークやクラウドの保存先は使用できません。",
+      "vssHelp": "固定ディスクの 1 つの NTFS ボリュームからロック中のファイルも読み取ります。スナップショットに失敗すると処理を停止します。未保存の変更は含まれません。固定ディスクを選ぶか、下でリモートの保存先を確認してください。 (SFTP)",
+      "vssPending": "この転送先を承認するまで定期転送は実行されません。",
+      "vssTrust": "{{server}} → {{destination}}. 独立した保存先のみ承認してください。同期とコピーは元の新しいファイルを上書きする恐れがあります。実際の転送前に毎回一時ファイルで検査しますが、遅れた変更は検出できない場合があります。",
+      "vssReview": "保存先を確認して承認",
+      "vssReviewed": "保存先を承認済み",
       "vssHelperReady": "VSS ヘルパーは有効です",
       "vssHelperEnable": "VSS ヘルパーを有効にする",
       "vssHelperSetupHelp": "Windows が管理者の確認を求めます。アプリは通常の権限で動作します。ヘルパーは自身のスナップショットの作成と削除のみを行います。",
@@ -2047,10 +2018,6 @@
       "selectOperationMode": "操作モードを選択",
       "monitoring": "監視",
       "configuration": "設定",
-      "selectedProfile": "選択中のプロファイル",
-      "profilesCount": {
-        "other": "{{count}} 個のプロファイル"
-      },
       "addProfile": "プロファイルを追加",
       "activeServes": "実行中の公開サーバー",
       "sharedSettings": "共有設定",
@@ -2075,14 +2042,14 @@
       "deleteSettings": "削除設定",
       "copyUrlSettings": "URLコピー設定",
       "archivecreateSettings": "圧縮ファイル設定",
-      "syncDesc": "一方向の同期を行います",
+      "syncDesc": "転送先を転送元と同じ内容にします（余分なファイルは削除）",
       "bisyncDesc": "双方向での同期を行います",
       "moveDesc": "ファイルを移動します（元ファイルを削除）",
       "copyDesc": "ファイルをコピーします（元ファイルを保持）",
       "checkDesc": "転送元と転送先の一致を確認します",
       "cryptcheckDesc": "暗号化リモートの整合性を確認します",
       "deleteDesc": "フィルタに一致するファイルを永久削除します",
-      "copyUrlDesc": "ファイルの公開ダウンロードURLを生成します",
+      "copyUrlDesc": "URL から転送先にファイルをダウンロードします",
       "archivecreateDesc": "フォルダ\/ファイルをZip, Tarなどに圧縮します",
       "default": "デフォルト",
       "serveBehave": "公開サーバープロトコル（HTTP, FTPなど）を設定します。複数プロファイルに対応。",
@@ -2265,27 +2232,20 @@
     "jobDetail": {
       "title": "ジョブの詳細 #{{id}}",
       "sections": {
-        "overview": "ジョブ情報",
-        "paths": "パス",
         "errors": "エラー",
-        "execution": "実行",
-        "serverSideFlags": "サーバー側とフラグ"
+        "execution": "実行"
       },
       "fields": {
-        "type": "ジョブタイプ",
         "profile": "プロファイル",
         "quickRun": "クイック実行",
         "workflow": "ワークフロー",
-        "status": "ジョブステータス",
         "started": "開始日時",
         "finished": "終了日時",
         "duration": "所要時間",
-        "files": "ファイル",
         "deleted": "削除数",
         "renamed": "名前変更数",
         "updatedDirs": "更新ディレクトリ数",
         "listed": "一覧取得数",
-        "errorsCount": "エラー数",
         "remoteSource": "リモートソース",
         "mountPoint": "マウントポイント",
         "executeId": "実行ID",
@@ -2675,6 +2635,7 @@
       "aria": {
         "stepIndicator": "設定ステップ"
       },
+      "optionalOperation": "このステップは任意です。使いたい操作だけを設定してください。パスは操作ごとに個別に設定します。",
       "title": {
         "add": "新しいリモートを追加",
         "edit": "{{target}} の設定を編集"
@@ -4494,7 +4455,13 @@
       "wrongPassword": "パスワードが正しくありません。再試行してください。",
       "passwordRequired": "このバックアップの復号化にはパスワードが必要です。",
       "vssUnsupported": "VSS を使用するには、RClone Manager を Windows で実行し、ローカルの rclone エンジンを使用する必要があります。",
-      "vssDestinationUnverified": "VSS は書き込み先を確認できませんでした。別のバックアップ先や接尾辞を指定せず、固定ローカルドライブ上の絶対パスを使用してください。",
+      "vssDestinationUnverified": "保存先を確認できません。固定ディスク上の別のフォルダーを選ぶか、設定済みのリモートフォルダーを再確認してください。",
+      "vssReviewRequired": "プロファイルを保存して再度開き、SFTP の転送先を確認してください。定期実行には承認が必要です。",
+      "vssRemoteUnavailable": "アクセスを確認できません。接続、認証情報、アクセス権、残っている .rcm-probe ファイルを確認してください。",
+      "vssPinningRequired": "VSS を使用する前に、SFTP の host_keys に対応したバージョンに rclone を更新してください。",
+      "vssHostKey": "SFTP の known_hosts_file に信頼できるファイルを指定し、内蔵 SSH クライアントを使用してください。",
+      "vssLoop": "テストファイルが元のフォルダーまたは親フォルダーに現れました。独立した保存先を選択してください。",
+      "vssProbeCleanup": "テストファイル {{path}} を確認して削除してください。転送を停止しました。",
       "vssSourceInvalid": "VSS では 1 つの固定 NTFS ボリューム上のローカルパスが必要です。親ディレクトリの参照や代替データストリームは使用できません。",
       "vssHelperFailed": "VSS ヘルパーの確認または接続に失敗しました。Windows ホストで、RClone Manager を実行するアカウント用にセットアップをやり直してください。",
       "vssRecoveryRequired": "VSS ヘルパーは中断されたスナップショットの所有元を確認できませんでした。スナップショットは保持されています。Windows 管理者に VSS の復旧記録の確認を依頼してください。",

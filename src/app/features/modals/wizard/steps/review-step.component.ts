@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  inject,
+  viewChild,
+} from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -43,6 +52,23 @@ export class WizardReviewStepComponent {
   protected readonly state = inject(WizardState);
   private readonly iconService = inject(IconService);
   private readonly translate = inject(TranslateService);
+  private readonly document = inject(DOCUMENT);
+  private readonly previewCard = viewChild<ElementRef<HTMLElement>>('previewCard');
+  private lastPreview = this.state.preview().state;
+
+  constructor() {
+    // The dry run's button is gone once it is pressed, and focus with it: go on from the card that
+    // shows what comes next. Whoever has moved on to something else stays there. Not on the next
+    // button: that is Cancel, and a held Enter key would press it.
+    afterRenderEffect(() => {
+      const preview = this.state.preview().state;
+      const card = this.previewCard();
+      if (preview === this.lastPreview) return;
+      this.lastPreview = preview;
+      const active = this.document.activeElement;
+      if (!active || active === this.document.body) card?.nativeElement.focus();
+    });
+  }
 
   protected readonly destinationLook: Readonly<
     Record<WizardDestination, { icon: string; label: string; hint: string }>
