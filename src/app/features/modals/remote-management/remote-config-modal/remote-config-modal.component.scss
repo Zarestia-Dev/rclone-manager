@@ -76,3 +76,21 @@ app-search-container:has(.visible) {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: var(--space-lg);
 }
+
+// Names the operation of a step, so steps with the same fields can be told apart.
+.step-intro {
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    margin: 0;
+  }
+
+  p {
+    margin: var(--space-xxs) 0 0;
+  }
+
+  .hint {
+    color: var(--dim-color-text);
+  }
+}

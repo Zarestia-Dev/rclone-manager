@@ -2090,14 +2090,14 @@
       "deleteSettings": "Nastavenia odstraňovania",
       "copyUrlSettings": "Nastavenia kopírovania URL",
       "archivecreateSettings": "Nastavenia archivácie",
-      "syncDesc": "Jednosmerná synchronizácia",
+      "syncDesc": "Zosúladiť cieľ so zdrojom (nadbytočné súbory sa odstránia)",
       "bisyncDesc": "Obojsmerná synchronizácia",
       "moveDesc": "Presunúť súbory (zdroj sa odstráni)",
       "copyDesc": "Kopírovať súbory (zdroj sa ponechá)",
       "checkDesc": "Skontrolovať zhodu zdroja a cieľa",
       "cryptcheckDesc": "Overiť integritu šifrovaných (crypt) vzdialených úložísk",
       "deleteDesc": "Natrvalo odstrániť súbory zodpovedajúce filtrom",
-      "copyUrlDesc": "Vygenerovať verejné URL na stiahnutie súborov",
+      "copyUrlDesc": "Stiahnuť súbory z URL adries do cieľa",
       "archivecreateDesc": "Skomprimovať priečinky/súbory do archívu (Zip, Tar atď.)",
       "default": "Predvolené",
       "serveBehave": "Nakonfigurujte protokoly servera (HTTP, FTP atď.). Podporuje viacero profilov.",
@@ -2683,6 +2683,7 @@
       "aria": {
         "stepIndicator": "Kroky konfigurácie"
       },
+      "optionalOperation": "Tento krok je voliteľný. Nastavte len operácie, ktoré chcete používať; každá má vlastné cesty.",
       "title": {
         "add": "Pridať nové vzdialené úložisko",
         "edit": "Upraviť nastavenia: {{target}}"

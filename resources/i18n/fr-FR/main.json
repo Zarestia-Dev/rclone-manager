@@ -2066,14 +2066,14 @@
       "deleteSettings": "Paramètres de suppression",
       "copyUrlSettings": "Paramètres de copie d'URL",
       "archivecreateSettings": "Paramètres d'archivage",
-      "syncDesc": "Synchronisation unidirectionnelle",
+      "syncDesc": "Rendre la destination identique à la source (supprimer les fichiers en trop)",
       "bisyncDesc": "Synchronisation bidirectionnelle",
       "moveDesc": "Déplacer les fichiers (supprimer à la source)",
       "copyDesc": "Copier les fichiers (conserver à la source)",
       "checkDesc": "Vérifier que la source et la destination correspondent",
       "cryptcheckDesc": "Vérifier l'intégrité des remotes chiffrés",
       "deleteDesc": "Supprimer définitivement les fichiers correspondant aux filtres",
-      "copyUrlDesc": "Générer des URLs de téléchargement publiques pour les fichiers",
+      "copyUrlDesc": "Télécharger des fichiers depuis des URL vers la destination",
       "archivecreateDesc": "Compresser des dossiers\/fichiers dans une archive (Zip, Tar, etc.)",
       "default": "Défaut",
       "serveBehave": "Configurer les protocoles de partage (HTTP, FTP, WebDAV, SFTP, etc.). Multi-profil supporté.",
@@ -2659,6 +2659,7 @@
       "aria": {
         "stepIndicator": "Étapes de configuration"
       },
+      "optionalOperation": "Cette étape est facultative. Configurez seulement les opérations que vous voulez utiliser ; chacune a ses propres chemins.",
       "title": {
         "add": "Ajouter un nouveau dépôt distant",
         "edit": "Modifier les paramètres {{target}}"

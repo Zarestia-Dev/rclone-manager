@@ -2042,14 +2042,14 @@
       "deleteSettings": "刪除設定",
       "copyUrlSettings": "複製 URL 設定",
       "archivecreateSettings": "封存設定",
-      "syncDesc": "單向同步",
+      "syncDesc": "使目標與來源一致（刪除多餘檔案）",
       "bisyncDesc": "雙向同步 (Bisync)",
       "moveDesc": "移動檔案（刪除源）",
       "copyDesc": "複製檔案（保留源）",
       "checkDesc": "檢查源和目的地是否匹配",
       "cryptcheckDesc": "驗證加密遠端連線的完整性",
       "deleteDesc": "永久刪除符合過濾條件的檔案",
-      "copyUrlDesc": "為檔案生成公開下載 URL",
+      "copyUrlDesc": "從 URL 下載檔案到目標位置",
       "archivecreateDesc": "將資料夾\/檔案壓縮到封存檔案（Zip、Tar 等）中",
       "default": "預設",
       "serveBehave": "設定服務協議（HTTP、FTP 等），支援多設定檔案。",
@@ -2635,6 +2635,7 @@
       "aria": {
         "stepIndicator": "設定步驟"
       },
+      "optionalOperation": "此步驟為選填。只需設定您想使用的操作；每個操作都有各自的路徑。",
       "title": {
         "add": "新增新遠端連線",
         "edit": "編輯 {{target}} 設定"

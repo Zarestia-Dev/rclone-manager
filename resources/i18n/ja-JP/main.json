@@ -2042,14 +2042,14 @@
       "deleteSettings": "削除設定",
       "copyUrlSettings": "URLコピー設定",
       "archivecreateSettings": "圧縮ファイル設定",
-      "syncDesc": "一方向の同期を行います",
+      "syncDesc": "転送先を転送元と同じ内容にします（余分なファイルは削除）",
       "bisyncDesc": "双方向での同期を行います",
       "moveDesc": "ファイルを移動します（元ファイルを削除）",
       "copyDesc": "ファイルをコピーします（元ファイルを保持）",
       "checkDesc": "転送元と転送先の一致を確認します",
       "cryptcheckDesc": "暗号化リモートの整合性を確認します",
       "deleteDesc": "フィルタに一致するファイルを永久削除します",
-      "copyUrlDesc": "ファイルの公開ダウンロードURLを生成します",
+      "copyUrlDesc": "URL から転送先にファイルをダウンロードします",
       "archivecreateDesc": "フォルダ\/ファイルをZip, Tarなどに圧縮します",
       "default": "デフォルト",
       "serveBehave": "公開サーバープロトコル（HTTP, FTPなど）を設定します。複数プロファイルに対応。",
@@ -2635,6 +2635,7 @@
       "aria": {
         "stepIndicator": "設定ステップ"
       },
+      "optionalOperation": "このステップは任意です。使いたい操作だけを設定してください。パスは操作ごとに個別に設定します。",
       "title": {
         "add": "新しいリモートを追加",
         "edit": "{{target}} の設定を編集"
