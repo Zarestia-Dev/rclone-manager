@@ -1,97 +1,81 @@
 :host {
-  --path-item-padding: var(--item-padding);
-  --path-item-bg: var(--sidebar-bg-color);
+  display: block;
+  container: path-display / inline-size;
 }
 
-.path-section {
+.route {
   display: flex;
-  align-items: stretch;
-  gap: var(--panel-gap);
+  height: 100%;
+}
 
-  .path-item {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    grid-template-rows: auto auto;
-    column-gap: var(--space-sm);
-    flex: 1;
-    min-width: 0;
-    padding: var(--path-item-padding);
-    background: var(--path-item-bg);
-    border-radius: var(--item-radius);
-    transition: var(--transition-fast);
+.endpoint {
+  flex: 1 1 0;
+  align-items: flex-start;
+  justify-content: flex-start;
+  color: var(--window-fg-color);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
 
-    .folder-button,
-    .path-icon {
-      grid-column: 1;
-      grid-row: 1 / span 2;
-      align-self: center;
-    }
-
-    .folder-button {
-      position: relative;
-      &.active {
-        background: color-mix(in srgb, var(--mat-sys-primary) 18%, transparent);
-        color: var(--mat-sys-primary);
-      }
-      &.inactive {
-        background: rgba(var(--window-fg-color-rgb), var(--inactive-opacity));
-        color: var(--dim-color);
-      }
-      &.multi-path .path-count {
-        position: absolute;
-        bottom: -8px;
-        right: -8px;
-        min-width: 16px;
-        height: 16px;
-        padding: 0 var(--space-xxs);
-        border-radius: var(--radius-xs);
-        background: var(--mat-sys-primary);
-        color: var(--accent-fg-color);
-        font-size: 10px;
-        font-weight: 700;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border: 2px solid var(--sidebar-bg-color);
-        line-height: 1;
-        pointer-events: none;
-        z-index: 1;
-      }
-    }
-
-    .path-label {
-      grid-column: 2;
-      grid-row: 1;
-      font-size: var(--font-size-md);
-      color: var(--dim-color);
-      font-weight: 500;
-    }
-    .path-value {
-      grid-column: 2;
-      grid-row: 2;
-      color: var(--window-fg-color);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 100%;
-    }
-  }
-
-  .path-arrow {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    .arrow-icon {
-      color: var(--dim-color);
-      width: var(--icon-size-lg);
-      height: var(--icon-size-lg);
-    }
+  + .endpoint {
+    border-inline-start: 1px solid var(--border-color);
   }
 }
 
-@media (max-width: 768px) {
-  .path-section {
+a.endpoint,
+button.endpoint {
+  cursor: pointer;
+  transition: var(--transition-fast);
+
+  &:hover {
+    background: var(--hover-bg-color);
+  }
+}
+
+.path-line {
+  max-width: 100%;
+  display: flex;
+  gap: var(--space-xs);
+  min-width: 0;
+
+  // As high as a line, so it stays with the first one of a long path.
+  mat-icon {
+    flex-shrink: 0;
+    width: var(--icon-size-sm);
+    height: 1lh;
+    color: var(--mat-sys-primary);
+  }
+}
+
+// The end of a path names the file or folder, so a long one wraps instead of being cut off.
+.path-value {
+  display: block;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-md);
+  overflow-wrap: anywhere;
+
+  // Every span in a button is a flex box; the parts of a path are running text.
+  span {
+    display: inline;
+  }
+
+  &.is-inert {
+    color: var(--dim-color-text);
+  }
+}
+
+@container path-display (max-width: 32rem) {
+  .route {
     flex-direction: column;
-    gap: var(--space-md);
+  }
+
+  .endpoint {
+    flex: none;
+
+    + .endpoint {
+      border-inline-start: none;
+      border-top: 1px solid var(--border-color);
+    }
   }
 }

@@ -1,194 +1,138 @@
-<ng-template #quickAction>
-  <div class="quick-action-wrapper" [class.hidden]="isExpanded()" [inert]="isExpanded()">
-    <button
-      matIconButton
-      class="quick-action"
-      data-tia="run"
-      [attr.data-tone]="buttonTone()"
-      (click)="handleQuickAction($event)"
-      [disabled]="config().isLoading"
-      [attr.title]="
-        (config().isActive && config().operationType === 'mount'
-          ? 'actions.unmount'
-          : config().isActive
-            ? 'actions.stop'
-            : 'actions.start'
-        ) | translate
-      "
-    >
-      @if (config().isLoading) {
-        <mat-icon svgIcon="spinner"></mat-icon>
-      } @else {
-        <mat-icon
-          [svgIcon]="config().isActive ? config().secondaryIcon : config().primaryIcon"
-        ></mat-icon>
-      }
-    </button>
-  </div>
-</ng-template>
-<mat-expansion-panel
-  class="operation-panel"
-  (opened)="isExpanded.set(true)"
-  (closed)="isExpanded.set(false)"
->
-  <mat-expansion-panel-header>
-    <mat-panel-title>
-      <mat-icon [svgIcon]="operationIcon()" style="color: var(--mat-sys-primary)"></mat-icon>
-      <div class="profile-info">
-        <span
-          class="profile-name truncate"
-          [attr.title]="config().profileName || defaultProfileName"
-          >{{ config().profileName || defaultProfileName }}</span
-        >
-        @if (dryRun() && isOperationsType()) {
-          <span appPill tone="accent" [attr.title]="'dashboard.appDetail.dryRunActive' | translate">
-            <mat-icon svgIcon="eye" data-tone="accent"></mat-icon>
-            <span>{{ 'dashboard.appDetail.dryRun' | translate }}</span>
-          </span>
-        }
-        @if (resync() && config().operationType === 'bisync') {
-          <span appPill tone="orange" [attr.title]="'dashboard.appDetail.resyncActive' | translate">
-            <mat-icon svgIcon="right-left" data-tone="orange"></mat-icon>
-            <span>{{ 'dashboard.appDetail.resync' | translate }}</span>
-          </span>
+<mat-card class="monitor-card">
+  <header class="monitor-header">
+    <div class="monitor-heading">
+      <mat-icon [svgIcon]="operationIcon()"></mat-icon>
+      <div class="control-name">
+        <h2 class="truncate" [attr.title]="name()">{{ name() }}</h2>
+        @if (config().description; as description) {
+          <p>{{ description }}</p>
         }
       </div>
-    </mat-panel-title>
-
-    <mat-panel-description>
-      <span
-        class="header-controls-slot"
-        data-header-controls-slot="quickAction"
-        aria-hidden="true"
-        inert
+    </div>
+    @if (config().needsSetup) {
+      <button matButton="filled" class="control-action" data-tia="run" (click)="configure.emit()">
+        <mat-icon svgIcon="pen"></mat-icon>
+        {{ 'detailShared.settings.edit' | translate }}
+      </button>
+    } @else {
+      <button
+        matButton="filled"
+        class="control-action"
+        data-tia="run"
+        [attr.data-tone]="config().isActive ? 'warn' : config().tone"
+        [disabled]="config().isLoading"
+        (click)="
+          config().isActive
+            ? stopJob.emit(config().operationType)
+            : startJob.emit(config().operationType)
+        "
       >
-        <ng-container [ngTemplateOutlet]="quickAction" />
-      </span>
-    </mat-panel-description>
-  </mat-expansion-panel-header>
-  <!-- Over the header, not in it (see HeaderControlsDirective). -->
-  <span appHeaderControls="quickAction" ngProjectAs="mat-expansion-panel-header">
-    <ng-container [ngTemplateOutlet]="quickAction" />
-  </span>
+        <mat-icon [svgIcon]="config().isLoading ? 'spinner' : config().actionIcon"></mat-icon>
+        {{ config().actionLabel }}
+      </button>
+    }
+  </header>
 
-  <div class="panel-content">
+  <div class="control-facts">
     <app-path-display
       [config]="config().pathConfig"
       (openPath)="openPath.emit($event)"
     ></app-path-display>
 
-    @if (shouldPollDiskUsage()) {
-      <div class="disk-usage-info">
-        @if (isDiskUsageLoading() && !diskUsage()) {
-          <div class="usage-loading">
-            <mat-icon svgIcon="spinner"></mat-icon>
-            <span class="stat-label">{{ 'detailShared.diskUsage.loading' | translate }}</span>
-          </div>
-        } @else if (diskUsage(); as usage) {
-          <div class="usage-stats">
-            <span class="stat-label">{{ 'detailShared.diskUsage.title' | translate }}</span>
-            <span class="stat-value">
-              {{ usage.used | formatFileSize }} / {{ usage.total | formatFileSize }}
-            </span>
-          </div>
-          <mat-progress-bar
-            mode="determinate"
-            [value]="diskUsagePercentage()"
-            class="usage-bar"
-            [color]="diskUsageColor()"
-          ></mat-progress-bar>
-        }
+    @if (diskUsage(); as usage) {
+      <div
+        class="monitor-cell disk-usage"
+        [attr.title]="'detailShared.diskUsage.mountHint' | translate"
+      >
+        <span class="monitor-label">{{ 'detailShared.diskUsage.title' | translate }}</span>
+        <span>{{ usage.used | formatFileSize }} / {{ usage.total | formatFileSize }}</span>
+        <mat-progress-bar
+          mode="determinate"
+          [value]="diskUsagePercentage()"
+          [attr.data-tone]="diskUsagePercentage() > 90 ? 'warn' : null"
+          [attr.aria-label]="'detailShared.diskUsage.title' | translate"
+        ></mat-progress-bar>
       </div>
     }
-
-    @if (isOperationsType()) {
-      <div class="controls">
-        @if (canReport()) {
-          <mat-slide-toggle
-            class="control"
-            [checked]="fileReport()"
-            (change)="toggleFileReport.emit()"
-            [disabled]="config().isActive || config().isLoading"
-          >
-            {{ 'shared.transferActivity.tabs.report' | translate }}
-          </mat-slide-toggle>
-        }
-
-        <mat-slide-toggle
-          class="control"
-          data-tia="try-run"
-          [checked]="dryRun()"
-          (change)="toggleDryRun.emit()"
-          [disabled]="config().isActive || config().isLoading"
-        >
-          {{ 'dashboard.appDetail.dryRun' | translate }}
-        </mat-slide-toggle>
-
-        @if (config().operationType === 'bisync') {
-          <mat-slide-toggle
-            class="control"
-            [checked]="resync()"
-            (change)="toggleResync.emit()"
-            [disabled]="config().isActive || config().isLoading"
-          >
-            {{ 'dashboard.appDetail.resync' | translate }}
-          </mat-slide-toggle>
-        }
-      </div>
-
-      @if (canReport()) {
-        <div
-          class="report-options"
-          [class.open]="fileReport()"
-          [attr.inert]="fileReport() ? null : ''"
-        >
-          <div class="report-options-inner">
-            <div
-              class="report-options-list"
-              role="group"
-              [attr.aria-label]="'shared.transferActivity.tabs.report' | translate"
-            >
-              @for (key of extraReports; track key) {
-                <button
-                  type="button"
-                  appPill
-                  [tone]="pills[key]"
-                  [selected]="reports().includes(key)"
-                  [disabled]="config().isActive || config().isLoading"
-                  (click)="toggleReport.emit(key)"
-                >
-                  {{ 'shared.transferActivity.report.tabs.' + key | translate }}
-                </button>
-              }
-            </div>
-          </div>
-        </div>
-      }
-    }
-
-    <button
-      matButton="filled"
-      [attr.data-tone]="buttonTone()"
-      (click)="
-        config().isActive
-          ? stopJob.emit(config().operationType)
-          : startJob.emit(config().operationType)
-      "
-      [disabled]="config().isLoading"
-      class="full-action-button"
-      data-tia="run"
-    >
-      @if (config().isLoading) {
-        <mat-icon svgIcon="spinner"></mat-icon>
-      } @else {
-        <mat-icon
-          [svgIcon]="config().isActive ? config().secondaryIcon : config().primaryIcon"
-        ></mat-icon>
-      }
-      <span>{{
-        (config().isActive ? config().secondaryButtonLabel : config().primaryButtonLabel)
-          | translate
-      }}</span>
-    </button>
   </div>
-</mat-expansion-panel>
+
+  @if (hasRunOptions()) {
+    <div class="run-options">
+      <button
+        type="button"
+        appPill
+        data-tia="try-run"
+        [tone]="dryRun() ? 'accent' : null"
+        [selected]="dryRun()"
+        [disabled]="locked()"
+        (click)="toggleDryRun.emit()"
+      >
+        <mat-icon svgIcon="eye"></mat-icon>
+        <span>{{ 'dashboard.appDetail.dryRun' | translate }}</span>
+      </button>
+      @if (config().operationType === 'bisync') {
+        <button
+          type="button"
+          appPill
+          [tone]="resync() ? 'orange' : null"
+          [selected]="resync()"
+          [disabled]="locked()"
+          (click)="toggleResync.emit()"
+        >
+          <mat-icon svgIcon="refresh"></mat-icon>
+          <span>{{ 'dashboard.appDetail.resync' | translate }}</span>
+        </button>
+      }
+      @if (canReport()) {
+        <button
+          type="button"
+          appPill
+          class="report-button"
+          [tone]="reports().length > 0 ? 'primary' : null"
+          [disabled]="locked()"
+          [cdkMenuTriggerFor]="reportMenu"
+          (cdkMenuOpened)="picked.set(reports())"
+          (cdkMenuClosed)="saveReports()"
+        >
+          <mat-icon svgIcon="file-lines"></mat-icon>
+          <span>{{ 'shared.transferActivity.tabs.report' | translate }}</span>
+          @if (reports().length > 0) {
+            <span>{{ reports().length }}</span>
+          }
+          <mat-icon svgIcon="chevron-down"></mat-icon>
+        </button>
+      }
+
+      @if (dryRun()) {
+        <p class="run-note" data-tone="accent">
+          {{ 'dashboard.appDetail.dryRunActive' | translate }}
+        </p>
+      }
+      @if (resync() && config().operationType === 'bisync') {
+        <p class="run-note" data-tone="orange">
+          {{ 'dashboard.appDetail.resyncActive' | translate }}
+        </p>
+      }
+    </div>
+  }
+</mat-card>
+
+<ng-template #reportMenu>
+  <div class="material-context-menu" cdkMenu>
+    @for (key of reportKeys; track key) {
+      <button
+        class="menu-item"
+        cdkMenuItemCheckbox
+        [cdkMenuItemChecked]="picked().includes(key)"
+        (cdkMenuItemTriggered)="togglePicked(key)"
+      >
+        <span class="item-label">{{
+          'shared.transferActivity.report.tabs.' + key | translate
+        }}</span>
+        @if (picked().includes(key)) {
+          <mat-icon svgIcon="check-circle" class="ml-auto" data-tone="accent"></mat-icon>
+        }
+      </button>
+    }
+  </div>
+</ng-template>

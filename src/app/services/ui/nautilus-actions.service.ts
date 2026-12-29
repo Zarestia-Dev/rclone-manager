@@ -57,6 +57,16 @@ export class NautilusActionsService {
     });
   }
 
+  readonly isContextItemBookmarked = computed(() => {
+    const item = this.contextMenuItem();
+    return !!item && this.nautilusService.isSaved('bookmarks', item.meta.remote, item.entry.Path);
+  });
+
+  toggleContextItemBookmark(): void {
+    const item = this.contextMenuItem();
+    if (item?.entry.IsDir) this.nautilusService.toggleItem('bookmarks', item);
+  }
+
   private _resolveItemRemoteInfo(itemOverride?: FileBrowserItem | null): {
     item: FileBrowserItem | null;
     remoteName: string;

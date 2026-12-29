@@ -1,0 +1,111 @@
+:host {
+  display: block;
+}
+
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  overflow: clip;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.kpi {
+  box-shadow:
+    1px 0 0 var(--border-color),
+    0 1px 0 var(--border-color);
+
+  .kpi-value {
+    font-size: var(--font-size-2xl);
+    font-weight: 600;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+
+    small {
+      font-size: var(--font-size-md);
+      font-weight: 500;
+      color: var(--dim-color);
+    }
+  }
+
+  .kpi-sub {
+    font-size: var(--font-size-sm);
+    color: var(--dim-color);
+    font-variant-numeric: tabular-nums;
+
+    small {
+      font-size: inherit;
+      font-weight: inherit;
+      color: inherit;
+    }
+
+    .truncate {
+      display: block;
+    }
+  }
+
+  &[data-tone] .kpi-value {
+    color: var(--tone);
+  }
+}
+
+.sparkline {
+  display: block;
+  width: 100%;
+  height: calc(var(--space-xl) + var(--space-xxs));
+  color: var(--mat-sys-primary);
+
+  .spark-area {
+    fill: currentColor;
+    fill-opacity: 0.14;
+  }
+
+  .spark-line {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .spark-dot {
+    fill: currentColor;
+  }
+}
+
+// Every row is filled: four figures stand two by two, and a last one alone in its row takes it all.
+@container monitor-card (max-width: 60rem) {
+  .kpi-strip {
+    grid-template-columns: repeat(3, 1fr);
+
+    &:has(> :nth-child(4):last-child) {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  .kpi:nth-child(5):last-child {
+    grid-column: span 2;
+  }
+}
+
+@container monitor-card (max-width: 37.5rem) {
+  .kpi-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .kpi:nth-child(5):last-child {
+    grid-column: auto;
+  }
+
+  // The figure that matters most leads, across the full width.
+  .kpi.hero,
+  .kpi-strip:has(> .hero) > .kpi:nth-child(even):last-child {
+    grid-column: 1 / -1;
+  }
+
+  .kpi.hero {
+    order: -1;
+  }
+
+  .kpi .kpi-value {
+    font-size: var(--font-size-xl);
+  }
+}

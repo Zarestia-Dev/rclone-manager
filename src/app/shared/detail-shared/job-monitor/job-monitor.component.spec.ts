@@ -86,7 +86,6 @@ describe('JobMonitorComponent', () => {
       config({ running: false, status: 'Completed', stats: stats({ speed: 9 }) })
     );
     expect(speeds(fixture)).toEqual([]);
-    expect(fixture.componentInstance['spark']().line).toBe('');
   });
 
   it('starts a fresh history for another job', () => {
