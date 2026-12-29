@@ -55,7 +55,11 @@ import { SettingGroupComponent } from 'src/app/shared/components/setting-group/s
 import { SettingRowComponent } from 'src/app/shared/components/setting-row/setting-row.component';
 import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
 import { PathFieldComponent } from 'src/app/shared/components/path-field/path-field.component';
-import { WindowsVssService } from 'src/app/services/operations/windows-vss.service';
+import {
+  WindowsVssService,
+  type VssProfile,
+  type VssReview,
+} from 'src/app/services/operations/windows-vss.service';
 import { formatCronHumanReadable } from 'src/app/services/i18n/cron-locale.mapper';
 import { UrlPreviewComponent } from 'src/app/shared/components/url-preview/url-preview.component';
 import { ConfigSearchService } from 'src/app/services/remote/config-search.service';
@@ -221,6 +225,54 @@ export class OperationConfigComponent {
     this.formVersion();
     return this.opFormGroup().get('useVss')?.value === true && !this.vss.status()?.ready;
   });
+
+  readonly showVssReview = computed(() => {
+    this.formVersion();
+    return (
+      this.showVss() && this.opFormGroup().get('useVss')?.value === true && !this.hasLocalDest()
+    );
+  });
+
+  readonly vssReview = signal<VssReview | null>(null);
+  readonly reviewError = signal('');
+  private reviewGeneration = 0;
+
+  private savedProfile(): VssProfile | null {
+    const operation = this.operationType();
+    const profile = this.currentProfileName();
+    if (!profile || (operation !== 'sync' && operation !== 'copy')) return null;
+    // The schedule editor marks the group dirty even when it initializes a saved cron.
+    // Compare paths with the saved review and only block unsaved routing changes here.
+    const form = this.opFormGroup();
+    if (form.get('runtimeRemoteProfile')?.dirty || form.root.get('runtimeRemoteConfig')?.dirty)
+      return null;
+    return { operation, profile, remote: this.currentRemoteName() };
+  }
+
+  async refreshVssReview(approval?: string): Promise<void> {
+    if (this.vss.pending()) return;
+    const profile = this.savedProfile();
+    const generation = ++this.reviewGeneration;
+    if (!profile) {
+      this.vssReview.set(null);
+      this.reviewError.set('');
+      return;
+    }
+    const result = await this.vss.review(profile, approval);
+    if (generation !== this.reviewGeneration) return;
+    const normalize = (path: string): string => path.replaceAll('/', '\\');
+    const sources = this.sourceItems();
+    const matches =
+      result &&
+      typeof result !== 'string' &&
+      result.destination === this.fullDestPath() &&
+      result.sources.length === sources.length &&
+      sources.every(
+        (s, i) => s.type === 'local' && normalize(s.pathControl.value || '') === result.sources[i]
+      );
+    this.vssReview.set(matches ? result : null);
+    this.reviewError.set(typeof result === 'string' ? result : '');
+  }
 
   async enableVssHelper(): Promise<void> {
     try {
@@ -436,6 +488,22 @@ export class OperationConfigComponent {
   });
 
   constructor() {
+    // Checking a saved profile is read-only. Only the button may authorize a probe.
+    effect(onCleanup => {
+      this.formVersion();
+      this.currentRemoteName();
+      this.currentProfileName();
+      this.operationType();
+      this.vssReview.set(null);
+      this.reviewError.set('');
+      if (!this.showVssReview()) return;
+      untracked(() => void this.refreshVssReview());
+      const timer = setInterval(() => void this.refreshVssReview(), 30000);
+      onCleanup(() => {
+        ++this.reviewGeneration;
+        clearInterval(timer);
+      });
+    });
     effect(() => {
       if (this.canConfigureVss()) void this.vss.refresh();
     });

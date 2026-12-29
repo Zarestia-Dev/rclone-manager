@@ -7,6 +7,20 @@ export interface VssHelperStatus {
   busy: boolean;
 }
 
+export interface VssProfile {
+  remote: string;
+  profile: string;
+  operation: 'sync' | 'copy';
+}
+
+export interface VssReview {
+  id: string;
+  approved: boolean;
+  server: string;
+  destination: string;
+  sources: string[];
+}
+
 interface VssAvailability {
   supported: boolean;
   setupAllowed: boolean;
@@ -42,6 +56,24 @@ export class WindowsVssService extends TauriBaseService {
       }
     } catch {
       if (generation === this.generation) this.response.set(null);
+    }
+  }
+
+  async review(profile: VssProfile, approval?: string): Promise<VssReview | string | null> {
+    if (!this.supported() || this.pending()) return null;
+    const backendName = this.backend.activeBackend();
+    if (approval) this.pending.set(true);
+    try {
+      const result = await this.invokeCommand<VssReview>('review_vss_destination', {
+        backendName,
+        ...profile,
+        approval,
+      });
+      return backendName === this.backend.activeBackend() ? result : null;
+    } catch (error) {
+      return this.backendTranslation.translateBackendMessage(error);
+    } finally {
+      if (approval) this.pending.set(false);
     }
   }
 

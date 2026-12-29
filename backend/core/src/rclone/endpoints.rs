@@ -390,7 +390,7 @@ pub mod config {
     // /// - name - name of remote to get
     // ///
     // /// See the [config dump](/commands/rclone_config_dump/) command for more information on the above.
-    // pub const GET: &str = "config/get";
+    pub const GET: &str = "config/get";
 
     /// Lists the remotes in the config file and defined in environment variables.
     ///
