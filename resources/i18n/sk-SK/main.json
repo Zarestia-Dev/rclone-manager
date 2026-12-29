@@ -1704,6 +1704,7 @@
       "ofTheMonth": "v mesiaci",
       "every": "každé",
       "at": "o",
+      "timeOfDay": "Čas",
       "advancedUsers": "Pre pokročilých používateľov:",
       "advancedHelp": "Nakonfigurujte jednotlivé polia cron alebo ručne zadajte celý výraz cron.",
       "fieldBuilder": "Skladanie polí",
