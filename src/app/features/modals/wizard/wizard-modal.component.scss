@@ -37,6 +37,9 @@ app-tia-says {
     margin: 0;
     font-size: var(--font-size-xl);
     font-weight: 500;
+
+    // It takes focus when the screen changes, but it is not a control.
+    outline: none;
   }
 
   p {

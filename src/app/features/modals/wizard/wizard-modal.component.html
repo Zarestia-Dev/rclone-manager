@@ -35,7 +35,10 @@
   @let says = guide();
   <app-tia-says [mood]="says?.mood ?? 'attentive'" [topic]="says?.title" [side]="side()">
     @if (says) {
-      <h2>{{ says.title | translate: says.params }}</h2>
+      <!-- A new heading for each screen, so that a screen reader reads it when it gets focus. -->
+      @for (name of [screen()]; track name) {
+        <h2 #heading tabindex="-1">{{ says.title | translate: says.params }}</h2>
+      }
       @if (says.note) {
         <p>{{ says.note | translate: says.params }}</p>
       }
