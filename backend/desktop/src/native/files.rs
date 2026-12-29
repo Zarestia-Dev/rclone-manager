@@ -220,7 +220,27 @@ fn open_in_file_manager(_app: &AppHandle, path: &str) -> Result<(), String> {
 
 #[cfg(not(target_os = "android"))]
 fn open_in_file_manager(app: &AppHandle, path: &str) -> Result<(), String> {
-    open_local_file(app, path).map(drop)
+    use tauri_plugin_opener::OpenerExt;
+    // A file is shown in its folder; opening it would start whatever program it belongs to.
+    if Path::new(path).is_file() {
+        return app.opener().reveal_item_in_dir(path).map_err(open_failed);
+    }
+    open_local_file(app, existing_or_parent(path)).map(drop)
+}
+
+/// The folder of a path that is not there yet, such as a download still running. A path whose
+/// folder is missing too stays as it is, so the error names what was asked for.
+#[cfg(not(target_os = "android"))]
+fn existing_or_parent(path: &str) -> &str {
+    let full_path = Path::new(path);
+    if full_path.exists() {
+        return path;
+    }
+    full_path
+        .parent()
+        .filter(|parent| parent.is_dir())
+        .and_then(Path::to_str)
+        .unwrap_or(path)
 }
 
 /// Hands `path` to the operating system's default application for it.
@@ -491,6 +511,22 @@ async fn open_destination(destination: &str) -> Result<StagedFile, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(not(target_os = "android"))]
+    #[test]
+    fn a_missing_path_opens_its_folder() {
+        let directory = tempfile::tempdir().unwrap();
+        let folder = directory.path().to_str().unwrap();
+        assert_eq!(existing_or_parent(folder), folder);
+
+        let missing = directory.path().join("drive.zip");
+        assert_eq!(existing_or_parent(missing.to_str().unwrap()), folder);
+
+        let nested = directory.path().join("gone/drive.zip");
+        let nested = nested.to_str().unwrap();
+        assert_eq!(existing_or_parent(nested), nested);
+        assert_eq!(existing_or_parent("drive.zip"), "drive.zip");
+    }
 
     #[cfg(desktop)]
     #[tokio::test]

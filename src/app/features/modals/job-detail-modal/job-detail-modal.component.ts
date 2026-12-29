@@ -1,9 +1,9 @@
 import * as pathUtils from 'src/app/shared/utils/path.utils';
 import { Component, inject, ChangeDetectionStrategy, computed } from '@angular/core';
-import { UpperCasePipe } from '@angular/common';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   JobInfo,
@@ -18,8 +18,10 @@ import {
 } from '@app/types';
 import { jobReportOf } from 'src/app/shared/utils/job-report.util';
 import { normalizeJobStats } from 'src/app/shared/utils/job-query.util';
-import { FormatFileSizePipe, FormatTimePipe, FormatDatePipe } from '@app/pipes';
+import { FormatTimePipe, FormatDatePipe } from '@app/pipes';
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
+import { MonitorKpi, STATUS_PILLS } from 'src/app/shared/utils/job-monitor.util';
+import { KpiStripComponent } from '../../../shared/components/kpi-strip/kpi-strip.component';
 import { AlertBannerComponent } from '../../../shared/components/alert-banner/alert-banner.component';
 import { CopyToClipboardDirective } from '../../../shared/directives/copy-to-clipboard.directive';
 import { JobMonitorComponent } from '../../../shared/detail-shared/job-monitor/job-monitor.component';
@@ -50,10 +52,10 @@ function describeStarter(starter: Starter | undefined): { label: string; name: s
     MatIconModule,
     MatButtonModule,
     TranslatePipe,
-    FormatFileSizePipe,
+    KpiStripComponent,
+    MatCardModule,
     FormatTimePipe,
     FormatDatePipe,
-    UpperCasePipe,
     JobMonitorComponent,
     PathDisplayComponent,
     AlertBannerComponent,
@@ -111,10 +113,8 @@ export class JobDetailModalComponent {
       destinationLabel: isMountOp
         ? this.translate.instant('modals.jobDetail.fields.mountPoint')
         : undefined,
-      showOpenButtons: true,
-      hasSource: true,
-      hasDestination: true,
-      isDestinationActive: true,
+      canOpenSource: true,
+      canOpenDestination: true,
     };
   });
 
@@ -138,7 +138,8 @@ export class JobDetailModalComponent {
 
   readonly jobStatus = computed(() => this.jobData().status.toLowerCase());
   readonly canRetry = computed(() => canRetryJob(this.jobData()));
-  readonly isMount = computed(() => this.jobData().job_type === 'mount');
+  readonly tone = computed(() => OPERATION_METADATA[this.jobData().job_type]?.tone ?? null);
+  readonly statusPill = computed(() => STATUS_PILLS[this.jobData().status]);
   readonly showStatistics = computed(
     () => !(NON_JOB_OPS as readonly string[]).includes(this.jobData().job_type)
   );
@@ -182,24 +183,24 @@ export class JobDetailModalComponent {
     };
   });
 
-  readonly healthStatus = computed(() => {
+  /** What the run did besides moving files; the monitor above has the rest. */
+  readonly counters = computed<MonitorKpi[]>(() => {
     const stats = this.jobData().stats;
-    return {
-      errors: stats?.errors ?? 0,
-      retryError: stats?.retryError ?? false,
-      fatalError: stats?.fatalError ?? false,
-    };
-  });
-
-  readonly fileCounters = computed(() => {
-    const s = this.jobData().stats;
-    if (!s) return null;
-    return {
-      deletes: s.deletes + s.deletedDirs,
-      renames: s.renames,
-      updatedDirs: s.updatedDirs ?? 0,
-      listed: s.listed,
-    };
+    const count = (key: string, value: number, bytes = 0): MonitorKpi => ({
+      key,
+      labelKey: `modals.jobDetail.fields.${key}`,
+      format: 'count',
+      value,
+      subs: bytes > 0 ? [{ value: bytes, format: 'bytes' }] : [],
+    });
+    return [
+      count('listed', stats.listed),
+      count('deleted', stats.deletes + stats.deletedDirs),
+      count('renamed', stats.renames),
+      count('updatedDirs', stats.updatedDirs ?? 0),
+      count('serverSideCopies', stats.serverSideCopies, stats.serverSideCopyBytes),
+      count('serverSideMoves', stats.serverSideMoves, stats.serverSideMoveBytes),
+    ];
   });
 
   readonly identifiers = computed(() => {

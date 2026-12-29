@@ -12,7 +12,7 @@ import type {
   PrimaryActionType,
   QuickRunInput,
 } from '@app/types';
-import { FILE_REPORT_OPERATIONS, parseReportLine, withFileReport } from './job-report.util';
+import { FILE_REPORT_OPERATIONS, parseReportLine, withReports } from './job-report.util';
 import { getRcloneCfg } from './profile-config.util';
 import { AUTOMATIC_DRIVE, mountDriveLetter } from './path.utils';
 
@@ -358,6 +358,10 @@ export function openQuestions(job: WishJob): (WizardQuestionId | 'where' | 'logi
   const login = sharesWithLogin(resolvePlan(job.goal, job.answers)?.serveType);
   return login ? [...asked, 'login'] : asked;
 }
+
+/** The files come from the local folder, so it has to be there; other flows make a new one. */
+export const readsLocalFolder = (flow: WizardFlow | null | undefined): boolean =>
+  flow === 'upload' || flow === 'compare';
 
 /** Whether the wizard knows every folder and cloud of the job, so it need not ask where. */
 export function knowsWhere(job: WishJob): boolean {
@@ -827,9 +831,9 @@ export function asDryRun(input: QuickRunInput): QuickRunInput {
     ...input,
     config: {
       app: { showOnTray: false },
-      rclone: withFileReport(
+      rclone: withReports(
         { ...input.config.rclone, dry_run: true },
-        FILE_REPORT_OPERATIONS.has(input.operationType)
+        FILE_REPORT_OPERATIONS.has(input.operationType) ? ['combined'] : []
       ),
     },
   };

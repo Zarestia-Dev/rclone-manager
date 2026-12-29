@@ -237,7 +237,7 @@ describe('AppDetailComponent', () => {
         };
       });
     };
-    const pathConfig = (): PathDisplayConfig => component.controlConfigs()[0].pathConfig;
+    const pathConfig = (): PathDisplayConfig | undefined => component.controlConfig()?.pathConfig;
     const panel = TestBed.createComponent(SettingsPanelComponent);
     const panelHost = panel.nativeElement as HTMLElement;
     const renderProfile = (name: string): string | undefined => {
@@ -254,8 +254,7 @@ describe('AppDetailComponent', () => {
     updateMount({ Second: 'y:/' });
     expect(pathConfig()).toMatchObject({
       destination: 'Automaticky',
-      hasDestination: false,
-      isDestinationActive: false,
+      canOpenDestination: false,
     });
     expect(renderProfile('First')).toBe('Automaticky');
     expect(renderProfile('Second')).toBe('Automaticky · Y:');
@@ -263,22 +262,20 @@ describe('AppDetailComponent', () => {
     updateMount({ First: 'Z:', Second: 'y:/' });
     expect(pathConfig()).toMatchObject({
       destination: 'Z:',
-      hasDestination: true,
-      isDestinationActive: true,
+      canOpenDestination: true,
     });
     expect(renderProfile('First')).toBe('Automaticky · Z:');
     component.onProfileSelect('Second');
-    expect(pathConfig()).toMatchObject({ destination: 'Y:', isDestinationActive: true });
+    expect(pathConfig()).toMatchObject({ destination: 'Y:', canOpenDestination: true });
 
     updateMount({ First: 'Z:' });
     expect(pathConfig()).toMatchObject({
       destination: 'Automaticky',
-      hasDestination: false,
-      isDestinationActive: false,
+      canOpenDestination: false,
     });
     expect(renderProfile('Second')).toBe('Automaticky');
     updateMount({ First: 'Z:', Second: 'X:' });
-    expect(pathConfig()).toMatchObject({ destination: 'X:', isDestinationActive: true });
+    expect(pathConfig()).toMatchObject({ destination: 'X:', canOpenDestination: true });
     expect(renderProfile('Second')).toBe('Automaticky · X:');
     const editSettings = vi.fn();
     panel.componentInstance.editSettings.subscribe(editSettings);
@@ -293,10 +290,9 @@ describe('AppDetailComponent', () => {
     fixture.componentRef.setInput('remoteSettings', {
       mountConfigs: { First: { app: {}, rclone: { mountPoint } } },
     });
-    expect(component.controlConfigs()[0].pathConfig).toMatchObject({
+    expect(component.controlConfig()?.pathConfig).toMatchObject({
       destination: mountPoint,
-      hasDestination: true,
-      isDestinationActive: false,
+      canOpenDestination: false,
     });
     expect(
       component.getSettingsPanelConfig(component.operationSettingsSections()[0]).rcloneValueLabels
@@ -319,9 +315,9 @@ describe('AppDetailComponent', () => {
       starter: { kind: 'profile', name: 'First' },
     };
     remoteFacadeMock.mountedRemotes.set([profileMount]);
-    expect(component.controlConfigs()[0].pathConfig).toMatchObject({
+    expect(component.controlConfig()?.pathConfig).toMatchObject({
       destination: 'wizards.appOperation.mountAutomaticDrive',
-      isDestinationActive: false,
+      canOpenDestination: false,
     });
 
     remoteFacadeMock.mountedRemotes.set([
@@ -332,9 +328,9 @@ describe('AppDetailComponent', () => {
         starter: { kind: 'quick_run', id: 'qr-1', name: 'First' },
       },
     ]);
-    expect(component.controlConfigs()[0].pathConfig).toMatchObject({
+    expect(component.controlConfig()?.pathConfig).toMatchObject({
       destination: 'Z:',
-      isDestinationActive: true,
+      canOpenDestination: true,
     });
     expect(component.quickRunSettingsConfig().rcloneValueLabels?.get('mountPoint')).toBe(
       'wizards.appOperation.mountAutomaticDrive · Z:'
@@ -520,6 +516,22 @@ describe('AppDetailComponent', () => {
     });
   });
 
+  it('asks for setup while a path the operation needs is missing', () => {
+    const needsSetup = (operation: string, key: string, rclone: object): boolean | undefined => {
+      fixture.componentRef.setInput('mainOperationType', operation);
+      fixture.componentRef.setInput('remoteSettings', {
+        [key]: { Default: { app: {}, rclone } },
+      });
+      return component.controlConfig()?.needsSetup;
+    };
+    expect(needsSetup('serve', 'serveConfigs', {})).toBe(true);
+    expect(needsSetup('serve', 'serveConfigs', { fs: 'test-remote:' })).toBe(false);
+    expect(needsSetup('mount', 'mountConfigs', { fs: 'test-remote:' })).toBe(true);
+    expect(needsSetup('mount', 'mountConfigs', { fs: 'test-remote:', mountPoint: '*' })).toBe(
+      false
+    );
+  });
+
   describe('file report', () => {
     const profile = (rclone: Record<string, unknown>): void => {
       fixture.componentRef.setInput('mainOperationType', 'sync');
@@ -528,21 +540,19 @@ describe('AppDetailComponent', () => {
       });
     };
 
-    it('is on when the profile asks for any report', () => {
-      profile({});
-      expect(component.isFileReport()).toBe(false);
-      profile({ differ: true });
-      expect(component.isFileReport()).toBe(true);
-    });
-
-    it('turns the combined report on for the profile and keeps its other options', async () => {
-      profile({ createEmptySrcDirs: true });
-      await component.toggleFileReport();
+    it('saves the picked reports on the profile and keeps its other options', async () => {
+      profile({ createEmptySrcDirs: true, match: true });
+      await component.setReports(['combined', 'differ']);
       expect(remoteFacadeMock.updateRemoteSettings).toHaveBeenCalledWith('test-remote', {
         syncConfigs: {
           Default: {
             app: {},
-            rclone: { srcFs: 'test-remote:', createEmptySrcDirs: true, combined: true },
+            rclone: {
+              srcFs: 'test-remote:',
+              createEmptySrcDirs: true,
+              combined: true,
+              differ: true,
+            },
           },
         },
       });
@@ -550,7 +560,7 @@ describe('AppDetailComponent', () => {
 
     it('turns every report off for the profile', async () => {
       profile({ combined: true, differ: true, match: true });
-      await component.toggleFileReport();
+      await component.setReports([]);
       expect(remoteFacadeMock.updateRemoteSettings).toHaveBeenCalledWith('test-remote', {
         syncConfigs: { Default: { app: {}, rclone: { srcFs: 'test-remote:' } } },
       });
@@ -561,29 +571,13 @@ describe('AppDetailComponent', () => {
       expect(component.activeReports()).toEqual(['combined', 'differ', 'destAfter']);
     });
 
-    it('turns a single report on or off without touching the others', async () => {
-      profile({ combined: true });
-      await component.toggleReport('differ');
-      expect(remoteFacadeMock.updateRemoteSettings).toHaveBeenLastCalledWith('test-remote', {
-        syncConfigs: {
-          Default: { app: {}, rclone: { srcFs: 'test-remote:', combined: true, differ: true } },
-        },
-      });
-
-      profile({ combined: true, differ: true });
-      await component.toggleReport('differ');
-      expect(remoteFacadeMock.updateRemoteSettings).toHaveBeenLastCalledWith('test-remote', {
-        syncConfigs: { Default: { app: {}, rclone: { srcFs: 'test-remote:', combined: true } } },
-      });
-    });
-
     it('is not offered for operations that keep no report', async () => {
       fixture.componentRef.setInput('mainOperationType', 'bisync');
       fixture.componentRef.setInput('remoteSettings', {
         bisyncConfigs: { Default: { app: {}, rclone: { combined: true } } },
       });
-      expect(component.isFileReport()).toBe(false);
-      await component.toggleFileReport();
+      expect(component.activeReports()).toEqual([]);
+      await component.setReports(['combined']);
       expect(remoteFacadeMock.updateRemoteSettings).not.toHaveBeenCalled();
     });
 
@@ -598,8 +592,8 @@ describe('AppDetailComponent', () => {
       fixture.componentRef.setInput('mode', 'quickRun');
       fixture.componentRef.setInput('quickRun', quickRun);
       fixture.componentRef.setInput('mainOperationType', 'sync');
-      expect(component.isFileReport()).toBe(false);
-      await component.toggleFileReport();
+      expect(component.activeReports()).toEqual([]);
+      await component.setReports(['combined']);
       expect(quickRunServiceMock.save).toHaveBeenCalledWith({
         ...quickRun,
         config: { app: {}, rclone: { srcFs: 'a:', dstFs: 'b:', combined: true } },

@@ -20,6 +20,7 @@
 @use "app/styles/pill";
 @use "app/styles/card-primary-action";
 @use "app/styles/header-controls";
+@use "app/styles/monitor-card";
 
 // .cdk-visually-hidden: text for screen readers only, such as the page headings.
 @include cdk.a11y-visually-hidden();
