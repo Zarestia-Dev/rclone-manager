@@ -170,6 +170,7 @@
                     @if (state.isLoadingFlags() && !state.activeFieldsReady()) {
                       <app-config-form-skeleton />
                     } @else {
+                      <ng-container [ngTemplateOutlet]="intro" />
                       <app-profile-switcher [flagType]="flagType" />
 
                       @if (LINKED_PROFILE_TYPES.has(flagType) && !state.searchQuery().trim()) {
@@ -263,6 +264,7 @@
                 } @else {
                   <!-- Final step: runtime remote configuration -->
                   <section class="step-container" [inert]="locked">
+                    <ng-container [ngTemplateOutlet]="intro" />
                     <app-profile-switcher flagType="runtimeRemote" />
 
                     <app-alert-banner
@@ -314,3 +316,18 @@
 @if (state.oauthHelperUrl(); as oauthUrl) {
   <app-oauth-helper [url]="oauthUrl" (cancelAuth)="orchestrator.cancelAuth()" />
 }
+
+<ng-template #intro>
+  @if (stepIntro(); as step) {
+    <div class="step-intro">
+      <h2>
+        <mat-icon [svgIcon]="step.icon"></mat-icon>
+        {{ step.label | translate }}
+      </h2>
+      @if (step.description) {
+        <p>{{ step.description | translate }}</p>
+        <p class="hint">{{ 'modals.remoteConfig.optionalOperation' | translate }}</p>
+      }
+    </div>
+  }
+</ng-template>

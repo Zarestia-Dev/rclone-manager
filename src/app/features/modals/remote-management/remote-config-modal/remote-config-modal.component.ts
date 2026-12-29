@@ -9,6 +9,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
@@ -45,6 +46,7 @@ import {
   REMOTE_CONFIG_KEYS,
   LINKED_PROFILE_TYPES,
   PROFILE_ICONS,
+  OPERATION_METADATA,
   EditTarget,
   TemplateCategory,
 } from '@app/types';
@@ -66,6 +68,7 @@ import { PillDirective } from '../../../../shared/directives/pill.directive';
   selector: 'app-remote-config-modal',
   imports: [
     ConfigFormSkeletonComponent,
+    NgTemplateOutlet,
     ReactiveFormsModule,
     TranslatePipe,
     MatIconModule,
@@ -131,6 +134,13 @@ export class RemoteConfigModalComponent {
     const value = this.state.remoteTypeSignal();
     const type = this.state.remoteTypes().find(t => t.value === value);
     return type ? providerTitle(type) : (value ?? '');
+  });
+
+  /** What a step of a new remote is for; a profile opened to edit is named in the header. */
+  readonly stepIntro = computed(() => {
+    const step = this.state.stepConfigs()[this.state.currentStep() - 1];
+    if (this.state.editTarget() || !step) return null;
+    return { ...step, description: OPERATION_METADATA[step.type ?? '']?.description };
   });
 
   readonly remoteEditCategories = [

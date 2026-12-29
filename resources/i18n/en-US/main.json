@@ -2062,14 +2062,14 @@
       "deleteSettings": "Delete Settings",
       "copyUrlSettings": "Copy URL Settings",
       "archivecreateSettings": "Archive Settings",
-      "syncDesc": "One-way synchronization",
+      "syncDesc": "Make the destination match the source (delete extra files)",
       "bisyncDesc": "Bidirectional sync",
       "moveDesc": "Move files (delete source)",
       "copyDesc": "Copy files (keep source)",
       "checkDesc": "Check source and destination match",
       "cryptcheckDesc": "Verify integrity of crypt remotes",
       "deleteDesc": "Permanently delete files matching filters",
-      "copyUrlDesc": "Generate public download URLs for files",
+      "copyUrlDesc": "Download files from URLs to the destination",
       "archivecreateDesc": "Compress folders\/files into an archive (Zip, Tar, etc.)",
       "default": "Default",
       "serveBehave": "Configure serving protocols (HTTP, FTP, etc). Multi-profile supported.",
@@ -2655,6 +2655,7 @@
       "aria": {
         "stepIndicator": "Configuration Steps"
       },
+      "optionalOperation": "This step is optional. Set up only the operations you want to use; each one has its own paths.",
       "title": {
         "add": "Add New Remote",
         "edit": "Edit {{target}} Settings"

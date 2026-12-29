@@ -2062,14 +2062,14 @@
       "deleteSettings": "Ajustes de eliminación",
       "copyUrlSettings": "Ajustes de Copiar URL",
       "archivecreateSettings": "Ajustes de archivo",
-      "syncDesc": "Sincronización unidireccional",
+      "syncDesc": "Igualar el destino al origen (eliminar los archivos sobrantes)",
       "bisyncDesc": "Sincronización bidireccional",
       "moveDesc": "Mover archivos (eliminar fuente)",
       "copyDesc": "Copiar archivos (mantener fuente)",
       "checkDesc": "Verificar que el origen y el destino coincidan",
       "cryptcheckDesc": "Verificar la integridad de remotos cifrados",
       "deleteDesc": "Eliminar permanentemente archivos que coincidan con los filtros",
-      "copyUrlDesc": "Generar URLs públicas de descarga para archivos",
+      "copyUrlDesc": "Descargar archivos desde URLs al destino",
       "archivecreateDesc": "Comprimir carpetas\/archivos en un archivo (Zip, Tar, etc.)",
       "default": "Predeterminado",
       "serveBehave": "Configure los protocolos de servicio (HTTP, FTP, etc.). Se admite el perfil múltiple.",
@@ -2655,6 +2655,7 @@
       "aria": {
         "stepIndicator": "Pasos de configuración"
       },
+      "optionalOperation": "Este paso es opcional. Configura solo las operaciones que quieras usar; cada una tiene sus propias rutas.",
       "title": {
         "add": "Añadir nuevo remoto",
         "edit": "Editar la configuración de {{target}}"
