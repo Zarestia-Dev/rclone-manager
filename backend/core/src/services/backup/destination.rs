@@ -404,43 +404,47 @@ impl Review {
     }
 }
 
-fn loop_error() -> String {
-    crate::localized_error!("backendErrors.backup.vssLoop")
+#[derive(Debug, PartialEq, Eq)]
+enum ProbeError {
+    Copy,
+    Scan,
+    Loop,
+    Cleanup,
 }
 
 // Never follow directory links into another tree or recurse on the stack. A failed
 // enumeration is inconclusive, so it must also stop the job.
-fn check_live(sources: &[String], marker: &str) -> Result<(), String> {
+fn check_live(sources: &[String], marker: &str) -> Result<(), ProbeError> {
     let mut pending = Vec::new();
     for source in sources {
         let path = Path::new(source);
-        let meta = std::fs::symlink_metadata(path).map_err(|_| unverified_destination())?;
+        let meta = std::fs::symlink_metadata(path).map_err(|_| ProbeError::Scan)?;
         if meta.is_symlink() || (!meta.is_file() && !meta.is_dir()) {
-            return Err(unverified_destination());
+            return Err(ProbeError::Scan);
         }
         let root = if meta.is_dir() {
             pending.push(path.to_owned());
             path
         } else {
-            path.parent().ok_or_else(unverified_destination)?
+            path.parent().ok_or(ProbeError::Scan)?
         };
         for ancestor in root.ancestors() {
             if ancestor
                 .join(marker)
                 .try_exists()
-                .map_err(|_| unverified_destination())?
+                .map_err(|_| ProbeError::Scan)?
             {
-                return Err(loop_error());
+                return Err(ProbeError::Loop);
             }
         }
     }
     while let Some(dir) = pending.pop() {
-        for entry in std::fs::read_dir(dir).map_err(|_| unverified_destination())? {
-            let entry = entry.map_err(|_| unverified_destination())?;
+        for entry in std::fs::read_dir(dir).map_err(|_| ProbeError::Scan)? {
+            let entry = entry.map_err(|_| ProbeError::Scan)?;
             if entry.file_name() == marker {
-                return Err(loop_error());
+                return Err(ProbeError::Loop);
             }
-            let meta = entry.metadata().map_err(|_| unverified_destination())?;
+            let meta = entry.metadata().map_err(|_| ProbeError::Scan)?;
             #[cfg(windows)]
             {
                 use std::os::windows::fs::MetadataExt;
@@ -503,11 +507,22 @@ async fn write_probe(rc: &dyn RcloneTransport, review: &Review) -> Result<(), St
         "dstFs":review.fs,"dstRemote":marker,"_config":guarded})),
         )
         .await;
-    let result = check_and_remove(rc, review, &file, &marker, copied.is_ok()).await;
-    if result.is_err() {
-        review.revoke().await;
+    match check_and_remove(rc, review, &file, &marker, copied.is_ok()).await {
+        Ok(()) => Ok(()),
+        Err(ProbeError::Copy) => Err(connection_error()),
+        Err(ProbeError::Scan) => Err(unverified_destination()),
+        Err(ProbeError::Loop) => {
+            review.revoke().await;
+            Err(crate::localized_error!("backendErrors.backup.vssLoop"))
+        }
+        Err(ProbeError::Cleanup) => {
+            review.revoke().await;
+            Err(crate::localized_error!(
+                "backendErrors.backup.vssProbeCleanup",
+                "path" => format!("{}  {}/{}", review.server, review.destination, marker)
+            ))
+        }
     }
-    result
 }
 
 async fn check_and_remove(
@@ -516,26 +531,20 @@ async fn check_and_remove(
     file: &Value,
     marker: &str,
     copied: bool,
-) -> Result<(), String> {
-    let cleanup = || {
-        crate::localized_error!(
-            "backendErrors.backup.vssProbeCleanup",
-            "path" => format!("{}  {}/{}", review.server,review.destination,marker)
-        )
-    };
+) -> Result<(), ProbeError> {
     let stat = rc
         .rpc(operations::STAT, Some(file))
         .await
-        .map_err(|_| cleanup())?;
+        .map_err(|_| ProbeError::Cleanup)?;
     // A failed copy does not establish ownership, even if an object has the expected size.
     if !copied
         || stat["item"]["Size"].as_u64() != Some(marker.len() as u64)
         || stat["item"]["IsDir"] != false
     {
         return Err(if stat.get("item") == Some(&Value::Null) {
-            connection_error()
+            ProbeError::Copy
         } else {
-            cleanup()
+            ProbeError::Cleanup
         });
     }
     let sources = review.sources.clone();
@@ -543,17 +552,17 @@ async fn check_and_remove(
     let checked = crate::utils::spawn_blocking(move || check_live(&sources, &name)).await;
     rc.rpc(operations::DELETEFILE, Some(file))
         .await
-        .map_err(|_| cleanup())?;
+        .map_err(|_| ProbeError::Cleanup)?;
     if rc
         .rpc(operations::STAT, Some(file))
         .await
-        .map_err(|_| cleanup())?
+        .map_err(|_| ProbeError::Cleanup)?
         .get("item")
         != Some(&Value::Null)
     {
-        return Err(cleanup());
+        return Err(ProbeError::Cleanup);
     }
-    checked.map_err(|_| unverified_destination())?
+    checked.map_err(|_| ProbeError::Scan)?
 }
 
 #[cfg(test)]
@@ -661,7 +670,8 @@ mod tests {
             match endpoint {
                 operations::STAT if !path.exists() => return Ok(json!({"item":null})),
                 operations::STAT => return Ok(json!({"item":{"Size":name.len(),"IsDir":false}})),
-                operations::COPYFILE => std::fs::write(path, name).unwrap(),
+                operations::COPYFILE => std::fs::write(path, name)
+                    .map_err(|err| BackendError::Other(err.to_string()))?,
                 operations::DELETEFILE if self.deny_delete => {
                     return Err(BackendError::Other("denied".into()));
                 }
@@ -681,6 +691,57 @@ mod tests {
         }
     }
 
+    fn test_review(root: &Path, operation: OperationType) -> Review {
+        Review {
+            id: "approved".into(),
+            approved: false,
+            host: String::new(),
+            server: String::new(),
+            record: root.join("approval"),
+            sources: vec![root.join("live").to_string_lossy().into_owned()],
+            destination: format!("store:{operation:?}"),
+            fs: format!("store:{operation:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn failed_copy_with_no_probe_left_keeps_approval() {
+        let tmp = tempfile::tempdir().unwrap();
+        let review = test_review(tmp.path(), OperationType::Copy);
+        std::fs::create_dir(&review.sources[0]).unwrap();
+        std::fs::write(&review.record, &review.id).unwrap();
+        let mirror = Mirror {
+            folder: tmp.path().join("offline"),
+            deny_delete: false,
+        };
+        assert_eq!(write_probe(&mirror, &review).await, Err(connection_error()));
+        review.check_record().await.unwrap();
+
+        std::fs::create_dir(&mirror.folder).unwrap();
+        write_probe(&mirror, &review).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn incomplete_scan_with_probe_removed_keeps_approval() {
+        let tmp = tempfile::tempdir().unwrap();
+        let review = test_review(tmp.path(), OperationType::Sync);
+        std::fs::write(&review.record, &review.id).unwrap();
+        let mirror = Mirror {
+            folder: tmp.path().join("destination"),
+            deny_delete: false,
+        };
+        std::fs::create_dir(&mirror.folder).unwrap();
+        assert_eq!(
+            write_probe(&mirror, &review).await,
+            Err(unverified_destination())
+        );
+        assert!(mirror.folder.read_dir().unwrap().next().is_none());
+        review.check_record().await.unwrap();
+
+        std::fs::create_dir(&review.sources[0]).unwrap();
+        write_probe(&mirror, &review).await.unwrap();
+    }
+
     #[tokio::test]
     async fn sync_and_copy_detect_the_probe_in_sources_and_parents_and_clean_up() {
         let tmp = tempfile::tempdir().unwrap();
@@ -688,18 +749,10 @@ mod tests {
         let child = source.join("child");
         std::fs::create_dir_all(&child).unwrap();
         for operation in [OperationType::Sync, OperationType::Copy] {
-            let review = Review {
-                id: String::new(),
-                approved: false,
-                host: String::new(),
-                server: String::new(),
-                record: tmp.path().join("approval"),
-                sources: vec![source.to_string_lossy().into_owned()],
-                destination: format!("store:{operation:?}"),
-                fs: format!("store:{operation:?}"),
-            };
+            let review = test_review(tmp.path(), operation);
             assert!(review.require_approval().is_err());
             for folder in [tmp.path(), source.as_path(), child.as_path()] {
+                std::fs::write(&review.record, &review.id).unwrap();
                 let mirror = Mirror {
                     folder: folder.into(),
                     deny_delete: false,
@@ -710,6 +763,7 @@ mod tests {
                         .unwrap_err()
                         .contains("vssLoop")
                 );
+                assert!(!review.record.exists());
                 assert!(folder.read_dir().unwrap().all(|e| {
                     !e.unwrap()
                         .file_name()
@@ -728,11 +782,9 @@ mod tests {
             let file = json!({"remote":marker});
             let existing = separate.path().join(marker);
             std::fs::write(&existing, marker).unwrap();
-            assert!(
-                check_and_remove(&mirror, &review, &file, marker, false)
-                    .await
-                    .unwrap_err()
-                    .contains("vssProbeCleanup")
+            assert_eq!(
+                check_and_remove(&mirror, &review, &file, marker, false).await,
+                Err(ProbeError::Cleanup)
             );
             assert!(existing.exists());
             mirror.deny_delete = true;
