@@ -1,8 +1,11 @@
-import { computed, Signal, signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { computed, NO_ERRORS_SCHEMA, Signal, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../../resources/i18n/en-US/main.json';
+import { FormatEtaPipe } from 'src/app/shared/pipes/format-eta.pipe';
+import { FormatFileSizePipe } from 'src/app/shared/pipes/format-file-size.pipe';
 import { WizardModalComponent } from './wizard-modal.component';
 import { WizardState } from './wizard.state';
 
@@ -182,5 +185,117 @@ describe('WizardModalComponent', () => {
     expect(guide()).toEqual({ mood: 'lost', title: 'modals.wizard.loadFailed' });
     isLoading.set(true);
     expect(guide()).toBeNull();
+  });
+});
+
+/** The real template around stand-ins for the steps. */
+describe('WizardModalComponent focus', () => {
+  let fixture: ComponentFixture<WizardModalComponent>;
+  let button: HTMLButtonElement;
+  let state: ReturnType<typeof makeState>;
+
+  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- `state` takes its type from here
+  const makeState = (loading: boolean) => ({
+    isLoading: signal(loading),
+    loadFailed: signal(false),
+    remotes: signal([{ name: 'photos', type: 'drive' }]),
+    step: signal('goal'),
+    question: signal('deleted'),
+    undoState: signal('idle'),
+    doneKey: signal('started'),
+    preview: signal({ state: 'idle' }),
+    remoteName: signal('photos'),
+    wish: signal(null),
+    plan: signal(null),
+    result: signal(null),
+    data: null,
+    folder: '',
+    goals: signal([]),
+    destination: signal('profile'),
+    whereAbout: signal(null),
+    workingJob: signal(null),
+    whereValid: signal(true),
+    scheduleValid: signal(true),
+    asksTheRest: signal(false),
+    jobOnly: signal(false),
+    addingJob: signal(false),
+    isChain: signal(false),
+    blockedByMountPlugin: signal(false),
+    localLabel: signal(''),
+    shareName: signal(''),
+    servePort: signal(8080),
+    stepNumber: signal(1),
+    stepTotal: signal(3),
+    init: vi.fn(),
+  });
+
+  const heading = (): HTMLElement | null => fixture.nativeElement.querySelector('h2');
+
+  const setup = (loading = false): void => {
+    state = makeState(loading);
+    TestBed.configureTestingModule({
+      providers: [
+        provideTranslateService(),
+        { provide: MatDialogRef, useValue: {} },
+        { provide: MatDialog, useValue: { openDialogs: [] } },
+      ],
+    });
+    TestBed.overrideComponent(WizardModalComponent, {
+      set: {
+        imports: [TranslatePipe, FormatEtaPipe, FormatFileSizePipe],
+        schemas: [NO_ERRORS_SCHEMA],
+        providers: [{ provide: WizardState, useValue: state }],
+      },
+    });
+    fixture = TestBed.createComponent(WizardModalComponent);
+    const host = fixture.nativeElement as HTMLElement;
+    document.body.append(host);
+    fixture.detectChanges();
+    button = host.querySelector('button') as HTMLButtonElement;
+    button.focus();
+  };
+
+  it('stays where the dialog put it when the first screen has loaded', () => {
+    setup(true);
+    state.isLoading.set(false);
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('goes to the heading of every new screen, one step back included', () => {
+    setup();
+    for (const name of ['question', 'where', 'when', 'review', 'when', 'working', 'done']) {
+      const before = heading();
+      state.step.set(name);
+      fixture.detectChanges();
+      expect(document.activeElement, name).toBe(heading());
+      // The same element would keep focus, and a screen reader would say nothing.
+      expect(heading(), name).not.toBe(before);
+    }
+    state.undoState.set('removed');
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(heading());
+  });
+
+  it('goes to the heading from one question to the next', () => {
+    setup();
+    state.step.set('question');
+    fixture.detectChanges();
+    button.focus();
+    state.question.set('device');
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(heading());
+  });
+
+  it('stays in place when only the data of the screen changes', () => {
+    setup();
+    state.step.set('review');
+    fixture.detectChanges();
+    button.focus();
+    state.preview.set({ state: 'running' });
+    state.remotes.set([{ name: 'other', type: 's3' }]);
+    state.remoteName.set('other');
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(button);
   });
 });
