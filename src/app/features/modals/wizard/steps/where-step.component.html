@@ -58,6 +58,12 @@
             [requireEmpty]="p.flow === 'stream'"
             [inspect]="state.inspectOp()"
           />
+          @if (state.localMissing()) {
+            <app-alert-banner
+              severity="warning"
+              [title]="'modals.tia.plan.gaps.noFolder' | translate"
+            />
+          }
         }
       </div>
     }

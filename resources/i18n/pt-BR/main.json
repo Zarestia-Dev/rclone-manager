@@ -240,11 +240,11 @@
     },
     "diskUsage": {
       "title": "Uso de Disco",
+      "mountHint": "Todo o espaço usado no armazenamento, incluindo o que outros aplicativos e serviços guardam nele. Pode ser maior que o uso exibido para o remoto.",
       "notSupported": "Não Suportado",
       "total": "Total:",
       "used": "Usado:",
       "free": "Livre:",
-      "loading": "Carregando...",
       "errorLoading": "Problema ao carregar uso de disco",
       "retry": "Tentar carregar o uso do disco novamente"
     },
@@ -1195,98 +1195,65 @@
     },
     "vfsControl": {
       "title": "Controle VFS",
-      "noVfsFound": "Nenhum VFS Encontrado",
-      "noVfsRunning": "Nenhum instância VFS está rodando para esse remoto.",
-      "loading": "Carregando dados do VFS...",
-      "loadingStats": "Carregando estatísticas do VFS...",
-      "fetchingQueue": "Fazendo o carregamento da fila de uploads...",
+      "empty": "Nenhuma atividade do sistema de arquivos virtual",
       "vfsInstance": "Instância VFS",
-      "queued": "{{count}} em fila",
       "controlsUnavailable": "Controles VFS Indisponíveis",
-      "indexedWarning": "Essa instância do VFS tem uma sufixo de índice (por exemplo, {{suffix}}) que não é suportado pela API VFS do rclone. Este é um limite conhecido quando existem múltiplas montagens para o mesmo remoto.",
-      "stats": {
-        "metadata": "Metadados",
-        "items": "itens",
-        "diskCache": "Cache de Disco",
-        "cachedFiles": "Arquivos em Cache",
-        "pendingUploads": "Uploads Pendentes",
-        "inProgress": "Em Progresso",
-        "errors": "Erros",
-        "inUse": "Em Uso",
-        "disabled": "Desabilitado"
+      "indexedWarning": "Este remoto está montado ou servido mais de uma vez com configurações de VFS diferentes. O rclone não consegue distingui-los, então eles não podem ser controlados aqui.",
+      "loadFailed": "Não foi possível ler o VFS: {{error}}",
+      "actionFailed": "A ação falhou: {{error}}",
+      "tabs": {
+        "uploads": "Uploads ({{count}})",
+        "cache": "Cache",
+        "settings": "Configurações"
       },
       "queue": {
-        "title": "Fila de Upload",
-        "uploadingCount": "Upload de {{uploading}}, {{total}} total",
-        "empty": "Nenhum arquivo enfileirado para upload",
-        "emptyHint": "Arquivos são carregados automaticamente com base no modo de cache do VFS",
-        "name": "Nome",
-        "size": "Tamanho",
-        "status": "Status",
-        "tries": "tentar",
-        "statusText": {
-          "uploading": "Carregando agora",
-          "delayed": "Atrasado",
-          "ready": "Pronto ({{seconds}}s atrasados)",
-          "waiting": "Aguardando ({{seconds}}s)"
+        "toUpload": "A enviar",
+        "uploadAll": "Enviar tudo agora",
+        "empty": "Nenhum arquivo aguardando upload",
+        "emptyHint": "Os arquivos que você altera aqui são enviados alguns segundos depois de fechados.",
+        "noCache": "Este VFS não mantém arquivos no disco, então não há fila de upload. Para mudar isso, defina o modo de cache do VFS.",
+        "uploadNow": "Enviar agora",
+        "state": {
+          "uploading": "Enviando",
+          "due": "Aguardando uma vaga",
+          "scheduled": "Envio em {{time}}",
+          "retrying": "Nova tentativa em {{time}}",
+          "held": "Retido"
         },
-        "tooltips": {
-          "uploadNext": "Faça o upload deste arquivo em seguida",
-          "delayLong": "Atrasar o envio por 11.5 dias",
-          "hideSlider": "Ocultar slider de delay",
-          "setDelay": "Defina um atraso personalizado"
+        "delay": {
+          "title": "Enviar mais tarde",
+          "tenMinutes": "Em 10 minutos",
+          "oneHour": "Em 1 hora",
+          "hold": "Reter até eu enviar"
         },
-        "slider": {
-          "title": "Defina o tempo de atraso personalizado",
-          "cancel": "Cancelar",
-          "apply": "Aplicar Atraso"
+        "attempts": {
+          "one": "{{count}} tentativa",
+          "other": "{{count}} tentativas"
         }
       },
-      "cacheInfo": {
-        "title": "Informações de Cache",
-        "location": "Localização do Cache:",
-        "metaLocation": "Localização de Metadados:",
-        "openFolder": "Abrir diretório de cache",
-        "openMetaFolder": "Abrir diretório de metadados",
-        "note": "Nota:",
-        "noteText": "\"Limpar Metadados\" remove apenas as listagens de diretórios do cache. Arquivos em cache permanecem na pasta do cache até que o rclone os purge automaticamente."
-      },
-      "advancedConfig": {
-        "title": "Configuração Avançada",
-        "search": "Opções de busca",
-        "searchPlaceholder": "Filtrar por nome ou valor da opção...",
-        "clearSearch": "Limpar busca",
-        "noResults": "Nenhuma das opções coincide com sua pesquisa",
-        "categories": {
-          "Booleans": "Opções Booleanas",
-          "Durations": "Durações",
-          "Sizes": "Tamanhos",
-          "Permissions": "Permissões",
-          "Numbers": "Números",
-          "Strings": "Cadeias de caracteres"
-        },
-        "booleanEnabled": "✓ Habilitado",
-        "booleanDisabled": "✗ Desabilitado"
-      },
-      "actions": {
-        "pollInterval": "Intervalo de Pesquisa",
-        "pollIntervalNotSupported": "Intervalo de pesquisa não suportado",
-        "updateInterval": "Atualizar Intervalo de Pesquisa",
-        "refreshMetadata": "Atualizar Metadados",
-        "clearCache": "Limpar cache de metadados",
-        "refreshAll": "Atualizar Todos os Dados",
-        "messages": {
-          "actionFailed": "Ação falhou: {{error}}}",
-          "cleared": {
-            "one": "{{count}} item foi removido",
-            "other": "{{count}} itens foram removidos"
-          },
-          "directoryRefreshed": "Diretório atualizado",
-          "intervalSet": "Conjunto de intervalo definido como {{val}}",
-          "error": "Erro: {{error}}"
+      "cache": {
+        "limit": "limite",
+        "files": "Arquivos",
+        "location": "Localização do cache",
+        "metaLocation": "Localização dos metadados",
+        "outOfSpace": "O disco que contém o cache está cheio.",
+        "errored": {
+          "one": "{{count}} arquivo em cache está com erro. O log do rclone mostra o motivo.",
+          "other": "{{count}} arquivos em cache estão com erro. O log do rclone mostra o motivo."
         }
       },
-      "pollIntervalPlaceholder": "Intervalo de pesquisa (segundos)"
+      "listings": {
+        "title": "Listagens de pastas",
+        "hint": "O rclone guarda o conteúdo de cada pasta. Atualizar lê todas as pastas de novo agora; Limpar faz cada uma ser lida de novo na próxima vez que for aberta. Nenhum arquivo é excluído.",
+        "refreshed": "Listagens de pastas atualizadas",
+        "cleared": "Listagens de pastas limpas"
+      },
+      "settings": {
+        "pollInterval": "Intervalo de verificação",
+        "pollIntervalHint": "Com que frequência o rclone pergunta ao remoto se há mudanças, por exemplo 1m. 0 desativa. Vale até o VFS parar.",
+        "pollIntervalSet": "Intervalo de verificação definido como {{interval}}",
+        "apply": "Aplicar"
+      }
     },
     "codeEditor": {
       "tools": "Ferramentas do editor",
@@ -1688,6 +1655,7 @@
       "ofTheMonth": "do mês",
       "every": "cada",
       "at": "em",
+      "timeOfDay": "Horário",
       "advancedUsers": "Para usuários avançados:",
       "advancedHelp": "Configure campos de cron individuais ou insira uma expressão cron completa manualmente.",
       "fieldBuilder": "Construtor de Campo",
@@ -2070,11 +2038,6 @@
       "selectOperationMode": "Selecione o modo de operação",
       "monitoring": "Monitoramento",
       "configuration": "Configuração",
-      "selectedProfile": "Perfil Selecionado",
-      "profilesCount": {
-        "one": "{{count}} perfil",
-        "other": "{{count}} perfis"
-      },
       "addProfile": "Adicione o Perfil",
       "activeServes": "Serviços Ativos",
       "sharedSettings": "Configurações Compartilhadas",
@@ -2289,27 +2252,20 @@
     "jobDetail": {
       "title": "Detalhes da Tarefa #{{id}}",
       "sections": {
-        "overview": "Informações da Tarefa",
-        "paths": "Caminhos",
         "errors": "Erros",
-        "execution": "Execução",
-        "serverSideFlags": "Lado do servidor e flags"
+        "execution": "Execução"
       },
       "fields": {
-        "type": "Tipo de Tarefa",
         "profile": "Perfil",
         "quickRun": "Execução Rápida",
         "workflow": "Fluxo de Trabalho",
-        "status": "Status da Tarefa",
         "started": "Começou",
         "finished": "Concluído",
         "duration": "Duração",
-        "files": "Arquivos",
         "deleted": "Excluído",
         "renamed": "Renomeado",
         "updatedDirs": "Pastas atualizadas",
         "listed": "Listados",
-        "errorsCount": "Erros",
         "remoteSource": "Origem Remota",
         "mountPoint": "Ponto de Montagem",
         "executeId": "Executar o ID",

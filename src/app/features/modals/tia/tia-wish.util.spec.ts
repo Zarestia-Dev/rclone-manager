@@ -878,3 +878,129 @@ describe('readWish', () => {
     expect(read('check my photos against gdrive')?.jobs[0].answers).toEqual({ explore: 'compare' });
   });
 });
+
+describe('a folder in a cloud', () => {
+  const cloudOf = (text: string, changes?: Partial<WishContext>, language = ENGLISH): unknown =>
+    read(text, changes, language)?.jobs[0]?.cloud;
+  const unknown = (text: string, changes?: Partial<WishContext>): string[] | undefined =>
+    read(text, changes)
+      ?.gaps.filter(({ reason }) => reason === 'unknown')
+      .map(({ said }) => said);
+
+  describe.each(LANGUAGES)('in $lang', language => {
+    const example = (remote: string): ReadWish | null =>
+      read(
+        language.texts.modals.tia.plan.examples['backup'].replace('{{remote}}', remote),
+        {},
+        language
+      );
+
+    it.each([
+      ['gdrive/MirrorDst', 'MirrorDst'],
+      ['gdrive:Photos/2024', 'Photos/2024'],
+      ['"gdrive/My Folder"', 'My Folder'],
+      ['gdrive:"My Folder/Old"', 'My Folder/Old'],
+    ])('is read from %s, and nothing else changes', (written, path) => {
+      const [plain, found] = [example('gdrive'), example(written)];
+      const [job] = found?.jobs ?? [];
+      expect(job.cloud).toEqual({ remote: 'gdrive', provider: undefined, path });
+      expect(job.localPath).toBe(plain?.jobs[0].localPath);
+      expect(job.goal).toBe(plain?.jobs[0].goal);
+      expect(found?.time?.schedule).toEqual(plain?.time?.schedule);
+      expect(found?.gaps).toEqual([]);
+    });
+  });
+
+  it.each([
+    ['mirror /t/Mirror to gdrive/MirrorDst', 'MirrorDst'],
+    ['mirror /t/Mirror to gdrive/MirrorDst.', 'MirrorDst'],
+    ['mirror /t/Mirror to gdrive:/MirrorDst/', 'MirrorDst'],
+    ['mirror /t/Mirror to gdrive/v1.2/a_b-c, every day', 'v1.2/a_b-c'],
+    ["mirror /t/Mirror to 'gdrive/Mirror Dst'", 'Mirror Dst'],
+    ["mirror /t/Mirror to gdrive/Bob's", "Bob's"],
+    ['mirror /t/Mirror to gdrive/Photos(1)', 'Photos(1)'],
+    ['mirror /t/Mirror to Google Drive/MirrorDst', 'MirrorDst'],
+    ['mirror /t/Mirror to gdrive/gdrive/gdrive', 'gdrive/gdrive'],
+    ['mount gdrive/Photos', 'Photos'],
+    ['download gdrive/Photos', 'Photos'],
+  ])('is read from "%s"', (text, path) => {
+    expect(cloudOf(text)).toMatchObject({ remote: 'gdrive', path });
+    expect(unknown(text)).toEqual([]);
+  });
+
+  it('keeps the name apart from the ending or the particle after it', () => {
+    expect(cloudOf("resimlerimi gdrive/Yedek'e yedekle", {}, TURKISH)).toMatchObject({
+      path: 'Yedek',
+    });
+    const [japanese, chinese] = [LANGUAGES[3], LANGUAGES[9]];
+    expect(cloudOf('写真をgdrive/Backupにバックアップ', {}, japanese)).toMatchObject({
+      path: 'Backup',
+    });
+    expect(cloudOf('写真をgdrive/写真に保存', {}, japanese)).toMatchObject({ path: '写真' });
+    expect(cloudOf('把图片备份到gdrive/Backup', {}, chinese)).toMatchObject({ path: 'Backup' });
+  });
+
+  it('is read on both sides of a copy between two clouds', () => {
+    const [job] = read('copy gdrive/A to nas/B/C')?.jobs ?? [];
+    expect(job).toMatchObject({
+      goal: 'migrate',
+      cloud: { remote: 'gdrive', path: 'A' },
+      target: { remote: 'nas', path: 'B/C' },
+    });
+  });
+
+  it('goes along to a cloud that has to be added first', () => {
+    expect(cloudOf('back up my pictures to onedrive/Backup')).toMatchObject({
+      provider: 'onedrive',
+      path: 'Backup',
+    });
+  });
+
+  it('tells the folder a download goes to from the one it comes from', () => {
+    const wish = read('download gdrive/Photos to /home/me/Pictures');
+    expect(wish?.jobs[0]).toMatchObject({
+      localPath: '/home/me/Pictures',
+      cloud: { remote: 'gdrive', path: 'Photos' },
+    });
+    expect(wish?.gaps).toEqual([]);
+  });
+
+  it('leaves a folder of this device alone', () => {
+    const remotes = [
+      { name: 'gdrive', type: 'drive' },
+      { name: 'projects', type: 'sftp' },
+    ];
+    expect(read('back up /mnt/gdrive/Work to gdrive')?.jobs[0]).toMatchObject({
+      localPath: '/mnt/gdrive/Work',
+      cloud: { remote: 'gdrive' },
+    });
+    // A cloud with the name of a folder in the home folder.
+    expect(read('back up projects/website to gdrive', { remotes })?.jobs[0]).toMatchObject({
+      localPath: '/home/me/Projects/website',
+      cloud: { remote: 'gdrive' },
+    });
+    expect(read('back up "/home/me/My Notes" to gdrive')?.jobs[0].localPath).toBe(
+      '/home/me/My Notes'
+    );
+  });
+
+  it('is one of its own for each job that goes there', () => {
+    const jobs = read('back up my documents and my pictures to gdrive/Backup')?.jobs;
+    expect(jobs?.map(({ cloud }) => cloud?.path)).toEqual(['Backup/Documents', 'Backup/Pictures']);
+  });
+
+  it('is said to be left out when it cannot be read', () => {
+    expect(unknown('mirror /t/Mirror to gdrive / MirrorDst')).toEqual(['/ MirrorDst']);
+    expect(read('mirror /t/Mirror to gdrive / MirrorDst')?.jobs).toHaveLength(1);
+    expect(unknown('mirror /t/Mirror to nope/MirrorDst')).toEqual(['nope/MirrorDst']);
+    expect(unknown('copy /t/Mirror to gdrive/A and gdrive/B')).toEqual(['gdrive/B']);
+  });
+
+  it('is not looked for in other words with such a sign', () => {
+    expect(unknown('back up my photos and/or documents to gdrive')).toEqual([]);
+    expect(cloudOf('back up to gdrive: my pictures')).toEqual({
+      remote: 'gdrive',
+      provider: undefined,
+    });
+  });
+});

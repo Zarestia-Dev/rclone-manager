@@ -234,11 +234,11 @@
     },
     "diskUsage": {
       "title": "磁碟使用情況",
+      "mountHint": "儲存空間的全部已用量，包括其他應用程式和服務存放在其中的內容，因此可能高於遠端顯示的用量。",
       "notSupported": "不支援",
       "total": "總計：",
       "used": "已用：",
       "free": "可用：",
-      "loading": "載入中...",
       "errorLoading": "載入磁碟使用情況時出錯",
       "retry": "重試載入磁碟使用情況"
     },
@@ -1182,97 +1182,63 @@
     },
     "vfsControl": {
       "title": "VFS 控制",
-      "noVfsFound": "未找到 VFS",
-      "noVfsRunning": "此遠端無執行中的 VFS 執行個體",
-      "loading": "載入 VFS 資料...",
-      "loadingStats": "載入 VFS 統計資訊...",
-      "fetchingQueue": "取得上傳佇列...",
+      "empty": "目前沒有虛擬檔案系統活動",
       "vfsInstance": "VFS 執行個體",
-      "queued": "{{count}} 已排隊",
       "controlsUnavailable": "VFS 控制不可用",
-      "indexedWarning": "此 VFS 執行個體包含索引字尾（如 {{suffix}}），該字尾不被 rclone 的 VFS API 支援。這是同一遠端存在多個掛載時的已知限制。",
-      "stats": {
-        "metadata": "中繼資料",
-        "items": "項數",
-        "diskCache": "磁碟快取",
-        "cachedFiles": "快取檔案",
-        "pendingUploads": "待上傳",
-        "inProgress": "進行中",
-        "errors": "錯誤數",
-        "inUse": "使用中",
-        "disabled": "已禁用"
+      "indexedWarning": "此遠端以不同的 VFS 設定被多次掛載或提供服務。rclone 無法區分它們，因此無法在此處控制。",
+      "loadFailed": "無法讀取 VFS：{{error}}",
+      "actionFailed": "操作失敗：{{error}}",
+      "tabs": {
+        "uploads": "上傳（{{count}}）",
+        "cache": "快取",
+        "settings": "設定"
       },
       "queue": {
-        "title": "上傳佇列",
-        "uploadingCount": "{{uploading}} 個上傳中，總計 {{total}} 個",
-        "empty": "無待上傳檔案",
-        "emptyHint": "檔案將根據 VFS 快取模式自動上傳",
-        "name": "名稱",
-        "size": "大小",
-        "status": "狀態",
-        "tries": "嘗試次數",
-        "statusText": {
+        "toUpload": "待上傳",
+        "uploadAll": "立即全部上傳",
+        "empty": "沒有等待上傳的檔案",
+        "emptyHint": "在此處變更的檔案會在關閉幾秒後上傳。",
+        "noCache": "此 VFS 不在磁碟上保存檔案，因此沒有上傳佇列。如需變更，請設定 VFS 快取模式。",
+        "uploadNow": "立即上傳",
+        "state": {
           "uploading": "正在上傳",
-          "delayed": "延遲",
-          "ready": "就緒（已逾期 {{seconds}} 秒）",
-          "waiting": "等待中（{{seconds}} 秒）"
+          "due": "等待空閒名額",
+          "scheduled": "{{time}}後上傳",
+          "retrying": "{{time}}後重試",
+          "held": "已暫緩"
         },
-        "tooltips": {
-          "uploadNext": "優先上傳此檔案",
-          "delayLong": "延遲上傳 11.5 天",
-          "hideSlider": "隱藏延遲滑塊",
-          "setDelay": "設定自定義延遲"
+        "delay": {
+          "title": "稍後上傳",
+          "tenMinutes": "10 分鐘後",
+          "oneHour": "1 小時後",
+          "hold": "暫緩，直到我手動上傳"
         },
-        "slider": {
-          "title": "設定自定義延遲時間",
-          "cancel": "取消",
-          "apply": "應用延遲"
+        "attempts": {
+          "other": "已嘗試 {{count}} 次"
         }
       },
-      "cacheInfo": {
-        "title": "快取資訊",
-        "location": "快取位置：",
-        "metaLocation": "中繼資料位置：",
-        "openFolder": "開啟快取資料夾",
-        "openMetaFolder": "開啟中繼資料資料夾",
-        "note": "注意：",
-        "noteText": "\"清除中繼資料\" 僅移除目錄列表快取。快取檔案將保留在快取目錄中，直到 rclone 自動清理。"
+      "cache": {
+        "limit": "上限",
+        "files": "檔案數",
+        "location": "快取位置",
+        "metaLocation": "中繼資料位置",
+        "outOfSpace": "快取所在的磁碟已滿。",
+        "errored": {
+          "other": "{{count}} 個快取檔案發生錯誤。原因請見 rclone 日誌。"
+        }
       },
-      "advancedConfig": {
-        "title": "進階設定",
-        "search": "搜尋選項",
-        "searchPlaceholder": "按選項名稱或值篩選...",
-        "clearSearch": "清除搜尋",
-        "noResults": "無匹配的選項",
-        "categories": {
-          "Booleans": "布林選項",
-          "Durations": "時長",
-          "Sizes": "大小",
-          "Permissions": "許可權",
-          "Numbers": "數字",
-          "Strings": "字串"
-        },
-        "booleanEnabled": "✓ 已啟用",
-        "booleanDisabled": "✗ 已禁用"
+      "listings": {
+        "title": "資料夾列表",
+        "hint": "rclone 會記住每個資料夾的內容。「重新整理」會立即重新讀取所有資料夾；「清除」會在下次開啟資料夾時重新讀取。不會刪除任何檔案。",
+        "refreshed": "資料夾列表已重新整理",
+        "cleared": "資料夾列表已清除"
       },
-      "actions": {
+      "settings": {
         "pollInterval": "輪詢間隔",
-        "pollIntervalNotSupported": "不支援輪詢間隔",
-        "updateInterval": "更新輪詢間隔",
-        "refreshMetadata": "重新整理中繼資料",
-        "clearCache": "清除中繼資料快取",
-        "refreshAll": "重新整理所有資料",
-        "messages": {
-          "actionFailed": "操作失敗：{{error}}",
-          "cleared": {
-            "other": "已清除 {{count}} 項"
-          },
-          "directoryRefreshed": "目錄已重新整理",
-          "intervalSet": "間隔已設為 {{val}}",
-          "error": "錯誤：{{error}}"
-        }
-      },
-      "pollIntervalPlaceholder": "輸入輪詢間隔（秒）"
+        "pollIntervalHint": "rclone 向遠端查詢變更的頻率，例如 1m。設為 0 可關閉。在 VFS 停止前有效。",
+        "pollIntervalSet": "輪詢間隔已設為 {{interval}}",
+        "apply": "套用"
+      }
     },
     "codeEditor": {
       "tools": "編輯器工具",
@@ -1672,6 +1638,7 @@
       "ofTheMonth": "日",
       "every": "每",
       "at": "點",
+      "timeOfDay": "時間",
       "advancedUsers": "進階使用者：",
       "advancedHelp": "設定單個 cron 欄位或手動輸入完整的 cron 運算式",
       "fieldBuilder": "欄位構建器",
@@ -2047,10 +2014,6 @@
       "selectOperationMode": "選擇操作模式",
       "monitoring": "監控",
       "configuration": "設定",
-      "selectedProfile": "已選設定檔案",
-      "profilesCount": {
-        "other": "{{count}} 個設定檔案"
-      },
       "addProfile": "新增設定檔案",
       "activeServes": "正在執行的服務",
       "sharedSettings": "共享設定",
@@ -2265,27 +2228,20 @@
     "jobDetail": {
       "title": "任務詳情 #{{id}}",
       "sections": {
-        "overview": "任務詳情",
-        "paths": "路徑",
         "errors": "錯誤",
-        "execution": "執行",
-        "serverSideFlags": "伺服端與旗標"
+        "execution": "執行"
       },
       "fields": {
-        "type": "任務型別",
         "profile": "設定檔案",
         "quickRun": "快速執行",
         "workflow": "工作流",
-        "status": "狀態",
         "started": "開始時間",
         "finished": "完成時間",
         "duration": "耗時",
-        "files": "檔案",
         "deleted": "已刪除",
         "renamed": "已重新命名",
         "updatedDirs": "更新目錄",
         "listed": "已列錨",
-        "errorsCount": "錯誤",
         "remoteSource": "遠端源",
         "mountPoint": "掛載點",
         "executeId": "執行 ID",

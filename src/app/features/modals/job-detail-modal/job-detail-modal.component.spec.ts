@@ -133,11 +133,12 @@ describe('JobDetailModalComponent', () => {
     expect(component).toBeTruthy();
     expect(component.jobData().jobid).toBe(42);
     expect(component.jobStatus()).toBe('completed');
-    expect(component.isMount()).toBe(false);
   });
 
   it('shows updated directories and treats jobs stored without the counter as zero', () => {
-    expect(component.fileCounters()?.updatedDirs).toBe(0);
+    const updatedDirs = (): number | undefined =>
+      fixture.componentInstance.counters().find(kpi => kpi.key === 'updatedDirs')?.value;
+    expect(updatedDirs()).toBe(0);
     jobManagementSpy.getJob.mockReturnValue({
       ...mockJob,
       stats: { ...mockJob.stats, updatedDirs: 7 },
@@ -145,8 +146,36 @@ describe('JobDetailModalComponent', () => {
     fixture.destroy();
     fixture = TestBed.createComponent(JobDetailModalComponent);
     fixture.detectChanges();
-    expect(fixture.componentInstance.fileCounters()?.updatedDirs).toBe(7);
+    expect(updatedDirs()).toBe(7);
     expect(fixture.nativeElement.textContent).toContain('modals.jobDetail.fields.updatedDirs');
+  });
+
+  it('copies the group and execute ID, and names an error flag only when it is set', () => {
+    const copy = vi.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(true);
+    const ids: HTMLButtonElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('.facts button')
+    );
+    ids.forEach(id => id.click());
+    expect(copy.mock.calls.flat()).toEqual(['job-group-1', 'exec-123']);
+    expect(fixture.nativeElement.textContent).not.toContain('fields.fatalError');
+
+    jobManagementSpy.getJob.mockReturnValue({
+      ...mockJob,
+      stats: { ...mockJob.stats, fatalError: true },
+    });
+    fixture.destroy();
+    fixture = TestBed.createComponent(JobDetailModalComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('fields.fatalError');
+  });
+
+  it('shows the status of an operation that has no monitor', () => {
+    jobManagementSpy.getJob.mockReturnValue({ ...mockJob, job_type: 'mount' });
+    fixture.destroy();
+    fixture = TestBed.createComponent(JobDetailModalComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-job-monitor')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.monitor-heading [appPill]')).not.toBeNull();
   });
 
   it('should close the dialog when close() is invoked', () => {

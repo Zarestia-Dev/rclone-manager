@@ -87,6 +87,20 @@
                   }}</span>
                 </button>
                 <ng-container *ngTemplateOutlet="wizardAction; injector: 'outlet'" />
+                @if (!isPickerMode()) {
+                  <button
+                    class="menu-item"
+                    cdkMenuItem
+                    (click)="actions.toggleContextItemBookmark()"
+                  >
+                    <span class="item-label">{{
+                      (actions.isContextItemBookmarked()
+                        ? 'nautilus.contextMenu.removeBookmark'
+                        : 'nautilus.bookmarks.add'
+                      ) | translate
+                    }}</span>
+                  </button>
+                }
               }
 
               <button

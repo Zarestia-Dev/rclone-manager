@@ -1,0 +1,76 @@
+<ng-template #content let-end>
+  <span class="monitor-label">
+    {{ end.label || (end.labelKey | translate) }}
+  </span>
+  <span class="path-line">
+    @if (end.kind !== 'text') {
+      <mat-icon [svgIcon]="end.kind === 'link' ? 'globe' : end.items[0].icon"></mat-icon>
+    }
+    <span class="path-value" [class.is-inert]="end.kind === 'text'">
+      @for (part of end.parts; track $index) {
+        <span>{{ part }}</span><wbr />
+      }
+    </span>
+    @if (end.items.length > 1) {
+      <span appPill size="xs" tone="dim">+{{ end.items.length - 1 }}</span>
+    }
+  </span>
+</ng-template>
+
+<div class="route">
+  @for (end of endpoints(); track end.labelKey) {
+    @switch (end.kind) {
+      @case ('path') {
+        <button
+          type="button"
+          class="monitor-cell endpoint"
+          (click)="openPath.emit(end.items[0].path)"
+          [attr.title]="(end.items[0].titleKey | translate) + '\n' + end.tooltip"
+        >
+          <ng-container *ngTemplateOutlet="content; context: { $implicit: end }" />
+        </button>
+      }
+      @case ('menu') {
+        <button
+          type="button"
+          class="monitor-cell endpoint"
+          [cdkMenuTriggerFor]="paths"
+          [attr.title]="end.tooltip"
+        >
+          <ng-container *ngTemplateOutlet="content; context: { $implicit: end }" />
+        </button>
+        <ng-template #paths>
+          <div class="material-context-menu limited" cdkMenu>
+            @for (item of end.items; track item.path) {
+              <button
+                class="menu-item"
+                cdkMenuItem
+                (cdkMenuItemTriggered)="openPath.emit(item.path)"
+                [attr.title]="(item.titleKey | translate) + '\n' + item.text"
+              >
+                <mat-icon [svgIcon]="item.icon"></mat-icon>
+                <span class="truncate">{{ item.text }}</span>
+              </button>
+            }
+          </div>
+        </ng-template>
+      }
+      @case ('link') {
+        <a
+          class="monitor-cell endpoint"
+          [href]="end.items[0].path"
+          target="_blank"
+          rel="noopener noreferrer"
+          [attr.title]="end.tooltip"
+        >
+          <ng-container *ngTemplateOutlet="content; context: { $implicit: end }" />
+        </a>
+      }
+      @default {
+        <div class="monitor-cell endpoint" [attr.title]="end.tooltip">
+          <ng-container *ngTemplateOutlet="content; context: { $implicit: end }" />
+        </div>
+      }
+    }
+  }
+</div>

@@ -246,11 +246,11 @@
     },
     "diskUsage": {
       "title": "Využitie disku",
+      "mountHint": "Všetko využité miesto v úložisku vrátane toho, čo v ňom majú iné aplikácie a služby. Hodnota môže byť vyššia než využitie zobrazené pre vzdialené úložisko.",
       "notSupported": "Nepodporované",
       "total": "Celkom:",
       "used": "Využité:",
       "free": "Voľné:",
-      "loading": "Načítava sa...",
       "errorLoading": "Problém pri načítaní využitia disku",
       "retry": "Znova načítať využitie disku"
     },
@@ -1208,99 +1208,67 @@
     },
     "vfsControl": {
       "title": "Ovládanie VFS",
-      "noVfsFound": "Nenašiel sa žiadny VFS",
-      "noVfsRunning": "Pre toto vzdialené úložisko nebežia žiadne inštancie VFS.",
-      "loading": "Načítavajú sa údaje VFS...",
-      "loadingStats": "Načítavajú sa štatistiky VFS...",
-      "fetchingQueue": "Načítava sa front nahrávania...",
+      "empty": "Žiadna aktivita virtuálneho súborového systému",
       "vfsInstance": "Inštancia VFS",
-      "queued": "{{count}} vo fronte",
       "controlsUnavailable": "Ovládanie VFS nie je dostupné",
-      "indexedWarning": "Táto inštancia VFS má indexovú príponu (napr. {{suffix}}), ktorú VFS API rclone nepodporuje. Ide o známe obmedzenie, keď pre to isté vzdialené úložisko existuje viacero pripojení.",
-      "stats": {
-        "metadata": "Metadáta",
-        "items": "položiek",
-        "diskCache": "Vyrovnávacia pamäť na disku",
-        "cachedFiles": "Súbory vo vyrovnávacej pamäti",
-        "pendingUploads": "Čakajúce nahrávania",
-        "inProgress": "Prebieha",
-        "errors": "Chyby",
-        "inUse": "Používa sa",
-        "disabled": "Vypnuté"
+      "indexedWarning": "Toto vzdialené úložisko je pripojené alebo zdieľané viackrát s rôznymi nastaveniami VFS. rclone ich nevie rozlíšiť, preto ich tu nemožno ovládať.",
+      "loadFailed": "VFS sa nepodarilo načítať: {{error}}",
+      "actionFailed": "Akcia zlyhala: {{error}}",
+      "tabs": {
+        "uploads": "Nahrávania ({{count}})",
+        "cache": "Vyrovnávacia pamäť",
+        "settings": "Nastavenia"
       },
       "queue": {
-        "title": "Front nahrávania",
-        "uploadingCount": "Nahráva sa: {{uploading}}, celkom: {{total}}",
-        "empty": "Vo fronte nie sú žiadne súbory na nahratie",
-        "emptyHint": "Súbory sa nahrávajú automaticky podľa režimu vyrovnávacej pamäte VFS",
-        "name": "Názov",
-        "size": "Veľkosť",
-        "status": "Stav",
-        "tries": "pokus",
-        "statusText": {
-          "uploading": "Práve sa nahráva",
-          "delayed": "Odložené",
-          "ready": "Pripravené (oneskorenie {{seconds}} s)",
-          "waiting": "Čaká ({{seconds}} s)"
+        "toUpload": "Na nahratie",
+        "uploadAll": "Nahrať všetko teraz",
+        "empty": "Na nahratie nečakajú žiadne súbory",
+        "emptyHint": "Súbory, ktoré tu zmeníte, sa nahrajú niekoľko sekúnd po zatvorení.",
+        "noCache": "Tento VFS neukladá súbory na disk, preto nemá front nahrávania. Ak to chcete zmeniť, nastavte režim vyrovnávacej pamäte VFS.",
+        "uploadNow": "Nahrať teraz",
+        "state": {
+          "uploading": "Nahráva sa",
+          "due": "Čaká na voľné miesto",
+          "scheduled": "Nahrá sa o {{time}}",
+          "retrying": "Ďalší pokus o {{time}}",
+          "held": "Pozdržané"
         },
-        "tooltips": {
-          "uploadNext": "Nahrať tento súbor ako ďalší",
-          "delayLong": "Odložiť nahrávanie o 11,5 dňa",
-          "hideSlider": "Skryť posuvník oneskorenia",
-          "setDelay": "Nastaviť vlastné oneskorenie"
+        "delay": {
+          "title": "Nahrať neskôr",
+          "tenMinutes": "O 10 minút",
+          "oneHour": "O 1 hodinu",
+          "hold": "Pozdržať, kým ho nenahrám"
         },
-        "slider": {
-          "title": "Nastaviť vlastný čas oneskorenia",
-          "cancel": "Zrušiť",
-          "apply": "Použiť oneskorenie"
+        "attempts": {
+          "one": "{{count}} pokus",
+          "few": "{{count}} pokusy",
+          "other": "{{count}} pokusov"
         }
       },
-      "cacheInfo": {
-        "title": "Informácie o vyrovnávacej pamäti",
-        "location": "Umiestnenie vyrovnávacej pamäte:",
-        "metaLocation": "Umiestnenie metadát:",
-        "openFolder": "Otvoriť priečinok vyrovnávacej pamäte",
-        "openMetaFolder": "Otvoriť priečinok metadát",
-        "note": "Poznámka:",
-        "noteText": "„Vymazať metadáta“ odstráni iba vyrovnávaciu pamäť výpisov priečinkov. Súbory vo vyrovnávacej pamäti zostanú v jej priečinku, kým ich rclone automaticky neodstráni."
+      "cache": {
+        "limit": "limit",
+        "files": "Súbory",
+        "location": "Umiestnenie vyrovnávacej pamäte",
+        "metaLocation": "Umiestnenie metadát",
+        "outOfSpace": "Disk s vyrovnávacou pamäťou je plný.",
+        "errored": {
+          "one": "{{count}} súbor vo vyrovnávacej pamäti má chybu. Dôvod nájdete v denníku rclone.",
+          "few": "{{count}} súbory vo vyrovnávacej pamäti majú chyby. Dôvod nájdete v denníku rclone.",
+          "other": "{{count}} súborov vo vyrovnávacej pamäti má chyby. Dôvod nájdete v denníku rclone."
+        }
       },
-      "advancedConfig": {
-        "title": "Pokročilá konfigurácia",
-        "search": "Hľadať možnosti",
-        "searchPlaceholder": "Filtrovať podľa názvu alebo hodnoty možnosti...",
-        "clearSearch": "Vymazať vyhľadávanie",
-        "noResults": "Vyhľadávaniu nezodpovedajú žiadne možnosti",
-        "categories": {
-          "Booleans": "Logické možnosti",
-          "Durations": "Trvania",
-          "Sizes": "Veľkosti",
-          "Permissions": "Oprávnenia",
-          "Numbers": "Čísla",
-          "Strings": "Reťazce"
-        },
-        "booleanEnabled": "✓ Zapnuté",
-        "booleanDisabled": "✗ Vypnuté"
+      "listings": {
+        "title": "Výpisy priečinkov",
+        "hint": "rclone si pamätá obsah každého priečinka. Obnoviť hneď znova načíta všetky priečinky, Vymazať načíta každý znova pri jeho ďalšom otvorení. Žiadne súbory sa neodstránia.",
+        "refreshed": "Výpisy priečinkov boli obnovené",
+        "cleared": "Výpisy priečinkov boli vymazané"
       },
-      "actions": {
+      "settings": {
         "pollInterval": "Interval dotazovania",
-        "pollIntervalNotSupported": "Interval dotazovania nie je podporovaný",
-        "updateInterval": "Aktualizovať interval dotazovania",
-        "refreshMetadata": "Obnoviť metadáta",
-        "clearCache": "Vymazať vyrovnávaciu pamäť metadát",
-        "refreshAll": "Obnoviť všetky údaje",
-        "messages": {
-          "actionFailed": "Akcia zlyhala: {{error}}",
-          "cleared": {
-            "one": "Vymazaná {{count}} položka",
-            "few": "Vymazané {{count}} položky",
-            "other": "Vymazaných {{count}} položiek"
-          },
-          "directoryRefreshed": "Priečinok bol obnovený",
-          "intervalSet": "Interval nastavený na {{val}}",
-          "error": "Chyba: {{error}}"
-        }
-      },
-      "pollIntervalPlaceholder": "Zadajte interval dotazovania (sekundy)"
+        "pollIntervalHint": "Ako často rclone zisťuje zmeny na vzdialenom úložisku, napríklad 1m. Hodnota 0 to vypne. Platí do zastavenia VFS.",
+        "pollIntervalSet": "Interval dotazovania nastavený na {{interval}}",
+        "apply": "Použiť"
+      }
     },
     "codeEditor": {
       "tools": "Nástroje editora",
@@ -1704,6 +1672,7 @@
       "ofTheMonth": "v mesiaci",
       "every": "každé",
       "at": "o",
+      "timeOfDay": "Čas",
       "advancedUsers": "Pre pokročilých používateľov:",
       "advancedHelp": "Nakonfigurujte jednotlivé polia cron alebo ručne zadajte celý výraz cron.",
       "fieldBuilder": "Skladanie polí",
@@ -2093,12 +2062,6 @@
       "selectOperationMode": "Vyberte režim operácie",
       "monitoring": "Sledovanie",
       "configuration": "Konfigurácia",
-      "selectedProfile": "Vybraný profil",
-      "profilesCount": {
-        "one": "{{count}} profil",
-        "few": "{{count}} profily",
-        "other": "{{count}} profilov"
-      },
       "addProfile": "Pridať profil",
       "activeServes": "Aktívne servery",
       "sharedSettings": "Spoločné nastavenia",
@@ -2313,27 +2276,20 @@
     "jobDetail": {
       "title": "Podrobnosti úlohy #{{id}}",
       "sections": {
-        "overview": "Informácie o úlohe",
-        "paths": "Cesty",
         "errors": "Chyby",
-        "execution": "Vykonanie",
-        "serverSideFlags": "Na strane servera a prepínače"
+        "execution": "Vykonanie"
       },
       "fields": {
-        "type": "Typ úlohy",
         "profile": "Profil",
         "quickRun": "Rýchle spustenie",
         "workflow": "Pracovný postup",
-        "status": "Stav úlohy",
         "started": "Spustené",
         "finished": "Dokončené",
         "duration": "Trvanie",
-        "files": "Súbory",
         "deleted": "Odstránené",
         "renamed": "Premenované",
         "updatedDirs": "Aktualizované priečinky",
         "listed": "Vypísané",
-        "errorsCount": "Chyby",
         "remoteSource": "Vzdialený zdroj",
         "mountPoint": "Bod pripojenia",
         "executeId": "ID vykonania",

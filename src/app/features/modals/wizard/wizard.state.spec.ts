@@ -49,6 +49,7 @@ describe('WizardState', () => {
     localFree: vi.fn(),
     folderSize: vi.fn(),
     localFolders: vi.fn(),
+    isLocalFolderMissing: vi.fn(),
     defaultLocalPath: vi.fn(),
     presets: vi.fn(),
     network: vi.fn(),
@@ -293,6 +294,25 @@ describe('WizardState', () => {
       component.chooseHomeFolder('Notes');
       component.afterWhere();
       expect(component.step()).toBe('review');
+    });
+
+    it('stops at a folder that is not there, and goes on with another one', async () => {
+      wizard.isLocalFolderMissing.mockImplementation(async (path: string) => path.includes('Gone'));
+      const gone = { localPath: '/home/me/Gone', answers: { deleted: 'mirror' } };
+      const component = await create({ wish: wish(job(gone)) });
+      expect(component.step()).toBe('where');
+      expect(component.localMissing()).toBe(true);
+      component.chooseHomeFolder('Notes');
+      expect(component.localMissing()).toBe(false);
+      component.afterWhere();
+      expect(component.step()).toBe('review');
+    });
+
+    it('does not look for a folder that a two-way copy makes', async () => {
+      wizard.isLocalFolderMissing.mockResolvedValue(true);
+      const component = await create({ wish: wish(job({ goal: 'devices' })) });
+      expect(component.step()).toBe('review');
+      expect(component.localMissing()).toBe(false);
     });
 
     it('asks for the login of a share even when the cloud is known', async () => {

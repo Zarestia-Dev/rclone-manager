@@ -4,28 +4,33 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { JobReportKey, OperationControlConfig, PrimaryActionType } from '@app/types';
 import { SystemInfoService } from 'src/app/services/infrastructure/system/system-info.service';
 import { IconService } from 'src/app/services/ui/icon.service';
+import { FileSystemService } from 'src/app/services/operations/file-system.service';
+import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
 import { OperationControlComponent } from './operation-control.component';
 
-const config = (operationType: PrimaryActionType, extra = {}): OperationControlConfig =>
-  ({
-    operationType,
-    isActive: false,
-    isLoading: false,
-    tone: 'primary',
-    pathConfig: { source: 'a:', destination: 'b:' },
-    primaryButtonLabel: 'start',
-    primaryIcon: 'play',
-    secondaryButtonLabel: 'stop',
-    secondaryIcon: 'stop',
-    ...extra,
-  }) as OperationControlConfig;
+const config = (operationType: PrimaryActionType, extra = {}): OperationControlConfig => ({
+  operationType,
+  isActive: false,
+  isLoading: false,
+  tone: 'primary',
+  pathConfig: {
+    source: 'a:',
+    destination: 'b:',
+    canOpenSource: false,
+    canOpenDestination: false,
+  },
+  actionLabel: 'start',
+  actionIcon: 'play',
+  ...extra,
+});
 
-describe('OperationControlComponent file reports', () => {
+describe('OperationControlComponent', () => {
+  const getLocalDiskUsage = vi.fn();
   let fixture: ComponentFixture<OperationControlComponent>;
 
   const show = (
     operationType: PrimaryActionType,
-    inputs: { reports?: JobReportKey[]; busy?: boolean } = {}
+    inputs: { reports?: JobReportKey[]; busy?: boolean; dryRun?: boolean } = {}
   ): HTMLElement => {
     fixture = TestBed.createComponent(OperationControlComponent);
     fixture.componentRef.setInput(
@@ -33,6 +38,7 @@ describe('OperationControlComponent file reports', () => {
       config(operationType, { isActive: inputs.busy ?? false })
     );
     fixture.componentRef.setInput('reports', inputs.reports ?? []);
+    fixture.componentRef.setInput('dryRun', inputs.dryRun ?? false);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   };
@@ -56,63 +62,105 @@ describe('OperationControlComponent file reports', () => {
       providers: [
         provideTranslateService(),
         { provide: IconService, useValue: {} },
-        { provide: SystemInfoService, useValue: { getLocalDiskUsage: vi.fn() } },
+        { provide: BackendService, useValue: { isWindows: (): boolean => false } },
+        {
+          provide: FileSystemService,
+          useValue: { openAction: (): object => ({ icon: 'folder', titleKey: 'open' }) },
+        },
+        { provide: SystemInfoService, useValue: { getLocalDiskUsage } },
       ],
     });
   });
 
-  it('fills its buttons in the operation tone, and in warn while the operation runs', () => {
-    const buttons = (el: HTMLElement): string[] =>
-      Array.from(el.querySelectorAll<HTMLElement>('button[matIconButton], button[matButton]'))
-        .map(button => button.dataset['tone'] ?? '')
-        .filter(Boolean);
-    expect(new Set(buttons(show('sync')))).toEqual(new Set(['primary']));
-    expect(new Set(buttons(show('sync', { busy: true })))).toEqual(new Set(['warn']));
+  it('starts in the operation tone, and stops in warn while the operation runs', () => {
+    const run = (el: HTMLElement): HTMLButtonElement =>
+      el.querySelector('.control-action') as HTMLButtonElement;
+    const started: string[] = [];
+    const idle = run(show('sync'));
+    fixture.componentInstance.startJob.subscribe(type => started.push(type));
+    idle.click();
+    expect(idle.dataset['tone']).toBe('primary');
+    expect(started).toEqual(['sync']);
+
+    const stopped: string[] = [];
+    const busy = run(show('sync', { busy: true }));
+    fixture.componentInstance.stopJob.subscribe(type => stopped.push(type));
+    busy.click();
+    expect(busy.dataset['tone']).toBe('warn');
+    expect(stopped).toEqual(['sync']);
   });
 
-  it('offers the reports to choose from for sync, copy and move only', () => {
-    for (const operation of ['sync', 'copy', 'move'] as const) {
-      expect(show(operation).querySelectorAll('.report-options [appPill]')).toHaveLength(6);
-    }
-    expect(show('bisync').querySelector('.report-options')).toBeNull();
-    expect(show('mount').querySelector('.report-options')).toBeNull();
+  it('asks for the missing paths instead of starting without them', () => {
+    show('serve');
+    fixture.componentRef.setInput('config', config('serve', { needsSetup: true }));
+    fixture.detectChanges();
+    const started = vi.fn();
+    const configured = vi.fn();
+    fixture.componentInstance.startJob.subscribe(started);
+    fixture.componentInstance.configure.subscribe(configured);
+    fixture.nativeElement.querySelector('.control-action').click();
+    expect(configured).toHaveBeenCalledOnce();
+    expect(started).not.toHaveBeenCalled();
   });
 
-  it('lists every report except the combined one, which is the switch itself', () => {
-    show('sync');
-    expect(fixture.componentInstance['extraReports']).toEqual([
-      'missingOnDst',
-      'differ',
-      'missingOnSrc',
-      'match',
-      'error',
-      'destAfter',
-    ]);
+  it('offers only the options an operation has', () => {
+    const options = (type: PrimaryActionType): number =>
+      show(type).querySelectorAll('.run-options button').length;
+    for (const type of ['sync', 'copy', 'move', 'bisync'] as const) expect(options(type)).toBe(2);
+    expect(options('check')).toBe(1);
+    expect(options('mount')).toBe(0);
   });
 
-  it('keeps the options out of reach while file reports are off and in reach once on', () => {
-    expect(show('sync').querySelector('.report-options')?.hasAttribute('inert')).toBe(true);
-    expect(show('sync', { reports: ['combined'] }).querySelector('.report-options')).toSatisfy(
-      (element: Element) => !element.hasAttribute('inert') && element.classList.contains('open')
+  it('says that a dry run changes nothing, and locks the options during a run', () => {
+    expect(show('sync').querySelector('.run-note')).toBeNull();
+    const el = show('sync', { dryRun: true, busy: true });
+    expect(el.querySelector('.run-note')?.textContent).toContain('dryRunActive');
+    const options = Array.from(el.querySelectorAll<HTMLButtonElement>('.run-options button'));
+    expect(options.every(option => option.disabled)).toBe(true);
+  });
+
+  it('saves the picked reports in rclone order when the menu closes', () => {
+    const el = show('sync', { reports: ['combined'] });
+    const saved: JobReportKey[][] = [];
+    fixture.componentInstance.reportsChange.subscribe(reports => saved.push(reports));
+    const items = (): HTMLButtonElement[] =>
+      Array.from(document.querySelectorAll<HTMLButtonElement>('.menu-item'));
+    const toggleMenu = (): void => {
+      el.querySelector<HTMLButtonElement>('.report-button')?.click();
+      fixture.detectChanges();
+    };
+
+    toggleMenu();
+    toggleMenu();
+    expect(saved).toEqual([]);
+
+    toggleMenu();
+    items()[4].click();
+    fixture.detectChanges();
+    expect(items()).toHaveLength(0);
+    toggleMenu();
+    items()[0].click();
+    expect(saved).toEqual([['combined', 'match'], []]);
+  });
+
+  it('shows the size of a mount only while it is mounted', async () => {
+    getLocalDiskUsage.mockResolvedValue({ used: 50, total: 100, free: 50 });
+    const pathConfig = {
+      source: 'a:',
+      destination: '/mnt',
+      canOpenSource: true,
+      canOpenDestination: true,
+    };
+    show('mount');
+    expect(getLocalDiskUsage).not.toHaveBeenCalled();
+    fixture.componentRef.setInput('config', config('mount', { isActive: true, pathConfig }));
+    await fixture.whenStable();
+    expect(getLocalDiskUsage).toHaveBeenCalledExactlyOnceWith('/mnt');
+    expect(fixture.nativeElement.querySelector('.disk-usage')?.title).toBe(
+      'detailShared.diskUsage.mountHint'
     );
-  });
-
-  it('marks the reports that are on and says which one a click turns', () => {
-    const element = show('sync', { reports: ['combined', 'differ'] });
-    const pressed = Array.from(element.querySelectorAll('.report-options [appPill]')).map(pill =>
-      pill.getAttribute('aria-pressed')
-    );
-    expect(pressed).toEqual(['false', 'true', 'false', 'false', 'false', 'false']);
-
-    const toggled: JobReportKey[] = [];
-    fixture.componentInstance.toggleReport.subscribe(key => toggled.push(key));
-    (element.querySelectorAll('.report-options [appPill]')[3] as HTMLElement).click();
-    expect(toggled).toEqual(['match']);
-  });
-
-  it('cannot change what a running job asks for', () => {
-    const element = show('sync', { reports: ['combined'], busy: true });
-    const pills = element.querySelectorAll<HTMLButtonElement>('.report-options [appPill]');
-    expect(Array.from(pills).every(pill => pill.disabled)).toBe(true);
+    fixture.componentRef.setInput('config', config('mount', { pathConfig }));
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('.disk-usage')).toBeNull();
   });
 });

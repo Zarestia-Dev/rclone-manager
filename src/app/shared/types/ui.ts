@@ -3,7 +3,6 @@ import { ALL_PRIMARY_ACTIONS, PrimaryActionType, SYNC_TYPES } from './operations
 import { Remote } from './remotes';
 import { OPERATION_REGISTRY, OPERATION_TONE } from './operation-registry';
 import { Entry, RcConfigOption } from './remote-config';
-import { VfsStats, VfsQueueItem } from 'src/app/services/operations/vfs.service';
 
 export type AppTab = 'mount' | 'operations' | 'serve' | 'general';
 export const APP_TABS: readonly AppTab[] = ['mount', 'operations', 'serve', 'general'] as const;
@@ -584,12 +583,4 @@ export interface ChipDef {
   isChanged: boolean;
   isActive: boolean;
   field: RcConfigOption;
-}
-
-export interface VfsInstance {
-  name: string;
-  stats: VfsStats | null;
-  queue: VfsQueueItem[];
-  pollInterval: string;
-  pollIntervalSupported?: boolean;
 }
