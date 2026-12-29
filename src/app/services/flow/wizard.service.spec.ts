@@ -25,7 +25,14 @@ import { WindowsMountTargetService } from '../operations/windows-mount-target.se
 import { JobManagementService } from '../operations/job-management.service';
 import { MountManagementService } from '../operations/mount-management.service';
 import { ServeManagementService } from '../operations/serve-management.service';
-import { ExistingSetup, MANUAL_SCHEDULE, resolvePlan } from 'src/app/shared/utils/wizard.util';
+import {
+  ExistingSetup,
+  MANUAL_SCHEDULE,
+  WizardAnswers,
+  WizardGoalId,
+  WizardPlan,
+  resolvePlan,
+} from 'src/app/shared/utils/wizard.util';
 
 const input = (rclone: Record<string, unknown> = {}): QuickRunInput => ({
   name: 'Drive backup',
@@ -90,6 +97,7 @@ describe('WizardService', () => {
   const getLocalDrives = vi.fn();
   const createDirs = vi.fn();
   const getStat = vi.fn();
+  const makeDirectory = vi.fn();
   const mountPluginInstalled = signal<boolean | null>(true);
   const skipMountPluginCheck = signal(false);
 
@@ -124,6 +132,8 @@ describe('WizardService', () => {
     remoteSettings.mockReset().mockReturnValue({});
     getDiskUsage.mockRejectedValue(new Error('about unavailable'));
     getRemotePaths.mockReset();
+    getStat.mockReset().mockResolvedValue({ item: { IsDir: true } });
+    makeDirectory.mockReset().mockResolvedValue(undefined);
     getAllRemoteConfigs.mockReset().mockResolvedValue({ drive: { type: 'drive' }, box: {} });
     getLocalDrives.mockReset().mockResolvedValue([
       { name: '/', label: 'nautilus.titles.fileSystem' },
@@ -172,7 +182,7 @@ describe('WizardService', () => {
         { provide: RemoteDiskUsageService, useValue: { load: vi.fn() } },
         {
           provide: RemoteFileOperationsService,
-          useValue: { getRemotePaths, getSize: vi.fn(), getDiskUsage, getStat },
+          useValue: { getRemotePaths, getSize: vi.fn(), getDiskUsage, getStat, makeDirectory },
         },
         { provide: RemotePresetsService, useValue: { resolvePresets: vi.fn(() => ({})) } },
         { provide: SystemInfoService, useValue: { getLocalDiskUsage, getLocalAddresses } },
@@ -224,6 +234,11 @@ describe('WizardService', () => {
               root: '/',
               relative: p.slice(1),
             }),
+            splitFsPath: (p: string): { remote: string; path: string } => {
+              const [remote, path] = p.split(':');
+              return { remote, path };
+            },
+            normalizeRemoteForRclone: (name: string): string => `${name}:`,
           },
         },
         {
@@ -470,6 +485,82 @@ describe('WizardService', () => {
       start.mockResolvedValue(null);
       expect(await service.preview(input(), 'p')).toBeNull();
       expect(remove).toHaveBeenCalledWith('tmp');
+    });
+  });
+
+  describe('a two-way copy with a folder that does not exist yet', () => {
+    const twoWay = (cloud = 'drive:Notes'): QuickRunInput => ({
+      ...input(),
+      operationType: 'bisync',
+      config: { app: {}, rclone: { path1: '/home/me/Notes', path2: cloud, resync: true } },
+    });
+    const planned = (goal: WizardGoalId, answers: WizardAnswers = {}): WizardPlan => {
+      const plan = resolvePlan(goal, answers);
+      if (!plan) throw new Error('no plan');
+      return plan;
+    };
+    const missing = (...roots: string[]): void => {
+      getStat.mockImplementation(async (root: string) => ({
+        item: roots.includes(root) ? null : { IsDir: true },
+      }));
+    };
+
+    beforeEach(() => {
+      save.mockResolvedValue({ id: 'q1', name: 'Notes' });
+      start.mockResolvedValue({ executeId: 'exec-1' });
+      jobs.set([job(JOB_STATUS.Completed)]);
+      getJobReport.mockResolvedValue({ combined: ['+ a.md'] });
+    });
+
+    it('creates the cloud folder before the first run', async () => {
+      const result = await service.apply(twoWay(), planned('devices'));
+
+      expect(makeDirectory).toHaveBeenCalledWith('drive:', 'Notes', 'quickrun');
+      expect(makeDirectory.mock.invocationCallOrder[0]).toBeLessThan(
+        start.mock.invocationCallOrder[0]
+      );
+      expect(result?.firstRunDone).toBe(true);
+    });
+
+    it('creates nothing for the whole cloud, or for another operation', async () => {
+      await service.apply(twoWay('drive:'), planned('devices'));
+      await service.apply(input(), planned('backup', { deleted: 'keep' }));
+
+      expect(makeDirectory).not.toHaveBeenCalled();
+    });
+
+    it('still starts when the folder cannot be created', async () => {
+      makeDirectory.mockRejectedValue(new Error('read only'));
+      await service.apply(twoWay(), planned('devices'));
+
+      expect(start).toHaveBeenCalled();
+    });
+
+    it.each([
+      ['cloud', 'drive:', { srcFs: '/home/me/Notes', dstFs: 'drive:Notes' }],
+      ['local', '/', { srcFs: 'drive:Notes', dstFs: '/home/me/Notes' }],
+    ])('previews filling the missing %s folder, and creates none', async (_, root, paths) => {
+      missing(root);
+      const result = await service.preview(twoWay(), 'p');
+
+      expect(save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          operationType: 'copy',
+          config: expect.objectContaining({
+            rclone: expect.objectContaining({ ...paths, dry_run: true }),
+          }),
+        })
+      );
+      expect(makeDirectory).not.toHaveBeenCalled();
+      expect(result?.groups.map(g => g.kind)).toEqual(['add']);
+    });
+
+    it('previews the two-way copy itself when both folders exist or rclone cannot tell', async () => {
+      await service.preview(twoWay(), 'p');
+      getStat.mockRejectedValue(new Error('no stat'));
+      await service.preview(twoWay(), 'p');
+
+      for (const [saved] of save.mock.calls) expect(saved.operationType).toBe('bisync');
     });
   });
 
