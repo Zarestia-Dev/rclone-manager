@@ -3665,6 +3665,7 @@
         "hint": "Çalışmayı bırakır ve uygulamadan kaybolur. Dosyalarına dokunulmaz.",
         "confirm": "“{{name}}” çalışmayı bırakır ve uygulamadan kaybolur. Dosyalarına dokunulmaz.",
         "working": "Kaldırılıyor…",
+        "uploading": "Klasöre kaydettiğin dosyalar hâlâ buluta yükleniyor. Bitmesini bekle, sonra kaldır.",
         "failed": "Kaldırılamadı. Listelendiği yerden yine kaldırabilirsin.",
         "removedTitle": "Kaldırıldı",
         "removed": "Dosyaların değişmedi.",

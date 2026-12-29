@@ -3,7 +3,7 @@ import { computed, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { JOB_STATUS, JobInfo, QuickRun, QuickRunInput } from '@app/types';
-import { WizardService } from './wizard.service';
+import { UploadsWaitingError, WizardService } from './wizard.service';
 import { QuickRunService } from './quick-run.service';
 import { WorkflowStorageService } from './workflow-storage.service';
 import { ApiClientService } from '../infrastructure/platform/api-client.service';
@@ -24,6 +24,7 @@ import { FileSystemService } from '../operations/file-system.service';
 import { WindowsMountTargetService } from '../operations/windows-mount-target.service';
 import { JobManagementService } from '../operations/job-management.service';
 import { MountManagementService } from '../operations/mount-management.service';
+import { VfsService } from '../operations/vfs.service';
 import { ServeManagementService } from '../operations/serve-management.service';
 import {
   ExistingSetup,
@@ -60,11 +61,12 @@ describe('WizardService', () => {
   const facadeStart = vi.fn();
   const facadeStop = vi.fn();
   const refresh = vi.fn();
-  const mountedRemotes = signal<{ starter?: unknown }[]>([]);
+  const mountedRemotes = signal<{ fs?: string; starter?: unknown }[]>([]);
   const runningServes = signal<{ starter?: unknown }[]>([]);
   const quickRunList = signal<{ id: string }[]>([]);
   const workflows = signal<{ name: string }[]>([]);
   const saveWorkflow = vi.fn();
+  const finishUploads = vi.fn();
   const unmountRemote = vi.fn();
   const stopServe = vi.fn();
   const mountsOf = vi.fn();
@@ -144,11 +146,12 @@ describe('WizardService', () => {
     remove.mockResolvedValue(undefined);
     stop.mockResolvedValue(undefined);
     quickRunList.set([]);
-    mountedRemotes.set([]);
     runningServes.set([]);
     refresh.mockReset().mockResolvedValue(undefined);
     mountsOf.mockReset().mockReturnValue([]);
     servesOf.mockReset().mockReturnValue([]);
+    mountedRemotes.set([]);
+    finishUploads.mockReset().mockResolvedValue(true);
     mountPluginInstalled.set(true);
     skipMountPluginCheck.set(false);
 
@@ -217,6 +220,7 @@ describe('WizardService', () => {
             mountedRemotes,
           },
         },
+        { provide: VfsService, useValue: { finishUploads } },
         {
           provide: ServeManagementService,
           useValue: {
@@ -397,7 +401,7 @@ describe('WizardService', () => {
         expect.objectContaining({
           name: 'Drive backup (test)',
           config: {
-            app: { showOnTray: false },
+            app: { showOnTray: false, temporary: true },
             rclone: expect.objectContaining({ dry_run: true, combined: true }),
           },
         })
@@ -1087,6 +1091,43 @@ describe('WizardService', () => {
       });
     });
 
+    describe('while files of the mount are still to be uploaded', () => {
+      const profile = { destination: 'profile', name: 'Drive folder', execution: {} } as const;
+      const asQuickRun = { destination: 'quick_run', name: 'Mount', quickRun } as const;
+
+      beforeEach(() => {
+        mountsOf.mockReturnValue([{ fs: 'drive:', mount_point: '/x' }]);
+        mountedRemotes.set([
+          { fs: 'drive:own', starter: { kind: 'quick_run', id: 'qr-1' } },
+          { fs: 'drive:other', starter: { kind: 'quick_run', id: 'qr-2' } },
+        ]);
+      });
+
+      it.each([
+        ['profile', profile, 'drive:', unmountRemote],
+        ['Quick Run', asQuickRun, 'drive:own', stop],
+      ])('waits for them before it stops a %s', async (_, setup, fs, unmount) => {
+        await service.undo(setup, 'drive', 'mount');
+
+        expect(finishUploads.mock.calls).toEqual([[fs]]);
+        expect(finishUploads.mock.invocationCallOrder[0]).toBeLessThan(
+          unmount.mock.invocationCallOrder[0]
+        );
+      });
+
+      it.each([
+        ['profile', profile],
+        ['Quick Run', asQuickRun],
+      ])('keeps the %s when they do not arrive, and says why', async (_, setup) => {
+        finishUploads.mockResolvedValue(false);
+
+        await expect(service.undo(setup, 'drive', 'mount')).rejects.toThrow(UploadsWaitingError);
+        for (const change of [unmountRemote, stop, remove, saveRemoteSettings]) {
+          expect(change).not.toHaveBeenCalled();
+        }
+      });
+    });
+
     it('copes with a remote that has no profiles of that kind', async () => {
       await service.undo(
         { destination: 'profile', name: 'Drive folder', execution: {} },
@@ -1228,5 +1269,16 @@ describe('WizardService', () => {
     jobs.set([job(JOB_STATUS.Completed)]);
     await service.cancel('exec-1');
     expect(stopJob).not.toHaveBeenCalled();
+  });
+
+  it('cancels a dry run also when its job is not in the list yet', async () => {
+    jobs.set([]);
+    const cancelled = service.cancelPreview('exec-1');
+    await Promise.resolve();
+    expect(stopJob).not.toHaveBeenCalled();
+    jobs.set([job(JOB_STATUS.Running)]);
+    TestBed.tick();
+    await cancelled;
+    expect(stopJob).toHaveBeenCalledWith(7);
   });
 });

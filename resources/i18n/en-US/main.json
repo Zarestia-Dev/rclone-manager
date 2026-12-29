@@ -3665,6 +3665,7 @@
         "hint": "It stops and disappears from the app. Your files are not touched.",
         "confirm": "“{{name}}” stops running and disappears from the app. Your files are not touched.",
         "working": "Removing…",
+        "uploading": "Files you saved in the folder are still being uploaded to the cloud. Wait until they are there, then remove it.",
         "failed": "It could not be removed. You can still remove it from the place where it is listed.",
         "removedTitle": "Removed",
         "removed": "Your files were not changed.",

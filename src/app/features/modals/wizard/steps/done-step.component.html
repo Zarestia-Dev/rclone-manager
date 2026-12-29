@@ -191,7 +191,9 @@
         </button>
         <p class="hint">{{ 'modals.wizard.undo.hint' | translate }}</p>
       </div>
-      @if (state.undoState() === 'failed') {
+      @if (state.undoState() === 'uploading') {
+        <app-alert-banner severity="warning" [title]="'modals.wizard.undo.uploading' | translate" />
+      } @else if (state.undoState() === 'failed') {
         <app-alert-banner
           severity="error"
           [title]="'modals.wizard.undo.failed' | translate"

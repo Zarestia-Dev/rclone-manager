@@ -3708,6 +3708,7 @@
         "hint": "Nastavenie prestane fungovať a zmizne z aplikácie. Vaše súbory sa nedotknú.",
         "confirm": "„{{name}}“ prestane fungovať a zmizne z aplikácie. Vaše súbory sa nedotknú.",
         "working": "Odstraňuje sa…",
+        "uploading": "Súbory, ktoré ste uložili do priečinka, sa ešte nahrávajú do cloudu. Počkajte, kým sa to dokončí, a potom nastavenie odstráňte.",
         "failed": "Nepodarilo sa ho odstrániť. Stále ho môžete odstrániť tam, kde je zobrazené.",
         "removedTitle": "Odstránené",
         "removed": "Vaše súbory sa nezmenili.",

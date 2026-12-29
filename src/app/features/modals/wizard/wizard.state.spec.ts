@@ -8,7 +8,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TiaGuideService } from 'src/app/services/ui/tia-guide.service';
 import { WizardState } from './wizard.state';
 import { NavigationDispatcherService } from 'src/app/services/ui/navigation-dispatcher.service';
-import { WizardEnvironment, WizardService } from 'src/app/services/flow/wizard.service';
+import {
+  UploadsWaitingError,
+  WizardEnvironment,
+  WizardService,
+} from 'src/app/services/flow/wizard.service';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { WorkflowStateService } from 'src/app/services/flow/workflow-state.service';
 import { QuickRunService } from 'src/app/services/flow/quick-run.service';
@@ -62,6 +66,7 @@ describe('WizardState', () => {
     run: vi.fn(),
     startWithDevice: vi.fn(),
     cancel: vi.fn(),
+    cancelPreview: vi.fn(),
     job: vi.fn(),
     openFolder: vi.fn(),
     installMountPlugin: vi.fn(),
@@ -1251,9 +1256,93 @@ describe('WizardState', () => {
   it('cancels a running preview', async () => {
     const component = await create();
     component.preview.set({ state: 'running', executeId: 'exec-1' });
-    await component.cancelPreview();
+    component.cancelPreview();
     expect(component.preview().state).toBe('idle');
-    expect(wizard.cancel).toHaveBeenCalledWith('exec-1');
+    expect(wizard.cancelPreview).toHaveBeenCalledWith('exec-1');
+  });
+
+  describe('a dry run that is given up', () => {
+    interface Run {
+      started: (executeId: string) => void;
+      end: (result: unknown) => void;
+      fail: (error: Error) => void;
+    }
+    const result = (transfers: number): unknown => ({
+      counts: { transfers, bytes: 0, deletes: 0, errors: 0 },
+      matched: 0,
+      fileLevel: true,
+      groups: [],
+    });
+    let runs: Run[];
+
+    const atReview = async (): Promise<WizardState> => {
+      const component = await create();
+      component.chooseGoal('download');
+      await settle();
+      toReview(component);
+      runs = [];
+      wizard.cancelPreview.mockReset();
+      wizard.preview.mockImplementation(
+        (_input: unknown, _name: string, started: Run['started']) =>
+          new Promise((end, fail) => runs.push({ started, end, fail }))
+      );
+      return component;
+    };
+
+    it('stays cancelled when it only starts after that, and is stopped then', async () => {
+      const component = await atReview();
+      const run = component.runPreview();
+      component.cancelPreview();
+      expect(wizard.cancelPreview).not.toHaveBeenCalled();
+
+      runs[0].started('exec-1');
+      expect(component.preview().state).toBe('idle');
+      expect(wizard.cancelPreview).toHaveBeenCalledWith('exec-1');
+
+      runs[0].end(result(1));
+      await run;
+      expect(component.preview().state).toBe('idle');
+    });
+
+    it('does not change what a newer one shows', async () => {
+      const component = await atReview();
+      const first = component.runPreview();
+      runs[0].started('exec-1');
+      component.cancelPreview();
+      const second = component.runPreview();
+      runs[1].started('exec-2');
+
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      runs[0].fail(new Error('stopped'));
+      await first;
+      logged.mockRestore();
+      expect(component.preview()).toEqual({ state: 'running', executeId: 'exec-2' });
+
+      runs[1].end(result(2));
+      await second;
+      expect(component.preview()).toMatchObject({
+        state: 'done',
+        result: { counts: { transfers: 2 } },
+      });
+      expect(wizard.cancelPreview.mock.calls).toEqual([['exec-1']]);
+    });
+
+    it('is stopped when the wizard goes back or is closed', async () => {
+      const component = await atReview();
+      void component.runPreview();
+      runs[0].started('exec-1');
+      component.back();
+      expect(wizard.cancelPreview).toHaveBeenCalledWith('exec-1');
+
+      toReview(component);
+      void component.runPreview();
+      runs[1].started('exec-2');
+      void component.runPreview();
+      expect(wizard.cancelPreview).toHaveBeenLastCalledWith('exec-2');
+      TestBed.resetTestingModule();
+      runs[2].started('exec-3');
+      expect(wizard.cancelPreview).toHaveBeenLastCalledWith('exec-3');
+    });
   });
 
   it('sets the mount up, turns on start with the system and lands on done', async () => {
@@ -1413,6 +1502,14 @@ describe('WizardState', () => {
       wizard.undo.mockResolvedValue(undefined);
       await component.undo();
       expect(component.undoState()).toBe('removed');
+    });
+
+    it('keeps a mount whose files are still uploading, and is not a failure to work around', async () => {
+      const component = await toDone();
+      wizard.undo.mockRejectedValue(new UploadsWaitingError());
+      await component.undo();
+      expect(component.undoState()).toBe('uploading');
+      expect(component.undoReason()).toBe('');
     });
 
     it('starts clean when another setup begins', async () => {

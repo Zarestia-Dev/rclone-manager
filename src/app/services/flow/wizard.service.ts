@@ -8,11 +8,13 @@ import {
   REMOTE_CONFIG_KEYS,
   JobInfo,
   LocalDrive,
+  MountedRemote,
   PrimaryActionType,
   QuickRun,
   QuickRunInput,
   RepairSheetType,
   SyncOperationType,
+  quickRunIdOf,
 } from '@app/types';
 import { isMobile } from '../infrastructure/platform/api-client.service';
 import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
@@ -31,6 +33,7 @@ import { NAMES_ONLY, RemoteFileOperationsService } from '../remote/remote-file-o
 import { RemotePresetsService } from '../remote/remote-presets';
 import { JobManagementService } from '../operations/job-management.service';
 import { MountManagementService } from '../operations/mount-management.service';
+import { VfsService } from '../operations/vfs.service';
 import { ServeManagementService } from '../operations/serve-management.service';
 import { QuickRunService } from './quick-run.service';
 import { WorkflowStorageService } from './workflow-storage.service';
@@ -121,6 +124,13 @@ export interface WizardApplyResult extends WizardSetupRef {
   readonly firstRunDone?: boolean;
 }
 
+/** A mount stays because files saved in it are not in the cloud yet. */
+export class UploadsWaitingError extends Error {
+  constructor() {
+    super('Files in the mount are still being uploaded');
+  }
+}
+
 const ORIGIN = 'quickrun';
 
 /** A folder as rclone's file operations take it: the fs and the path in it. */
@@ -161,6 +171,7 @@ export class WizardService extends TauriBaseService {
   private readonly jobs = inject(JobManagementService);
   private readonly mounts = inject(MountManagementService);
   private readonly serves = inject(ServeManagementService);
+  private readonly vfs = inject(VfsService);
 
   /**
    * Mounting needs FUSE (or WinFsp) and it is not installed. Live, not part of the environment
@@ -574,7 +585,7 @@ export class WizardService extends TauriBaseService {
   /**
    * Takes back what `apply` set up: stops what runs from it, then deletes the Quick Run or the
    * profile and puts back the Default profile it replaced. The files in the cloud and on this
-   * computer are never touched.
+   * computer are never touched, so a mount goes only once the files saved in it are uploaded.
    */
   async undo(
     result: WizardSetupRef,
@@ -582,6 +593,11 @@ export class WizardService extends TauriBaseService {
     operationType: PrimaryActionType
   ): Promise<void> {
     const { quickRun } = result;
+    await this.finishUploads(
+      quickRun
+        ? this.mounts.mountedRemotes().filter(mount => quickRunIdOf(mount) === quickRun.id)
+        : this.mounts.getMountsForRemoteProfile(remoteName, result.name)
+    );
     if (quickRun) {
       await this.quickRuns.stop(quickRun.id);
       await this.quickRuns.remove(quickRun.id);
@@ -610,6 +626,13 @@ export class WizardService extends TauriBaseService {
       changed[vfsKey] = vfsProfiles;
     }
     await this.appSettings.saveRemoteSettings(remoteName, changed);
+  }
+
+  private async finishUploads(mounts: readonly MountedRemote[]): Promise<void> {
+    const done = await Promise.all(mounts.map(({ fs }) => this.vfs.finishUploads(fs)));
+    if (done.includes(false)) {
+      throw new UploadsWaitingError();
+    }
   }
 
   /**
@@ -696,6 +719,21 @@ export class WizardService extends TauriBaseService {
   async cancel(executeId: string): Promise<void> {
     const job = this.job(executeId);
     if (job && job.status === JOB_STATUS.Running) await this.jobs.stopJob(job.jobid);
+  }
+
+  /** Stops a dry run, whose job may not be in the list yet. */
+  async cancelPreview(executeId: string): Promise<void> {
+    try {
+      await firstValueFrom(
+        toObservable(this.jobs.jobs, { injector: this.injector }).pipe(
+          filter(list => list.some(job => job.execute_id === executeId)),
+          timeout(JOB_APPEARS_WITHIN_MS)
+        )
+      );
+      await this.cancel(executeId);
+    } catch (error) {
+      console.warn('[Wizard] Could not stop the dry run:', error);
+    }
   }
 
   /** The system folder picker, for the folder a Windows mount is made in. */

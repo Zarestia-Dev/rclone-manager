@@ -3665,6 +3665,7 @@
         "hint": "Elle s'arrête et disparaît de l'application. Vos fichiers ne sont pas touchés.",
         "confirm": "« {{name}} » s'arrête et disparaît de l'application. Vos fichiers ne sont pas touchés.",
         "working": "Suppression…",
+        "uploading": "Les fichiers que vous avez enregistrés dans le dossier sont encore en cours d'envoi vers le cloud. Attendez la fin, puis supprimez cette configuration.",
         "failed": "Impossible de la supprimer. Vous pouvez toujours la supprimer depuis l'endroit où elle apparaît.",
         "removedTitle": "Supprimée",
         "removed": "Vos fichiers n'ont pas changé.",

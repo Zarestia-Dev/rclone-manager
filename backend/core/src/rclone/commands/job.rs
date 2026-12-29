@@ -615,6 +615,22 @@ fn end_resync(
     })
 }
 
+/// Deletes the temporary Quick Run whose dry run ended, also when nobody waits for it any more.
+/// Boxed for the same reason as [`end_resync`].
+fn end_temporary(
+    app: AppHandle,
+    backend_name: String,
+    id: String,
+) -> BoxFuture<'static, Result<(), String>> {
+    Box::pin(async move {
+        // The Quick Runs of another backend cannot be reached; the next start deletes it.
+        if app.state::<BackendManager>().get_active_name().await != backend_name {
+            return Ok(());
+        }
+        quick_run::end_temporary(&app, &id).await
+    })
+}
+
 async fn send_job_request(
     app: &AppHandle,
     transport: &dyn RcloneTransport,
@@ -1133,6 +1149,17 @@ async fn handle_job_completion(
         crate::utils::spawn(async move {
             if let Err(error) = ended.await {
                 warn!("Could not turn off resync after job {jobid}: {error}");
+            }
+        });
+    }
+
+    if metadata.dry_run
+        && let Some(id) = starter::quick_run_id(metadata.starter.as_ref())
+    {
+        let ended = end_temporary(app.clone(), context.backend_name.clone(), id.to_owned());
+        crate::utils::spawn(async move {
+            if let Err(error) = ended.await {
+                warn!("Could not delete the temporary quick run of job {jobid}: {error}");
             }
         });
     }
@@ -1904,6 +1931,37 @@ mod tests {
         let rclone = &saved("quick_runs", "qr")["config"]["rclone"];
         assert!(rclone.get("resync").is_none());
         assert_eq!(rclone["path1"], "/notes");
+
+        // A Quick Run made for one dry run goes when that ends, any other one stays.
+        app.state::<AppSettingsManager>()
+            .sub_settings("quick_runs")
+            .unwrap()
+            .set(
+                "preview",
+                &json!({
+                    "id": "preview", "name": "Notes (test)", "operationType": "bisync",
+                    "remoteName": "gdrive",
+                    "config": {"app": {"temporary": true}, "rclone": {"dry_run": true}},
+                }),
+            )
+            .unwrap();
+        for (backend, id, left) in [
+            ("NAS", "preview", true),
+            ("Local", "qr", true),
+            ("Local", "preview", false),
+            ("Local", "preview", false),
+        ] {
+            end_temporary(app.clone(), backend.into(), id.into())
+                .await
+                .unwrap();
+            let found = app
+                .state::<AppSettingsManager>()
+                .sub_settings("quick_runs")
+                .unwrap()
+                .get_value(id)
+                .is_ok();
+            assert_eq!(found, left, "{backend} {id}");
+        }
 
         // Deleted while it ran.
         end("Local", Starter::profile("gone")).await.unwrap();

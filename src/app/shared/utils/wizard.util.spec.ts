@@ -736,7 +736,7 @@ describe('dry run helpers', () => {
 
   it('turns a run into a dry run without schedules and out of the tray', () => {
     const dry = asDryRun(run);
-    expect(dry.config.app).toEqual({ showOnTray: false });
+    expect(dry.config.app).toEqual({ showOnTray: false, temporary: true });
     expect(dry.config.rclone).toMatchObject({ dry_run: true, resync: true });
     expect(run.config.rclone['dry_run']).toBeUndefined();
   });
