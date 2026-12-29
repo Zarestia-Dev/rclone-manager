@@ -91,6 +91,7 @@ describe('WizardService', () => {
   const getAllRemoteConfigs = vi.fn();
   const getLocalDrives = vi.fn();
   const createDirs = vi.fn();
+  const getStat = vi.fn();
   const mountPluginInstalled = signal<boolean | null>(true);
   const skipMountPluginCheck = signal(false);
 
@@ -174,7 +175,7 @@ describe('WizardService', () => {
         { provide: RemoteDiskUsageService, useValue: { load: vi.fn() } },
         {
           provide: RemoteFileOperationsService,
-          useValue: { getRemotePaths, getSize: vi.fn(), getDiskUsage },
+          useValue: { getRemotePaths, getSize: vi.fn(), getDiskUsage, getStat },
         },
         { provide: RemotePresetsService, useValue: { resolvePresets: vi.fn(() => ({})) } },
         { provide: SystemInfoService, useValue: { getLocalDiskUsage, getLocalAddresses } },
@@ -354,6 +355,17 @@ describe('WizardService', () => {
     );
     getRemotePaths.mockRejectedValue(new Error('offline'));
     expect(await service.localFolders('/home/me')).toEqual([]);
+  });
+
+  it('says that a local folder is missing only when rclone knows it', async () => {
+    getStat.mockResolvedValueOnce({ item: null });
+    expect(await service.isLocalFolderMissing('/home/me/Gone')).toBe(true);
+    expect(getStat.mock.lastCall?.slice(0, 2)).toEqual(['/', 'home/me/Gone']);
+    getStat.mockResolvedValueOnce({ item: { IsDir: true } });
+    expect(await service.isLocalFolderMissing('/home/me/Notes')).toBe(false);
+    getStat.mockRejectedValueOnce(new Error('offline'));
+    expect(await service.isLocalFolderMissing('/home/me/Notes')).toBe(false);
+    expect(await service.isLocalFolderMissing('/')).toBe(false);
   });
 
   describe('preview', () => {

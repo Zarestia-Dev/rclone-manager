@@ -37,7 +37,8 @@ export interface VfsQueueItem {
 type WaitingUpload = VfsQueueItem & { readonly vfs: string };
 
 export interface VfsQueueResponse {
-  queue: VfsQueueItem[];
+  /** Missing while the VFS has no cache. */
+  queue?: VfsQueueItem[];
 }
 
 export interface VfsPollIntervalResponse {
@@ -45,6 +46,11 @@ export interface VfsPollIntervalResponse {
   interval: { raw: number; seconds: number; string: string };
   supported: boolean;
   timeout?: boolean;
+}
+
+/** The outcome of each folder: `OK` or an error text. */
+export interface VfsRefreshResponse {
+  result: Record<string, string>;
 }
 
 export interface VfsForgetResponse {
@@ -68,8 +74,8 @@ export class VfsService extends TauriBaseService {
     return this.invokeCommand<VfsForgetResponse>('vfs_forget', { fs, file });
   }
 
-  async refresh(fs: string, dir?: string, recursive = false): Promise<void> {
-    return this.invokeCommand('vfs_refresh', { fs, dir, recursive });
+  async refresh(fs: string, dir?: string, recursive = false): Promise<VfsRefreshResponse> {
+    return this.invokeCommand<VfsRefreshResponse>('vfs_refresh', { fs, dir, recursive });
   }
 
   async getStats(fs: string): Promise<VfsStats> {

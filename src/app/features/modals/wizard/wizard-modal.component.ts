@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  OnInit,
+  afterRenderEffect,
+  computed,
+  inject,
+  viewChild,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -62,6 +71,8 @@ export class WizardModalComponent implements OnInit {
   protected readonly state = inject(WizardState);
   private readonly dialog = inject(MatDialog);
   private readonly dialogRef = inject(MatDialogRef);
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  private lastScreen: string | null = null;
 
   /** The bar says how far along the questions are; it has nothing to say when the list is empty. */
   protected readonly showsProgress = computed(() => {
@@ -183,6 +194,33 @@ export class WizardModalComponent implements OnInit {
         };
     }
   });
+
+  /** Which screen is open, told apart from new data on the same one; null while it loads. */
+  protected readonly screen = computed(() => {
+    const s = this.state;
+    if (s.isLoading()) return null;
+    if (s.loadFailed()) return 'failed';
+    switch (s.step()) {
+      case 'question':
+        return `question:${s.question()}`;
+      case 'done':
+        return s.undoState() === 'removed' ? 'removed' : 'done';
+      default:
+        return s.step();
+    }
+  });
+
+  constructor() {
+    // The button that led to a screen is gone with the old one, and focus with it: go on from the
+    // new heading. The dialog itself places focus when it opens.
+    afterRenderEffect(() => {
+      const screen = this.screen();
+      const heading = this.heading();
+      if (!screen || !heading || screen === this.lastScreen) return;
+      if (this.lastScreen) heading.nativeElement.focus();
+      this.lastScreen = screen;
+    });
+  }
 
   ngOnInit(): void {
     this.state.init();

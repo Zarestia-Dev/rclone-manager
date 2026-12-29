@@ -240,11 +240,11 @@
     },
     "diskUsage": {
       "title": "Utilisation du disque",
+      "mountHint": "Tout l’espace utilisé dans le stockage, y compris ce que d’autres applications et services y conservent. Il peut dépasser l’utilisation affichée pour le remote.",
       "notSupported": "Non supporté",
       "total": "Total :",
       "used": "Utilisé :",
       "free": "Libre :",
-      "loading": "Chargement...",
       "errorLoading": "Problème lors du chargement de l'utilisation de disque",
       "retry": "Réessayer le chargement de l'utilisation du disque"
     },
@@ -1195,98 +1195,65 @@
     },
     "vfsControl": {
       "title": "Contrôle VFS",
-      "noVfsFound": "Pas de VFS trouvé",
-      "noVfsRunning": "Aucune instance VFS ne s'exécute pour ce remote.",
-      "loading": "Chargement des données VFS en cours...",
-      "loadingStats": "Chargement des statistiques VFS en cours...",
-      "fetchingQueue": "Chargement de la file d'attente...",
+      "empty": "Aucune activité du système de fichiers virtuel",
       "vfsInstance": "Instance VFS",
-      "queued": "{{count}} file d'attente",
       "controlsUnavailable": "Contrôles VFS indisponibles",
-      "indexedWarning": "Cette instance VFS a un suffixe d'index (ex. {{suffix}}) qui n'est pas supporté par l'API VFS de rclone. C'est une limitation connue quand plusieurs montages existent pour le même remote.",
-      "stats": {
-        "metadata": "Métadonnées",
-        "items": "éléments",
-        "diskCache": "Cache du disque",
-        "cachedFiles": "Fichiers mis en cache",
-        "pendingUploads": "Téléchargements en attente",
-        "inProgress": "En Progression",
-        "errors": "Erreurs",
-        "inUse": "En cours d'utilisation",
-        "disabled": "Désactivé"
+      "indexedWarning": "Ce remote est monté ou servi plusieurs fois avec des paramètres VFS différents. rclone ne peut pas les distinguer, ils ne peuvent donc pas être contrôlés ici.",
+      "loadFailed": "Impossible de lire le VFS : {{error}}",
+      "actionFailed": "Échec de l'action : {{error}}",
+      "tabs": {
+        "uploads": "Envois ({{count}})",
+        "cache": "Cache",
+        "settings": "Paramètres"
       },
       "queue": {
-        "title": "File d'attente des transferts",
-        "uploadingCount": "Téléversement {{uploading}}, {{total}} total",
-        "empty": "Aucun fichier en attente pour le téléchargement",
-        "emptyHint": "Les fichiers sont envoyés automatiquement en fonction du mode de cache VFS",
-        "name": "Nom",
-        "size": "Taille",
-        "status": "Statut",
-        "tries": "essayer",
-        "statusText": {
-          "uploading": "Téléchargement en cours",
-          "delayed": "Retardé",
-          "ready": "Prêt ({{seconds}}s en retard)",
-          "waiting": "En attente ({{seconds}}s)"
+        "toUpload": "À envoyer",
+        "uploadAll": "Tout envoyer maintenant",
+        "empty": "Aucun fichier en attente d'envoi",
+        "emptyHint": "Les fichiers que vous modifiez ici sont envoyés quelques secondes après leur fermeture.",
+        "noCache": "Ce VFS ne conserve aucun fichier sur le disque, il n'y a donc pas de file d'attente. Pour changer cela, réglez le mode de cache VFS.",
+        "uploadNow": "Envoyer maintenant",
+        "state": {
+          "uploading": "Envoi en cours",
+          "due": "En attente d'une place libre",
+          "scheduled": "Envoi dans {{time}}",
+          "retrying": "Nouvel essai dans {{time}}",
+          "held": "En pause"
         },
-        "tooltips": {
-          "uploadNext": "Envoyer ce fichier en premier",
-          "delayLong": "Retarder l'envoi de 11,5 jours",
-          "hideSlider": "Masquer le curseur de délai",
-          "setDelay": "Définir un délai personnalisé"
+        "delay": {
+          "title": "Envoyer plus tard",
+          "tenMinutes": "Dans 10 minutes",
+          "oneHour": "Dans 1 heure",
+          "hold": "Retenir jusqu'à ce que je l'envoie"
         },
-        "slider": {
-          "title": "Définir le délai personnalisé",
-          "cancel": "Annuler",
-          "apply": "Délai d'application"
+        "attempts": {
+          "one": "{{count}} tentative",
+          "other": "{{count}} tentatives"
         }
       },
-      "cacheInfo": {
-        "title": "Informations sur le cache",
-        "location": "Emplacement du cache:",
-        "metaLocation": "Emplacement des métadonnées:",
-        "openFolder": "Ouvrir le dossier cache",
-        "openMetaFolder": "Ouvrir le dossier des métadonnées",
-        "note": "Note :",
-        "noteText": "\"Effacer les métadonnées\" supprime seulement le cache des listes de répertoires. Les fichiers mis en cache restent dans le répertoire du cache jusqu'à ce que rclone les purge automatiquement."
+      "cache": {
+        "limit": "limite",
+        "files": "Fichiers",
+        "location": "Emplacement du cache",
+        "metaLocation": "Emplacement des métadonnées",
+        "outOfSpace": "Le disque qui contient le cache est plein.",
+        "errored": {
+          "one": "{{count}} fichier du cache est en erreur. Le journal de rclone indique pourquoi.",
+          "other": "{{count}} fichiers du cache sont en erreur. Le journal de rclone indique pourquoi."
+        }
       },
-      "advancedConfig": {
-        "title": "Configuration avancée",
-        "search": "Options de recherche",
-        "searchPlaceholder": "Filtrer par nom ou valeur d'option...",
-        "clearSearch": "Effacer la recherche",
-        "noResults": "Aucune option ne correspond à votre recherche",
-        "categories": {
-          "Booleans": "Options booléennes",
-          "Durations": "Durées",
-          "Sizes": "Tailles",
-          "Permissions": "Permissions",
-          "Numbers": "Nombre",
-          "Strings": "Chaînes de caractères"
-        },
-        "booleanEnabled": "✓ Activé",
-        "booleanDisabled": "✗ Désactivé"
+      "listings": {
+        "title": "Listes des dossiers",
+        "hint": "rclone garde en mémoire le contenu de chaque dossier. Actualiser relit tous les dossiers maintenant ; Effacer fait relire chaque dossier à sa prochaine ouverture. Aucun fichier n'est supprimé.",
+        "refreshed": "Listes des dossiers actualisées",
+        "cleared": "Listes des dossiers effacées"
       },
-      "actions": {
+      "settings": {
         "pollInterval": "Intervalle d'interrogation",
-        "pollIntervalNotSupported": "Intervalle d'interrogation non pris en charge",
-        "updateInterval": "Mettre à jour l'intervalle d'interrogation",
-        "refreshMetadata": "Rafraîchir les métadonnées",
-        "clearCache": "Effacer le cache des métadonnées",
-        "refreshAll": "Rafraichir toutes les données",
-        "messages": {
-          "actionFailed": "Échec de l'action : {{error}}",
-          "cleared": {
-            "one": "{{count}} élément effacé",
-            "other": "{{count}} éléments effacés"
-          },
-          "directoryRefreshed": "Dossier rafraîchi",
-          "intervalSet": "Intervalle défini à {{val}}",
-          "error": "Erreur : {{error}}"
-        }
-      },
-      "pollIntervalPlaceholder": "Entrez l'intervalle d'interrogation (secondes)"
+        "pollIntervalHint": "Fréquence à laquelle rclone demande au remote s'il y a des changements, par exemple 1m. 0 la désactive. Valable jusqu'à l'arrêt du VFS.",
+        "pollIntervalSet": "Intervalle d'interrogation défini à {{interval}}",
+        "apply": "Appliquer"
+      }
     },
     "codeEditor": {
       "tools": "Outils de l’éditeur",
@@ -1688,6 +1655,7 @@
       "ofTheMonth": "du mois",
       "every": "tous les",
       "at": "à",
+      "timeOfDay": "Heure",
       "advancedUsers": "Pour utilisateurs avancés :",
       "advancedHelp": "Configurez les champs cron individuellement ou saisissez une expression cron complète manuellement.",
       "fieldBuilder": "Constructeur de champ",
@@ -1760,7 +1728,11 @@
       },
       "cronPlaceholder": "Entrez une expression cron (ex. 0 0 * * *)",
       "vssTitle": "Lire depuis un instantané Windows (VSS)",
-      "vssHelp": "Lit les sources locales à un instant donné, y compris les fichiers verrouillés. La tâche s’arrête si la création échoue. Les données non enregistrées sont exclues. La destination doit se trouver sur un lecteur local fixe. VSS ne prend pas en charge les destinations réseau ou cloud.",
+      "vssHelp": "Lit même les fichiers verrouillés sur un volume NTFS fixe. Si le cliché échoue, la tâche s’arrête. Les modifications non enregistrées sont exclues. Choisissez un disque fixe ou vérifiez une destination distante ci-dessous. (SFTP)",
+      "vssPending": "Les transferts planifiés sont bloqués tant que cette destination n’est pas approuvée.",
+      "vssTrust": "{{server}} → {{destination}}. Choisissez un stockage indépendant. La synchronisation et la copie peuvent écraser des fichiers source plus récents. Un fichier temporaire teste chaque transfert réel mais peut manquer les changements différés.",
+      "vssReview": "Vérifier et approuver la destination",
+      "vssReviewed": "Destination approuvée",
       "vssHelperReady": "Assistant VSS activé",
       "vssHelperEnable": "Activer l’assistant VSS",
       "vssHelperSetupHelp": "Windows demande une confirmation administrateur. L’application conserve ses autorisations habituelles. L’assistant crée et supprime uniquement ses propres instantanés.",
@@ -2070,11 +2042,6 @@
       "selectOperationMode": "Sélectionner le mode d'opération",
       "monitoring": "Surveillance",
       "configuration": "Configuration",
-      "selectedProfile": "Sélectionner un profil",
-      "profilesCount": {
-        "one": "{{count}} profil",
-        "other": "{{count}} profils"
-      },
       "addProfile": "Ajouter Profil",
       "activeServes": "Partages actifs",
       "sharedSettings": "Paramètres partagés",
@@ -2099,14 +2066,14 @@
       "deleteSettings": "Paramètres de suppression",
       "copyUrlSettings": "Paramètres de copie d'URL",
       "archivecreateSettings": "Paramètres d'archivage",
-      "syncDesc": "Synchronisation unidirectionnelle",
+      "syncDesc": "Rendre la destination identique à la source (supprimer les fichiers en trop)",
       "bisyncDesc": "Synchronisation bidirectionnelle",
       "moveDesc": "Déplacer les fichiers (supprimer à la source)",
       "copyDesc": "Copier les fichiers (conserver à la source)",
       "checkDesc": "Vérifier que la source et la destination correspondent",
       "cryptcheckDesc": "Vérifier l'intégrité des remotes chiffrés",
       "deleteDesc": "Supprimer définitivement les fichiers correspondant aux filtres",
-      "copyUrlDesc": "Générer des URLs de téléchargement publiques pour les fichiers",
+      "copyUrlDesc": "Télécharger des fichiers depuis des URL vers la destination",
       "archivecreateDesc": "Compresser des dossiers\/fichiers dans une archive (Zip, Tar, etc.)",
       "default": "Défaut",
       "serveBehave": "Configurer les protocoles de partage (HTTP, FTP, WebDAV, SFTP, etc.). Multi-profil supporté.",
@@ -2289,27 +2256,20 @@
     "jobDetail": {
       "title": "Détails du job #{{id}}",
       "sections": {
-        "overview": "Informations du job",
-        "paths": "Chemins",
         "errors": "Erreurs",
-        "execution": "Exécution",
-        "serverSideFlags": "Côté serveur et drapeaux"
+        "execution": "Exécution"
       },
       "fields": {
-        "type": "Type de job",
         "profile": "Profil",
         "quickRun": "Exécution Rapide",
         "workflow": "Flux de Travail",
-        "status": "Statut du job",
         "started": "Démarré",
         "finished": "Terminé",
         "duration": "Durée",
-        "files": "Fichiers",
         "deleted": "Supprimé",
         "renamed": "Renommé",
         "updatedDirs": "Dossiers mis à jour",
         "listed": "Listé",
-        "errorsCount": "Erreurs",
         "remoteSource": "Source du dépôt distant",
         "mountPoint": "Point de montage",
         "executeId": "Exécution ID",
@@ -2699,6 +2659,7 @@
       "aria": {
         "stepIndicator": "Étapes de configuration"
       },
+      "optionalOperation": "Cette étape est facultative. Configurez seulement les opérations que vous voulez utiliser ; chacune a ses propres chemins.",
       "title": {
         "add": "Ajouter un nouveau dépôt distant",
         "edit": "Modifier les paramètres {{target}}"
@@ -4570,7 +4531,13 @@
       "wrongPassword": "Mot de passe incorrect, veuillez réessayer.",
       "passwordRequired": "Cette sauvegarde nécessite un mot de passe pour déchiffrer.",
       "vssUnsupported": "VSS exige que RClone Manager s’exécute sous Windows avec un moteur rclone local.",
-      "vssDestinationUnverified": "VSS n’a pas pu vérifier la destination d’écriture. Utilisez un chemin absolu sur un disque local fixe, sans dossier de sauvegarde distinct ni suffixe.",
+      "vssDestinationUnverified": "Destination non vérifiée. Choisissez un dossier distinct sur un disque fixe ou vérifiez à nouveau le dossier distant configuré.",
+      "vssReviewRequired": "Enregistrez puis rouvrez le profil pour vérifier la destination SFTP. Les tâches planifiées exigent une approbation.",
+      "vssRemoteUnavailable": "Accès non confirmé. Vérifiez la connexion, les identifiants, les autorisations et les éventuels fichiers .rcm-probe restants.",
+      "vssPinningRequired": "Avant d’utiliser VSS, mettez à jour rclone vers une version prenant en charge host_keys pour SFTP.",
+      "vssHostKey": "Pour SFTP, indiquez un fichier known_hosts_file fiable et utilisez le client SSH intégré.",
+      "vssLoop": "Le fichier de test est apparu dans la source ou un dossier parent. Choisissez un stockage indépendant.",
+      "vssProbeCleanup": "Vérifiez et supprimez le fichier de test {{path}}. Transfert arrêté.",
       "vssSourceInvalid": "VSS exige des chemins locaux sur un seul volume NTFS fixe, sans remontée de répertoire ni flux alternatifs.",
       "vssHelperFailed": "Impossible de vérifier ou de contacter l’assistant VSS. Relancez sa configuration sur l’hôte Windows pour le compte qui exécute RClone Manager.",
       "vssRecoveryRequired": "L’assistant VSS n’a pas pu établir à qui appartient un instantané interrompu. L’instantané a été conservé. Demandez à un administrateur Windows de vérifier les journaux de récupération VSS.",

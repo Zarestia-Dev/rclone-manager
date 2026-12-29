@@ -7,7 +7,7 @@ import type {
   TransferFile,
   CompletedTransfer,
 } from './jobs';
-import type { JobActionType, PrimaryActionType, RemoteAction } from './operations';
+import type { JobActionType, PrimaryActionType } from './operations';
 import { OPERATION_REGISTRY } from './operation-registry';
 
 // ── Settings Panel ──────────────────────────────────────────────────────────
@@ -41,15 +41,13 @@ export interface GroupedSettings {
 // ── Path Display ────────────────────────────────────────────────────────────
 export interface PathDisplayConfig {
   source: string | string[];
-  destination: string;
+  /** Left out for work that only has a source, such as a delete. */
+  destination?: string;
   sourceLabel?: string;
   destinationLabel?: string;
-  showOpenButtons?: boolean;
-  isDestinationActive?: boolean;
-  actionInProgress?: RemoteAction;
-  hasSource?: boolean;
-  hasDestination?: boolean;
-  hideDestination?: boolean;
+  /** False while the text is not a path that can be opened, such as "Not configured". */
+  canOpenSource: boolean;
+  canOpenDestination: boolean;
 }
 
 // ── Jobs Panel ──────────────────────────────────────────────────────────────
@@ -60,20 +58,19 @@ export interface JobsPanelConfig {
 }
 
 // ── Operation Control ───────────────────────────────────────────────────────
+/** One profile or Quick Run and the button that starts or stops it. Texts are already translated. */
 export interface OperationControlConfig {
   operationType: PrimaryActionType;
+  profileName?: string;
+  description?: string;
   isActive: boolean;
-  isError?: boolean;
   isLoading: boolean;
+  /** A path it cannot run without is missing. */
+  needsSetup?: boolean;
   tone: PillTone;
   pathConfig: PathDisplayConfig;
-  primaryButtonLabel: string;
-  primaryIcon: string;
-  secondaryButtonLabel: string;
-  secondaryIcon: string;
-  actionInProgress?: RemoteAction;
-  operationDescription?: string;
-  profileName?: string;
+  actionLabel: string;
+  actionIcon: string;
 }
 
 // ── Transfer Activity Panel ─────────────────────────────────────────────────

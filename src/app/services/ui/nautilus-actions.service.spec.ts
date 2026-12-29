@@ -158,6 +158,31 @@ describe('Nautilus action refresh destination', () => {
     expect(service.isCurrentPathBookmarked()).toBe(false);
   });
 
+  it('bookmarks the clicked folder, not the open one', () => {
+    const folder: FileBrowserItem = {
+      entry: { ...createMinimalEntry('photos/2026'), IsDir: true },
+      meta: { remote: 'other', isLocal: false, remoteType: 's3' },
+    };
+    service.contextMenuItem.set(folder);
+    service.toggleContextItemBookmark();
+    expect(bookmarks.toggleItem).toHaveBeenCalledExactlyOnceWith('bookmarks', folder);
+
+    bookmarks.isSaved.mockReturnValue(true);
+    expect(service.isContextItemBookmarked()).toBe(true);
+    expect(bookmarks.isSaved).toHaveBeenLastCalledWith('bookmarks', 'other', 'photos/2026');
+  });
+
+  it('does not bookmark a file or a click beside the items', () => {
+    service.toggleContextItemBookmark();
+    expect(service.isContextItemBookmarked()).toBe(false);
+    service.contextMenuItem.set({
+      entry: createMinimalEntry('photo.jpg'),
+      meta: { remote: 'drive', isLocal: false, remoteType: 'drive' },
+    });
+    service.toggleContextItemBookmark();
+    expect(bookmarks.toggleItem).not.toHaveBeenCalled();
+  });
+
   it.each(['openNewFolder', 'openCopyUrlDialog'] as const)(
     '%s refreshes the original location after navigation changes',
     async action => {

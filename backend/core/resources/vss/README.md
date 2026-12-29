@@ -119,13 +119,45 @@ shadow storage fills. If VSS reports insufficient shadow
 storage, review Windows VSS configuration as an administrator. The helper does not resize
 shadow storage or delete unrelated snapshots to make room.
 
-Write destinations must be absolute paths on fixed local drives. The app resolves junctions
+### Review a destination
+
+Local destinations must be absolute paths on fixed drives. The app resolves junctions
 and the deepest existing directory before comparing every destination to every live source.
-It uses the resolved path for the transfer. Mapped drives, UNC paths and rclone remotes
-are refused because their live endpoint can refer back to a source. Separate backup
-directories and suffixes are also refused until their write destination can be verified.
-VSS Sync also delays deletions until after transfers and keeps the rclone I/O-error guard enabled.
+It uses the resolved path for the transfer. Mapped drives and UNC paths remain unavailable.
+
+A saved Windows Sync or Copy profile may also use a folder on a named SFTP remote.
+Use a version of rclone with SFTP `host_keys` support, its built-in SSH client,
+an explicit user and an absolute path to a trusted `known_hosts_file` on a fixed drive.
+Use plain host entries, including the port for nonstandard ports.
+Hashed names, patterns and certificate authorities are unsupported.
+Runtime overrides for the destination are limited to host, port, user and known_hosts_file.
+Wrappers, cloud remotes, scoped transfers, separate backup directories and suffixes
+are outside this feature.
+
+1. Save the profile, then reopen its settings with VSS enabled.
+2. Check the displayed account, host, port and destination against the intended storage.
+   Approve only independent storage. If the destination maps back to the live source,
+   **both Sync and Copy can overwrite newer files** with the snapshot version.
+3. Choose **Review and approve destination**. This writes and removes a unique test file.
+   The app checks for that file in the live source, its subfolders and its parents.
+   This check cannot rule out delayed replication. If cleanup fails, check the exact
+   path shown in the error before removing the test file.
+
+Approval is local to the Windows account, backend, profile and operation. It is stored
+under `%LOCALAPPDATA%/RCloneManager/vss-approvals` outside profile exports. The record
+contains a digest of the source paths and routing identity, including the selected server
+keys. The probe and the transfer use those exact keys, even if the trust file changes
+during snapshot creation. A later run reads the file again and requires another review
+if the matching keys changed. Opening settings and dry runs do not write a test file.
+Real transfers repeat the probe. A loop or uncertain cleanup revokes the approval.
+After correcting the destination, review it again before the next scheduled run.
+A missing or mismatched approval stops scheduled jobs without prompting or falling
+back to live reads.
+
+VSS Sync delays deletions until after transfers and keeps the rclone I/O-error guard enabled.
 Profiles with VSS disabled retain their existing destination and deletion settings.
+
+### Snapshot lifetime
 
 The helper expects the first request within 15 seconds of connecting. During a transfer,
 the app sends a heartbeat every 15 seconds and the helper acknowledges it. After 60 seconds

@@ -42,6 +42,28 @@ describe('Windows VSS service', () => {
     else Reflect.deleteProperty(window, '__TAURI_INTERNALS__');
   });
 
+  it('keeps approval separate from status and discards results for another backend', async () => {
+    const service = TestBed.inject(WindowsVssService);
+    const profile = { remote: 'store', profile: 'nightly', operation: 'sync' as const };
+    expect(await service.review(profile)).toBeNull();
+    await service.refresh();
+    invoke.mockResolvedValueOnce({ id: 'selected', approved: false });
+    expect(await service.review(profile)).toEqual({ id: 'selected', approved: false });
+    expect(invoke).toHaveBeenLastCalledWith('review_vss_destination', {
+      ...profile,
+      backendName: 'Local',
+      approval: undefined,
+    });
+    const result = service.review(profile, 'selected');
+    expect(service.pending()).toBe(true);
+    const duplicate = service.review(profile, 'selected');
+    activeBackend.set('another');
+    expect(await duplicate).toBeNull();
+    expect(await result).toBeNull();
+    expect(service.pending()).toBe(false);
+    expect(invoke).toHaveBeenCalledTimes(3);
+  });
+
   it('only reads availability when refreshing and never enables anything implicitly', async () => {
     const service = TestBed.inject(WindowsVssService);
     await service.refresh();

@@ -17,6 +17,7 @@ import { CompletedTransfersTableComponent } from './completed-transfers-table.co
 import { CheckResultsTableComponent } from './check-results-table.component';
 import { JobReportComponent } from '../job-report/job-report.component';
 import { BisyncConflictsComponent } from '../bisync-conflicts/bisync-conflicts.component';
+import { StripTab, TabStripComponent } from '../../components/tab-strip/tab-strip.component';
 import { SearchContainerComponent } from '../../components/search-container/search-container.component';
 import {
   CHECK_OPERATIONS,
@@ -38,11 +39,7 @@ import {
 import { PillDirective } from '../../directives/pill.directive';
 export type ActivityTabId = 'conflicts' | 'report' | 'active' | 'recent';
 
-export interface ActivityTab {
-  id: ActivityTabId;
-  labelKey: string;
-  count?: number;
-}
+type ActivityTab = StripTab<ActivityTabId>;
 
 @Component({
   selector: 'app-transfer-activity-panel',
@@ -56,6 +53,7 @@ export interface ActivityTab {
     JobReportComponent,
     BisyncConflictsComponent,
     SearchContainerComponent,
+    TabStripComponent,
     PillDirective,
   ],
   templateUrl: './transfer-activity-panel.component.html',
@@ -159,7 +157,7 @@ export class TransferActivityPanelComponent {
   });
 
   /** The tab the user picked, by id, so it stays picked while other tabs come and go. */
-  private readonly selectedId = signal<string | null>(null);
+  private readonly selectedId = signal<ActivityTabId | null>(null);
   /** There is always at least one tab to show. */
   readonly currentTab = computed(() => {
     const tabs = this.tabs();
@@ -193,25 +191,8 @@ export class TransferActivityPanelComponent {
       this.config().showHistory
   );
 
-  selectTab(id: string): void {
+  selectTab(id: ActivityTabId): void {
     this.selectedId.set(id);
-  }
-
-  /** Arrow keys, Home and End move between the tabs, as in any tab list. */
-  protected onTabKey(event: KeyboardEvent): void {
-    const tabs = this.tabs();
-    const index = tabs.findIndex(tab => tab.id === this.currentTab().id);
-    const next = {
-      ArrowRight: (index + 1) % tabs.length,
-      ArrowLeft: (index - 1 + tabs.length) % tabs.length,
-      Home: 0,
-      End: tabs.length - 1,
-    }[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    this.selectTab(tabs[next].id);
-    const buttons = (event.currentTarget as HTMLElement).parentElement?.children;
-    (buttons?.[next] as HTMLElement | undefined)?.focus();
   }
 
   copyCsv(): void {

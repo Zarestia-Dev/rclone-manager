@@ -2,126 +2,47 @@
   margin-left: var(--space-xs);
 }
 
-.dashboard-grids {
-  display: flex;
-  gap: var(--space-md);
+// A card keeps its height when the dialog is low; the dialog scrolls instead.
+.monitor-card,
+app-job-monitor {
+  flex-shrink: 0;
+}
 
-  .counter-grid {
-    flex: 1;
-    min-width: 0;
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-xs) var(--space-md);
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  font-size: var(--font-size-sm);
+
+  dt {
+    color: var(--dim-color-text);
   }
 
-  @media (max-width: 540px) {
-    flex-direction: column;
+  dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+
+  button {
+    padding: 0;
+    font: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
+    border-radius: var(--radius-xs);
+    transition: var(--transition-fast);
+
+    &:hover {
+      background: var(--hover-bg-color);
+    }
   }
 }
 
-.counter-grid {
-  background: var(--sidebar-bg-color);
-  border-radius: var(--radius-sm);
-
-  app-path-display {
-    display: block;
-    padding: var(--space-xs);
-    --path-item-bg: var(--view-bg-color);
-    --path-item-padding: var(--space-xs);
-  }
-
-  .grid-header {
-    padding: var(--space-xs);
-    display: flex;
-    align-items: center;
-    gap: var(--space-xxs);
-    font-weight: 600;
-    color: var(--dim-color);
-    border-bottom: 1px solid var(--border-color);
-
-    mat-icon {
-      width: var(--icon-size-sm);
-      height: var(--icon-size-sm);
-      font-size: var(--icon-size-sm);
-    }
-  }
-
-  .progress-details {
-    gap: var(--space-xs);
-    display: flex;
-    flex-direction: column;
-    padding: var(--space-xs);
-    --mat-sys-surface-variant: var(--window-bg-color);
-
-    .progress-info {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-    }
-  }
-
-  .grid-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--space-2xl);
-    padding: 6px var(--space-xs);
-    font-size: var(--font-size-sm);
-
-    .label {
-      color: var(--dim-color);
-      flex-shrink: 0;
-    }
-    .value {
-      font-weight: 600;
-      min-width: 0;
-      text-align: right;
-
-      &.status-tag {
-        padding: 2px var(--space-xs);
-        border-radius: var(--radius-xs);
-        font-size: var(--font-size-xs);
-        background: var(--bg-elevated-2);
-
-        &[data-status="running"] {
-          background: rgba(var(--accent-color-rgb), 0.15);
-          color: var(--accent-color);
-        }
-        &[data-status="completed"] {
-          background: rgba(var(--primary-color-rgb), 0.15);
-          color: var(--primary-color);
-        }
-        &[data-status="stopped"] {
-          background: rgba(var(--orange-rgb), 0.15);
-          color: var(--orange);
-        }
-        &[data-status="failed"] {
-          background: rgba(var(--warn-color-rgb), 0.15);
-          color: var(--warn-color);
-        }
-      }
-    }
-
-    &.highlight .value {
-      color: var(--accent-color);
-    }
-    &.active {
-      background: rgba(var(--primary-color-rgb), 0.08);
-      .value {
-        color: var(--primary-color);
-      }
-    }
-    &.highlight-warn.active {
-      background: rgba(var(--orange-rgb), 0.12);
-      .value {
-        color: var(--orange);
-      }
-    }
-    &.highlight-error.active {
-      background: rgba(var(--warn-color-rgb), 0.12);
-      .value {
-        color: var(--warn-color);
-      }
-    }
-    &.error .value {
-      color: var(--warn-color);
-    }
+@container monitor-card (max-width: 37.5rem) {
+  .facts {
+    padding-inline: var(--space-sm);
   }
 }

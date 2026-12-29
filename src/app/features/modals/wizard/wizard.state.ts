@@ -87,6 +87,7 @@ import {
   planDetails,
   portOfAddr,
   planEffects,
+  readsLocalFolder,
   recommendedOption,
   resolveDestination,
   resolvePlan,
@@ -470,6 +471,8 @@ export class WizardState {
   readonly localFree = signal<number | undefined>(undefined);
   readonly remoteFolderSize = signal<number | undefined>(undefined);
   readonly localFolderSize = signal<number | undefined>(undefined);
+  /** The files should come from a local folder that is not there. */
+  readonly localMissing = signal(false);
   readonly facts = computed<WizardFacts>(() => ({
     cloudUsed: this.cloud().used,
     cloudFree: this.cloud().free,
@@ -970,6 +973,9 @@ export class WizardState {
   /** Past the folders of a wish that names them all: to its summary, or into its workflow. */
   private async passWhere(): Promise<void> {
     if (this.step() !== 'where' || !this.asksTheRest() || !this.whereValid()) return;
+    // A folder that is not there keeps the wizard on the step that says so.
+    await this.checkLocal(this.localPath());
+    if (this.step() !== 'where' || this.localMissing()) return;
     if (this.addingJob()) await this.addJob();
     else this.step.set('review');
   }
@@ -1118,6 +1124,7 @@ export class WizardState {
     this.localGroup.reset({ type: 'local', path: '', remote: '' }, { emitEvent: false });
     this.cloudGroup.reset({ type: 'currentRemote', path: '', remote: '' }, { emitEvent: false });
     this.localPath.set('');
+    this.localMissing.set(false);
     this.remotePath.set('');
     this.localFree.set(undefined);
     this.localFolderSize.set(undefined);
@@ -1186,8 +1193,15 @@ export class WizardState {
     this.localGroup.controls.path.setValue(path);
   }
 
+  private async checkLocal(path: string): Promise<void> {
+    if (!path || !readsLocalFolder(this.plan()?.flow)) return;
+    const missing = await this.service.isLocalFolderMissing(path);
+    if (this.localPath() === path) this.localMissing.set(missing);
+  }
+
   private onLocalChanged(path: string): void {
     this.localPath.set(path);
+    this.localMissing.set(false);
     this.localFree.set(undefined);
     this.localFolderSize.set(undefined);
     if (!this.remotePathChosen && this.localIsSource()) this.suggestRemotePath(baseName(path));
@@ -1196,6 +1210,7 @@ export class WizardState {
   private measureLocal(path: string): void {
     // A drive holds the cloud, not files of this device: there is nothing to measure.
     if (!path || (this.usesDriveLetter() && isDrivePath(path))) return;
+    void this.checkLocal(path);
     void (async (): Promise<void> => {
       const free = await this.service.localFree(path);
       if (this.localPath() === path) this.localFree.set(free);

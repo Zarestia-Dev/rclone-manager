@@ -31,6 +31,7 @@ describe('CronInputComponent', () => {
       wizards: {
         appOperation: {
           nextRun: 'Next Run:',
+          timeOfDay: 'Time',
           cronValidationFailed: 'Could not validate the schedule',
           cronInvalid: 'Invalid cron expression',
         },
@@ -141,5 +142,10 @@ describe('CronInputComponent', () => {
     cards()[1].click();
     fixture.detectChanges();
     expect(pressed()).toEqual([1]);
+  });
+
+  it('names the time field for assistive tech', () => {
+    const time = (fixture.nativeElement as HTMLElement).querySelector('[formControlName="time"]');
+    expect(time?.getAttribute('aria-label')).toBe('Time');
   });
 });
