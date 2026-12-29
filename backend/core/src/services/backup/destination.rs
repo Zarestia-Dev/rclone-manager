@@ -70,6 +70,11 @@ pub async fn review_vss_destination(
     if !vss::is_supported(cfg!(windows), resolved.backend.is_local) || !resolved.params.use_vss {
         return Err(required());
     }
+    let sources = vss::validate_sources(
+        &resolved.params.source,
+        resolved.backend.is_local,
+        cfg!(windows),
+    )?;
     let rc = RoutingTransport::for_backend(app, resolved.backend);
     let mut review = inspect(
         rc.as_ref(),
@@ -78,6 +83,7 @@ pub async fn review_vss_destination(
         &profile,
         operation,
         &resolved.params,
+        sources,
     )
     .await?;
     if let Some(expected) = approval {
@@ -252,8 +258,8 @@ pub(crate) async fn inspect(
     profile: &str,
     operation: OperationType,
     params: &CommonConfigParams,
+    sources: Vec<String>,
 ) -> Result<Review, String> {
-    let sources = vss::validate_sources(&params.source, true, cfg!(windows))?;
     let slot = digest(json!([backend, remote, profile, operation]).to_string());
     let record = PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or_else(required)?)
         .join("RCloneManager")

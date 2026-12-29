@@ -590,6 +590,7 @@ pub async fn submit_transfer_batch(
             .split_once(':')
             .is_some_and(|(name, _)| name.len() > 1)
     {
+        let sources = vss::validate_sources(&common.source, backend.is_local, cfg!(windows))?;
         let profile = metadata
             .starter
             .as_ref()
@@ -612,6 +613,7 @@ pub async fn submit_transfer_batch(
             profile,
             transfer_type,
             common,
+            sources,
         )
         .await?;
         review.require_approval()?;
@@ -1772,15 +1774,26 @@ mod batch_tests {
     async fn invalid_snapshot_source_stops_local_transfer_during_preparation() {
         let mut runner = BatchBackend::new(vec![], false).await;
         runner.backend.is_local = true;
-        let common = vss_config("D:relative");
-        let error = runner
-            .submit(OperationType::Copy, &common)
-            .await
-            .unwrap_err();
-        assert!(
-            error.contains("backendErrors.backup.vssSourceInvalid"),
-            "{error}"
-        );
+        for operation in [OperationType::Sync, OperationType::Copy] {
+            let error = runner
+                .submit(operation, &vss_config("D:relative"))
+                .await
+                .unwrap_err();
+            assert!(
+                error.contains("backendErrors.backup.vssSourceInvalid"),
+                "{error}"
+            );
+
+            // A valid source must still be rejected without a saved destination profile.
+            let error = runner
+                .submit(operation, &vss_config(r"D:\Source"))
+                .await
+                .unwrap_err();
+            assert!(
+                error.contains("backendErrors.backup.vssDestinationUnverified"),
+                "{error}"
+            );
+        }
         assert!(runner.requests().await.is_empty());
     }
 
