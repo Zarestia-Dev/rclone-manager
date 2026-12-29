@@ -1,15 +1,16 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideTranslateService } from '@ngx-translate/core';
+import { IconService } from 'src/app/services/ui/icon.service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { OpenAction } from '@app/types';
+import { OpenAction, PathDisplayConfig } from '@app/types';
 import { PathDisplayComponent } from './path-display.component';
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
 import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
 
-describe('PathDisplayComponent path state', () => {
+describe('PathDisplayComponent', () => {
   let fixture: ComponentFixture<PathDisplayComponent>;
-  let component: PathDisplayComponent;
   let paths: PathService;
   const isWindows = signal(false);
   const manager: OpenAction = { icon: 'folder', titleKey: 'manager' };
@@ -28,6 +29,8 @@ describe('PathDisplayComponent path state', () => {
     TestBed.configureTestingModule({
       imports: [PathDisplayComponent],
       providers: [
+        provideTranslateService(),
+        { provide: IconService, useValue: {} },
         { provide: BackendService, useValue: { isWindows } },
         {
           provide: FileSystemService,
@@ -36,90 +39,85 @@ describe('PathDisplayComponent path state', () => {
           },
         },
       ],
-    }).overrideComponent(PathDisplayComponent, { set: { template: '', imports: [] } });
+    });
     paths = TestBed.inject(PathService);
     paths.setRemoteNames(['drive']);
     fixture = TestBed.createComponent(PathDisplayComponent);
-    component = fixture.componentInstance;
   });
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it.each(['', []])('handles an empty source %j', source => {
-    fixture.componentRef.setInput('config', { source, destination: '' });
-    expect(component.sourceIsMultiPath()).toBe(false);
-    expect(component.sourcePrimaryPath()).toBe('');
-    expect(component.sourceOpenAction()).toEqual(browser);
-    expect(component.sourceDisplay()).toBe('');
-    expect(component.sourceTooltip()).toBe('');
-    expect(component.destinationOpenAction()).toEqual(browser);
-  });
-
-  it('formats mixed sources and reacts when remote classification changes', () => {
-    const local = '/home/user/Arşiv & photos';
-    const remote = 'drive:旅行/#1';
+  const show = (config: Partial<PathDisplayConfig>): HTMLElement[] => {
     fixture.componentRef.setInput('config', {
-      source: [remote, local],
-      destination: '/backup',
+      source: '',
+      canOpenSource: true,
+      canOpenDestination: true,
+      ...config,
     });
-    expect(component.sourceIsMultiPath()).toBe(true);
-    expect(component.sourcePrimaryPath()).toBe(remote);
-    expect(component.sourceOpenAction()).toEqual(browser);
-    expect(component.sourcePathItems()).toEqual([
-      { path: remote, displayPath: remote, ...browser },
-      { path: local, displayPath: local, ...manager },
-    ]);
-    expect(component.sourceDisplay()).toBe(`${remote}, ${local}`);
-    expect(component.sourceTooltip()).toBe(`${remote}\n${local}`);
-    expect(component.destinationOpenAction()).toEqual(manager);
+    fixture.detectChanges();
+    return Array.from(fixture.nativeElement.querySelectorAll('.endpoint'));
+  };
+  const text = (el: HTMLElement): string | undefined =>
+    el.querySelector('.path-value')?.textContent?.trim();
 
-    paths.setRemoteNames([]);
-    expect(component.sourceOpenAction()).toEqual(manager);
-    expect(component.sourcePathItems()[0]).toMatchObject(manager);
-
-    fixture.componentRef.setInput('config', { source: local, destination: remote });
-    paths.setRemoteNames(['drive']);
-    expect(component.sourceIsMultiPath()).toBe(false);
-    expect(component.sourcePrimaryPath()).toBe(local);
-    expect(component.destinationOpenAction()).toEqual(browser);
+  it('opens a path as rclone knows it, with a title that says where', () => {
+    const opened: string[] = [];
+    fixture.componentInstance.openPath.subscribe(path => opened.push(path));
+    const [source, destination] = show({ source: 'drive:旅行/#1.jpg', destination: '/backup' });
+    source.click();
+    destination.click();
+    expect(opened).toEqual(['drive:旅行/#1.jpg', '/backup']);
+    expect(source.title).toBe('browser\ndrive:旅行/#1.jpg');
+    expect(destination.title).toBe('manager\n/backup');
   });
 
-  it('renders Windows local paths with native separators while retaining operation paths', () => {
-    isWindows.set(true);
-    const source = 'C:/Users/hakan/Arşiv 2026';
-    const remote = 'drive:photos/旅行';
-    fixture.componentRef.setInput('config', {
-      source: [source, remote],
-      destination: 'D:/Yedek/Arşiv',
-    });
-    expect(component.sourceDisplay()).toBe(`C:\\Users\\hakan\\Arşiv 2026, ${remote}`);
-    expect(component.sourceTooltip()).toBe(`C:\\Users\\hakan\\Arşiv 2026\n${remote}`);
-    expect(component.destinationDisplay()).toBe('D:\\Yedek\\Arşiv');
-    expect(component.sourcePrimaryPath()).toBe(source);
-    expect(component.sourcePathItems()).toEqual([
-      { path: source, displayPath: 'C:\\Users\\hakan\\Arşiv 2026', ...manager },
-      { path: remote, displayPath: remote, ...browser },
-    ]);
-    expect(component.config().destination).toBe('D:/Yedek/Arşiv');
+  it('shows no destination for work that has none', () => {
+    expect(show({ source: 'drive:old' })).toHaveLength(1);
   });
 
-  it.each(['drive:folder/file', 'https://example.com/path', 'saf://drive/folder', 'HTTP at :8080'])(
-    'preserves non-local destinations on Windows: %s',
-    destination => {
-      isWindows.set(true);
-      fixture.componentRef.setInput('config', { source: 'drive:folder/file', destination });
-      expect(component.sourceDisplay()).toBe('drive:folder/file');
-      expect(component.destinationDisplay()).toBe(destination);
-    }
-  );
+  it.each(['', []])('does not offer to open an empty source %j', source => {
+    expect(show({ source })[0].tagName).toBe('DIV');
+  });
 
-  it('updates local path rendering when the backend OS changes', () => {
-    fixture.componentRef.setInput('config', { source: 'C:/Users/hakan', destination: 'D:/backup' });
-    expect(component.sourceDisplay()).toBe('C:/Users/hakan');
+  it('keeps text that is not a path out of reach', () => {
+    const [source, destination] = show({
+      source: 'Not configured',
+      destination: 'HTTP · :8080',
+      canOpenSource: false,
+      canOpenDestination: false,
+    });
+    expect([source.tagName, destination.tagName]).toEqual(['DIV', 'DIV']);
+    expect(text(destination)).toBe('HTTP · :8080');
+  });
+
+  it('links to a web address instead of opening it as a path', () => {
+    const [source] = show({ source: 'https://example.com/a.zip', destination: 'drive:' });
+    expect(source.tagName).toBe('A');
+    expect(source.getAttribute('href')).toBe('https://example.com/a.zip');
+  });
+
+  it('lists several sources in a menu', () => {
+    const opened: string[] = [];
+    fixture.componentInstance.openPath.subscribe(path => opened.push(path));
+    const [source] = show({ source: ['drive:a', '/home/b'], destination: '/backup' });
+    expect(text(source)).toBe('drive:a');
+    expect(source.textContent).toContain('+1');
+    source.click();
+    fixture.detectChanges();
+    const items = document.querySelectorAll<HTMLElement>('.menu-item');
+    expect(items).toHaveLength(2);
+    items[1].click();
+    expect(opened).toEqual(['/home/b']);
+  });
+
+  it('shows Windows paths with native separators and opens the original', () => {
     isWindows.set(true);
-    expect(component.sourceDisplay()).toBe('C:\\Users\\hakan');
-    expect(component.destinationDisplay()).toBe('D:\\backup');
-    isWindows.set(false);
-    expect(component.destinationDisplay()).toBe('D:/backup');
+    const opened: string[] = [];
+    fixture.componentInstance.openPath.subscribe(path => opened.push(path));
+    const [source, destination] = show({ source: 'C:/Users/hakan', destination: 'drive:a/b' });
+    expect(text(source)).toBe('C:\\Users\\hakan');
+    expect(text(destination)).toBe('drive:a/b');
+    source.click();
+    expect(opened).toEqual(['C:/Users/hakan']);
   });
 });

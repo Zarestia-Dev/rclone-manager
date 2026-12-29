@@ -8,8 +8,7 @@ import {
   FILE_REPORT_OPERATIONS,
   REPORT_PILLS,
   reportEntries,
-  withFileReport,
-  withReport,
+  withReports,
 } from './job-report.util';
 
 describe('job-report.util', () => {
@@ -101,38 +100,18 @@ describe('job-report.util', () => {
   });
 
   describe('asking for file reports', () => {
-    it('turns on the combined report and keeps every other option', () => {
-      expect(withFileReport(undefined, true)).toEqual({ combined: true });
-      expect(withFileReport({ differ: true, createEmptySrcDirs: true }, true)).toEqual({
-        differ: true,
-        createEmptySrcDirs: true,
-        combined: true,
-      });
-    });
-
-    it('turns every report off and keeps every other option', () => {
+    it('asks for exactly the given reports and keeps every other option', () => {
+      expect(withReports(undefined, ['combined'])).toEqual({ combined: true });
+      expect(
+        withReports({ match: true, createEmptySrcDirs: true }, ['combined', 'differ'])
+      ).toEqual({ combined: true, differ: true, createEmptySrcDirs: true });
       const all = Object.fromEntries(JOB_REPORT_KEYS.map(key => [key, true]));
-      expect(withFileReport({ ...all, createEmptySrcDirs: true }, false)).toEqual({
-        createEmptySrcDirs: true,
-      });
-      expect(withFileReport(undefined, false)).toEqual({});
-    });
-
-    it('turns a single report on or off and leaves the rest alone', () => {
-      expect(withReport({ combined: true, resync: true }, 'differ', true)).toEqual({
-        combined: true,
-        resync: true,
-        differ: true,
-      });
-      expect(withReport({ combined: true, differ: true }, 'differ', false)).toEqual({
-        combined: true,
-      });
-      expect(withReport(undefined, 'match', false)).toEqual({});
+      expect(withReports({ ...all, resync: true }, [])).toEqual({ resync: true });
     });
 
     it('does not change the options it was given', () => {
       const given = { combined: true, resync: true };
-      withFileReport(given, false);
+      withReports(given, []);
       expect(given).toEqual({ combined: true, resync: true });
     });
 

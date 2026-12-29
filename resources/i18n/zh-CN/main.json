@@ -234,11 +234,11 @@
     },
     "diskUsage": {
       "title": "磁盘使用情况",
+      "mountHint": "存储空间的全部已用量，包括其他应用和服务存放在其中的内容，因此可能高于远程显示的用量。",
       "notSupported": "不支持",
       "total": "总计：",
       "used": "已用：",
       "free": "可用：",
-      "loading": "加载中...",
       "errorLoading": "加载磁盘使用情况时出错",
       "retry": "重试加载磁盘使用情况"
     },
@@ -1182,97 +1182,63 @@
     },
     "vfsControl": {
       "title": "VFS 控制",
-      "noVfsFound": "未找到 VFS",
-      "noVfsRunning": "此远程无运行中的 VFS 实例",
-      "loading": "加载 VFS 数据...",
-      "loadingStats": "加载 VFS 统计信息...",
-      "fetchingQueue": "获取上传队列...",
+      "empty": "当前没有虚拟文件系统活动",
       "vfsInstance": "VFS 实例",
-      "queued": "{{count}} 已排队",
       "controlsUnavailable": "VFS 控制不可用",
-      "indexedWarning": "此 VFS 实例包含索引后缀（如 {{suffix}}），该后缀不被 rclone 的 VFS API 支持。这是同一远程存在多个挂载时的已知限制。",
-      "stats": {
-        "metadata": "元数据",
-        "items": "项数",
-        "diskCache": "磁盘缓存",
-        "cachedFiles": "缓存文件",
-        "pendingUploads": "待上传",
-        "inProgress": "进行中",
-        "errors": "错误数",
-        "inUse": "使用中",
-        "disabled": "已禁用"
+      "indexedWarning": "此远程以不同的 VFS 设置被多次挂载或提供服务。rclone 无法区分它们，因此无法在此处控制。",
+      "loadFailed": "无法读取 VFS：{{error}}",
+      "actionFailed": "操作失败：{{error}}",
+      "tabs": {
+        "uploads": "上传（{{count}}）",
+        "cache": "缓存",
+        "settings": "设置"
       },
       "queue": {
-        "title": "上传队列",
-        "uploadingCount": "{{uploading}} 个上传中，总计 {{total}} 个",
-        "empty": "无待上传文件",
-        "emptyHint": "文件将根据 VFS 缓存模式自动上传",
-        "name": "名称",
-        "size": "大小",
-        "status": "状态",
-        "tries": "尝试次数",
-        "statusText": {
+        "toUpload": "待上传",
+        "uploadAll": "立即全部上传",
+        "empty": "没有等待上传的文件",
+        "emptyHint": "在此处更改的文件会在关闭几秒后上传。",
+        "noCache": "此 VFS 不在磁盘上保存文件，因此没有上传队列。如需更改，请设置 VFS 缓存模式。",
+        "uploadNow": "立即上传",
+        "state": {
           "uploading": "正在上传",
-          "delayed": "延迟",
-          "ready": "就绪（已逾期 {{seconds}} 秒）",
-          "waiting": "等待中（{{seconds}} 秒）"
+          "due": "等待空闲名额",
+          "scheduled": "{{time}}后上传",
+          "retrying": "{{time}}后重试",
+          "held": "已暂缓"
         },
-        "tooltips": {
-          "uploadNext": "优先上传此文件",
-          "delayLong": "延迟上传 11.5 天",
-          "hideSlider": "隐藏延迟滑块",
-          "setDelay": "设置自定义延迟"
+        "delay": {
+          "title": "稍后上传",
+          "tenMinutes": "10 分钟后",
+          "oneHour": "1 小时后",
+          "hold": "暂缓，直到我手动上传"
         },
-        "slider": {
-          "title": "设置自定义延迟时间",
-          "cancel": "取消",
-          "apply": "应用延迟"
+        "attempts": {
+          "other": "已尝试 {{count}} 次"
         }
       },
-      "cacheInfo": {
-        "title": "缓存信息",
-        "location": "缓存位置：",
-        "metaLocation": "元数据位置：",
-        "openFolder": "打开缓存文件夹",
-        "openMetaFolder": "打开元数据文件夹",
-        "note": "注意：",
-        "noteText": "\"清除元数据\" 仅移除目录列表缓存。缓存文件将保留在缓存目录中，直到 rclone 自动清理。"
+      "cache": {
+        "limit": "上限",
+        "files": "文件数",
+        "location": "缓存位置",
+        "metaLocation": "元数据位置",
+        "outOfSpace": "缓存所在的磁盘已满。",
+        "errored": {
+          "other": "{{count}} 个缓存文件出错。原因见 rclone 日志。"
+        }
       },
-      "advancedConfig": {
-        "title": "高级配置",
-        "search": "搜索选项",
-        "searchPlaceholder": "按选项名称或值筛选...",
-        "clearSearch": "清除搜索",
-        "noResults": "无匹配的选项",
-        "categories": {
-          "Booleans": "布尔选项",
-          "Durations": "时长",
-          "Sizes": "大小",
-          "Permissions": "权限",
-          "Numbers": "数字",
-          "Strings": "字符串"
-        },
-        "booleanEnabled": "✓ 已启用",
-        "booleanDisabled": "✗ 已禁用"
+      "listings": {
+        "title": "文件夹列表",
+        "hint": "rclone 会记住每个文件夹的内容。“刷新”会立即重新读取所有文件夹；“清除”会在下次打开文件夹时重新读取。不会删除任何文件。",
+        "refreshed": "文件夹列表已刷新",
+        "cleared": "文件夹列表已清除"
       },
-      "actions": {
+      "settings": {
         "pollInterval": "轮询间隔",
-        "pollIntervalNotSupported": "不支持轮询间隔",
-        "updateInterval": "更新轮询间隔",
-        "refreshMetadata": "刷新元数据",
-        "clearCache": "清除元数据缓存",
-        "refreshAll": "刷新所有数据",
-        "messages": {
-          "actionFailed": "操作失败：{{error}}",
-          "cleared": {
-            "other": "已清除 {{count}} 项"
-          },
-          "directoryRefreshed": "目录已刷新",
-          "intervalSet": "间隔已设为 {{val}}",
-          "error": "错误：{{error}}"
-        }
-      },
-      "pollIntervalPlaceholder": "输入轮询间隔（秒）"
+        "pollIntervalHint": "rclone 向远程查询更改的频率，例如 1m。设为 0 可关闭。在 VFS 停止前有效。",
+        "pollIntervalSet": "轮询间隔已设为 {{interval}}",
+        "apply": "应用"
+      }
     },
     "codeEditor": {
       "tools": "编辑器工具",
@@ -2048,10 +2014,6 @@
       "selectOperationMode": "选择操作模式",
       "monitoring": "监控",
       "configuration": "配置",
-      "selectedProfile": "已选配置文件",
-      "profilesCount": {
-        "other": "{{count}} 个配置文件"
-      },
       "addProfile": "添加配置文件",
       "activeServes": "正在运行的服务",
       "sharedSettings": "共享设置",
@@ -2266,27 +2228,20 @@
     "jobDetail": {
       "title": "任务详情 #{{id}}",
       "sections": {
-        "overview": "任务详情",
-        "paths": "路径",
         "errors": "错误",
-        "execution": "执行",
-        "serverSideFlags": "服务端与标志"
+        "execution": "执行"
       },
       "fields": {
-        "type": "任务类型",
         "profile": "配置文件",
         "quickRun": "快捷运行",
         "workflow": "工作流",
-        "status": "状态",
         "started": "开始时间",
         "finished": "完成时间",
         "duration": "耗时",
-        "files": "文件",
         "deleted": "已删除",
         "renamed": "已重命名",
         "updatedDirs": "更新目录",
         "listed": "已列锚",
-        "errorsCount": "错误",
         "remoteSource": "远程源",
         "mountPoint": "挂载点",
         "executeId": "执行 ID",

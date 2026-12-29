@@ -247,34 +247,6 @@
   flex-direction: column;
 }
 
-// ─── Profile selector container ───────────────────────────────────────────────
-
-.profile-selector-container {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  padding: var(--space-md);
-  border-radius: var(--radius-md);
-  background: var(--view-bg-color);
-  box-shadow: var(--shadow-gnome);
-  transition: var(--transition-standard);
-}
-
-.profile-selector-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-}
-
-.profile-selector-label {
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: var(--dim-color);
-  letter-spacing: 0.5px;
-}
-
 // ─── Profile pills ────────────────────────────────────────────────────────────
 
 .profile-pills {
@@ -392,10 +364,6 @@
 
   .operation-monitor,
   .configuration-content {
-    padding: var(--space-sm);
-  }
-
-  .profile-selector-container {
     padding: var(--space-sm);
   }
 }

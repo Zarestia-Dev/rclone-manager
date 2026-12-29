@@ -1,83 +1,76 @@
-.profile-info {
-  .profile-name {
-    min-width: 0;
-    max-width: 100%;
-  }
+:host {
+  display: block;
+}
 
+// A long name is cut off before the button moves to a row of its own.
+.monitor-heading {
+  flex: 1 1 8rem;
+}
+
+.control-name {
   min-width: 0;
-  flex-wrap: wrap;
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-}
 
-.disk-usage-info {
-  margin: var(--space-md) var(--space-sm) 0 var(--space-sm);
-  background: var(--bg-elevated-1);
-  border-radius: var(--radius-sm);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xxs);
-
-  .usage-loading {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-sm);
-    padding: var(--space-xs) 0;
-    color: var(--dim-color);
-  }
-
-  .usage-stats {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+    color: var(--dim-color-text);
     font-size: var(--font-size-sm);
-    color: var(--dim-color);
-  }
-
-  .usage-bar {
-    height: 6px;
-    border-radius: 3px;
   }
 }
 
-.controls {
-  flex-wrap: wrap;
-  margin-top: var(--space-md);
+.control-action {
+  flex-shrink: 0;
+}
+
+.control-facts {
   display: flex;
-  gap: var(--space-sm);
-  justify-content: space-between;
+
+  app-path-display {
+    flex: 2;
+    min-width: 0;
+  }
 }
 
-.control {
+.disk-usage {
   flex: 1;
-  padding: var(--space-sm);
-  background: var(--sidebar-bg-color);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--box-shadow);
+  cursor: help;
+  border-inline-start: 1px solid var(--border-color);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
-// The reports to choose from slide open under the switch while file reports are on.
-.report-options {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: var(--transition-standard);
-  transition-property: grid-template-rows;
+.run-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-md);
+  border-top: 1px solid var(--border-color);
+}
 
-  &.open {
-    grid-template-rows: 1fr;
+.run-note {
+  margin: 0;
+  color: var(--tone-text);
+  font-size: var(--font-size-sm);
+}
+
+// The paths keep the width they need; the disk usage goes under them on one line.
+@container monitor-card (max-width: 60rem) {
+  .control-facts {
+    flex-direction: column;
+  }
+
+  .disk-usage {
+    flex-flow: row wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    border-inline-start: none;
+    border-top: 1px solid var(--border-color);
   }
 }
 
-.report-options-inner {
-  min-height: 0;
-  overflow: hidden;
-}
-
-.report-options-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-  padding-top: var(--space-sm);
+@container monitor-card (max-width: 37.5rem) {
+  .run-options {
+    padding-inline: var(--space-sm);
+  }
 }

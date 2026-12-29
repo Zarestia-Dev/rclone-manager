@@ -240,11 +240,11 @@
     },
     "diskUsage": {
       "title": "Disk Kullanımı",
+      "mountHint": "Depolama alanında kullanılan toplam yer; diğer uygulama ve hizmetlerin orada tuttukları da dahildir. Uzak bağlantı için gösterilen kullanımdan yüksek olabilir.",
       "notSupported": "Desteklenmiyor",
       "total": "Toplam:",
       "used": "Kullanılan:",
       "free": "Boş:",
-      "loading": "Yükleniyor...",
       "errorLoading": "Disk kullanımı yüklenirken sorun oluştu",
       "retry": "Disk kullanımını yeniden yükle"
     },
@@ -1195,98 +1195,65 @@
     },
     "vfsControl": {
       "title": "VFS Denetimi",
-      "noVfsFound": "VFS Bulunamadı",
-      "noVfsRunning": "Bu uzak bağlantı için çalışan VFS örneği yok.",
-      "loading": "VFS verileri yükleniyor...",
-      "loadingStats": "VFS istatistikleri yükleniyor...",
-      "fetchingQueue": "Yükleme kuyruğu alınıyor...",
+      "empty": "Sanal dosya sistemi etkinliği yok",
       "vfsInstance": "VFS Örneği",
-      "queued": "{{count}} kuyrukta",
       "controlsUnavailable": "VFS Denetimleri Kullanılamıyor",
-      "indexedWarning": "Bu VFS örneği, rclone'un VFS API'si tarafından desteklenmeyen bir dizin sonekine (örn. {{suffix}}) sahip. Bu, aynı uzak bağlantı için birden fazla bağlama olduğunda bilinen bir kısıtlamadır.",
-      "stats": {
-        "metadata": "Meta Veri",
-        "items": "öge",
-        "diskCache": "Disk Önbelleği",
-        "cachedFiles": "Önbelleğe Alınan Dosyalar",
-        "pendingUploads": "Bekleyen Yüklemeler",
-        "inProgress": "Devam Ediyor",
-        "errors": "Hatalar",
-        "inUse": "Kullanımda",
-        "disabled": "Devre Dışı"
+      "indexedWarning": "Bu uzak bağlantı, farklı VFS ayarlarıyla birden fazla kez bağlanmış veya sunuluyor. rclone bunları birbirinden ayıramadığı için buradan denetlenemezler.",
+      "loadFailed": "VFS okunamadı: {{error}}",
+      "actionFailed": "İşlem başarısız: {{error}}",
+      "tabs": {
+        "uploads": "Yüklemeler ({{count}})",
+        "cache": "Önbellek",
+        "settings": "Ayarlar"
       },
       "queue": {
-        "title": "Yükleme Kuyruğu",
-        "uploadingCount": "{{uploading}} yükleniyor, toplam {{total}}",
-        "empty": "Yükleme için kuyrukta dosya yok",
-        "emptyHint": "Dosyalar, VFS önbellek moduna bağlı olarak otomatik olarak yüklenir",
-        "name": "Ad",
-        "size": "Boyut",
-        "status": "Durum",
-        "tries": "deneme",
-        "statusText": {
-          "uploading": "Şimdi yükleniyor",
-          "delayed": "Ertelenmiş",
-          "ready": "Hazır ({{seconds}}sn gecikmiş)",
-          "waiting": "Bekliyor ({{seconds}}sn)"
+        "toUpload": "Yüklenecek",
+        "uploadAll": "Tümünü şimdi yükle",
+        "empty": "Yüklenmeyi bekleyen dosya yok",
+        "emptyHint": "Burada değiştirdiğiniz dosyalar, kapatıldıktan birkaç saniye sonra yüklenir.",
+        "noCache": "Bu VFS diskte dosya tutmadığı için yükleme kuyruğu yok. Bunu değiştirmek için VFS önbellek modunu ayarlayın.",
+        "uploadNow": "Şimdi yükle",
+        "state": {
+          "uploading": "Yükleniyor",
+          "due": "Boş yer bekliyor",
+          "scheduled": "{{time}} sonra yüklenecek",
+          "retrying": "{{time}} sonra yeniden denenecek",
+          "held": "Bekletiliyor"
         },
-        "tooltips": {
-          "uploadNext": "Bu dosyayı sıradaki olarak yükle",
-          "delayLong": "Yüklemeyi 11.5 gün ertele",
-          "hideSlider": "Gecikme kaydırıcısını gizle",
-          "setDelay": "Özel gecikme ayarla"
+        "delay": {
+          "title": "Daha sonra yükle",
+          "tenMinutes": "10 dakika sonra",
+          "oneHour": "1 saat sonra",
+          "hold": "Ben yükleyene kadar beklet"
         },
-        "slider": {
-          "title": "Özel gecikme süresi ayarla",
-          "cancel": "İptal",
-          "apply": "Gecikmeyi Uygula"
+        "attempts": {
+          "one": "{{count}} deneme",
+          "other": "{{count}} deneme"
         }
       },
-      "cacheInfo": {
-        "title": "Önbellek Bilgisi",
-        "location": "Önbellek Konumu:",
-        "metaLocation": "Meta Veri Konumu:",
-        "openFolder": "Önbellek klasörünü aç",
-        "openMetaFolder": "Meta veri klasörünü aç",
-        "note": "Not:",
-        "noteText": "\"Meta Veriyi Temizle\" sadece dizin listeleme önbelleğini kaldırır. Önbelleğe alınan dosyalar, rclone bunları otomatik olarak temizleyene kadar önbellek dizininde kalır."
-      },
-      "advancedConfig": {
-        "title": "Gelişmiş Yapılandırma",
-        "search": "Seçenekleri ara",
-        "searchPlaceholder": "Seçenek adı veya değerine göre filtrele...",
-        "clearSearch": "Aramayı temizle",
-        "noResults": "Aramanızla eşleşen seçenek yok",
-        "categories": {
-          "Booleans": "Mantıksal Seçenekler",
-          "Durations": "Süreler",
-          "Sizes": "Boyutlar",
-          "Permissions": "İzinler",
-          "Numbers": "Sayılar",
-          "Strings": "Metinler"
-        },
-        "booleanEnabled": "✓ Etkin",
-        "booleanDisabled": "✗ Devre Dışı"
-      },
-      "actions": {
-        "pollInterval": "Yoklama Aralığı",
-        "pollIntervalNotSupported": "Yoklama aralığı desteklenmiyor",
-        "updateInterval": "Yoklama Aralığını Güncelle",
-        "refreshMetadata": "Meta Veriyi Yenile",
-        "clearCache": "Meta Veri Önbelleğini Temizle",
-        "refreshAll": "Tüm Verileri Yenile",
-        "messages": {
-          "actionFailed": "İşlem başarısız: {{error}}",
-          "cleared": {
-            "one": "{{count}} öge temizlendi",
-            "other": "{{count}} öge temizlendi"
-          },
-          "directoryRefreshed": "Dizin yenilendi",
-          "intervalSet": "Aralık {{val}} olarak ayarlandı",
-          "error": "Hata: {{error}}"
+      "cache": {
+        "limit": "sınır",
+        "files": "Dosyalar",
+        "location": "Önbellek konumu",
+        "metaLocation": "Meta veri konumu",
+        "outOfSpace": "Önbelleğin bulunduğu disk dolu.",
+        "errored": {
+          "one": "Önbellekteki {{count}} dosyada hata var. Nedeni rclone günlüğünde yazar.",
+          "other": "Önbellekteki {{count}} dosyada hata var. Nedeni rclone günlüğünde yazar."
         }
       },
-      "pollIntervalPlaceholder": "Anket aralığını girin (saniye)"
+      "listings": {
+        "title": "Klasör listeleri",
+        "hint": "rclone her klasörün içeriğini hatırlar. Yenile, tüm klasörleri hemen yeniden okur; Temizle, her klasörün bir sonraki açılışta yeniden okunmasını sağlar. Hiçbir dosya silinmez.",
+        "refreshed": "Klasör listeleri yenilendi",
+        "cleared": "Klasör listeleri temizlendi"
+      },
+      "settings": {
+        "pollInterval": "Yoklama aralığı",
+        "pollIntervalHint": "rclone'un uzak bağlantıdaki değişiklikleri ne sıklıkta soracağı, örneğin 1m. 0 kapatır. VFS durana kadar geçerlidir.",
+        "pollIntervalSet": "Yoklama aralığı {{interval}} olarak ayarlandı",
+        "apply": "Uygula"
+      }
     },
     "codeEditor": {
       "tools": "Editör araçları",
@@ -2071,11 +2038,6 @@
       "selectOperationMode": "İşlem modunu seç",
       "monitoring": "İzleme",
       "configuration": "Yapılandırma",
-      "selectedProfile": "Seçili Profil",
-      "profilesCount": {
-        "one": "{{count}} profil",
-        "other": "{{count}} profil"
-      },
       "addProfile": "Profil Ekle",
       "activeServes": "Aktif Sunucular",
       "sharedSettings": "Paylaşılan Ayarlar",
@@ -2290,27 +2252,20 @@
     "jobDetail": {
       "title": "İş Detayları #{{id}}",
       "sections": {
-        "overview": "İş Bilgileri",
-        "paths": "Yollar",
         "errors": "Hatalar",
-        "execution": "Yürütme",
-        "serverSideFlags": "Sunucu Tarafı ve Bayraklar"
+        "execution": "Yürütme"
       },
       "fields": {
-        "type": "İş Türü",
         "profile": "Profil",
         "quickRun": "Hızlı Çalıştırma",
         "workflow": "İş Akışı",
-        "status": "Durum",
         "started": "Başlangıç",
         "finished": "Bitiş",
         "duration": "Süre",
-        "files": "Dosyalar",
         "deleted": "Silinenler",
         "renamed": "Yeniden Adlandırılanlar",
         "updatedDirs": "Güncellenen Dizinler",
         "listed": "Listelenenler",
-        "errorsCount": "Hatalar",
         "remoteSource": "Uzak Kaynak",
         "mountPoint": "Bağlama Noktası",
         "executeId": "Yürütme Kimliği",

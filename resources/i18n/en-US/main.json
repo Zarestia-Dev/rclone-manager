@@ -240,11 +240,11 @@
     },
     "diskUsage": {
       "title": "Disk Usage",
+      "mountHint": "All used space in the storage, including anything other apps and services keep there. It can be higher than the usage shown for the remote.",
       "notSupported": "Not Supported",
       "total": "Total:",
       "used": "Used:",
       "free": "Free:",
-      "loading": "Loading...",
       "errorLoading": "Problem loading disk usage",
       "retry": "Retry loading disk usage"
     },
@@ -1195,98 +1195,65 @@
     },
     "vfsControl": {
       "title": "VFS Control",
-      "noVfsFound": "No VFS Found",
-      "noVfsRunning": "No VFS instances are running for this remote.",
-      "loading": "Loading VFS data...",
-      "loadingStats": "Loading VFS statistics...",
-      "fetchingQueue": "Fetching upload queue...",
+      "empty": "No virtual file system activity",
       "vfsInstance": "VFS Instance",
-      "queued": "{{count}} queued",
       "controlsUnavailable": "VFS Controls Unavailable",
-      "indexedWarning": "This VFS instance has an index suffix (e.g., {{suffix}}) which is not supported by rclone's VFS API. This is a known limitation when multiple mounts exist for the same remote.",
-      "stats": {
-        "metadata": "Metadata",
-        "items": "items",
-        "diskCache": "Disk Cache",
-        "cachedFiles": "Cached Files",
-        "pendingUploads": "Pending Uploads",
-        "inProgress": "In Progress",
-        "errors": "Errors",
-        "inUse": "In Use",
-        "disabled": "Disabled"
+      "indexedWarning": "This remote is mounted or served more than once with different VFS settings. rclone cannot tell these apart, so they cannot be controlled here.",
+      "loadFailed": "Could not read the VFS: {{error}}",
+      "actionFailed": "Action failed: {{error}}",
+      "tabs": {
+        "uploads": "Uploads ({{count}})",
+        "cache": "Cache",
+        "settings": "Settings"
       },
       "queue": {
-        "title": "Upload Queue",
-        "uploadingCount": "{{uploading}} uploading, {{total}} total",
-        "empty": "No files queued for upload",
-        "emptyHint": "Files are uploaded automatically based on VFS cache mode",
-        "name": "Name",
-        "size": "Size",
-        "status": "Status",
-        "tries": "try",
-        "statusText": {
-          "uploading": "Uploading now",
-          "delayed": "Delayed",
-          "ready": "Ready ({{seconds}}s overdue)",
-          "waiting": "Waiting ({{seconds}}s)"
+        "toUpload": "To upload",
+        "uploadAll": "Upload all now",
+        "empty": "No files waiting to be uploaded",
+        "emptyHint": "Files you change here are uploaded a few seconds after they are closed.",
+        "noCache": "This VFS keeps no files on disk, so there is no upload queue. Set the VFS cache mode to change that.",
+        "uploadNow": "Upload now",
+        "state": {
+          "uploading": "Uploading",
+          "due": "Waiting for a free slot",
+          "scheduled": "Uploads in {{time}}",
+          "retrying": "Retries in {{time}}",
+          "held": "On hold"
         },
-        "tooltips": {
-          "uploadNext": "Upload this file next",
-          "delayLong": "Delay upload by 11.5 days",
-          "hideSlider": "Hide delay slider",
-          "setDelay": "Set custom delay"
+        "delay": {
+          "title": "Upload later",
+          "tenMinutes": "In 10 minutes",
+          "oneHour": "In 1 hour",
+          "hold": "Hold until I upload it"
         },
-        "slider": {
-          "title": "Set custom delay time",
-          "cancel": "Cancel",
-          "apply": "Apply Delay"
+        "attempts": {
+          "one": "{{count}} attempt",
+          "other": "{{count}} attempts"
         }
       },
-      "cacheInfo": {
-        "title": "Cache Information",
-        "location": "Cache Location:",
-        "metaLocation": "Metadata Location:",
-        "openFolder": "Open cache folder",
-        "openMetaFolder": "Open metadata folder",
-        "note": "Note:",
-        "noteText": "\"Clear Metadata\" only removes directory listings cache. Cached files remain in the cache directory until rclone purges them automatically."
-      },
-      "advancedConfig": {
-        "title": "Advanced Configuration",
-        "search": "Search options",
-        "searchPlaceholder": "Filter by option name or value...",
-        "clearSearch": "Clear search",
-        "noResults": "No options match your search",
-        "categories": {
-          "Booleans": "Boolean Options",
-          "Durations": "Durations",
-          "Sizes": "Sizes",
-          "Permissions": "Permissions",
-          "Numbers": "Numbers",
-          "Strings": "Strings"
-        },
-        "booleanEnabled": "✓ Enabled",
-        "booleanDisabled": "✗ Disabled"
-      },
-      "actions": {
-        "pollInterval": "Poll Interval",
-        "pollIntervalNotSupported": "Poll interval not supported",
-        "updateInterval": "Update Poll Interval",
-        "refreshMetadata": "Refresh Metadata",
-        "clearCache": "Clear Metadata Cache",
-        "refreshAll": "Refresh All Data",
-        "messages": {
-          "actionFailed": "Action failed: {{error}}",
-          "cleared": {
-            "one": "Cleared {{count}} item",
-            "other": "Cleared {{count}} items"
-          },
-          "directoryRefreshed": "Directory refreshed",
-          "intervalSet": "Interval set to {{val}}",
-          "error": "Error: {{error}}"
+      "cache": {
+        "limit": "limit",
+        "files": "Files",
+        "location": "Cache location",
+        "metaLocation": "Metadata location",
+        "outOfSpace": "The disk that holds the cache is full.",
+        "errored": {
+          "one": "{{count}} cached file has an error. The rclone log says why.",
+          "other": "{{count}} cached files have errors. The rclone log says why."
         }
       },
-      "pollIntervalPlaceholder": "Enter poll interval (seconds)"
+      "listings": {
+        "title": "Folder listings",
+        "hint": "rclone remembers what is in each folder. Refresh reads all folders again now; Clear reads each one again when it is next opened. No files are deleted.",
+        "refreshed": "Folder listings refreshed",
+        "cleared": "Folder listings cleared"
+      },
+      "settings": {
+        "pollInterval": "Poll interval",
+        "pollIntervalHint": "How often rclone asks the remote for changes, for example 1m. 0 turns it off. Lasts until the VFS stops.",
+        "pollIntervalSet": "Poll interval set to {{interval}}",
+        "apply": "Apply"
+      }
     },
     "codeEditor": {
       "tools": "Editor tools",
@@ -2071,11 +2038,6 @@
       "selectOperationMode": "Select operation mode",
       "monitoring": "Monitoring",
       "configuration": "Configuration",
-      "selectedProfile": "Selected Profile",
-      "profilesCount": {
-        "one": "{{count}} profile",
-        "other": "{{count}} profiles"
-      },
       "addProfile": "Add Profile",
       "activeServes": "Active Serves",
       "sharedSettings": "Shared Settings",
@@ -2290,27 +2252,20 @@
     "jobDetail": {
       "title": "Job Details #{{id}}",
       "sections": {
-        "overview": "Job Information",
-        "paths": "Paths",
         "errors": "Errors",
-        "execution": "Execution",
-        "serverSideFlags": "Server-side & Flags"
+        "execution": "Execution"
       },
       "fields": {
-        "type": "Job Type",
         "profile": "Profile",
         "quickRun": "Quick Run",
         "workflow": "Workflow",
-        "status": "Job Status",
         "started": "Started",
         "finished": "Finished",
         "duration": "Duration",
-        "files": "Files",
         "deleted": "Deleted",
         "renamed": "Renamed",
         "updatedDirs": "Updated Dirs",
         "listed": "Listed",
-        "errorsCount": "Errors",
         "remoteSource": "Remote Source",
         "mountPoint": "Mount Point",
         "executeId": "Execute ID",

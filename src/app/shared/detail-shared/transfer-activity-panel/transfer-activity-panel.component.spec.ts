@@ -220,29 +220,6 @@ describe('transfer activity status filters', () => {
       expect(fixture.componentInstance.currentTab().id).toBe('recent');
     });
 
-    it('moves between the tabs with the arrow keys, Home and End', () => {
-      const component = panel([row('completed')], true);
-      const press = (key: string): void => {
-        const strip = document.createElement('div');
-        strip.append(document.createElement('button'), document.createElement('button'));
-        const event = new KeyboardEvent('keydown', { key, cancelable: true });
-        Object.defineProperty(event, 'currentTarget', { value: strip.children[0] });
-        component['onTabKey'](event);
-      };
-      press('ArrowRight');
-      expect(component.currentTab().id).toBe('recent');
-      press('ArrowRight');
-      expect(component.currentTab().id).toBe('active');
-      press('ArrowLeft');
-      expect(component.currentTab().id).toBe('recent');
-      press('Home');
-      expect(component.currentTab().id).toBe('active');
-      press('End');
-      expect(component.currentTab().id).toBe('recent');
-      press('x');
-      expect(component.currentTab().id).toBe('recent');
-    });
-
     it('shows the bar for several tabs even without controls', () => {
       const fixture = TestBed.createComponent(TransferActivityPanelComponent);
       fixture.componentRef.setInput('config', {

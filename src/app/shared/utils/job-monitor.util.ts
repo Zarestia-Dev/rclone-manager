@@ -3,7 +3,10 @@ import {
   CompletedTransfer,
   DELETE_OPERATIONS,
   GlobalStats,
+  JOB_STATUS,
   JobActionType,
+  JobStatus,
+  PillTone,
   TRANSFER_STATUS,
 } from '@app/types';
 
@@ -36,6 +39,13 @@ export interface MonitorKpi {
   hero?: boolean;
 }
 
+export const STATUS_PILLS: Readonly<Record<JobStatus, { tone: PillTone; textKey: string }>> = {
+  [JOB_STATUS.Running]: { tone: 'accent', textKey: 'shared.monitor.status.running' },
+  [JOB_STATUS.Completed]: { tone: 'primary', textKey: 'shared.monitor.status.completed' },
+  [JOB_STATUS.Failed]: { tone: 'warn', textKey: 'shared.monitor.status.failed' },
+  [JOB_STATUS.Stopped]: { tone: 'orange', textKey: 'shared.monitor.status.stopped' },
+};
+
 export interface MonitorKpiInput {
   jobType: JobActionType;
   stats: GlobalStats;
@@ -45,7 +55,7 @@ export interface MonitorKpiInput {
   speedHistory: readonly number[];
 }
 
-function percent(done: number, total: number): number {
+export function percent(done: number, total: number): number {
   return total > 0 ? Math.min(100, (done / total) * 100) : 0;
 }
 

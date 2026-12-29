@@ -20,7 +20,7 @@
   </button>
 </header>
 
-<main>
+<main [attr.data-tone]="tone()">
   @if (lastError(); as err) {
     <section class="detail-section">
       <span class="section-title error">
@@ -36,98 +36,12 @@
     </section>
   }
 
-  <div class="dashboard-grids">
-    @if (!showStatistics()) {
-      <div class="counter-grid">
-        <span class="grid-header">
-          <mat-icon svgIcon="info"></mat-icon>
-          {{ 'modals.jobDetail.sections.overview' | translate }}
-        </span>
-        <div class="grid-item">
-          <span class="label">{{ 'modals.jobDetail.fields.status' | translate }}</span>
-          <span class="value status-tag" [attr.data-status]="jobStatus()">
-            {{ 'detailShared.jobs.status.' + jobStatus() | translate }}
-          </span>
-        </div>
-        <div class="grid-item">
-          <span class="label">{{ 'modals.jobDetail.fields.type' | translate }}</span>
-          <span class="value">{{ 'notification.jobTypes.' + jobData().job_type | translate }}</span>
-        </div>
-        <div class="grid-item">
-          <span class="label">{{ 'modals.jobDetail.fields.started' | translate }}</span>
-          <span class="value">{{ jobData().start_time | formatDate: 'medium' }}</span>
-        </div>
-        @if (jobData().end_time) {
-          <div class="grid-item">
-            <span class="label">{{ 'modals.jobDetail.fields.finished' | translate }}</span>
-            <span class="value">{{ jobData().end_time | formatDate: 'medium' }}</span>
-          </div>
-        }
-        <div class="grid-item">
-          <span class="label">{{ 'modals.jobDetail.fields.duration' | translate }}</span>
-          <span class="value">{{ durationSeconds() | formatTime }}</span>
-        </div>
-      </div>
-    }
-
-    <div class="counter-grid">
-      <span class="grid-header">
-        <mat-icon svgIcon="gear"></mat-icon>
-        {{ 'modals.jobDetail.sections.execution' | translate }}
-      </span>
-      @if (identifiers().starter; as starter) {
-        <div class="grid-item">
-          <span class="label">{{ starter.label | translate }}</span>
-          <span class="value truncate" [attr.title]="starter.name">{{ starter.name }}</span>
-        </div>
-      }
-      @if (identifiers().viaWorkflow; as workflowName) {
-        <div class="grid-item">
-          <span class="label">{{ 'modals.jobDetail.fields.workflow' | translate }}</span>
-          <span class="value truncate" [attr.title]="workflowName">{{ workflowName }}</span>
-        </div>
-      }
-      <div class="grid-item">
-        <span class="label">{{ 'modals.jobDetail.fields.backend' | translate }}</span>
-        <span class="value truncate" [attr.title]="identifiers().backend">{{
-          identifiers().backend
-        }}</span>
-      </div>
-      @if (identifiers().origin) {
-        <div class="grid-item">
-          <span class="label">{{ 'modals.jobDetail.fields.origin' | translate }}</span>
-          <span class="value">{{ 'alerts.origins.' + identifiers().origin | translate }}</span>
-        </div>
-      }
-      @if (identifiers().group) {
-        <div class="grid-item">
-          <span class="label">{{ 'modals.jobDetail.fields.group' | translate }}</span>
-          <code class="value truncate" [attr.title]="identifiers().group">{{
-            identifiers().group
-          }}</code>
-        </div>
-      }
-      @if (identifiers().executeId) {
-        <div class="grid-item">
-          <span class="label">{{ 'modals.jobDetail.fields.executeId' | translate }}</span>
-          <code class="value truncate" [attr.title]="identifiers().executeId">{{
-            identifiers().executeId
-          }}</code>
-        </div>
-      }
-    </div>
-  </div>
-
-  <div class="counter-grid">
-    <span class="grid-header">
-      <mat-icon [svgIcon]="isMount() ? 'mount' : 'folder-open'"></mat-icon>
-      {{ 'modals.jobDetail.sections.paths' | translate }}
-    </span>
+  <mat-card class="monitor-card">
     <app-path-display
       [config]="pathDisplayConfig()"
       (openPath)="onOpenPath($event)"
     ></app-path-display>
-  </div>
+  </mat-card>
 
   @if (showStatistics()) {
     <app-job-monitor
@@ -135,77 +49,81 @@
       (resetStats)="onResetStats()"
       (deleteJob)="onDeleteJob()"
     ></app-job-monitor>
-
-    <div class="dashboard-grids">
-      <div class="counter-grid">
-        <span class="grid-header">{{ 'modals.jobDetail.fields.files' | translate }}</span>
-        @if (fileCounters(); as counters) {
-          <div class="grid-item">
-            <span class="label">{{ 'modals.jobDetail.fields.deleted' | translate }}</span><span
-              class="value"
-              >{{ counters.deletes }}</span
-            >
-          </div>
-          <div class="grid-item">
-            <span class="label">{{ 'modals.jobDetail.fields.renamed' | translate }}</span><span
-              class="value"
-              >{{ counters.renames }}</span
-            >
-          </div>
-          <div class="grid-item">
-            <span class="label">{{ 'modals.jobDetail.fields.updatedDirs' | translate }}</span><span
-              class="value"
-              >{{ counters.updatedDirs }}</span
-            >
-          </div>
-          <div class="grid-item">
-            <span class="label">{{ 'modals.jobDetail.fields.listed' | translate }}</span><span
-              class="value"
-              >{{ counters.listed }}</span
-            >
-          </div>
-        }
+  } @else {
+    <mat-card class="monitor-card">
+      <div class="monitor-header">
+        <div class="monitor-heading">
+          <mat-icon [svgIcon]="jobMonitorConfig().icon"></mat-icon>
+          <h2>{{ jobMonitorConfig().title }}</h2>
+          <span appPill size="xs" [tone]="statusPill().tone">{{
+            statusPill().textKey | translate
+          }}</span>
+        </div>
       </div>
+      <dl class="facts">
+        <dt>{{ 'modals.jobDetail.fields.started' | translate }}</dt>
+        <dd>{{ jobData().start_time | formatDate: 'medium' }}</dd>
+        @if (jobData().end_time) {
+          <dt>{{ 'modals.jobDetail.fields.finished' | translate }}</dt>
+          <dd>{{ jobData().end_time | formatDate: 'medium' }}</dd>
+        }
+        <dt>{{ 'modals.jobDetail.fields.duration' | translate }}</dt>
+        <dd>{{ durationSeconds() | formatTime }}</dd>
+      </dl>
+    </mat-card>
+  }
 
-      <div class="counter-grid">
-        <span class="grid-header">{{
-          'modals.jobDetail.sections.serverSideFlags' | translate
-        }}</span>
-        <div class="grid-item" [class.active]="jobData().stats.serverSideCopies > 0">
-          <span class="label">{{ 'modals.jobDetail.fields.serverSideCopies' | translate }}</span>
-          <span class="value"
-            >{{ jobData().stats.serverSideCopies }} ({{
-              jobData().stats.serverSideCopyBytes | formatFileSize
-            }})</span
-          >
-        </div>
-        <div class="grid-item" [class.active]="jobData().stats.serverSideMoves > 0">
-          <span class="label">{{ 'modals.jobDetail.fields.serverSideMoves' | translate }}</span>
-          <span class="value"
-            >{{ jobData().stats.serverSideMoves }} ({{
-              jobData().stats.serverSideMoveBytes | formatFileSize
-            }})</span
-          >
-        </div>
-        <div class="grid-item highlight-warn" [class.active]="healthStatus().retryError">
-          <span class="label">{{ 'modals.jobDetail.fields.retryError' | translate }}</span>
-          <span class="value">{{
-            (healthStatus().retryError ? 'common.yes' : 'common.no') | translate | uppercase
-          }}</span>
-        </div>
-        <div class="grid-item highlight-error" [class.active]="healthStatus().fatalError">
-          <span class="label">{{ 'modals.jobDetail.fields.fatalError' | translate }}</span>
-          <span class="value">{{
-            (healthStatus().fatalError ? 'common.yes' : 'common.no') | translate | uppercase
-          }}</span>
-        </div>
-        <div class="grid-item" [class.error]="healthStatus().errors > 0">
-          <span class="label">{{ 'modals.jobDetail.fields.errorsCount' | translate }}</span>
-          <span class="value">{{ healthStatus().errors }}</span>
-        </div>
+  <mat-card class="monitor-card">
+    <div class="monitor-header">
+      <div class="monitor-heading">
+        <mat-icon svgIcon="gear"></mat-icon>
+        <h2>{{ 'modals.jobDetail.sections.execution' | translate }}</h2>
       </div>
     </div>
-  }
+    @if (showStatistics()) {
+      <app-kpi-strip [kpis]="counters()"></app-kpi-strip>
+    }
+    <dl class="facts">
+      @if (identifiers().starter; as starter) {
+        <dt>{{ starter.label | translate }}</dt>
+        <dd>{{ starter.name }}</dd>
+      }
+      @if (identifiers().viaWorkflow; as workflowName) {
+        <dt>{{ 'modals.jobDetail.fields.workflow' | translate }}</dt>
+        <dd>{{ workflowName }}</dd>
+      }
+      <dt>{{ 'modals.jobDetail.fields.backend' | translate }}</dt>
+      <dd>{{ identifiers().backend }}</dd>
+      @if (identifiers().origin; as origin) {
+        <dt>{{ 'modals.jobDetail.fields.origin' | translate }}</dt>
+        <dd>{{ 'alerts.origins.' + origin | translate }}</dd>
+      }
+      @if (jobData().stats.retryError) {
+        <dt>{{ 'modals.jobDetail.fields.retryError' | translate }}</dt>
+        <dd>{{ 'common.yes' | translate }}</dd>
+      }
+      @if (jobData().stats.fatalError) {
+        <dt>{{ 'modals.jobDetail.fields.fatalError' | translate }}</dt>
+        <dd>{{ 'common.yes' | translate }}</dd>
+      }
+      @if (identifiers().group; as id) {
+        <dt>{{ 'modals.jobDetail.fields.group' | translate }}</dt>
+        <dd>
+          <button type="button" [appCopyToClipboard]="id" [attr.title]="'common.copy' | translate">
+            <code>{{ id }}</code>
+          </button>
+        </dd>
+      }
+      @if (identifiers().executeId; as id) {
+        <dt>{{ 'modals.jobDetail.fields.executeId' | translate }}</dt>
+        <dd>
+          <button type="button" [appCopyToClipboard]="id" [attr.title]="'common.copy' | translate">
+            <code>{{ id }}</code>
+          </button>
+        </dd>
+      }
+    </dl>
+  </mat-card>
 </main>
 
 @if (jobData().remote_name || canRetry()) {

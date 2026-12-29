@@ -12,7 +12,7 @@ import type {
   PrimaryActionType,
   QuickRunInput,
 } from '@app/types';
-import { FILE_REPORT_OPERATIONS, parseReportLine, withFileReport } from './job-report.util';
+import { FILE_REPORT_OPERATIONS, parseReportLine, withReports } from './job-report.util';
 import { getRcloneCfg } from './profile-config.util';
 import { AUTOMATIC_DRIVE, mountDriveLetter } from './path.utils';
 
@@ -831,9 +831,9 @@ export function asDryRun(input: QuickRunInput): QuickRunInput {
     ...input,
     config: {
       app: { showOnTray: false },
-      rclone: withFileReport(
+      rclone: withReports(
         { ...input.config.rclone, dry_run: true },
-        FILE_REPORT_OPERATIONS.has(input.operationType)
+        FILE_REPORT_OPERATIONS.has(input.operationType) ? ['combined'] : []
       ),
     },
   };

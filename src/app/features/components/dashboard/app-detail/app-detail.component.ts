@@ -15,7 +15,6 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { MatIconModule } from '@angular/material/icon';
-import { MatDividerModule } from '@angular/material/divider';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTabsModule } from '@angular/material/tabs';
 import { FormatTimePipe } from '@app/pipes';
@@ -38,7 +37,6 @@ import {
   RemoteStatus,
   RemoteOperationState,
   RemoteServeState,
-  RemoteAction,
   RemoteSettings,
   RemoteSettingsSection,
   ServeListItem,
@@ -79,8 +77,7 @@ import {
   FILE_REPORT_OPERATIONS,
   JOB_REPORT_KEYS,
   jobReportOf,
-  withFileReport,
-  withReport,
+  withReports,
 } from '../../../../shared/utils/job-report.util';
 import { JobMonitorComponent } from '../../../../shared/detail-shared/job-monitor/job-monitor.component';
 import { OperationControlComponent } from '../../../../shared/detail-shared/operation-control/operation-control.component';
@@ -88,7 +85,7 @@ import { SettingsPanelComponent } from '../../../../shared/detail-shared/setting
 import { ServeCardComponent } from '../../../../shared/components/serve-card/serve-card.component';
 import { IconService } from 'src/app/services/ui/icon.service';
 import { JobManagementService } from 'src/app/services/operations/job-management.service';
-import { AUTOMATIC_DRIVE, mountDriveLetter } from 'src/app/shared/utils/path.utils';
+import { AUTOMATIC_DRIVE, getPrimaryPath, mountDriveLetter } from 'src/app/shared/utils/path.utils';
 import { QuickRunService } from 'src/app/services/flow/quick-run.service';
 import { AutomationService } from 'src/app/services/operations/automation.service';
 import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
@@ -133,7 +130,6 @@ function withDryRun(options: unknown, value: boolean | undefined): Record<string
   imports: [
     TitleCasePipe,
     MatIconModule,
-    MatDividerModule,
     MatButtonModule,
     MatTabsModule,
     CdkMenuModule,
@@ -465,7 +461,6 @@ export class AppDetailComponent {
             ?.rclone;
     return JOB_REPORT_KEYS.filter(key => rclone?.[key] === true);
   });
-  readonly isFileReport = computed(() => this.activeReports().length > 0);
 
   readonly isResync = computed(() => {
     if (this.currentOpType() !== 'bisync') return false;
@@ -689,38 +684,28 @@ export class AppDetailComponent {
     return this.settingsPanelConfigMap().get(section.key) ?? { section, settings: {} };
   }
 
-  // --- Derived: Control Configs ---
-  readonly controlConfigs = computed<OperationControlConfig[]>(() => {
+  // --- Derived: Operation Control ---
+  readonly controlConfig = computed<OperationControlConfig | null>(() => {
     this._lang();
     if (this.mode() === 'quickRun') {
       const qr = this.quickRun();
-      if (!qr) return [];
-      const type = qr.operationType;
-      const ctrl = this.buildControlConfig(
-        type,
-        (qr.config ?? {}) as unknown as ProfileConfig,
-        qr.name
-      );
-      if (qr.description) {
-        ctrl.operationDescription = qr.description;
-      }
-      return [ctrl];
+      if (!qr) return null;
+      return {
+        ...this.buildControlConfig(
+          qr.operationType,
+          (qr.config ?? {}) as unknown as ProfileConfig,
+          qr.name
+        ),
+        description: qr.description,
+      };
     }
+    if (!this.currentOpMetadata()) return null;
+
     const type = this.currentOpType();
-    const metadata = this.currentOpMetadata();
-    if (!metadata) return [];
-
-    const profiles = this.getProfileConfigMap<ProfileConfig>(type);
-    const entries = profiles ? Object.entries(profiles) : [];
-
-    const all =
-      entries.length > 0
-        ? entries.map(([name, cfg]) => this.buildControlConfig(type, cfg, name))
-        : [this.buildControlConfig(type, {}, undefined)];
-
+    const profiles = this.getProfileConfigMap<ProfileConfig>(type) ?? {};
     const selected = this.selectedProfile();
-    if (!this.showProfileSelector() || all.length <= 1) return all;
-    return all.filter(c => c.profileName === selected);
+    const name = selected in profiles ? selected : Object.keys(profiles)[0];
+    return this.buildControlConfig(type, profiles[name] ?? {}, name);
   });
 
   readonly quickRunSettingsConfig = computed<SettingsPanelConfig>(() => {
@@ -850,6 +835,19 @@ export class AppDetailComponent {
     });
   }
 
+  /** Opens the editor of the profile or Quick Run on show. */
+  onConfigure(profileName?: string): void {
+    if (this.mode() === 'quickRun') {
+      this.onEditQuickRun();
+      return;
+    }
+    this.openRemoteConfigModal.emit({
+      editTarget: this.currentOpType(),
+      targetProfile: profileName,
+      remoteType: this.selectedRemote().type,
+    });
+  }
+
   onConfigureActions(): void {
     const remote = this.selectedRemote();
     if (!remote) return;
@@ -961,33 +959,17 @@ export class AppDetailComponent {
     }
   }
 
-  /** Turns file reports on, with the combined report, or every report off. */
-  toggleFileReport(): Promise<void> {
-    const on = !this.isFileReport();
-    return this.changeReportOptions(rclone => withFileReport(rclone, on));
-  }
-
-  /** Turns one report on or off. */
-  toggleReport(key: JobReportKey): Promise<void> {
-    const on = !this.activeReports().includes(key);
-    return this.changeReportOptions(rclone => withReport(rclone, key, on));
-  }
-
-  /** Writes new rclone options to the selected profile or Quick Run. */
-  private async changeReportOptions(
-    change: (rclone: Record<string, unknown> | undefined) => Record<string, unknown>
-  ): Promise<void> {
+  /** Makes the selected profile or Quick Run ask for exactly these reports. */
+  async setReports(reports: readonly JobReportKey[]): Promise<void> {
     const opType = this.currentOpType();
     if (!FILE_REPORT_OPERATIONS.has(opType)) return;
 
-    if (this.mode() === 'quickRun') {
-      const qr = this.quickRun();
-      if (qr) {
-        await this.quickRunService.save({
-          ...qr,
-          config: { ...qr.config, rclone: change(qr.config?.rclone) },
-        });
-      }
+    const qr = this.mode() === 'quickRun' ? this.quickRun() : null;
+    if (qr) {
+      await this.quickRunService.save({
+        ...qr,
+        config: { ...qr.config, rclone: withReports(qr.config?.rclone, reports) },
+      });
       return;
     }
 
@@ -996,7 +978,10 @@ export class AppDetailComponent {
     const profiles = this.getProfileConfigMap<ProfileConfig>(opType) ?? {};
     const existing = profiles[profile];
     await this.remoteFacade.updateRemoteSettings(this.selectedRemote().name, {
-      [configKey]: { ...profiles, [profile]: { ...existing, rclone: change(existing?.rclone) } },
+      [configKey]: {
+        ...profiles,
+        [profile]: { ...existing, rclone: withReports(existing?.rclone, reports) },
+      },
     } as Partial<RemoteSettings>);
   }
 
@@ -1206,60 +1191,67 @@ export class AppDetailComponent {
         : undefined
       : rawDest;
 
-    const pathConfig: PathDisplayConfig =
-      type === 'serve'
-        ? {
-            source: resolvedSource ?? t('dashboard.appDetail.notConfigured'),
-            destination: `${((opData['type'] as string) ?? (rawRclone['type'] as string) ?? 'http').toUpperCase()} at ${(opData['addr'] as string) ?? (rawRclone['addr'] as string) ?? t('dashboard.appDetail.default')}`,
-            sourceLabel: t('dashboard.appDetail.serving'),
-            destinationLabel: t('dashboard.appDetail.accessibleVia'),
-            showOpenButtons: true,
-            hasSource: !!resolvedSource,
-            hasDestination: false,
-            isDestinationActive: isActive,
-          }
-        : {
-            source: resolvedSource ?? t('dashboard.appDetail.notConfigured'),
-            destination: this.normalizeSinglePath(
-              resolvedDest ??
-                t(
-                  isAutomaticMount
-                    ? 'wizards.appOperation.mountAutomaticDrive'
-                    : 'dashboard.appDetail.notConfigured'
-                )
-            ),
-            showOpenButtons: true,
-            isDestinationActive: !isMount || (isActive && (!isAutomaticMount || !!resolvedDest)),
-            actionInProgress: (actionType as RemoteAction) ?? undefined,
-            hasSource: !!resolvedSource,
-            hasDestination: !!resolvedDest,
-            hideDestination: isSourceOnlyOperation(type),
-          };
+    const notConfigured = t('dashboard.appDetail.notConfigured');
+    const source = resolvedSource ?? notConfigured;
+    const canOpenSource = !!resolvedSource;
+    let pathConfig: PathDisplayConfig;
+    if (type === 'serve') {
+      const protocol = String(opData['type'] ?? rawRclone['type'] ?? 'http').toUpperCase();
+      const addr = opData['addr'] ?? rawRclone['addr'] ?? t('dashboard.appDetail.default');
+      pathConfig = {
+        source,
+        canOpenSource,
+        sourceLabel: t('dashboard.appDetail.serving'),
+        destination: `${protocol} · ${addr}`,
+        canOpenDestination: false,
+        destinationLabel: t('dashboard.appDetail.accessibleVia'),
+      };
+    } else if (isSourceOnlyOperation(type)) {
+      pathConfig = { source, canOpenSource, canOpenDestination: false };
+    } else {
+      pathConfig = {
+        source,
+        canOpenSource,
+        destination:
+          (resolvedDest && getPrimaryPath(resolvedDest)) ||
+          (isAutomaticMount ? t('wizards.appOperation.mountAutomaticDrive') : notConfigured),
+        // The folder of a mount shows nothing of the remote until it is mounted.
+        canOpenDestination: !!resolvedDest && (!isMount || isActive),
+      };
+    }
+
+    const action = isMount
+      ? isActive
+        ? isLoading
+          ? 'unmounting'
+          : 'unmount'
+        : isLoading
+          ? 'mounting'
+          : 'mount'
+      : isActive
+        ? isLoading
+          ? 'stopping'
+          : 'stop'
+        : isLoading
+          ? 'starting'
+          : 'start';
 
     return {
       operationType: type,
+      profileName,
       isActive,
       isLoading,
+      // rclone takes a missing source for the folder it runs in and would share that one.
+      needsSetup:
+        !isActive &&
+        !isLoading &&
+        (!resolvedSource?.length ||
+          (type !== 'serve' && !isSourceOnlyOperation(type) && !rawDest?.length)),
       tone: metadata.tone,
       pathConfig,
-      primaryButtonLabel: isLoading
-        ? t(isMount ? 'dashboard.appDetail.mount' : 'dashboard.appDetail.starting', { op: opLabel })
-        : t(isMount ? 'dashboard.appDetail.mount' : 'dashboard.appDetail.start', { op: opLabel }),
-      secondaryButtonLabel: isLoading
-        ? t(isMount ? 'dashboard.appDetail.unmounting' : 'dashboard.appDetail.stopping', {
-            op: opLabel,
-          })
-        : t(isMount ? 'dashboard.appDetail.unmount' : 'dashboard.appDetail.stop', { op: opLabel }),
-      primaryIcon: metadata.icon,
-      secondaryIcon: isMount ? 'eject' : 'stop',
-      actionInProgress: (actionType as RemoteAction) ?? undefined,
-      operationDescription: metadata.description ? t(metadata.description) : undefined,
-      profileName,
+      actionLabel: t(`dashboard.appDetail.${action}`, { op: opLabel }),
+      actionIcon: isActive ? (isMount ? 'eject' : 'stop') : metadata.icon,
     };
-  }
-
-  private normalizeSinglePath(path: string | string[]): string {
-    return Array.isArray(path) ? path[0] || '' : path;
   }
 }
 
