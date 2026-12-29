@@ -1672,6 +1672,7 @@
       "ofTheMonth": "日",
       "every": "每",
       "at": "点",
+      "timeOfDay": "时间",
       "advancedUsers": "高级用户：",
       "advancedHelp": "配置单个 cron 字段或手动输入完整的 cron 表达式",
       "fieldBuilder": "字段构建器",

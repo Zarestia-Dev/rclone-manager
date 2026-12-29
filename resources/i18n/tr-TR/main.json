@@ -1688,6 +1688,7 @@
       "ofTheMonth": "gününde",
       "every": "her",
       "at": "saat",
+      "timeOfDay": "Saat",
       "advancedUsers": "Gelişmiş kullanıcılar için:",
       "advancedHelp": "Bireysel cron alanlarını yapılandırın veya manuel olarak tam bir cron ifadesi girin.",
       "fieldBuilder": "Alan Oluşturucu",

@@ -30,7 +30,7 @@
 
   // A place's name or its folder: plain words. Only a real path on this device is set in mono.
   .text {
-    color: var(--dim-color);
+    color: var(--dim-color-text);
     font-size: var(--font-size-sm);
 
     &.path {

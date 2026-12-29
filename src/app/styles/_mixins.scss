@@ -529,7 +529,7 @@
 @mixin labeled-divider {
   display: flex;
   align-items: center;
-  color: var(--dim-color);
+  color: var(--dim-color-text);
 
   &::before,
   &::after {
