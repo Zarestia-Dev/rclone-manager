@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, linkedSignal, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, linkedSignal, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { Automation, PillTone } from '@app/types';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
@@ -24,6 +24,7 @@ import {
   isChainable,
   MANUAL_SCHEDULE,
   openQuestions,
+  readsLocalFolder,
   recommendedOption,
   resolvePlan,
   WishCloud,
@@ -115,6 +116,9 @@ interface Changes {
 
 type Side = 'cloud' | 'target';
 
+/** The folder is looked for once the user pauses in the middle of its path. */
+const CHECK_PAUSE_MS = 300;
+
 /** A group of word lists, not one text. */
 export const WORDS_GROUP = 'modals.tia.words';
 
@@ -140,8 +144,17 @@ export class TiaPlanService {
   private readonly home = signal<WishContext['home']>(undefined);
   private readonly setups = signal<readonly ExistingSetup[]>([]);
 
+  /** Folders of this device that were looked for, and whether they are missing. */
+  private readonly missingFolders = signal<ReadonlyMap<string, boolean>>(new Map());
+
   constructor() {
     void this.loadHome();
+    effect(onCleanup => {
+      const paths = this.sourceFolders().filter(path => !this.missingFolders().has(path));
+      if (!paths.length) return;
+      const timer = setTimeout(() => void this.lookFor(paths), CHECK_PAUSE_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
     this.wizard
       .loadSetups(this.remotes.orderedRemotes().map(({ name }) => name))
       .then(setups => this.setups.set(setups))
@@ -152,6 +165,13 @@ export class TiaPlanService {
   private async loadHome(): Promise<void> {
     const path = await this.wizard.home();
     if (path) this.home.set({ path, folders: await this.wizard.localFolders(path) });
+  }
+
+  private async lookFor(paths: readonly string[]): Promise<void> {
+    const found = await Promise.all(
+      paths.map(async path => [path, await this.wizard.isLocalFolderMissing(path)] as const)
+    );
+    this.missingFolders.update(known => new Map([...known, ...found]));
   }
 
   // ── Reading ──────────────────────────────────────────────────────────────
@@ -201,10 +221,23 @@ export class TiaPlanService {
     return (this.read()?.jobs ?? []).map(job => ({
       ...job,
       localPath: folder ?? job.localPath,
-      cloud: cloud ? { remote: cloud } : job.cloud,
-      target: target ? { remote: target } : job.target,
+      cloud: cloud && cloud !== job.cloud?.remote ? { remote: cloud } : job.cloud,
+      target: target && target !== job.target?.remote ? { remote: target } : job.target,
     }));
   });
+
+  /** The folders files are read from, which have to be there. */
+  private readonly sourceFolders = computed(() => [
+    ...new Set(this.jobs().flatMap(job => (this.isSource(job) && job.localPath) || [])),
+  ]);
+
+  private isSource(job: WishJob): boolean {
+    return readsLocalFolder(flowOfGoal(job.goal, job.answers));
+  }
+
+  private isMissing(job: WishJob): boolean {
+    return this.isSource(job) && !!this.missingFolders().get(job.localPath ?? '');
+  }
 
   /** When it runs: as corrected, as written, or as the wizard would suggest it. */
   private readonly schedule = computed<WizardSchedule>(() => {
@@ -294,7 +327,12 @@ export class TiaPlanService {
     const missing = this.missingSide();
     // A side with nothing to choose from needs a cloud that is not there yet.
     const adds = missing && !missing.choices.length;
-    const questions = isChain ? steps.flatMap(step => step.questions) : openQuestions(jobs[0]);
+    // The wizard stops at a folder that is not there, so the folders are still a question.
+    const asked = isChain ? steps.flatMap(step => step.questions) : openQuestions(jobs[0]);
+    const questions =
+      !asked.includes('where') && jobs.some(job => this.isMissing(job))
+        ? [...asked, 'where' as const]
+        : asked;
     const provider =
       missing?.cloud?.provider &&
       this.dialogs.providers().find(({ name }) => name === missing.cloud?.provider);
@@ -392,7 +430,20 @@ export class TiaPlanService {
             },
           ]
         : [];
-    return [...(time ? [time] : []), ...parts, ...goesOn, ...gaps];
+    const gone = isChain
+      ? this.jobs()
+          .filter(one => this.isMissing(one))
+          .map((one, index): PlanRow => ({
+            id: `noFolder:${index}`,
+            said: one.said.folder,
+            icon: 'folder',
+            title: one.localPath ?? '',
+            detail: this.text('modals.tia.plan.gaps.noFolder'),
+            unclear: true,
+            choices: [],
+          }))
+      : [];
+    return [...(time ? [time] : []), ...parts, ...gone, ...goesOn, ...gaps];
   }
 
   // ── When ─────────────────────────────────────────────────────────────────
@@ -487,12 +538,14 @@ export class TiaPlanService {
         said: job.said.folder,
         icon: 'folder',
         title: job.localPath ?? this.text('modals.tia.plan.whichFolder'),
-        detail: job.localPath
-          ? this.text(
-              `modals.wizard.places.${this.wizard.isRemoteHost() ? 'server' : 'thisDevice'}`
-            )
-          : job.said.folder && this.text('modals.tia.plan.gaps.noFolder'),
-        unclear: !job.localPath && !!job.said.folder,
+        detail: this.isMissing(job)
+          ? this.text('modals.tia.plan.gaps.noFolder')
+          : job.localPath
+            ? this.text(
+                `modals.wizard.places.${this.wizard.isRemoteHost() ? 'server' : 'thisDevice'}`
+              )
+            : job.said.folder && this.text('modals.tia.plan.gaps.noFolder'),
+        unclear: this.isMissing(job) || (!job.localPath && !!job.said.folder),
         missing: !job.localPath,
         choices: [
           ...choices,

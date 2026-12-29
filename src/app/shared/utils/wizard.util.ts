@@ -359,6 +359,10 @@ export function openQuestions(job: WishJob): (WizardQuestionId | 'where' | 'logi
   return login ? [...asked, 'login'] : asked;
 }
 
+/** The files come from the local folder, so it has to be there; other flows make a new one. */
+export const readsLocalFolder = (flow: WizardFlow | null | undefined): boolean =>
+  flow === 'upload' || flow === 'compare';
+
 /** Whether the wizard knows every folder and cloud of the job, so it need not ask where. */
 export function knowsWhere(job: WishJob): boolean {
   if (!job.cloud || (job.cloud.folder && job.cloud.path === undefined)) return false;
