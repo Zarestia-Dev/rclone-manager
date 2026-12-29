@@ -427,6 +427,41 @@
         />
       </app-setting-row>
     </app-setting-group>
+    @if (showVssReview()) {
+      @if (vssReview(); as review) {
+        <app-alert-banner
+          [severity]="review.approved ? 'success' : 'warning'"
+          [description]="
+            (review.approved
+              ? 'wizards.appOperation.vssReviewed'
+              : 'wizards.appOperation.vssPending'
+            ) | translate
+          "
+        />
+        <app-alert-banner
+          severity="warning"
+          [description]="
+            'wizards.appOperation.vssTrust'
+              | translate: { server: review.server, destination: review.destination }
+          "
+        >
+          <button
+            bannerAction
+            matButton="tonal"
+            type="button"
+            [disabled]="vss.pending()"
+            (click)="refreshVssReview(review.id)"
+          >
+            {{ 'wizards.appOperation.vssReview' | translate }}
+          </button>
+        </app-alert-banner>
+      } @else {
+        <app-alert-banner
+          severity="warning"
+          [description]="reviewError() || ('backendErrors.backup.vssReviewRequired' | translate)"
+        />
+      }
+    }
     @if (showVssSetup()) {
       @if (!vss.setupAllowed()) {
         <app-alert-banner

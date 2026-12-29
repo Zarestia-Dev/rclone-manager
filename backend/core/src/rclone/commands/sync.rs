@@ -7,6 +7,7 @@ use serde_json::{Map, Value, json};
 use crate::rclone::backend::{BackendManager, routing_transport::RoutingTransport, types::Backend};
 use crate::rclone::endpoints::operations;
 use crate::rclone::state::activity::{Activity, Launch, StartingGuard};
+use crate::services::backup::{destination, vss};
 use crate::utils::json_helpers::build_full_path;
 use crate::utils::types::jobs::JobType;
 use crate::utils::types::origin::Origin;
@@ -582,9 +583,51 @@ pub async fn submit_transfer_batch(
                 execute_id: metadata.execute_id.clone(),
             },
         ));
+    let review = if common.use_vss
+        && vss::is_supported(cfg!(windows), backend.is_local)
+        && common
+            .dest
+            .split_once(':')
+            .is_some_and(|(name, _)| name.len() > 1)
+    {
+        let profile = metadata
+            .starter
+            .as_ref()
+            .and_then(Starter::profile_name)
+            .ok_or_else(vss::unverified_destination)?;
+        if !matches!(transfer_type, OperationType::Sync | OperationType::Copy)
+            || target_pairs.len() != common.source.len()
+            || target_pairs
+                .iter()
+                .zip(&common.source)
+                .any(|((src, dst), expected)| src != expected || dst != &common.dest)
+        {
+            return Err(vss::unverified_destination());
+        }
+        let transport = RoutingTransport::for_backend(app.clone(), backend.clone());
+        let review = destination::inspect(
+            transport.as_ref(),
+            &backend.name,
+            &metadata.remote_name,
+            profile,
+            transfer_type,
+            common,
+        )
+        .await?;
+        review.require_approval()?;
+        Some(review)
+    } else {
+        None
+    };
     let snapshot = if common.use_vss {
-        let snapshot =
-            snapshot_sources(&backend, transfer_type, &mut target_pairs, &metadata).await?;
+        let snapshot = snapshot_sources(
+            &backend,
+            transfer_type,
+            &mut target_pairs,
+            &metadata,
+            review.as_ref(),
+        )
+        .await?;
         metadata.vss_session = Some(snapshot.clone());
         Some(snapshot)
     } else {
@@ -598,6 +641,7 @@ pub async fn submit_transfer_batch(
             target_pairs,
             common,
             &metadata,
+            review.as_ref(),
         )
         .await?;
         submit_transfer(app, backend, transfer, chain, metadata, start).await
@@ -618,6 +662,7 @@ async fn snapshot_sources(
     transfer_type: OperationType,
     target_pairs: &mut [(String, String)],
     metadata: &JobMetadata,
+    review: Option<&destination::Review>,
 ) -> Result<std::sync::Arc<crate::services::backup::vss::Session>, String> {
     if !matches!(transfer_type, OperationType::Sync | OperationType::Copy) {
         return Err(crate::localized_error!(
@@ -634,11 +679,16 @@ async fn snapshot_sources(
         .iter()
         .map(|(source, _)| source.clone())
         .collect();
-    #[cfg(windows)]
-    {
-        let checked_sources =
-            crate::services::backup::vss::validate_sources(&sources, backend.is_local, windows)?;
-        verify_vss_destinations(checked_sources, target_pairs).await?;
+    if review.is_none() {
+        #[cfg(windows)]
+        {
+            let checked_sources = crate::services::backup::vss::validate_sources(
+                &sources,
+                backend.is_local,
+                windows,
+            )?;
+            verify_vss_destinations(checked_sources, target_pairs).await?;
+        }
     }
     let snapshot = crate::services::backup::vss::prepare(
         &sources,
@@ -702,7 +752,79 @@ async fn verify_vss_destinations(
     Ok(())
 }
 
+// User options are merged after the transfer paths. Pin the operation and both paths
+// to the snapshot and approved target, including an absolute remote path on a file copy.
+fn bind_vss_transfer(
+    payload: &mut Value,
+    params: &GenericTransferParams,
+    review: Option<&destination::Review>,
+) -> Result<(), String> {
+    let (src, endpoint) = if params.is_dir {
+        (
+            params.source.as_str(),
+            params
+                .transfer_type
+                .endpoint()
+                .ok_or_else(vss::unverified_destination)?,
+        )
+    } else {
+        let (parent, name) = params
+            .source
+            .rsplit_once(['/', '\\'])
+            .ok_or_else(vss::unverified_destination)?;
+        if params.transfer_type != OperationType::Copy
+            || name.is_empty()
+            || name.contains('\\')
+            || payload["srcRemote"] != name
+            || payload["dstRemote"] != name
+        {
+            return Err(vss::unverified_destination());
+        }
+        (parent, operations::COPYFILE)
+    };
+    if payload["_path"] != endpoint || payload.get("_async").is_some() {
+        return Err(vss::unverified_destination());
+    }
+    payload["srcFs"] = json!(src);
+    payload["dstFs"] = json!(review.map_or(params.dest.as_str(), |r| r.fs.as_str()));
+    let dry = params.resolve_dry_run();
+    for block in ["_config", "_filter"] {
+        if let Some(fields) = payload.get_mut(block).and_then(Value::as_object_mut) {
+            fields.retain(|key, _| !key.replace(['-', '_'], "").eq_ignore_ascii_case("dryrun"));
+        }
+    }
+    payload
+        .as_object_mut()
+        .ok_or_else(vss::unverified_destination)?
+        .retain(|key, _| !key.replace(['-', '_'], "").eq_ignore_ascii_case("dryrun"));
+    payload["dry_run"] = json!(dry);
+    constrain_vss_payload(payload)
+}
+
 fn constrain_vss_payload(payload: &mut Value) -> Result<(), String> {
+    for block in [Some(&*payload), payload.get("_config")]
+        .into_iter()
+        .flatten()
+    {
+        if let Some(fields) = block.as_object() {
+            for (key, value) in fields {
+                match key.replace(['-', '_'], "").to_ascii_lowercase().as_str() {
+                    "backupdir" | "suffix" if value != "" => {
+                        return Err(vss::unverified_destination());
+                    }
+                    "nametransform" | "copydest" | "comparedest" | "metadatamapper"
+                        if value != &json!([]) && !value.is_null() =>
+                    {
+                        return Err(vss::unverified_destination());
+                    }
+                    "partialsuffix" if value != ".partial" => {
+                        return Err(vss::unverified_destination());
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
     let object = payload
         .as_object_mut()
         .ok_or_else(|| invalid_option("_config"))?;
@@ -711,19 +833,9 @@ fn constrain_vss_payload(payload: &mut Value) -> Result<(), String> {
         .or_insert_with(|| json!({}))
         .as_object_mut()
         .ok_or_else(|| invalid_option("_config"))?;
-    // A backup directory is an additional write destination. Reject it until it
-    // can go through the same admission checks as the main target.
-    for key in ["BackupDir", "Suffix"] {
-        if config
-            .get(key)
-            .is_some_and(|value| value.as_str() != Some(""))
-        {
-            return Err(crate::localized_error!(
-                "backendErrors.backup.vssDestinationUnverified"
-            ));
-        }
-        config.insert(key.to_owned(), json!(""));
-    }
+    // Also override process defaults after checking all spellings above.
+    config.insert("BackupDir".to_owned(), json!(""));
+    config.insert("Suffix".to_owned(), json!(""));
     // A lost snapshot is a read error and must never authorize continuing deletions.
     // rclone's fs.DeleteModeAfter (the RC field is a numeric enum).
     const DELETE_AFTER: u8 = 3;
@@ -777,6 +889,7 @@ async fn prepare_transfer(
     target_pairs: Vec<(String, String)>,
     common: &crate::rclone::commands::common::CommonConfigParams,
     metadata: &JobMetadata,
+    review: Option<&destination::Review>,
 ) -> Result<PreparedTransfer, String> {
     let dry_run = metadata.dry_run;
     let delete_mode = if transfer_type == OperationType::Delete {
@@ -959,8 +1072,8 @@ async fn prepare_transfer(
             (endpoint.to_string(), payload)
         } else if one_by_one || then_rmdirs {
             let mut payload = params.to_rclone_body(windows)?;
-            if metadata.vss_session.is_some() {
-                constrain_vss_payload(&mut payload)?;
+            if review.is_some() || metadata.vss_session.is_some() {
+                bind_vss_transfer(&mut payload, &params, review)?;
             }
             let endpoint = payload
                 .as_object_mut()
@@ -970,8 +1083,8 @@ async fn prepare_transfer(
             (endpoint, payload)
         } else {
             let mut payload = params.to_rclone_body(windows)?;
-            if metadata.vss_session.is_some() {
-                constrain_vss_payload(&mut payload)?;
+            if review.is_some() || metadata.vss_session.is_some() {
+                bind_vss_transfer(&mut payload, &params, review)?;
             }
             inputs.push(payload);
             continue;
@@ -1001,6 +1114,9 @@ async fn prepare_transfer(
         chain_jobs.reverse();
     }
 
+    if let Some(review) = review {
+        review.admit(transport.as_ref(), dry_run).await?;
+    }
     if let Some(snapshot) = metadata.vss_session.as_ref()
         && snapshot.interrupted().await
     {
@@ -1194,15 +1310,18 @@ mod batch_tests {
                         name.eq_ignore_ascii_case("content-length")
                             .then(|| value.trim().parse::<usize>().unwrap())
                     })
-                    .unwrap();
+                    .unwrap_or(0);
                 break (index + 4, length, path);
             }
         };
         while request.len() < header_end + content_length {
             assert_ne!(stream.read_buf(&mut request).await.unwrap(), 0);
         }
-        let body =
-            serde_json::from_slice(&request[header_end..header_end + content_length]).unwrap();
+        let body = if content_length == 0 {
+            Value::Null
+        } else {
+            serde_json::from_slice(&request[header_end..header_end + content_length]).unwrap()
+        };
         (stream, path, body)
     }
 
@@ -1215,16 +1334,8 @@ mod batch_tests {
     }
 
     impl BatchBackend {
-        async fn new(
-            stats: Vec<(&'static str, Result<bool, &'static str>)>,
-            expect_job: bool,
-        ) -> Self {
-            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-            let backend = Backend::new_remote(
-                "Captured NAS",
-                "127.0.0.1",
-                listener.local_addr().unwrap().port(),
-            );
+        async fn client(port: u16) -> (AppHandle, Backend) {
+            let backend = Backend::new_remote("Captured NAS", "127.0.0.1", port);
             let app = AppHandle::default();
             let manager = BackendManager::new();
             manager
@@ -1244,6 +1355,15 @@ mod batch_tests {
                     .unwrap(),
                 Arc::new(RoutingTransport::new(app.clone())),
             ));
+            (app, backend)
+        }
+
+        async fn new(
+            stats: Vec<(&'static str, Result<bool, &'static str>)>,
+            expect_job: bool,
+        ) -> Self {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let (app, backend) = Self::client(listener.local_addr().unwrap().port()).await;
             let server = crate::utils::spawn(async move {
                 let mut pending = Vec::new();
                 // Wait for every probe before replying, then finish in reverse source order.
@@ -1386,6 +1506,160 @@ mod batch_tests {
         drop((connection, listener));
         assert!(transfer.await.unwrap().is_err());
         assert!(activities.all().is_empty());
+    }
+
+    #[tokio::test]
+    async fn vss_sync_and_copy_recheck_the_effective_target_before_submission() {
+        for operation in [OperationType::Sync, OperationType::Copy] {
+            let tmp = tempfile::tempdir().unwrap();
+            let live = tmp.path().join("live");
+            std::fs::create_dir(&live).unwrap();
+            let known = tmp.path().join("known_hosts");
+            let trusted = "192.0.2.1 algorithm first\n192.0.2.2 algorithm second";
+            std::fs::write(&known, trusted).unwrap();
+            let record = tmp.path().join("approval");
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let (app, backend) = BatchBackend::client(listener.local_addr().unwrap().port()).await;
+            let rc = RoutingTransport::for_backend(app.clone(), backend.clone());
+            let mirror = live.clone();
+            let keys = known.clone();
+            let server = crate::utils::spawn(async move {
+                let mut marker = None;
+                let mut writes = 0;
+                let mut legacy = true;
+                loop {
+                    let (stream, path, body) = read_rpc(&listener).await;
+                    let response = match path.as_str() {
+                        "/config/get" => {
+                            json!({"type":"sftp","host":"192.0.2.1","user":"backup","known_hosts_file":keys})
+                        }
+                        "/config/providers" if legacy => {
+                            legacy = false;
+                            json!({"providers":[{"Name":"sftp","Options":[]}]})
+                        }
+                        "/config/providers" => {
+                            json!({"providers":[{"Name":"sftp","Options":[{"Name":"host_keys"}]}]})
+                        }
+                        "/operations/stat" if body["fs"] == "snapshot:" => {
+                            json!({"item":{"IsDir":true}})
+                        }
+                        "/operations/stat" => match &marker {
+                            Some(name) => json!({"item":{"Size":String::len(name),"IsDir":false}}),
+                            None => json!({"item":null}),
+                        },
+                        "/operations/copyfile" => {
+                            let name = body["dstRemote"].as_str().unwrap().to_owned();
+                            assert!(name.starts_with(".rcm-probe-"));
+                            assert!(
+                                body["dstFs"]
+                                    .as_str()
+                                    .unwrap()
+                                    .contains("host_keys='algorithm first'")
+                            );
+                            writes += 1;
+                            if writes == 3 {
+                                std::fs::write(mirror.join(&name), &name).unwrap();
+                            }
+                            marker = Some(name);
+                            json!({})
+                        }
+                        "/operations/deletefile" => {
+                            let name = marker.take().unwrap();
+                            if writes == 3 {
+                                std::fs::remove_file(mirror.join(name)).unwrap();
+                            }
+                            json!({})
+                        }
+                        _ => panic!("unexpected operation: {path}"),
+                    };
+                    respond(stream, "200 OK", response).await;
+                    if writes == 3 && marker.is_none() && path == "/operations/stat" {
+                        break;
+                    }
+                }
+            });
+            let profile = |host: &str| {
+                parse_common_config(
+                    &json!({"app":{"useVss":true},"rclone":{"srcFs":[live],"dstFs":"store:folder",
+                    "remotes":{"store":{"host":host}}}}),
+                    &json!({"runtimeRemoteConfigs":{"Default":{"store":{"user":"reviewed"}}}}),
+                )
+                .unwrap()
+            };
+            let common = profile("192.0.2.1");
+            let inspect = |params| {
+                destination::inspect_target(
+                    rc.as_ref(),
+                    params,
+                    common.source.clone(),
+                    record.clone(),
+                )
+            };
+            let mut review = inspect(&common).await.unwrap();
+            let id = review.id.clone();
+            assert!(
+                review
+                    .approve(rc.as_ref(), &id)
+                    .await
+                    .unwrap_err()
+                    .contains("vssPinningRequired")
+            );
+            assert!(!record.exists());
+            review.approve(rc.as_ref(), &id).await.unwrap();
+            let other = profile("192.0.2.2");
+            let changed = inspect(&other).await.unwrap();
+            assert_eq!(changed.server, "reviewed@192.0.2.2:22");
+            assert!(
+                changed
+                    .admit(rc.as_ref(), false)
+                    .await
+                    .unwrap_err()
+                    .contains("vssReviewRequired")
+            );
+            let metadata = JobMetadata::new(
+                "store",
+                operation.as_job_type().unwrap(),
+                common.source.clone(),
+                common.dest.clone(),
+            );
+            let prepare = || {
+                prepare_transfer(
+                    &app,
+                    &backend,
+                    operation,
+                    vec![("snapshot:source".into(), common.dest.clone())],
+                    &common,
+                    &metadata,
+                    Some(&review),
+                )
+            };
+
+            // Rotation between inspection and submission must not switch the accepted key.
+            std::fs::write(&known, "192.0.2.1 algorithm replacement").unwrap();
+            assert!(inspect(&common).await.unwrap().require_approval().is_err());
+            let PreparedTransfer::Batch(batch) = prepare().await.unwrap() else {
+                panic!("expected batch")
+            };
+            assert_eq!(batch[0]["_path"], operation.endpoint().unwrap());
+            assert_eq!(batch[0]["dstFs"], review.fs);
+            assert!(review.fs.contains("known_hosts_file=''"));
+            assert!(review.fs.contains("host_keys='algorithm first'"));
+            assert!(review.fs.contains("user='reviewed'"));
+            std::fs::write(&known, trusted).unwrap();
+
+            // The next probe returns to the live tree. Neither operation may reach submission.
+            assert!(matches!(prepare().await, Err(e) if e.contains("vssLoop")));
+            server.await.unwrap();
+            assert!(!record.exists());
+            assert!(live.read_dir().unwrap().next().is_none());
+            assert!(
+                review
+                    .admit(rc.as_ref(), false)
+                    .await
+                    .unwrap_err()
+                    .contains("vssReviewRequired")
+            );
+        }
     }
 
     #[tokio::test]

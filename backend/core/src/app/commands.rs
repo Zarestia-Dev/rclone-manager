@@ -64,6 +64,7 @@ macro_rules! MASTER_COMMAND_LIST {
             (rc_console_call, $crate::rclone::commands::rc_console::rc_console_call, [command: String, params: Option<serde_json::Value>]);
 
             // SYNC OPERATIONS
+            (review_vss_destination, $crate::services::backup::destination::review_vss_destination, [backend_name: String, remote: String, profile: String, operation: $crate::utils::types::remotes::OperationType, approval: Option<String>]);
             (get_vss_availability, $crate::services::backup::vss::get_vss_availability, [backend_name: String]);
             (get_boot_sync_status, $crate::services::backup::boot_sync::get_status, [remote: String, profile: String, backend: String]);
             (prepare_boot_sync, $crate::services::backup::boot_sync::prepare, [request: $crate::services::backup::boot_sync::BootSyncRequest]);
