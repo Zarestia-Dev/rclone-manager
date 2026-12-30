@@ -28,6 +28,17 @@ pub async fn save_remote_settings(
     settings: Value,
     backend_name: Option<String>,
 ) -> Result<(), String> {
+    change_remote_settings(app, remote_name, backend_name, |_| Some(settings)).await
+}
+
+/// Saves the sections that `change` makes from the saved settings, or nothing when it returns
+/// `None`. No other save comes between reading and writing them.
+pub(crate) async fn change_remote_settings(
+    app: AppHandle,
+    remote_name: String,
+    backend_name: Option<String>,
+    change: impl FnOnce(&Value) -> Option<Value>,
+) -> Result<(), String> {
     let backend_manager = app.state::<crate::rclone::backend::BackendManager>();
     let _selection = backend_manager.switch_lock.lock().await;
     let backend = backend_manager.get_active().await;
@@ -51,7 +62,10 @@ pub async fn save_remote_settings(
         },
     )
     .await?;
-    let mut settings = merge_settings(&existing, &settings)?;
+    let Some(changed) = change(&existing) else {
+        return Ok(());
+    };
+    let mut settings = merge_settings(&existing, &changed)?;
     settings["name"] = Value::String(remote_name.clone());
     settings = migrate_to_multi_profile(settings);
     let parsed: crate::utils::types::remotes::RemoteSettings = serde_json::from_value(settings)

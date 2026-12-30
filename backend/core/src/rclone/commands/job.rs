@@ -17,8 +17,7 @@ use crate::rclone::engine::error_mapper::map_or_wrap_job_error;
 use crate::rclone::state::automations::AutomationsCache;
 use crate::rclone::state::job_report::job_report;
 use crate::services::flow::quick_run::commands as quick_run;
-use crate::services::settings::AppSettingsManager;
-use crate::services::settings::remote::manager::save_remote_settings;
+use crate::services::settings::remote::manager::change_remote_settings;
 use crate::utils::app::notification::{JobEvent, NotificationEvent, Run, Target, notify};
 use crate::utils::logging::log::log_operation;
 use crate::utils::types::jobs::JobCache;
@@ -27,7 +26,6 @@ use crate::utils::types::jobs::JobStatus;
 use crate::utils::types::jobs::JobType;
 use crate::utils::types::logs::LogLevel;
 use crate::utils::types::origin::Origin;
-use crate::utils::types::remotes::OperationType;
 use crate::utils::types::starter::{self, Starter};
 
 use super::common::redact_value;
@@ -581,26 +579,13 @@ fn end_resync(
     Box::pin(async move {
         match starter {
             Starter::Profile { name } => {
-                let (_, settings) = app
-                    .state::<BackendManager>()
-                    .active_remote_settings(
-                        &app.state::<AppSettingsManager>(),
-                        &remote_name,
-                        Some(&backend_name),
-                    )
-                    .await?;
-                let mut profiles = settings
-                    .get_configs(OperationType::Bisync)
-                    .cloned()
-                    .unwrap_or_default();
-                let resync = profiles
-                    .get_mut(&name)
-                    .and_then(|profile| profile.rclone.as_object_mut()?.remove("resync"));
-                if resync.is_none() {
-                    return Ok(());
-                }
-                let changed = json!({ "bisyncConfigs": profiles });
-                save_remote_settings(app, remote_name, changed, Some(backend_name)).await
+                change_remote_settings(app, remote_name, Some(backend_name), move |saved| {
+                    let mut profiles = saved.get("bisyncConfigs")?.clone();
+                    let rclone = profiles.get_mut(&name)?.get_mut("rclone")?;
+                    rclone.as_object_mut()?.remove("resync")?;
+                    Some(json!({ "bisyncConfigs": profiles }))
+                })
+                .await
             }
             Starter::QuickRun { id, .. } => {
                 // The Quick Runs of another backend cannot be reached; its next run ends it.
@@ -1518,6 +1503,7 @@ pub async fn submit_batch_job_with_options(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::services::settings::AppSettingsManager;
 
     fn copy_batch() -> Value {
         json!({
@@ -1924,6 +1910,26 @@ mod tests {
         assert_eq!(profiles["notes"]["rclone"]["path2"], "gdrive:notes");
         assert_eq!(profiles["notes"]["app"]["cronExpression"], "0 * * * *");
         assert_eq!(profiles["other"]["rclone"]["resync"], true);
+
+        // Two that end at the same moment do not undo each other's change.
+        app.state::<AppSettingsManager>()
+            .sub_settings("remotes")
+            .unwrap()
+            .set(
+                "gdrive",
+                &json!({"name": "gdrive", "bisyncConfigs": {"notes": bisync(true), "other": bisync(true)}}),
+            )
+            .unwrap();
+        let (notes, other) = tokio::join!(
+            end("Local", Starter::profile("notes")),
+            end("Local", Starter::profile("other")),
+        );
+        notes.unwrap();
+        other.unwrap();
+        let profiles = &saved("remotes", "gdrive")["bisyncConfigs"];
+        for name in ["notes", "other"] {
+            assert!(profiles[name]["rclone"].get("resync").is_none(), "{name}");
+        }
 
         end("Local", Starter::quick_run("qr", "Notes", None))
             .await
