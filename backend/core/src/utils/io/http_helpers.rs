@@ -43,9 +43,9 @@ pub fn url_decode(s: &str) -> String {
         .unwrap_or_else(|_| s.to_string())
 }
 
-/// Ensures a remote name terminates with the colon (`:`) rclone expects.
+/// Ensures a remote name has the colon (`:`) rclone expects; `drive:folder` has it already.
 pub fn ensure_remote_colon(remote: &str) -> String {
-    if remote.ends_with(':') {
+    if remote.contains(':') {
         remote.to_owned()
     } else {
         format!("{remote}:")
@@ -124,6 +124,11 @@ pub fn resolve_byte_range(
     Ok(Some(resolved))
 }
 
+/// Types a browser executes or renders with scripting when opened directly.
+pub fn is_active_content(mime: &str) -> bool {
+    matches!(mime, "text/html" | "text/xml" | "application/xml") || mime.ends_with("+xml")
+}
+
 /// Maps an error message to a suitable HTTP status code.
 pub fn classify_error_status(err_msg: &str) -> StatusCode {
     let lower = err_msg.to_lowercase();
@@ -184,6 +189,7 @@ mod tests {
     fn remote_names_gain_one_trailing_colon() {
         assert_eq!(super::ensure_remote_colon("drive"), "drive:");
         assert_eq!(super::ensure_remote_colon("drive:"), "drive:");
+        assert_eq!(super::ensure_remote_colon("drive:a/b"), "drive:a/b");
         assert_eq!(super::ensure_remote_colon(""), ":");
         assert_eq!(super::decode_remote_name("my%20drive"), "my drive:");
     }
@@ -198,6 +204,22 @@ mod tests {
         }
     }
     use super::*;
+
+    #[test]
+    fn only_scriptable_types_are_active() {
+        for mime in [
+            "text/html",
+            "image/svg+xml",
+            "application/xhtml+xml",
+            "application/mathml+xml",
+            "text/xml",
+        ] {
+            assert!(is_active_content(mime), "{mime}");
+        }
+        for mime in ["application/pdf", "audio/mpeg", "image/png", "text/plain"] {
+            assert!(!is_active_content(mime), "{mime}");
+        }
+    }
 
     #[test]
     fn test_strip_protocol_prefix() {

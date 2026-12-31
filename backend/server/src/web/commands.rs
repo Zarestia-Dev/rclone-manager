@@ -1,8 +1,8 @@
 use super::{ApiResponse, WebServerState};
 use axum::{
     Json, Router,
-    extract::{Request, State},
-    http::{StatusCode, header::CONTENT_LENGTH},
+    extract::{DefaultBodyLimit, FromRequest, Request, State},
+    http::StatusCode,
     response::{IntoResponse, Response},
     routing::post,
 };
@@ -40,38 +40,23 @@ fn request_limit_mib(app: &AppHandle) -> u64 {
         .into()
 }
 
-/// The command and its arguments. axum's own `Json` takes at most 2 MiB; the body is read here
-/// so the limit is the setting's.
+/// The command and its arguments, up to the setting's limit. `Json` also refuses every other
+/// content type: a form on any web page can send one of those here, but not JSON.
 async fn read_invoke_body(
     app: &AppHandle,
-    request: Request,
+    mut request: Request,
 ) -> Result<InvokeBody, (StatusCode, String)> {
     let mib = request_limit_mib(app);
     let limit = usize::try_from(mib.saturating_mul(1024 * 1024)).unwrap_or(usize::MAX);
-    let too_large = || {
-        (
-            StatusCode::PAYLOAD_TOO_LARGE,
+    DefaultBodyLimit::max(limit).apply(&mut request);
+    match Json::from_request(request, &()).await {
+        Ok(Json(body)) => Ok(body),
+        Err(rejection) if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE => Err((
+            rejection.status(),
             rclone_manager_core::localized_error!("backendErrors.request.tooLarge", "limit" => mib),
-        )
-    };
-    let declared = request
-        .headers()
-        .get(CONTENT_LENGTH)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.parse::<usize>().ok());
-    if declared.is_some_and(|length| length > limit) {
-        return Err(too_large());
+        )),
+        Err(rejection) => Err((rejection.status(), rejection.body_text())),
     }
-    let bytes = axum::body::to_bytes(request.into_body(), limit)
-        .await
-        .map_err(|error| {
-            if error.to_string().contains("length limit exceeded") {
-                too_large()
-            } else {
-                (StatusCode::BAD_REQUEST, error.to_string())
-            }
-        })?;
-    serde_json::from_slice(&bytes).map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))
 }
 
 /// Reads that go straight to rclone, which ends its own work when the request is dropped. Reads
@@ -205,6 +190,31 @@ mod tests {
         assert_eq!(body_of(response).await["success"], false);
     }
 
+    #[tokio::test]
+    async fn a_body_another_site_can_send_is_refused() {
+        let (state, _directory) = state_with_limit(None);
+        for content_type in [
+            None,
+            Some("text/plain"),
+            Some("application/x-www-form-urlencoded"),
+            Some("multipart/form-data; boundary=x"),
+        ] {
+            let mut request = post(Body::from(r#"{"command":"no_such_command","args":{}}"#));
+            request.headers_mut().remove("content-type");
+            if let Some(value) = content_type {
+                request
+                    .headers_mut()
+                    .insert("content-type", value.parse().unwrap());
+            }
+            let response = invoke(State(state.clone()), request).await;
+            assert_eq!(
+                response.status(),
+                StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                "{content_type:?}"
+            );
+        }
+    }
+
     fn post(body: Body) -> Request {
         Request::post("/invoke")
             .header("content-type", "application/json")
@@ -294,12 +304,16 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_request_that_is_not_a_command_is_a_bad_request_and_the_default_holds_without_settings()
-     {
+    async fn a_request_that_is_not_a_command_is_refused_and_the_default_holds_without_settings() {
         let (state, _directory) = state_with_limit(None);
-        for body in ["", "not json", r#"{"command":1}"#, r#"{"command":"a"}"#] {
+        for (body, status) in [
+            ("", StatusCode::BAD_REQUEST),
+            ("not json", StatusCode::BAD_REQUEST),
+            (r#"{"command":1}"#, StatusCode::UNPROCESSABLE_ENTITY),
+            (r#"{"command":"a"}"#, StatusCode::UNPROCESSABLE_ENTITY),
+        ] {
             let response = invoke(State(state.clone()), post(Body::from(body))).await;
-            assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{body:?}");
+            assert_eq!(response.status(), status, "{body:?}");
         }
         // Without settings (an app that has none yet) the default holds.
         let none = WebServerState::new(

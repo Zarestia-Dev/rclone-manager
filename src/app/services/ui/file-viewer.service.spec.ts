@@ -210,6 +210,8 @@ describe('FileViewerService media URLs', () => {
     expect(url.searchParams.get('path')).toBe(path);
     expect(url.searchParams.get('remote')).toBe('remote%20:');
     expect(convertFileSrc).not.toHaveBeenCalled();
+    const folder = new URL(service.generateUrl(item(path), 'drive:folder', false), 'http://host');
+    expect(folder.searchParams.get('remote')).toBe('drive:folder');
     const local = new URL(service.generateUrl(item(path), '/home/user', true), 'http://host');
     expect(local.searchParams.get('path')).toBe(`/home/user/${path}`);
   });

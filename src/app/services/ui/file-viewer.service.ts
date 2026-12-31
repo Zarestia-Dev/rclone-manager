@@ -205,7 +205,7 @@ export class FileViewerService extends TauriBaseService {
       return this.protocolUrl('local-asset', encodedSegments);
     }
 
-    const rName = remoteName.endsWith(':') ? remoteName : `${remoteName}:`;
+    const rName = remoteName.includes(':') ? remoteName : `${remoteName}:`;
     const encodedPath = encodeUrlPath(path);
 
     if (!this.isTauri) {

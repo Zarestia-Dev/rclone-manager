@@ -18,9 +18,10 @@ use serde::Deserialize;
 use tokio_util::{io::ReaderStream, task::AbortOnDropHandle};
 
 use super::common::{classify_failure, reject_parent_components};
-use crate::utils::io::file_stream::{AssetSource, open_asset};
+use crate::utils::io::file_stream::{AssetSource, is_plain_location, open_asset};
 use crate::utils::io::http_helpers::{
-    content_disposition, ensure_remote_colon, normalize_asset_path, resolve_byte_range,
+    content_disposition, ensure_remote_colon, is_active_content, normalize_asset_path,
+    resolve_byte_range,
 };
 use crate::utils::io::remote_archive::{ArchiveItem, create_zip};
 use crate::utils::types::state::RcloneState;
@@ -81,13 +82,7 @@ pub async fn stream_archive_handler(
     let mut items = Vec::new();
     for (key, value) in query {
         match key.as_str() {
-            "remote" => {
-                let name = value.strip_suffix(':').unwrap_or(&value);
-                if name.is_empty() || name.contains([':', '/', '\\', ',']) {
-                    return Err(invalid_path());
-                }
-                remote = ensure_remote_colon(name);
-            }
+            "remote" => remote = ensure_remote_colon(&value),
             "name" => filename = value,
             "dir" | "file" => {
                 reject_parent_components(&value)?;
@@ -102,17 +97,14 @@ pub async fn stream_archive_handler(
     if remote.is_empty() {
         for item in &mut items {
             item.path = normalize_asset_path(std::mem::take(&mut item.path));
-            // Local paths become rclone's fs. Never accept a backend specification here.
-            let drive = matches!(
-                item.path.as_bytes(),
-                [b'a'..=b'z' | b'A'..=b'Z', b':', b'/' | b'\\', ..]
-            );
-            if !item.path.starts_with('/') && !drive {
-                return Err(invalid_path());
-            }
         }
     }
-    if items.is_empty() || filename.is_empty() {
+    if items.is_empty()
+        || filename.is_empty()
+        || !items
+            .iter()
+            .all(|item| is_plain_location(&remote, &item.path))
+    {
         return Err(invalid_path());
     }
     // The ZIP is sent while it is written: nothing waits for the whole archive, and no disk
@@ -223,14 +215,6 @@ pub async fn stream_file_handler(
         query.download.unwrap_or(false),
     )
     .await
-}
-
-/// Types a browser executes or renders with scripting when opened directly.
-fn is_active_content(mime: &str) -> bool {
-    matches!(
-        mime,
-        "text/html" | "application/xhtml+xml" | "image/svg+xml" | "text/xml" | "application/xml"
-    )
 }
 
 /// Answers a GET/HEAD for `source`, honouring a single `Range` header.
@@ -531,6 +515,10 @@ mod tests {
                 "name=a.zip&remote=:local:&dir=folder",
                 StatusCode::BAD_REQUEST,
             ),
+            (
+                "name=a.zip&remote=&dir=:local:/folder",
+                StatusCode::BAD_REQUEST,
+            ),
             ("name=a.zip&file=/tmp/../private", StatusCode::FORBIDDEN),
             ("name=a.zip&remote=drive:", StatusCode::BAD_REQUEST),
             ("remote=drive:&dir=folder", StatusCode::BAD_REQUEST),
@@ -540,6 +528,28 @@ mod tests {
                 .await
                 .unwrap();
             assert_eq!(response.status(), status, "{query}");
+        }
+    }
+
+    #[tokio::test]
+    async fn media_routes_refuse_backend_specifications() {
+        use tower::ServiceExt;
+        const SPEC: &str = "%3Awebdav%2Cbearer_token_command%3D%27touch%20x%27%3A";
+        for uri in [
+            format!("/stream/remote?remote={SPEC}&path=a.txt"),
+            format!("/stream/remote?remote=&path={SPEC}a.txt"),
+            format!("/stream/audio-cover?remote={SPEC}&path=a.mp3"),
+            format!("/stream/audio-cover?remote=&path={SPEC}a.mp3"),
+            format!("/stream?path={SPEC}%2Fa.txt"),
+            // Normalizing the path removes this leading slash.
+            "/stream?path=%2F%3A%3Alocal%3A%2Fa.txt".to_owned(),
+        ] {
+            let request = axum::http::Request::get(&uri)
+                .header("Cookie", "session=media-session")
+                .body(Body::empty())
+                .unwrap();
+            let response = media_router().oneshot(request).await.unwrap();
+            assert_eq!(response.status(), StatusCode::FORBIDDEN, "{uri}");
         }
     }
 
@@ -620,20 +630,6 @@ mod tests {
                         .is_empty()
                 );
             }
-        }
-    }
-    #[test]
-    fn only_scriptable_types_are_sandboxed() {
-        for mime in [
-            "text/html",
-            "image/svg+xml",
-            "application/xhtml+xml",
-            "text/xml",
-        ] {
-            assert!(is_active_content(mime), "{mime}");
-        }
-        for mime in ["application/pdf", "audio/mpeg", "image/png", "text/plain"] {
-            assert!(!is_active_content(mime), "{mime}");
         }
     }
 

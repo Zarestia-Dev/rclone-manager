@@ -103,6 +103,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Reordering Lists** — While you drag an item in a list whose order you can change, the other items now slide aside instead of jumping.
 - **RC Console on a Phone** — The **Restart engine** button no longer runs off the side of a narrow screen.
 - **Untranslated Texts** — The question before an update and three update errors were in English in eight languages. The Turkish texts now call **Flow** by the name it has in the menu.
+- **Web Server: Downloads From the Transfer List** — A file could not be downloaded from the list of transfers when the job's source or destination was a folder of a remote.
+
+### Security
+
+- **File Previews Read Only Your Remotes and Files** — The addresses that show, download or read the cover of a file now accept only a remote by its name or a full local path, in the web server and in the app. A remote with options of its own, which can run commands, is refused.
+- **Commands From Other Web Pages (Web Server)** — The server accepts a command only as JSON, which a form on another web page cannot send.
+- **Covers and Opened Files Cannot Run Scripts** — The cover of an audio file is always sent as an image, whatever type the file names. The app, like the web server, no longer runs scripts in an HTML, SVG or XML file that is opened directly.
 
 ## [0.3.9] - 2026-12-21
 

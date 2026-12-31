@@ -3,6 +3,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use lofty::file::TaggedFile;
+use lofty::picture::MimeType;
 use lofty::prelude::*;
 use lofty::probe::Probe;
 use tokio::io::AsyncReadExt;
@@ -185,10 +186,12 @@ fn picture_from_tagged_file(tagged_file: &TaggedFile) -> Option<PictureData> {
     {
         return Some(PictureData {
             data: pic.data().to_vec(),
-            mime_type: pic.mime_type().map_or_else(
-                || "image/jpeg".to_string(),
-                std::string::ToString::to_string,
-            ),
+            // The tag may name any type, also one that runs script (`text/html`). An image
+            // whose type is not known still shows: browsers detect its format from the bytes.
+            mime_type: match pic.mime_type() {
+                None | Some(MimeType::Unknown(_)) => "image/jpeg".to_string(),
+                Some(known) => known.to_string(),
+            },
         });
     }
 
@@ -258,6 +261,39 @@ mod tests {
             extract_remote_cover(offline, "drive:", "song.mp3").await,
             Err(RemoteCoverError::Transport(message)) if message.contains("offline")
         ));
+    }
+
+    /// The start of an MP3 file whose ID3v2.4 cover declares `mime`.
+    fn mp3_with_cover(mime: &str) -> Vec<u8> {
+        let picture = [b"\0", mime.as_bytes(), b"\0\x03\0", b"picture"].concat();
+        let size = |length: usize| [0, 0, (length >> 7) as u8, (length & 0x7f) as u8];
+        let mut frame = [0; 417];
+        frame[..3].copy_from_slice(&[0xff, 0xfb, 0x90]);
+        [
+            b"ID3\x04\0\0".as_slice(),
+            &size(picture.len() + 10),
+            b"APIC",
+            &size(picture.len()),
+            b"\0\0",
+            &picture,
+            &frame.repeat(4),
+        ]
+        .concat()
+    }
+
+    #[tokio::test]
+    async fn a_cover_is_always_served_as_an_image() {
+        for (declared, served) in [
+            ("image/png", "image/png"),
+            ("text/html", "image/jpeg"),
+            ("image/svg+xml", "image/jpeg"),
+        ] {
+            let picture = extract_picture_from_bytes(mp3_with_cover(declared), Some("mp3".into()))
+                .await
+                .unwrap();
+            assert_eq!(picture.mime_type, served, "{declared}");
+            assert_eq!(picture.data, b"picture");
+        }
     }
 
     #[test]

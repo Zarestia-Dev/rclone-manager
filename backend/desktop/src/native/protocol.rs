@@ -21,8 +21,9 @@ use tokio::io::AsyncReadExt;
 use crate::utils::app::audio;
 use crate::utils::io::file_stream::{FILE_CHUNK_SIZE, open_asset};
 use crate::utils::io::http_helpers::{
-    classify_error_status, decode_remote_name, has_parent_path_component, normalize_asset_path,
-    resolve_byte_range, strip_protocol_prefix, strip_protocol_prefix_trimmed, url_decode,
+    classify_error_status, decode_remote_name, has_parent_path_component, is_active_content,
+    normalize_asset_path, resolve_byte_range, strip_protocol_prefix, strip_protocol_prefix_trimmed,
+    url_decode,
 };
 use crate::utils::types::state::RcloneState;
 
@@ -239,11 +240,15 @@ fn asset_response_builder(
     total: u64,
     head: bool,
 ) -> (http::response::Builder, u64, u64) {
-    let builder = Response::builder()
+    let mut builder = Response::builder()
         .header(header::CONTENT_TYPE, mime)
         .header(header::CACHE_CONTROL, "no-store")
         .header("Access-Control-Allow-Origin", "*")
         .header(header::ACCEPT_RANGES, "bytes");
+    // Tauri trusts pages of these schemes with its commands: script in an opened file must not run.
+    if is_active_content(mime) {
+        builder = builder.header(header::CONTENT_SECURITY_POLICY, "sandbox");
+    }
     match resolve_byte_range(if head { None } else { range }, total) {
         Err(_) => (
             builder
@@ -402,6 +407,22 @@ mod tests {
             response.headers()[header::CONTENT_LENGTH],
             total.to_string()
         );
+    }
+
+    #[test]
+    fn only_active_content_is_sandboxed() {
+        for (mime, policy) in [("text/html", Some("sandbox")), ("video/mp4", None)] {
+            let (builder, _, _) = asset_response_builder(mime, None, 1, false);
+            let response = builder.body(()).unwrap();
+            assert_eq!(
+                response
+                    .headers()
+                    .get(header::CONTENT_SECURITY_POLICY)
+                    .map(|value| value.to_str().unwrap()),
+                policy,
+                "{mime}"
+            );
+        }
     }
 
     #[test]

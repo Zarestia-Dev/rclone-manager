@@ -18,9 +18,22 @@ pub async fn pin_file_transport(
     Ok(transport.for_file_read().await?.unwrap_or(transport))
 }
 
+/// Whether `remote` starts with the plain name of a remote (`drive:`, `drive:folder`) or, when it
+/// is empty, `path` is an absolute local path. Anything else can be a backend specification
+/// (`:webdav,bearer_token_command=…:`), whose options can run commands.
+pub fn is_plain_location(remote: &str, path: &str) -> bool {
+    if remote.is_empty() {
+        return path.starts_with(['/', '\\'])
+            || matches!(path.as_bytes(), [drive, b':', b'/' | b'\\', ..] if drive.is_ascii_alphabetic());
+    }
+    remote
+        .split_once(':')
+        .is_some_and(|(name, _)| !name.is_empty() && !name.contains(['/', '\\', ',']))
+}
+
 /// Split local paths independently of the host OS (a daemon can run on another OS).
 pub fn file_location<'a>(remote: &'a str, path: &'a str) -> (&'a str, &'a str) {
-    if !remote.is_empty() && remote != ":" {
+    if !remote.is_empty() {
         return (remote, path);
     }
     match path.rfind(['/', '\\']) {
@@ -227,6 +240,9 @@ pub fn local_file_reader(
 
 /// Reported for directories and special files; classifies as HTTP 403.
 const NOT_A_REGULAR_FILE: &str = "Permission denied: only regular files can be streamed";
+/// Classifies as HTTP 403.
+const NOT_A_PLAIN_LOCATION: &str =
+    "Permission denied: only configured remotes and absolute paths can be read";
 
 /// A readable file: opened directly when this host can, otherwise through rclone.
 pub enum AssetSource {
@@ -277,12 +293,16 @@ impl AssetSource {
 /// machine: when that is this host the file is opened directly, and only read
 /// through rclone when the host cannot open it (for example Android storage
 /// providers). A daemon on another machine always reads through rclone, so the
-/// same path here is never mistaken for its file. Directories are never served.
+/// same path here is never mistaken for its file. Directories are never served, and
+/// neither is a location that is not plain ([`is_plain_location`]).
 pub async fn open_asset(
     transport: Arc<dyn RcloneTransport>,
     remote: &str,
     path: &str,
 ) -> Result<AssetSource, String> {
+    if !is_plain_location(remote, path) {
+        return Err(NOT_A_PLAIN_LOCATION.into());
+    }
     let transport = pin_file_transport(transport)
         .await
         .map_err(|e| e.to_string())?;
@@ -700,6 +720,40 @@ mod tests {
             .await
             .unwrap();
         bytes
+    }
+
+    #[tokio::test]
+    async fn backend_specifications_are_refused_without_asking_rclone() {
+        const SPEC: &str = ":webdav,bearer_token_command='touch x':";
+        for (remote, path) in [
+            (SPEC, "a.txt"),
+            ("drive,token_command=x:", "a.txt"),
+            (":local:", "a.txt"),
+            (":", ":local:/a.txt"),
+            ("drive", "a.txt"),
+            ("", SPEC),
+            ("", ":local:/a.txt"),
+            ("", "drive:a.txt"),
+            ("", "a.txt"),
+            ("", ""),
+        ] {
+            let t = transport(serde_json::json!({"item": {"Size": 1}}), false);
+            assert_eq!(
+                open_asset(t, remote, path).await.err().as_deref(),
+                Some(NOT_A_PLAIN_LOCATION),
+                "{remote:?} {path:?}"
+            );
+        }
+        for (remote, path) in [
+            ("My Drive:", ":odd, name.txt"),
+            ("drive:a, b/c:d", "a.txt"),
+            ("", "/music/a:b,c.mp3"),
+            ("", "C:/a.txt"),
+            ("", r"C:\a.txt"),
+            ("", r"\\server\share\a.txt"),
+        ] {
+            assert!(is_plain_location(remote, path), "{remote:?} {path:?}");
+        }
     }
 
     #[tokio::test]
