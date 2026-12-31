@@ -1,5 +1,4 @@
 import { Component, ChangeDetectionStrategy, computed, inject, input, output } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -9,8 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatOptionModule } from '@angular/material/core';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { describeCron } from '../../../../../services/i18n/cron-locale.mapper';
+import { TranslatePipe } from '@ngx-translate/core';
 import { WorkflowNode } from '../../../types/workflow.types';
 import {
   getAvailableUpstreamNodes,
@@ -74,24 +72,10 @@ function leftOperand(nodeId: string, field: string): Record<string, string> {
 export class LogicNodeFormComponent {
   private readonly stateService = inject(WorkflowStateService);
   private readonly fileSystemService = inject(FileSystemService);
-  private readonly translate = inject(TranslateService);
 
   readonly node = input.required<WorkflowNode>();
   readonly nodeConfig = input.required<Record<string, unknown>>();
   readonly openDetailed = output<void>();
-
-  private readonly langChange = toSignal(this.translate.onLangChange);
-  private readonly cron = computed(() => {
-    this.langChange();
-    const expr = String(this.nodeConfig()['cronExpression'] || '').trim();
-    return describeCron(expr, this.translate.getCurrentLang());
-  });
-  readonly isCronInvalid = computed(() => this.cron().isInvalid);
-  readonly cronHumanReadable = computed(() =>
-    this.cron().isInvalid
-      ? this.translate.instant('flow.workflow.inspector.invalidCron')
-      : this.cron().text
-  );
 
   readonly delaySecondsValue = computed(() => {
     const val = this.nodeConfig()['delaySeconds'];

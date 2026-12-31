@@ -28,6 +28,7 @@ import { ProvisionProgressComponent } from 'src/app/shared/components/provision-
 import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
 import { RclonePasswordService } from 'src/app/services/security/rclone-password.service';
 import { RepairService } from 'src/app/services/operations/repair.service';
+import { InstallationService } from 'src/app/services/settings/installation.service';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { SystemInfoService } from 'src/app/services/infrastructure/system/system-info.service';
 import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
@@ -72,9 +73,10 @@ export class RepairSheetComponent {
   readonly selectedPort = signal<number>(this.data.port ?? 51900);
   private readonly sheetRef = inject(MatBottomSheetRef<RepairSheetComponent>);
   private readonly repairService = inject(RepairService);
+  private readonly installationService = inject(InstallationService);
 
-  readonly rcloneProgress = this.repairService.rcloneProgress;
-  readonly mountPluginProgress = this.repairService.mountPluginProgress;
+  readonly rcloneProgress = this.installationService.rcloneProgress;
+  readonly mountPluginProgress = this.installationService.mountPluginProgress;
 
   readonly activeProgress = computed(() => {
     if (this.isMountPluginRepair()) {
@@ -340,7 +342,7 @@ export class RepairSheetComponent {
   private async executePortRepair(): Promise<void> {
     this.installing.set(true);
     try {
-      await this.repairService.repairRclonePort(this.selectedPort());
+      await this.backendService.updateLocalBackendPort(this.selectedPort());
       this.dismissAfter('success', 1000);
     } catch (error) {
       console.error('Port repair failed:', error);
@@ -434,9 +436,9 @@ export class RepairSheetComponent {
 
   async cancelRepair(): Promise<void> {
     if (this.isMountPluginRepair()) {
-      await this.repairService.cancelMountPluginRepair();
+      await this.installationService.cancelMountPluginInstall();
     } else if (this.isRcloneBinaryRepair()) {
-      await this.repairService.cancelRcloneRepair();
+      await this.installationService.cancelRcloneInstall();
     }
     this.installing.set(false);
   }
@@ -452,7 +454,7 @@ export class RepairSheetComponent {
       this.dismissAfter('success', this.isMountPluginRepair() ? 2000 : 1000);
     } catch (error) {
       console.error('Repair failed:', error);
-      if (this.isMountPluginRepair() && !this.repairService.isCancellationError(error)) {
+      if (this.isMountPluginRepair() && !this.installationService.isCancellationError(error)) {
         const errorMsg = this.backendTranslation.translateBackendMessage(error);
         this.messageOverride.set(
           this.translate.instant('repairSheet.errors.mountPluginInstallFailed', {
@@ -470,7 +472,9 @@ export class RepairSheetComponent {
     if (installLocation === 'existing') {
       await this.appSettingsService.saveSetting('core', 'rclone_binary', existingBinaryPath);
     } else {
-      await this.repairService.repairRclonePath(installLocation === 'default' ? null : customPath);
+      await this.installationService.installRclone(
+        installLocation === 'default' ? null : customPath
+      );
     }
   }
 

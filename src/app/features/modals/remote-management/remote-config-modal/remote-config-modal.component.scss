@@ -10,18 +10,10 @@
   }
 }
 
-main {
-  overflow: hidden;
-}
-
 .modal-sidenav-container {
   display: flex;
   flex-direction: column;
-  flex: 1;
   min-height: 0;
-  width: 100%;
-  height: 100%;
-  background: var(--window-bg-color);
 }
 
 // The search bar stays at the top while the form scrolls; its line shows once content is under it.

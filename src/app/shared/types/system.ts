@@ -83,8 +83,6 @@ export interface AppEventPayload {
 }
 
 export enum BackendUpdateStatus {
-  Idle = 'idle',
-  Checking = 'checking',
   Downloading = 'downloading',
   ReadyToRestart = 'readyToRestart',
   Available = 'available',

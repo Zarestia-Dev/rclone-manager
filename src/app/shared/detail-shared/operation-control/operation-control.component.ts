@@ -13,7 +13,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { TranslatePipe } from '@ngx-translate/core';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   DEFAULT_PROFILE_NAME,
   JobReportKey,
@@ -25,7 +26,8 @@ import {
 } from '@app/types';
 import { FormatFileSizePipe } from '@app/pipes';
 import { SystemInfoService } from 'src/app/services/infrastructure/system/system-info.service';
-import { PillDirective } from '../../directives/pill.directive';
+import { SettingRowComponent } from '../../components/setting-row/setting-row.component';
+import { PersistentMenuCheckboxDirective } from '../../directives/persistent-menu-item.directive';
 import { percent } from '../../utils/job-monitor.util';
 import { FILE_REPORT_OPERATIONS, JOB_REPORT_KEYS } from '../../utils/job-report.util';
 import { PathDisplayComponent } from '../path-display/path-display.component';
@@ -40,8 +42,10 @@ import { PathDisplayComponent } from '../path-display/path-display.component';
     MatCardModule,
     MatIconModule,
     MatProgressBarModule,
+    MatSlideToggleModule,
     PathDisplayComponent,
-    PillDirective,
+    PersistentMenuCheckboxDirective,
+    SettingRowComponent,
     TranslatePipe,
     FormatFileSizePipe,
   ],
@@ -63,6 +67,7 @@ export class OperationControlComponent {
   readonly reportsChange = output<JobReportKey[]>();
 
   private readonly systemInfo = inject(SystemInfoService);
+  private readonly translate = inject(TranslateService);
 
   protected readonly reportKeys = JOB_REPORT_KEYS;
   /** What is ticked in the open menu. */
@@ -77,6 +82,12 @@ export class OperationControlComponent {
   protected readonly canReport = computed(() =>
     FILE_REPORT_OPERATIONS.has(this.config().operationType)
   );
+  protected readonly reportSummary = computed(() => {
+    this.translate.currentLang();
+    return this.reports()
+      .map(key => this.translate.instant('shared.transferActivity.report.tabs.' + key))
+      .join(', ');
+  });
   /** The options are read when a run starts, so they cannot change during one. */
   protected readonly locked = computed(() => this.config().isActive || this.config().isLoading);
 

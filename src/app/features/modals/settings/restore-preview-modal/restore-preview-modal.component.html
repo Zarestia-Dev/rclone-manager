@@ -15,9 +15,11 @@
 <main>
   <!-- Backup Information Card -->
   <div class="info-card">
-    <div class="card-header">
-      <mat-icon svgIcon="circle-info" class="card-icon"></mat-icon>
-      <h4>{{ 'backup.restore.info' | translate }}</h4>
+    <div class="panel-header">
+      <div class="panel-heading">
+        <mat-icon svgIcon="circle-info"></mat-icon>
+        <h2>{{ 'backup.restore.info' | translate }}</h2>
+      </div>
     </div>
 
     <div class="info-grid">
@@ -69,13 +71,13 @@
           <span class="label">{{ 'backup.restore.security' | translate }}</span>
           <span class="value">
             @if (isEncrypted) {
-              <span class="badge">
-                <mat-icon svgIcon="shield" class="badge-icon"></mat-icon>
+              <span appPill size="xs" tone="warn">
+                <mat-icon svgIcon="shield"></mat-icon>
                 {{ 'backup.restore.encrypted' | translate }}
               </span>
             } @else {
-              <span class="badge badge-default">
-                <mat-icon svgIcon="security" class="badge-icon"></mat-icon>
+              <span appPill size="xs" tone="dim">
+                <mat-icon svgIcon="security"></mat-icon>
                 {{ 'backup.restore.notEncrypted' | translate }}
               </span>
             }
@@ -95,10 +97,12 @@
   <!-- Contents Card -->
   @if (hasContents) {
     <div class="info-card">
-      <div class="card-header">
-        <mat-icon svgIcon="file-lines" class="card-icon"></mat-icon>
-        <h4>{{ 'backup.restore.contents' | translate }}</h4>
-        <span class="items-count">{{
+      <div class="panel-header">
+        <div class="panel-heading">
+          <mat-icon svgIcon="file-lines"></mat-icon>
+          <h2>{{ 'backup.restore.contents' | translate }}</h2>
+        </div>
+        <span appPill size="xs" tone="dim">{{
           'backup.restore.itemCount' | translate: { count: itemCount }
         }}</span>
       </div>
@@ -193,9 +197,11 @@
   <!-- User Note Card -->
   @if (hasUserNote) {
     <div class="info-card">
-      <div class="card-header">
-        <mat-icon svgIcon="note-sticky" class="card-icon"></mat-icon>
-        <h4>{{ 'backup.restore.note' | translate }}</h4>
+      <div class="panel-header">
+        <div class="panel-heading">
+          <mat-icon svgIcon="note-sticky"></mat-icon>
+          <h2>{{ 'backup.restore.note' | translate }}</h2>
+        </div>
       </div>
       <div class="user-note">
         <mat-icon svgIcon="comment" class="quote-icon"></mat-icon>
@@ -207,9 +213,11 @@
   <!-- Restore Options Card -->
   @if (profiles.length > 0) {
     <div class="info-card">
-      <div class="card-header">
-        <mat-icon svgIcon="folder_zip" class="card-icon"></mat-icon>
-        <h4>{{ 'backup.restore.options' | translate }}</h4>
+      <div class="panel-header">
+        <div class="panel-heading">
+          <mat-icon svgIcon="folder_zip"></mat-icon>
+          <h2>{{ 'backup.restore.options' | translate }}</h2>
+        </div>
       </div>
 
       <div class="options-content">
@@ -242,9 +250,11 @@
   <!-- Password Section -->
   @if (isEncrypted) {
     <div class="info-card password-card">
-      <div class="card-header warn">
-        <mat-icon svgIcon="lock" class="card-icon"></mat-icon>
-        <h4>{{ 'backup.restore.passwordRequired' | translate }}</h4>
+      <div class="panel-header" data-tone="warn">
+        <div class="panel-heading">
+          <mat-icon svgIcon="lock"></mat-icon>
+          <h2>{{ 'backup.restore.passwordRequired' | translate }}</h2>
+        </div>
       </div>
 
       <div class="password-content">

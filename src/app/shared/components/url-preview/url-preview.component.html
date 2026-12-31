@@ -93,7 +93,7 @@
       </div>
 
       <div class="preview-filename-row">
-        <span class="filename-text" [attr.title]="effectiveFilename()">
+        <span class="filename-text truncate" [attr.title]="effectiveFilename()">
           {{ effectiveFilename() || ('shared.urlPreview.inferredFromUrl' | translate) }}
         </span>
       </div>

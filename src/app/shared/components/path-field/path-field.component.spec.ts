@@ -308,6 +308,17 @@ describe('PathFieldComponent', () => {
       expect(selectFolder).not.toHaveBeenCalled();
     });
 
+    it('offers a file or a folder for a local path that may be either', async () => {
+      create(group('local', '/a'), { pickerSelection: 'both' });
+      selectFile.mockResolvedValue('/a/b.txt');
+      fixture.nativeElement.querySelector('app-path-pick-button button').click();
+      fixture.detectChanges();
+      document.querySelectorAll<HTMLButtonElement>('.menu-item')[0].click();
+      await fixture.whenStable();
+      expect(selectFile).toHaveBeenCalledWith('/a');
+      expect(component.path()).toBe('/a/b.txt');
+    });
+
     it('keeps the path when the picker is closed without a choice', async () => {
       const control = group('local', '/a');
       create(control);

@@ -51,9 +51,14 @@
     @if (!isVaultEnabled()) {
       <!-- Enable Vault Form -->
       <div class="section-card">
-        <div class="section-header">
-          <h4>{{ 'vault.enable.title' | translate }}</h4>
-          <p>{{ 'vault.enable.description' | translate }}</p>
+        <div class="panel-header">
+          <div class="panel-heading">
+            <mat-icon svgIcon="lock"></mat-icon>
+            <div>
+              <h2>{{ 'vault.enable.title' | translate }}</h2>
+              <p>{{ 'vault.enable.description' | translate }}</p>
+            </div>
+          </div>
         </div>
 
         <form [formGroup]="enableForm" (ngSubmit)="submitEnableVault()" class="vault-form">
@@ -134,9 +139,14 @@
     } @else {
       <!-- Auto-Lock Timeout Config -->
       <div class="section-card">
-        <div class="section-header">
-          <h4>{{ 'vault.settings.autoLockTitle' | translate }}</h4>
-          <p>{{ 'vault.settings.autoLockDesc' | translate }}</p>
+        <div class="panel-header">
+          <div class="panel-heading">
+            <mat-icon svgIcon="clock"></mat-icon>
+            <div>
+              <h2>{{ 'vault.settings.autoLockTitle' | translate }}</h2>
+              <p>{{ 'vault.settings.autoLockDesc' | translate }}</p>
+            </div>
+          </div>
         </div>
 
         <div class="form-row">

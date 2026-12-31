@@ -164,11 +164,11 @@ describe('VfsControlPanelComponent', () => {
 
   it('uploads or holds a waiting file without a message of its own', async () => {
     await show();
-    el().querySelectorAll<HTMLButtonElement>('.card-info-right button')[0].click();
+    el().querySelectorAll<HTMLButtonElement>('.upload-actions button')[0].click();
     await settle();
     expect(vfs.setQueueExpiry).toHaveBeenLastCalledWith('drive:', 7, UPLOAD_NOW_EXPIRY, false);
 
-    el().querySelectorAll<HTMLButtonElement>('.card-info-right button')[1].click();
+    el().querySelectorAll<HTMLButtonElement>('.upload-actions button')[1].click();
     fixture.detectChanges();
     document.querySelectorAll<HTMLButtonElement>('.menu-item')[2].click();
     await settle();
@@ -240,5 +240,24 @@ describe('VfsControlPanelComponent', () => {
     await settle();
     expect(vfs.forget).toHaveBeenCalledOnce();
     expect(el().textContent).not.toContain('film.mp4');
+  });
+
+  it('offers no "upload now" for a file that only waits for a free slot', async () => {
+    vfs.getQueue.mockResolvedValue({ queue: [{ ...waiting, expiry: -3 }] });
+    await show();
+    expect(el().querySelectorAll('.upload-actions button')).toHaveLength(1);
+    expect(el().querySelector('.monitor-toolbar .action-button')).toBeNull();
+  });
+
+  it('lists the running uploads first and keeps a long queue short until asked', async () => {
+    const queue = [1, 2, 3, 4, 5, 6, 7].map(id => ({ ...waiting, id, name: `f${id}` }));
+    vfs.getQueue.mockResolvedValue({ queue: [...queue, { ...waiting, id: 8, uploading: true }] });
+    await show();
+    const rows = (): NodeListOf<Element> => el().querySelectorAll('.upload');
+    expect(rows()).toHaveLength(5);
+    expect(rows()[0].querySelector('mat-progress-bar')).not.toBeNull();
+    el().querySelector<HTMLButtonElement>('.show-more')?.click();
+    fixture.detectChanges();
+    expect(rows()).toHaveLength(8);
   });
 });

@@ -4,7 +4,7 @@
   display: block;
   min-height: 100%;
   width: 100%;
-  padding: var(--panel-padding);
+  padding: var(--space-xl);
   box-sizing: border-box;
   position: relative;
 }
@@ -13,7 +13,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--section-gap);
+  gap: var(--space-2xl);
   max-width: 1200px;
   margin: 0 auto;
   width: 100%;
@@ -26,7 +26,7 @@
   .overview-content {
     display: flex;
     flex-direction: column;
-    gap: var(--panel-padding);
+    gap: var(--space-xl);
     width: 100%;
     box-sizing: border-box;
   }
@@ -79,10 +79,10 @@
 
 @media (max-width: 768px) {
   :host {
-    padding: var(--panel-padding-mobile);
+    padding: var(--space-md);
   }
 
   .overview-container {
-    gap: var(--section-gap-mobile);
+    gap: var(--space-lg);
   }
 }

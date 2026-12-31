@@ -6,7 +6,7 @@ mat-toolbar {
   text-align: center;
   min-height: 44px;
   height: auto;
-  padding: var(--banner-padding);
+  padding: var(--space-sm);
   font-size: var(--font-size-md);
   gap: var(--space-xs) var(--space-sm);
 
@@ -66,7 +66,7 @@ mat-toolbar {
     &.visible {
       min-height: calc(var(--titlebar-height) + var(--space-xxs));
       max-height: none;
-      padding: var(--banner-padding);
+      padding: var(--space-sm);
       opacity: 1;
     }
   }

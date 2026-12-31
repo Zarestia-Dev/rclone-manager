@@ -1,6 +1,6 @@
 import { computed, signal } from '@angular/core';
 
-type EditorTool = 'search' | 'cliImport' | 'obscure';
+export type EditorTool = 'search' | 'cliImport' | 'obscure';
 
 export class ConfigEditorTools {
   private readonly active = signal<EditorTool | null>(null);

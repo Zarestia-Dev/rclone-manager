@@ -40,7 +40,7 @@
       <mat-sidenav
         #sidenav
         [opened]="isSidebarOpen()"
-        (openedChange)="isSidebarOpen.set($event)"
+        (closedStart)="isSidebarOpen.set(false)"
         [mode]="sidebarMode()"
         class="modal-sidebar"
       >

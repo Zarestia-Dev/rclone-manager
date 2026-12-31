@@ -2099,9 +2099,10 @@
       "listed": "Listados",
       "transferStatistics": "{{op}} Estadísticas",
       "dryRun": "Simulacro",
-      "dryRunActive": "Simulacro activo: no se realizarán cambios",
+      "dryRunHint": "Muestra lo que ocurriría. No se modifica ningún archivo.",
       "resync": "Resincronizar",
-      "resyncActive": "Resincronización activa: realizando resincronización completa",
+      "resyncHint": "Vuelve a crear la lista de archivos de ambos lados. Es necesario en la primera ejecución y después de un error.",
+      "reportHint": "Elige qué listas de archivos se guardan de cada ejecución.",
       "remoteSettings": "Ajustes de remoto",
       "indexSettings": "Ajustes de listados de directorio",
       "indexDesc": "Escribe listados navegables en las carpetas para sitios web estáticos"

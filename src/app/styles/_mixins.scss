@@ -137,26 +137,10 @@
   }
 }
 
-@mixin mode-toggle-button {
-  color: var(--dim-color);
-  transition: var(--transition-fast);
-  transition-property: color, background-color;
-
-  &:hover {
-    color: var(--window-fg-color);
-    background: rgba(var(--primary-color-rgb), 0.08);
-  }
-
-  &.active {
-    color: var(--primary-color);
-    background: rgba(var(--primary-color-rgb), 0.1);
-  }
-}
-
 // Drag & drop overview panel layout editor styles (Dashboard & QuickRun overviews)
 @mixin draggable-panel-layout-editor {
   .draggable-panel-wrapper {
-    border-radius: var(--card-border-radius);
+    border-radius: var(--radius-sm);
     border: 2px dashed transparent;
     padding: 0;
     transition:
@@ -286,7 +270,7 @@
   justify-content: center;
   width: var(--icon-container-size);
   height: var(--icon-container-size);
-  border-radius: var(--icon-radius);
+  border-radius: var(--radius-md);
   background: linear-gradient(
     135deg,
     rgba(var(--primary-color-rgb), var(--active-opacity)) 0%,
@@ -519,7 +503,7 @@
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: var(--space-md);
   align-items: start;
-  padding: 2px var(--space-xl) var(--space-md);
+  padding: 2px var(--space-md) var(--space-md);
   max-height: 480px;
   overflow-y: auto;
   overflow-x: hidden;
@@ -543,4 +527,34 @@
     padding: 0 var(--space-md);
     font-weight: 500;
   }
+}
+
+// A link past the navigation: hidden until it has keyboard focus. The user sets its place.
+@mixin skip-link {
+  z-index: 1000;
+  padding: var(--space-xs) var(--space-md);
+  border-radius: var(--radius-xs);
+  background: var(--popover-bg-color);
+  color: var(--window-fg-color);
+  box-shadow: var(--shadow-popover);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:not(:focus) {
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+
+// The title of a card or of a section that stands in for one.
+@mixin card-title {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: 500;
+  color: var(--window-fg-color);
 }

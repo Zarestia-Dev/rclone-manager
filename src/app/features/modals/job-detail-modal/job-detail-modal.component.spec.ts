@@ -175,7 +175,7 @@ describe('JobDetailModalComponent', () => {
     fixture = TestBed.createComponent(JobDetailModalComponent);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('app-job-monitor')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.monitor-heading [appPill]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.panel-heading [appPill]')).not.toBeNull();
   });
 
   it('should close the dialog when close() is invoked', () => {

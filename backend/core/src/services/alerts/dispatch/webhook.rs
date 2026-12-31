@@ -87,27 +87,6 @@ mod tests {
         }
     }
 
-    fn sample_context() -> TemplateContext {
-        TemplateContext {
-            title: "Sync Job".to_string(),
-            body: "Successfully transferred 10 files".to_string(),
-            severity: "info".to_string(),
-            severity_code: 1,
-            event_kind: "job".to_string(),
-            remote: "gdrive".to_string(),
-            profile: "default".to_string(),
-            backend: "drive".to_string(),
-            operation: "sync".to_string(),
-            origin: crate::utils::types::origin::Origin::Internal,
-            workflow: String::new(),
-            timestamp: "2026-07-15T00:00:00Z".to_string(),
-            rule_id: "rule-123".to_string(),
-            rule_name: "Success Rule".to_string(),
-            source: Some("local-folder".to_string()),
-            destination: Some("remote-folder".to_string()),
-        }
-    }
-
     #[tokio::test]
     async fn test_webhook_success() {
         let server = MockServer::start(vec![(200, "OK response".to_string())]).await;
@@ -130,7 +109,7 @@ mod tests {
             retry_count: 0,
         };
 
-        let ctx = sample_context();
+        let ctx = TemplateContext::sample();
         let client = reqwest::Client::new();
 
         let result = dispatch(&action, &ctx, &client).await;
@@ -140,8 +119,8 @@ mod tests {
         let request = rx.recv().await.expect("Should have received request");
 
         assert!(request.contains("POST /test-endpoint HTTP/1.1"));
-        assert!(request.contains("x-alert-severity: info"));
-        assert!(request.contains("Alert: Sync Job - Successfully transferred 10 files"));
+        assert!(request.contains("x-alert-severity: warning"));
+        assert!(request.contains("Alert: Title - Body"));
     }
 
     #[tokio::test]
@@ -167,7 +146,7 @@ mod tests {
             retry_count: 1, // 1 retry means total 2 attempts
         };
 
-        let ctx = sample_context();
+        let ctx = TemplateContext::sample();
         let client = reqwest::Client::new();
 
         let result = dispatch(&action, &ctx, &client).await;
@@ -205,7 +184,7 @@ mod tests {
             retry_count: 1, // 1 retry means total 2 attempts
         };
 
-        let ctx = sample_context();
+        let ctx = TemplateContext::sample();
         let client = reqwest::Client::new();
 
         let result = dispatch(&action, &ctx, &client).await;

@@ -26,10 +26,10 @@
 </header>
 
 <main class="dull">
-  <mat-sidenav-container class="editor-sidenav-container">
+  <mat-sidenav-container class="modal-sidenav-container">
     <mat-sidenav
       [opened]="isSidebarOpen()"
-      (openedChange)="isSidebarOpen.set($event)"
+      (closedStart)="isSidebarOpen.set(false)"
       [mode]="sidebarMode()"
       class="modal-sidebar"
     >

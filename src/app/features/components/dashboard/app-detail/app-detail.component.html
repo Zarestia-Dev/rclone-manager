@@ -241,7 +241,6 @@
                 type="button"
                 appPill
                 [tone]="automationStateTone() ?? 'purple'"
-                [class.disabled-automation]="isAutomationDisabled()"
                 [disabled]="isAutomationStopping() || isTogglingAutomation()"
                 (click)="onToggleAutomation($event)"
                 [title]="
@@ -267,15 +266,13 @@
                   [class.spin]="isTogglingAutomation()"
                 ></mat-icon>
                 <span>{{ schedule.humanReadable }}</span>
-                <span class="pill-divider">·</span>
+                <span>·</span>
                 @if (isAutomationStopping()) {
-                  <span class="next-run-text">{{ 'automation.nextRun.stopping' | translate }}</span>
+                  <span>{{ 'automation.nextRun.stopping' | translate }}</span>
                 } @else if (isAutomationDisabled()) {
-                  <span class="next-run-text">{{ 'automation.status.disabled' | translate }}</span>
+                  <span>{{ 'automation.status.disabled' | translate }}</span>
                 } @else if (nextRunFormatted(); as nextRun) {
-                  <span class="next-run-text"
-                    >{{ 'generalOverview.automations.nextRun' | translate }} {{ nextRun }}</span
-                  >
+                  <span>{{ 'generalOverview.automations.nextRun' | translate }} {{ nextRun }}</span>
                 }
               </button>
             }
@@ -285,7 +282,6 @@
                 type="button"
                 appPill
                 [tone]="automationStateTone() ?? 'accent'"
-                [class.disabled-automation]="isAutomationDisabled()"
                 [disabled]="isAutomationStopping() || isTogglingAutomation()"
                 (click)="onToggleAutomation($event)"
                 [title]="

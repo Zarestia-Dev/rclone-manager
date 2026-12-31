@@ -1,14 +1,3 @@
-header {
-  button[mat-icon-button] {
-    mat-icon {
-      transition: transform var(--transition-cubic);
-      &.starred {
-        transform: rotate(72deg);
-      }
-    }
-  }
-}
-
 .error-block {
   padding: var(--space-sm);
   background: rgba(var(--warn-color-rgb), 0.1);
@@ -75,14 +64,6 @@ header {
   flex-direction: column;
   gap: var(--space-xs);
 
-  .group-title {
-    margin: 0;
-    font-size: var(--font-size-md);
-    font-weight: 600;
-    color: var(--primary-color);
-    text-transform: uppercase;
-  }
-
   .prop-row {
     display: flex;
     justify-content: space-between;
@@ -104,9 +85,6 @@ header {
         background: var(--sidebar-bg-color);
         padding: var(--space-xxs) 6px;
         border-radius: var(--radius-xxs);
-        text-overflow: ellipsis;
-        overflow: hidden;
-        white-space: nowrap;
       }
     }
   }
@@ -204,13 +182,6 @@ header {
 
   .hash-error {
     @extend .error-block;
-  }
-
-  .no-hashes {
-    padding: var(--space-sm);
-    color: var(--dim-color);
-    font-size: var(--font-size-sm);
-    font-style: italic;
   }
 
   .bulk-instruction {

@@ -33,41 +33,7 @@
   flex-direction: column;
 }
 
-.card-section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-xs) var(--space-md);
-  background: var(--bg-elevated-1);
-  border-bottom: 1px solid var(--border-color);
-  min-height: var(--space-lg);
-
-  .header-info {
-    display: flex;
-    align-items: center;
-    gap: var(--space-xs);
-    color: var(--window-fg-color);
-
-    mat-icon {
-      width: var(--icon-size-sm);
-      height: var(--icon-size-sm);
-      font-size: var(--icon-size-sm);
-      color: var(--dim-color);
-    }
-
-    .card-section-title {
-      font-size: var(--font-size-sm);
-      font-weight: 600;
-      letter-spacing: 0.2px;
-    }
-  }
-}
-
 /* --- Provider Summary --- */
-.provider-summary .card-section-header {
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-}
 
 .provider-description {
   display: flex;
@@ -178,8 +144,6 @@
     font-weight: 500;
     color: var(--dim-color);
     max-width: 65%;
-    overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
 
     code {

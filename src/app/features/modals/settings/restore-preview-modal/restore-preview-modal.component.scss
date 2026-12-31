@@ -1,41 +1,18 @@
 // Info Cards
 .info-card {
+  flex-shrink: 0;
   background: var(--view-bg-color);
-  border-radius: var(--card-border-radius);
-  padding: var(--space-md);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
   box-shadow: var(--shadow-gnome);
-}
 
-.card-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  margin-bottom: var(--space-md);
-  padding-bottom: var(--space-sm);
-  border-bottom: 1px solid var(--card-shade-color);
-
-  h4 {
-    margin: 0;
-    font-size: var(--font-size-md);
-    font-weight: 600;
-    color: var(--window-fg-color);
-    flex: 1;
+  > :not(.panel-header, .user-note) {
+    padding: var(--space-md);
   }
 
-  .items-count {
-    font-size: var(--font-size-sm);
-    padding: var(--space-xxs) var(--space-sm);
-    background: rgba(var(--primary-color-rgb), 0.1);
-    color: var(--primary-color);
-    border-radius: var(--radius-md);
-    font-weight: 600;
+  > .user-note {
+    margin: var(--space-md);
   }
-}
-
-.card-icon {
-  width: var(--icon-size-sm);
-  height: var(--icon-size-sm);
-  color: var(--primary-color);
 }
 
 // Info Grid
@@ -99,24 +76,6 @@
     display: flex;
     align-items: center;
     gap: var(--space-xs);
-  }
-}
-
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xxs);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: var(--warn-color);
-
-  .badge-icon {
-    width: var(--icon-size-xs);
-    height: var(--icon-size-xs);
-  }
-
-  &.badge-default {
-    color: var(--dim-color);
   }
 }
 
@@ -197,13 +156,6 @@
     rgba(var(--warn-color-rgb), 0.03),
     rgba(var(--warn-color-rgb), 0.01)
   );
-
-  .card-header.warn {
-    .card-icon,
-    h4 {
-      color: var(--warn-color);
-    }
-  }
 }
 
 .password-content {

@@ -65,7 +65,7 @@
   .dry-run-workflow-btn {
     display: inline-flex;
     gap: 6px;
-    border-radius: var(--button-border-radius);
+    border-radius: var(--radius-sm);
     font-size: var(--font-size-sm);
     font-weight: 600;
     cursor: pointer;
@@ -168,7 +168,7 @@
     align-items: center;
     gap: 6px;
     padding: 0 var(--space-sm);
-    border-radius: var(--button-border-radius);
+    border-radius: var(--radius-sm);
     background: var(--hover-bg-color);
     box-shadow: 0 0 0 1px var(--border-color);
     color: var(--window-fg-color);

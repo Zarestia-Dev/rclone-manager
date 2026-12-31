@@ -3,19 +3,12 @@
 }
 
 // A long name is cut off before the button moves to a row of its own.
-.monitor-heading {
+.panel-heading {
   flex: 1 1 8rem;
 }
 
 .control-name {
   min-width: 0;
-
-  p {
-    margin: 0;
-    overflow-wrap: anywhere;
-    color: var(--dim-color-text);
-    font-size: var(--font-size-sm);
-  }
 }
 
 .control-action {
@@ -41,17 +34,15 @@
 
 .run-options {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-xs);
-  padding: var(--space-xs) var(--space-md);
   border-top: 1px solid var(--border-color);
-}
 
-.run-note {
-  margin: 0;
-  color: var(--tone-text);
-  font-size: var(--font-size-sm);
+  > * {
+    flex: 1 1 0;
+  }
+
+  > * + * {
+    border-inline-start: 1px solid var(--border-color);
+  }
 }
 
 // The paths keep the width they need; the disk usage goes under them on one line.
@@ -69,8 +60,13 @@
   }
 }
 
-@container monitor-card (max-width: 37.5rem) {
+@container monitor-card (max-width: 45rem) {
   .run-options {
-    padding-inline: var(--space-sm);
+    flex-direction: column;
+
+    > * + * {
+      border-inline-start: none;
+      border-top: 1px solid var(--border-color);
+    }
   }
 }

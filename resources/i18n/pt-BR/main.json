@@ -2099,9 +2099,10 @@
       "listed": "Listados",
       "transferStatistics": "Estatísticas de {{op}}",
       "dryRun": "Simulação (Dry Run)",
-      "dryRunActive": "Tentativa em modo de simulação (dry-run) está ativa – não serão feitas alterações",
+      "dryRunHint": "Mostra o que aconteceria. Nenhum arquivo é alterado.",
       "resync": "Resincronizar",
-      "resyncActive": "O Resync está ativo - realizando uma re-sincronização completa",
+      "resyncHint": "Recria a lista de arquivos dos dois lados. Necessário na primeira execução e após um erro.",
+      "reportHint": "Escolha quais listas de arquivos guardar de cada execução.",
       "remoteSettings": "Configurações do remoto",
       "indexSettings": "Configurações de Listagens de Diretório",
       "indexDesc": "Grava listagens navegáveis nas pastas para sites estáticos"

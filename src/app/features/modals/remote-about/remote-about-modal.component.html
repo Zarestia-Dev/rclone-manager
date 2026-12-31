@@ -20,10 +20,10 @@
       <div class="tab-content">
         @if (provider(); as providerInfo) {
           <section class="card-section provider-summary">
-            <div class="card-section-header">
-              <div class="header-info">
+            <div class="panel-header">
+              <div class="panel-heading">
                 <mat-icon [svgIcon]="iconService.getIconName(data.remote.type)" />
-                <span class="card-section-title">{{ providerName() }}</span>
+                <h2>{{ providerName() }}</h2>
               </div>
               @if (providerTier(); as tier) {
                 <span
@@ -62,12 +62,10 @@
           <!-- Storage Card -->
           @let usage = diskUsage();
           <div class="card-section">
-            <div class="card-section-header">
-              <div class="header-info">
+            <div class="panel-header">
+              <div class="panel-heading">
                 <mat-icon svgIcon="hard-drive"></mat-icon>
-                <span class="card-section-title">{{
-                  'fileBrowser.properties.storage' | translate
-                }}</span>
+                <h2>{{ 'fileBrowser.properties.storage' | translate }}</h2>
               </div>
               <button
                 type="button"
@@ -168,12 +166,10 @@
 
           <!-- Basic Info Boxed List -->
           <div class="card-section">
-            <div class="card-section-header">
-              <div class="header-info">
+            <div class="panel-header">
+              <div class="panel-heading">
                 <mat-icon svgIcon="circle-info"></mat-icon>
-                <span class="card-section-title">{{
-                  'fileBrowser.properties.title' | translate
-                }}</span>
+                <h2>{{ 'fileBrowser.properties.title' | translate }}</h2>
               </div>
             </div>
             <div class="info-list">
@@ -185,7 +181,7 @@
               </div>
               <div class="info-row">
                 <span class="info-label">{{ 'fileBrowser.remoteAbout.rootPath' | translate }}</span>
-                <span class="info-value">
+                <span class="info-value truncate">
                   <code [attr.title]="root()">{{ root() }}</code>
                 </span>
               </div>
@@ -200,12 +196,10 @@
 
           <!-- Supported Hashes -->
           <div class="card-section">
-            <div class="card-section-header">
-              <div class="header-info">
+            <div class="panel-header">
+              <div class="panel-heading">
                 <mat-icon svgIcon="shield"></mat-icon>
-                <span class="card-section-title">{{
-                  'fileBrowser.remoteAbout.supportedHashes' | translate
-                }}</span>
+                <h2>{{ 'fileBrowser.remoteAbout.supportedHashes' | translate }}</h2>
               </div>
               @if (hashes().length > 0) {
                 <span appPill tone="primary" size="xs">{{ hashes().length }}</span>

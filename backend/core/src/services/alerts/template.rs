@@ -154,12 +154,9 @@ impl TemplateContext {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::TemplateContext;
-    use serde_json::Value;
-
-    fn sample_context() -> TemplateContext {
-        TemplateContext {
+impl TemplateContext {
+    pub fn sample() -> Self {
+        Self {
             title: "Title".to_string(),
             body: "Body".to_string(),
             severity: "warning".to_string(),
@@ -178,10 +175,16 @@ mod tests {
             destination: Some("destination".to_string()),
         }
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TemplateContext;
+    use serde_json::Value;
 
     #[test]
     fn render_exposes_json_for_templates() {
-        let ctx = sample_context();
+        let ctx = TemplateContext::sample();
         let rendered = ctx.render_body(r#"{"payload": {{{json}}}}"#);
 
         let parsed: Value = serde_json::from_str(&rendered).expect("rendered JSON should parse");
@@ -216,7 +219,7 @@ mod tests {
         let ctx = TemplateContext {
             title: "Sync of \"R&D\" failed".to_string(),
             body: "can't open <a>:\n\"C:\\x\" = şarkı".to_string(),
-            ..sample_context()
+            ..TemplateContext::sample()
         };
         let text = format!("{}: {}", ctx.title, ctx.body);
         assert_eq!(ctx.render("{{title}}: {{body}}"), text);
@@ -242,7 +245,7 @@ mod tests {
 
     #[test]
     fn env_map_serializes_alert_json_once() {
-        let ctx = sample_context();
+        let ctx = TemplateContext::sample();
         let env_map = ctx.to_env_map();
         let alert_json = env_map.get("ALERT_JSON").expect("ALERT_JSON should exist");
 

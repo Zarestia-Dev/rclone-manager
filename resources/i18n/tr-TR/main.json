@@ -2099,9 +2099,10 @@
       "listed": "Listelenenler",
       "transferStatistics": "{{op}} İstatistikleri",
       "dryRun": "Simülasyon",
-      "dryRunActive": "Simülasyon etkin - hiçbir değişiklik yapılmayacak",
+      "dryRunHint": "Neler olacağını gösterir. Hiçbir dosya değişmez.",
       "resync": "Yeniden Senkronize Et",
-      "resyncActive": "Yeniden senkronizasyon etkin - tam yeniden senkronizasyon gerçekleştiriliyor",
+      "resyncHint": "İki taraftaki dosya listesini yeniden oluşturur. İlk çalıştırmada ve hatadan sonra gerekir.",
+      "reportHint": "Her çalıştırmadan saklanacak dosya listelerini seçin.",
       "remoteSettings": "Uzak Bağlantı Ayarları",
       "indexSettings": "Dizin Listeleri Ayarları",
       "indexDesc": "Statik web siteleri için klasörlere göz atılabilir listeler yazar"

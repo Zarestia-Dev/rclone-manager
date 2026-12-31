@@ -5,7 +5,6 @@
   [class.is-drag-target]="dragDropService.isDragging()"
   [style.--pan-x.px]="viewport().x"
   [style.--pan-y.px]="viewport().y"
-  [style.--zoom]="viewport().zoom"
   (pointerdown)="onPointerDown($event)"
   (wheel)="onCanvasWheel($event)"
   (contextmenu)="$event.preventDefault()"

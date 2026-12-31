@@ -32,11 +32,11 @@
 </header>
 
 <main class="dull" [formGroup]="form" [inert]="isSaving()">
-  <mat-sidenav-container class="editor-sidenav-container">
+  <mat-sidenav-container class="modal-sidenav-container">
     <mat-sidenav
       #sidenav
       [opened]="isSidebarOpen()"
-      (openedChange)="isSidebarOpen.set($event)"
+      (closedStart)="isSidebarOpen.set(false)"
       [mode]="sidebarMode()"
       class="modal-sidebar"
     >
@@ -62,7 +62,7 @@
           <button
             mat-list-item
             [activated]="showSearch()"
-            (click)="toggleSearch()"
+            (click)="toggleTool('search')"
             [attr.title]="'shared.search.toggle' | translate"
           >
             <mat-icon matListItemIcon svgIcon="search"></mat-icon>
@@ -72,7 +72,7 @@
           <button
             mat-list-item
             [activated]="showCliImport()"
-            (click)="toggleCliImport()"
+            (click)="toggleTool('cliImport')"
             [attr.title]="'wizards.cliImport.title' | translate"
           >
             <mat-icon matListItemIcon svgIcon="terminal"></mat-icon>
@@ -82,7 +82,7 @@
           <button
             mat-list-item
             [activated]="showObscureTool()"
-            (click)="toggleObscureTool()"
+            (click)="toggleTool('obscure')"
             [attr.title]="'wizards.obscure.title' | translate"
           >
             <mat-icon matListItemIcon svgIcon="lock"></mat-icon>
@@ -102,7 +102,7 @@
     <mat-sidenav-content class="modal-content">
       <app-search-container
         [visible]="showSearch()"
-        (searchToggle)="toggleSearch()"
+        (searchToggle)="toggleTool('search')"
         [searchText]="searchQuery()"
         (searchTextChange)="searchQuery.set($event)"
         [placeholder]="'shared.search.placeholder'"

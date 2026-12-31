@@ -210,7 +210,7 @@ export class NautilusDragDropService {
         bg.style.cssText = `
           position: absolute; top: ${(bgCards - step) * GHOST_STACK_OFFSET}px;
           left: ${step * GHOST_STACK_OFFSET}px; width: ${GHOST_CARD_W}px; height: ${GHOST_CARD_H}px;
-          border-radius: var(--card-border-radius); background: var(--sidebar-bg-color);
+          border-radius: var(--radius-sm); background: var(--sidebar-bg-color);
           border: 1px solid var(--card-shade-color); box-sizing: border-box;
           opacity: ${opacity};
         `;
@@ -224,7 +224,7 @@ export class NautilusDragDropService {
       position: absolute; top: ${bgCards * GHOST_STACK_OFFSET}px; left: 0;
       width: ${GHOST_CARD_W}px; height: ${GHOST_CARD_H}px; display: flex;
       align-items: center; gap: var(--space-xs); padding: 0 var(--space-sm);
-      border-radius: var(--card-border-radius); background: var(--popover-bg-color);
+      border-radius: var(--radius-sm); background: var(--popover-bg-color);
       border: 1px solid var(--card-shade-color); box-sizing: border-box; overflow: hidden;
     `;
 

@@ -1,10 +1,6 @@
 @use "../../../../styles/mixins" as *;
 
 // The main area holds the side list and the editor, each scrolling on its own.
-main.dull {
-  overflow: hidden;
-}
-
 // Beside the close button, without moving the title out of the middle.
 .show-tip {
   position: absolute;
@@ -13,13 +9,6 @@ main.dull {
 
 .load-error {
   padding: var(--space-md);
-}
-
-.modal-sidenav-container {
-  flex: 1;
-  width: 100%;
-  height: 100%;
-  background: var(--window-bg-color);
 }
 
 .modal-sidebar {

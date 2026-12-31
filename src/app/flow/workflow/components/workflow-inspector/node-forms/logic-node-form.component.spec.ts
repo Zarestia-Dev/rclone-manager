@@ -358,20 +358,6 @@ describe('LogicNodeFormComponent', () => {
       config: { cronExpression: '0 2 * * *' },
     };
 
-    it('computes cron validity and readable format for schedule_wait', () => {
-      fixture.componentRef.setInput('node', scheduleWaitNode);
-      fixture.componentRef.setInput('nodeConfig', { cronExpression: '0 2 * * *' });
-      fixture.detectChanges();
-
-      expect(component.isCronInvalid()).toBe(false);
-      expect(component.cronHumanReadable()).toBeTruthy();
-
-      // invalid cron test
-      fixture.componentRef.setInput('nodeConfig', { cronExpression: 'invalid-cron-format' });
-      fixture.detectChanges();
-      expect(component.isCronInvalid()).toBe(true);
-    });
-
     it('emits openDetailed when openDetailed is triggered', () => {
       fixture.componentRef.setInput('node', scheduleWaitNode);
       fixture.detectChanges();

@@ -2075,9 +2075,10 @@
       "listed": "一覧取得数",
       "transferStatistics": "{{op}} 統計情報",
       "dryRun": "テスト実行 (dryRun)",
-      "dryRunActive": "テスト実行が有効です - 変更は一切行われません",
+      "dryRunHint": "実行した場合の結果を表示します。ファイルは変更されません。",
       "resync": "再同期",
-      "resyncActive": "再同期が有効です - 完全な再同期を実行しています",
+      "resyncHint": "両側のファイル一覧を作り直します。初回の実行時とエラーの後に必要です。",
+      "reportHint": "実行ごとに残すファイル一覧を選択します。",
       "remoteSettings": "リモート設定",
       "indexSettings": "ディレクトリ一覧設定",
       "indexDesc": "静的ウェブサイト向けに閲覧用の一覧をフォルダーへ書き込みます"

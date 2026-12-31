@@ -25,7 +25,7 @@
   <mat-sidenav-container class="modal-sidenav-container">
     <mat-sidenav
       [opened]="isSidebarOpen()"
-      (openedChange)="isSidebarOpen.set($event)"
+      (closedStart)="isSidebarOpen.set(false)"
       [mode]="sidebarMode()"
       class="modal-sidebar"
     >

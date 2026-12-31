@@ -1,0 +1,74 @@
+@use "mixins" as *;
+
+// The one header of a card: `.panel-header` holds a `.panel-heading` (icon, h2, optional text and
+// pills) and, at its end, what acts on the card. Expansion panels get the same look below.
+$height: 3.5rem;
+
+.panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-md);
+  box-sizing: border-box;
+  min-height: $height;
+  padding: var(--space-xs) var(--space-md);
+
+  &:not(:last-child) {
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  + mat-card-content {
+    padding-top: var(--space-md);
+  }
+}
+
+.panel-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+
+  h2 {
+    @include card-title;
+  }
+
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+    color: var(--dim-color-text);
+    font-size: var(--font-size-sm);
+  }
+
+  > mat-icon {
+    flex-shrink: 0;
+    color: var(--mat-sys-primary);
+  }
+}
+
+// `:where` keeps these weak, so a panel with a layout of its own can still set it.
+mat-expansion-panel:where(:not(.dull)) {
+  // Material makes an open header higher, which moves its title when the panel is toggled.
+  --mat-expansion-header-collapsed-state-height: auto;
+  --mat-expansion-header-expanded-state-height: auto;
+
+  .mat-expansion-panel-header {
+    box-sizing: border-box;
+    min-height: $height;
+    padding: var(--space-xs) var(--space-md);
+  }
+
+  .mat-expansion-panel-body {
+    padding: 0 var(--space-md) var(--space-md);
+  }
+
+  mat-panel-title {
+    gap: var(--space-xs);
+    @include card-title;
+
+    > mat-icon {
+      flex-shrink: 0;
+      color: var(--mat-sys-primary);
+    }
+  }
+}

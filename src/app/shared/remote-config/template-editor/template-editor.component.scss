@@ -27,20 +27,8 @@
   gap: var(--space-sm);
 
   h2 {
-    margin: 0;
-    font-size: var(--font-size-lg);
+    @include card-title;
   }
-}
-
-main {
-  overflow: hidden;
-}
-
-.editor-sidenav-container {
-  flex: 1;
-  width: 100%;
-  height: 100%;
-  background: var(--window-bg-color);
 }
 
 .modal-sidebar {

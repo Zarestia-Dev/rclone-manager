@@ -1,3 +1,5 @@
+@use "../../../../styles/mixins" as *;
+
 :host {
   display: block;
   min-width: 0;
@@ -15,7 +17,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-md);
-  margin-bottom: var(--panel-gap);
+  margin-bottom: var(--space-xl);
   align-self: center;
   max-width: 100%;
 
@@ -88,7 +90,7 @@
   justify-content: center;
   width: var(--icon-container-size);
   height: var(--icon-container-size);
-  border-radius: var(--icon-radius);
+  border-radius: var(--radius-md);
   background: var(--sidebar-bg-color);
   transition: var(--transition-standard);
 
@@ -228,7 +230,7 @@
 
 .operation-monitor,
 .configuration-content {
-  gap: var(--panel-gap);
+  gap: var(--space-xl);
   padding: var(--space-md);
 
   .serves-grid {
@@ -237,7 +239,7 @@
     gap: var(--space-md);
     padding: var(--space-md);
     background: var(--view-bg-color);
-    border-radius: var(--card-border-radius);
+    border-radius: var(--radius-sm);
     box-shadow: var(--shadow-gnome);
   }
 }
@@ -270,7 +272,7 @@
 .settings-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--panel-gap);
+  gap: var(--space-xl);
   align-items: start;
 }
 
@@ -288,10 +290,7 @@
     gap: var(--space-xxs);
 
     .group-title {
-      margin: 0;
-      font-size: var(--font-size-lg);
-      color: var(--window-fg-color);
-      font-weight: 500;
+      @include card-title;
     }
 
     .group-description {
@@ -304,7 +303,7 @@
   .group-panels {
     display: flex;
     flex-direction: column;
-    gap: var(--panel-gap);
+    gap: var(--space-xl);
   }
 }
 

@@ -4,11 +4,7 @@
 
 // Labels & Headings
 .section-label {
-  font-size: var(--font-size-md);
-  font-weight: 600;
-  color: var(--window-fg-color);
   margin: 0 0 var(--space-sm);
-  display: block;
 }
 
 // Form Field Icons
@@ -84,21 +80,20 @@ $category-colors: (
 
 // Export Type Accordion Panel
 .export-type-panel {
-  background: var(--view-bg-color) !important;
+  background: var(--view-bg-color);
   border-radius: var(--radius-md) !important;
   box-shadow: var(--shadow-gnome);
   overflow: hidden;
   transition: var(--transition-fast);
 
   ::ng-deep .mat-expansion-panel-body {
-    padding: 0 !important;
+    padding: 0;
   }
 
   .mat-expansion-panel-header {
     @extend %option-content-layout;
     padding: var(--space-sm) var(--space-md);
-    height: auto !important;
-    min-height: 52px !important;
+    height: auto;
     transition: var(--transition-fast);
 
     &:hover {

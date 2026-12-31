@@ -4,26 +4,18 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { RepairService } from './repair.service';
-import { BackendService } from '../infrastructure/system/backend.service';
 import { InstallationService } from '../settings/installation.service';
 import { REPAIR_UI_CONFIG } from './repair-ui.config';
 import { ApiClientService } from '../infrastructure/platform/api-client.service';
 
 describe('RepairService', () => {
   let service: RepairService;
-  let backendServiceMock: Partial<BackendService>;
   let installationServiceMock: Partial<InstallationService>;
 
   beforeEach(() => {
-    backendServiceMock = {
-      updateLocalBackendPort: vi.fn().mockResolvedValue(undefined),
-    };
     installationServiceMock = {
       installRclone: vi.fn().mockResolvedValue('success'),
-      cancelRcloneInstall: vi.fn().mockResolvedValue(undefined),
       installMountPlugin: vi.fn().mockResolvedValue('success'),
-      cancelMountPluginInstall: vi.fn().mockResolvedValue(undefined),
-      isCancellationError: vi.fn().mockReturnValue(false),
     };
 
     TestBed.configureTestingModule({
@@ -31,7 +23,6 @@ describe('RepairService', () => {
         RepairService,
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: BackendService, useValue: backendServiceMock },
         { provide: InstallationService, useValue: installationServiceMock },
         { provide: TranslateService, useValue: { instant: (k: string): string => k } },
       ],
@@ -60,6 +51,13 @@ describe('RepairService', () => {
     invoke.mockResolvedValueOnce(false).mockResolvedValueOnce(51905);
     expect(await service.checkPortAvailable(51900)).toBe(false);
     expect(await service.findNextAvailablePort(51901)).toBe(51905);
+  });
+
+  it('installs what is missing', async () => {
+    await service.executeRepair('rclone_version');
+    expect(installationServiceMock.installRclone).toHaveBeenCalledOnce();
+    await service.executeRepair('mount_plugin');
+    expect(installationServiceMock.installMountPlugin).toHaveBeenCalledOnce();
   });
 
   it('refuses a repair that needs input', async () => {

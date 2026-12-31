@@ -52,7 +52,7 @@
           <mat-icon [svgIcon]="item.icon" class="action-icon"></mat-icon>
         }
         <div class="label-group">
-          <span class="action-label">{{ item.label | translate }}</span>
+          <span class="action-label truncate">{{ item.label | translate }}</span>
           @if (item.subLabel) {
             <span class="action-sublabel">({{ item.subLabel }})</span>
           }

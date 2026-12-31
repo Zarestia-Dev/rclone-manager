@@ -1,3 +1,5 @@
+@use "../../styles/mixins" as *;
+
 .workspace-container {
   display: flex;
   flex-direction: column;
@@ -28,24 +30,7 @@
     position: absolute;
     top: var(--space-xs);
     left: var(--space-xs);
-    z-index: 1000;
-    padding: var(--space-xs) var(--space-md);
-    border-radius: var(--radius-xs);
-    background: var(--popover-bg-color);
-    color: var(--window-fg-color);
-    box-shadow: var(--shadow-popover);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-
-    &:not(:focus) {
-      clip-path: inset(50%);
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      overflow: hidden;
-      white-space: nowrap;
-    }
+    @include skip-link;
   }
 
   .workspace-content {
@@ -191,13 +176,13 @@
     left: 50%;
     transform: translateX(-50%);
     gap: var(--space-xs);
-    padding: var(--space-xxs) var(--title-bar-padding);
+    padding: var(--space-xxs) var(--space-xs);
 
     .tab-btn {
       width: var(--titlebar-height);
       height: var(--titlebar-height);
       padding: 0;
-      border-radius: var(--button-border-radius);
+      border-radius: var(--radius-sm);
       transition: var(--transition-fast);
 
       .tab-label {

@@ -13,7 +13,7 @@
   flex-direction: column;
   gap: var(--space-xs);
   background-color: var(--view-bg-color);
-  border-radius: var(--border-radius);
+  border-radius: var(--radius-xs);
   box-shadow: var(--box-shadow);
   padding: var(--space-sm);
 
@@ -32,7 +32,7 @@
     gap: var(--space-sm);
     background-color: var(--card-bg-color);
     box-shadow: 0 0 0 1px var(--border-color);
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-xs);
     padding: var(--space-xs) var(--space-sm);
 
     .obscured-val {

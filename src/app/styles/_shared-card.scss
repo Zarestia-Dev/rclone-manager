@@ -5,7 +5,7 @@
   transition: var(--transition-standard);
   background: var(--window-bg-color);
   box-shadow: var(--box-shadow);
-  border-radius: var(--card-border-radius-large);
+  border-radius: var(--radius-md);
 
   &:hover {
     background: var(--hover-bg-color);
@@ -51,7 +51,7 @@
     justify-content: center;
     width: var(--icon-size-xl);
     height: var(--icon-size-xl);
-    border-radius: var(--card-border-radius);
+    border-radius: var(--radius-sm);
     background: var(--bg-elevated-4);
     transition: var(--transition-standard);
     flex-shrink: 0;

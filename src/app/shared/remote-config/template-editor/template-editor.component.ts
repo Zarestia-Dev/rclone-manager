@@ -51,7 +51,7 @@ import { syncResponsiveSidebar } from 'src/app/shared/utils';
 import { AlertBannerComponent } from '../../components/alert-banner/alert-banner.component';
 import { SearchContainerComponent } from '../../components/search-container/search-container.component';
 import { CliImportComponent } from '../cli-import/cli-import.component';
-import { ConfigEditorTools } from '../config-editor-tools';
+import { ConfigEditorTools, EditorTool } from '../config-editor-tools';
 import { ObscureToolComponent } from '../obscure-tool/obscure-tool.component';
 import { ConfigFormSkeletonComponent } from '../config-form-skeleton/config-form-skeleton.component';
 import { FlagConfigStepComponent } from '../flag-config-step/flag-config-step.component';
@@ -385,21 +385,11 @@ export class TemplateEditorComponent implements OnInit {
 
   select(key: string): void {
     this.activeKey.set(key);
-    if (this.sidebarMode() === 'over') this.isSidebarOpen.set(false);
-  }
-
-  toggleSearch(): void {
-    this.tools.toggle('search');
     this.closeSidebarIfOver();
   }
 
-  toggleCliImport(): void {
-    this.tools.toggle('cliImport');
-    this.closeSidebarIfOver();
-  }
-
-  toggleObscureTool(): void {
-    this.tools.toggle('obscure');
+  toggleTool(tool: EditorTool): void {
+    this.tools.toggle(tool);
     this.closeSidebarIfOver();
   }
 

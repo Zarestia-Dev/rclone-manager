@@ -21,6 +21,7 @@
 @use "app/styles/card-primary-action";
 @use "app/styles/header-controls";
 @use "app/styles/monitor-card";
+@use "app/styles/panel-header";
 
 // .cdk-visually-hidden: text for screen readers only, such as the page headings.
 @include cdk.a11y-visually-hidden();
@@ -133,7 +134,6 @@
   --success-color: var(--gnome-green-5);
 
   // Warning Colors (Yellow)
-  --warning-bg-color: var(--gnome-yellow-5);
   --warning-fg-color: rgba(0, 0, 0, 0.8);
   --warning-color: var(--gnome-yellow-5);
 
@@ -218,7 +218,6 @@
   --success-color: var(--gnome-green-1);
 
   // Warning Colors
-  --warning-bg-color: #cd9309;
   --warning-color: var(--gnome-yellow-1);
 
   // Destructive/Error Colors
@@ -540,33 +539,13 @@ $dark-theme: (
   --radius-circle: 50%;
 
   // Component-specific radius aliases
-  --border-radius: var(--radius-xs);
-  --button-border-radius: var(--radius-sm);
-  --input-border-radius: var(--radius-md);
-  --card-border-radius: var(--radius-sm);
-  --panel-radius: var(--radius-sm);
-  --modal-radius: var(--radius-md);
   --app-border-radius: var(--radius-md);
-  --icon-radius: var(--radius-md);
-  --item-radius: var(--radius-sm);
-  --card-border-radius-large: var(--radius-md);
 
   // Spacing Aliases
-  --title-bar-padding: var(--space-xs);
-  --banner-padding: var(--space-sm);
-  --item-padding: var(--space-md);
-  --header-gap: var(--space-md);
-  --button-gap: var(--space-md);
-  --panel-gap: var(--space-xl);
-  --section-gap: var(--space-2xl);
 
   // Padding Aliases
-  --panel-padding: var(--space-xl);
-  --modal-padding: var(--space-2xl);
 
   // Mobile Responsive
-  --panel-padding-mobile: var(--space-md);
-  --section-gap-mobile: var(--space-lg);
 
   // Layout Constants
   --titlebar-height: 40px;
@@ -596,7 +575,6 @@ $dark-theme: (
   --icon-container-size: 68px;
 
   // Typography Scale
-  --font-size-3xl: 2rem;
   --font-size-2xl: 1.5rem;
   --font-size-xl: 1.25rem;
   --font-size-lg: 1.125rem;
@@ -604,11 +582,9 @@ $dark-theme: (
   --font-size-md: 0.875rem;
   --font-size-sm: 0.75rem;
   --font-size-xs: 0.625rem;
-  --font-size-xxs: 0.5rem;
 
   // Opacity Scale
   --active-opacity: 0.1;
-  --inactive-opacity: 0.02;
 
   // Transition Scale
   --transition-fast: all 0.2s ease;
@@ -651,26 +627,6 @@ $dark-theme: (
     );
 
   -webkit-font-smoothing: antialiased;
-
-  mat-card-header {
-    display: flex;
-    align-items: center;
-    padding: var(--space-md);
-    justify-content: space-between;
-
-    mat-card-title {
-      display: flex;
-      align-items: center;
-      gap: var(--space-sm);
-      color: var(--window-fg-color);
-      font-weight: 500;
-      font-size: var(--font-size-md);
-
-      mat-icon {
-        color: var(--primary-color);
-      }
-    }
-  }
 }
 
 // libadwaita's high contrast style raises dim text from 55% to 90% of the foreground. Follow the
@@ -790,7 +746,7 @@ body {
   );
 
   .mat-mdc-form-field .mat-mdc-text-field-wrapper {
-    border-radius: var(--input-border-radius);
+    border-radius: var(--radius-md);
 
     button {
       margin-right: var(--space-xs);
@@ -811,11 +767,11 @@ body {
 
   @include mat.button-overrides(
     (
-      filled-container-shape: var(--button-border-radius),
-      outlined-container-shape: var(--button-border-radius),
-      tonal-container-shape: var(--button-border-radius),
-      text-container-shape: var(--button-border-radius),
-      protected-container-shape: var(--button-border-radius),
+      filled-container-shape: var(--radius-sm),
+      outlined-container-shape: var(--radius-sm),
+      tonal-container-shape: var(--radius-sm),
+      text-container-shape: var(--radius-sm),
+      protected-container-shape: var(--radius-sm),
       // Text and outlined buttons put their label straight on the background, so they use the
       // tone's text colour, not its fill (white on green was 2.1:1).
       outlined-label-text-color: var(--button-text-color),
@@ -828,14 +784,14 @@ body {
 
   @include mat.fab-overrides(
     (
-      container-shape: var(--button-border-radius),
-      extended-container-shape: var(--button-border-radius),
+      container-shape: var(--radius-sm),
+      extended-container-shape: var(--radius-sm),
     )
   );
 
   @include mat.icon-button-overrides(
     (
-      container-shape: var(--button-border-radius),
+      container-shape: var(--radius-sm),
     )
   );
 
@@ -862,13 +818,13 @@ body {
 
   @include mat.dialog-overrides(
     (
-      container-shape: var(--modal-radius),
+      container-shape: var(--radius-md),
     )
   );
 
   @include mat.autocomplete-overrides(
     (
-      container-shape: var(--input-border-radius),
+      container-shape: var(--radius-md),
     )
   );
 
@@ -1454,16 +1410,8 @@ mat-accordion:not(.dull) {
     margin-right: 0;
   }
 
-  mat-panel-title {
-    gap: var(--space-sm);
-  }
-
   mat-panel-description {
     flex: 0 1 auto;
-  }
-
-  .mat-expansion-panel-header {
-    min-height: 72px;
   }
 
   .mat-expansion-panel-header-description {

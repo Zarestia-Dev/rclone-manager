@@ -24,15 +24,27 @@ describe('CronSummaryCardComponent', () => {
     expect(el.textContent).toContain('0 2 * * *');
   });
 
-  it('renders custom cron expression and human readable text', () => {
+  it('puts the expression in words', () => {
     fixture.componentRef.setInput('cronExpression', '*/5 * * * *');
-    fixture.componentRef.setInput('cronHumanReadable', 'Every 5 minutes');
-    fixture.componentRef.setInput('isCronInvalid', false);
     fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent;
+    expect(text).toContain('*/5 * * * *');
+    expect(text).toContain('Every 5 minutes');
+  });
 
-    const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('*/5 * * * *');
-    expect(el.textContent).toContain('Every 5 minutes');
+  it('says that an expression is invalid', () => {
+    fixture.componentRef.setInput('cronExpression', 'invalid-cron');
+    fixture.detectChanges();
+    const warning = (fixture.nativeElement as HTMLElement).querySelector('.text-warn');
+    expect(warning?.textContent).toContain('flow.workflow.inspector.invalidCron');
+  });
+
+  it('falls back to the daily schedule for a node without an expression', () => {
+    fixture.componentRef.setInput('cronExpression', undefined);
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent;
+    expect(text).toContain('0 2 * * *');
+    expect(text).toContain('flow.workflow.inspector.cronDaily');
   });
 
   it('emits openDetailed on button click', () => {

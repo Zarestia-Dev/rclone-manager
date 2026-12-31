@@ -17,11 +17,12 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { EMPTY, exhaustMap, filter, switchMap, timer } from 'rxjs';
-import { FormatEtaPipe, FormatFileSizePipe } from '@app/pipes';
-import { HasStarter, JOB_STATUS, PillTone, profileOf, quickRunIdOf } from '@app/types';
+import { FormatEtaPipe, FormatFileSizePipe, FormatTimePipe } from '@app/pipes';
+import { HasStarter, PillTone, profileOf, quickRunIdOf } from '@app/types';
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 import { translateRcloneOption } from 'src/app/services/i18n/rclone-option-translation';
 import { RcloneStatusService } from 'src/app/services/infrastructure/maintenance/rclone-status.service';
@@ -33,14 +34,10 @@ import { FlagConfigService } from 'src/app/services/remote/flag-config.service';
 import { RcloneValueMapperService } from 'src/app/services/remote/rclone-value-mapper.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
 import { AlertBannerComponent } from '../../components/alert-banner/alert-banner.component';
-import { KpiStripComponent } from '../../components/kpi-strip/kpi-strip.component';
 import { SearchContainerComponent } from '../../components/search-container/search-container.component';
 import { SettingRowComponent } from '../../components/setting-row/setting-row.component';
 import { StripTab, TabStripComponent } from '../../components/tab-strip/tab-strip.component';
-import { PillDirective } from '../../directives/pill.directive';
-import { ActivityProgressComponent } from '../transfer-activity-panel/activity-progress.component';
 import { splitPath } from '../transfer-activity-panel/activity.utils';
-import { MonitorKpi, percent } from '../../utils/job-monitor.util';
 import {
   bytesLeft,
   HOLD_EXPIRY,
@@ -52,6 +49,7 @@ import {
 } from '../../utils/vfs.util';
 
 const POLL_MS = 3000;
+const ROWS_SHOWN = 5;
 
 type VfsTab = 'uploads' | 'cache' | 'settings';
 
@@ -73,22 +71,21 @@ interface VfsSetting {
   selector: 'app-vfs-control-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ActivityProgressComponent,
-    KpiStripComponent,
     SearchContainerComponent,
     SettingRowComponent,
     AlertBannerComponent,
     CdkMenuModule,
     FormatEtaPipe,
     FormatFileSizePipe,
+    FormatTimePipe,
     FormsModule,
     MatButtonModule,
     MatCardModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatProgressBarModule,
     MatSelectModule,
-    PillDirective,
     TabStripComponent,
     TranslatePipe,
   ],
@@ -156,57 +153,29 @@ export class VfsControlPanelComponent {
       ? queueRows(snapshot.queue, this.status.jobStats().transferring ?? [], snapshot.stats.fs)
       : [];
   });
+  /** The running uploads first: they are what changes. */
   protected readonly rows = computed(() =>
-    this.queue().map(row => ({
-      ...row,
-      ...splitPath(row.name),
-      progress: row.transfer && {
-        ...row.transfer,
-        status: JOB_STATUS.Running,
-        isPreparing: false,
-      },
-    }))
+    this.queue()
+      .map(row => ({ ...row, base: splitPath(row.name).base }))
+      .sort((a, b) => Number(b.uploading) - Number(a.uploading))
   );
-  protected readonly waiting = computed(() => this.queue().filter(row => !row.uploading));
+  protected readonly allRows = signal(false);
+  protected readonly shownRows = computed(() =>
+    this.allRows() ? this.rows() : this.rows().slice(0, ROWS_SHOWN)
+  );
+  /** What waits for its time. A file that is due already goes as soon as a slot is free. */
+  protected readonly postponed = computed(() =>
+    this.queue().filter(row => !row.uploading && row.state !== 'due')
+  );
 
-  protected readonly kpis = computed<MonitorKpi[]>(() => {
-    const cache = this.snapshot()?.stats.diskCache;
-    if (!cache) return [];
+  protected readonly left = computed(() => bytesLeft(this.queue()));
+  protected readonly speed = computed(() =>
+    this.queue().reduce((sum, row) => sum + (row.transfer?.speed ?? 0), 0)
+  );
+  /** Undefined without a limit, for which rclone reports -1. */
+  protected readonly cacheLimit = computed(() => {
     const limit = Number(this.snapshot()?.stats.opt['CacheMaxSize']);
-    const speed = this.queue().reduce((sum, row) => sum + (row.transfer?.speed ?? 0), 0);
-    return [
-      {
-        key: 'cache',
-        labelKey: 'shared.vfsControl.tabs.cache',
-        format: 'bytes',
-        value: cache.bytesUsed,
-        // Without a limit rclone reports -1.
-        ...(limit > 0 && {
-          progress: percent(cache.bytesUsed, limit),
-          subs: [{ key: 'shared.vfsControl.cache.limit', value: limit, format: 'bytes' as const }],
-        }),
-      },
-      {
-        key: 'files',
-        labelKey: 'shared.vfsControl.cache.files',
-        format: 'count',
-        value: cache.files,
-      },
-      {
-        key: 'left',
-        labelKey: 'shared.vfsControl.queue.toUpload',
-        format: 'bytes',
-        value: bytesLeft(this.queue()),
-        subs: speed > 0 ? [{ value: speed, format: 'rate' }] : [],
-      },
-      {
-        key: 'errors',
-        labelKey: 'shared.monitor.kpi.errors',
-        format: 'count',
-        value: cache.erroredFiles,
-        tone: cache.erroredFiles > 0 ? 'warn' : undefined,
-      },
-    ];
+    return limit > 0 ? limit : undefined;
   });
 
   protected readonly tab = signal<VfsTab>('uploads');
@@ -265,8 +234,7 @@ export class VfsControlPanelComponent {
       };
     });
   });
-  /** What was changed comes first; a default is rarely what someone looks for. */
-  protected readonly shownSettings = computed(() => {
+  private readonly foundSettings = computed(() => {
     const term = this.settingsSearch().trim().toLowerCase();
     // The poll interval has a field of its own when it can be changed.
     const ownField = this.pollIntervalInput() === null ? '' : 'PollInterval';
@@ -277,6 +245,17 @@ export class VfsControlPanelComponent {
       )
       .sort((a, b) => Number(b.changed) - Number(a.changed));
   });
+  protected readonly allSettings = signal(false);
+  /** Only what was changed, until all are asked for or searched: a default is rarely looked for. */
+  protected readonly shownSettings = computed(() => {
+    const found = this.foundSettings();
+    const changed = found.filter(setting => setting.changed);
+    const all = this.allSettings() || !!this.settingsSearch().trim() || changed.length === 0;
+    return all ? found : changed;
+  });
+  protected readonly hiddenSettings = computed(
+    () => this.foundSettings().length - this.shownSettings().length
+  );
 
   private readonly pollInterval = resource({
     params: () => (this.indexed() ? undefined : this.selected()),
@@ -344,7 +323,7 @@ export class VfsControlPanelComponent {
 
   protected uploadAll(): Promise<void> {
     return this.run(async name => {
-      for (const row of this.waiting()) {
+      for (const row of this.postponed()) {
         await this.vfs.setQueueExpiry(name, row.id, UPLOAD_NOW_EXPIRY, false);
       }
     });

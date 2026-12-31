@@ -10,7 +10,7 @@
   justify-content: center;
   width: 34px;
   height: 34px;
-  border-radius: var(--border-radius);
+  border-radius: var(--radius-xs);
   color: var(--window-fg-color);
   transition: var(--transition-fast);
 
@@ -44,7 +44,7 @@
   align-items: center;
   height: calc(var(--titlebar-height) + 8px);
   color: var(--window-fg-color);
-  padding: var(--space-xxs) var(--title-bar-padding);
+  padding: var(--space-xxs) var(--space-xs);
   position: sticky;
   top: 0;
   z-index: 30;
@@ -66,7 +66,7 @@
   align-items: center;
   background: var(--sidebar-bg-color);
   box-shadow: var(--box-shadow);
-  border-radius: var(--border-radius);
+  border-radius: var(--radius-xs);
   width: 100%;
   max-width: 800px;
   margin: 0 auto;
@@ -112,7 +112,7 @@
   height: 28px;
   margin: 0 2px;
   padding: 0 var(--space-xs);
-  border-radius: var(--border-radius);
+  border-radius: var(--radius-xs);
   font-weight: 500;
   font-size: var(--font-size-base);
   color: var(--dim-color);
@@ -141,7 +141,7 @@
 .path-input {
   width: 100%;
   padding: var(--space-xs) var(--space-sm);
-  border-radius: var(--border-radius);
+  border-radius: var(--radius-xs);
   border: none;
   outline: none;
   background: transparent;

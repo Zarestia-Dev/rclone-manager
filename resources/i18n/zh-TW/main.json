@@ -2075,9 +2075,10 @@
       "listed": "已列出",
       "transferStatistics": "{{op}} 統計",
       "dryRun": "模擬執行",
-      "dryRunActive": "模擬執行已啟用 — 不會進行任何更改",
+      "dryRunHint": "顯示將會發生什麼，不會更改任何檔案。",
       "resync": "重新同步",
-      "resyncActive": "重新同步已啟用 — 正在執行完整重新同步",
+      "resyncHint": "重新建立兩端的檔案清單。首次執行和發生錯誤後需要啟用。",
+      "reportHint": "選擇每次執行後要保留的檔案清單。",
       "remoteSettings": "遠端設定",
       "indexSettings": "目錄清單設定",
       "indexDesc": "在資料夾中寫入可瀏覽的清單，用於靜態網站"

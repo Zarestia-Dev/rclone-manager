@@ -415,7 +415,7 @@
                         [svgIcon]="item.isDir ? 'folder' : 'file-lines'"
                         aria-hidden="true"
                       ></mat-icon>
-                      <span class="path-text">{{ item.path }}</span>
+                      <span class="path-text truncate">{{ item.path }}</span>
                     </td>
                     <td class="size-cell">
                       {{ item.isDir ? '-' : (item.size | formatFileSize) }}

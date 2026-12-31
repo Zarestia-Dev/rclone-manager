@@ -1,33 +1,35 @@
 <div class="status-panel">
-  <div class="panel-title-row">
-    <div class="title-left">
-      <mat-icon [svgIcon]="summaryIcon" class="mode-icon" aria-hidden="true"></mat-icon>
-      <span class="panel-title truncate">{{ title() | translate }}</span>
+  <div class="panel-header">
+    <div class="panel-heading">
+      <mat-icon [svgIcon]="summaryIcon" aria-hidden="true"></mat-icon>
+      <h2 class="truncate">{{ title() | translate }}</h2>
     </div>
     <span appPill size="xs" tone="dim">{{ totalCount() }}</span>
   </div>
 
-  <div class="progress-track" aria-hidden="true">
-    <div class="progress-fill active-fill" [style.width.%]="activePercentage()"></div>
-    <div class="progress-fill inactive-fill" [style.width.%]="inactivePercentage()"></div>
-  </div>
-
-  @if (hasData()) {
-    <div class="legend">
-      @if (activeCount() > 0) {
-        <div class="legend-item">
-          <span class="legend-dot active" aria-hidden="true"></span>
-          <span class="legend-label">{{ activeLabel() | translate }}</span>
-          <span class="legend-value">{{ activeCount() }}</span>
-        </div>
-      }
-      @if (inactiveCount() > 0) {
-        <div class="legend-item">
-          <span class="legend-dot inactive" aria-hidden="true"></span>
-          <span class="legend-label">{{ inactiveLabel() | translate }}</span>
-          <span class="legend-value">{{ inactiveCount() }}</span>
-        </div>
-      }
+  <div class="status-body">
+    <div class="progress-track" aria-hidden="true">
+      <div class="progress-fill active-fill" [style.width.%]="activePercentage()"></div>
+      <div class="progress-fill inactive-fill" [style.width.%]="inactivePercentage()"></div>
     </div>
-  }
+
+    @if (hasData()) {
+      <div class="legend">
+        @if (activeCount() > 0) {
+          <div class="legend-item">
+            <span class="legend-dot active" aria-hidden="true"></span>
+            <span class="legend-label">{{ activeLabel() | translate }}</span>
+            <span class="legend-value">{{ activeCount() }}</span>
+          </div>
+        }
+        @if (inactiveCount() > 0) {
+          <div class="legend-item">
+            <span class="legend-dot inactive" aria-hidden="true"></span>
+            <span class="legend-label">{{ inactiveLabel() | translate }}</span>
+            <span class="legend-value">{{ inactiveCount() }}</span>
+          </div>
+        }
+      </div>
+    }
+  </div>
 </div>

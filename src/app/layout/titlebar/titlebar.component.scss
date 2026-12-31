@@ -5,8 +5,8 @@
   min-height: calc(var(--titlebar-height) + env(safe-area-inset-top, 0px));
   padding-top: calc(var(--space-xxs) + env(safe-area-inset-top, 0px));
   padding-bottom: var(--space-xxs);
-  padding-left: var(--title-bar-padding);
-  padding-right: var(--title-bar-padding);
+  padding-left: var(--space-xs);
+  padding-right: var(--space-xs);
   box-sizing: border-box;
 }
 

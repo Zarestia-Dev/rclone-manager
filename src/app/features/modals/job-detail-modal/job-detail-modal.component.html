@@ -51,8 +51,8 @@
     ></app-job-monitor>
   } @else {
     <mat-card class="monitor-card">
-      <div class="monitor-header">
-        <div class="monitor-heading">
+      <div class="panel-header">
+        <div class="panel-heading">
           <mat-icon [svgIcon]="jobMonitorConfig().icon"></mat-icon>
           <h2>{{ jobMonitorConfig().title }}</h2>
           <span appPill size="xs" [tone]="statusPill().tone">{{
@@ -74,8 +74,8 @@
   }
 
   <mat-card class="monitor-card">
-    <div class="monitor-header">
-      <div class="monitor-heading">
+    <div class="panel-header">
+      <div class="panel-heading">
         <mat-icon svgIcon="gear"></mat-icon>
         <h2>{{ 'modals.jobDetail.sections.execution' | translate }}</h2>
       </div>

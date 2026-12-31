@@ -33,11 +33,6 @@ describe('TriggerNodeFormComponent', () => {
     fixture.detectChanges();
   });
 
-  it('computes human readable cron expression and valid state', () => {
-    expect(component.cronHumanReadable()).toContain('2:00 AM');
-    expect(component.isCronInvalid()).toBe(false);
-  });
-
   it('renders operation-summary-card for cron and emits openDetailed', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.operation-summary-card')).toBeTruthy();
@@ -52,13 +47,6 @@ describe('TriggerNodeFormComponent', () => {
     expect(editBtn).toBeTruthy();
     editBtn?.click();
     expect(detailedOpened).toBe(true);
-  });
-
-  it('handles invalid cron expression gracefully', () => {
-    fixture.componentRef.setInput('nodeConfig', { cronExpression: 'invalid-cron' });
-    fixture.detectChanges();
-    expect(component.isCronInvalid()).toBe(true);
-    expect(component.cronHumanReadable()).toBe('flow.workflow.inspector.invalidCron');
   });
 
   it('emits configChange when app_start preset is applied', () => {

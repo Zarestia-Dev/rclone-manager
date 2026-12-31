@@ -49,27 +49,6 @@ mod tests {
     use super::*;
     use crate::services::security::rclone_env;
 
-    fn context() -> TemplateContext {
-        TemplateContext {
-            title: String::new(),
-            body: String::new(),
-            severity: "info".to_string(),
-            severity_code: 0,
-            event_kind: String::new(),
-            remote: String::new(),
-            profile: String::new(),
-            backend: String::new(),
-            operation: String::new(),
-            origin: crate::utils::types::origin::Origin::Internal,
-            workflow: String::new(),
-            timestamp: String::new(),
-            rule_id: String::new(),
-            rule_name: String::new(),
-            source: None,
-            destination: None,
-        }
-    }
-
     #[tokio::test]
     async fn script_cannot_read_config_password() {
         // Never cleared: another test clearing it mid-run would let this one pass for nothing.
@@ -82,7 +61,7 @@ mod tests {
             ],
             ..ScriptAction::default()
         };
-        let result = dispatch(&action, &context()).await;
+        let result = dispatch(&action, &TemplateContext::sample()).await;
 
         assert_eq!(result, Ok(()));
     }
@@ -94,7 +73,9 @@ mod tests {
             args: vec!["-c".to_string(), "echo broken >&2; exit 3".to_string()],
             ..ScriptAction::default()
         };
-        let error = dispatch(&action, &context()).await.unwrap_err();
+        let error = dispatch(&action, &TemplateContext::sample())
+            .await
+            .unwrap_err();
         let error: serde_json::Value = serde_json::from_str(&error).unwrap();
         assert_eq!(error["key"], "backendErrors.workflow.scriptFailed");
         assert_eq!(error["params"]["code"], "3");

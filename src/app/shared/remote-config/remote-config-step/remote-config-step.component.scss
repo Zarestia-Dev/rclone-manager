@@ -42,8 +42,7 @@ form {
 }
 
 h2 {
-  margin: 0;
-  font-size: var(--font-size-lg);
+  @include card-title;
 }
 
 .type-list {

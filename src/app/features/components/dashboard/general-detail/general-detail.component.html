@@ -73,14 +73,14 @@
 
   @if (showQuickRuns()) {
     <mat-card class="quick-runs-card">
-      <mat-card-header>
-        <mat-card-title>
+      <div class="panel-header">
+        <div class="panel-heading">
           <mat-icon svgIcon="quick-run"></mat-icon>
-          <span>{{ 'flow.quickRun.title' | translate }}</span>
+          <h2>{{ 'flow.quickRun.title' | translate }}</h2>
           @if (remoteQuickRuns().length > 0) {
             <span appPill size="xs" tone="dim">{{ remoteQuickRuns().length }}</span>
           }
-        </mat-card-title>
+        </div>
         <button
           class="action-button"
           (click)="onCreateQuickRunForRemote()"
@@ -90,7 +90,7 @@
         >
           <mat-icon svgIcon="plus"></mat-icon>
         </button>
-      </mat-card-header>
+      </div>
       <mat-card-content>
         @if (remoteQuickRuns().length > 0) {
           <div class="quick-runs-grid">
@@ -141,13 +141,13 @@
 
   @if (hasAutomations()) {
     <mat-card class="automations-card">
-      <mat-card-header>
-        <mat-card-title>
+      <div class="panel-header">
+        <div class="panel-heading">
           <mat-icon svgIcon="clock"></mat-icon>
-          <span>{{ 'dashboard.generalDetail.automations' | translate }}</span>
+          <h2>{{ 'dashboard.generalDetail.automations' | translate }}</h2>
           <span appPill size="xs" tone="dim">{{ remoteAutomations().length }}</span>
-        </mat-card-title>
-      </mat-card-header>
+        </div>
+      </div>
       <mat-card-content>
         @if (automationOrigins().length > 1) {
           <app-origin-filter-bar

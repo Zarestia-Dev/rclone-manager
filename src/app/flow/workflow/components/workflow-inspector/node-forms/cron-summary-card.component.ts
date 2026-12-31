@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { describeCron } from '../../../../../services/i18n/cron-locale.mapper';
 
 @Component({
   selector: 'app-cron-summary-card',
@@ -21,8 +23,12 @@ import { TranslatePipe } from '@ngx-translate/core';
 
       <div class="summary-prop-row">
         <span class="prop-label">{{ 'wizards.appOperation.yourSchedule' | translate }}</span>
-        <span class="prop-value" [class.text-warn]="isCronInvalid()">
-          {{ cronHumanReadable() || ('flow.workflow.inspector.cronDaily' | translate) }}
+        <span class="prop-value" [class.text-warn]="cron().isInvalid">
+          {{
+            cron().isInvalid
+              ? ('flow.workflow.inspector.invalidCron' | translate)
+              : cron().text || ('flow.workflow.inspector.cronDaily' | translate)
+          }}
         </span>
       </div>
 
@@ -44,7 +50,12 @@ import { TranslatePipe } from '@ngx-translate/core';
 })
 export class CronSummaryCardComponent {
   readonly cronExpression = input<string>('0 2 * * *');
-  readonly cronHumanReadable = input<string>('');
-  readonly isCronInvalid = input<boolean>(false);
   readonly openDetailed = output<void>();
+
+  private readonly translate = inject(TranslateService);
+  private readonly langChange = toSignal(this.translate.onLangChange);
+  protected readonly cron = computed(() => {
+    this.langChange();
+    return describeCron((this.cronExpression() ?? '').trim(), this.translate.getCurrentLang());
+  });
 }

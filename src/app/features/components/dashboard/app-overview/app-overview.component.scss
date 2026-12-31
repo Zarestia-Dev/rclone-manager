@@ -5,8 +5,8 @@
 :host {
   display: flex;
   flex-direction: column;
-  gap: var(--section-gap);
-  padding: var(--panel-padding);
+  gap: var(--space-2xl);
+  padding: var(--space-xl);
 }
 
 // =============================================
@@ -28,8 +28,8 @@
 
 @media (max-width: 768px) {
   :host {
-    padding: var(--panel-padding-mobile);
-    gap: var(--section-gap-mobile);
+    padding: var(--space-md);
+    gap: var(--space-lg);
   }
 }
 

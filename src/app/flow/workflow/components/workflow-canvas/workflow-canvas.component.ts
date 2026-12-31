@@ -315,32 +315,27 @@ export class WorkflowCanvasComponent implements OnDestroy {
 
   @HostListener('window:pointerup', ['$event'])
   onWindowPointerUp(event: PointerEvent): void {
-    this.touches.delete(event.pointerId);
-    if (this.isPinching) {
-      if (this.touches.size < 2) this.endPinch();
-      return;
-    }
-    if (event.pointerId !== this.activePointerId) return;
-    this.activePointerId = null;
-
-    if (this.isPanning()) this.isPanning.set(false);
-    this.endNodeDrag();
-    if (this.isConnecting()) this.completeConnecting(event);
+    if (this.endGesture(event) && this.isConnecting()) this.completeConnecting(event);
   }
 
   @HostListener('window:pointercancel', ['$event'])
   onWindowPointerCancel(event: PointerEvent): void {
+    if (this.endGesture(event)) this.abortConnecting();
+  }
+
+  /** Ends a pan, pinch or node drag; false when the pointer was not the one in charge. */
+  private endGesture(event: PointerEvent): boolean {
     this.touches.delete(event.pointerId);
     if (this.isPinching) {
       if (this.touches.size < 2) this.endPinch();
-      return;
+      return false;
     }
-    if (event.pointerId !== this.activePointerId) return;
+    if (event.pointerId !== this.activePointerId) return false;
     this.activePointerId = null;
 
     if (this.isPanning()) this.isPanning.set(false);
     this.endNodeDrag();
-    this.abortConnecting();
+    return true;
   }
 
   @HostListener('window:keydown', ['$event'])

@@ -2099,9 +2099,10 @@
       "listed": "Listé",
       "transferStatistics": "Statistiques {{op}}",
       "dryRun": "Simulation",
-      "dryRunActive": "La simulation est active - aucun changement ne sera effectué",
+      "dryRunHint": "Montre ce qui se passerait. Aucun fichier n’est modifié.",
       "resync": "Resynchroniser",
-      "resyncActive": "Resynchronisation active - synchronisation complète en cours",
+      "resyncHint": "Reconstruit la liste des fichiers des deux côtés. Nécessaire à la première exécution et après une erreur.",
+      "reportHint": "Choisissez les listes de fichiers à conserver à chaque exécution.",
       "remoteSettings": "Paramètres du distant",
       "indexSettings": "Paramètres des listes de répertoire",
       "indexDesc": "Écrit des listes navigables dans les dossiers, pour les sites web statiques"

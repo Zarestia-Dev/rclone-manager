@@ -2123,9 +2123,10 @@
       "listed": "Vypísané",
       "transferStatistics": "{{op}} – štatistiky",
       "dryRun": "Skúšobný beh",
-      "dryRunActive": "Skúšobný beh je aktívny – nevykonajú sa žiadne zmeny",
+      "dryRunHint": "Ukáže, čo by sa stalo. Žiadne súbory sa nezmenia.",
       "resync": "Resync",
-      "resyncActive": "Resync je aktívny – prebieha úplná opätovná synchronizácia",
+      "resyncHint": "Znova vytvorí zoznam súborov na oboch stranách. Potrebné pri prvom spustení a po chybe.",
+      "reportHint": "Vyberte, ktoré zoznamy súborov sa majú z každého spustenia uchovať.",
       "remoteSettings": "Nastavenia vzdialených úložísk",
       "indexSettings": "Nastavenia výpisov priečinkov",
       "indexDesc": "Zapisovať prehliadateľné výpisy do priečinkov pre statické webové stránky"

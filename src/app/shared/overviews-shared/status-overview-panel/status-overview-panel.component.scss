@@ -5,40 +5,17 @@
 }
 
 .status-panel {
-  display: flex;
-  gap: var(--space-md);
-  flex-direction: column;
-  padding: var(--space-xl);
+  overflow: hidden;
   box-shadow: var(--shadow-gnome);
   background: var(--view-bg-color);
-  border-radius: var(--card-border-radius-large);
+  border-radius: var(--radius-md);
 }
 
-.panel-title-row {
+.status-body {
   display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  justify-content: space-between;
-}
-
-.title-left {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  min-width: 0;
-}
-
-.mode-icon {
-  color: var(--tone);
-  transition: var(--transition-standard);
-  transition-property: color;
-  will-change: color;
-}
-
-.panel-title {
-  font-size: var(--font-size-md);
-  font-weight: 600;
-  color: var(--window-fg-color);
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-md);
 }
 
 .progress-track {

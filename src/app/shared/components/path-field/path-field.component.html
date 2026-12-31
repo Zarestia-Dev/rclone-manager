@@ -46,7 +46,13 @@
     />
 
     <div class="action-suffix">
-      @if (showPicker()) {
+      @if (showPicker() && type() === 'local' && pickerSelection() === 'both') {
+        <app-path-pick-button
+          [current]="path()"
+          [disabled]="pickerDisabled()"
+          (picked)="setLocalPath($event)"
+        />
+      } @else if (showPicker()) {
         <button
           class="action-button"
           type="button"

@@ -190,8 +190,6 @@
 @if (node().type === 'schedule_wait') {
   <app-cron-summary-card
     [cronExpression]="$any(nodeConfig()['cronExpression'])"
-    [cronHumanReadable]="cronHumanReadable()"
-    [isCronInvalid]="isCronInvalid()"
     (openDetailed)="openDetailed.emit()"
   />
 }

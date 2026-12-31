@@ -28,180 +28,56 @@ export function isMatchingExample(
   });
 }
 
-export function integerValidator(
-  defaultValue?: string,
-  allowedExamples?: readonly (string | { Value?: unknown })[],
-  messageResolver?: ValidationMessageResolver
-): ValidatorFn {
-  return (control: AbstractControl): ValidationErrors | null => {
-    if (control.value === null || control.value === undefined || control.value === '') {
-      return null;
-    }
+/** A validator for one format: empty values, the default and the listed examples always pass. */
+const formatValidator =
+  (key: string, isValid: (value: string) => boolean) =>
+  (
+    defaultValue?: string,
+    allowedExamples?: readonly (string | { Value?: unknown })[],
+    messageResolver?: ValidationMessageResolver
+  ): ValidatorFn =>
+  (control: AbstractControl): ValidationErrors | null => {
+    if (control.value === null || control.value === undefined || control.value === '') return null;
     const value = control.value.toString().trim();
     if (defaultValue && value.toLowerCase() === defaultValue.toLowerCase()) return null;
-    if (isMatchingExample(value, allowedExamples)) return null;
-    if (!INTEGER_REGEX.test(value)) {
-      return {
-        integer: {
-          value,
-          message: resolveMessage(messageResolver, 'validators.integer'),
-        },
-      };
-    }
-    return null;
+    if (isMatchingExample(value, allowedExamples) || isValid(value)) return null;
+    return { [key]: { value, message: resolveMessage(messageResolver, `validators.${key}`) } };
   };
-}
 
-export function floatValidator(
-  defaultValue?: string,
-  allowedExamples?: readonly (string | { Value?: unknown })[],
-  messageResolver?: ValidationMessageResolver
-): ValidatorFn {
-  return (control: AbstractControl): ValidationErrors | null => {
-    if (control.value === null || control.value === undefined || control.value === '') {
-      return null;
-    }
-    const value = control.value.toString().trim();
-    if (defaultValue && value.toLowerCase() === defaultValue.toLowerCase()) return null;
-    if (isMatchingExample(value, allowedExamples)) return null;
-    if (!FLOAT_REGEX.test(value)) {
-      return {
-        float: {
-          value,
-          message: resolveMessage(messageResolver, 'validators.float'),
-        },
-      };
-    }
-    return null;
-  };
-}
+const isOff = (value: string): boolean => value.toLowerCase() === 'off';
 
-export function durationValidator(
-  defaultValue?: string,
-  allowedExamples?: readonly (string | { Value?: unknown })[],
-  messageResolver?: ValidationMessageResolver
-): ValidatorFn {
-  return (control: AbstractControl): ValidationErrors | null => {
-    if (control.value === null || control.value === undefined || control.value === '') {
-      return null;
-    }
-    const value = control.value.toString().trim();
-    if (defaultValue && value.toLowerCase() === defaultValue.toLowerCase()) return null;
-    if (isMatchingExample(value, allowedExamples)) return null;
-    if (value.toLowerCase() === 'off' || value === '0') return null;
-    if (!DURATION_REGEX.test(value) && !/^\d+(?:\.\d+)?$/.test(value) && isNaN(Date.parse(value))) {
-      return {
-        duration: {
-          value,
-          message: resolveMessage(messageResolver, 'validators.duration'),
-        },
-      };
-    }
-    return null;
-  };
-}
+export const integerValidator = formatValidator('integer', value => INTEGER_REGEX.test(value));
 
-export function sizeSuffixValidator(
-  defaultValue?: string,
-  allowedExamples?: readonly (string | { Value?: unknown })[],
-  messageResolver?: ValidationMessageResolver
-): ValidatorFn {
-  return (control: AbstractControl): ValidationErrors | null => {
-    if (control.value === null || control.value === undefined || control.value === '') {
-      return null;
-    }
-    const value = control.value.toString().trim();
-    if (defaultValue && value.toLowerCase() === defaultValue.toLowerCase()) return null;
-    if (isMatchingExample(value, allowedExamples)) return null;
-    if (value.toLowerCase() === 'off' || value === '0') return null;
-    if (!SIZE_SUFFIX_REGEX.test(value)) {
-      return {
-        sizeSuffix: {
-          value,
-          message: resolveMessage(messageResolver, 'validators.sizeSuffix'),
-        },
-      };
-    }
-    return null;
-  };
-}
+export const floatValidator = formatValidator('float', value => FLOAT_REGEX.test(value));
 
-export function timeValidator(
-  defaultValue?: string,
-  allowedExamples?: readonly (string | { Value?: unknown })[],
-  messageResolver?: ValidationMessageResolver
-): ValidatorFn {
-  return (control: AbstractControl): ValidationErrors | null => {
-    if (control.value === null || control.value === undefined || control.value === '') {
-      return null;
-    }
-    const value = control.value.toString().trim();
-    if (defaultValue && value.toLowerCase() === defaultValue.toLowerCase()) return null;
-    if (isMatchingExample(value, allowedExamples)) return null;
-    if (!TIME_REGEX.test(value) && isNaN(new Date(value).getTime())) {
-      return {
-        time: {
-          value,
-          message: resolveMessage(messageResolver, 'validators.time'),
-        },
-      };
-    }
-    return null;
-  };
-}
+export const durationValidator = formatValidator(
+  'duration',
+  value =>
+    isOff(value) ||
+    DURATION_REGEX.test(value) ||
+    /^\d+(?:\.\d+)?$/.test(value) ||
+    !isNaN(Date.parse(value))
+);
 
-export function fileModeValidator(
-  defaultValue?: string,
-  allowedExamples?: readonly (string | { Value?: unknown })[],
-  messageResolver?: ValidationMessageResolver
-): ValidatorFn {
-  return (control: AbstractControl): ValidationErrors | null => {
-    if (control.value === null || control.value === undefined || control.value === '') {
-      return null;
-    }
-    const value = control.value.toString().trim();
-    if (defaultValue && value.toLowerCase() === defaultValue.toLowerCase()) return null;
-    if (isMatchingExample(value, allowedExamples)) return null;
-    if (!FILE_MODE_REGEX.test(value)) {
-      return {
-        fileMode: {
-          value,
-          message: resolveMessage(messageResolver, 'validators.fileMode'),
-        },
-      };
-    }
-    return null;
-  };
-}
+export const sizeSuffixValidator = formatValidator(
+  'sizeSuffix',
+  value => isOff(value) || SIZE_SUFFIX_REGEX.test(value)
+);
 
-export function bwTimetableValidator(
-  defaultValue?: string,
-  allowedExamples?: readonly (string | { Value?: unknown })[],
-  messageResolver?: ValidationMessageResolver
-): ValidatorFn {
-  return (control: AbstractControl): ValidationErrors | null => {
-    if (control.value === null || control.value === undefined || control.value === '') {
-      return null;
-    }
-    const value = control.value.toString().trim();
-    if (defaultValue && value.toLowerCase() === defaultValue.toLowerCase()) return null;
-    if (isMatchingExample(value, allowedExamples)) return null;
-    if (value.toLowerCase() === 'off') return null;
-    if (BW_PAIR_REGEX.test(value)) return null;
-    const slots = value.split(/\s+/);
-    const isValidSchedule =
-      slots.length > 0 && slots.every((slot: string) => BW_TIMETABLE_SLOT_REGEX.test(slot));
-    if (!isValidSchedule) {
-      return {
-        bwTimetable: {
-          value,
-          message: resolveMessage(messageResolver, 'validators.bwTimetable'),
-        },
-      };
-    }
-    return null;
-  };
-}
+export const timeValidator = formatValidator(
+  'time',
+  value => TIME_REGEX.test(value) || !isNaN(Date.parse(value))
+);
+
+export const fileModeValidator = formatValidator('fileMode', value => FILE_MODE_REGEX.test(value));
+
+export const bwTimetableValidator = formatValidator(
+  'bwTimetable',
+  value =>
+    isOff(value) ||
+    BW_PAIR_REGEX.test(value) ||
+    value.split(/\s+/).every(slot => BW_TIMETABLE_SLOT_REGEX.test(slot))
+);
 
 export function bandwidthValidator(messageResolver?: ValidationMessageResolver): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {

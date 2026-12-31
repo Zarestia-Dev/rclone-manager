@@ -50,8 +50,10 @@
           <div class="item-row">
             <mat-icon svgIcon="mount" class="item-icon"></mat-icon>
             <div class="item-text">
-              <span class="item-title">{{ 'home.deleteRemote.types.mount' | translate }}</span>
-              <span class="item-subtitle">{{ mount.mount_point }}</span>
+              <span class="item-title truncate">{{
+                'home.deleteRemote.types.mount' | translate
+              }}</span>
+              <span class="item-subtitle truncate">{{ mount.mount_point }}</span>
             </div>
             <span appPill tone="warn">{{ 'home.deleteRemote.willUnmount' | translate }}</span>
           </div>
@@ -61,11 +63,11 @@
           <div class="item-row">
             <mat-icon svgIcon="serve" class="item-icon"></mat-icon>
             <div class="item-text">
-              <span class="item-title"
+              <span class="item-title truncate"
                 >{{ serve.params.type | uppercase }}
                 {{ 'home.deleteRemote.types.serve' | translate }}</span
               >
-              <span class="item-subtitle">{{ serve.addr }}</span>
+              <span class="item-subtitle truncate">{{ serve.addr }}</span>
             </div>
             <span appPill tone="warn">{{ 'home.deleteRemote.willStop' | translate }}</span>
           </div>
@@ -75,10 +77,10 @@
           <div class="item-row">
             <mat-icon [svgIcon]="getOpIcon(job.job_type)" class="item-icon"></mat-icon>
             <div class="item-text">
-              <span class="item-title"
+              <span class="item-title truncate"
                 >#{{ job.jobid }} - {{ 'notification.jobTypes.' + job.job_type | translate }}</span
               >
-              <span class="item-subtitle">{{
+              <span class="item-subtitle truncate">{{
                 'detailShared.jobs.status.running' | translate
               }}</span>
             </div>
@@ -92,11 +94,15 @@
   <!-- Saved Profiles Section -->
   @if (profilesList().length > 0) {
     <div class="details-section">
-      <div class="section-header">
-        <mat-icon svgIcon="gear"></mat-icon>
-        <h4>
-          {{ 'home.deleteRemote.savedProfilesTitle' | translate: { count: profilesList().length } }}
-        </h4>
+      <div class="panel-header">
+        <div class="panel-heading">
+          <mat-icon svgIcon="gear"></mat-icon>
+          <h2>
+            {{
+              'home.deleteRemote.savedProfilesTitle' | translate: { count: profilesList().length }
+            }}
+          </h2>
+        </div>
       </div>
       <div class="chips-grid">
         @for (profile of profilesList(); track profile.type + '-' + profile.name) {
@@ -113,11 +119,13 @@
   <!-- Associated Quick Runs Section -->
   @if (quickRunsList().length > 0) {
     <div class="details-section">
-      <div class="section-header">
-        <mat-icon svgIcon="quick-run"></mat-icon>
-        <h4>
-          {{ 'home.deleteRemote.quickRunsTitle' | translate: { count: quickRunsList().length } }}
-        </h4>
+      <div class="panel-header">
+        <div class="panel-heading">
+          <mat-icon svgIcon="quick-run"></mat-icon>
+          <h2>
+            {{ 'home.deleteRemote.quickRunsTitle' | translate: { count: quickRunsList().length } }}
+          </h2>
+        </div>
       </div>
       <div class="chips-grid">
         @for (qr of quickRunsList(); track qr.id) {
@@ -134,13 +142,15 @@
   <!-- Scheduled Automations Section -->
   @if (automationsList().length > 0) {
     <div class="details-section">
-      <div class="section-header">
-        <mat-icon svgIcon="clock"></mat-icon>
-        <h4>
-          {{
-            'home.deleteRemote.automationsTitle' | translate: { count: automationsList().length }
-          }}
-        </h4>
+      <div class="panel-header">
+        <div class="panel-heading">
+          <mat-icon svgIcon="clock"></mat-icon>
+          <h2>
+            {{
+              'home.deleteRemote.automationsTitle' | translate: { count: automationsList().length }
+            }}
+          </h2>
+        </div>
       </div>
       <div class="chips-grid">
         @for (auto of automationsList(); track auto.id) {
@@ -156,11 +166,13 @@
   <!-- Associated Workflows Section -->
   @if (workflowsList().length > 0) {
     <div class="details-section">
-      <div class="section-header">
-        <mat-icon svgIcon="workflow"></mat-icon>
-        <h4>
-          {{ 'home.deleteRemote.workflowsTitle' | translate: { count: workflowsList().length } }}
-        </h4>
+      <div class="panel-header">
+        <div class="panel-heading">
+          <mat-icon svgIcon="workflow"></mat-icon>
+          <h2>
+            {{ 'home.deleteRemote.workflowsTitle' | translate: { count: workflowsList().length } }}
+          </h2>
+        </div>
       </div>
       <p class="section-description">
         {{ 'home.deleteRemote.workflowsDesc' | translate }}

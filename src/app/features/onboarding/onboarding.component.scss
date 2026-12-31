@@ -23,7 +23,7 @@
     max-width: 600px;
     max-height: calc(100vh - var(--space-md) * 2);
     background: var(--window-bg-color);
-    border-radius: var(--modal-radius);
+    border-radius: var(--radius-md);
     box-shadow: var(--shadow-popover);
     overflow: hidden;
   }

@@ -31,11 +31,13 @@
 
     <!-- Keychain Card -->
     <div class="action-card">
-      <div class="card-header">
-        <mat-icon svgIcon="key"></mat-icon>
-        <div class="card-title">
-          <strong>{{ 'modals.backend.security.systemKeychain' | translate }}</strong>
-          <span>{{ 'modals.backend.security.autoUnlock' | translate }}</span>
+      <div class="panel-header">
+        <div class="panel-heading">
+          <mat-icon svgIcon="key"></mat-icon>
+          <div>
+            <h2>{{ 'modals.backend.security.systemKeychain' | translate }}</h2>
+            <p>{{ 'modals.backend.security.autoUnlock' | translate }}</p>
+          </div>
         </div>
         <mat-slide-toggle
           [checked]="hasStoredPassword()"
@@ -242,11 +244,13 @@
   } @else if (isConfigEncrypted() === false) {
     <!-- UNENCRYPTED STATE -->
     <div class="action-card" [formGroup]="encryptForm">
-      <div class="card-header">
-        <mat-icon svgIcon="lock"></mat-icon>
-        <div class="card-title">
-          <strong>{{ 'modals.backend.security.enableEncryption' | translate }}</strong>
-          <span>{{ 'modals.backend.security.protectCredentials' | translate }}</span>
+      <div class="panel-header">
+        <div class="panel-heading">
+          <mat-icon svgIcon="lock"></mat-icon>
+          <div>
+            <h2>{{ 'modals.backend.security.enableEncryption' | translate }}</h2>
+            <p>{{ 'modals.backend.security.protectCredentials' | translate }}</p>
+          </div>
         </div>
       </div>
 

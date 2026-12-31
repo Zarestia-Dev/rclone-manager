@@ -13,7 +13,7 @@
     rgb(var(--tone-rgb)) calc(var(--active-opacity) * 100%),
     var(--window-bg-color)
   );
-  border-radius: var(--card-border-radius);
+  border-radius: var(--radius-sm);
   animation: fadeInUp var(--transition-cubic) both;
 
   // The icon and the text are one block; the actions and the close button sit beside it.

@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use crate::rclone::endpoints::core;
 use crate::rclone::endpoints::operations;
 use crate::rclone::{
-    backend::BackendManager,
+    backend::{BackendManager, types::Backend},
     commands::job::{JobMetadata, SubmitJobOptions, submit_job_with_options},
 };
 use crate::utils::json_helpers::extract_remote_name_from_fs;
@@ -53,27 +53,19 @@ pub async fn archive_create(
     let (endpoint, payload) =
         super::sync::build_special_transfer_payload(&app, &backend, &params).await?;
 
-    let metadata = JobMetadata::new(
-        extract_remote_name_from_fs(&source),
-        JobType::ArchiveCreate,
-        vec![source.clone()],
-        destination.clone(),
-    )
-    .with_origin(Some(Origin::FileManager));
-
-    let submission = submit_job_with_options(
-        app.clone(),
+    start_archive_job(
+        app,
+        backend,
         endpoint,
         payload,
-        metadata,
-        SubmitJobOptions {
-            wait_for_completion: false,
-            backend: Some(backend),
-        },
+        JobMetadata::new(
+            extract_remote_name_from_fs(&source),
+            JobType::ArchiveCreate,
+            vec![source.clone()],
+            destination,
+        ),
     )
-    .await?;
-
-    Ok(json!({ "success": true, "jobid": submission.job_id }))
+    .await
 }
 
 pub async fn archive_extract(
@@ -104,19 +96,33 @@ pub async fn archive_extract(
         )
     };
 
-    let metadata = JobMetadata::new(
-        extract_remote_name_from_fs(&source),
-        JobType::ArchiveExtract,
-        vec![source.clone()],
-        destination.clone(),
-    )
-    .with_origin(Some(Origin::FileManager));
-
-    let submission = submit_job_with_options(
-        app.clone(),
+    start_archive_job(
+        app,
+        backend,
         endpoint,
         payload,
-        metadata,
+        JobMetadata::new(
+            extract_remote_name_from_fs(&source),
+            JobType::ArchiveExtract,
+            vec![source.clone()],
+            destination,
+        ),
+    )
+    .await
+}
+
+async fn start_archive_job(
+    app: AppHandle,
+    backend: Backend,
+    endpoint: &str,
+    payload: Value,
+    metadata: JobMetadata,
+) -> Result<Value, String> {
+    let submission = submit_job_with_options(
+        app,
+        endpoint,
+        payload,
+        metadata.with_origin(Some(Origin::FileManager)),
         SubmitJobOptions {
             wait_for_completion: false,
             backend: Some(backend),
@@ -259,79 +265,42 @@ pub async fn archive_list(
     let is_long = long.unwrap_or(false);
     let is_plain = plain.unwrap_or(false);
 
-    let mut items = Vec::new();
-    for line in result.lines() {
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-
-        let mut item = serde_json::Map::new();
-
-        if is_plain {
-            item.insert("path".to_string(), json!(trimmed));
-            item.insert("isDir".to_string(), json!(trimmed.ends_with('/')));
-        } else if is_long {
-            // Format: size date time path
-            // Example: 6 2025-10-30 09:46:23.000000000 file.txt
-            // Note: Rclone uses varying whitespace for padding. We use a robust split.
-            // Assumption: Rclone output format remains [size] [date] [time] [path].
-            // This may be fragile if the time field contains spaces in some locales/OS,
-            // though Rclone typically uses ISO-like formats.
-            let parts = split_n_robust(trimmed, 4);
-            if parts.len() >= 4 {
-                let size = parts[0].parse::<i64>().unwrap_or(0);
-                let date = parts[1];
-                let time = parts[2].split('.').next().unwrap_or(parts[2]); // Remove nanoseconds
-                let path = parts[3];
-                let is_dir = path.ends_with('/');
-
-                item.insert("size".to_string(), json!(size));
-                item.insert("date".to_string(), json!(date));
-                item.insert("time".to_string(), json!(time));
-                item.insert(
-                    "path".to_string(),
-                    json!(if is_dir {
-                        path.trim_end_matches('/')
-                    } else {
-                        path
-                    }),
-                );
-                item.insert("isDir".to_string(), json!(is_dir));
-            } else {
-                item.insert("path".to_string(), json!(trimmed));
-                item.insert("isDir".to_string(), json!(trimmed.ends_with('/')));
-            }
-        } else {
-            // Default Format: size path
-            // Example: 6 file.txt
-            // Note: Rclone uses varying whitespace for padding. We use a robust split.
-            let parts = split_n_robust(trimmed, 2);
-            if parts.len() >= 2 {
-                let size = parts[0].parse::<i64>().unwrap_or(0);
-                let path = parts[1];
-                let is_dir = path.ends_with('/');
-
-                item.insert("size".to_string(), json!(size));
-                item.insert(
-                    "path".to_string(),
-                    json!(if is_dir {
-                        path.trim_end_matches('/')
-                    } else {
-                        path
-                    }),
-                );
-                item.insert("isDir".to_string(), json!(is_dir));
-            } else {
-                item.insert("path".to_string(), json!(trimmed));
-                item.insert("isDir".to_string(), json!(trimmed.ends_with('/')));
-            }
-        }
-
-        items.push(Value::Object(item));
-    }
+    let items: Vec<Value> = result
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(|line| parse_entry(line, is_long, is_plain))
+        .collect();
 
     Ok(json!({ "success": true, "items": items }))
+}
+
+/// One line of the listing: the path alone (plain), `size date time path` (long) or `size path`.
+/// Rclone pads the columns with a varying number of spaces. A line without all of its columns
+/// is taken as a path.
+fn parse_entry(line: &str, is_long: bool, is_plain: bool) -> Value {
+    let columns = match (is_plain, is_long) {
+        (true, _) => 1,
+        (_, true) => 4,
+        _ => 2,
+    };
+    let parts = split_n_robust(line, columns);
+    if columns == 1 || parts.len() < columns {
+        return json!({ "path": line, "isDir": line.ends_with('/') });
+    }
+
+    let path = parts[columns - 1];
+    let mut entry = json!({
+        "size": parts[0].parse::<i64>().unwrap_or(0),
+        "path": path.trim_end_matches('/'),
+        "isDir": path.ends_with('/'),
+    });
+    if is_long {
+        entry["date"] = json!(parts[1]);
+        // Without the nanoseconds
+        entry["time"] = json!(parts[2].split('.').next());
+    }
+    entry
 }
 
 /// Robustly splits a string into N parts based on whitespace.
@@ -354,4 +323,39 @@ fn split_n_robust(s: &str, n: usize) -> Vec<&str> {
         parts.push(final_part);
     }
     parts
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_entry;
+    use serde_json::json;
+
+    #[test]
+    fn a_listing_line_is_read_in_each_format() {
+        assert_eq!(
+            parse_entry("     6 my file.txt", false, false),
+            json!({ "size": 6, "path": "my file.txt", "isDir": false })
+        );
+        assert_eq!(
+            parse_entry("6 2025-10-30 09:46:23.000000000 a/my dir/", true, false),
+            json!({ "size": 6, "date": "2025-10-30", "time": "09:46:23", "path": "a/my dir", "isDir": true })
+        );
+        // A plain listing keeps the slash: the whole line is the path.
+        assert_eq!(
+            parse_entry("6 a/", true, true),
+            json!({ "path": "6 a/", "isDir": true })
+        );
+    }
+
+    #[test]
+    fn a_line_with_missing_columns_is_a_path() {
+        assert_eq!(
+            parse_entry("file.txt", false, false),
+            json!({ "path": "file.txt", "isDir": false })
+        );
+        assert_eq!(
+            parse_entry("6 file.txt", true, false),
+            json!({ "path": "6 file.txt", "isDir": false })
+        );
+    }
 }

@@ -41,19 +41,6 @@ mat-accordion {
   flex-direction: column;
   gap: var(--space-xxs);
 
-  .category-title,
-  .category-name {
-    font-weight: 700;
-  }
-
-  .category-title {
-    font-size: var(--font-size-md);
-  }
-
-  .category-name {
-    font-size: var(--font-size-lg);
-  }
-
   .category-description,
   .category-desc {
     color: var(--dim-color-text);

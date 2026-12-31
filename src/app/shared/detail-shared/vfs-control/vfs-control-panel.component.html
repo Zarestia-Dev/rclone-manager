@@ -10,10 +10,20 @@
   </div>
 } @else {
   <mat-card class="monitor-card">
-    <header class="monitor-header">
-      <div class="monitor-heading">
+    <header class="panel-header">
+      <div class="panel-heading">
         <mat-icon svgIcon="vfs"></mat-icon>
-        <h2>{{ 'shared.vfsControl.title' | translate }}</h2>
+        <div>
+          <h2>{{ 'shared.vfsControl.title' | translate }}</h2>
+          @if (left(); as bytes) {
+            <p>
+              {{ 'shared.vfsControl.queue.toUpload' | translate }}: {{ bytes | formatFileSize }}
+              @if (speed(); as rate) {
+                · {{ rate | formatFileSize }}/s
+              }
+            </p>
+          }
+        </div>
       </div>
       @if (names().length > 1) {
         <mat-form-field class="vfs-select" subscriptSizing="dynamic">
@@ -73,10 +83,6 @@
           ></app-alert-banner>
         }
 
-        @if (kpis().length > 0) {
-          <app-kpi-strip [kpis]="kpis()"></app-kpi-strip>
-        }
-
         <div class="monitor-toolbar">
           <app-tab-strip
             [tabs]="tabs()"
@@ -84,7 +90,7 @@
             [label]="'shared.vfsControl.title' | translate"
             (selectTab)="tab.set($event)"
           ></app-tab-strip>
-          @if (tab() === 'uploads' && waiting().length > 0) {
+          @if (tab() === 'uploads' && postponed().length > 0) {
             <button
               type="button"
               class="action-button"
@@ -114,22 +120,43 @@
           @switch (tab()) {
             @case ('uploads') {
               <div class="card-list-container">
-                @for (row of rows(); track row.id) {
-                  <div class="card-row-item">
-                    <div class="card-header">
-                      <div class="card-info-left">
-                        <mat-icon svgIcon="file" class="card-primary-icon"></mat-icon>
-                        <span class="card-title" [attr.title]="row.name">
-                          <span class="file-dir truncate">{{ row.dir }}</span>
-                          <span class="card-title-text truncate">{{ row.base }}</span>
-                        </span>
-                      </div>
-                      <div class="card-info-right">
-                        <span appPill size="xs" [tone]="stateTones[row.state]">{{
-                          'shared.vfsControl.queue.state.' + row.state
-                            | translate: { time: row.expiry | formatEta }
-                        }}</span>
-                        @if (!row.uploading) {
+                @for (row of shownRows(); track row.id) {
+                  <div class="card-row-item upload">
+                    <mat-icon svgIcon="file"></mat-icon>
+                    <div class="upload-text">
+                      <span class="truncate" [attr.title]="row.name">{{ row.base }}</span>
+                      <span class="upload-facts">
+                        @if (row.transfer; as transfer) {
+                          {{ transfer.bytes | formatFileSize }} / {{ row.size | formatFileSize }}
+                          @if (transfer.speed > 0) {
+                            · {{ transfer.speed | formatFileSize }}/s
+                          }
+                          @if (transfer.eta > 0) {
+                            · {{ transfer.eta | formatTime }}
+                          }
+                        } @else {
+                          {{ row.size | formatFileSize }} ·
+                          <span [attr.data-tone]="stateTones[row.state]">{{
+                            'shared.vfsControl.queue.state.' + row.state
+                              | translate: { time: row.expiry | formatEta }
+                          }}</span>
+                        }
+                        @if (row.tries > (row.uploading ? 1 : 0)) {
+                          ·
+                          {{ 'shared.vfsControl.queue.attempts' | translate: { count: row.tries } }}
+                        }
+                      </span>
+                    </div>
+                    @if (row.uploading) {
+                      <span class="upload-percent">{{ row.transfer?.percentage ?? 0 }}%</span>
+                      <mat-progress-bar
+                        [mode]="row.transfer ? 'determinate' : 'indeterminate'"
+                        [value]="row.transfer?.percentage ?? 0"
+                        [attr.aria-label]="row.base"
+                      ></mat-progress-bar>
+                    } @else {
+                      <div class="upload-actions">
+                        @if (row.state !== 'due') {
                           <button
                             type="button"
                             class="action-button"
@@ -140,33 +167,18 @@
                           >
                             <mat-icon svgIcon="cloud-arrow-up"></mat-icon>
                           </button>
-                          <button
-                            type="button"
-                            class="action-button"
-                            [disabled]="busy()"
-                            [cdkMenuTriggerFor]="delayMenu"
-                            [cdkMenuTriggerData]="{ $implicit: row }"
-                            [attr.title]="'shared.vfsControl.queue.delay.title' | translate"
-                            [attr.aria-label]="'shared.vfsControl.queue.delay.title' | translate"
-                          >
-                            <mat-icon svgIcon="clock"></mat-icon>
-                          </button>
                         }
-                      </div>
-                    </div>
-                    @if (row.uploading) {
-                      <app-activity-progress [state]="row.progress"></app-activity-progress>
-                    }
-                    @if (!row.progress || row.tries > 1) {
-                      <div class="card-footer">
-                        @if (!row.progress) {
-                          <span class="size-text">{{ row.size | formatFileSize }}</span>
-                        }
-                        @if (row.tries > (row.uploading ? 1 : 0)) {
-                          <span>{{
-                            'shared.vfsControl.queue.attempts' | translate: { count: row.tries }
-                          }}</span>
-                        }
+                        <button
+                          type="button"
+                          class="action-button"
+                          [disabled]="busy()"
+                          [cdkMenuTriggerFor]="delayMenu"
+                          [cdkMenuTriggerData]="{ $implicit: row }"
+                          [attr.title]="'shared.vfsControl.queue.delay.title' | translate"
+                          [attr.aria-label]="'shared.vfsControl.queue.delay.title' | translate"
+                        >
+                          <mat-icon svgIcon="clock"></mat-icon>
+                        </button>
                       </div>
                     }
                   </div>
@@ -185,10 +197,35 @@
                   </div>
                 }
               </div>
+              @if (rows().length > shownRows().length) {
+                <button matButton type="button" class="show-more" (click)="allRows.set(true)">
+                  {{
+                    'shared.transferActivity.report.showMore'
+                      | translate: { count: rows().length - shownRows().length }
+                  }}
+                </button>
+              }
             }
 
             @case ('cache') {
               <div class="rows">
+                @if (vfs.stats.diskCache; as cache) {
+                  <dl class="facts">
+                    <div>
+                      <dt>{{ 'shared.vfsControl.tabs.cache' | translate }}</dt>
+                      <dd>
+                        {{ cache.bytesUsed | formatFileSize }}
+                        @if (cacheLimit(); as limit) {
+                          / {{ limit | formatFileSize }}
+                        }
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>{{ 'shared.vfsControl.cache.files' | translate }}</dt>
+                      <dd>{{ cache.files }}</dd>
+                    </div>
+                  </dl>
+                }
                 @for (folder of folders(); track folder.labelKey) {
                   <app-setting-row layout="inline" [title]="folder.labelKey | translate">
                     <code caption class="folder-path">{{ folder.path }}</code>
@@ -275,18 +312,24 @@
                   </app-setting-row>
                 }
                 @if (shownSettings().length > 0) {
-                  <div class="settings">
+                  <dl class="facts">
                     @for (setting of shownSettings(); track setting.key) {
-                      <div
-                        appPill
-                        [tone]="setting.changed ? 'primary' : 'dim'"
-                        [attr.title]="setting.key"
-                      >
-                        <span>{{ setting.title }}</span>
-                        <code class="truncate">{{ setting.value }}</code>
+                      <div [attr.title]="setting.key">
+                        <dt>{{ setting.title }}</dt>
+                        <dd [class.changed]="setting.changed">{{ setting.value }}</dd>
                       </div>
                     }
-                  </div>
+                  </dl>
+                  @if (hiddenSettings(); as count) {
+                    <button
+                      matButton
+                      type="button"
+                      class="show-more"
+                      (click)="allSettings.set(true)"
+                    >
+                      {{ 'shared.transferActivity.report.showMore' | translate: { count } }}
+                    </button>
+                  }
                 } @else {
                   <div class="empty-state">
                     <mat-icon svgIcon="search"></mat-icon>

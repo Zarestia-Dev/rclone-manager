@@ -8,24 +8,16 @@
   .cron-panel {
     ::ng-deep {
       .mat-expansion-panel-body {
-        padding: 0 !important;
+        padding: 0;
       }
     }
   }
   ::ng-deep {
     .mat-expansion-panel-header {
-      height: auto !important;
-      min-height: calc(var(--space-2xl) * 2) !important;
-      padding: var(--space-sm) var(--space-md) !important;
-
       .mat-content {
         flex-direction: column;
         gap: var(--space-xxs);
         margin-right: 0;
-      }
-
-      .mat-expansion-panel-header-title {
-        font-weight: 600;
       }
 
       .schedule-summary {

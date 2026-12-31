@@ -2,13 +2,13 @@
 
 <mat-card class="detail-panel jobs-panel">
   @if (!cfg.hideTitle) {
-    <mat-card-header class="panel-header">
-      <mat-card-title>
+    <div class="panel-header">
+      <div class="panel-heading">
         <mat-icon svgIcon="jobs" data-tone="primary"></mat-icon>
-        <span>{{ 'detailShared.jobs.title' | translate }}</span>
+        <h2>{{ 'detailShared.jobs.title' | translate }}</h2>
         <span appPill size="xs" tone="dim">{{ cfg.jobs.length }}</span>
-      </mat-card-title>
-    </mat-card-header>
+      </div>
+    </div>
   }
 
   <mat-card-content class="card-list-container">

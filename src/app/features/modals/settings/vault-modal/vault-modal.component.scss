@@ -1,3 +1,5 @@
+@use "../../../../styles/mixins" as *;
+
 .vault-container {
   display: flex;
   flex-direction: column;
@@ -8,7 +10,11 @@
   background: var(--card-bg-color);
   box-shadow: var(--shadow-gnome);
   border-radius: var(--radius-md);
-  padding: var(--space-lg);
+  overflow: hidden;
+
+  > :not(.panel-header) {
+    padding: var(--space-md);
+  }
 }
 
 .status-header {
@@ -28,10 +34,7 @@
   min-width: 12rem;
 
   h3 {
-    margin: 0;
-    font-size: var(--font-size-lg);
-    font-weight: 600;
-    color: var(--window-fg-color);
+    @include card-title;
   }
 
   .description {
@@ -47,24 +50,6 @@
   align-items: center;
   gap: var(--space-sm);
   flex-wrap: wrap;
-}
-
-.section-header {
-  margin-bottom: var(--space-md);
-
-  h4 {
-    margin: 0;
-    font-size: var(--font-size-base);
-    font-weight: 600;
-    color: var(--window-fg-color);
-  }
-
-  p {
-    margin: var(--space-xxs) 0 0;
-    font-size: var(--font-size-sm);
-    color: var(--dim-color-text);
-    line-height: 1.4;
-  }
 }
 
 .form-row {

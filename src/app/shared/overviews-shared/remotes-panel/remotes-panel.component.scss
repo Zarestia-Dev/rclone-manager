@@ -13,6 +13,10 @@
   }
 
   mat-panel-title {
+    mat-icon {
+      color: var(--dim-color);
+    }
+
     mat-icon.active-icon {
       color: var(--tone);
     }
@@ -34,7 +38,7 @@
 .remote-drag-placeholder {
   background: rgba(var(--primary-color-rgb), 0.08);
   border: 2px dashed var(--primary-color);
-  border-radius: var(--card-border-radius-large);
+  border-radius: var(--radius-md);
   min-height: 120px;
   height: 100%;
   width: 100%;
@@ -50,7 +54,7 @@
 
 .cdk-drag-preview {
   box-sizing: border-box;
-  border-radius: var(--card-border-radius-large);
+  border-radius: var(--radius-md);
   z-index: 1000;
   cursor: grabbing !important;
 }

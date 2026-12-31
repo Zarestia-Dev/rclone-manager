@@ -454,10 +454,6 @@ export function nameOf(fs: string): string {
   return colon >= 0 && colon < name.length - 1 ? name.slice(colon + 1) : name;
 }
 
-export function isMultiPath(path: string | string[]): boolean {
-  return Array.isArray(path) && path.length > 1;
-}
-
 export function asPathArray(path: string | string[]): string[] {
   return Array.isArray(path) ? path : [path];
 }
@@ -470,10 +466,6 @@ export function formatPathDisplay(path: string | string[]): string {
   if (!Array.isArray(path)) return path;
   if (path.length === 0) return '';
   return path.join(', ');
-}
-
-export function formatPathTooltip(path: string | string[]): string {
-  return Array.isArray(path) ? path.join('\n') : path;
 }
 
 /**

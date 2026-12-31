@@ -15,7 +15,7 @@ $badge-states: (
   position: relative;
   width: 240px;
   background: var(--card-bg-color);
-  border-radius: var(--card-border-radius);
+  border-radius: var(--radius-sm);
   box-shadow: var(--box-shadow);
   cursor: grab;
   box-sizing: border-box;
@@ -217,7 +217,7 @@ $badge-states: (
     background: var(--bg-elevated-1);
 
     &:last-child {
-      border-radius: 0 0 var(--card-border-radius) var(--card-border-radius);
+      border-radius: 0 0 var(--radius-sm) var(--radius-sm);
     }
 
     .port-row {
@@ -336,7 +336,7 @@ $badge-states: (
     border-top: 1px solid rgba(var(--destructive-color-rgb), 0.2);
 
     &:last-child {
-      border-radius: 0 0 var(--card-border-radius) var(--card-border-radius);
+      border-radius: 0 0 var(--radius-sm) var(--radius-sm);
     }
 
     .error-icon {

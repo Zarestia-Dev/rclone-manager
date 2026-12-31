@@ -56,7 +56,7 @@ import {
 import { getConfigCategories } from 'src/app/services/remote/utils/config-metadata.utils';
 import { deleteModeTakesFilters } from 'src/app/services/remote/flag-definitions';
 import { ConfigResourceState } from 'src/app/services/remote/utils/config-resource-state';
-import { ConfigEditorTools } from 'src/app/shared/remote-config/config-editor-tools';
+import { ConfigEditorTools, EditorTool } from 'src/app/shared/remote-config/config-editor-tools';
 import { FlagConfigService } from 'src/app/services/remote/flag-config.service';
 import { RemoteManagementService } from 'src/app/services/remote/remote-management.service';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
@@ -651,18 +651,8 @@ export class QuickRunEditorComponent implements OnInit {
     }
   }
 
-  toggleSearch(): void {
-    this.tools.toggle('search');
-    this.closeSidebarIfOver();
-  }
-
-  toggleCliImport(): void {
-    this.tools.toggle('cliImport');
-    this.closeSidebarIfOver();
-  }
-
-  toggleObscureTool(): void {
-    this.tools.toggle('obscure');
+  toggleTool(tool: EditorTool): void {
+    this.tools.toggle(tool);
     this.closeSidebarIfOver();
   }
 

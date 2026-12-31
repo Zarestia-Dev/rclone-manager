@@ -1,37 +1,9 @@
-// The frame the detail panels share (operation control, job monitor, VFS control): a header, cells
+// The frame the detail panels share (operation control, job monitor, VFS control): cells
 // with a label over a value, and a toolbar. The card is measured, not the window, because the same
 // panel sits in the dashboard and in a modal. Phone < 37.5rem, tablet < 60rem.
 .monitor-card {
   container: monitor-card / inline-size;
   overflow: clip;
-}
-
-.monitor-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-xs) var(--space-md);
-  padding: var(--space-md);
-  border-bottom: 1px solid var(--border-color);
-}
-
-.monitor-heading {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  min-width: 0;
-
-  h2 {
-    margin: 0;
-    font-size: var(--font-size-xl);
-    font-weight: 600;
-  }
-
-  > mat-icon {
-    flex-shrink: 0;
-    color: var(--mat-sys-primary);
-  }
 }
 
 .monitor-cell {
@@ -64,7 +36,7 @@
 }
 
 @container monitor-card (max-width: 37.5rem) {
-  .monitor-header,
+  .panel-header,
   .monitor-cell,
   .monitor-toolbar {
     padding-inline: var(--space-sm);

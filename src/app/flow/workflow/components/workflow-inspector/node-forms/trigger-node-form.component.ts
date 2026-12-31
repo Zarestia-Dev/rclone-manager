@@ -1,5 +1,4 @@
 import { Component, ChangeDetectionStrategy, input, output, computed, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -8,8 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatOptionModule } from '@angular/material/core';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { describeCron } from '../../../../../services/i18n/cron-locale.mapper';
+import { TranslatePipe } from '@ngx-translate/core';
 import { WorkflowNode } from '../../../types/workflow.types';
 import { AlertBannerComponent } from '../../../../../shared/components/alert-banner/alert-banner.component';
 import { FileSystemService } from '../../../../../services/operations/file-system.service';
@@ -37,7 +35,6 @@ import { PillDirective } from '../../../../../shared/directives/pill.directive';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TriggerNodeFormComponent {
-  private readonly translate = inject(TranslateService);
   private readonly fileSystemService = inject(FileSystemService);
 
   readonly node = input.required<WorkflowNode>();
@@ -46,19 +43,6 @@ export class TriggerNodeFormComponent {
 
   readonly configChange = output<{ key: string; value: unknown }>();
   readonly openDetailed = output<void>();
-
-  private readonly langChange = toSignal(this.translate.onLangChange);
-  private readonly cron = computed(() => {
-    this.langChange();
-    const expr = String(this.nodeConfig()['cronExpression'] || '').trim();
-    return describeCron(expr, this.translate.getCurrentLang());
-  });
-  readonly isCronInvalid = computed(() => this.cron().isInvalid);
-  readonly cronHumanReadable = computed(() =>
-    this.cron().isInvalid
-      ? this.translate.instant('flow.workflow.inspector.invalidCron')
-      : this.cron().text
-  );
 
   readonly watchPath = computed(() => {
     const p = this.nodeConfig()['watchPaths'];

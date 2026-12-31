@@ -150,7 +150,7 @@ describe('JobsPanelComponent job actions', () => {
 
   it('shows its "Jobs" title unless the page names the list itself', () => {
     const title = (): string | undefined =>
-      fixture.nativeElement.querySelector('mat-card-title span')?.textContent?.trim();
+      fixture.nativeElement.querySelector('.panel-heading h2')?.textContent?.trim();
     expect(title()).toBe('detailShared.jobs.title');
     fixture.componentRef.setInput('config', { jobs: [], hideTitle: true });
     fixture.detectChanges();

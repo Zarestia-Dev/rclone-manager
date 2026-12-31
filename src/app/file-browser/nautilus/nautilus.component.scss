@@ -1,3 +1,5 @@
+@use "../../styles/mixins" as *;
+
 /* ==========================================================================
    1. Main Container & Sidenav
    ========================================================================== */
@@ -7,24 +9,7 @@
   position: fixed;
   top: calc(env(safe-area-inset-top) + var(--space-xs));
   left: calc(env(safe-area-inset-left) + var(--space-xs));
-  z-index: 1000;
-  padding: var(--space-xs) var(--space-md);
-  border-radius: var(--radius-xs);
-  background: var(--popover-bg-color);
-  color: var(--window-fg-color);
-  box-shadow: var(--shadow-popover);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-
-  &:not(:focus) {
-    clip-path: inset(50%);
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    overflow: hidden;
-    white-space: nowrap;
-  }
+  @include skip-link;
 }
 
 .nautilus-overlay-pane {
@@ -213,7 +198,7 @@
   align-items: center;
   gap: var(--space-xs);
   height: calc(var(--titlebar-height) + 8px);
-  padding: var(--space-xxs) var(--title-bar-padding);
+  padding: var(--space-xxs) var(--space-xs);
 
   .selection-title {
     flex: 1;

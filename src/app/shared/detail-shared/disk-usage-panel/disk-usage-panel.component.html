@@ -1,11 +1,11 @@
 @let cfg = config();
 
 <mat-card>
-  <mat-card-header style="padding-bottom: var(--space-xs)">
-    <mat-card-title>
+  <div class="panel-header">
+    <div class="panel-heading">
       <mat-icon svgIcon="disk" aria-hidden="true"></mat-icon>
-      <span>{{ 'detailShared.diskUsage.title' | translate }}</span>
-    </mat-card-title>
+      <h2>{{ 'detailShared.diskUsage.title' | translate }}</h2>
+    </div>
 
     <div class="header-actions">
       @if (!cfg.notSupported && !cfg.error) {
@@ -29,7 +29,7 @@
         </button>
       }
     </div>
-  </mat-card-header>
+  </div>
 
   <mat-card-content>
     @if (cfg.notSupported) {

@@ -13,6 +13,7 @@ import { signal } from '@angular/core';
 
 import { RepairSheetComponent } from './repair-sheet.component';
 import { RepairService } from 'src/app/services/operations/repair.service';
+import { InstallationService } from 'src/app/services/settings/installation.service';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { RclonePasswordService } from 'src/app/services/security/rclone-password.service';
 import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
@@ -27,6 +28,7 @@ describe('RepairSheetComponent', () => {
   let fixture: ComponentFixture<RepairSheetComponent>;
   let sheetRefMock: { dismiss: ReturnType<typeof vi.fn> };
   let repairServiceMock: Partial<RepairService>;
+  let installationServiceMock: Partial<InstallationService>;
   let appSettingsServiceMock: Partial<AppSettingsService>;
   let passwordServiceMock: Partial<RclonePasswordService>;
   let backendServiceMock: Partial<BackendService>;
@@ -48,18 +50,19 @@ describe('RepairSheetComponent', () => {
     };
 
     repairServiceMock = {
-      rcloneProgress: signal(null),
-      mountPluginProgress: signal(null),
       getRepairUi: (type, isRemote): RepairUiItem =>
         REPAIR_UI_CONFIG[type === 'rclone_auth' && isRemote ? 'rclone_auth_remote' : type],
       executeRepair: vi.fn().mockResolvedValue(undefined),
-      repairRclonePath: vi.fn().mockResolvedValue('success'),
-      cancelRcloneRepair: vi.fn().mockResolvedValue(undefined),
-      repairMountPlugin: vi.fn().mockResolvedValue('success'),
-      cancelMountPluginRepair: vi.fn().mockResolvedValue(undefined),
       findNextAvailablePort: vi.fn().mockResolvedValue(51901),
       checkPortAvailable: vi.fn().mockResolvedValue(true),
-      repairRclonePort: vi.fn().mockResolvedValue(undefined),
+    };
+
+    installationServiceMock = {
+      rcloneProgress: signal(null),
+      mountPluginProgress: signal(null),
+      installRclone: vi.fn().mockResolvedValue('success'),
+      cancelRcloneInstall: vi.fn().mockResolvedValue(undefined),
+      cancelMountPluginInstall: vi.fn().mockResolvedValue(undefined),
       isCancellationError: vi.fn().mockReturnValue(false),
     };
 
@@ -100,6 +103,7 @@ describe('RepairSheetComponent', () => {
         { provide: MAT_BOTTOM_SHEET_DATA, useValue: data },
         { provide: MatBottomSheetRef, useValue: sheetRefMock },
         { provide: RepairService, useValue: repairServiceMock },
+        { provide: InstallationService, useValue: installationServiceMock },
         { provide: AppSettingsService, useValue: appSettingsServiceMock },
         { provide: RclonePasswordService, useValue: passwordServiceMock },
         { provide: BackendService, useValue: backendServiceMock },
@@ -211,14 +215,14 @@ describe('RepairSheetComponent', () => {
 
       await component.repair();
 
-      expect(repairServiceMock.repairRclonePort).toHaveBeenCalledWith(51901);
+      expect(backendServiceMock.updateLocalBackendPort).toHaveBeenCalledWith(51901);
       vi.advanceTimersByTime(1000);
       expect(sheetRefMock.dismiss).toHaveBeenCalledWith('success');
       vi.useRealTimers();
     });
 
     it('should handle port repair failure gracefully', async () => {
-      (repairServiceMock.repairRclonePort as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      (backendServiceMock.updateLocalBackendPort as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
         new Error('Port binding failed')
       );
       component.selectedPort.set(51901);
@@ -304,7 +308,7 @@ describe('RepairSheetComponent', () => {
       component.installing.set(true);
       await component.cancelRepair();
 
-      expect(repairServiceMock.cancelRcloneRepair).toHaveBeenCalled();
+      expect(installationServiceMock.cancelRcloneInstall).toHaveBeenCalled();
       expect(component.installing()).toBe(false);
     });
   });

@@ -1,6 +1,6 @@
 <mat-card class="monitor-card">
-  <header class="monitor-header">
-    <div class="monitor-heading">
+  <header class="panel-header">
+    <div class="panel-heading">
       <mat-icon [svgIcon]="operationIcon()"></mat-icon>
       <div class="control-name">
         <h2 class="truncate" [attr.title]="name()">{{ name() }}</h2>
@@ -58,60 +58,58 @@
 
   @if (hasRunOptions()) {
     <div class="run-options">
-      <button
-        type="button"
-        appPill
+      <app-setting-row
+        layout="inline"
         data-tia="try-run"
-        [tone]="dryRun() ? 'accent' : null"
-        [selected]="dryRun()"
-        [disabled]="locked()"
-        (click)="toggleDryRun.emit()"
+        [activatable]="!locked()"
+        [title]="'dashboard.appDetail.dryRun' | translate"
+        [subtitle]="'dashboard.appDetail.dryRunHint' | translate"
+        (activate)="toggleDryRun.emit()"
       >
-        <mat-icon svgIcon="eye"></mat-icon>
-        <span>{{ 'dashboard.appDetail.dryRun' | translate }}</span>
-      </button>
-      @if (config().operationType === 'bisync') {
-        <button
-          type="button"
-          appPill
-          [tone]="resync() ? 'orange' : null"
-          [selected]="resync()"
+        <mat-slide-toggle
+          data-tone="accent"
+          [checked]="dryRun()"
           [disabled]="locked()"
-          (click)="toggleResync.emit()"
+          [aria-label]="'dashboard.appDetail.dryRun' | translate"
+          (change)="toggleDryRun.emit()"
+        />
+      </app-setting-row>
+      @if (config().operationType === 'bisync') {
+        <app-setting-row
+          layout="inline"
+          [activatable]="!locked()"
+          [title]="'dashboard.appDetail.resync' | translate"
+          [subtitle]="'dashboard.appDetail.resyncHint' | translate"
+          (activate)="toggleResync.emit()"
         >
-          <mat-icon svgIcon="refresh"></mat-icon>
-          <span>{{ 'dashboard.appDetail.resync' | translate }}</span>
-        </button>
+          <mat-slide-toggle
+            data-tone="orange"
+            [checked]="resync()"
+            [disabled]="locked()"
+            [aria-label]="'dashboard.appDetail.resync' | translate"
+            (change)="toggleResync.emit()"
+          />
+        </app-setting-row>
       }
       @if (canReport()) {
-        <button
-          type="button"
-          appPill
-          class="report-button"
-          [tone]="reports().length > 0 ? 'primary' : null"
-          [disabled]="locked()"
-          [cdkMenuTriggerFor]="reportMenu"
-          (cdkMenuOpened)="picked.set(reports())"
-          (cdkMenuClosed)="saveReports()"
+        <app-setting-row
+          layout="inline"
+          [title]="'shared.transferActivity.tabs.report' | translate"
+          [subtitle]="reportSummary() || ('dashboard.appDetail.reportHint' | translate)"
         >
-          <mat-icon svgIcon="file-lines"></mat-icon>
-          <span>{{ 'shared.transferActivity.tabs.report' | translate }}</span>
-          @if (reports().length > 0) {
-            <span>{{ reports().length }}</span>
-          }
-          <mat-icon svgIcon="chevron-down"></mat-icon>
-        </button>
-      }
-
-      @if (dryRun()) {
-        <p class="run-note" data-tone="accent">
-          {{ 'dashboard.appDetail.dryRunActive' | translate }}
-        </p>
-      }
-      @if (resync() && config().operationType === 'bisync') {
-        <p class="run-note" data-tone="orange">
-          {{ 'dashboard.appDetail.resyncActive' | translate }}
-        </p>
+          <button
+            type="button"
+            class="action-button report-button"
+            [disabled]="locked()"
+            [cdkMenuTriggerFor]="reportMenu"
+            (cdkMenuOpened)="picked.set(reports())"
+            (cdkMenuClosed)="saveReports()"
+            [attr.title]="'shared.transferActivity.tabs.report' | translate"
+            [attr.aria-label]="'shared.transferActivity.tabs.report' | translate"
+          >
+            <mat-icon svgIcon="chevron-down"></mat-icon>
+          </button>
+        </app-setting-row>
       }
     </div>
   }
@@ -122,7 +120,7 @@
     @for (key of reportKeys; track key) {
       <button
         class="menu-item"
-        cdkMenuItemCheckbox
+        appPersistentMenuCheckbox
         [cdkMenuItemChecked]="picked().includes(key)"
         (cdkMenuItemTriggered)="togglePicked(key)"
       >

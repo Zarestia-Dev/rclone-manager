@@ -656,13 +656,6 @@ describe('normalizePath (canonical POSIX form)', () => {
   });
 });
 describe('multi-path display helpers', () => {
-  it('should detect multi-path values', () => {
-    expect(pathUtils.isMultiPath('a')).toBe(false);
-    expect(pathUtils.isMultiPath([])).toBe(false);
-    expect(pathUtils.isMultiPath(['a'])).toBe(false);
-    expect(pathUtils.isMultiPath(['a', 'b'])).toBe(true);
-  });
-
   it('should normalize path values into arrays', () => {
     expect(pathUtils.asPathArray('a')).toEqual(['a']);
     expect(pathUtils.asPathArray('')).toEqual(['']);
@@ -680,11 +673,6 @@ describe('multi-path display helpers', () => {
     expect(pathUtils.formatPathDisplay([])).toBe('');
     expect(pathUtils.formatPathDisplay(['a'])).toBe('a');
     expect(pathUtils.formatPathDisplay(['a', 'b', 'c'])).toBe('a, b, c');
-  });
-
-  it('should format tooltip text', () => {
-    expect(pathUtils.formatPathTooltip('a')).toBe('a');
-    expect(pathUtils.formatPathTooltip(['a', 'b'])).toBe('a\nb');
   });
 });
 describe('parsePathType', () => {

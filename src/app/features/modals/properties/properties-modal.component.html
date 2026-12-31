@@ -63,7 +63,7 @@
     <div class="properties-group">
       <div class="prop-row">
         <span class="label">{{ 'fileBrowser.properties.location' | translate }}</span>
-        <code class="value path" [title]="displayLocation">{{ displayLocation }}</code>
+        <code class="value path truncate" [title]="displayLocation">{{ displayLocation }}</code>
       </div>
       @if (share.targetId) {
         <div class="prop-row">
@@ -121,7 +121,9 @@
     @if (currentItem?.IsDir ?? true) {
       <mat-divider></mat-divider>
       <div class="properties-group">
-        <h4 class="group-title">{{ 'fileBrowser.properties.contentStats' | translate }}</h4>
+        <div class="panel-heading">
+          <h2>{{ 'fileBrowser.properties.contentStats' | translate }}</h2>
+        </div>
 
         @if (loadingSize()) {
           <div class="section-loader">
@@ -147,7 +149,9 @@
 
     <mat-divider></mat-divider>
     <div class="properties-group">
-      <h4 class="group-title">{{ 'fileBrowser.properties.storage' | translate }}</h4>
+      <div class="panel-heading">
+        <h2>{{ 'fileBrowser.properties.storage' | translate }}</h2>
+      </div>
 
       @if (loadingDiskUsage()) {
         <div class="section-loader">
@@ -173,7 +177,9 @@
     <!-- Checksums section - for files and directories -->
     <mat-divider></mat-divider>
     <div class="properties-group checksums-group">
-      <h4 class="group-title">{{ 'fileBrowser.properties.checksums' | translate }}</h4>
+      <div class="panel-heading">
+        <h2>{{ 'fileBrowser.properties.checksums' | translate }}</h2>
+      </div>
 
       @if (loadingHashes()) {
         <div class="section-loader">
@@ -277,7 +283,7 @@
           }
         }
       } @else {
-        <div class="no-hashes">
+        <div class="empty-state">
           <span>{{ 'fileBrowser.properties.noHashTypes' | translate }}</span>
         </div>
       }
@@ -287,7 +293,9 @@
     @if (supportsPublicLink()) {
       <mat-divider></mat-divider>
       <div class="properties-group public-link-group">
-        <h4 class="group-title">{{ 'fileBrowser.properties.publicLink' | translate }}</h4>
+        <div class="panel-heading">
+          <h2>{{ 'fileBrowser.properties.publicLink' | translate }}</h2>
+        </div>
 
         @if (loadingPublicLink()) {
           <div class="section-loader">

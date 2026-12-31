@@ -16,8 +16,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--panel-gap);
-  margin-bottom: var(--header-gap);
+  gap: var(--space-xl);
+  margin-bottom: var(--space-md);
 }
 
 .remote-info-section {
@@ -96,7 +96,7 @@
 .detail-content {
   display: flex;
   flex-direction: column;
-  gap: var(--panel-gap);
+  gap: var(--space-xl);
   max-width: 1200px;
   margin: 0 auto;
   width: 100%;
@@ -105,7 +105,7 @@
 /* --- Responsive Design --- */
 @media (max-width: 768px) {
   :host {
-    padding: var(--header-gap);
+    padding: var(--space-md);
     gap: var(--space-xs);
   }
 
@@ -125,32 +125,12 @@
   }
 
   .detail-content {
-    gap: var(--header-gap);
+    gap: var(--space-md);
   }
 }
 
 /* --- Quick Runs Card --- */
 .quick-runs-card {
-  mat-card-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-bottom: var(--space-sm);
-
-    mat-card-title {
-      display: flex;
-      align-items: center;
-      gap: var(--space-xs);
-      font-size: var(--font-size-base);
-      font-weight: 600;
-      color: var(--window-fg-color);
-
-      mat-icon {
-        color: var(--primary-color);
-      }
-    }
-  }
-
   mat-card-content {
     .quick-runs-grid {
       display: grid;

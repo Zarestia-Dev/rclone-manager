@@ -2099,9 +2099,10 @@
       "listed": "Listed",
       "transferStatistics": "{{op}} Statistics",
       "dryRun": "Dry Run",
-      "dryRunActive": "Dry run is active - no changes will be made",
+      "dryRunHint": "Shows what would happen. No files are changed.",
       "resync": "Resync",
-      "resyncActive": "Resync is active - performing full resynchronization",
+      "resyncHint": "Rebuilds the list of files on both sides. Needed for the first run and after an error.",
+      "reportHint": "Choose the file lists to keep from each run.",
       "remoteSettings": "Remote Settings",
       "indexSettings": "Directory Listings Settings",
       "indexDesc": "Write browsable listings into folders for static websites"

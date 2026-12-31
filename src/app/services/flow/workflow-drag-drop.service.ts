@@ -132,7 +132,7 @@ export class WorkflowDragDropService {
     const card = document.createElement('div');
     card.style.cssText = `
       width: 100%; height: 100%; display: flex; align-items: center; gap: var(--space-sm);
-      padding: 0 var(--space-sm); border-radius: var(--card-border-radius);
+      padding: 0 var(--space-sm); border-radius: var(--radius-sm);
       background: var(--popover-bg-color);
       border: 1.5px solid var(--accent-color);
       box-sizing: border-box; overflow: hidden;

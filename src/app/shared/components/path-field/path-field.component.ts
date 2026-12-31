@@ -27,6 +27,7 @@ import type {
 import { controlVersion } from 'src/app/shared/utils/form-signal';
 import * as pathUtils from 'src/app/shared/utils/path.utils';
 import { CdkOverlayAutoposDirective } from 'src/app/shared/directives/cdk-overlay-autopos.directive';
+import { PathPickButtonComponent } from 'src/app/shared/components/path-pick-button/path-pick-button.component';
 import { PillDirective } from 'src/app/shared/directives/pill.directive';
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
@@ -68,6 +69,7 @@ const INSPECTION_TONES: Readonly<Record<PathInspectionStatus['state'], PillTone>
     MatIconModule,
     CdkMenuModule,
     TranslatePipe,
+    PathPickButtonComponent,
     PillDirective,
     CdkOverlayAutoposDirective,
   ],
@@ -285,13 +287,16 @@ export class PathFieldComponent {
   }
 
   private async pickLocal(): Promise<void> {
-    const group = this.control();
     const current = this.path();
     const selected =
       this.pickerSelection() === 'files'
         ? await this.fileSystem.selectFile(current)
         : await this.fileSystem.selectFolder(this.requireEmpty(), current);
-    if (!selected) return;
+    if (selected) this.setLocalPath(selected);
+  }
+
+  protected setLocalPath(selected: string): void {
+    const group = this.control();
     this.dirty.emit();
     group.get('path')?.setValue(selected);
     group.get('type')?.setValue('local');

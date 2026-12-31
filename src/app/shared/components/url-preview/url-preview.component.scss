@@ -141,9 +141,6 @@
     font-size: var(--font-size-sm);
     font-weight: 600;
     color: var(--window-fg-color);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
     display: block;
   }
 }

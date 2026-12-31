@@ -9,7 +9,7 @@ use crate::utils::types::updater::UpdaterError;
 use tokio_util::sync::CancellationToken;
 
 #[cfg(target_os = "macos")]
-fn check_installed() -> bool {
+pub fn check_mount_plugin_installed() -> bool {
     use std::path::Path;
 
     let fuse_t = [
@@ -33,7 +33,7 @@ fn check_installed() -> bool {
 }
 
 #[cfg(target_os = "windows")]
-fn check_installed() -> bool {
+pub fn check_mount_plugin_installed() -> bool {
     use std::path::Path;
 
     if [
@@ -57,10 +57,6 @@ fn check_installed() -> bool {
 
     log::debug!("Windows: WinFsp service={via_service}");
     via_service
-}
-
-pub fn check_mount_plugin_installed() -> bool {
-    check_installed()
 }
 
 struct MountPluginInfo {

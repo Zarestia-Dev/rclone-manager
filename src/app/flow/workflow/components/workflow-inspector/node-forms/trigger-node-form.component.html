@@ -48,8 +48,6 @@
 @if (node().type === 'cron') {
   <app-cron-summary-card
     [cronExpression]="$any(nodeConfig()['cronExpression'])"
-    [cronHumanReadable]="cronHumanReadable()"
-    [isCronInvalid]="isCronInvalid()"
     (openDetailed)="openDetailed.emit()"
   />
 }

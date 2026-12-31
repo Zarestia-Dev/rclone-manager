@@ -105,16 +105,16 @@ describe('OperationControlComponent', () => {
 
   it('offers only the options an operation has', () => {
     const options = (type: PrimaryActionType): number =>
-      show(type).querySelectorAll('.run-options button').length;
+      show(type).querySelectorAll('.run-options app-setting-row').length;
     for (const type of ['sync', 'copy', 'move', 'bisync'] as const) expect(options(type)).toBe(2);
     expect(options('check')).toBe(1);
     expect(options('mount')).toBe(0);
   });
 
   it('says that a dry run changes nothing, and locks the options during a run', () => {
-    expect(show('sync').querySelector('.run-note')).toBeNull();
     const el = show('sync', { dryRun: true, busy: true });
-    expect(el.querySelector('.run-note')?.textContent).toContain('dryRunActive');
+    expect(el.querySelector('.run-options')?.textContent).toContain('dryRunHint');
+    expect(el.querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('true');
     const options = Array.from(el.querySelectorAll<HTMLButtonElement>('.run-options button'));
     expect(options.every(option => option.disabled)).toBe(true);
   });
@@ -136,11 +136,11 @@ describe('OperationControlComponent', () => {
 
     toggleMenu();
     items()[4].click();
+    items()[2].click();
     fixture.detectChanges();
-    expect(items()).toHaveLength(0);
+    expect(items()).not.toHaveLength(0);
     toggleMenu();
-    items()[0].click();
-    expect(saved).toEqual([['combined', 'match'], []]);
+    expect(saved).toEqual([['combined', 'differ', 'match']]);
   });
 
   it('shows the size of a mount only while it is mounted', async () => {

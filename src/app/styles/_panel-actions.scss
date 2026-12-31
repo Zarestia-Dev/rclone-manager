@@ -2,16 +2,12 @@
 .quick-action-wrapper {
   display: flex;
   align-items: center;
-  overflow: hidden;
   transition: var(--transition-standard);
-  max-width: var(--titlebar-height);
   opacity: 1;
-  transform: translateX(0);
 
+  // Keeps its place, so the title beside it does not wrap differently when the panel opens.
   &.hidden {
-    max-width: 0;
     opacity: 0;
-    transform: translateX(var(--space-lg));
   }
 }
 

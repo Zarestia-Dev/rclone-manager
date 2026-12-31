@@ -2075,9 +2075,10 @@
       "listed": "已列出",
       "transferStatistics": "{{op}} 统计",
       "dryRun": "模拟运行",
-      "dryRunActive": "模拟运行已激活 — 不会进行任何更改",
+      "dryRunHint": "显示将会发生什么，不会更改任何文件。",
       "resync": "重新同步",
-      "resyncActive": "重新同步已激活 — 正在执行完整重新同步",
+      "resyncHint": "重新建立两端的文件列表。首次运行和出错后需要启用。",
+      "reportHint": "选择每次运行后要保留的文件列表。",
       "remoteSettings": "远程设置",
       "indexSettings": "目录列表设置",
       "indexDesc": "在文件夹中写入可浏览的列表，用于静态网站"

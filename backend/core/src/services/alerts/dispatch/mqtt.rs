@@ -206,27 +206,6 @@ mod tests {
         build_mqtt_options(&tls);
     }
 
-    fn context() -> TemplateContext {
-        TemplateContext {
-            title: "Copy Failed".into(),
-            body: "boom".into(),
-            severity: "high".into(),
-            severity_code: 4,
-            event_kind: "job".into(),
-            remote: String::new(),
-            profile: String::new(),
-            backend: String::new(),
-            operation: String::new(),
-            origin: crate::utils::types::origin::Origin::Internal,
-            workflow: String::new(),
-            timestamp: String::new(),
-            rule_id: String::new(),
-            rule_name: String::new(),
-            source: None,
-            destination: None,
-        }
-    }
-
     #[tokio::test]
     async fn every_alert_is_delivered_on_a_connection_of_its_own() {
         for qos in [0, 1] {
@@ -234,7 +213,7 @@ mod tests {
             let action = action(port, qos);
             // The broker has closed the first connection when the second alert comes.
             for _ in 0..2 {
-                dispatch(&action, &context()).await.unwrap();
+                dispatch(&action, &TemplateContext::sample()).await.unwrap();
             }
             let mut events = Vec::new();
             while events.len() < 6 {
