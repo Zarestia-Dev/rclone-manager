@@ -180,6 +180,16 @@ variables also work for standalone binaries. Run `--help` for the complete list.
 Prefer `RCLONE_MANAGER_PASS` over `--pass`: command-line arguments are visible to
 other users in the process list. Repeated wrong passwords are slowed down; the
 correct password is never delayed.
+
+A server without a password refuses to open under a domain name together with a port,
+such as `http://files.example.com:8080`, because any web page could point its own domain
+at your server and use it. IP addresses, `localhost`, single names such as `nas` and
+names ending in `.local`, `.lan`, `.internal` or `.home.arpa` always work, and so does a
+reverse proxy on port 80 or 443. For any other name, set a password, enable HTTPS or list the name in
+`--allowed-hosts` (`RCLONE_MANAGER_ALLOWED_HOSTS`), separated by commas. The port is what
+tells such a page from a proxy, so always set a password on a server that browsers reach
+directly on port 80.
+
 The server has no `--tray` option and no Tauri updater. It updates itself from
 the signed release ZIP when its executable and directory belong to the user running it.
 

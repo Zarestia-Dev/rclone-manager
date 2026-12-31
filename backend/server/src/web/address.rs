@@ -1,4 +1,4 @@
-//! HTTP address formatting shared by the listener, CORS, and native tray links.
+//! HTTP address formatting shared by the listener and native tray links.
 use std::net::{AddrParseError, IpAddr, SocketAddr};
 
 fn unbracket(host: &str) -> &str {

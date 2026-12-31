@@ -14,6 +14,7 @@
 #   RCLONE_MANAGER_USER   — Basic auth username
 #   RCLONE_MANAGER_PASS   — Basic auth password
 #   RCLONE_MANAGER_USER_FILE / RCLONE_MANAGER_PASS_FILE — Read them from a file (Docker secret) instead
+#   RCLONE_MANAGER_ALLOWED_HOSTS — Domain names that may open a server without a password under its port, comma-separated
 #   RCLONE_MANAGER_SECRET — Optional master password for rcman encrypted credentials. Without it (and without an OS keyring)
 #                           secrets are kept in memory only and are lost on restart.
 #   RCLONE_MANAGER_SECRET_PATH — If file exists and SECRET is unset, treat as password file (Docker secret). Otherwise, custom path for encrypted credential store.

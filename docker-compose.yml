@@ -63,6 +63,8 @@ services:
       # Or read them from files (e.g. Docker secrets), so 'docker inspect' does not show them:
       # - RCLONE_MANAGER_USER_FILE=/run/secrets/rclone_user
       # - RCLONE_MANAGER_PASS_FILE=/run/secrets/rclone_pass
+      # Without a password, a domain name used together with a port has to be listed here:
+      # - RCLONE_MANAGER_ALLOWED_HOSTS=files.example.com
 
       # --- Optional: HTTPS/TLS ---
       # Mount your certs and uncomment these to enable HTTPS directly.

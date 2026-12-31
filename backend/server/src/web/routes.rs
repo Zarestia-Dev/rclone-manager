@@ -1,16 +1,16 @@
-//! HTTP route composition, CORS, and frontend fallback.
+//! HTTP route composition and frontend fallback.
 use axum::{
     Router,
     extract::DefaultBodyLimit,
-    http::{HeaderValue, Method},
     middleware::from_fn_with_state,
     routing::{get, post, put},
 };
 use log::info;
-use tower_http::cors::{AllowOrigin, CorsLayer};
+use std::sync::Arc;
 
 use super::auth::{auth_middleware, create_session_handler, delete_session_handler};
 use super::handlers;
+use super::host::host_middleware;
 use super::state::WebServerState;
 
 pub fn build_api_router(state: WebServerState) -> Router {
@@ -58,15 +58,12 @@ pub fn build_api_router(state: WebServerState) -> Router {
         .layer(from_fn_with_state(state, auth_middleware))
 }
 
-pub(super) fn build_app(state: WebServerState, host: &str, port: u16) -> Router {
+pub(super) fn build_app(state: WebServerState, allowed_hosts: &[String]) -> Router {
     let api_router = build_api_router(state.clone());
-
-    let cors = build_cors_layer(host, port);
 
     let mut app = Router::new()
         .route("/health", get(handlers::health_handler))
         .nest("/api", api_router)
-        .layer(cors)
         .layer(tower_http::trace::TraceLayer::new_for_http());
 
     #[cfg(not(debug_assertions))]
@@ -88,56 +85,24 @@ pub(super) fn build_app(state: WebServerState, host: &str, port: u16) -> Router 
         }
     }
 
+    // With a password, a page under another name has no credentials to use; with TLS, the
+    // certificate does not match its name.
+    if state.basic_auth.is_none() && !state.tls {
+        app = app.layer(from_fn_with_state(
+            Arc::<[String]>::from(allowed_hosts),
+            host_middleware,
+        ));
+    }
     app
 }
 
-/// Port of the Angular development server, which calls this API cross-origin.
+/// Port of the Angular development server, which passes `/api` on to this server.
 #[cfg(debug_assertions)]
 pub(super) fn dev_server_port() -> u16 {
     std::env::var("TAURI_DEV_PORT")
         .ok()
         .and_then(|p| p.parse::<u16>().ok())
         .unwrap_or(1420)
-}
-
-fn build_cors_layer(host: &str, port: u16) -> CorsLayer {
-    let mut origins = vec![
-        format!("http://localhost:{port}"),
-        format!("http://127.0.0.1:{port}"),
-        super::address::browser_origin(host, port, false),
-    ];
-
-    #[cfg(debug_assertions)]
-    {
-        let dev_port = dev_server_port();
-        origins.push(format!("http://localhost:{dev_port}"));
-        origins.push(format!("http://127.0.0.1:{dev_port}"));
-    }
-
-    origins.sort_unstable();
-    origins.dedup();
-    let allowed_origins: Vec<_> = origins
-        .iter()
-        .filter_map(|origin| origin.parse::<HeaderValue>().ok())
-        .collect();
-
-    CorsLayer::new()
-        .allow_origin(AllowOrigin::list(allowed_origins))
-        .allow_methods([
-            Method::GET,
-            Method::POST,
-            Method::PUT,
-            Method::DELETE,
-            Method::OPTIONS,
-        ])
-        .allow_headers([
-            axum::http::header::AUTHORIZATION,
-            axum::http::header::CONTENT_TYPE,
-            axum::http::header::ACCEPT,
-            axum::http::header::COOKIE,
-        ])
-        .expose_headers([axum::http::header::WWW_AUTHENTICATE])
-        .allow_credentials(true)
 }
 
 /// Debug builds read the frontend from disk instead of the embedded copy.
@@ -204,6 +169,42 @@ mod tests {
             "api", "api/x", "assets", "assets/x", "main.js", "a/../b", "./a", "a\\b", "a\0b",
         ] {
             assert!(!is_client_route(path), "{path:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn only_a_server_without_a_password_refuses_unknown_host_names() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().to_owned();
+        let app = |password: Option<&str>, tls: bool| {
+            let app_handle = rclone_manager_core::context::AppHandle::default();
+            app_handle.manage(crate::services::paths::AppPaths {
+                config_dir: path.clone(),
+                cache_dir: path.clone(),
+                logs_dir: path.clone(),
+                resource_dir: path.clone(),
+            });
+            let state = WebServerState::new(
+                app_handle,
+                Arc::new(crate::services::bridge::EventBridge::new(1, None)),
+                password.map(str::to_owned),
+                tls,
+            );
+            build_app(state, &["Files.example".to_owned()])
+        };
+        for (password, tls, host, expected) in [
+            (None, false, "evil.example:8080", StatusCode::FORBIDDEN),
+            (None, false, "files.example:8080", StatusCode::OK),
+            (None, false, "127.0.0.1:8080", StatusCode::OK),
+            (None, true, "evil.example:8080", StatusCode::OK),
+            (Some("secret"), false, "evil.example:8080", StatusCode::OK),
+        ] {
+            let request = Request::get("/health")
+                .header("host", host)
+                .body(Body::empty())
+                .unwrap();
+            let response = app(password, tls).oneshot(request).await.unwrap();
+            assert_eq!(response.status(), expected, "{password:?} {tls} {host}");
         }
     }
 

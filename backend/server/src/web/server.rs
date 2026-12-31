@@ -41,7 +41,7 @@ pub(super) async fn start_web_server(
         basic_auth,
         args.tls_paths().is_some(),
     );
-    let app = build_app(state, host, port);
+    let app = build_app(state, &args.allowed_hosts);
     let addr = super::address::listen_address(host, port)?;
 
     let handle = axum_server::Handle::new();

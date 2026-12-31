@@ -109,6 +109,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **File Previews Read Only Your Remotes and Files** — The addresses that show, download or read the cover of a file now accept only a remote by its name or a full local path, in the web server and in the app. A remote with options of its own, which can run commands, is refused.
 - **Commands From Other Web Pages (Web Server)** — The server accepts a command only as JSON, which a form on another web page cannot send.
+- **Web Pages Posing as Your Server (Web Server)** — A server without a password no longer opens under a domain name together with a port, such as `http://files.example.com:8080`, because a web page could point its own domain at the server and run commands. IP addresses, local names such as `nas` or `nas.local`, and a reverse proxy on port 80 or 443 work as before. For any other name, set a password or list the name in `RCLONE_MANAGER_ALLOWED_HOSTS`.
 - **Covers and Opened Files Cannot Run Scripts** — The cover of an audio file is always sent as an image, whatever type the file names. The app, like the web server, no longer runs scripts in an HTML, SVG or XML file that is opened directly.
 
 ## [0.3.9] - 2026-12-21

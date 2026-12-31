@@ -47,6 +47,11 @@ pub struct HttpArgs {
     #[arg(long, env = "RCLONE_MANAGER_PASS")]
     pub pass: Option<String>,
 
+    /// Domain names that may open a server without a password under its port,
+    /// separated by commas. IP addresses and local names always may
+    #[arg(long, env = "RCLONE_MANAGER_ALLOWED_HOSTS", value_delimiter = ',')]
+    pub allowed_hosts: Vec<String>,
+
     /// Path to TLS certificate file (optional)
     #[arg(long, env = "RCLONE_MANAGER_TLS_CERT")]
     pub tls_cert: Option<PathBuf>,

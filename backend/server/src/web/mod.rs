@@ -6,6 +6,7 @@ mod commands;
 #[cfg(not(debug_assertions))]
 mod frontend;
 mod handlers;
+mod host;
 mod routes;
 mod server;
 pub mod startup;
