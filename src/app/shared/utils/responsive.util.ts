@@ -24,7 +24,7 @@ export function syncResponsiveSidebar(
       isSidebarOpen.set(false);
     }
   };
-  if (container && typeof ResizeObserver !== 'undefined') {
+  if (container) {
     const observer = new ResizeObserver(entries => {
       const width = entries[0]?.contentRect.width;
       if (width) update(width >= minWidthPx);

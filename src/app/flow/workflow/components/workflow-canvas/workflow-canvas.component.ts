@@ -194,7 +194,7 @@ export class WorkflowCanvasComponent implements OnDestroy {
       this.updateContainerDimensions();
       // The panels beside the canvas open and close without the window changing size.
       const container = this.canvasContainer()?.nativeElement;
-      if (container && typeof ResizeObserver !== 'undefined') {
+      if (container) {
         const observer = new ResizeObserver(() => this.updateContainerDimensions());
         observer.observe(container);
         this.destroyRef.onDestroy(() => observer.disconnect());

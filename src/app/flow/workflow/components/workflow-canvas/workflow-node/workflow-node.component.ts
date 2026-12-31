@@ -164,7 +164,7 @@ export class WorkflowNodeComponent {
     // The card sizes itself from its content, so its size and its ports are read back from the page.
     afterNextRender(() => {
       const card = this.card()?.nativeElement;
-      if (card && typeof ResizeObserver !== 'undefined') {
+      if (card) {
         const observer = new ResizeObserver(() => this.measure());
         observer.observe(card);
         this.destroyRef.onDestroy(() => observer.disconnect());

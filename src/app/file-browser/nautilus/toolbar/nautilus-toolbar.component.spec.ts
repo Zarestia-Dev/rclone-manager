@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, NO_ERRORS_SCHEMA, TemplateRef, signal, viewChild } from '@angular/core';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
@@ -20,15 +20,7 @@ describe('NautilusToolbarComponent', () => {
   let fixture: ComponentFixture<NautilusToolbarComponent>;
 
   beforeEach(async () => {
-    // jsdom has neither; the path bar uses them to keep the last segment in view.
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe = vi.fn();
-        unobserve = vi.fn();
-        disconnect = vi.fn();
-      }
-    );
+    // jsdom has no scrollTo; the path bar uses it to keep the last segment in view.
     Element.prototype.scrollTo = vi.fn();
 
     await TestBed.configureTestingModule({
@@ -77,8 +69,6 @@ describe('NautilusToolbarComponent', () => {
     for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
     fixture.detectChanges();
   });
-
-  afterEach(() => vi.unstubAllGlobals());
 
   const current = (): string[] =>
     [...(fixture.nativeElement as HTMLElement).querySelectorAll('.path-segment')]

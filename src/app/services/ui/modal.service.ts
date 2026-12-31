@@ -288,7 +288,7 @@ export class ModalService extends TauriBaseService {
     // The container's id is bound on the first change detection, after this; the content is there.
     const content = dialogRef.componentRef?.location.nativeElement as HTMLElement | undefined;
     const pane = content?.closest<HTMLElement>('.cdk-overlay-pane');
-    if (!pane || typeof ResizeObserver === 'undefined' || !pane.animate) return;
+    if (!pane?.animate) return;
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     const viewport = (): string => `${window.innerWidth}x${window.innerHeight}`;
     let last = pane.getBoundingClientRect();

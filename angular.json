@@ -130,7 +130,8 @@
           "options": {
             "tsConfig": "tsconfig.spec.json",
             "runner": "vitest",
-            "include": ["**/*.spec.ts"]
+            "include": ["**/*.spec.ts"],
+            "setupFiles": ["src/testing/setup.ts"]
           }
         }
       }

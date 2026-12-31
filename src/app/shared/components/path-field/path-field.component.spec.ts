@@ -314,7 +314,7 @@ describe('PathFieldComponent', () => {
       fixture.nativeElement.querySelector('app-path-pick-button button').click();
       fixture.detectChanges();
       document.querySelectorAll<HTMLButtonElement>('.menu-item')[0].click();
-      await fixture.whenStable();
+      await vi.advanceTimersByTimeAsync(0);
       expect(selectFile).toHaveBeenCalledWith('/a');
       expect(component.path()).toBe('/a/b.txt');
     });

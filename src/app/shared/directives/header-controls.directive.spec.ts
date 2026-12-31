@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatExpansionModule } from '@angular/material/expansion';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HeaderControlsDirective } from './header-controls.directive';
 
 @Component({
@@ -38,19 +38,10 @@ describe('HeaderControlsDirective', () => {
   let fixture: ComponentFixture<TestHostComponent>;
 
   beforeEach(() => {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe = vi.fn();
-        disconnect = vi.fn();
-      }
-    );
     TestBed.configureTestingModule({
       imports: [TestHostComponent],
     });
   });
-
-  afterEach(() => vi.unstubAllGlobals());
 
   function render(): HTMLElement {
     fixture = TestBed.createComponent(TestHostComponent);

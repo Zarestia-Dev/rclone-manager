@@ -210,8 +210,13 @@ describe('TiaGuideComponent', () => {
     show(step('field'));
     await says('About field');
     const onPage: boolean[] = [];
-    vi.spyOn(MascotComponent.prototype, 'handBack').mockImplementation(() => {
+    const handBack = MascotComponent.prototype.handBack;
+    vi.spyOn(MascotComponent.prototype, 'handBack').mockImplementation(function (
+      this: MascotComponent
+    ) {
       onPage.push(!!document.querySelector('.tia-guide app-mascot'));
+      // Without it this Tia stays the one that is drawn, also for the specs that follow.
+      handBack.call(this);
     });
     guide.close();
     await isGone();

@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { provideTranslateService } from '@ngx-translate/core';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { WindowsMountTargetComponent } from './windows-mount-target.component';
 import { PathInspectionService } from 'src/app/services/infrastructure/platform/path-inspection.service';
@@ -15,13 +15,6 @@ describe('WindowsMountTargetComponent', () => {
   const inspect = vi.fn();
 
   beforeEach(async () => {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe = vi.fn();
-        disconnect = vi.fn();
-      }
-    );
     getDriveOptions.mockReset().mockResolvedValue([
       { letter: 'Z:', status: 'occupied', availableForAutomatic: false },
       { letter: 'Y:', status: 'reserved', availableForAutomatic: false },
@@ -52,8 +45,6 @@ describe('WindowsMountTargetComponent', () => {
       ],
     }).compileComponents();
   });
-
-  afterEach(() => vi.unstubAllGlobals());
 
   const setup = (
     initialPath = ''

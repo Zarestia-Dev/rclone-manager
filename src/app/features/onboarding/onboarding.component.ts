@@ -435,7 +435,7 @@ export class OnboardingComponent {
 
     afterRenderEffect(onCleanup => {
       const activeSlide = this.slideEls()[this.currentCardIndex()];
-      if (this.isMobileViewport() || !activeSlide || typeof ResizeObserver === 'undefined') {
+      if (this.isMobileViewport() || !activeSlide) {
         this.viewportHeight.set(null);
         return;
       }

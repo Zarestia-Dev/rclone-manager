@@ -60,13 +60,6 @@ describe('NautilusViewPaneComponent (SRC-UX-003)', () => {
     Array.from({ length: count }, (_, i) => createMockItem(`file-${i}.txt`, `path/file-${i}.txt`));
 
   beforeEach(async () => {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe = vi.fn();
-        disconnect = vi.fn();
-      }
-    );
     vi.clearAllMocks();
     await TestBed.configureTestingModule({
       imports: [NautilusViewPaneComponent],

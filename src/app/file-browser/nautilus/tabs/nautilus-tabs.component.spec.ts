@@ -29,13 +29,6 @@ describe('Nautilus tab gestures', () => {
   const newWindow = vi.fn();
 
   beforeEach(async () => {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe = vi.fn();
-        disconnect = vi.fn();
-      }
-    );
     newWindow.mockReset().mockResolvedValue(true);
     frames = new Map();
     let frameId = 0;

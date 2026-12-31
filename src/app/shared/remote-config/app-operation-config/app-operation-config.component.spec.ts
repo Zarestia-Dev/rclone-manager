@@ -3,7 +3,7 @@ import { signal, type WritableSignal } from '@angular/core';
 import { FormArray, FormControl, FormGroup } from '@angular/forms';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OperationConfigComponent } from './app-operation-config.component';
 import { ApiClientService } from 'src/app/services/infrastructure/platform/api-client.service';
@@ -91,13 +91,6 @@ describe('OperationConfigComponent', () => {
     vssStatus.set({ ready: true, busy: false });
     vssSetupAllowed.set(false);
     vssCanEnableFromUi.set(false);
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe = vi.fn();
-        disconnect = vi.fn();
-      }
-    );
     pathInspectionServiceMock = {
       resolveDefaultPath: vi
         .fn()
@@ -226,8 +219,6 @@ describe('OperationConfigComponent', () => {
 
     return { form, component, fixture };
   };
-
-  afterEach(() => vi.unstubAllGlobals());
 
   const selectDestination = (): Promise<void> => {
     const item = component.destItem();
