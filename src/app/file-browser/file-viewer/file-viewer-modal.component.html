@@ -347,16 +347,16 @@
       }
     }
     @case ('text') {
-      @if (isHtmlFile() && showHtmlPreview()) {
+      @if (isPreviewing() && isHtmlFile()) {
         <iframe
           class="html-preview"
           sandbox=""
           referrerpolicy="no-referrer"
           [title]="fileName()"
-          [srcdoc]="renderedHtml()"
+          [srcdoc]="renderedPreview()"
         ></iframe>
-      } @else if (isMarkdownFile() && showMarkdownPreview()) {
-        <div class="markdown-preview markdown-body" [innerHTML]="renderedMarkdown()"></div>
+      } @else if (isPreviewing()) {
+        <div class="markdown-preview markdown-body" [innerHTML]="renderedPreview()"></div>
       } @else {
         <div class="text-editor-surface">
           <app-code-editor-toolbar [editor]="codeEditor()" [language]="codeLanguage()" />

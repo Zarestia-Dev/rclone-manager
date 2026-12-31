@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { prepareHtmlPreview } from './html-preview.util';
+import { prepareHtmlPreview, prepareMarkdownPreview } from './html-preview.util';
 
 describe('prepareHtmlPreview', () => {
   const parse = (html: string): Document => new DOMParser().parseFromString(html, 'text/html');
@@ -51,12 +51,17 @@ describe('prepareHtmlPreview', () => {
     const resolve = vi.fn();
     const doc = parse(
       prepareHtmlPreview(
-        '<img src="https://example.test/a.png"><img src="data:image/png;base64,AA"><img src="/root.png"><a href="#section">Jump</a>',
+        '<img src="https://example.test/a.png"><img src="data:image/png;base64,AA"><img src="//example.test/b.png"><a href="#section">Jump</a>',
         resolve
       )
     );
     expect(resolve).not.toHaveBeenCalled();
     expect(doc.querySelector('a')?.getAttribute('href')).toBe('about:srcdoc#section');
+  });
+
+  it('treats a path from the root as a file, never as an address of the app', () => {
+    const doc = parse(prepareHtmlPreview('<img src="/api/stream?path=x">', path => `file:${path}`));
+    expect(doc.querySelector('img')?.getAttribute('src')).toBe('file:/api/stream?path=x');
   });
 
   it('removes srcset, which the resolver does not handle', () => {
@@ -83,5 +88,46 @@ describe('prepareHtmlPreview', () => {
     expect(supplied.querySelector('meta[name="viewport"]')?.getAttribute('content')).toBe(
       'width=800'
     );
+  });
+});
+
+describe('prepareMarkdownPreview', () => {
+  const render = (markdown: string): HTMLElement => {
+    const element = document.createElement('div');
+    element.innerHTML = prepareMarkdownPreview(markdown, path => `file:${path}`);
+    return element;
+  };
+  const addresses = (element: HTMLElement, attribute: string): (string | null)[] =>
+    [...element.querySelectorAll(`[${attribute}]`)].map(found => found.getAttribute(attribute));
+
+  it('resolves links and images of Markdown and of HTML inside it once', () => {
+    const element = render(
+      '[![logo](logo.png "Title")](docs/şarkı%20listesi.md)\n\n<img src=\'a.png\'> [100%](100%.md)'
+    );
+    expect(addresses(element, 'src')).toEqual(['file:logo.png', 'file:a.png']);
+    expect(addresses(element, 'href')).toEqual(['file:docs/şarkı listesi.md', 'file:100%.md']);
+    expect(element.querySelector('img')?.title).toBe('Title');
+  });
+
+  it('never takes a path for an address of the app', () => {
+    const element = render(
+      '![x](/api/stream/remote?remote=a) [y]( /api/stream ) [z](http:/api/stream)\n\n<img src="\\api\\stream" srcset="/api/stream 2x">'
+    );
+    for (const url of [...addresses(element, 'src'), ...addresses(element, 'href')]) {
+      expect(url).toMatch(/^file:/);
+    }
+    expect(element.querySelector('[srcset]')).toBeNull();
+  });
+
+  it('keeps web addresses, anchors and code as they are', () => {
+    const element = render(
+      '[a](https://example.test/x) [b](#part) [c](mailto:a@example.test)\n\n`![c](d.png)`'
+    );
+    expect(addresses(element, 'href')).toEqual([
+      'https://example.test/x',
+      '#part',
+      'mailto:a@example.test',
+    ]);
+    expect(element.querySelector('code')?.textContent).toBe('![c](d.png)');
   });
 });

@@ -167,24 +167,16 @@ export class FileViewerService extends TauriBaseService {
     return this.generateUrlFromPath(item.Path, remoteName, isLocal);
   }
 
-  resolveRelativePath(
+  /** The address of the file a previewed file links to; `/path` starts at the root of its remote. */
+  resolveLinkedFile(
     baseItem: Entry,
     remoteName: string,
     isLocal: boolean,
-    relativePath: string
+    linkedPath: string
   ): string {
-    if (/^(?:[a-z]+:|\/|#)/i.test(relativePath)) return relativePath;
-
-    try {
-      const fileDir = pathUtils.getDirname(baseItem.Path);
-      const combined = pathUtils.joinPath(fileDir, relativePath);
-      const normalizedPath = pathUtils.normalizePath(combined);
-
-      return this.generateUrlFromPath(normalizedPath, remoteName, isLocal);
-    } catch (e) {
-      console.warn('Failed to resolve relative path:', relativePath, e);
-      return relativePath;
-    }
+    const folder = linkedPath.startsWith('/') ? '' : pathUtils.getDirname(baseItem.Path);
+    const path = pathUtils.joinPath(folder, linkedPath).replace(/^\//, '');
+    return this.generateUrlFromPath(path, remoteName, isLocal);
   }
 
   private generateUrlFromPath(path: string, remoteName: string, isLocal: boolean): string {

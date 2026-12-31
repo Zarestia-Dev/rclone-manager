@@ -35,7 +35,7 @@ describe('FileViewerModalComponent', () => {
 
   let fileViewerServiceMock: Pick<
     FileViewerService,
-    'setActiveFileName' | 'generateUrl' | 'resolveRelativePath' | 'getAudioCover'
+    'setActiveFileName' | 'generateUrl' | 'resolveLinkedFile' | 'getAudioCover'
   >;
   let downloadServiceMock: Partial<DownloadService>;
   let openerServiceMock: Partial<OpenerService>;
@@ -82,7 +82,7 @@ describe('FileViewerModalComponent', () => {
     fileViewerServiceMock = {
       setActiveFileName: vi.fn(),
       generateUrl: vi.fn().mockReturnValue('http://localhost/resolved-url'),
-      resolveRelativePath: vi.fn().mockReturnValue('http://localhost/resolved-path'),
+      resolveLinkedFile: vi.fn().mockReturnValue('http://localhost/resolved-path'),
       getAudioCover: vi.fn().mockReturnValue(''),
     };
 
@@ -1072,7 +1072,7 @@ describe('FileViewerModalComponent', () => {
       component.startEditing();
       expect(component.isEditing()).toBe(true);
       expect(component.editContent()).toBe('Original content');
-      expect(component.showMarkdownPreview()).toBe(false);
+      expect(component.isPreviewing()).toBe(false);
 
       void component.cancelEditing();
       expect(component.isEditing()).toBe(false);
@@ -1134,11 +1134,23 @@ describe('FileViewerModalComponent', () => {
     it('opens HTML preview and toggles back to source', async () => {
       openHtml();
       component.togglePreview();
-      expect(component.showHtmlPreview()).toBe(true);
       expect(component.isPreviewing()).toBe(true);
-      expect(component.renderedHtml()).toBeTruthy();
+      expect(component.renderedPreview()).toBeTruthy();
       component.togglePreview();
-      expect(component.showHtmlPreview()).toBe(false);
+      expect(component.isPreviewing()).toBe(false);
+    });
+
+    it('shows Markdown without the scripts of the file', async () => {
+      vi.spyOn(component, 'updateData').mockResolvedValue();
+      openHtml('notes.md');
+      component.textContent.set('# Merhaba\n\n<img src="a.png" onerror="alert(1)">');
+      component.togglePreview();
+      fixture.detectChanges();
+      const preview: HTMLElement = fixture.nativeElement.querySelector('.markdown-preview');
+      expect(preview.querySelector('h1')?.textContent).toBe('Merhaba');
+      const image = preview.querySelector('img');
+      expect(image?.getAttribute('src')).toBe('http://localhost/resolved-path');
+      expect(image?.hasAttribute('onerror')).toBe(false);
     });
 
     it('preserves unsaved content while switching between source and preview', async () => {

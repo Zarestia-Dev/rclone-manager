@@ -12,7 +12,6 @@ import {
   viewChild,
   ElementRef,
   ChangeDetectionStrategy,
-  SecurityContext,
 } from '@angular/core';
 
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
@@ -24,7 +23,6 @@ import { MatSliderModule } from '@angular/material/slider';
 import { catchError, filter, takeUntil } from 'rxjs/operators';
 import { Subject, of, firstValueFrom } from 'rxjs';
 import { generatePrefixedId } from 'src/app/shared/utils';
-import { marked } from 'marked';
 
 // CodeMirror Imports
 import { EditorView, basicSetup } from 'codemirror';
@@ -70,7 +68,7 @@ import type {
   TextEncodingInfo,
   TextFile,
 } from 'src/app/shared/utils/binary-signature.util';
-import { prepareHtmlPreview } from 'src/app/shared/utils/html-preview.util';
+import { prepareHtmlPreview, prepareMarkdownPreview } from 'src/app/shared/utils/html-preview.util';
 
 /** A text file up to this size is read whole when it is opened; a larger one is read in pages. */
 const MAX_TEXT_BYTES = 8 * 1024 * 1024;
@@ -130,10 +128,8 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
   private readonly backendTranslation = inject(BackendTranslationService);
   private readonly formatSize = inject(FormatFileSizePipe);
 
-  private readonly readJobGroup = `ui/file-viewer/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  private readonly readJobGroup = `ui/file-viewer/${generatePrefixedId()}`;
   private activeProbeImg: HTMLImageElement | null = null;
-  private lastRenderedText: string | null = null;
-  private lastRenderedHtml: string | null = null;
   /** How the open text file is encoded; it is saved the same way, with its BOM. */
   private readonly fileEncoding = signal<TextEncodingInfo>(UTF8);
   /** The line break of the open text file: the editor holds `\n`, a file of `\r\n` is saved as it was. */
@@ -255,12 +251,9 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
   editContent = signal('');
   private editChanged = false;
 
-  // Markdown preview
-  showMarkdownPreview = signal(false);
-  renderedMarkdown = signal<SafeHtml>('');
-  readonly showHtmlPreview = signal(false);
-  readonly renderedHtml = signal<SafeHtml>('');
-  readonly isPreviewing = computed(() => this.showMarkdownPreview() || this.showHtmlPreview());
+  readonly isPreviewing = signal(false);
+  /** Trusted HTML for the sandboxed iframe, or a plain string that Angular sanitizes. */
+  readonly renderedPreview = signal<SafeHtml>('');
   readonly isHtmlFile = computed(() => /\.(?:html?|xhtml|xht|shtml)$/i.test(this.fileName()));
   readonly canPreviewText = computed(() => this.isMarkdownFile() || this.isHtmlFile());
 
@@ -346,7 +339,7 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
     this.editContent.set(this.textContent());
     this.editChanged = false;
     this.isEditing.set(true);
-    this.resetPreview();
+    this.isPreviewing.set(false);
     this.setEditorReadOnly(false, this.editContent());
   }
 
@@ -356,14 +349,8 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
     this.isEditing.set(false);
     this.editContent.set('');
     this.editChanged = false;
-    this.resetPreview();
+    this.isPreviewing.set(false);
     this.setEditorReadOnly(true, this.textContent());
-  }
-
-  /** Leaves any preview. */
-  private resetPreview(): void {
-    this.showMarkdownPreview.set(false);
-    this.showHtmlPreview.set(false);
   }
 
   /** The text being edited. The editor is read only when asked: a large file is not copied on every key. */
@@ -803,7 +790,6 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
       if (this.fileBytes) this.fileBytes = content;
       this.saveChange = null;
       this.textContent.set(this.editContent());
-      this.lastRenderedText = null;
       this.isEditing.set(false);
       this.setEditorReadOnly(true, this.textContent());
     } catch (error) {
@@ -822,77 +808,26 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** Shows the file as it is meant to look, or its text; an unsaved edit is kept. */
   togglePreview(): void {
-    if (!this.isHtmlFile()) return this.toggleMarkdownPreview();
-    if (this.showHtmlPreview()) {
-      this.showHtmlPreview.set(false);
-      this.updatePreviewEditor();
-      return;
-    }
     const item = this.currentItem();
-    if (!item) return;
-    const content = this.isEditing() ? this.currentEdit() : this.textContent();
-    if (this.lastRenderedHtml !== content) {
-      const html = prepareHtmlPreview(content, path =>
-        this.fileViewerService.resolveRelativePath(
+    if (!this.isPreviewing() && item) {
+      const text = this.isEditing() ? this.currentEdit() : this.textContent();
+      const resolve = (path: string): string =>
+        this.fileViewerService.resolveLinkedFile(
           item,
           this.data.remoteName,
           this.data.isLocal,
           path
-        )
+        );
+      this.renderedPreview.set(
+        this.isHtmlFile()
+          ? // This value is used only in the iframe with a static, fully restricted sandbox.
+            this.sanitizer.bypassSecurityTrustHtml(prepareHtmlPreview(text, resolve))
+          : prepareMarkdownPreview(text, resolve)
       );
-      // This value is used only in the iframe with a static, fully restricted sandbox.
-      this.renderedHtml.set(this.sanitizer.bypassSecurityTrustHtml(html));
-      this.lastRenderedHtml = content;
     }
-    this.showHtmlPreview.set(true);
-    this.updatePreviewEditor();
-  }
-
-  /** Toggle Markdown while retaining an unsaved edit when returning to source. */
-  toggleMarkdownPreview(): void {
-    const previewText = this.isEditing() ? this.currentEdit() : this.textContent();
-    if (!this.showMarkdownPreview() && previewText) {
-      const item = this.currentItem();
-      if (!item) return;
-
-      if (this.lastRenderedText !== previewText || !this.renderedMarkdown()) {
-        const resolve = (path: string): string =>
-          this.fileViewerService.resolveRelativePath(
-            item,
-            this.data.remoteName,
-            this.data.isLocal,
-            path
-          );
-        const content = previewText
-          // Markdown images: ![alt](path)
-          .replace(
-            /!\[([^\]]*)\]\((?!https?:\/\/)([^)]+)\)/g,
-            (_, alt: string, path: string) => `![${alt}](${resolve(path)})`
-          )
-          // Markdown links: [text](path)
-          .replace(
-            /\[([^\]]+)\]\((?!https?:\/\/)([^)]+)\)/g,
-            (_, text: string, path: string) => `[${text}](${resolve(path)})`
-          )
-          // HTML images: <img src="path">
-          .replace(
-            /<img([^>]*)\ssrc=["']([^"']+)["']/gi,
-            (_, attrs: string, path: string) => `<img${attrs} src="${resolve(path)}"`
-          )
-          // HTML links: <a href="path">
-          .replace(
-            /<a([^>]*)\shref=["']([^"']+)["']/gi,
-            (_, attrs: string, path: string) => `<a${attrs} href="${resolve(path)}"`
-          );
-
-        const html = this.sanitizer.sanitize(SecurityContext.HTML, marked.parse(content) as string);
-        this.renderedMarkdown.set(this.sanitizer.bypassSecurityTrustHtml(html ?? ''));
-        this.lastRenderedText = previewText;
-      }
-    }
-
-    this.showMarkdownPreview.update(v => !v);
+    this.isPreviewing.update(previewing => !previewing);
     this.updatePreviewEditor();
   }
 
@@ -1127,9 +1062,7 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
       this.editorView = null;
       this.codeEditor.set(null);
     }
-    this.lastRenderedText = null;
-    this.lastRenderedHtml = null;
-    this.resetPreview();
+    this.isPreviewing.set(false);
     this.isPaged.set(false);
     this.textWindow = null;
     this.fileEncoding.set(UTF8);
@@ -1141,7 +1074,7 @@ export class FileViewerModalComponent implements OnInit, OnDestroy {
     this.isPreparingEdit.set(false);
     this.pageRequest++;
     this.isLoadingPage = false;
-    this.renderedHtml.set('');
+    this.renderedPreview.set('');
     this.detectedSignature.set(null);
     this.hexDumpRows.set([]);
     this.isLoading.set(true);

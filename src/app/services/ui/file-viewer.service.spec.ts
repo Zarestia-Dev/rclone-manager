@@ -216,6 +216,20 @@ describe('FileViewerService media URLs', () => {
     expect(local.searchParams.get('path')).toBe(`/home/user/${path}`);
   });
 
+  it.each([
+    ['img/a b.png', 'docs/img/a b.png'],
+    ['../a.png', 'a.png'],
+    ['/api/stream', 'api/stream'],
+  ])('finds the file %s that docs/readme.md links to', (link, path) => {
+    const service = TestBed.inject(FileViewerService);
+    const readme = item('docs/readme.md');
+    const remote = new URL(service.resolveLinkedFile(readme, 'drive:', false, link), 'http://host');
+    expect(remote.pathname).toBe('/api/stream/remote');
+    expect(remote.searchParams.get('path')).toBe(path);
+    const local = new URL(service.resolveLinkedFile(readme, '/home', true, link), 'http://host');
+    expect(local.searchParams.get('path')).toBe(`/home/${path}`);
+  });
+
   it.each(['http', 'https', 'custom'])(
     'uses Tauri registered %s origin for every native resource',
     async mode => {
