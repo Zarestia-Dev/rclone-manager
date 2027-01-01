@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, resource, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
   ALL_PRIMARY_ACTIONS,
@@ -20,13 +20,16 @@ import { TiaProblemsService } from 'src/app/services/ui/tia-problems.service';
 import { TiaTipsService } from 'src/app/services/ui/tia-tips.service';
 import { AutomationService } from 'src/app/services/operations/automation.service';
 import { JobManagementService } from 'src/app/services/operations/job-management.service';
+import { isServerMode } from 'src/app/services/infrastructure/platform/api-client.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
+import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
 import { RemoteManagementService } from 'src/app/services/remote/remote-management.service';
 import { WIZARD_GOALS, WizardGoalId } from 'src/app/shared/utils/wizard.util';
 import { isRcloneBinary, tokenize, VERB_MAP } from 'src/app/shared/utils/cli-parser.util';
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 import { TiaCommandsService } from './tia-commands.service';
 import { TiaDialogSearchService } from './tia-dialog-search.service';
+import { TiaDisksService } from './tia-disks.service';
 import { TiaFileSearchService } from './tia-file-search.service';
 import { TiaPlanService, WORDS_GROUP } from './tia-plan.service';
 import {
@@ -44,6 +47,8 @@ import { TiaResult, TiaResultsService } from './tia-results.service';
 export interface TiaGroup {
   /** Translation key. */
   readonly title: string;
+  /** Shown in place of the title: the name of a rclone on another machine. */
+  readonly name?: string;
   readonly results: readonly TiaResult[];
   /** How many matched; more than `results` holds when the list was cut. */
   readonly total: number;
@@ -85,6 +90,7 @@ const ASKED_GROUPS = {
   running: 'fileBrowser.operations.running',
   next: 'generalOverview.panels.automations',
   last: 'generalOverview.jobs.recentJobs',
+  disk: 'modals.wizard.places.thisDevice',
   space: 'detailShared.diskUsage.title',
   logs: 'home.options.viewLogs',
   trash: 'home.options.emptyTrash',
@@ -159,8 +165,20 @@ export class TiaSearchService {
   private readonly plans = inject(TiaPlanService);
   private readonly jobs = inject(JobManagementService);
   private readonly backendTranslation = inject(BackendTranslationService);
+  private readonly backend = inject(BackendService);
+  private readonly disksReader = inject(TiaDisksService);
   /** The text whose files are looked for once a remote is picked. */
   private readonly picksRemoteFor = signal<string | null>(null);
+
+  private readonly asksDisks = computed(() => {
+    const query = this.plans.query();
+    return this.asksDisk(query) || this.asksDisk(completed(query, this.vocabulary()));
+  });
+  /** Read once they are asked about, and again when another rclone takes over. */
+  private readonly disks = resource({
+    params: () => (this.asksDisks() ? this.backend.activeBackend() : undefined),
+    loader: () => this.disksReader.read(),
+  });
 
   /**
    * What answers the query, the group with the best answer first. A question that finds nothing as
@@ -219,7 +237,13 @@ export class TiaSearchService {
     if (found.every(({ offer }) => offer) && this.asks(query, 'thanks')) return [];
 
     const plain = without(query, this.text('modals.tia.ask.skip'));
-    if (bestOf(found) >= WORDS_SCORE || !plain || plain === query.trim()) return found;
+    if (plain === query.trim()) return found;
+    if (bestOf(found) >= WORDS_SCORE) {
+      if (!/\s/.test(query.trim())) return found;
+      // The help of an option holds the small words of a question by chance: "how do I start".
+      return found.filter(one => one.offer || one.title === WIZARD_GROUP || isAnswer(one));
+    }
+    if (!plain) return found;
     const search = (searched: string): TiaGroup[] =>
       this.search(searched).map(group => ({ ...group, searched }));
     const words = search(plain);
@@ -315,6 +339,7 @@ export class TiaSearchService {
           ASKED_GROUPS.last,
           this.away.lastRuns().map(run => () => this.results.awayResult(run))
         ),
+      disk: () => this.diskGroup(),
       space: () => group(ASKED_GROUPS.space, this.spaceLeft(query)),
       logs: () => group(ASKED_GROUPS.logs, this.logs(query)),
       trash: () => group(ASKED_GROUPS.trash, this.trash(query)),
@@ -325,7 +350,11 @@ export class TiaSearchService {
           this.askedRemotes(query).flatMap(remote => this.connectionOf(remote))
         ),
     };
-    const about = (Object.keys(groups) as Asked[]).filter(topic => this.asks(query, topic));
+    const about = (Object.keys(groups) as Asked[]).filter(topic => {
+      if (topic === 'disk') return this.asksDisk(query);
+      if (topic === 'space') return this.asksClouds(query);
+      return this.asks(query, topic);
+    });
     const lists = about.map(topic => groups[topic]());
     if (about.some(topic => ABOUT_RUNS.includes(topic))) {
       const listed = lists.flatMap(({ results }) => results.map(({ title }) => title));
@@ -400,6 +429,54 @@ export class TiaSearchService {
   private connectionOf(remote: Remote): Build[] {
     const page = this.dialogs.connectionPage(remote);
     return page ? [(): TiaResult => ({ ...page, wish: true })] : [];
+  }
+
+  /** Out of space, or how much there is on this machine. A cloud that is named is meant itself. */
+  private asksDisk(query: string): boolean {
+    if (this.namedRemote(query)) return false;
+    if (this.isAboutMachine(query)) return this.asks(query, 'disk') || this.asks(query, 'space');
+    return this.asks(query, 'disk') && !countMentions(query, this.text('modals.tia.words.cloud'));
+  }
+
+  private asksClouds(query: string): boolean {
+    if (this.asksDisk(query)) return this.asks(query, 'space') && !this.isAboutMachine(query);
+    return this.asks(query, 'space') || (this.asks(query, 'disk') && !!this.namedRemote(query));
+  }
+
+  /** "Space on my laptop", or on the other machine by the name its rclone has in the app. */
+  private isAboutMachine(query: string): boolean {
+    const words = [this.text('modals.tia.ask.space'), this.text('modals.tia.words.cloud')].reduce(
+      without,
+      query
+    );
+    return (
+      countMentions(words, this.text('modals.tia.ask.machine')) > 0 ||
+      (!this.backend.isLocalBackend() && mentions(words, this.backend.activeBackend()))
+    );
+  }
+
+  /** How full the disks are of the machine rclone runs on, under the name of that machine. */
+  private diskGroup(): TiaGroup {
+    const isLocal = this.backend.isLocalBackend();
+    const title = isLocal && !isServerMode() ? ASKED_GROUPS.disk : 'modals.wizard.places.server';
+    const disks = this.disks.hasValue() ? this.disks.value() : [];
+    const loading = this.disks.isLoading();
+    const waiting = (): TiaResult => ({
+      id: 'disks',
+      icon: 'hard-drive',
+      title: this.text('nautilus.titles.localDisk'),
+      detail: this.results.spaceText(loading ? { loading } : { error: true }),
+      wish: true,
+      leaves: false,
+      open: () => this.disks.reload(),
+    });
+    return {
+      ...group(
+        title,
+        disks.length ? disks.map(disk => () => this.results.diskResult(disk)) : [waiting]
+      ),
+      ...(!isLocal && { name: this.backend.activeBackend() }),
+    };
   }
 
   /** How full the clouds are. */

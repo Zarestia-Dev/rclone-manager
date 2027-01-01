@@ -44,23 +44,39 @@ export function vocabularyOf(
   };
 }
 
+/** Two words of this length are easily told apart by one letter alone: "lost", "last". */
+const isShort = (word: string): boolean => word.length <= SHORTEST_TYPO;
+
+/** Whether a letter is missing, too many or in the wrong place: no letter stands for another. */
+const isSlip = (a: string, b: string): boolean =>
+  isNear(a, b) && (a.length !== b.length || [...a].sort().join('') === [...b].sort().join(''));
+
 /**
  * The text with its half-typed and mistyped words as the ones they are meant to be: "unmou" and
  * "unmuont" are "unmount". One word that begins what something is called stands for all of it.
- * Words that are known, or close to none, stay.
+ * Words that are known, or close to none, stay. Only the last word may be a mistyped beginning: the
+ * ones before it are finished, and more likely words Tia does not know.
  */
 export function completed(text: string, { names, words, stems }: Vocabulary): string {
   const isStem = (word: string): boolean => stems.some(stem => word.startsWith(stem));
-  const right = fold(text.trim()).replace(/\p{L}+/gu, word => {
+  const typed = fold(text.trim());
+  const right = typed.replace(/\p{L}+/gu, (word, at: number) => {
     if (word.length < SHORTEST_START || IS_UNSPACED.test(word)) return word;
     if (words.includes(word) || isStem(word)) return word;
+    const isLast = at + word.length === typed.length;
     const isTypo = (other: string): boolean =>
       word.length >= SHORTEST_TYPO && other[0] === word[0] && isNear(word, other);
+    const beginning = words.find(other => other.startsWith(word));
+    if (isLast && beginning) return beginning;
     return (
-      words.find(other => other.startsWith(word)) ??
-      words.find(isTypo) ??
+      words.find(other => isTypo(other) && isSlip(word, other)) ??
+      words.find(other => isTypo(other) && !isShort(word)) ??
+      beginning ??
       // Mistyped and not finished yet.
-      words.find(other => word.length > SHORTEST_TYPO && isTypo(other.slice(0, word.length))) ??
+      words.find(other => {
+        const start = other.slice(0, word.length);
+        return isLast && !isShort(word) && isTypo(start) && isSlip(word, start);
+      }) ??
       word
     );
   });

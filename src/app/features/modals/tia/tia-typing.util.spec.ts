@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fold } from 'src/app/services/remote/utils/remote-config.utils';
 import { completed, vocabularyOf } from './tia-typing.util';
 
 describe('completed', () => {
@@ -33,6 +34,24 @@ describe('completed', () => {
     const turkish = vocabularyOf(['yedek, sakla', 'yedeklemem bitti mi'], [], []);
     expect(completed('yedekl', turkish)).toBe('yedekl');
     expect(completed('yedekliyorum', turkish)).toBe('yedekliyorum');
+  });
+
+  it('leaves an everyday word that only looks like one it knows', () => {
+    const words = vocabularyOf(['last backup, same options', 'sildim, yedekle'], [], []);
+    for (const text of ['my files are lost', 'some files', 'şimdi yedekle', 'hemen şimdi']) {
+      expect(completed(text, words), text).toBe(fold(text));
+    }
+  });
+
+  it('prefers a letter that is missing or out of place to one that is wrong', () => {
+    const words = vocabularyOf(['save, share'], [], []);
+    expect(completed('sare link', words)).toBe('share link');
+  });
+
+  it('takes a word that is followed by another for a finished one', () => {
+    const words = vocabularyOf(['start, status'], [], []);
+    expect(completed('stat', words)).toBe('status');
+    expect(completed('stat my backup', words)).toBe('start my backup');
   });
 
   it('leaves what it knows, what is near nothing, and what is too short', () => {

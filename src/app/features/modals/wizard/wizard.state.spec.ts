@@ -678,6 +678,23 @@ describe('WizardState', () => {
     expect(component.warnings().length).toBeGreaterThan(0);
   });
 
+  it('says what is missing while it cannot be started', async () => {
+    const component = await create();
+    component.chooseGoal('backup');
+    component.answer('keep');
+    await settle();
+    expect(component.missing()).toBe('where');
+    component.chooseHomeFolder('Pictures');
+    expect(component.missing()).toBeNull();
+
+    component.chooseGoal('share');
+    component.answer('browser');
+    await settle();
+    expect(component.missing()).toBe('login');
+    component.share.password.set('secret');
+    expect(component.missing()).toBeNull();
+  });
+
   it('goes back from a question to the goals', async () => {
     const component = await create();
     component.chooseGoal('share');
@@ -2107,6 +2124,31 @@ describe('WizardState', () => {
       component.when.toggle('cron');
       expect(TestBed.inject(WizardDone).doneKey()).toBe('started');
     });
+  });
+
+  it('says how the first run ended while the last screen is open', async () => {
+    const component = await create();
+    component.chooseGoal('backup');
+    component.answer('keep');
+    await settle();
+    component.chooseHomeFolder('Pictures');
+    wizard.apply.mockResolvedValue({
+      destination: 'quick_run',
+      name: 'n',
+      quickRun: { id: 'qr', name: 'n' },
+      execution: { executeId: 'exec-1' },
+    });
+    const job = signal<{ status: string; error?: string }>({ status: 'Running' });
+    wizard.job.mockImplementation(() => job());
+    await component.apply();
+    const done = TestBed.inject(WizardDone);
+    expect(done.doneKey()).toBe('startedPlanned');
+    job.set({ status: 'Completed' });
+    expect(done.doneKey()).toBe('finishedPlanned');
+    expect(done.failed()).toBe(false);
+    job.set({ status: 'Failed', error: 'disk full' });
+    expect(done.doneKey()).toBe('runFailed');
+    expect(done.failureReason()).toBe('translated:disk full');
   });
 
   describe('adding a cloud on the way', () => {

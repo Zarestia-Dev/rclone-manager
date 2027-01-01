@@ -31,6 +31,7 @@ import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 import { OPERATION_REGISTRY } from '@app/types';
 import { CandidateGroup, TiaDialogSearchService } from './tia-dialog-search.service';
 import { ExistingSetup } from 'src/app/shared/utils/wizard.util';
+import { TiaDisksService } from './tia-disks.service';
 import { TiaFileSearchService } from './tia-file-search.service';
 import { TiaPlanService } from './tia-plan.service';
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
@@ -92,6 +93,8 @@ describe('TiaSearchService', () => {
   const showGuide = vi.fn();
   const canRestartEngine = signal(true);
   const isLocalBackend = signal(true);
+  const activeBackend = signal('Local');
+  const readDisks = vi.fn();
   const openWorkspace = vi.fn();
   const mascotShown = signal(true);
   const nextTip = vi.fn();
@@ -166,6 +169,8 @@ describe('TiaSearchService', () => {
     features.set({});
     canRestartEngine.set(true);
     isLocalBackend.set(true);
+    activeBackend.set('Local');
+    sentence.set('');
     TestBed.configureTestingModule({
       providers: [
         TiaSearchService,
@@ -259,6 +264,7 @@ describe('TiaSearchService', () => {
           provide: PathService,
           useValue: {
             getParentPath: (path: string): string => path.split('/').slice(0, -1).join('/'),
+            splitLocalPath: (path: string): object => ({ remote: '/', remainder: path.slice(1) }),
             normalizeRemoteForRclone: (name: string): string => `${name}:`,
           },
         },
@@ -298,7 +304,8 @@ describe('TiaSearchService', () => {
         { provide: FormatEtaPipe, useValue: { transform: (n: number): string => `${n}s` } },
         { provide: FormatFileSizePipe, useValue: { transform: (n: number): string => `${n} B` } },
         { provide: WindowService, useValue: { setTheme } },
-        { provide: BackendService, useValue: { canRestartEngine, isLocalBackend } },
+        { provide: BackendService, useValue: { canRestartEngine, isLocalBackend, activeBackend } },
+        { provide: TiaDisksService, useValue: { read: readDisks } },
       ],
     });
     service = TestBed.inject(TiaSearchService);
@@ -361,6 +368,21 @@ describe('TiaSearchService', () => {
       expect(group.searched).toBe('photos-backup');
       // Words that find something as they are written are left alone.
       expect(service.find('photos')[0].searched).toBeUndefined();
+    });
+
+    it('leaves out an option that only holds its small words by chance', () => {
+      ask({ skip: 'how do i, start' });
+      texts['modals.tia.called'] = { about: 'how do i start' };
+      options.set({
+        'general.hidden': {
+          metadata: { label: 'Hidden files', description: 'Show what does start with a dot, i.e.' },
+        },
+      });
+      const settings = (query: string): string[] =>
+        ids(service.find(query), 'titlebar.menu.preferences');
+      expect(service.find('how do i start')[0].results[0].id).toBe('command:about');
+      expect(settings('how do i start')).toEqual([]);
+      expect(settings('start')).not.toEqual([]);
     });
 
     it('is looked for without the endings of the words when they find nothing', () => {
@@ -557,6 +579,87 @@ describe('TiaSearchService', () => {
       expect(service.find('how full is endless')[0].results.map(({ title }) => title)).toEqual([
         'endless',
       ]);
+    });
+
+    describe('about a full disk', () => {
+      const clouds = 'detailShared.diskUsage.title';
+      const device = 'modals.wizard.places.server';
+      const asking = (query: string): TiaGroup[] => {
+        sentence.set(query);
+        TestBed.tick();
+        return service.find(query);
+      };
+      const settled = async (query: string): Promise<TiaGroup[]> => {
+        asking(query);
+        await vi.waitFor(() => expect(readDisks).toHaveBeenCalled());
+        await new Promise(resolve => setTimeout(resolve));
+        return asking(query);
+      };
+
+      beforeEach(() => {
+        ask({
+          space: 'space left, no space',
+          disk: 'disk is full, no space',
+          machine: 'disk, laptop',
+        });
+        texts['modals.tia.words.cloud'] = 'my cloud';
+        const photos = remote('photos', 'alias') as { status: object };
+        const diskUsage = { free: 4, total: 10 };
+        remotes.set([{ ...photos, status: { ...photos.status, diskUsage } }]);
+        readDisks.mockResolvedValue([{ path: '/mnt/usb', label: 'usb', free: 1, total: 9 }]);
+      });
+
+      it('tells how full the disks are, and opens one', async () => {
+        const [first] = asking('my disk is full');
+        expect(first.results[0].detail).toBe('fileBrowser.properties.checking');
+        const [group, ...others] = await settled('my disk is full');
+        expect(others.filter(({ asked }) => asked)).toEqual([]);
+        expect(group.title).toBe(device);
+        expect(group.results.map(({ title, detail }) => [title, detail])).toEqual([
+          ['usb', 'modals.tia.ask.free'],
+        ]);
+        group.results[0].open();
+        expect(newNautilusWindow).toHaveBeenCalledExactlyOnceWith('/', 'mnt/usb');
+        expect(readDisks).toHaveBeenCalledOnce();
+      });
+
+      it('or the clouds, or both when the sentence does not say', () => {
+        const about = (query: string): string[] =>
+          titles(asking(query).filter(({ asked }) => asked));
+        expect(about('no space')).toEqual([device, clouds]);
+        expect(about('space left on my laptop')).toEqual([device]);
+        expect(about('space left')).toEqual([clouds]);
+        expect(about('no space in my cloud')).toEqual([clouds]);
+        expect(about('the photos disk is full')).toEqual([clouds]);
+      });
+
+      it('reads nothing before it is asked', () => {
+        asking('no such thing');
+        asking('space left');
+        expect(readDisks).not.toHaveBeenCalled();
+      });
+
+      it('names the machine of a remote rclone, and reads again when it takes over', async () => {
+        await settled('my disk is full');
+        readDisks.mockResolvedValue([{ path: '/', label: 'root', free: 2, total: 3 }]);
+        isLocalBackend.set(false);
+        activeBackend.set('NAS');
+        // The disks of the other machine are gone at once.
+        expect(asking('my disk is full')[0]).toMatchObject({
+          name: 'NAS',
+          results: [{ detail: 'fileBrowser.properties.checking' }],
+        });
+        await vi.waitFor(() => expect(asking('my disk is full')[0].results[0].title).toBe('root'));
+        expect(titles(asking('space left on nas'))).toContain(device);
+      });
+
+      it('says so when they cannot be read, and tries again', async () => {
+        readDisks.mockRejectedValue(new Error('offline'));
+        const [{ results }] = await settled('my disk is full');
+        expect(results[0].detail).toBe('detailShared.diskUsage.errorLoading');
+        results[0].open();
+        await vi.waitFor(() => expect(readDisks).toHaveBeenCalledTimes(2));
+      });
     });
 
     it('about the logs opens those of the remote that is asked for', () => {

@@ -39,6 +39,7 @@ import { FormatEtaPipe } from 'src/app/shared/pipes/format-eta.pipe';
 import { FormatFileSizePipe } from 'src/app/shared/pipes/format-file-size.pipe';
 import { MAIN_SHORTCUTS } from 'src/app/shared/models/shortcut-definitions';
 import { TiaCommand } from './tia-commands.service';
+import { MachineDisk } from './tia-disks.service';
 import { TiaFileSearchService } from './tia-file-search.service';
 import { TiaPlanService } from './tia-plan.service';
 
@@ -143,6 +144,19 @@ export class TiaResultsService {
     }
     // Some clouds have no limit, or do not tell it.
     return this.translate.instant('modals.tia.ask.used', { used: size(used ?? 0) });
+  }
+
+  diskResult({ path, label, free, total }: MachineDisk): TiaResult {
+    const { remote, remainder } = this.paths.splitLocalPath(path);
+    return {
+      id: `disk:${path}`,
+      icon: 'hard-drive',
+      title: this.text(label),
+      detail: this.spaceText({ free, total }),
+      wish: true,
+      leaves: true,
+      open: () => this.nautilus.newNautilusWindow(remote, remainder || null),
+    };
   }
 
   lastRun(job: JobInfo | null, operation: OperationDefinition | undefined): string {

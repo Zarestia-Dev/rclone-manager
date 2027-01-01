@@ -72,6 +72,13 @@ footer {
   border-top: 1px solid var(--border-color);
 }
 
+.missing {
+  flex: 1;
+  align-self: center;
+  color: var(--dim-color-text);
+  font-size: var(--font-size-sm);
+}
+
 .banner-buttons {
   display: flex;
   flex-wrap: wrap;

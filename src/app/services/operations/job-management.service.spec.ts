@@ -387,6 +387,15 @@ describe('JobManagementService', () => {
       });
     });
 
+    it('tells a dry run from work that changed files', () => {
+      end({ source: 'drive:docs', dry_run: true });
+
+      expect(instant).toHaveBeenCalledWith(
+        'fileBrowser.operations.finishedToast',
+        expect.objectContaining({ type: 'detailShared.jobs.dryRun' })
+      );
+    });
+
     it('lets others know that it finished well', () => {
       const finished = vi.fn();
       service.finished$.subscribe(finished);

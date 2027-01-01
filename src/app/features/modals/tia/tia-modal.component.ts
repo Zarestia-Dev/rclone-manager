@@ -27,6 +27,7 @@ import { TiaChangeComponent } from './tia-change.component';
 import { TiaChangeService } from './tia-change.service';
 import { TiaCommandsService } from './tia-commands.service';
 import { TiaDialogSearchService } from './tia-dialog-search.service';
+import { TiaDisksService } from './tia-disks.service';
 import { TiaFileSearchService } from './tia-file-search.service';
 import { TiaPlanComponent } from './tia-plan.component';
 import { TiaPlanService } from './tia-plan.service';
@@ -65,6 +66,7 @@ const SENTENCE = /^\S+(?:\s+\S+){2,}$|[\p{Script=Han}\p{Script=Hiragana}\p{Scrip
     TiaChangeService,
     TiaAdviceService,
     TiaResultsService,
+    TiaDisksService,
     TiaSearchService,
     FormatFileSizePipe,
     FormatEtaPipe,

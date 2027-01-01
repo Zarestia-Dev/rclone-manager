@@ -42,6 +42,9 @@ pub async fn get_rclone_config_file(app: AppHandle) -> Result<PathBuf, String> {
 
 #[derive(serde::Deserialize)]
 struct RcloneDiskInfo {
+    /// What can be written; `Free` also counts the blocks a Unix system keeps for root.
+    #[serde(rename = "Available")]
+    available: u64,
     #[serde(rename = "Free")]
     free: u64,
     #[serde(rename = "Total")]
@@ -61,6 +64,17 @@ pub struct LocalDiskUsageResponse {
     pub total: u64,
     pub used: u64,
     pub dir: String,
+}
+
+impl From<RcloneDiskUsageResponse> for LocalDiskUsageResponse {
+    fn from(RcloneDiskUsageResponse { dir, info }: RcloneDiskUsageResponse) -> Self {
+        Self {
+            free: info.available,
+            total: info.total,
+            used: info.total.saturating_sub(info.free),
+            dir,
+        }
+    }
 }
 
 /// Get local disk usage for a directory using rclone's core/du endpoint
@@ -85,16 +99,7 @@ pub async fn get_local_disk_usage(
     let response: RcloneDiskUsageResponse = serde_json::from_value(response_json)
         .map_err(|e| format!("Failed to parse rclone response: {e}"))?;
 
-    let total = response.info.total;
-    let used = response.info.total.saturating_sub(response.info.free);
-    let free = response.info.free;
-
-    Ok(LocalDiskUsageResponse {
-        free,
-        total,
-        used,
-        dir: response.dir,
-    })
+    Ok(response.into())
 }
 
 pub async fn obscure_value(app: AppHandle, clear: String) -> Result<String, String> {
@@ -113,4 +118,20 @@ pub async fn obscure_value(app: AppHandle, clear: String) -> Result<String, Stri
         .ok_or("No obscured field in response")?;
 
     Ok(obscured.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn free_space_leaves_out_what_is_kept_for_root() {
+        let response: RcloneDiskUsageResponse = serde_json::from_value(json!({
+            "dir": "/mnt",
+            "info": { "Available": 60, "Free": 65, "Total": 100 },
+        }))
+        .unwrap();
+        let usage = LocalDiskUsageResponse::from(response);
+        assert_eq!((usage.free, usage.used, usage.total), (60, 35, 100));
+    }
 }

@@ -180,7 +180,10 @@ export class JobManagementService extends TauriBaseService {
     this.finished.next();
     this.notificationService.showSuccess(
       this.translate.instant('fileBrowser.operations.finishedToast', {
-        type: this.translate.instant(`notification.jobTypes.${job.job_type}`),
+        // A dry run copied nothing: "Copy · Pictures · Completed" would say it did.
+        type: this.translate.instant(
+          job.dry_run ? 'detailShared.jobs.dryRun' : `notification.jobTypes.${job.job_type}`
+        ),
         what: this.whatOf(job),
         status: this.translate.instant('fileBrowser.operations.completed'),
       })

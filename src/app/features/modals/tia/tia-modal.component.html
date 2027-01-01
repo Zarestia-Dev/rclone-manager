@@ -64,9 +64,9 @@
         </div>
       }
       @for (group of groups(); track group.title) {
-        <section [attr.aria-label]="group.title | translate">
+        <section [attr.aria-label]="group.name ?? (group.title | translate)">
           <h2 class="group-title">
-            {{ group.title | translate }}
+            {{ group.name ?? (group.title | translate) }}
             @if (group.total > group.results.length) {
               <span appPill size="xs" tone="dim"
                 >{{ group.results.length }} / {{ group.total }}</span

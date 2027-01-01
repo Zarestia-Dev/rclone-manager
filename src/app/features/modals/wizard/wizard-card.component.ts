@@ -149,8 +149,8 @@ export class WizardCardComponent implements OnInit {
             note: 'modals.wizard.undo.removed',
           };
         }
-        if (this.done.doneKey() === 'twoWayFailed') {
-          return { mood: 'lost', title: 'modals.wizard.done.twoWayFailed' };
+        if (this.done.failed()) {
+          return { mood: 'lost', title: `modals.wizard.done.${this.done.doneKey()}` };
         }
         return {
           mood: 'pleased',

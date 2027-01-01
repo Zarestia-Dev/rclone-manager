@@ -24,12 +24,12 @@
   </section>
 } @else {
   <section class="wizard-section done">
+    @if (done.failureReason(); as reason) {
+      <p class="failure-reason">
+        {{ 'modals.wizard.done.failureReason' | translate: { reason } }}
+      </p>
+    }
     @if (done.doneKey() === 'twoWayFailed') {
-      @if (done.failureReason(); as reason) {
-        <p class="failure-reason">
-          {{ 'modals.wizard.done.failureReason' | translate: { reason } }}
-        </p>
-      }
       <button matButton="filled" data-tone="primary" (click)="state.retryFirstRun()">
         <mat-icon svgIcon="refresh"></mat-icon>
         {{ 'common.retry' | translate }}

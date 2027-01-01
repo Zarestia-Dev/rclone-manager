@@ -334,6 +334,7 @@ describe('WizardService', () => {
   it('falls back to core/du when about fails', async () => {
     getLocalDiskUsage.mockResolvedValue({ free: 7, total: 10, used: 3 });
     expect(await service.localFree('/home/me')).toBe(7);
+    expect(await service.localUsage('/home/me')).toEqual({ free: 7, total: 10 });
   });
 
   it('ignores an answer without a number', async () => {

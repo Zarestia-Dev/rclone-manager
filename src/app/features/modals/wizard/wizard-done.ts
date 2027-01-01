@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
+import { JOB_STATUS } from '@app/types';
 import * as pathUtils from 'src/app/shared/utils/path.utils';
 import { NavigationDispatcherService } from 'src/app/services/ui/navigation-dispatcher.service';
 import { TiaGuideService } from 'src/app/services/ui/tia-guide.service';
@@ -59,14 +60,23 @@ export class WizardDone {
         if (!this.state.shareLinks().length) return 'noAddress';
         return p.serveType === 'http' ? 'shareHttp' : 'shareWebdav';
       default:
-        return planned ? 'startedPlanned' : 'started';
+        switch (this.resultJob()?.status) {
+          case JOB_STATUS.Completed:
+            return planned ? 'finishedPlanned' : 'finished';
+          case JOB_STATUS.Failed:
+            return 'runFailed';
+          default:
+            return planned ? 'startedPlanned' : 'started';
+        }
     }
   });
 
-  /** Why the first sync stopped, as rclone reported it; null when it did not fail or said nothing. */
+  readonly failed = computed(() => ['twoWayFailed', 'runFailed'].includes(this.doneKey()));
+
+  /** Why the first run stopped, as rclone reported it; null when it did not fail or said nothing. */
   readonly failureReason = computed(() => {
     const id = this.state.result()?.execution?.executeId;
-    if (this.doneKey() !== 'twoWayFailed' || !id) return null;
+    if (!this.failed() || !id) return null;
     const error = this.service.job(id)?.error?.trim();
     return error ? this.backendTranslation.translateBackendMessage(error) : null;
   });

@@ -422,6 +422,17 @@ export class WizardState {
   /** Everything it takes to set it up is there. */
   readonly isComplete = computed(() => this.whereValid() && (!this.hasWhen() || this.when.valid()));
 
+  /** What keeps it from being started: `modals.tia.plan.asks.<key>`, as Tia's plan says it. */
+  readonly missing = computed(() => {
+    const p = this.plan();
+    if (!p || this.isSuggesting()) return null;
+    if (this.sharesLogin() && (!this.share.user().trim() || !this.share.password())) return 'login';
+    const hasFolders =
+      (!this.showsLocal() || this.localPath().trim()) &&
+      (!p.needsSecondRemote || this.targetRemote());
+    return hasFolders ? null : 'where';
+  });
+
   // ── Facts ────────────────────────────────────────────────────────────────
   readonly cloud = signal<{ used?: number; free?: number }>({});
   readonly localFree = signal<number | undefined>(undefined);

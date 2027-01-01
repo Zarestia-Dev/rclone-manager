@@ -199,6 +199,9 @@
         {{ 'modals.wizard.chain.create' | translate }}
       </button>
     } @else {
+      @if (s.missing(); as missing) {
+        <span class="missing">{{ 'modals.tia.plan.asks.' + missing | translate }}</span>
+      }
       @let blocked = !s.isComplete() || s.dryRun.state().state === 'running';
       @if (s.destination() === 'workflow') {
         <button matButton="filled" data-tone="primary" [disabled]="blocked" (click)="s.addJob()">

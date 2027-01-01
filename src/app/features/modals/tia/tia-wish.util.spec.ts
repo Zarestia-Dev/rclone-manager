@@ -256,6 +256,27 @@ describe('the words for what goes on in the app', () => {
       }
     }
   );
+
+  it.each([
+    [en, 'my disk is full', 'my laptop', 'my cloud is full'],
+    [es, 'mi disco está lleno', 'mi portátil', 'mi nube está llena'],
+    [fr, 'mon disque est plein', 'mon ordinateur', 'mon cloud est plein'],
+    [ja, 'ディスクがいっぱいです', 'このパソコン', 'クラウドの空き容量は'],
+    [pt, 'meu disco está cheio', 'meu computador', 'minha nuvem está cheia'],
+    [ru, 'мой диск заполнен', 'на компьютере', 'моё облако заполнено'],
+    [sk, 'môj disk je plný', 'v počítači', 'môj cloud je plný'],
+    [tr, 'diskim doldu', 'bilgisayarımda', 'bulutum doldu'],
+    [uk, 'мій диск заповнений', "на комп'ютері", 'моя хмара заповнена'],
+    [zhCN, '我的硬盘满了', '我的电脑', '我的网盘满了'],
+    [zhTW, '我的硬碟快滿了', '我的電腦', '我的雲端滿了'],
+  ] as const)('tell a full disk from a full cloud', ({ modals }, disk, machine, cloud) => {
+    const { ask } = modals.tia;
+    expect(countMentions(disk, ask.disk), disk).toBeGreaterThan(0);
+    expect(countMentions(machine, ask.machine), machine).toBeGreaterThan(0);
+    expect(countMentions(cloud, ask.space), cloud).toBeGreaterThan(0);
+    expect(countMentions(cloud, ask.disk), cloud).toBe(0);
+    expect(countMentions(modals.tia.plan.examples.backup, ask.disk)).toBe(0);
+  });
 });
 
 describe('findPlace', () => {

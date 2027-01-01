@@ -38,6 +38,7 @@ describe('WizardCardComponent', () => {
     workingJob: signal(null),
     whereValid: signal(true),
     isComplete: signal(true),
+    missing: signal<string | null>(null),
     when: { valid: signal(true) },
     chain: { jobs: signal([]) },
     hasWhen: signal(true),
@@ -91,7 +92,11 @@ describe('WizardCardComponent', () => {
           { provide: WizardState, useValue: state },
           {
             provide: WizardDone,
-            useValue: { undoState: signal('idle'), doneKey: signal('started') },
+            useValue: {
+              undoState: signal('idle'),
+              doneKey: signal('started'),
+              failed: signal(false),
+            },
           },
         ],
       },
@@ -167,6 +172,14 @@ describe('WizardCardComponent', () => {
     buttons[1].click();
     expect(state.checkConnection).toHaveBeenCalledOnce();
     expect(state.fixConnection).toHaveBeenCalledOnce();
+  });
+
+  it('tells what is missing beside the button that cannot be used yet', () => {
+    show('form');
+    expect(host.querySelector('footer .missing')).toBeNull();
+    state.missing.set('login');
+    fixture.detectChanges();
+    expect(host.querySelector('footer .missing')?.textContent).toBe('modals.tia.plan.asks.login');
   });
 
   it('starts nothing that is not complete', () => {

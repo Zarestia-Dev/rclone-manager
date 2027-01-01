@@ -236,7 +236,7 @@ export class WizardService extends TauriBaseService {
   async localFree(dir: string): Promise<number | undefined> {
     let current = dir;
     for (let depth = 0; current && depth < 32; depth++) {
-      const free = await this.freeOf(current);
+      const free = (await this.localUsage(current))?.free;
       if (free !== undefined) {
         return free;
       }
@@ -251,20 +251,20 @@ export class WizardService extends TauriBaseService {
 
   /**
    * The file manager's own way first (`operations/about` on the local path), `core/du` second.
-   * A folder that does not exist yet fails both, which is why the caller walks up to its parent.
+   * A folder that does not exist yet fails both, which is why `localFree` walks up to its parent.
    */
-  private async freeOf(dir: string): Promise<number | undefined> {
+  async localUsage(dir: string): Promise<{ free: number; total?: number } | undefined> {
     const { root, relative } = this.paths.splitLocalForStat(dir);
     let aboutError: unknown;
     try {
-      const { free } = await this.fileOps.getDiskUsage(root, relative, ORIGIN);
-      if (typeof free === 'number') return free;
+      const { free, total } = await this.fileOps.getDiskUsage(root, relative, ORIGIN);
+      if (typeof free === 'number') return { free, total };
     } catch (error) {
       aboutError = error;
     }
     try {
-      const { free } = await this.systemInfo.getLocalDiskUsage(dir);
-      if (typeof free === 'number') return free;
+      const { free, total } = await this.systemInfo.getLocalDiskUsage(dir);
+      if (typeof free === 'number') return { free, total };
     } catch (error) {
       console.debug('[Wizard] No free space for', dir, { about: aboutError, du: error });
     }
