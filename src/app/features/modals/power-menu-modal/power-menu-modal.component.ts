@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDialogRef } from '@angular/material/dialog';
@@ -35,7 +34,7 @@ export interface PowerActionItem {
 @Component({
   selector: 'app-power-menu-modal',
   standalone: true,
-  imports: [CommonModule, MatButtonModule, MatIconModule, TranslatePipe],
+  imports: [MatButtonModule, MatIconModule, TranslatePipe],
   hostDirectives: [EscapeCloseDirective],
   templateUrl: './power-menu-modal.component.html',
   styleUrls: ['./power-menu-modal.component.scss', '../../../styles/_shared-modal.scss'],

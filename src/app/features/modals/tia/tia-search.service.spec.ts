@@ -33,8 +33,10 @@ import { CandidateGroup, TiaDialogSearchService } from './tia-dialog-search.serv
 import { ExistingSetup } from 'src/app/shared/utils/wizard.util';
 import { TiaFileSearchService } from './tia-file-search.service';
 import { TiaPlanService } from './tia-plan.service';
+import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 import { TiaCommandsService } from './tia-commands.service';
-import { TiaGroup, TiaResult, TiaSearchService } from './tia-search.service';
+import { TiaGroup, TiaSearchService } from './tia-search.service';
+import { TiaResult, TiaResultsService } from './tia-results.service';
 
 type Profiles = Record<string, { configuredProfiles: string[]; activeProfiles?: object }>;
 
@@ -70,7 +72,10 @@ describe('TiaSearchService', () => {
   const navigateToWorkflow = vi.fn();
   const newNautilusWindow = vi.fn();
   const openPreferences = vi.fn();
-  const openWizard = vi.fn();
+  const setup = { set: vi.fn() };
+  const flagsByText = vi.fn();
+  const connectionOptionsOf = vi.fn();
+  const profileOptionsOf = vi.fn();
   const runCommand = vi.fn();
   const setTheme = vi.fn();
   const openViewer = vi.fn();
@@ -151,6 +156,8 @@ describe('TiaSearchService', () => {
     tourPlace.set(null);
     providers.set([]);
     dialogGroups.mockReturnValue([]);
+    for (const list of [flagsByText, connectionOptionsOf, profileOptionsOf])
+      list.mockReturnValue([]);
     connectionPage.mockReturnValue(null);
     examples.set([]);
     tips.set([{}]);
@@ -162,6 +169,7 @@ describe('TiaSearchService', () => {
     TestBed.configureTestingModule({
       providers: [
         TiaSearchService,
+        TiaResultsService,
         TiaCommandsService,
         {
           provide: TranslateService,
@@ -215,12 +223,19 @@ describe('TiaSearchService', () => {
         { provide: NautilusService, useValue: { newNautilusWindow, shownRemote } },
         {
           provide: ModalService,
-          useValue: { openPreferences, openWizard, openRemoteConfig, openQuickRunEditor, openLogs },
+          useValue: { openPreferences, openRemoteConfig, openQuickRunEditor, openLogs },
         },
         { provide: UiStateService, useValue: { activeWorkspace } },
         {
           provide: TiaDialogSearchService,
-          useValue: { groups: dialogGroups, connectionPage, providers },
+          useValue: {
+            groups: dialogGroups,
+            connectionPage,
+            providers,
+            flagsByText,
+            connectionOptionsOf,
+            profileOptionsOf,
+          },
         },
         {
           provide: IconService,
@@ -251,6 +266,10 @@ describe('TiaSearchService', () => {
           provide: RemoteManagementService,
           useValue: { getFeaturesSignal: (): typeof features => features },
         },
+        {
+          provide: BackendTranslationService,
+          useValue: { translateBackendMessage: (text: string): string => text },
+        },
         { provide: AppCommandsService, useValue: { run: runCommand } },
         {
           provide: TiaTipsService,
@@ -262,6 +281,7 @@ describe('TiaSearchService', () => {
         {
           provide: TiaPlanService,
           useValue: {
+            setup,
             examples,
             query: sentence,
             relative: (time: string | null): string | null => time && `at ${time}`,
@@ -318,7 +338,10 @@ describe('TiaSearchService', () => {
     const [offer, ...others] = service.find('zzqqx');
     expect(others).toEqual([]);
     expect(offer.offer).toBe(true);
-    offer.results[1].open();
+    // One line, and the remotes only once it is asked for.
+    expect(offer.results.map(({ id }) => id)).toEqual(['files']);
+    offer.results[0].open();
+    service.find('zzqqx')[0].results[1].open();
     expect(enterRemote).toHaveBeenCalledExactlyOnceWith('photos');
     expect(startFileSearch).toHaveBeenCalledExactlyOnceWith('zzqqx');
 
@@ -571,6 +594,23 @@ describe('TiaSearchService', () => {
       expect(reply()).toBe('modals.tia.ask.noTrash');
     });
 
+    it('is understood half typed and mistyped, and still looks for the file that was typed', () => {
+      ask({ running: 'stop, unmount' });
+      remotes.set([
+        remote('nas', 'alias', {
+          mount: { configuredProfiles: ['films'], activeProfiles: { films: 1 } },
+        }),
+      ]);
+      for (const query of ['unmou', 'unmuont']) {
+        const found = service.find(query);
+        expect(found[0], query).toMatchObject({ asked: true, searched: 'unmount' });
+        expect(found[0].results.map(({ title }) => title)).toEqual(['films']);
+        expect(found.filter(({ offer }) => offer)).toHaveLength(1);
+      }
+      remotes.set([]);
+      expect(service.reply('unmou', service.find('unmou'))).toBe('modals.tia.ask.noneRunning');
+    });
+
     it('about what runs shows only the remote it names, if anything runs there', () => {
       ask({ running: 'stop, unmount' });
       const running = (name: string, profile: string): unknown =>
@@ -703,6 +743,7 @@ describe('TiaSearchService', () => {
       const [offer, ...others] = service.find('where is my zzqqx.pdf');
       expect(others).toEqual([]);
       offer.results[0].open();
+      service.find('where is my zzqqx.pdf')[0].results[0].open();
       expect(startFileSearch).toHaveBeenCalledExactlyOnceWith('zzqqx.pdf');
     });
 
@@ -877,6 +918,56 @@ describe('TiaSearchService', () => {
     expect(run.details).toHaveBeenCalledOnce();
   });
 
+  it('counts a cloud that cannot be reached as something that is wrong', () => {
+    const [gdrive, ...others] = remotes() as { status: object }[];
+    const status = { ...gdrive.status, diskUsage: { error: true, errorMessage: 'no route' } };
+    remotes.set([{ ...gdrive, status }, ...others]);
+    problems.set([]);
+    texts = { 'modals.tia.ask.failed': 'why' };
+    const [found] = service.find('why does it not work');
+    expect(found.results).toMatchObject([{ id: 'unreachable:gdrive', detail: 'no route' }]);
+    found.results[0].open();
+    expect(openRemoteConfig).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ remoteName: 'gdrive', editTarget: 'remote' })
+    );
+  });
+
+  describe('an option for a remote', () => {
+    const option = (id: string, title: string): object => ({
+      target: { title },
+      build: (): TiaResult => ({ id, icon: 'tune', title, leaves: true, open: vi.fn() }),
+    });
+
+    it('is listed by what it counts for, the widest first', () => {
+      flagsByText.mockReturnValue([option('all', 'Speed limit')]);
+      connectionOptionsOf.mockReturnValue([
+        option('remote', 'Speed of the connection'),
+        { ...option('weak', 'Permissions'), target: { title: 'Permissions', others: ['speed'] } },
+      ]);
+      profileOptionsOf.mockReturnValue([option('profile', 'Speed of a copy')]);
+      const groups = service.find('gdrive speed');
+      expect(
+        groups.slice(0, 3).map(({ title, results }) => [title, ...results.map(({ id }) => id)])
+      ).toEqual([
+        ['modals.tia.scopes.all', 'all'],
+        ['modals.tia.scopes.remote', 'remote'],
+        ['modals.tia.scopes.profile', 'profile'],
+      ]);
+      expect(connectionOptionsOf).toHaveBeenLastCalledWith(
+        expect.objectContaining({ name: 'gdrive' })
+      );
+    });
+
+    it('is not told apart without a remote, or when it has none of its own', () => {
+      flagsByText.mockReturnValue([option('all', 'Speed limit')]);
+      const isScoped = (query: string): boolean =>
+        service.find(query).some(({ title }) => title.startsWith('modals.tia.scopes'));
+      expect(isScoped('speed')).toBe(false);
+      expect(isScoped('gdrive speed')).toBe(false);
+      expect(isScoped('gdrive')).toBe(false);
+    });
+  });
+
   describe('a wish in the words of the user', () => {
     beforeEach(() => {
       texts = {
@@ -892,7 +983,7 @@ describe('TiaSearchService', () => {
 
     it('finds what the wizard calls it', () => {
       only('devices.description', 'goal:devices').open();
-      expect(openWizard).toHaveBeenCalledExactlyOnceWith({
+      expect(setup.set).toHaveBeenCalledExactlyOnceWith({
         goal: 'devices',
         remoteName: undefined,
       });
@@ -906,7 +997,7 @@ describe('TiaSearchService', () => {
       expect(wizard.title).toBe('modals.wizard.title');
       expect(wizard.results.map(({ id }) => id)).toEqual(['goal:access']);
       wizard.results[0].open();
-      expect(openWizard).toHaveBeenCalledExactlyOnceWith({ goal: 'access', remoteName: 'gdrive' });
+      expect(setup.set).toHaveBeenCalledExactlyOnceWith({ goal: 'access', remoteName: 'gdrive' });
     });
 
     it('puts the goal with more words for it first', () => {
@@ -917,9 +1008,9 @@ describe('TiaSearchService', () => {
     it('is about the remote on the screen when it names none', () => {
       remoteHere.set('photos');
       only('back up', 'goal:backup').open();
-      expect(openWizard).toHaveBeenLastCalledWith({ goal: 'backup', remoteName: 'photos' });
+      expect(setup.set).toHaveBeenLastCalledWith({ goal: 'backup', remoteName: 'photos' });
       only('back up gdrive', 'goal:backup').open();
-      expect(openWizard).toHaveBeenLastCalledWith({ goal: 'backup', remoteName: 'gdrive' });
+      expect(setup.set).toHaveBeenLastCalledWith({ goal: 'backup', remoteName: 'gdrive' });
     });
 
     it('adds a cloud that is not there first, and goes on with the wish', () => {
@@ -934,23 +1025,18 @@ describe('TiaSearchService', () => {
 
     it('lists below a plan what else can be meant, without the goal of the plan', () => {
       const groups = service.find('back up my photos and then make a safe copy');
-      expect(titles(service.besidePlan(groups, ['backup']))).toEqual([
-        'modals.tia.plan.meant',
-        'nautilus.titles.files',
-      ]);
+      expect(titles(service.besidePlan(groups, ['backup']))).toEqual(['modals.tia.plan.meant']);
       expect(ids(service.besidePlan(groups, ['backup']), 'modals.tia.plan.meant')).toEqual([
         'goal:chain',
       ]);
-      expect(titles(service.besidePlan(groups, ['backup', 'backup']))).toEqual([
-        'nautilus.titles.files',
-      ]);
+      expect(titles(service.besidePlan(groups, ['backup', 'backup']))).toEqual([]);
     });
 
     it('can list everything the wizard does', () => {
       const { results, total } = service.allGoals();
       expect(results).toHaveLength(total);
       results[0].open();
-      expect(openWizard).toHaveBeenCalledExactlyOnceWith({
+      expect(setup.set).toHaveBeenCalledExactlyOnceWith({
         goal: 'access',
         remoteName: undefined,
       });
@@ -983,14 +1069,23 @@ describe('TiaSearchService', () => {
 
   it('shows a setup as the Quick Run or the profile it is, until it is gone', () => {
     const setup = { name: 'photos-backup', remoteName: 'gdrive', operationType: 'sync' };
-    expect(service.setupResult({ ...setup, kind: 'profile' } as ExistingSetup)?.id).toBe(
-      'profile:gdrive:sync:photos-backup'
-    );
     expect(
-      service.setupResult({ ...setup, kind: 'profile', remoteName: 'x' } as ExistingSetup)
+      TestBed.inject(TiaResultsService).setupResult({ ...setup, kind: 'profile' } as ExistingSetup)
+        ?.id
+    ).toBe('profile:gdrive:sync:photos-backup');
+    expect(
+      TestBed.inject(TiaResultsService).setupResult({
+        ...setup,
+        kind: 'profile',
+        remoteName: 'x',
+      } as ExistingSetup)
     ).toBeNull();
     expect(
-      service.setupResult({ ...setup, kind: 'quick_run', id: 'q' } as ExistingSetup)
+      TestBed.inject(TiaResultsService).setupResult({
+        ...setup,
+        kind: 'quick_run',
+        id: 'q',
+      } as ExistingSetup)
     ).toBeNull();
   });
 
@@ -1005,6 +1100,38 @@ describe('TiaSearchService', () => {
     dialogGroups.mockImplementation((query: string) => (query === 'photos' ? [target] : []));
     const found = service.find('photos').find(({ title }) => title === 'alerts.title');
     expect(found?.total).toBe(1);
+  });
+
+  it('puts a recipe after what the wizard does for the same words', () => {
+    const recipe = only('gdrive', 'remote:gdrive');
+    const recipes: CandidateGroup = {
+      title: 'flow.workflow.toolbar.presets',
+      candidates: [{ target: { title: 'backup' }, build: () => recipe }],
+    };
+    dialogGroups.mockImplementation(() => [recipes]);
+    const order = service.find('backup').map(({ title }) => title);
+    expect(order).toContain(recipes.title);
+    expect(order.indexOf('modals.wizard.title')).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf('modals.wizard.title')).toBeLessThan(order.indexOf(recipes.title));
+  });
+
+  it('takes "moun" for a wish before a word in the name of a command', () => {
+    texts = {
+      'modals.tia.wishes.access': 'mount',
+      'shortcuts.actions.forceCheck': 'Force Check Mounts',
+    };
+    remotes.set([remote('gdrive', 'drive')]);
+    for (const query of ['moun', 'mount']) {
+      const order = service.find(query).map(({ title }) => title);
+      expect(order[0], query).toBe('modals.wizard.title');
+      expect(order, query).toContain('modals.tia.commands');
+    }
+  });
+
+  it('says nothing about a trash before there is a cloud', () => {
+    texts = { 'modals.tia.ask.trash': 'free up' };
+    remotes.set([]);
+    expect(service.reply('free up space', service.find('free up space'))).toBeNull();
   });
 
   describe('where the user is', () => {

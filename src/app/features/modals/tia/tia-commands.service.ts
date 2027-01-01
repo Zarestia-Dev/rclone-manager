@@ -80,6 +80,7 @@ export class TiaCommandsService {
       workspace: 'nautilus',
       icon: 'folder',
       label: 'titlebar.menu.fileBrowser',
+      alias: 'nautilus.titles.files',
       run: () => this.navigation.openWorkspace('nautilus'),
     },
     {

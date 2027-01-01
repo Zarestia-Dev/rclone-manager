@@ -12,6 +12,7 @@ import {
   OPERATION_REGISTRY,
   PrimaryActionType,
   Remote,
+  RepairSheetType,
   tabOfOperation,
 } from '@app/types';
 import { RemoteFacadeService } from '../facade/remote-facade.service';
@@ -21,6 +22,7 @@ import { WorkflowStorageService } from '../flow/workflow-storage.service';
 import { BackendTranslationService } from '../i18n/backend-translation.service';
 import { formatDate } from '../i18n/locale-format';
 import { AndroidPermissionsService } from '../infrastructure/platform/android-permissions.service';
+import { SystemHealthService } from '../infrastructure/maintenance/system-health.service';
 import { BackendService } from '../infrastructure/system/backend.service';
 import { AutomationService } from '../operations/automation.service';
 import { JobManagementService, profileKey } from '../operations/job-management.service';
@@ -84,6 +86,7 @@ interface Failure extends Target, Outcome {
 
 const TOLD_KEY = 'tia.toldProblems';
 
+const SIGN_IN_TEXT = 'modals.tia.problems.signIn';
 const SIGN_IN_ERROR = 'backendErrors.remote.authExpired';
 const STORAGE_ERROR = 'backendErrors.file.noStorageAccess';
 /** Errors that stay until the settings of what failed change. */
@@ -129,6 +132,7 @@ export class TiaProblemsService {
   private readonly androidPermissions = inject(AndroidPermissionsService);
   private readonly guide = inject(TiaGuideService);
   private readonly settings = inject(AppSettingsService);
+  private readonly systemHealth = inject(SystemHealthService);
 
   /** Problems the user closed, with the reason they had: the same one is not told again. */
   private readonly told = signal(this.storage.get<Record<string, string>>(TOLD_KEY, {}));
@@ -256,20 +260,35 @@ export class TiaProblemsService {
       .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   });
 
-  /** Everything that failed when it last ran, the latest first. */
-  readonly problems = computed<readonly TiaProblem[]>(() =>
+  /** A problem for each failure, in the same order. */
+  private readonly each = computed<readonly TiaProblem[]>(() =>
     this.failures().map(failure => this.toProblem(failure))
   );
+  /**
+   * Everything that failed when it last ran, the latest first. What waits for the same sign-in is
+   * one problem: one sign-in mends it all.
+   */
+  readonly problems = computed<readonly TiaProblem[]>(() => {
+    const each = this.each();
+    return each.flatMap((problem, index) => {
+      const same = each.filter(other => isSameSignIn(problem, other));
+      if (same.length < 2) return [problem];
+      if (each.indexOf(same[0]) !== index) return [];
+      const name = same.map(other => other.name).join(', ');
+      return [{ ...problem, name, params: { ...problem.params, name } }];
+    });
+  });
   /** The one to tell now. */
   readonly current = computed(() => {
     if (this.settings.mascotTalk() === 'nothing') return null;
     const told = this.told();
-    const problems = this.problems();
+    const each = this.each();
     const index = this.failures().findIndex(
-      (failure, i) =>
-        told[failure.id] !== problems[i].reasonKey && !this.isOnScreen(failure, problems[i])
+      (failure, i) => told[failure.id] !== each[i].reasonKey && !this.isOnScreen(failure, each[i])
     );
-    return problems[index] ?? null;
+    const problem = each[index];
+    if (!problem) return null;
+    return this.problems().find(other => isSameSignIn(problem, other)) ?? problem;
   });
   /** Something that failed has worked since; until the next problem. */
   readonly solved = this.happy.asReadonly();
@@ -300,7 +319,12 @@ export class TiaProblemsService {
 
   /** Goes where the fix is, or runs it again. */
   follow(problem: TiaProblem): void {
-    if (problem.leaves) this.attended.update(runs => new Set(runs).add(problem.run));
+    if (problem.leaves) {
+      const runs = this.each()
+        .filter(other => isSameSignIn(problem, other))
+        .map(({ run }) => run);
+      this.attended.update(attended => new Set([...attended, problem.run, ...runs]));
+    }
     if (problem.guide) this.guide.show(problem.guide);
     void problem.open();
   }
@@ -309,7 +333,7 @@ export class TiaProblemsService {
   dismiss(): void {
     this.saveTold({
       ...this.told(),
-      ...Object.fromEntries(this.problems().map(({ id, reasonKey }) => [id, reasonKey])),
+      ...Object.fromEntries(this.each().map(({ id, reasonKey }) => [id, reasonKey])),
     });
   }
 
@@ -393,7 +417,7 @@ export class TiaProblemsService {
         return {
           ...base,
           reason: undefined,
-          text: 'modals.tia.problems.signIn',
+          text: SIGN_IN_TEXT,
           params: { name, remote },
           icon: 'key',
           action: 'modals.tia.problems.signInAgain',
@@ -409,6 +433,15 @@ export class TiaProblemsService {
           open: () => this.editRemote(owner, { editTarget: 'remote' }),
         };
       }
+    }
+    if (this.systemHealth.canInstallFor(reasonKey)) {
+      return {
+        ...base,
+        icon: 'download',
+        action: 'modals.wizard.review.mountPlugin.install',
+        leaves: true,
+        open: () => this.systemHealth.showRepairSheet({ type: RepairSheetType.MOUNT_PLUGIN }),
+      };
     }
     if (failure.edit && SETTINGS_ERRORS.test(reasonKey) && !OUTSIDE_ERRORS.test(reasonKey)) {
       const target = ERROR_FIELDS.find(([errors]) => errors.test(reasonKey))?.[1];
@@ -443,6 +476,12 @@ export class TiaProblemsService {
     return error instanceof Error ? error.message : (error as string | null | undefined);
   }
 }
+
+/** Both wait for the user to sign in to the same remote. */
+const isSameSignIn = (a: TiaProblem, b: TiaProblem): boolean =>
+  a.text === SIGN_IN_TEXT &&
+  b.text === SIGN_IN_TEXT &&
+  a.params?.['remote'] === b.params?.['remote'];
 
 /** The services report a failed start themselves. */
 async function attempt(start: () => Promise<unknown>): Promise<void> {

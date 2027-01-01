@@ -1,5 +1,7 @@
 import {
+  canFilterFiles,
   DAILY_CRON,
+  FileTypes,
   flowOfGoal,
   getGoal,
   JOB_GOALS,
@@ -13,6 +15,7 @@ import {
   WizardSchedule,
   wishedSchedule,
 } from 'src/app/shared/utils/wizard.util';
+import { joinLocalPath } from 'src/app/shared/utils/path.utils';
 import { fold } from 'src/app/services/remote/utils/remote-config.utils';
 
 // Tia reads a sentence by its rules alone: phrases of the user's language that stand for a goal, a
@@ -102,6 +105,8 @@ type AnswerWord = 'keep' | 'mirror' | 'tv' | 'browser' | 'network';
 export interface WishWords {
   /** How a cloud is named: as the place the files come from, go to or are in ("from {}"). */
   readonly place: Readonly<Record<Role, string>>;
+  /** A cloud without its name: "my remote". */
+  readonly cloud: string;
   /** The folder that is open: "this folder". */
   readonly here: string;
   /** This device itself, which is no folder. */
@@ -122,10 +127,14 @@ export interface WishWords {
   readonly only: string;
   /** Leaves something out, with the word it is about: "except {}". */
   readonly except: string;
+  /** What may stand beside the kinds of files in a limit: "files", "ones", "and". */
+  readonly files: string;
   /** What must not be done: before the verb ("don't {}"), or a verb that says it by itself. */
   readonly not: string;
   /** Conditions and options a sentence cannot set: "only on Wi-Fi", "encrypt". */
   readonly cannot: string;
+  /** Speaks of a job that is there, not of a new one: "change the time". */
+  readonly change: string;
 }
 
 /** What a cloud is for the files: where they come from, go to, or are. */
@@ -162,7 +171,8 @@ export interface WishProvider {
 export interface WishGap {
   readonly said: string;
   /** `modals.tia.plan.gaps.<reason>` */
-  readonly reason: 'unknown' | 'stays' | 'noTime' | 'noFolder' | 'alone' | 'oneTime' | 'cannot';
+  readonly reason:
+    'unknown' | 'stays' | 'noTime' | 'noFolder' | 'alone' | 'oneTime' | 'cannot' | 'oneWay';
 }
 
 export interface ReadJob extends WishJob {
@@ -180,17 +190,21 @@ export interface ReadWish {
     readonly said: string;
     readonly schedule: WizardSchedule;
     readonly problem?: 'noTime' | 'date';
+    /** Whether the words name an hour and a day; what they leave out is only a suggestion. */
+    readonly names: { readonly hour: boolean; readonly day: boolean };
   } | null;
   readonly gaps: readonly WishGap[];
   readonly goOn: boolean;
   readonly notify: boolean;
+  /** It says no more than what to do with a cloud, so it can also be a part of a question. */
+  readonly vague: boolean;
 }
 
 // ── Finding phrases ─────────────────────────────────────────────────────────
 
 /** Chinese and Japanese write no spaces, so a word may begin and end anywhere beside them. */
 const UNSPACED = '\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}ー';
-const IS_UNSPACED = new RegExp(`[${UNSPACED}]`, 'u');
+export const IS_UNSPACED = new RegExp(`[${UNSPACED}]`, 'u');
 const UNSPACED_START = new RegExp(`^[${UNSPACED}]`, 'u');
 const UNSPACED_END = new RegExp(`[${UNSPACED}]$`, 'u');
 const LETTER = `(?![${UNSPACED}])[\\p{L}\\p{N}]`;
@@ -245,9 +259,11 @@ const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\
 // A sentence is read again for each key pressed, always with the same hundreds of phrases.
 const phraseLists = new Map<string, readonly string[]>();
 const patterns = new Map<string, RegExp>();
+/** Letters every match of a pattern has: looking for them is far quicker than the pattern. */
+const literals = new WeakMap<RegExp, string>();
 
 /** The phrases of a list `a, b, c`, in the shape the text is searched in. */
-function phrasesOf(list: string): readonly string[] {
+export function phrasesOf(list: string): readonly string[] {
   let phrases = phraseLists.get(list);
   if (!phrases) {
     phrases = fold(list)
@@ -271,7 +287,11 @@ function pattern(text: string, isWhole = false, slot = ''): RegExp {
   const whole = isWhole || phrase !== text;
   const source = phrase
     .split('{}')
-    .map(part => escape(part).replace(/ /g, '\\s+'))
+    .map((part, index) => {
+      const written = escape(part).replace(/ /g, '\\s+');
+      // People leave the apostrophe out after a number: "3'te" is also "3te".
+      return index ? written.replace(/^'/, "(?:'|(?<=\\d))") : written;
+    })
     .join(slot);
   // Words that are written without spaces have no ending and no edge: the next word follows.
   const isUnspaced = UNSPACED_END.test(phrase);
@@ -280,17 +300,26 @@ function pattern(text: string, isWhole = false, slot = ''): RegExp {
   const start = UNSPACED_START.test(phrase) ? '' : `(?<!${LETTER})`;
   const made = new RegExp(`${start}(${source})${end}`, 'gu');
   patterns.set(key, made);
+  const parts = phrase.split(/\{\}|[\s']+/).sort((a, b) => b.length - a.length);
+  literals.set(made, parts[0]);
   return made;
 }
 
+const canMatch = (text: string, regex: RegExp): boolean => text.includes(literals.get(regex) ?? '');
+
 /** Whether the phrase stands in the text at the start of a word. */
 export const mentions = (text: string, phrase: string, whole = false): boolean =>
+  isIn(fold(text), pattern(fold(phrase), whole, A_WORD));
+
+const isIn = (folded: string, regex: RegExp): boolean =>
   // Not `test`: a pattern that is used again would go on from its last match.
-  fold(text).search(pattern(fold(phrase), whole, A_WORD)) >= 0;
+  canMatch(folded, regex) && folded.search(regex) >= 0;
 
 /** How many of the phrases, given as `a, b, c`, the text mentions. */
-export const countMentions = (text: string, phrases: string): number =>
-  phrasesOf(phrases).filter(phrase => mentions(text, phrase)).length;
+export const countMentions = (text: string, phrases: string): number => {
+  const folded = fold(text);
+  return phrasesOf(phrases).filter(phrase => isIn(folded, pattern(phrase, false, A_WORD))).length;
+};
 
 interface Option<T> {
   readonly value: T;
@@ -314,7 +343,7 @@ function findAll<T>(text: string, groups: readonly (readonly Option<T>[])[]): Hi
   const hits = groups
     .flatMap((options, group) =>
       options.flatMap(({ value, pattern: regex }) =>
-        Array.from(text.matchAll(regex), match => ({
+        Array.from(canMatch(text, regex) ? text.matchAll(regex) : [], match => ({
           value,
           group,
           start: match.index,
@@ -345,14 +374,20 @@ const namesOf = ({ name, description }: WishProvider): string[] => [
   ...(NICKNAMES[name] ? [NICKNAMES[name]] : []),
 ];
 
-/** Every way a cloud can be named: each remote by its name, each provider by what it is called. */
+/**
+ * Every way the clouds in the folded text can be named: each remote by its name, each provider by
+ * what it is called.
+ */
 function placeOptions<P extends WishProvider>(
+  text: string,
   remotes: readonly WishRemote[],
   providers: readonly P[],
   words?: WishWords['place']
 ): Option<{ place: Place<P>; role?: Role }>[] {
   const ways = (place: Place<P>, name: string): Option<{ place: Place<P>; role?: Role }>[] => {
-    const slot = escape(fold(name));
+    const small = fold(name);
+    if (!text.includes(small)) return [];
+    const slot = escape(small);
     return [
       { value: { place }, pattern: pattern('{}', true, slot) },
       ...(['from', 'to', 'at'] as const).flatMap(role =>
@@ -380,11 +415,21 @@ export function findPlace<P extends WishProvider>(
   providers: readonly P[],
   words?: WishWords['place']
 ): Place<P> {
-  const places = findAll(fold(text), [placeOptions(remotes, providers, words)]).map(
+  const folded = fold(text);
+  const places = findAll(folded, [placeOptions(folded, remotes, providers, words)]).map(
     ({ value }) => value.place
   );
   return places.find(({ remote }) => remote) ?? places[0] ?? {};
 }
+
+/** The text without the names of remotes and providers in it. */
+export const withoutPlaces = (
+  text: string,
+  remotes: readonly WishRemote[],
+  providers: readonly WishProvider[],
+  words: WishWords['place']
+): string =>
+  cutOut(text, findAll(fold(text), [placeOptions(fold(text), remotes, providers, words)]));
 
 /** The text without the phrases, as whole words; what is left keeps its spelling. */
 export function without(text: string, phrases: string): string {
@@ -409,7 +454,7 @@ export function readFind(
 ): { readonly name: string; readonly remote?: string } | null {
   const asked = without(text, verbs);
   if (!asked || asked === text.trim()) return null;
-  const places = findAll(fold(asked), [placeOptions(remotes, [], words)]);
+  const places = findAll(fold(asked), [placeOptions(fold(asked), remotes, [], words)]);
   const remote = places[0]?.value.place.remote?.name;
   return { name: cutOut(asked, places), remote };
 }
@@ -574,10 +619,14 @@ function readTime(
   }
   const has = (word: TimeWord): boolean => hits.some(({ value }) => value.word === word);
   const schedule = has('other') || has('date') ? null : scheduleOf(hits);
+  const isStep = has('hourly') || has('hours') || has('minutes');
+  const names = (test: (word: TimeWord) => boolean): boolean =>
+    isStep || hits.some(({ value }) => test(value.word));
   return {
     said: textOf(hits),
     schedule: schedule ?? MANUAL_SCHEDULE,
     ...(!schedule && { problem: has('date') ? 'date' : 'noTime' }),
+    names: { hour: names(word => isClock(word) || isPart(word)), day: names(isDate) },
   };
 }
 
@@ -586,14 +635,10 @@ function readTime(
 /** A folder's name in the shape its owner would write in a sentence: "Projects" also as "projects'". */
 const LONG_NAME = 5;
 
-function join(home: string, name: string): string {
-  const separator = home.includes('\\') && !home.includes('/') ? '\\' : '/';
-  return `${home.replace(/[\\/]+$/, '')}${separator}${name}`;
-}
-
 const folderToken = (home: WishContext['home'], name: string | undefined): Token => ({
   kind: 'folder',
-  path: home && name !== undefined ? (name ? join(home.path, name) : home.path) : undefined,
+  path:
+    home && name !== undefined ? (name ? joinLocalPath(home.path, name) : home.path) : undefined,
 });
 
 /** The folders in the home folder by their own names, also with a path that goes on from there. */
@@ -635,7 +680,16 @@ type Token =
   | { readonly kind: 'not'; readonly ahead: boolean }
   | {
       readonly kind:
-        'path' | 'here' | 'device' | 'next' | 'notify' | 'goOn' | 'only' | 'except' | 'cannot';
+        | 'path'
+        | 'here'
+        | 'cloud'
+        | 'device'
+        | 'next'
+        | 'notify'
+        | 'goOn'
+        | 'only'
+        | 'except'
+        | 'cannot';
     };
 
 interface PlaceToken {
@@ -742,7 +796,7 @@ function tokens(original: string, context: WishContext): TokenHit[] {
       at
     );
   const hits = findAll<Token>(short, [
-    placeOptions(context.remotes, context.providers, words.place).map(option => ({
+    placeOptions(short, context.remotes, context.providers, words.place).map(option => ({
       pattern: option.pattern,
       value: {
         kind: 'place',
@@ -777,6 +831,7 @@ function tokens(original: string, context: WishContext): TokenHit[] {
       list({ kind: 'goal', goal: id }, goals[id] ?? '')
     ),
     list({ kind: 'device' }, words.device),
+    list({ kind: 'cloud' }, words.cloud),
     // Short words, which also begin others: "this" and "thistle".
     (['here', 'next', 'only'] as const).flatMap(kind => list({ kind }, words[kind], true)),
     phrasesOf(words.except).map(phrase => ({
@@ -907,10 +962,10 @@ function byCloud(part: readonly TokenHit[]): readonly TokenHit[][] {
 }
 
 /** Words shorter than this are too easily another word with one letter changed. */
-const SHORTEST_TYPO = 4;
+export const SHORTEST_TYPO = 4;
 
 /** Whether one letter too many, too few or wrong, or two that changed places, tell them apart. */
-function isNear(a: string, b: string): boolean {
+export function isNear(a: string, b: string): boolean {
   if (Math.abs(a.length - b.length) > 1) return false;
   let start = 0;
   while (start < a.length && a[start] === b[start]) start++;
@@ -975,7 +1030,18 @@ export function readWish(written: string, context: WishContext): ReadWish | null
   gaps.push(
     ...unreadPaths(original, read).map((path): WishGap => ({ said: path, reason: 'unknown' }))
   );
-  gaps.push(...limits(original, all).map((limit): WishGap => ({ said: limit, reason: 'unknown' })));
+  const limited = limits(original, all);
+  const files = limited
+    .map(limit => readFileTypes(limit, context.words))
+    .concat(limited.length ? [] : looseTypes(original, read))
+    .filter(found => !!found);
+  // One filter has one direction, so a second limit is left out.
+  gaps.push(
+    ...limited
+      .filter(limit => !readFileTypes(limit, context.words))
+      .concat(files.length > 1 ? limited.slice(1) : [])
+      .map((limit): WishGap => ({ said: limit, reason: 'unknown' }))
+  );
   gaps.push(
     ...all.filter(is('cannot')).map((hit): WishGap => ({ said: said(hit), reason: 'cannot' }))
   );
@@ -1019,18 +1085,27 @@ export function readWish(written: string, context: WishContext): ReadWish | null
   for (const words of new Set(found.filter(one => !kept.includes(one)).map(one => one.words))) {
     gaps.push({ said: words, reason: 'alone' });
   }
-  const jobs = apart(kept.map(({ job }) => job));
+  const jobs = apart(kept.map(({ job }) => job)).map(job => {
+    if (!files.length) return job;
+    if (canFilterFiles(flowOfGoal(job.goal, job.answers) ?? flowIfKept(job))) {
+      return { ...job, files: files[0] };
+    }
+    gaps.push({ said: files[0].types.join(', '), reason: 'cannot' });
+    return job;
+  });
   const time = readTime(all, context.words.numbers, said, gaps);
 
   const [job] = jobs;
   const known = [
     job.said.folder,
-    job.said.cloud,
+    all.some(({ value: { kind } }) => kind === 'place' || kind === 'here') && job.said.cloud,
     job.said.target,
+    job.files,
     time,
     Object.keys(job.answers).length,
   ];
-  if (jobs.length === 1 && !known.some(Boolean)) return null;
+  const vague = jobs.length === 1 && !known.some(Boolean);
+  if (vague && !countMentions(text, context.words.cloud)) return null;
 
   const fitting = time && fitTime(jobs, time, gaps);
   return {
@@ -1042,6 +1117,7 @@ export function readWish(written: string, context: WishContext): ReadWish | null
     ),
     goOn: all.some(is('goOn')),
     notify: all.some(is('notify')),
+    vague,
   };
 }
 
@@ -1119,9 +1195,11 @@ function fitTime(
 
 const DAILY_SCHEDULE: WizardSchedule = { ...MANUAL_SCHEDULE, cron: DAILY_CRON };
 
-/** "My photos to the cloud every evening" leaves the verb out. */
+/** "My photos to the cloud every evening" leaves the verb out, and so does "gdrive to nas". */
 function isGoingToCloud(part: readonly TokenHit[]): boolean {
   const isScheduled = part.some(is('time'));
+  const places = part.filter(is('place'));
+  if (places.length > 1 && places.some(({ value }) => value.role === 'to')) return true;
   return (
     part.some(({ value }) => value.kind === 'folder' || value.kind === 'here') &&
     part.some(({ value }) => value.kind === 'place' && (value.role === 'to' || isScheduled))
@@ -1209,6 +1287,53 @@ function limits(original: string, all: readonly TokenHit[]): string[] {
   });
 }
 
+/** Kinds of files by the endings of their names; no word that also means something else. */
+const FILE_TYPES =
+  'pdf|docx?|xlsx?|pptx?|odt|ods|txt|csv|md|epub|jpe?g|png|gif|heic|webp|svg|psd|mp3|flac|wav|m4a|ogg|mp4|mkv|avi|mov|webm|rar|7z|iso';
+/** One of them as a word: "pdf", ".pdf", "*.pdf", "PDFs", "pdf'leri"; not the end of a file's name. */
+const FILE_TYPE = new RegExp(
+  `(?<!${LETTER}|[./\\\\_-])[*]?[.]?(${FILE_TYPES})(?:'\\p{L}{1,5}|s|l[ea]r\\p{L}*)?(?!${LETTER})`,
+  'gu'
+);
+const typesIn = (text: string): string[] => [
+  ...new Set(
+    Array.from(text.matchAll(FILE_TYPE), ([, type]) => type).flatMap(type =>
+      /^jpe?g$/.test(type) ? ['jpg', 'jpeg'] : [type]
+    )
+  ),
+];
+
+/** A limit that speaks of kinds of files and of nothing else: "only pdf files", "except mp4". */
+function readFileTypes(
+  limit: string,
+  { only, except, files, folders }: WishWords
+): FileTypes | null {
+  const text = fold(limit);
+  const types = typesIn(text);
+  if (!types.length) return null;
+  const isOnly = countMentions(text, only) > 0;
+  const beside = [only, except.replaceAll('{}', ','), files, ...Object.values(folders)].flatMap(
+    phrasesOf
+  );
+  const rest = cutOut(
+    text.replace(FILE_TYPE, ' '),
+    findAll(text.replace(FILE_TYPE, ' '), [
+      beside.map(phrase => ({ value: phrase, pattern: pattern(phrase) })),
+    ])
+  );
+  return isEmptyGap(rest) ? { mode: isOnly ? 'only' : 'except', types } : null;
+}
+
+/** "Back up the pdf files in my documents" says "only" by naming them. */
+function looseTypes(original: string, all: readonly TokenHit[]): FileTypes[] {
+  const types = typesIn(fold(cutOut(original, all)));
+  return types.length ? [{ mode: 'only', types }] : [];
+}
+
+/** The way the files go when the open question is only whether the old ones stay. */
+const flowIfKept = ({ goal, answers }: WishJob): ReturnType<typeof flowOfGoal> =>
+  flowOfGoal(goal, { keepOld: 'keep', ...answers });
+
 /** A cloud of a job, and the words that name it; none when it was concluded. */
 interface Side {
   readonly cloud: WishCloud;
@@ -1257,7 +1382,12 @@ function readJobs(
   const isFrom = places[0]?.value.role === 'from';
 
   let goal = spoken;
-  if (goal === 'backup' && (isFrom || !folders.length) && (sides.length > 1 || opened)) {
+  if (goal === 'devices' && !folders.length && sides.length > 1) {
+    // Two clouds are copied one way; nothing keeps both the same.
+    goal = 'migrate';
+    answers.keepOld = 'keep';
+    gaps.push({ said: sides.map(side => side.said).join(' + '), reason: 'oneWay' });
+  } else if (goal === 'backup' && (isFrom || !folders.length) && (sides.length > 1 || opened)) {
     goal = 'migrate';
     answers.keepOld = 'keep';
   } else if (goal === 'backup' && isFrom) {
@@ -1282,7 +1412,8 @@ function readJobs(
   // A cloud nobody named is the one the user looks at, or the only one there is.
   const unnamed = (names: readonly string[]): Side | undefined => {
     const remote = names.find(name => name === remoteHere) ?? (names.length === 1 ? names[0] : '');
-    return remote ? { cloud: { remote } } : undefined;
+    const hit = part.find(is('cloud'));
+    return remote ? { cloud: { remote }, said: hit && said(hit) } : undefined;
   };
   const names = remotes.map(({ name }) => name);
   const between = flow === 'cloudToCloud' || flow === 'cloudCompare';
@@ -1316,7 +1447,8 @@ function readJobs(
     const isUsed = used.some(
       side => side && isSame(side.cloud, hit.value.cloud) && side.cloud.path === path
     );
-    if (path && !isUsed) gaps.push({ said: said(hit), reason: 'unknown' });
+    const isLeftOut = !used.some(side => side && isSame(side.cloud, hit.value.cloud));
+    if (isLeftOut || (path && !isUsed)) gaps.push({ said: said(hit), reason: 'unknown' });
   }
 
   const usesFolder = flow === 'upload' || flow === 'twoWay' || flow === 'compare';
@@ -1360,4 +1492,52 @@ function readAnswers(part: readonly TokenHit[]): WizardAnswers {
         ? { device: 'browser' }
         : said.has('network') && { device: 'folder' }),
   };
+}
+
+// ── A change to what is there ───────────────────────────────────────────────
+
+/** "5 MB", "500k", "2,5 МБ" and "20 Mbit", with whatever ending the sentence puts on it. */
+const RATE = new RegExp(
+  `(?<!${LETTER}|[.,])(\\d+(?:[.,]\\d+)?)\\s*([kmgкмг])(?:(?:i?b|б)(it|ps|ит)?\\p{L}*|(?!${LETTER}))`,
+  'u'
+);
+const RATE_UNIT: Readonly<Record<string, string>> = {
+  k: 'K',
+  к: 'K',
+  m: 'M',
+  м: 'M',
+  g: 'G',
+  г: 'G',
+};
+
+/** The speed limit a sentence gives, as rclone writes it (bytes per second); null for none. */
+export function readSpeed(
+  text: string,
+  phrases: string
+): { readonly said: string; readonly rate: string } | null {
+  const match = countMentions(text, phrases) ? RATE.exec(fold(text)) : null;
+  if (!match) return null;
+  const [said, amount, unit, bits] = match;
+  const written = text.slice(match.index, match.index + said.length);
+  // "Mbps" are bits and "MBps" are bytes.
+  const isBits = !!bits && !(bits === 'ps' && written.includes('B'));
+  const value = Number(amount.replace(',', '.')) / (isBits ? 8 : 1);
+  if (!value) return null;
+  return {
+    said: written,
+    rate: `${Number(value.toFixed(3))}${RATE_UNIT[unit]}`,
+  };
+}
+
+/**
+ * The cron expression a job gets when a sentence names a new time for it. "At 22" keeps the days
+ * the job has, and "on sundays" keeps its hour.
+ */
+export function changedCron(
+  before: string | null,
+  { schedule: { cron }, names }: NonNullable<ReadWish['time']>
+): string | null {
+  const [old, wanted] = [before, cron].map(one => /^(\d+ [\d,]+) (.+)$/.exec(one ?? ''));
+  if (!old || !wanted) return cron;
+  return `${(names.hour ? wanted : old)[1]} ${(names.day ? wanted : old)[2]}`;
 }

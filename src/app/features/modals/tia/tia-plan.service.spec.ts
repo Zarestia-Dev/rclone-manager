@@ -55,7 +55,6 @@ describe('TiaPlanService', () => {
   const remoteHere = signal<string | null>(null);
   const folderHere = signal<ShownFolder | null>(null);
   const automations = signal<Partial<Automation>[]>([]);
-  const openWizard = vi.fn();
   const openRemoteConfig = vi.fn();
   const markSeen = vi.fn();
   const wizard = {
@@ -65,6 +64,7 @@ describe('TiaPlanService', () => {
     pickFolder: vi.fn(),
     isRemoteHost: vi.fn(),
     isLocalFolderMissing: vi.fn(),
+    mountPluginMissing: vi.fn(),
   };
 
   const settle = async (): Promise<void> => {
@@ -87,7 +87,7 @@ describe('TiaPlanService', () => {
   };
   const opened = (): Record<string, unknown> => {
     service.plan()?.open();
-    return openWizard.mock.lastCall?.[0];
+    return { ...service.setup() };
   };
 
   beforeEach(() => {
@@ -120,7 +120,7 @@ describe('TiaPlanService', () => {
             ]),
           },
         },
-        { provide: ModalService, useValue: { openWizard, openRemoteConfig } },
+        { provide: ModalService, useValue: { openRemoteConfig } },
         { provide: IconService, useValue: { getIconName: (type: string): string => type } },
         { provide: TiaTipsService, useValue: { markSeen } },
       ],
@@ -181,18 +181,25 @@ describe('TiaPlanService', () => {
       ['time', 'every evening', 'At 06:00 PM', undefined],
       ['folder', 'photos', '/home/ann/Pictures', 'This device'],
       ['cloud', 'to gdrive', 'gdrive › Pictures', 'Google Drive'],
+      [
+        'deleted',
+        undefined,
+        en.modals.wizard.options.deleted.keep.title,
+        en.modals.wizard.options.deleted.keep.description,
+      ],
     ]);
-    expect(plan?.status).toBe('One question left: files you delete');
-    expect(plan?.button).toBe('Continue');
+    expect(plan?.status).toBe('I have no questions left.');
+    expect(plan?.button).toBe(en.modals.tia.plan.toSummary);
     expect(markSeen).not.toHaveBeenCalled();
     expect(opened()).toEqual({
       remoteName: 'gdrive',
+      start: false,
       wish: expect.objectContaining({
         text: 'every evening back up my photos to gdrive',
         jobs: [
           {
             goal: 'backup',
-            answers: {},
+            answers: { deleted: 'keep' },
             localPath: '/home/ann/Pictures',
             cloud: { remote: 'gdrive', provider: undefined },
             target: undefined,
@@ -200,6 +207,116 @@ describe('TiaPlanService', () => {
         ],
         schedule: { ...MANUAL_SCHEDULE, cron: '0 18 * * *' },
       }),
+    });
+  });
+
+  describe('what is there already', () => {
+    const saved = (filter?: object): ExistingSetup => {
+      const found = describeSetup(
+        {
+          kind: 'profile',
+          name: 'Docs',
+          remoteName: 'gdrive',
+          operationType: 'copy',
+          config: { rclone: { srcFs: '/home/ann/Documents', dstFs: 'gdrive:Documents' } },
+          filter,
+        },
+        ['gdrive']
+      );
+      if (!found) throw new Error('not described');
+      return found;
+    };
+    const isThere = async (query: string, filter?: object): Promise<boolean> => {
+      wizard.loadSetups.mockResolvedValue([saved(filter)]);
+      await create(query);
+      return !!service.existing();
+    };
+    const PDF = { include: ['*.pdf'], ignore_case: true };
+
+    it.each([
+      ['back up my documents to gdrive, only pdf files', PDF, true],
+      ['back up my documents to gdrive, only pdf files', undefined, false],
+      ['back up my documents to gdrive, only pdf files', { exclude: ['*.pdf'] }, false],
+      ['back up my documents to gdrive, only docx and pdf', { include: ['*.pdf', '*.docx'] }, true],
+      ['back up my documents to gdrive', PDF, false],
+      ['back up my documents to gdrive', undefined, true],
+      ['back up my documents to gdrive', { max_size: '1G' }, true],
+    ])('"%s" with the filter %o: %s', async (query, filter, there) => {
+      expect(await isThere(`${query}, never delete anything`, filter)).toBe(there);
+    });
+  });
+
+  describe('what can be started from the card', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      wizard.isLocalFolderMissing.mockResolvedValue(false);
+    });
+    afterEach(() => vi.useRealTimers());
+    const write = async (query: string): Promise<void> => {
+      await create(query);
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(300);
+    };
+
+    it('is a copy that deletes nothing, without asking for it', async () => {
+      await write('every evening back up my documents to gdrive, only pdf files');
+      expect(row('files').title).toContain('pdf');
+      expect(row('deleted')).toMatchObject({ missing: false, title: 'Keep it in the cloud' });
+      expect(service.plan()).toMatchObject({ starts: true, status: 'I have no questions left.' });
+      expect(service.ready()).toMatchObject({
+        plan: { operationType: 'copy' },
+        schedule: { cron: '0 18 * * *' },
+        targets: {
+          localPath: '/home/ann/Documents',
+          remoteName: 'gdrive',
+          remotePath: 'Documents',
+          files: { mode: 'only', types: ['pdf'] },
+        },
+      });
+      expect(opened()).toMatchObject({
+        wish: { jobs: [{ answers: { deleted: 'keep' }, files: { types: ['pdf'] } }] },
+      });
+    });
+
+    it('is nothing that can delete files, or that leaves something out', async () => {
+      await write('back up my documents to gdrive');
+      choose('deleted', 'Delete it there too');
+      expect(service.ready()).toBeNull();
+      expect(service.plan()?.starts).toBe(false);
+      service.query.set('back up my documents to gdrive only on wifi, never delete anything');
+      expect(service.ready()).toBeNull();
+    });
+
+    it('is a mount, which says what it can delete and when it is made', async () => {
+      await write('mount gdrive as a folder');
+      expect(service.plan()).toMatchObject({
+        starts: true,
+        button: en.modals.tia.plan.allSettings,
+        warnings: [{ key: 'streamDelete' }],
+      });
+      expect(row('time').title).toBe(en.modals.wizard.review.schedule.startupMount);
+      choose('time', en.modals.wizard.review.schedule.manual);
+      expect(opened()['wish']).toMatchObject({ schedule: { startup: false, cron: null } });
+    });
+
+    it('is no mount without the plugin it needs', async () => {
+      wizard.mountPluginMissing.mockReturnValue(true);
+      await write('mount gdrive as a folder');
+      expect(service.plan()).toMatchObject({ starts: false, warnings: [] });
+    });
+
+    it('is called a copy between two clouds when nothing is moved', async () => {
+      await write('copy everything from gdrive to nas');
+      expect(service.plan()?.title).toBe('gdrive is copied to nas.');
+      service.query.set('move everything from gdrive to nas');
+      expect(service.plan()?.title).toBe('Move to another cloud');
+      expect(service.ready()).toBeNull();
+    });
+
+    it('is no copy of a folder that is not there', async () => {
+      wizard.isLocalFolderMissing.mockResolvedValue(true);
+      await write('back up /srv/Gone to gdrive, never delete anything');
+      expect(service.ready()).toBeNull();
     });
   });
 
@@ -320,7 +437,7 @@ describe('TiaPlanService', () => {
       await create('back up my photos to gdrive, only the raw ones');
       expect(row('folder')).toMatchObject({ unclear: true, missing: true });
       expect(row('gap:unknown:only the raw ones').unclear).toBe(true);
-      expect(service.plan()?.status).toBe('2 questions left');
+      expect(service.plan()?.status).toBe(en.modals.tia.plan.asks.where);
     });
   });
 
@@ -353,16 +470,16 @@ describe('TiaPlanService', () => {
   describe('a workflow', () => {
     const SENTENCE = 'first back up my documents to gdrive, then my photos, and let me know';
 
-    it('lists the jobs in their order, and asks a question once for all', async () => {
+    it('lists the jobs in their order', async () => {
       await create(SENTENCE);
       const plan = service.plan();
       expect(plan?.title).toBe('A workflow with 3 steps');
       expect(plan?.steps.map(({ detail, questions }) => [detail, questions])).toEqual([
-        ['/home/ann/Documents → gdrive › Documents', ['deleted']],
+        ['/home/ann/Documents → gdrive › Documents', []],
         ['/home/ann/Pictures → gdrive › Pictures', []],
         [undefined, []],
       ]);
-      expect(plan?.status).toBe('One question left: files you delete');
+      expect(plan?.status).toBe('I have no questions left.');
       expect(opened()['wish']).toMatchObject({ notify: true, schedule: { cron: null } });
     });
 
@@ -373,7 +490,7 @@ describe('TiaPlanService', () => {
         detail: 'Uses “My papers”, which is already set up',
         questions: [],
       });
-      expect(service.plan()?.steps[1].questions).toEqual(['deleted']);
+      expect(service.plan()?.steps[1].questions).toEqual([]);
     });
 
     it('asks once for the cloud of all its jobs', async () => {

@@ -1,10 +1,14 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
+  FLAG_TYPES,
+  FlagType,
   GroupedRCloneOptions,
   isEnvironmentRemote,
   OPERATION_METADATA,
+  RcConfigOption,
   Remote,
+  REMOTE_CONFIG_KEYS,
   RemoteProvider,
   UserPresetTemplate,
 } from '@app/types';
@@ -26,13 +30,18 @@ import { AppNavigationService } from 'src/app/services/ui/app-navigation.service
 import { IconService } from 'src/app/services/ui/icon.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
 import { NavigationDispatcherService } from 'src/app/services/ui/navigation-dispatcher.service';
-import type { Candidate, TiaResult } from './tia-search.service';
+import type { Candidate } from './tia-search.service';
+import type { TiaResult } from './tia-results.service';
 
 export interface CandidateGroup {
   /** Translation key. */
   readonly title: string;
   readonly candidates: readonly Candidate[];
 }
+
+/** Options that decide how fast files go, which people do not call by their names. */
+const SPEED_OPTION =
+  /^(bwlimit|tpslimit|transfers$|checkers$|multi_thread_streams$|upload_concurrency$|(upload_)?chunk_size$|pacer_)/;
 
 /** The options page of a remote: its connection, an operation or a set of helper options. */
 interface RemotePage {
@@ -64,6 +73,11 @@ export class TiaDialogSearchService {
 
   private readonly flags = signal<GroupedRCloneOptions>({});
   private readonly _providers = signal<readonly RemoteProvider[]>([]);
+  private readonly profileOptions = signal<Partial<Record<FlagType, RcConfigOption[]>>>({});
+  /** The options of a connection, by the type of the remote. */
+  private readonly connectionOptions = signal<ReadonlyMap<string, readonly RcConfigOption[]>>(
+    new Map()
+  );
   /** The kinds of remotes rclone knows; none until they are read. */
   readonly providers = this._providers.asReadonly();
 
@@ -79,6 +93,22 @@ export class TiaDialogSearchService {
       .then(types => this._providers.set(types))
       .catch(missing);
     this.workflows.loadPresetTemplates().catch(missing);
+    this.flagConfig
+      .loadAllFlagFields()
+      .then(options => this.profileOptions.set(options))
+      .catch(missing);
+    const types = computed(() => [...new Set(this.remotes.orderedRemotes().map(r => r.type))], {
+      equal: (a, b) => a.join() === b.join(),
+    });
+    effect(() => {
+      Promise.all(
+        types().map(
+          async type => [type, await this.remoteManagement.getRemoteConfigFields(type)] as const
+        )
+      )
+        .then(options => this.connectionOptions.set(new Map(options)))
+        .catch(missing);
+    });
   }
 
   groups(query: string): CandidateGroup[] {
@@ -141,7 +171,89 @@ export class TiaDialogSearchService {
           remoteType: remote.type,
           editTarget: target,
         }),
-      actions: [],
+    };
+  }
+
+  // --- One option, by what it counts for ---
+
+  /** An option of the connection counts for everything that uses the remote. */
+  connectionOptionsOf(remote: Remote): Candidate[] {
+    if (isEnvironmentRemote(remote.config)) return [];
+    return (this.connectionOptions().get(remote.type) ?? [])
+      .filter(({ Hide }) => !Hide)
+      .map(option =>
+        this.optionCandidate(remote, option, {
+          target: 'remote',
+          place: this.text(this.remotePages[0].label),
+        })
+      );
+  }
+
+  /** An option of a profile counts for that profile only. */
+  profileOptionsOf(remote: Remote): Candidate[] {
+    const settings = this.remotes.getRemoteSettings(remote.name) as Record<string, unknown>;
+    return FLAG_TYPES.flatMap(type => {
+      const label = this.text(OPERATION_METADATA[type].label);
+      const profiles = Object.keys(settings[REMOTE_CONFIG_KEYS[type]] ?? {});
+      return (this.profileOptions()[type] ?? []).flatMap(option =>
+        profiles.map(profile =>
+          this.optionCandidate(remote, option, {
+            target: type,
+            place: `${label} › ${profile}`,
+            profile,
+          })
+        )
+      );
+    });
+  }
+
+  private optionCandidate(
+    remote: Remote,
+    option: RcConfigOption,
+    { target, place, profile }: { target: string; place: string; profile?: string }
+  ): Candidate {
+    const { title, help, flag } = this.describeOption(
+      option,
+      target === 'remote' ? remote.type : undefined
+    );
+    return {
+      target: { names: [option.Name, option.FieldName, flag], title, others: [help] },
+      called: this.speedWords(option),
+      build: (): TiaResult => ({
+        id: `option:${remote.name}:${target}:${profile ?? ''}:${option.Name}`,
+        icon: 'tune',
+        title,
+        detail: `${remote.name} · ${place}`,
+        leaves: true,
+        open: () =>
+          this.modal.openRemoteConfig({
+            remoteName: remote.name,
+            remoteType: remote.type,
+            editTarget: target,
+            targetProfile: profile,
+            search: option.Name,
+          }),
+      }),
+    };
+  }
+
+  /** What else people say for an option; `modals.tia.called` has it for the app's speed limit. */
+  private speedWords({ Name }: RcConfigOption): string | undefined {
+    return SPEED_OPTION.test(Name) ? this.text('modals.tia.called.bandwidth_limit') : undefined;
+  }
+
+  private describeOption(
+    option: RcConfigOption,
+    provider?: string
+  ): { readonly title: string; readonly help: string; readonly flag?: string } {
+    const translate = (key: string): unknown => this.translate.instant(key);
+    const [flag] = getConfigOptionFlags(option, provider);
+    const key = option.TranslationKey || option.Name;
+    const name = option.FieldName || option.Name;
+    return {
+      flag,
+      title: translateRcloneOption(key, 'title', name, translate, provider),
+      help: translateRcloneOption(key, 'help', option.Help, translate, provider),
     };
   }
 
@@ -162,7 +274,6 @@ export class TiaDialogSearchService {
           detail: this.text(`alerts.${tab}`),
           leaves: true,
           open: () => this.modal.openAlerts({ tab }),
-          actions: [],
         }),
       }));
     return [
@@ -183,7 +294,6 @@ export class TiaDialogSearchService {
           detail: address,
           leaves: true,
           open: () => this.modal.openBackend(),
-          actions: [],
         }),
       };
     })
@@ -207,7 +317,6 @@ export class TiaDialogSearchService {
         detail: description,
         leaves: true,
         open: () => this.modal.openTemplateManager({ mode: 'manage', search: name }),
-        actions: [],
       }),
     }));
   });
@@ -228,7 +337,6 @@ export class TiaDialogSearchService {
             await this.dispatcher.openBuilder();
             await this.workflows.openTemplate(recipe);
           },
-          actions: [],
         }),
       };
     })
@@ -252,26 +360,17 @@ export class TiaDialogSearchService {
       detail: name,
       leaves: true,
       open: () => this.modal.openRemoteConfig({ remoteType: name }),
-      actions: [],
     };
   }
 
   private readonly flagResults = computed(() => {
-    const translate = (key: string): unknown => this.translate.instant(key);
     return Object.entries(this.flags()).flatMap(([service, categories]) =>
       Object.values(categories)
         .flat()
         .map(option => {
-          const [flag] = getConfigOptionFlags(option);
-          const key = option.TranslationKey || option.Name;
-          const title = translateRcloneOption(
-            key,
-            'title',
-            option.FieldName || option.Name,
-            translate
-          );
-          const help = translateRcloneOption(key, 'help', option.Help, translate);
+          const { title, help, flag } = this.describeOption(option);
           return {
+            called: this.speedWords(option),
             names: [option.Name, option.FieldName, flag],
             text: `${title} ${flag ?? ''}`,
             help,
@@ -282,7 +381,6 @@ export class TiaDialogSearchService {
               detail: [flag, help.split('\n', 1)[0]].filter(Boolean).join(' · '),
               leaves: true,
               open: () => this.modal.openRcloneFlags(flag ?? option.Name),
-              actions: [],
             }),
           };
         })
@@ -294,9 +392,10 @@ export class TiaDialogSearchService {
   );
 
   /** Words find an option by its title: `backup` is first of all a wish, then `--backup-dir`. */
-  private readonly flagsByText = computed<Candidate[]>(() =>
-    this.flagResults().map(({ text, help, build }) => ({
+  readonly flagsByText = computed<Candidate[]>(() =>
+    this.flagResults().map(({ text, help, called, build }) => ({
       target: { title: text, others: [help] },
+      called,
       build,
     }))
   );

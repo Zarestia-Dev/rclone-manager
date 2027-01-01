@@ -1,3 +1,4 @@
+import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -14,19 +15,29 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { isMobile } from 'src/app/services/infrastructure/platform/api-client.service';
 import { PillDirective } from 'src/app/shared/directives/pill.directive';
 import { PlanChoice, PlanRow, TiaExisting, TiaPlan, TiaPlanService } from './tia-plan.service';
-import { TiaAction, TiaSearchService } from './tia-search.service';
+import { FormatFileSizePipe } from 'src/app/shared/pipes/format-file-size.pipe';
+import { TiaAdviceService } from './tia-advice.service';
+import { TiaAction, TiaResultsService } from './tia-results.service';
 
 /** The card for a sentence: what Tia made of it, each part to correct, and the way on. */
 @Component({
   selector: 'app-tia-plan',
-  imports: [MatButtonModule, MatIconModule, TranslatePipe, PillDirective],
+  imports: [
+    AlertBannerComponent,
+    MatButtonModule,
+    MatIconModule,
+    TranslatePipe,
+    PillDirective,
+    FormatFileSizePipe,
+  ],
   templateUrl: './tia-plan.component.html',
   styleUrl: './tia-plan.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TiaPlanComponent {
   protected readonly plans = inject(TiaPlanService);
-  private readonly search = inject(TiaSearchService);
+  protected readonly advice = inject(TiaAdviceService).advice;
+  private readonly results = inject(TiaResultsService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** What the sentence asks for, or the setup that does it already. */
@@ -46,7 +57,7 @@ export class TiaPlanComponent {
   /** The setup that is there, as the search shows it: to open, and to run. */
   protected readonly found = computed(() => {
     const existing = this.existing();
-    return existing && this.search.setupResult(existing.setup);
+    return existing && this.results.setupResult(existing.setup);
   });
 
   protected isOpen({ id, missing }: PlanRow): boolean {
@@ -68,12 +79,22 @@ export class TiaPlanComponent {
     void action.run();
   }
 
+  protected follow(plan: TiaPlan): void {
+    if (plan.leaves) this.leave.emit(plan.open);
+    else plan.open();
+  }
+
   /** What Enter does in the search box: on with the plan, or to what is missing in it. */
   goOn(): void {
     const plan = this.plan();
-    const open = plan ? plan.open : this.found()?.open;
-    if (plan?.blocked) {
+    const open = this.found()?.open;
+    if (plan?.starts) {
+      // Nothing is started without a press of its button.
+      this.host.nativeElement.querySelector<HTMLElement>('.start')?.focus();
+    } else if (plan?.blocked) {
       this.host.nativeElement.querySelector<HTMLElement>('.choices.missing button')?.focus();
+    } else if (plan) {
+      this.follow(plan);
     } else if (open) {
       this.leave.emit(open);
     }

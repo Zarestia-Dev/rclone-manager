@@ -1,0 +1,216 @@
+@let p = state.plan();
+@if (p) {
+  <section class="wizard-section rows">
+    @if (state.showsLocal()) {
+      <app-wizard-setup-row
+        [icon]="state.localPlaceIcon()"
+        [label]="
+          ('modals.wizard.places.' + state.localPlace() | translate) +
+          ' · ' +
+          ('modals.wizard.where.local.' + state.localWhereKey() | translate)
+        "
+        [value]="state.localLabel() || ('modals.wizard.where.localPlaceholder' | translate)"
+        [needed]="state.localMissing() || (!state.localPath().trim() && !state.isSuggesting())"
+      >
+        @if (state.whereAbout(); as about) {
+          @if (about !== 'mirror') {
+            <p class="hint">{{ 'modals.wizard.about.where.' + about | translate }}</p>
+          }
+        }
+        @if (state.localIsSource() && state.homeFolders()?.length) {
+          <div class="folder-chips">
+            @for (folder of state.homeFolders(); track folder) {
+              <button
+                appPill
+                type="button"
+                [selected]="state.localFolderName() === folder"
+                (click)="state.chooseHomeFolder(folder)"
+              >
+                <mat-icon svgIcon="folder"></mat-icon>{{ folder }}
+              </button>
+            }
+          </div>
+        }
+        @if (state.usesDriveLetter()) {
+          <!-- Windows: a drive letter (shown as a network drive or a disk) or a folder. -->
+          <app-windows-mount-target
+            [pathControl]="state.localGroup.controls.path"
+            [networkModeControl]="state.mountNetworkMode"
+            [volumeNameControl]="state.mountVolumeName"
+            [currentRemoteName]="state.remoteName()"
+            (selectFolder)="state.selectMountParent()"
+          />
+        } @else {
+          <app-path-field
+            [control]="state.localGroup"
+            fieldId="wizard-local"
+            [currentRemote]="state.remoteName()"
+            lock="local"
+            defaultType="local"
+            placeholderKey="modals.wizard.where.localPlaceholder"
+            [requireEmpty]="p.flow === 'stream'"
+            [inspect]="state.inspectOp()"
+          />
+          @if (state.localMissing()) {
+            <app-alert-banner
+              severity="warning"
+              [title]="'modals.tia.plan.gaps.noFolder' | translate"
+            />
+          }
+        }
+      </app-wizard-setup-row>
+    }
+
+    <app-wizard-setup-row
+      [icon]="iconService.getIconName(state.remoteType())"
+      [label]="state.remoteName() + ' · ' + ('modals.wizard.where.cloud.' + p.flow | translate)"
+      [value]="state.cloudFolder() || ('modals.wizard.review.wholeCloud' | translate)"
+    >
+      @if (state.whereAbout() === 'mirror') {
+        <p class="hint">{{ 'modals.wizard.about.where.mirror' | translate }}</p>
+      }
+      <app-path-field
+        [control]="state.cloudGroup"
+        fieldId="wizard-cloud"
+        [currentRemote]="state.remoteName()"
+        lock="currentRemote"
+        [restrictToCurrentRemote]="true"
+        placeholderKey="modals.wizard.where.cloudPlaceholder"
+      />
+    </app-wizard-setup-row>
+
+    @if (p.needsSecondRemote) {
+      <app-wizard-setup-row
+        icon="right-left"
+        [label]="
+          (p.flow === 'cloudCompare'
+            ? 'modals.wizard.where.targetCompare'
+            : 'modals.wizard.where.target'
+          ) | translate
+        "
+        [value]="state.targetRemote() ? state.targetLabel() : '—'"
+        [needed]="!state.targetRemote()"
+      >
+        @if (state.otherRemotes().length) {
+          <app-path-field
+            [control]="state.targetGroup"
+            fieldId="wizard-target"
+            [currentRemote]="state.remoteName()"
+            [otherRemotes]="state.otherRemoteNames()"
+            [types]="['otherRemote']"
+            placeholderKey="modals.wizard.where.cloudPlaceholder"
+          />
+        } @else {
+          <app-alert-banner
+            severity="info"
+            [title]="'modals.wizard.where.noOtherRemote' | translate"
+          >
+            <button bannerAction matButton="filled" data-tone="primary" (click)="state.addRemote()">
+              {{ 'modals.remoteConfig.title.add' | translate }}
+            </button>
+          </app-alert-banner>
+        }
+      </app-wizard-setup-row>
+    }
+    @if (state.sharesLogin()) {
+      <div class="detail-card">
+        <span class="section-label">
+          <mat-icon svgIcon="lock" aria-hidden="true"></mat-icon>
+          {{ 'modals.wizard.where.shareLogin' | translate }}
+        </span>
+        <p class="hint">{{ 'modals.wizard.where.shareHint' | translate }}</p>
+        <div class="field-row">
+          <mat-form-field>
+            <mat-label>{{ 'modals.wizard.where.shareUser' | translate }}</mat-label>
+            <input
+              matInput
+              autocomplete="off"
+              [ngModel]="state.share.user()"
+              (ngModelChange)="state.share.user.set($event)"
+            />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ 'modals.wizard.where.sharePassword' | translate }}</mat-label>
+            <input
+              matInput
+              type="password"
+              autocomplete="new-password"
+              [ngModel]="state.share.password()"
+              (ngModelChange)="state.share.password.set($event)"
+            />
+          </mat-form-field>
+        </div>
+      </div>
+      <div class="detail-card">
+        <span class="section-label">
+          <mat-icon svgIcon="server" aria-hidden="true"></mat-icon>
+          {{ 'modals.wizard.where.shareConnection' | translate }}
+        </span>
+        <app-setting-row
+          layout="compact"
+          [title]="'modals.wizard.where.sharePort' | translate"
+          [subtitle]="'modals.wizard.where.sharePortHint' | translate"
+        >
+          <app-number-input
+            [ngModel]="state.share.port()"
+            (ngModelChange)="state.share.setPort($event)"
+            [min]="1024"
+            [ariaLabel]="'modals.wizard.where.sharePort' | translate"
+            [invalid]="!state.share.portValid()"
+          />
+        </app-setting-row>
+        @if (!state.share.portValid()) {
+          <app-alert-banner
+            severity="warning"
+            [title]="'modals.wizard.where.portInvalid' | translate"
+          />
+        } @else if (state.share.portBusy()) {
+          <app-alert-banner
+            severity="warning"
+            [title]="'modals.wizard.where.portBusy' | translate: { port: state.share.port() }"
+          >
+            @if (state.share.freePort(); as free) {
+              <button
+                bannerAction
+                matButton="outlined"
+                type="button"
+                (click)="state.share.useFreePort()"
+              >
+                {{ 'modals.wizard.where.portUseFree' | translate: { port: free } }}
+              </button>
+            }
+          </app-alert-banner>
+        }
+        @if (p.serveType === 'webdav') {
+          <mat-slide-toggle
+            data-tone="accent"
+            [checked]="state.share.readOnly()"
+            (change)="state.share.readOnly.set($event.checked)"
+          >
+            {{ 'modals.wizard.where.shareReadOnly' | translate }}
+          </mat-slide-toggle>
+          <p class="hint">{{ 'modals.wizard.where.shareReadOnlyHint' | translate }}</p>
+        }
+      </div>
+    }
+
+    @if (p.serveType === 'dlna') {
+      <div class="detail-card">
+        <span class="section-label">
+          <mat-icon svgIcon="tv" aria-hidden="true"></mat-icon>
+          {{ 'modals.wizard.where.shareName' | translate }}
+        </span>
+        <p class="hint">{{ 'modals.wizard.where.shareNameHint' | translate }}</p>
+        <mat-form-field>
+          <mat-label>{{ 'modals.wizard.where.shareNameLabel' | translate }}</mat-label>
+          <input
+            matInput
+            autocomplete="off"
+            [ngModel]="state.share.name()"
+            (ngModelChange)="state.share.name.set($event)"
+          />
+        </mat-form-field>
+      </div>
+    }
+  </section>
+}

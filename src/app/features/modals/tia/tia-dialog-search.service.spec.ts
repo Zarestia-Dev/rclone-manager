@@ -17,7 +17,7 @@ import { IconService } from 'src/app/services/ui/icon.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
 import { NavigationDispatcherService } from 'src/app/services/ui/navigation-dispatcher.service';
 import { TiaDialogSearchService } from './tia-dialog-search.service';
-import type { TiaResult } from './tia-search.service';
+import type { TiaResult } from './tia-results.service';
 
 describe('TiaDialogSearchService', () => {
   let service: TiaDialogSearchService;
@@ -29,6 +29,9 @@ describe('TiaDialogSearchService', () => {
   const presetTemplates = signal<object[]>([]);
   const getGroupedOptions = vi.fn();
   const getRemoteTypes = vi.fn();
+  const getRemoteConfigFields = vi.fn();
+  const getRemoteSettings = vi.fn();
+  const loadAllFlagFields = vi.fn();
   const openTemplate = vi.fn();
   const openBuilder = vi.fn();
   const modal = {
@@ -67,6 +70,14 @@ describe('TiaDialogSearchService', () => {
     presetTemplates.set([
       { id: 'p1', icon: 'workflow', nameKey: 'recipe.name', descriptionKey: 'recipe.text' },
     ]);
+    getRemoteConfigFields.mockResolvedValue([
+      { Name: 'chunk_size', FieldName: '', Help: 'Upload chunk size.' },
+      { Name: 'token', FieldName: '', Help: 'A secret.', Hide: 3 },
+    ]);
+    getRemoteSettings.mockReturnValue({ copyConfigs: { Nightly: {}, Photos: {} } });
+    loadAllFlagFields.mockResolvedValue({
+      copy: [{ Name: 'transfers', FieldName: 'Transfers', Help: 'How many at once.' }],
+    });
     getRemoteTypes.mockResolvedValue([{ name: 'drive', description: 'Google Drive' }]);
     getGroupedOptions.mockResolvedValue({
       sync: {
@@ -77,10 +88,10 @@ describe('TiaDialogSearchService', () => {
       providers: [
         TiaDialogSearchService,
         { provide: TranslateService, useValue: { instant: (key: string): string => key } },
-        { provide: RemoteFacadeService, useValue: { orderedRemotes: remotes } },
+        { provide: RemoteFacadeService, useValue: { orderedRemotes: remotes, getRemoteSettings } },
         { provide: AppNavigationService, useValue: { remoteHere } },
         { provide: NavigationDispatcherService, useValue: { openBuilder } },
-        { provide: RemoteManagementService, useValue: { getRemoteTypes } },
+        { provide: RemoteManagementService, useValue: { getRemoteTypes, getRemoteConfigFields } },
         { provide: AlertService, useValue: { rules, actions: signal([]) } },
         { provide: BackendService, useValue: { backends } },
         { provide: UserTemplateService, useValue: { userTemplates } },
@@ -96,7 +107,7 @@ describe('TiaDialogSearchService', () => {
             loadPresetTemplates: (): Promise<unknown> => Promise.resolve([]),
           },
         },
-        { provide: FlagConfigService, useValue: { getGroupedOptions } },
+        { provide: FlagConfigService, useValue: { getGroupedOptions, loadAllFlagFields } },
         { provide: IconService, useValue: { getIconName: (type: string): string => type } },
         { provide: ModalService, useValue: modal },
       ],
@@ -132,6 +143,42 @@ describe('TiaDialogSearchService', () => {
       const [gdrive, nas] = remotes() as unknown as Remote[];
       expect(service.connectionPage(gdrive)?.id).toBe('page:gdrive:remote');
       expect(service.connectionPage(nas)).toBeNull();
+    });
+  });
+
+  it('reads the options of a connection again only for other types of remotes', async () => {
+    await create();
+    TestBed.tick();
+    expect(getRemoteConfigFields).toHaveBeenCalledTimes(2);
+
+    remotes.update(all => all.map(remote => ({ ...remote })));
+    TestBed.tick();
+    expect(getRemoteConfigFields).toHaveBeenCalledTimes(2);
+
+    remotes.update(all => [...all, { name: 'box', type: 'box', config: {} }]);
+    TestBed.tick();
+    expect(getRemoteConfigFields).toHaveBeenCalledWith('box');
+  });
+
+  it('finds an option in the connection and in every profile, and opens the editor on it', async () => {
+    await create();
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve));
+    const [gdrive, nas] = remotes() as unknown as Remote[];
+    const [own, ...hidden] = service.connectionOptionsOf(gdrive);
+    expect(hidden).toEqual([]);
+    expect(own.called).toBe('modals.tia.called.bandwidth_limit');
+    expect(service.connectionOptionsOf(nas)).toEqual([]);
+
+    const profiles = service.profileOptionsOf(gdrive).map(({ build }) => build());
+    expect(profiles.map(({ detail }) => detail?.split(' › ')[1])).toEqual(['Nightly', 'Photos']);
+    profiles[1].open();
+    expect(modal.openRemoteConfig).toHaveBeenCalledExactlyOnceWith({
+      remoteName: 'gdrive',
+      remoteType: 'drive',
+      editTarget: 'copy',
+      targetProfile: 'Photos',
+      search: 'transfers',
     });
   });
 

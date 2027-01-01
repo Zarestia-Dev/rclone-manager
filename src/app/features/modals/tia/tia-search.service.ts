@@ -1,91 +1,45 @@
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
   ALL_PRIMARY_ACTIONS,
   Automation,
-  DiskUsage,
   getOperationDef,
-  JOB_STATUS,
-  JobInfo,
-  JobStatus,
   OPERATION_REGISTRY,
-  OperationDefinition,
-  Entry,
-  PillTone,
-  PrimaryActionType,
-  QuickRun,
   Remote,
-  SettingMetadata,
-  tabOfOperation,
 } from '@app/types';
-import { WorkflowDefinition } from 'src/app/flow/workflow/types/workflow.types';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { QuickRunService } from 'src/app/services/flow/quick-run.service';
 import { WorkflowEngineService } from 'src/app/services/flow/workflow-engine.service';
 import { WorkflowStorageService } from 'src/app/services/flow/workflow-storage.service';
-import { scoreSearch, SearchTarget } from 'src/app/services/remote/utils/remote-config.utils';
+import { fold, scoreSearch, SearchTarget } from 'src/app/services/remote/utils/remote-config.utils';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { AppNavigationService } from 'src/app/services/ui/app-navigation.service';
-import { IconService } from 'src/app/services/ui/icon.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
-import { NautilusService } from 'src/app/services/ui/nautilus.service';
-import { NavigationDispatcherService } from 'src/app/services/ui/navigation-dispatcher.service';
-import { AwayRun, TiaAwayService } from 'src/app/services/ui/tia-away.service';
-import { TiaProblem, TiaProblemsService } from 'src/app/services/ui/tia-problems.service';
+import { TiaAwayService } from 'src/app/services/ui/tia-away.service';
+import { TiaProblemsService } from 'src/app/services/ui/tia-problems.service';
 import { TiaTipsService } from 'src/app/services/ui/tia-tips.service';
 import { AutomationService } from 'src/app/services/operations/automation.service';
-import { DownloadService } from 'src/app/services/operations/download.service';
 import { JobManagementService } from 'src/app/services/operations/job-management.service';
-import { isMobile } from 'src/app/services/infrastructure/platform/api-client.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
 import { RemoteManagementService } from 'src/app/services/remote/remote-management.service';
-import { FileViewerService } from 'src/app/services/ui/file-viewer.service';
-import {
-  ExistingSetup,
-  goalTone,
-  WIZARD_GOALS,
-  WizardGoal,
-  WizardGoalId,
-} from 'src/app/shared/utils/wizard.util';
+import { WIZARD_GOALS, WizardGoalId } from 'src/app/shared/utils/wizard.util';
 import { isRcloneBinary, tokenize, VERB_MAP } from 'src/app/shared/utils/cli-parser.util';
-import { FormatEtaPipe } from 'src/app/shared/pipes/format-eta.pipe';
-import { FormatFileSizePipe } from 'src/app/shared/pipes/format-file-size.pipe';
-import { MAIN_SHORTCUTS } from 'src/app/shared/models/shortcut-definitions';
-import { TiaCommand, TiaCommandsService } from './tia-commands.service';
+import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
+import { TiaCommandsService } from './tia-commands.service';
 import { TiaDialogSearchService } from './tia-dialog-search.service';
 import { TiaFileSearchService } from './tia-file-search.service';
 import { TiaPlanService, WORDS_GROUP } from './tia-plan.service';
-import { countMentions, findPlace, mentions, readFind, without, WishWords } from './tia-wish.util';
-
-/** A button beside a result. */
-export interface TiaAction {
-  readonly icon: string;
-  readonly label: string;
-  readonly tone?: PillTone;
-  readonly busy?: boolean;
-  /** Leads to another place, so the panel closes first; otherwise its effect shows in the row. */
-  readonly leaves: boolean;
-  readonly run: () => unknown;
-}
-
-export interface TiaResult {
-  readonly id: string;
-  readonly icon: string;
-  readonly tone?: PillTone;
-  readonly title: string;
-  readonly detail?: string;
-  /** How far it is while it runs. Read where it is shown, so that no search runs again for it. */
-  readonly progress?: () => string;
-  /** Answers what the query means, not its words, so no words are marked in it. */
-  readonly wish?: boolean;
-  /** The keys that do the same from anywhere; none on a phone. */
-  readonly shortcut?: string;
-  readonly actions?: readonly TiaAction[];
-  /** As in TiaAction, for `open`. */
-  readonly leaves: boolean;
-  /** Goes to what was found. It never starts or changes anything by itself. */
-  readonly open: () => unknown;
-}
+import {
+  countMentions,
+  findPlace,
+  mentions,
+  readFind,
+  without,
+  withoutPlaces,
+  WishWords,
+} from './tia-wish.util';
+import { completed, isBeginning, vocabularyOf } from './tia-typing.util';
+import { TiaResult, TiaResultsService } from './tia-results.service';
 
 export interface TiaGroup {
   /** Translation key. */
@@ -135,15 +89,11 @@ const ASKED_GROUPS = {
   logs: 'home.options.viewLogs',
   trash: 'home.options.emptyTrash',
   edit: 'dashboard.generalDetail.remoteConfiguration',
+  settings: 'dashboard.generalDetail.remoteConfiguration',
 };
 type Asked = keyof typeof ASKED_GROUPS;
 /** Asked about a job by its name, how its last run ended is an answer too. */
 const ABOUT_RUNS: readonly Asked[] = ['failed', 'running', 'last'];
-const ENDED: Readonly<Record<Exclude<JobStatus, 'Running'>, string>> = {
-  Completed: 'fileBrowser.operations.completed',
-  Failed: 'fileBrowser.operations.failed',
-  Stopped: 'fileBrowser.operations.cancelled',
-};
 /** What else people say for a command (by its id without `app.`) or a setting. */
 const CALLED_GROUP = 'modals.tia.called';
 /** What a question is answered with when there is nothing to list. */
@@ -161,10 +111,14 @@ const ENDING =
 /** The results of the wizard, among which the plan of a sentence is not listed again. */
 const WIZARD_GROUP = 'modals.wizard.title';
 const OTHER_GOALS = 3;
+const FLAGS_GROUP = 'modals.tia.globalFlags';
+const RECIPES_GROUP = 'flow.workflow.toolbar.presets';
 
 /** What a wish scores for one word that speaks for a goal, and for each further one. */
 const WISH_SCORE = 20;
 const WISH_STEP = 15;
+/** What it scores for the very word for a goal: more than a name that only holds it. */
+const WISH_WORD_SCORE = NAME_SCORE + 1;
 
 /** The preference pages a setting can be shown on, with their names. */
 const SETTING_PAGES: Readonly<Record<string, string>> = {
@@ -184,6 +138,7 @@ const SETTING_PAGES: Readonly<Record<string, string>> = {
  */
 @Injectable()
 export class TiaSearchService {
+  private readonly results = inject(TiaResultsService);
   private readonly translate = inject(TranslateService);
   private readonly remotes = inject(RemoteFacadeService);
   private readonly quickRuns = inject(QuickRunService);
@@ -191,25 +146,21 @@ export class TiaSearchService {
   private readonly workflowEngine = inject(WorkflowEngineService);
   private readonly settings = inject(AppSettingsService);
   private readonly navigation = inject(AppNavigationService);
-  private readonly dispatcher = inject(NavigationDispatcherService);
-  private readonly nautilus = inject(NautilusService);
   private readonly modal = inject(ModalService);
-  private readonly icons = inject(IconService);
   private readonly files = inject(TiaFileSearchService);
-  private readonly fileViewer = inject(FileViewerService);
-  private readonly downloads = inject(DownloadService);
   private readonly paths = inject(PathService);
   private readonly remoteManagement = inject(RemoteManagementService);
   private readonly tips = inject(TiaTipsService);
   private readonly problems = inject(TiaProblemsService);
   private readonly away = inject(TiaAwayService);
   private readonly automations = inject(AutomationService);
-  private readonly fileSize = inject(FormatFileSizePipe);
   private readonly commands = inject(TiaCommandsService);
   private readonly dialogs = inject(TiaDialogSearchService);
   private readonly plans = inject(TiaPlanService);
   private readonly jobs = inject(JobManagementService);
-  private readonly eta = inject(FormatEtaPipe);
+  private readonly backendTranslation = inject(BackendTranslationService);
+  /** The text whose files are looked for once a remote is picked. */
+  private readonly picksRemoteFor = signal<string | null>(null);
 
   /**
    * What answers the query, the group with the best answer first. A question that finds nothing as
@@ -217,6 +168,42 @@ export class TiaSearchService {
    * by the words that carry its meaning.
    */
   find(query: string): TiaGroup[] {
+    const found = this.findWritten(query);
+    if (this.isAnswered(query, found)) return found;
+    const meant = completed(query, this.vocabulary());
+    if (meant === fold(query.trim())) return found;
+    const better = this.findWritten(meant);
+    if (!this.isAnswered(meant, better) && bestOf(better) <= bestOf(found)) return found;
+    return [
+      ...better.filter(({ offer }) => !offer).map(one => ({ searched: meant, ...one })),
+      // A file is looked for by the name that was typed.
+      ...found.filter(({ offer }) => offer),
+    ];
+  }
+
+  private isAnswered(query: string, found: readonly TiaGroup[]): boolean {
+    return (
+      bestOf(found) >= WORDS_SCORE ||
+      found.some(({ asked, named }) => asked || named) ||
+      !!this.replyTo(query)
+    );
+  }
+
+  /** What people say for the things in the app, and the names of these. */
+  private readonly vocabulary = computed(() =>
+    vocabularyOf(
+      [
+        ...Object.keys(ASKED_GROUPS).map(about => this.text(`modals.tia.ask.${about}`)),
+        ...this.goals().map(({ phrases }) => phrases),
+      ],
+      Object.values(this.translate.instant(CALLED_GROUP) as Record<string, string>),
+      [...this.settingCandidates(), ...this.commandCandidates(), ...this.remoteCandidates()].map(
+        ({ target }) => target.title ?? target.names?.[0] ?? ''
+      )
+    )
+  );
+
+  private findWritten(query: string): TiaGroup[] {
     const command = this.pastedCommand(query);
     if (command) return [command];
     const asked = this.askedJobs(query);
@@ -224,19 +211,68 @@ export class TiaSearchService {
     const file = this.askedFile(query);
     if (file) return [...asked, ...found.filter(({ offer }) => !offer), file];
     if (asked.length) return [...asked, ...found];
+    const scoped = this.scoped(query);
+    if (scoped.length) {
+      const listed = ['titlebar.menu.preferences', FLAGS_GROUP];
+      return [...scoped, ...found.filter(({ title }) => !listed.includes(title))];
+    }
     if (found.every(({ offer }) => offer) && this.asks(query, 'thanks')) return [];
 
-    const best = (groups: readonly TiaGroup[]): number =>
-      Math.max(0, ...groups.map(({ best = 0 }) => best));
     const plain = without(query, this.text('modals.tia.ask.skip'));
-    if (best(found) >= WORDS_SCORE || !plain || plain === query.trim()) return found;
+    if (bestOf(found) >= WORDS_SCORE || !plain || plain === query.trim()) return found;
     const search = (searched: string): TiaGroup[] =>
       this.search(searched).map(group => ({ ...group, searched }));
     const words = search(plain);
     // "Temayı", "тему": the names in the app are written without the ending.
     const stems = search(plain.replace(ENDING, ''));
-    const plainer = best(stems) > best(words) ? stems : words;
-    return best(found) && best(plainer) <= best(found) ? found : plainer;
+    const plainer = bestOf(stems) > bestOf(words) ? stems : words;
+    return bestOf(found) && bestOf(plainer) <= bestOf(found) ? found : plainer;
+  }
+
+  /**
+   * "gdrive speed": an option for a remote can be set in three places, and each counts for
+   * something else. They are listed apart, the widest first.
+   */
+  private scoped(query: string): TiaGroup[] {
+    const remotes = this.remotes.orderedVisibleRemotes();
+    const providers = this.dialogs.providers();
+    const { remote } = findPlace(query, remotes, providers);
+    const own = remote && this.remotes.getRemote(remote.name);
+    if (!own) return [];
+    const { place } = this.translate.instant(WORDS_GROUP) as WishWords;
+    const asked = without(
+      withoutPlaces(query, remotes, providers, place),
+      this.text('modals.tia.ask.skip')
+    );
+    const list = (words: string): TiaGroup[] => {
+      const lists = [
+        this.rank(
+          words,
+          'modals.tia.scopes.all',
+          [...this.settingCandidates(), ...this.dialogs.flagsByText()],
+          WORDS_SCORE
+        ),
+        this.rank(
+          words,
+          'modals.tia.scopes.remote',
+          this.dialogs.connectionOptionsOf(own),
+          WORDS_SCORE
+        ),
+        this.rank(
+          words,
+          'modals.tia.scopes.profile',
+          this.dialogs.profileOptionsOf(own),
+          WORDS_SCORE
+        ),
+      ].filter(({ best }) => best > 0);
+      // What only counts for everything is no answer about this remote.
+      return lists.some(({ title }) => title !== 'modals.tia.scopes.all')
+        ? lists.map(found => ({ ...found, searched: words }))
+        : [];
+    };
+    if (!asked) return [];
+    const found = list(asked);
+    return found.length ? found : list(asked.replace(ENDING, ''));
   }
 
   /** An rclone command from a guide or a terminal: the Quick Run editor can read it. */
@@ -271,18 +307,23 @@ export class TiaSearchService {
   /** What a question is about; none when there is nothing to list. */
   private askedJobs(query: string): TiaGroup[] {
     const groups: Readonly<Record<Asked, () => TiaGroup>> = {
-      failed: () => this.problemGroup(),
+      failed: () => this.brokenGroup(),
       running: () => this.runningGroup(this.namedRemote(query)),
       next: () => group(ASKED_GROUPS.next, this.nextRuns(query)),
       last: () =>
         group(
           ASKED_GROUPS.last,
-          this.away.lastRuns().map(run => () => this.awayResult(run))
+          this.away.lastRuns().map(run => () => this.results.awayResult(run))
         ),
       space: () => group(ASKED_GROUPS.space, this.spaceLeft(query)),
       logs: () => group(ASKED_GROUPS.logs, this.logs(query)),
       trash: () => group(ASKED_GROUPS.trash, this.trash(query)),
       edit: () => group(ASKED_GROUPS.edit, this.connection(query)),
+      settings: () =>
+        group(
+          ASKED_GROUPS.settings,
+          this.askedRemotes(query).flatMap(remote => this.connectionOf(remote))
+        ),
     };
     const about = (Object.keys(groups) as Asked[]).filter(topic => this.asks(query, topic));
     const lists = about.map(topic => groups[topic]());
@@ -303,6 +344,13 @@ export class TiaSearchService {
     // A flag that has a word of the question in its title does not answer it.
     if (found.some(group => isAnswer(group) && (group.best ?? Infinity) >= CALLED_SCORE))
       return null;
+    return (
+      this.replyTo(query) ??
+      (this.isAnswered(query, found) ? null : this.replyTo(completed(query, this.vocabulary())))
+    );
+  }
+
+  private replyTo(query: string): string | null {
     const asked = (Object.keys(NOTHING) as (keyof typeof NOTHING)[]).find(about =>
       this.asks(query, about)
     );
@@ -312,6 +360,8 @@ export class TiaSearchService {
     if (asked === 'trash' && this.askedRemotes(query).some(isChecking)) {
       return 'modals.about.checking';
     }
+    // Before there is a cloud, "free up space" is not about its trash.
+    if (asked === 'trash' && !this.remotes.orderedVisibleRemotes().length) return null;
     return (asked && NOTHING[asked]) ?? null;
   }
 
@@ -324,33 +374,9 @@ export class TiaSearchService {
     return (named.length ? named : [...automations])
       .sort((a, b) => (due(a) < due(b) ? -1 : Number(due(a) > due(b))))
       .flatMap(automation => {
-        const result = this.automationResult(automation);
+        const result = this.results.automationResult(automation);
         return result ? [(): TiaResult => result] : [];
       });
-  }
-
-  /** An automation as the profile, Quick Run or workflow it belongs to, with its times. */
-  private automationResult(automation: Automation): TiaResult | null {
-    const { id, args, remoteName, profileName: name, automationType, status } = automation;
-    let result: TiaResult | null = null;
-    if (args.source === 'workflow') {
-      const workflow = this.workflows.workflows().find(one => one.id === id);
-      result = workflow ? this.workflowResult(workflow) : null;
-    } else if (automationType) {
-      const kind = args.source === 'quickrun' ? 'quick_run' : 'profile';
-      result = this.setupResult({ kind, id, name, remoteName, operationType: automationType });
-    }
-    if (!result) return null;
-    const next = status === 'enabled' && this.plans.relative(automation.nextRun);
-    const last = this.plans.relative(automation.lastRun);
-    const times = [
-      status !== 'enabled' && this.text(`automation.status.${status}`),
-      next && this.translate.instant('automation.card.nextRun', { time: next }),
-      automation.watchEnabled && this.text('automation.card.onChange'),
-      automation.autoStart && this.text('automation.card.onAppStart'),
-      last && this.translate.instant('automation.card.lastRun', { time: last }),
-    ];
-    return { ...result, detail: times.filter(Boolean).join(' · '), wish: true };
   }
 
   /** The remotes a question is about: the one it names, or all of them. */
@@ -368,21 +394,25 @@ export class TiaSearchService {
   /** How to change a remote; none is meant when none is named, as in "edit my workflow". */
   private connection(query: string): Build[] {
     const remote = this.remotes.getRemote(this.namedRemote(query) ?? null);
-    const page = remote && this.dialogs.connectionPage(remote);
+    return remote ? this.connectionOf(remote) : [];
+  }
+
+  private connectionOf(remote: Remote): Build[] {
+    const page = this.dialogs.connectionPage(remote);
     return page ? [(): TiaResult => ({ ...page, wish: true })] : [];
   }
 
   /** How full the clouds are. */
   private spaceLeft(query: string): Build[] {
     return this.askedRemotes(query).map(remote => (): TiaResult => {
-      const detail = this.spaceText(remote.status.diskUsage);
-      return { ...this.remoteResult(remote), detail, wish: true };
+      const detail = this.results.spaceText(remote.status.diskUsage);
+      return { ...this.results.remoteResult(remote), detail, wish: true };
     });
   }
 
   private logs(query: string): Build[] {
     return this.askedRemotes(query).map(remote => (): TiaResult => ({
-      ...this.remoteResult(remote),
+      ...this.results.remoteResult(remote),
       id: `logs:${remote.name}`,
       wish: true,
       open: () => this.modal.openLogs(remote.name),
@@ -394,24 +424,11 @@ export class TiaSearchService {
     return this.askedRemotes(query)
       .filter(remote => this.remotes.canEmptyTrash(remote))
       .map(remote => (): TiaResult => ({
-        ...this.remoteResult(remote),
+        ...this.results.remoteResult(remote),
         id: `trash:${remote.name}`,
         wish: true,
         open: () => this.remotes.emptyTrash(remote),
       }));
-  }
-
-  private spaceText({ total, used, free, loading, error, notSupported }: DiskUsage): string {
-    if (notSupported) return this.text('detailShared.diskUsage.notSupported');
-    if (error) return this.text('detailShared.diskUsage.errorLoading');
-    if (loading) return this.text('fileBrowser.properties.checking');
-    const size = (bytes: number): string => this.fileSize.transform(bytes);
-    if (free !== undefined && total) {
-      const params = { free: size(free), total: size(total) };
-      return this.translate.instant('modals.tia.ask.free', params);
-    }
-    // Some clouds have no limit, or do not tell it.
-    return this.translate.instant('modals.tia.ask.used', { used: size(used ?? 0) });
   }
 
   private askedFile(query: string): TiaGroup | null {
@@ -424,7 +441,7 @@ export class TiaSearchService {
       'nautilus.titles.files',
       this.byPlace(remotes)
         .filter(remote => !asked.remote || remote.name === asked.remote)
-        .map(remote => () => this.startFileSearch(remote.name, name))
+        .map(remote => () => this.results.startFileSearch(remote.name, name))
     );
   }
 
@@ -437,8 +454,37 @@ export class TiaSearchService {
   private problemGroup(): TiaGroup {
     return group(
       ASKED_GROUPS.failed,
-      this.problems.problems().map(problem => () => this.problemResult(problem))
+      this.problems.problems().map(problem => () => this.results.problemResult(problem))
     );
+  }
+
+  /** Asked what is wrong, a cloud that cannot be reached counts too. */
+  private brokenGroup(): TiaGroup {
+    const known = this.problems.problems();
+    const unreachable = this.remotes
+      .orderedVisibleRemotes()
+      .filter(
+        ({ name, status }) =>
+          status.diskUsage?.error && !known.some(problem => mentions(problem.name, name))
+      );
+    return group(ASKED_GROUPS.failed, [
+      ...known.map(problem => () => this.results.problemResult(problem)),
+      ...unreachable.map(remote => (): TiaResult => ({
+        ...this.results.remoteResult(remote),
+        id: `unreachable:${remote.name}`,
+        tone: 'warn',
+        detail: this.backendTranslation.translateBackendMessage(
+          remote.status.diskUsage.errorMessage
+        ),
+        wish: true,
+        open: () =>
+          this.modal.openRemoteConfig({
+            remoteName: remote.name,
+            remoteType: remote.type,
+            editTarget: 'remote',
+          }),
+      })),
+    ]);
   }
 
   /** The profiles and Quick Runs a question names, with how their last run went. */
@@ -451,9 +497,14 @@ export class TiaSearchService {
             (remote.status[operation.key].configuredProfiles ?? [])
               .filter(isNamed)
               .map(profile => (): TiaResult => ({
-                ...this.profileResult(remote, operation, this.text(operation.typeLabel), profile),
+                ...this.results.profileResult(
+                  remote,
+                  operation,
+                  this.text(operation.typeLabel),
+                  profile
+                ),
                 progress: () =>
-                  this.lastRun(
+                  this.results.lastRun(
                     this.jobs.getLatestJobForRemote(remote.name, profile, operation.key),
                     operation
                   ),
@@ -467,23 +518,15 @@ export class TiaSearchService {
           .quickRuns()
           .filter(({ name }) => isNamed(name))
           .map(quickRun => (): TiaResult => ({
-            ...this.quickRunResult(quickRun),
+            ...this.results.quickRunResult(quickRun),
             progress: () =>
-              this.lastRun(
+              this.results.lastRun(
                 this.jobs.getLatestJobForQuickRun(quickRun.id),
                 getOperationDef(quickRun.operationType)
               ),
           }))
       ),
     ];
-  }
-
-  private lastRun(job: JobInfo | null, operation: OperationDefinition | undefined): string {
-    if (!job) return operation?.isSyncType ? this.text('modals.tia.ask.noneLast') : '';
-    if (job.status === JOB_STATUS.Running) return this.progress(job);
-    return [this.text(ENDED[job.status]), this.plans.relative(job.end_time ?? job.start_time)]
-      .filter(Boolean)
-      .join(' · ');
   }
 
   /** Only what runs for the remote that is asked for, if anything does. */
@@ -493,6 +536,10 @@ export class TiaSearchService {
   }
 
   private search(query: string): TiaGroup[] {
+    const wishes = this.wishes(query);
+    // The wizard does in one step what a recipe is a workflow for.
+    const order = ({ title, best }: Ranked): number =>
+      title === RECIPES_GROUP && wishes.best ? Math.min(best, wishes.best) : best;
     const groups = [
       this.rank(query, 'sidebar.remotes', this.remoteCandidates()),
       this.rank(query, 'backup.restore.profiles.title', this.profileCandidates()),
@@ -501,19 +548,42 @@ export class TiaSearchService {
       this.rank(query, 'titlebar.menu.preferences', this.settingCandidates()),
       this.rank(query, 'modals.tia.commands', this.commandCandidates()),
       this.rank(query, 'modals.tia.tips.label', this.tipCandidates()),
-      this.wishes(query),
+      wishes,
       ...this.dialogs
         .groups(query)
+        // Two letters are in most of rclone's flags.
+        .filter(({ title }) => title !== FLAGS_GROUP || query.trim().length > 2)
         .map(({ title, candidates }) => this.rank(query, title, candidates)),
-    ].sort((a, b) => b.best - a.best);
-    // The app does not know the files of a remote: offer to look for them there.
-    const files = group(
-      'nautilus.titles.files',
-      this.byPlace(this.remotes.orderedVisibleRemotes()).map(
-        remote => (): TiaResult => this.startFileSearch(remote.name, query)
-      )
-    );
+    ].sort((a, b) => order(b) - order(a));
+    const files = group('nautilus.titles.files', this.fileOffers(query));
     return [...groups, { ...files, offer: true as const }].filter(({ total }) => total > 0);
+  }
+
+  /**
+   * The app does not know the files of a remote, so it offers to look for them: in the one that is
+   * meant, or in one the user picks next.
+   */
+  private fileOffers(query: string): Build[] {
+    const remotes = this.byPlace(this.remotes.orderedVisibleRemotes());
+    const meant = this.namedRemote(query) ?? this.navigation.remoteHere();
+    const one = remotes.length === 1 ? remotes[0] : remotes.find(({ name }) => name === meant);
+    const start =
+      ({ name }: Remote): Build =>
+      () =>
+        this.results.startFileSearch(name, query);
+    if (one) return [start(one)];
+    if (this.picksRemoteFor() === query) return remotes.map(start);
+    return remotes.length
+      ? [
+          (): TiaResult => ({
+            id: 'files',
+            icon: 'search',
+            title: this.text('modals.tia.searchFiles'),
+            leaves: false,
+            open: () => this.picksRemoteFor.set(query),
+          }),
+        ]
+      : [];
   }
 
   /** In a remote: what the search there found, or the search to start. */
@@ -527,12 +597,12 @@ export class TiaSearchService {
         {
           title: 'nautilus.titles.files',
           total: search.total,
-          results: search.files.map(file => this.fileResult(remote, root, file, canLink)),
+          results: search.files.map(file => this.results.fileResult(remote, root, file, canLink)),
         },
       ];
     }
     if (!query || search?.query === query) return [];
-    const start = this.startFileSearch(remote, query);
+    const start = this.results.startFileSearch(remote, query);
     return [{ title: 'nautilus.titles.files', results: [start], total: 1, offer: true }];
   }
 
@@ -547,38 +617,28 @@ export class TiaSearchService {
       this.runningGroup(),
       group(
         'modals.tia.away.title',
-        this.away.runs().map(run => () => this.awayResult(run))
+        this.away.runs().map(run => () => this.results.awayResult(run))
       ),
       group('modals.rcConsole.suggestions', [
         ...(here ? this.remoteBegins(here) : []),
-        ...this.commands.begins().map(command => (): TiaResult => this.commandResult(command)),
+        ...this.commands
+          .begins()
+          .map(command => (): TiaResult => this.results.commandResult(command)),
       ]),
       group(
         'sidebar.remotes',
         this.remotes
           .orderedVisibleRemotes()
           .filter(({ name }) => name !== here?.name)
-          .map(remote => () => this.remoteResult(remote)),
+          .map(remote => () => this.results.remoteResult(remote)),
         SUGGESTED_REMOTES
       ),
       // Last, so that they push nothing down that is chosen more often.
       group(
         'modals.tia.plan.examples.title',
-        this.plans.examples().map(text => () => this.exampleResult(text))
+        this.plans.examples().map(text => () => this.results.exampleResult(text))
       ),
     ].filter(({ total }) => total > 0);
-  }
-
-  /** A sentence to try: it goes into the box, where it can be changed. */
-  private exampleResult(text: string): TiaResult {
-    return {
-      id: `example:${text}`,
-      icon: 'message',
-      title: text,
-      wish: true,
-      leaves: false,
-      open: () => this.plans.query.set(text),
-    };
   }
 
   /** What to do with the remote the user is looking at. */
@@ -596,41 +656,6 @@ export class TiaSearchService {
     ];
   }
 
-  private problemResult(problem: TiaProblem): TiaResult {
-    return {
-      id: `problem:${problem.id}`,
-      icon: 'circle-exclamation',
-      tone: 'warn',
-      title: problem.name,
-      // The group and the name say that it failed; only a reason adds to it.
-      detail:
-        problem.reason ??
-        (problem.reasonKey ? this.translate.instant(problem.text, problem.params) : undefined),
-      leaves: true,
-      open: problem.details,
-      actions: [
-        {
-          icon: problem.icon,
-          label: this.text(problem.action),
-          leaves: problem.leaves,
-          run: () => this.problems.follow(problem),
-        },
-      ],
-    };
-  }
-
-  private awayResult({ key, name, times, at, failed, details }: AwayRun): TiaResult {
-    return {
-      id: `away:${key}`,
-      icon: failed ? 'circle-exclamation' : 'check-circle',
-      tone: failed ? 'warn' : 'primary',
-      title: name,
-      detail: [this.plans.relative(at), times > 1 && `×${times}`].filter(Boolean).join(' · '),
-      leaves: true,
-      open: details,
-    };
-  }
-
   /** What runs now, for one remote or for all, each with its button to stop it. */
   private running(named?: string): Build[] {
     const quickRunIds = this.quickRuns.runningIds();
@@ -642,29 +667,34 @@ export class TiaSearchService {
           OPERATION_REGISTRY.flatMap(operation =>
             Object.keys(remote.status[operation.key].activeProfiles ?? {}).map(
               profile => () =>
-                this.profileResult(remote, operation, this.text(operation.typeLabel), profile)
+                this.results.profileResult(
+                  remote,
+                  operation,
+                  this.text(operation.typeLabel),
+                  profile
+                )
             )
           )
         ),
       ...this.quickRuns
         .quickRuns()
         .filter(({ id, remoteName }) => quickRunIds.has(id) && (!named || remoteName === named))
-        .map(quickRun => () => this.quickRunResult(quickRun)),
+        .map(quickRun => () => this.results.quickRunResult(quickRun)),
       ...this.workflows
         .workflows()
         .filter(({ id }) => !named && this.workflowEngine.isRunning(id))
-        .map(workflow => () => this.workflowResult(workflow)),
+        .map(workflow => () => this.results.workflowResult(workflow)),
     ];
   }
 
   /** What matches the query, the best answer first. */
-  private rank(query: string, title: string, candidates: readonly Candidate[]): Ranked {
+  private rank(query: string, title: string, candidates: readonly Candidate[], least = 1): Ranked {
     const hits = candidates
       .map(({ target, called = '', build }) => ({
         build,
         score: Math.max(scoreSearch(query, target), countMentions(query, called) && CALLED_SCORE),
       }))
-      .filter(({ score }) => score > 0)
+      .filter(({ score }) => score >= least)
       .sort((a, b) => b.score - a.score);
     return {
       ...group(
@@ -688,7 +718,7 @@ export class TiaSearchService {
         ? [{ title: 'modals.tia.plan.meant', results: others, total: others.length }]
         : []),
       // "Even if one fails" is a part of the plan, no question about what failed.
-      ...groups.filter(({ title, asked }) => title !== WIZARD_GROUP && !asked),
+      ...groups.filter(({ title, asked, offer }) => title !== WIZARD_GROUP && !asked && !offer),
     ];
   }
 
@@ -700,7 +730,7 @@ export class TiaSearchService {
 
   /** What the wizard can do, for a sentence that says nothing Tia knows. */
   allGoals(): TiaGroup {
-    const results = this.goals().map(goal => (): TiaResult => this.goalResult(goal, false));
+    const results = this.goals().map(goal => (): TiaResult => this.results.goalResult(goal, false));
     return group(WIZARD_GROUP, results, results.length);
   }
 
@@ -709,96 +739,11 @@ export class TiaSearchService {
   private remoteCandidates(): Candidate[] {
     return this.remotes.orderedRemotes().map(remote => ({
       target: { names: [remote.name], others: [remote.type] },
-      build: () => this.remoteResult(remote),
+      build: () => this.results.remoteResult(remote),
     }));
   }
 
-  private remoteResult(remote: Remote): TiaResult {
-    return {
-      id: `remote:${remote.name}`,
-      icon: this.icons.getIconName(remote.type),
-      title: remote.name,
-      detail: remote.type,
-      leaves: true,
-      open: () => this.dispatcher.navigateToRemote(remote.name),
-      actions: [
-        ...(this.nautilus.shownRemote() === remote.name
-          ? []
-          : [
-              {
-                icon: 'folder-open',
-                label: this.text('overviews.remoteCard.browse'),
-                leaves: true,
-                run: () => this.nautilus.newNautilusWindow(remote.name, null),
-              },
-            ]),
-        {
-          icon: 'search',
-          label: this.translate.instant('modals.tia.searchFilesIn', { remote: remote.name }),
-          leaves: false,
-          run: () => this.files.enter(remote.name),
-        },
-      ],
-    };
-  }
-
   // --- Files of a remote ---
-
-  private startFileSearch(remote: string, query: string): TiaResult {
-    return {
-      id: `files:${remote}`,
-      icon: 'search',
-      title: this.translate.instant('modals.tia.searchFilesIn', { remote }),
-      leaves: false,
-      open: (): Promise<void> => {
-        if (this.files.remote() !== remote) this.files.enter(remote);
-        return this.files.start(query);
-      },
-    };
-  }
-
-  private fileResult(remote: string, root: string, file: Entry, canLink: boolean): TiaResult {
-    const folder = this.paths.getParentPath(file.Path, 'posix');
-    const browse = (path: string): Promise<void> =>
-      this.nautilus.newNautilusWindow(remote, path || null);
-    return {
-      id: `file:${file.Path}:${file.ID}`,
-      icon: this.icons.getIconForEntry(file),
-      tone: file.IsDir ? 'accent' : undefined,
-      title: file.Name,
-      detail: `${root}${folder}`,
-      // A file opens on top of the panel, so the next one can be looked at after it.
-      leaves: file.IsDir,
-      open: () => (file.IsDir ? browse(file.Path) : this.fileViewer.open([file], 0, root, false)),
-      actions: [
-        {
-          icon: 'folder-open',
-          label: this.text('modals.tia.showInFolder'),
-          leaves: true,
-          run: () => browse(folder),
-        },
-        {
-          icon: 'download',
-          label: this.text(
-            file.IsDir ? 'nautilus.contextMenu.downloadZip' : 'nautilus.contextMenu.download'
-          ),
-          leaves: false,
-          // The service reports a failure to the user itself.
-          run: () => this.downloads.download(root, file, false).catch(() => undefined),
-        },
-        ...(canLink
-          ? [
-              {
-                icon: 'link',
-                label: this.text('nautilus.contextMenu.copyPublicLink'),
-                leaves: false,
-                run: () => this.remotes.copyPublicLink(root, file.Path),
-              },
-            ]
-          : []),
-      ],
-    };
-  }
 
   private profileCandidates(): Candidate[] {
     return this.remotes.orderedRemotes().flatMap(remote =>
@@ -806,76 +751,10 @@ export class TiaSearchService {
         const label = this.text(operation.typeLabel);
         return (remote.status[operation.key].configuredProfiles ?? []).map(profile => ({
           target: { names: [profile], others: [remote.name, label, operation.key] },
-          build: () => this.profileResult(remote, operation, label, profile),
+          build: () => this.results.profileResult(remote, operation, label, profile),
         }));
       })
     );
-  }
-
-  private profileResult(
-    remote: Remote,
-    operation: OperationDefinition & { readonly key: PrimaryActionType },
-    label: string,
-    profile: string
-  ): TiaResult {
-    const type = operation.key;
-    const running = profile in (remote.status[type].activeProfiles ?? {});
-    const inProgress = this.remotes.actionInProgress()[remote.name] ?? [];
-    const busy = inProgress.some(a => a.operationType === type && a.profileName === profile);
-    return {
-      id: `profile:${remote.name}:${type}:${profile}`,
-      icon: operation.icon,
-      tone: operation.tone,
-      title: profile,
-      detail: `${label} · ${remote.name}`,
-      progress: running
-        ? (): string => this.progress(this.jobs.getLatestJobForRemote(remote.name, profile, type))
-        : undefined,
-      leaves: true,
-      open: () =>
-        this.dispatcher.navigateToRemote(remote.name, tabOfOperation(type), {
-          operationType: type,
-          name: profile,
-        }),
-      actions: [
-        this.runAction(operation, running, busy, () =>
-          running
-            ? this.remotes.stopJob(remote.name, type, undefined, profile)
-            : this.remotes.startJob(remote.name, type, profile)
-        ),
-      ],
-    };
-  }
-
-  /** How much is done and how long the rest takes; empty as long as rclone does not know. */
-  private progress(job: JobInfo | null): string {
-    if (job?.status !== JOB_STATUS.Running || !job.stats.totalBytes) return '';
-    const { bytes, totalBytes, eta } = job.stats;
-    const done = `${this.fileSize.transform(bytes)} / ${this.fileSize.transform(totalBytes)}`;
-    if (!(eta > 0)) return done;
-    const params = { time: this.eta.transform(eta) };
-    return `${done} · ${this.translate.instant('fileBrowser.operations.timeLeft', params)}`;
-  }
-
-  /** The button that starts what a result stands for, or stops it while it runs. */
-  private runAction(
-    operation: OperationDefinition | undefined,
-    running: boolean,
-    busy: boolean,
-    toggle: () => Promise<unknown>
-  ): TiaAction {
-    return {
-      icon: running ? (operation?.stopIcon ?? 'stop') : 'play',
-      label: this.text(
-        (running ? operation?.stopTooltip : operation?.startTooltip) ??
-          (running ? 'actions.stop' : 'actions.start')
-      ),
-      tone: running ? 'warn' : operation?.tone,
-      busy,
-      leaves: false,
-      // The services report a failure to the user themselves.
-      run: () => toggle().catch(error => console.error('[Tia] Action failed:', error)),
-    };
   }
 
   // --- Flow ---
@@ -887,81 +766,15 @@ export class TiaSearchService {
         title: quickRun.name,
         others: [quickRun.description, quickRun.remoteName, quickRun.operationType],
       },
-      build: () => this.quickRunResult(quickRun),
+      build: () => this.results.quickRunResult(quickRun),
     }));
-  }
-
-  private quickRunResult({ id, name, remoteName, operationType }: QuickRun): TiaResult {
-    const operation = getOperationDef(operationType);
-    const running = this.quickRuns.runningIds().has(id);
-    const missing = this.remotes.isRemoteMissing(remoteName);
-    return {
-      id: `quickRun:${id}`,
-      icon: operation?.icon ?? 'quick-run',
-      tone: operation?.tone,
-      title: name,
-      detail: `${this.text(operation?.typeLabel)} · ${remoteName}`,
-      progress: running
-        ? (): string => this.progress(this.jobs.getLatestJobForQuickRun(id))
-        : undefined,
-      leaves: true,
-      open: () => this.dispatcher.navigateToQuickRun(id),
-      actions: missing
-        ? undefined
-        : [
-            this.runAction(operation, running, id in this.quickRuns.actionInProgress(), () =>
-              running ? this.quickRuns.stop(id) : this.quickRuns.start(id)
-            ),
-          ],
-    };
-  }
-
-  /** A setup of the wizard as the Quick Run or the profile it is; null once it is gone. */
-  setupResult({
-    kind,
-    id,
-    name,
-    remoteName,
-    operationType,
-  }: Pick<
-    ExistingSetup,
-    'kind' | 'id' | 'name' | 'remoteName' | 'operationType'
-  >): TiaResult | null {
-    if (kind === 'quick_run') {
-      const quickRun = this.quickRuns.quickRuns().find(one => one.id === id);
-      return quickRun ? this.quickRunResult(quickRun) : null;
-    }
-    const remote = this.remotes.getRemote(remoteName);
-    const operation = OPERATION_REGISTRY.find(({ key }) => key === operationType);
-    return remote && operation
-      ? this.profileResult(remote, operation, this.text(operation.typeLabel), name)
-      : null;
   }
 
   private workflowCandidates(): Candidate[] {
     return this.workflows.workflows().map(workflow => ({
       target: { names: [workflow.name], title: workflow.name, others: [workflow.description] },
-      build: () => this.workflowResult(workflow),
+      build: () => this.results.workflowResult(workflow),
     }));
-  }
-
-  private workflowResult(workflow: WorkflowDefinition): TiaResult {
-    const running = this.workflowEngine.isRunning(workflow.id);
-    return {
-      id: `workflow:${workflow.id}`,
-      icon: 'workflow',
-      title: workflow.name,
-      detail: workflow.description,
-      leaves: true,
-      open: () => this.dispatcher.navigateToWorkflow(workflow.id),
-      actions: [
-        this.runAction(undefined, running, false, () =>
-          running
-            ? this.workflowEngine.stopWorkflow(workflow.id)
-            : this.workflowEngine.executeWorkflow(workflow)
-        ),
-      ],
-    };
   }
 
   // --- What the wizard can set up ---
@@ -983,10 +796,15 @@ export class TiaSearchService {
     const visible = this.remotes.orderedVisibleRemotes();
     const { remote: named, provider } = findPlace(query, visible, this.dialogs.providers());
     const remote = named?.name ?? (provider ? undefined : this.navigation.remoteHere());
+    // A cloud called "webdav" says nothing about sharing over WebDAV.
+    const { place } = this.translate.instant(WORDS_GROUP) as WishWords;
+    const said = withoutPlaces(query, visible, [], place);
     const hits = this.goals()
       .map(({ goal, title, description, phrases }) => {
-        const words = countMentions(query, phrases);
-        const wish = words && WISH_SCORE + words * WISH_STEP;
+        const words = countMentions(said, phrases);
+        const wish = isBeginning(said, phrases)
+          ? WISH_WORD_SCORE
+          : words && WISH_SCORE + words * WISH_STEP;
         return {
           goal,
           title,
@@ -1000,53 +818,14 @@ export class TiaSearchService {
     const best = hits[0]?.score ?? 0;
     const builds: Build[] = [];
     if (hits[0]?.wish && (provider || !visible.length)) {
-      builds.push(() => this.addForGoal(hits[0].goal, provider));
+      builds.push(() => this.results.addForGoal(hits[0].goal, provider));
     }
     if (visible.length) {
-      builds.push(...hits.map(hit => (): TiaResult => this.goalResult(hit, hit.wish > 0, remote)));
+      builds.push(
+        ...hits.map(hit => (): TiaResult => this.results.goalResult(hit, hit.wish > 0, remote))
+      );
     }
     return { ...group(WIZARD_GROUP, builds), best };
-  }
-
-  private goalResult(
-    { goal, title, description }: Omit<ReturnType<typeof this.goals>[number], 'phrases'>,
-    wish: boolean,
-    remote = this.navigation.remoteHere()
-  ): TiaResult {
-    return {
-      id: `goal:${goal.id}`,
-      icon: goal.icon,
-      tone: goalTone(goal),
-      title,
-      detail: [remote, description].filter(Boolean).join(' · '),
-      wish,
-      leaves: true,
-      open: () => this.modal.openWizard({ goal: goal.id, remoteName: remote ?? undefined }),
-    };
-  }
-
-  /** Adds the cloud a wish needs, and goes on with the wish in the wizard. */
-  private addForGoal(
-    goal: WizardGoal,
-    provider?: { readonly name: string; readonly description: string }
-  ): TiaResult {
-    return {
-      id: 'goal:add',
-      icon: provider ? this.icons.getIconName(provider.name) : 'plus',
-      title: provider
-        ? this.translate.instant('modals.tia.addFirst', { provider: provider.description })
-        : this.text('modals.remoteConfig.title.add'),
-      detail: this.translate.instant('modals.tia.addThen', {
-        goal: this.text(`modals.wizard.goals.${goal.id}.title`),
-      }),
-      wish: true,
-      leaves: true,
-      open: () =>
-        this.modal.openRemoteConfig({
-          remoteType: provider?.name,
-          wizardResume: { goal: goal.id },
-        }),
-    };
   }
 
   // --- Preferences ---
@@ -1064,27 +843,9 @@ export class TiaSearchService {
           others: [this.text(meta.metadata?.description)],
         },
         called: this.called(key),
-        build: () => this.settingResult(fullKey, category, title, page, meta),
+        build: () => this.results.settingResult(fullKey, category, title, page, meta),
       };
     });
-  }
-
-  private settingResult(
-    fullKey: string,
-    category: string,
-    title: string,
-    page: string,
-    meta: SettingMetadata
-  ): TiaResult {
-    return {
-      id: `setting:${fullKey}`,
-      icon: 'gear',
-      title,
-      detail: [this.text(page), this.text(meta.metadata?.description)].filter(Boolean).join(' · '),
-      leaves: true,
-      open: () =>
-        this.modal.openPreferences(category === 'nautilus' ? 'nautilus' : undefined, title),
-    };
   }
 
   // --- Commands ---
@@ -1096,7 +857,7 @@ export class TiaSearchService {
         // As a title too: "add remote" holds words of "Add New Remote", but not its beginning.
         target: { names: [name, this.text(command.alias)], title: name },
         called: this.called(command.id.replace('app.', '')),
-        build: (): TiaResult => this.commandResult(command),
+        build: (): TiaResult => this.results.commandResult(command),
       };
     });
   }
@@ -1118,19 +879,6 @@ export class TiaSearchService {
     }));
   }
 
-  private commandResult({ id, icon, label, run }: TiaCommand): TiaResult {
-    return {
-      id: `command:${id}`,
-      icon,
-      title: this.text(label),
-      shortcut: isMobile()
-        ? undefined
-        : MAIN_SHORTCUTS.find(shortcut => shortcut.actionId === id)?.keys,
-      leaves: true,
-      open: run,
-    };
-  }
-
   /** What else people say for a command or a setting. */
   private called(id: string): string | undefined {
     return (this.translate.instant(CALLED_GROUP) as Record<string, string>)[id];
@@ -1140,6 +888,9 @@ export class TiaSearchService {
     return key ? this.translate.instant(key) : '';
   }
 }
+
+const bestOf = (groups: readonly TiaGroup[]): number =>
+  Math.max(0, ...groups.map(({ best = 0 }) => best));
 
 /** A list has no score; parts of words in the help of a flag are no answer. */
 const isAnswer = ({ offer, title, best = Infinity }: TiaGroup): boolean =>

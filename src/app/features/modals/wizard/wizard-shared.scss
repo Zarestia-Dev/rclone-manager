@@ -1,14 +1,12 @@
-// What the steps of the wizard have in common. A step includes this file in its `styleUrls`.
-// The only entrance animation is the step's own: the end state is the element's own style, so
+// What the sections of the setup card have in common. A section includes this file in its
+// `styleUrls`. The only entrance animation is the section's own: the end state is the element's own style, so
 // press transforms still apply once it has settled.
 
-.wizard-step {
+.wizard-section {
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
   width: 100%;
-  max-width: 760px;
-  margin: 0 auto;
   animation: wizard-rise 0.3s ease-out backwards;
 }
 
@@ -201,28 +199,6 @@
     color: var(--dim-color);
     transition: var(--transition-fast);
   }
-
-  // The goal people ask for most: the cloud as a folder, like the app they know from Windows.
-  &.featured {
-    grid-column: 1 / -1;
-    min-height: 112px;
-    background: linear-gradient(135deg, rgba(var(--tone-rgb), 0.12), var(--card-bg-color) 70%);
-    border-color: rgba(var(--tone-rgb), 0.45);
-
-    .choice-tile {
-      width: 64px;
-      height: 64px;
-
-      mat-icon {
-        width: 34px;
-        height: 34px;
-      }
-    }
-
-    .choice-title {
-      font-size: var(--font-size-lg);
-    }
-  }
 }
 
 .choice-text {
@@ -256,10 +232,11 @@
   .choice-card {
     gap: var(--space-sm);
     padding: var(--space-sm);
-
-    &.featured .choice-tile {
-      width: 48px;
-      height: 48px;
-    }
   }
+}
+
+h3 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 500;
 }

@@ -1128,6 +1128,26 @@ describe('WizardService', () => {
       });
     });
 
+    it('takes back the helper profiles that were added for it, and no others', async () => {
+      getRemoteSettings.mockResolvedValue({
+        drive: { copyConfigs: { Docs: {} }, filterConfigs: { Docs: {}, Mine: { a: 1 } } },
+      });
+      await service.undo(
+        {
+          destination: 'profile',
+          name: 'Docs',
+          execution: {},
+          addedHelpers: { filterConfigs: 'Docs' },
+        },
+        'drive',
+        'copy'
+      );
+      expect(saveRemoteSettings).toHaveBeenCalledWith('drive', {
+        copyConfigs: {},
+        filterConfigs: { Mine: { a: 1 } },
+      });
+    });
+
     it('copes with a remote that has no profiles of that kind', async () => {
       await service.undo(
         { destination: 'profile', name: 'Drive folder', execution: {} },
@@ -1174,6 +1194,53 @@ describe('WizardService', () => {
     });
   });
 
+  describe('changing the schedule of a setup', () => {
+    const setup = (kind: 'quick_run' | 'profile'): ExistingSetup =>
+      ({
+        kind,
+        id: kind === 'quick_run' ? 'q1' : undefined,
+        name: 'Docs',
+        remoteName: 'drive',
+        operationType: 'copy',
+      }) as ExistingSetup;
+    const app = { cronEnabled: true, cronExpression: '0 18 * * *', filterProfile: 'Mine' };
+    const rclone = { srcFs: '/docs', dstFs: 'drive:docs' };
+    const later = (before: object): object => ({ ...before, cronExpression: '0 22 * * *' });
+
+    it('keeps everything else in a Quick Run', async () => {
+      const quickRun = { id: 'q1', name: 'Docs', config: { app, rclone } };
+      quickRunList.set([quickRun]);
+      save.mockResolvedValue(quickRun);
+      expect(await service.changeApp(setup('quick_run'), later)).toEqual(app);
+      expect(save).toHaveBeenCalledExactlyOnceWith({
+        ...quickRun,
+        config: { app: later(app), rclone },
+      });
+    });
+
+    it('keeps the other profiles of the remote', async () => {
+      const other = { app: {}, rclone: { srcFs: '/other' } };
+      getRemoteSettings.mockResolvedValue({
+        drive: { copyConfigs: { Docs: { app, rclone }, Other: other }, showOnTray: true },
+      });
+      expect(await service.changeApp(setup('profile'), later)).toEqual(app);
+      expect(saveRemoteSettings).toHaveBeenCalledExactlyOnceWith('drive', {
+        copyConfigs: { Docs: { app: later(app), rclone }, Other: other },
+      });
+    });
+
+    it('fails when it is gone or could not be saved', async () => {
+      quickRunList.set([]);
+      getRemoteSettings.mockResolvedValue({});
+      await expect(service.changeApp(setup('quick_run'), later)).rejects.toThrow('gone');
+      await expect(service.changeApp(setup('profile'), later)).rejects.toThrow('gone');
+      expect(saveRemoteSettings).not.toHaveBeenCalled();
+      quickRunList.set([{ id: 'q1', config: { app, rclone } } as never]);
+      save.mockResolvedValue(null);
+      await expect(service.changeApp(setup('quick_run'), later)).rejects.toThrow('saved');
+    });
+  });
+
   describe('jobs in a row', () => {
     const job = (name: string, id?: string): ExistingSetup => ({
       key: name,
@@ -1183,6 +1250,7 @@ describe('WizardService', () => {
       remoteName: 'drive',
       operationType: 'sync',
       signature: name,
+      files: '',
       route: {
         flow: 'upload',
         local: '/home/me',

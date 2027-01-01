@@ -54,8 +54,8 @@ test.describe('main view', () => {
     await page.getByRole('button', { name: 'Edit Layout' }).focus();
     await press(page, 'Control+k', 'textbox "Search with Tia"');
     await page.keyboard.type('enable tray icon');
-    // The setting, and the offers to search the two remotes: the typing has been answered.
-    await expect(page.locator('app-tia-modal .result')).toHaveCount(3);
+    // The setting, and the offer to search the remotes: the typing has been answered.
+    await expect(page.locator('app-tia-modal .result')).toHaveCount(2);
     await press(page, 'ArrowDown', /^button "Enable Tray Icon/);
     await press(page, 'ArrowUp', 'textbox "Search with Tia"');
     await press(page, 'Escape', 'button "Edit Layout"');
@@ -72,6 +72,7 @@ test.describe('main view', () => {
     await page.getByRole('button', { name: 'Edit Layout' }).focus();
     await press(page, 'Control+k', 'textbox "Search with Tia"');
     await page.keyboard.type('report');
+    await page.getByRole('button', { name: 'Search file names in your clouds' }).click();
     await page.getByRole('button', { name: 'Search files in demo-alias' }).click();
     const file = page.getByRole('button', { name: /^report\.txt demo-alias:/ });
     await expect(file).toBeVisible();
@@ -197,29 +198,24 @@ test.describe('onboarding', () => {
     const status = page.locator('app-onboarding [aria-live="polite"]');
     const expectStep = async (step: number, title: string): Promise<void> => {
       await expect(slide.getByRole('heading', { level: 1 })).toHaveText(title);
-      await expect(status).toHaveText(`Step ${step} of 5: ${title}`);
+      await expect(status).toHaveText(`Step ${step} of 4: ${title}`);
     };
 
     await expect(slide).toMatchAriaSnapshot({ name: 'onboarding-welcome.aria.yml' });
     await page.getByRole('button', { name: 'Next' }).focus();
 
     await press(page, 'Enter', 'button "Next"');
-    await expectStep(2, 'Powerful Features');
-    await press(page, 'Enter', 'button "Next"');
-    await expectStep(3, 'Select Rclone Config');
+    await expectStep(2, 'Already using rclone?');
     await expect(slide).toMatchAriaSnapshot({ name: 'onboarding-config.aria.yml' });
 
     await press(page, 'Shift+Tab', 'button "Back"');
-    await press(page, 'Enter', 'button "Back"');
-    await expectStep(2, 'Powerful Features');
     // On the first step Back goes away, so focus moves to Next instead of being lost.
     await press(page, 'Enter', 'button "Next"');
     await expectStep(1, 'Welcome to RClone Manager');
 
     for (const [step, title] of [
-      [2, 'Powerful Features'],
-      [3, 'Select Rclone Config'],
-      [4, 'Choose Primary UI'],
+      [2, 'Already using rclone?'],
+      [3, 'What should open first?'],
     ] as const) {
       await press(page, 'Enter', 'button "Next"');
       await expectStep(step, title);
@@ -227,6 +223,6 @@ test.describe('onboarding', () => {
     await expect(slide).toMatchAriaSnapshot({ name: 'onboarding-primary-ui.aria.yml' });
     // On the last step the button becomes Get Started; this test doesn't press it.
     await press(page, 'Enter', 'button "Get Started"');
-    await expectStep(5, 'Ready to Go!');
+    await expectStep(4, 'Ready to Go!');
   });
 });

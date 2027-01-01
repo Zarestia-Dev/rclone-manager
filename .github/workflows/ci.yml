@@ -200,6 +200,38 @@ jobs:
           path: test-results/e2e
           retention-days: 7
 
+  serve-template:
+    name: Serve template (browser)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Install rclone (latest release, checked against its SHA256SUMS)
+        run: |
+          release="$(curl -fsS https://downloads.rclone.org/version.txt | awk '{print $2}')"
+          zip="rclone-${release}-linux-amd64.zip"
+          cd "$RUNNER_TEMP"
+          curl -fsSO "https://downloads.rclone.org/${release}/${zip}"
+          curl -fsS "https://downloads.rclone.org/${release}/SHA256SUMS" | grep " ${zip}\$" | sha256sum -c -
+          unzip -q "$zip"
+          sudo install -m 755 "rclone-${release}-linux-amd64/rclone" /usr/local/bin/rclone
+          rclone version
+      - run: npx --no-install playwright install --with-deps --only-shell chromium
+      - run: npm run test:template
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: serve-template-results
+          path: test-results/e2e
+          retention-days: 7
+
   android:
     name: Android target
     runs-on: ubuntu-24.04

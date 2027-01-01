@@ -95,12 +95,34 @@ function searchWords(value: string): string[] {
     .filter(Boolean);
 }
 
+/** Remembers the answer for each text: a search looks through the same ones for each key pressed. */
+function remembered<T>(make: (text: string) => T): (text: string) => T {
+  const known = new Map<string, T>();
+  return text => {
+    let made = known.get(text);
+    if (made === undefined) {
+      made = make(text);
+      known.set(text, made);
+    }
+    return made;
+  };
+}
+
+const compactName = remembered(compact);
+const wordsIn = remembered<readonly string[]>(searchWords);
+
+/** The text as it is searched: as it is written, and as words. */
+const searchableText = remembered<readonly [string, string]>(text => [
+  fold(text),
+  searchWords(text).join(' '),
+]);
+
 /** Every word is in at least one of the texts, as it is written or as words. */
 function containsWords(
   words: readonly string[],
   texts: readonly (string | null | undefined)[]
 ): boolean {
-  const haystack = texts.flatMap(text => (text ? [fold(text), searchWords(text).join(' ')] : []));
+  const haystack = texts.flatMap(text => (text ? searchableText(text) : []));
   return words.every(word => haystack.some(text => text.includes(word)));
 }
 
@@ -109,7 +131,20 @@ function containsWords(
  * `--transfers 8`, `RCLONE_TRANSFERS=8`) names one option, so only the name is kept, in compact
  * form; the value after it is not searched. Anything else is words.
  */
-function parseSearch(query: string): { flag: string | null; words: string[] } {
+function parseSearch(query: string): ParsedSearch {
+  if (lastSearch?.query !== query) lastSearch = { query, parsed: readSearch(query) };
+  return lastSearch.parsed;
+}
+
+interface ParsedSearch {
+  readonly flag: string | null;
+  readonly words: readonly string[];
+}
+
+/** One query is held against thousands of options in a row. */
+let lastSearch: { readonly query: string; readonly parsed: ParsedSearch } | undefined;
+
+function readSearch(query: string): ParsedSearch {
   const trimmed = query.trim();
   const token = trimmed.split(/[\s=]/, 1)[0];
   const isEnv = /^RCLONE_[A-Z0-9_]+$/.test(token);
@@ -161,18 +196,18 @@ export function scoreSearch(
 ): number {
   if (!query.trim()) return 1;
   const { flag, words } = parseSearch(query);
-  const nameKeys = names.filter((name): name is string => !!name).map(compact);
+  const nameKeys = names.filter((name): name is string => !!name).map(compactName);
   if (flag !== null) return nameScore(flag, nameKeys);
 
   const byName = nameScore(compact(words.join('')), nameKeys);
   if (byName) return byName;
   if (containsWords(words, [title])) {
-    const inTitle = searchWords(title);
+    const inTitle = wordsIn(title);
     const areWords = words.every(word => inTitle.some(other => other.startsWith(word)));
     return areWords ? (inTitle.length === words.length ? 50 : 45) : 40;
   }
   if (containsWords(words, [title, ...names, ...others])) return 10;
-  const named = searchWords([title, ...names].filter(Boolean).join(' '));
+  const named = [title, ...names].flatMap(text => (text ? wordsIn(text) : []));
   return words.every(word => named.some(name => isLongerForm(word, name))) ? 10 : 0;
 }
 

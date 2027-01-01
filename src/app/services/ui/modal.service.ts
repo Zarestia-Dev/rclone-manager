@@ -27,7 +27,6 @@ import {
   ABOUT_MODAL_SIZE,
   BackupAnalysis,
   JobInfo,
-  MainView,
   QuickRun,
   QuickRunInput,
   TemplateCategory,
@@ -48,7 +47,6 @@ import { isMobile } from '../infrastructure/platform/api-client.service';
 import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
 import { VaultService } from '../security/vault.service';
 import { AppSettingsService } from '../settings/app-settings.service';
-import { UiStateService } from './state/ui-state.service';
 import { animationsFinished } from '../../shared/utils/animation.util';
 
 export interface RemoteConfigModalOptions {
@@ -59,6 +57,8 @@ export interface RemoteConfigModalOptions {
   targetProfile?: string;
   autoAddProfile?: boolean;
   cloneFrom?: string;
+  /** What to look for among the options. */
+  search?: string;
   /** A profile made elsewhere and not saved yet; it opens filled in, as a new profile. */
   initialProfile?: PendingProfile;
   /** Go to the wizard after creation: at the start, with a goal, a wish, or its earlier choices. */
@@ -87,6 +87,13 @@ export interface TiaModalOptions {
   query: string;
 }
 
+/** What the panel opens with: a search, or something to set up. */
+export type TiaPanelData = Partial<TiaModalOptions> & { readonly setup?: WizardModalOptions };
+
+interface HandedOver {
+  readonly openWizard: WizardModalOptions;
+}
+
 export interface WizardModalOptions {
   /** The remote the wizard starts with: the one the user is looking at, or has just added. */
   remoteName?: string;
@@ -102,12 +109,11 @@ export interface WizardModalOptions {
   resume?: WizardResume;
   /** What the user wants to do. Without `remoteName` it asks for the cloud first when there are several. */
   goal?: WizardGoalId;
-  /** What the user wrote to Tia: the wizard opens filled in and asks only what is missing. */
+  /** What the user wrote to Tia: it opens filled in and asks only what is missing. */
   wish?: WizardWish;
+  /** The user has pressed the button that starts it: set it up at once if nothing is missing. */
+  start?: boolean;
 }
-
-/** What the wizard gets: what the caller asked for, and the workspace it was opened from. */
-export type WizardModalData = WizardModalOptions & { readonly view: MainView };
 
 export interface ExportModalOptions {
   remoteName?: string;
@@ -206,12 +212,15 @@ class AsyncDialogRef<R = unknown> implements DialogRefLike<R> {
 }
 
 class ChildWindowRef<R = unknown> {
-  constructor(private readonly windowLabel: string) {}
+  constructor(
+    private readonly windowLabel: string,
+    private readonly handedOver: () => R | undefined
+  ) {}
 
   close(result?: R): void {
     const win = getCurrentWindow();
     win
-      .emit(`dialog-result-${this.windowLabel}`, result)
+      .emit(`dialog-result-${this.windowLabel}`, result ?? this.handedOver())
       .catch(console.error)
       .finally(() => win.close());
   }
@@ -236,7 +245,6 @@ export class ModalService extends TauriBaseService {
   private readonly dialog = inject(MatDialog);
   private readonly navigationHistory = inject(NavigationHistoryService);
   private readonly appSettings = inject(AppSettingsService);
-  private readonly ui = inject(UiStateService);
   private readonly injector = inject(Injector);
 
   readonly isDialogStandalone = signal<boolean>(
@@ -325,10 +333,6 @@ export class ModalService extends TauriBaseService {
   private readonly loaders: Record<string, () => Promise<Type<unknown>>> = {
     tia: () =>
       import('../../features/modals/tia/tia-modal.component').then(m => m.TiaModalComponent),
-    wizard: () =>
-      import('../../features/modals/wizard/wizard-modal.component').then(
-        m => m.WizardModalComponent
-      ),
     'remote-config': () =>
       import('../../features/modals/remote-management/remote-config-modal/remote-config-modal.component').then(
         m => m.RemoteConfigModalComponent
@@ -472,7 +476,10 @@ export class ModalService extends TauriBaseService {
     this.dialogInjector = Injector.create({
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: data },
-        { provide: MatDialogRef, useValue: new ChildWindowRef(getCurrentWindow().label) },
+        {
+          provide: MatDialogRef,
+          useValue: new ChildWindowRef<unknown>(getCurrentWindow().label, () => this.handedOver),
+        },
       ],
       parent: this.injector,
     });
@@ -669,12 +676,13 @@ export class ModalService extends TauriBaseService {
       targetProfile: options.targetProfile,
       autoAddProfile: options.autoAddProfile,
       cloneFrom: options.cloneFrom,
+      search: options.search,
       initialProfile: options.initialProfile,
       wizardResume: options.wizardResume,
       signIn: options.signIn,
     };
     const picksType = !options.remoteName && !options.cloneFrom && !options.remoteType;
-    return this.openModal(
+    const ref = this.openModal<typeof data, TResult>(
       'remote-config',
       { ...CONFIG_MODAL_SIZE, disableClose: true, data },
       {
@@ -690,6 +698,11 @@ export class ModalService extends TauriBaseService {
             .join('-') || (options.wizardResume ? 'wizard' : 'new'),
       }
     );
+    ref.afterClosed().subscribe(result => {
+      const left = result as Partial<HandedOver> | undefined;
+      if (left?.openWizard) this.openWizard(left.openWizard);
+    });
+    return ref;
   }
 
   /** The log of a remote, showing only one job's entries at first when `jobid` is given. */
@@ -767,47 +780,53 @@ export class ModalService extends TauriBaseService {
     );
   }
 
-  openWizard<TResult = unknown>(options: WizardModalOptions = {}): DialogRefLike<TResult> {
-    // A wizard that was closed to add a cloud continues only with the cloud that was added.
-    const { remoteName, resume, workflow } = options;
+  /** Sets something up in Tia's panel. */
+  openWizard(options: WizardModalOptions = {}): void {
+    // The window of a dialog is about to close: the window that opened it goes on.
+    if (this.isDialogStandalone()) {
+      this.handedOver = { openWizard: options };
+      return;
+    }
+    // Choices made before a cloud was added go on only with the cloud that was added.
+    const { remoteName, resume } = options;
     const carriesOn = !!resume && !!remoteName && remoteName !== resume.remoteName;
-    const data: WizardModalData = {
-      ...options,
-      resume: carriesOn ? resume : undefined,
-      // A window of its own cannot reach the editor of this one.
-      workflow: workflow === 'open' && this.standaloneEnabled ? 'new' : workflow,
-      view: this.ui.activeWorkspace(),
-    };
-    return this.openModal(
-      'wizard',
-      { ...CONFIG_MODAL_SIZE, disableClose: true, data },
-      {
-        title: this.translate.instant('modals.wizard.title'),
-        width: 1024,
-        height: 768,
-      }
-    );
+    this.openPanel({ setup: { ...options, resume: carriesOn ? resume : undefined } });
   }
 
+  /** What a dialog in a window of its own leaves to do for the window that opened it. */
+  private handedOver: HandedOver | undefined;
+
+  private panel: DialogRefLike | undefined;
   private readonly tiaOpen = signal(false);
   /** Tia is in its search panel, so the main window does not show it a second time. */
   readonly isTiaOpen = this.tiaOpen.asReadonly();
 
   /** Tia's search over the whole app. It is always a dialog of the window it was opened in. */
   openTia(options?: TiaModalOptions): void {
-    this.tiaOpen.set(true);
-    this.openModal('tia', {
+    this.openPanel(options);
+  }
+
+  private openPanel(data?: TiaPanelData): void {
+    const panel = this.openModal('tia', {
       width: '640px',
       maxWidth: 'calc(100vw - 24px)',
       position: { top: '8vh' },
       panelClass: 'tia-panel',
       // On a phone the keyboard would cover what the panel lists.
-      autoFocus: isMobile() ? 'dialog' : 'input',
+      autoFocus: isMobile() || data?.setup ? 'dialog' : 'input',
       ariaLabel: this.translate.instant('modals.tia.title'),
-      data: options,
-    })
+      data,
+    });
+    this.panel = panel;
+    this.tiaOpen.set(true);
+    panel
       .afterClosed()
-      .pipe(finalize(() => this.tiaOpen.set(false)))
+      .pipe(
+        finalize(() => {
+          // A panel that was closed to open the next one is not the one that is open.
+          if (this.panel === panel) this.tiaOpen.set(false);
+        })
+      )
       .subscribe();
   }
 
@@ -1053,7 +1072,7 @@ export class ModalService extends TauriBaseService {
     const data = { remoteName };
     return this.openModal(
       'delete-remote',
-      { ...STANDARD_MODAL_SIZE, disableClose: true, data },
+      { ...STANDARD_MODAL_SIZE, maxWidth: '520px', height: 'auto', maxHeight: '80vh', data },
       {
         title: this.translate.instant('home.deleteRemote.title'),
         width: 580,

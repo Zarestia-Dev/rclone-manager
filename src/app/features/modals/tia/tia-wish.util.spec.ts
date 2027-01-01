@@ -11,10 +11,12 @@ import uk from '../../../../../resources/i18n/uk-UA/main.json';
 import zhCN from '../../../../../resources/i18n/zh-CN/main.json';
 import zhTW from '../../../../../resources/i18n/zh-TW/main.json';
 import {
+  changedCron,
   countMentions,
   findPlace,
   mentions,
   readFind,
+  readSpeed,
   ReadWish,
   readWish,
   WishContext,
@@ -322,10 +324,10 @@ interface Language {
     modals: {
       tia: {
         ask: { running: string; failed: string };
-        called: Record<'tip:crypt' | 'tip:link' | 'tip:dryRun', string>;
+        called: Record<'tip:crypt' | 'tip:link' | 'tip:dryRun' | 'bandwidth_limit', string>;
         wishes: Record<string, string>;
         words: unknown;
-        plan: { examples: Record<string, string> };
+        plan: { examples: Record<string, string>; gaps: { speed: string } };
       };
     };
   };
@@ -550,6 +552,26 @@ describe('readWish', () => {
         typeof node === 'string' ? [node] : Object.values(node as object).flatMap(lists);
       expect(lists(language.texts.modals.tia.words).filter(text => !text.trim())).toEqual([]);
     });
+  });
+
+  it('takes a cloud without a name for the one that is there, in every language', () => {
+    const only = { remotes: [{ name: 'gdrive', type: 'drive' }], remoteHere: undefined };
+    expect(read('Mount my remote', only)).toMatchObject({
+      vague: true,
+      jobs: [{ goal: 'access', cloud: { remote: 'gdrive' }, said: { cloud: 'remote' } }],
+    });
+    expect(read('sync my remote', only)?.jobs[0].goal).toBe('devices');
+    for (const texts of [en, es, fr, ja, pt, ru, sk, tr, uk, zhCN, zhTW]) {
+      const { words, wishes: goals } = texts.modals.tia;
+      for (const cloud of words.cloud.split(', ')) {
+        expect(read(`mount ${cloud}`, { ...only, words, goals })?.jobs[0], cloud).toMatchObject({
+          goal: 'access',
+          cloud: { remote: 'gdrive' },
+        });
+      }
+    }
+    // With several, one has to be picked.
+    expect(read('mount my remote', { remoteHere: undefined })?.jobs[0].cloud).toBeUndefined();
   });
 
   it('is no wish as long as a word says nothing more', () => {
@@ -1002,5 +1024,179 @@ describe('a folder in a cloud', () => {
       remote: 'gdrive',
       provider: undefined,
     });
+  });
+});
+
+describe('sentences people write in a hurry', () => {
+  it.each([
+    ['fotoğraflarımı buluta at', { goal: 'backup', localPath: '/home/me/Resimler' }],
+    ['resimlerimi google drivea yolla', { goal: 'backup', cloud: { remote: 'gdrive' } }],
+    ['belgelerim iki bilgisayarda da aynı olsun gdrive üzerinden', { goal: 'devices' }],
+  ])('reads "%s"', (text, job) => {
+    expect(read(text, {}, TURKISH)?.jobs[0]).toMatchObject(job);
+  });
+
+  it('reads the same in English', () => {
+    expect(read('put my photos in the cloud')?.jobs[0]).toMatchObject({ goal: 'backup' });
+    expect(read('keep documents the same on both my laptops with gdrive')?.jobs[0]).toMatchObject({
+      goal: 'devices',
+      cloud: { remote: 'gdrive' },
+    });
+  });
+
+  it('copies one cloud to the other when both should be the same, and says so', () => {
+    for (const text of ['gdrive ile nas aynı olsun', "gdrive'ı nas ile senkronize et"]) {
+      const wish = read(text, {}, TURKISH);
+      expect(wish?.jobs[0]).toMatchObject({
+        goal: 'migrate',
+        answers: { keepOld: 'keep' },
+        cloud: { remote: 'gdrive' },
+        target: { remote: 'nas' },
+      });
+      expect(wish?.gaps.map(({ reason }) => reason)).toEqual(['oneWay']);
+    }
+  });
+
+  it('knows the way between two clouds without a verb', () => {
+    expect(read('gdrive to nas every sunday')).toMatchObject({
+      jobs: [{ goal: 'migrate', cloud: { remote: 'gdrive' }, target: { remote: 'nas' } }],
+      time: { schedule: { cron: '0 18 * * 0' } },
+    });
+  });
+
+  it('knows an hour without its apostrophe', () => {
+    const wish = read('resimlerimi gdrivea yolla her gece 3te', {}, TURKISH);
+    expect(wish?.time?.schedule.cron).toBe('0 3 * * *');
+  });
+
+  it('never leaves out a cloud or an option without saying so', () => {
+    const gaps = (text: string): unknown => read(text, {}, TURKISH)?.gaps;
+    expect(gaps('belgelerimi şifreli yedekle')).toMatchObject([{ reason: 'cannot' }]);
+  });
+});
+
+describe('readSpeed', () => {
+  it.each([
+    ['limit the speed to 5 MB', '5M'],
+    ['speed 2,5 MB/s', '2.5M'],
+    ['speed 500k', '500K'],
+    ['speed 20 Mbit', '2.5M'],
+    ['speed 8 Mbps', '1M'],
+    ['speed 8 MBps', '8M'],
+  ])('reads "%s"', (text, rate) => {
+    expect(readSpeed(text, 'speed')?.rate).toBe(rate);
+  });
+
+  it('finds none without a unit, an amount or a word for it', () => {
+    for (const text of ['speed 5', 'speed 0 MB', 'speed', 'files over 5 MB']) {
+      expect(readSpeed(text, 'speed')).toBeNull();
+    }
+  });
+
+  it.each(LANGUAGES)('reads the sentence the plan suggests in $lang', ({ texts }) => {
+    const { plan, called } = texts.modals.tia;
+    const { speed } = plan.gaps;
+    expect(readSpeed(speed, called.bandwidth_limit)?.rate).toBe('5M');
+  });
+});
+
+/** A new time for a job that is there, as people of the languages above write it. */
+const CHANGES: readonly string[] = [
+  'change backup time to 10pm',
+  'cambia la copia de seguridad a las 22',
+  "change l'heure de la sauvegarde à 22h",
+  'バックアップの時間を22時に変更',
+  'mude o backup para às 22h',
+  'измени время резервной копии на в 22',
+  'zmeň zálohovanie na o 22',
+  'yedekleme saatini 22 yap',
+  'зміни резервну копію на о 22',
+  '把备份改到22点',
+  '把備份改到22點',
+];
+
+describe('a change of the time', () => {
+  it.each(LANGUAGES.map((language, index) => ({ ...language, text: CHANGES[index] })))(
+    'is read in $lang',
+    ({ text, ...language }) => {
+      const wish = read(text, {}, language);
+      expect(wish?.jobs[0].goal).toBe('backup');
+      expect(wish?.time?.schedule.cron).toBe('0 22 * * *');
+      const words = language.texts.modals.tia.words as WishContext['words'];
+      expect(countMentions(text, words.change)).toBeGreaterThan(0);
+    }
+  );
+
+  it.each([
+    ['at 10pm', '0 18 * * 1-5', '0 22 * * 1-5'],
+    ['on sundays', '30 9 * * *', '30 9 * * 0'],
+    ['on sundays at 7', '30 9 * * *', '0 7 * * 0'],
+    ['every 2 hours', '30 9 * * *', '0 */2 * * *'],
+    ['at 10pm', '*/15 * * * *', '0 22 * * *'],
+    ['at 10pm', null, '0 22 * * *'],
+  ])('"%s" turns %s into %s', (when, before, after) => {
+    const time = read(`back up my photos to gdrive ${when}`)?.time;
+    expect(time && changedCron(before, time)).toBe(after);
+  });
+});
+
+/** Only the PDF files of my documents, as people of the languages above write it. */
+const ONLY_PDF: readonly string[] = [
+  'back up my documents to gdrive, only pdf files',
+  'copia mis documentos a gdrive, solo archivos pdf',
+  'sauvegarde mes documents vers gdrive, seulement les fichiers pdf',
+  '書類をgdriveにバックアップ、pdfファイルだけ',
+  'copie meus documentos para gdrive, somente arquivos pdf',
+  'скопируй документы в gdrive, только файлы pdf',
+  'zálohuj dokumenty do gdrive, iba súbory pdf',
+  "belgelerimi gdrive'a yedekle, sadece pdf dosyaları",
+  'скопіюй документи в gdrive, лише файли pdf',
+  '把文档备份到gdrive，只pdf文件',
+  '把文件備份到gdrive，只pdf檔案',
+];
+
+describe('kinds of files', () => {
+  const files = (text: string, language = ENGLISH): unknown =>
+    read(text, {}, language)?.jobs[0].files;
+
+  it.each(LANGUAGES.map((language, index) => ({ ...language, text: ONLY_PDF[index] })))(
+    'are read in $lang',
+    ({ text, ...language }) => {
+      const wish = read(text, {}, language);
+      expect(wish?.jobs[0].files).toEqual({ mode: 'only', types: ['pdf'] });
+      expect(wish?.gaps).toEqual([]);
+    }
+  );
+
+  it.each([
+    ['back up my documents to gdrive but only pdf and docx files', 'only', ['pdf', 'docx']],
+    ['back up my documents to gdrive except mp4', 'except', ['mp4']],
+    ['back up my pictures to gdrive, only jpg', 'only', ['jpg', 'jpeg']],
+    ['back up the PDFs in my documents to gdrive', 'only', ['pdf']],
+    ['back up only *.pdf from my documents to gdrive', 'only', ['pdf']],
+  ])('are read from "%s"', (text, mode, types) => {
+    expect(files(text)).toEqual({ mode, types });
+    expect(read(text)?.gaps).toEqual([]);
+  });
+
+  it('are read with Turkish endings', () => {
+    expect(files("belgelerimi gdrive'a yedekle sadece pdf olanları", TURKISH)).toEqual({
+      mode: 'only',
+      types: ['pdf'],
+    });
+  });
+
+  it('are no filter when the limit says more, or the words are a path', () => {
+    const wish = read('back up my documents to gdrive, only pdf files from 2024');
+    expect(wish?.jobs[0].files).toBeUndefined();
+    expect(wish?.gaps).toMatchObject([{ reason: 'unknown' }]);
+    expect(files('back up /srv/pdf to gdrive')).toBeUndefined();
+    expect(files('back up /srv/a.pdf to gdrive')).toBeUndefined();
+  });
+
+  it('cannot be set for a two-way copy', () => {
+    const wish = read('sync my documents with gdrive, only pdf files');
+    expect(wish?.jobs[0].files).toBeUndefined();
+    expect(wish?.gaps).toMatchObject([{ said: 'pdf', reason: 'cannot' }]);
   });
 });

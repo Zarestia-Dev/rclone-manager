@@ -946,6 +946,23 @@ describe('MascotComponent', () => {
       vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
     });
 
+    it('does not burst through a dialog that has opened over it, and leaps when it is beside that', () => {
+      const box = document.createElement('mat-dialog-container');
+      document.body.append(box);
+      for (const [covered, place] of [
+        [true, new DOMRect(300, 50, 500, 500)],
+        [false, new DOMRect(0, 0, 300, 300)],
+      ] as const) {
+        const home = tia(new DOMRect(500, 300, 144, 144));
+        stand(box, place);
+        const guest = tia(dialog);
+        expect(guest.componentInstance.body(), String(covered)).toBe(covered ? 'still' : 'leap');
+        guest.destroy();
+        home.destroy();
+      }
+      box.remove();
+    });
+
     it('goes back unseen after it fell out of sight in a dialog', () => {
       const home = tia(corner);
       const guest = tia(dialog);

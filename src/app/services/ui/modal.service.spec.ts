@@ -1,12 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateService } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
+import { EMPTY, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppSettingsService } from '../settings/app-settings.service';
 import { VaultService } from '../security/vault.service';
 import { NavigationHistoryService } from './navigation-history.service';
-import { UiStateService } from './state/ui-state.service';
 import { WizardResume, ModalService } from './modal.service';
 
 describe('ModalService dialogs', () => {
@@ -27,13 +26,12 @@ describe('ModalService dialogs', () => {
         { provide: MatDialog, useValue: { afterOpened: new Subject() } },
         { provide: NavigationHistoryService, useValue: {} },
         { provide: VaultService, useValue: {} },
-        { provide: UiStateService, useValue: { activeWorkspace: (): string => 'flow' } },
         { provide: AppSettingsService, useValue: {} },
         { provide: TranslateService, useValue: { instant: (key: string): string => key } },
       ],
     });
     service = TestBed.inject(ModalService);
-    openModal = vi.fn().mockReturnValue({});
+    openModal = vi.fn().mockReturnValue({ afterClosed: () => EMPTY });
     (service as unknown as { openModal: unknown }).openModal = openModal;
   });
 
@@ -58,35 +56,44 @@ describe('ModalService dialogs', () => {
 
   it('carries on with the choices when the added remote opens the wizard', () => {
     service.openWizard({ remoteName: 'onedrive', resume });
-    expect(dialogData()).toEqual({ remoteName: 'onedrive', resume, view: 'flow' });
+    expect(dialogData()).toEqual({ setup: { remoteName: 'onedrive', resume } });
   });
 
   it('starts fresh when the wizard opens without a new remote', () => {
     service.openWizard({ resume });
-    expect(dialogData()).toEqual({ view: 'flow' });
+    expect(dialogData()).toEqual({ setup: {} });
   });
 
   it('does not carry on with a remote that was already in use', () => {
     service.openWizard({ remoteName: 'drive', resume });
-    expect(dialogData()).toEqual({ remoteName: 'drive', view: 'flow' });
+    expect(dialogData()).toEqual({ setup: { remoteName: 'drive' } });
   });
 
   it('starts an independent wizard without choices from a remote config dialog', () => {
     service.openRemoteConfig({ wizardResume: resume });
     service.openWizard({ remoteName: 'onedrive' });
-    expect(dialogData()).toEqual({ remoteName: 'onedrive', view: 'flow' });
+    expect(dialogData()).toEqual({ setup: { remoteName: 'onedrive' } });
   });
 
-  it('makes a new workflow from a window that cannot reach the open one', () => {
-    service.openWizard({ workflow: 'open' });
-    expect(dialogData()).toMatchObject({ workflow: 'open' });
-    vi.spyOn(
-      service as unknown as { standaloneEnabled: boolean },
-      'standaloneEnabled',
-      'get'
-    ).mockReturnValue(true);
-    service.openWizard({ workflow: 'open' });
-    expect(dialogData()).toMatchObject({ workflow: 'new' });
+  it('sets something up in the panel of the window that opened a dialog of its own', () => {
+    const closed = new Subject<unknown>();
+    openModal.mockReturnValue({ afterClosed: () => closed });
+    service.openRemoteConfig({ wizardResume: 'start' });
+    closed.next({ openWizard: { remoteName: 'onedrive', created: true } });
+    expect(openModal).toHaveBeenLastCalledWith('tia', expect.anything());
+    expect(dialogData()).toEqual({ setup: { remoteName: 'onedrive', created: true } });
+  });
+
+  it('keeps Tia away from the main window when one panel follows another', () => {
+    const [first, second] = [new Subject<void>(), new Subject<void>()];
+    openModal.mockReturnValueOnce({ afterClosed: () => first });
+    openModal.mockReturnValueOnce({ afterClosed: () => second });
+    service.openTia();
+    service.openWizard();
+    first.complete();
+    expect(service.isTiaOpen()).toBe(true);
+    second.complete();
+    expect(service.isTiaOpen()).toBe(false);
   });
 
   it('knows whether Tia is in its panel', () => {
@@ -124,7 +131,6 @@ describe('ModalService dialog resizing', () => {
       providers: [
         { provide: MatDialog, useValue: { afterOpened: opened } },
         { provide: NavigationHistoryService, useValue: { openLayer: (): (() => void) => vi.fn() } },
-        { provide: UiStateService, useValue: {} },
         { provide: VaultService, useValue: {} },
         { provide: AppSettingsService, useValue: {} },
         { provide: TranslateService, useValue: { instant: (key: string): string => key } },

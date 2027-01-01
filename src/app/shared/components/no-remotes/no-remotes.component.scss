@@ -18,6 +18,10 @@ p {
   margin: 0;
 }
 
+h2 {
+  font-weight: 500;
+}
+
 p {
   color: var(--dim-color);
 }
@@ -38,6 +42,32 @@ img {
   app-mascot {
     width: 144px;
     height: 144px;
+  }
+}
+
+// Looks like the box it opens.
+.tia-box {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  max-width: 460px;
+  padding: var(--space-sm) var(--space-md);
+  color: var(--dim-color-text);
+  font: inherit;
+  text-align: start;
+  background: var(--card-bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  cursor: text;
+
+  &:hover {
+    background: var(--hover-bg-color);
+  }
+
+  mat-icon {
+    flex: none;
   }
 }
 

@@ -14,6 +14,8 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
+import { formatDate } from 'src/app/services/i18n/locale-format';
+import { LocaleService } from 'src/app/services/i18n/locale.service';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTabsModule } from '@angular/material/tabs';
@@ -175,6 +177,7 @@ export class AppDetailComponent {
   private readonly quickRunService = inject(QuickRunService);
   protected readonly iconService = inject(IconService);
   private readonly translate = inject(TranslateService);
+  private readonly locale = inject(LocaleService);
   private readonly backendTranslation = inject(BackendTranslationService);
   private readonly formatTime = inject(FormatTimePipe);
   private readonly localStorage = inject(LocalStorageService);
@@ -599,7 +602,7 @@ export class AppDetailComponent {
       return this.translate.instant('automation.nextRun.stopping');
     }
     if (auto?.nextRun) {
-      return new Date(auto.nextRun).toLocaleString();
+      return formatDate(this.locale.locale(), auto.nextRun);
     }
     return null;
   });

@@ -187,7 +187,6 @@ export class OnboardingComponent {
 
   private static readonly ALL_CARD_KEYS: readonly OnboardingCardKey[] = [
     'welcome',
-    'features',
     'installRclone',
     'installPlugin',
     'androidAccess',

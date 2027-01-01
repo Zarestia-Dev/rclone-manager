@@ -7,6 +7,7 @@ import { InstallationService } from '../../settings/installation.service';
 import { AppSettingsService } from '../../settings/app-settings.service';
 import { RclonePasswordService } from '../../security/rclone-password.service';
 import { EventListenersService } from '../system/event-listeners.service';
+import { isServerMode } from 'src/app/services/infrastructure/platform/api-client.service';
 import { BackendService } from '../system/backend.service';
 
 const ENGINE_SHEETS: readonly RepairData['type'][] = [
@@ -102,6 +103,15 @@ export class SystemHealthService {
   setOnboardingCompleted(completed: boolean): void {
     this.onboardingCompleted = completed;
     void this.syncEngineFailure();
+  }
+
+  /** Whether an error is about the mount plugin, and the app can install it: on this computer only. */
+  canInstallFor(errorKey: string | undefined): boolean {
+    return (
+      !isServerMode() &&
+      this.backendService.isLocalBackend() &&
+      /^backendErrors\.mount\.(winfsp|macfuse)Missing$/.test(errorKey ?? '')
+    );
   }
 
   async checkMountPluginAndPromptRepair(): Promise<void> {

@@ -24,6 +24,14 @@ That server uses your own settings, so start it with an empty profile when the s
 - **`screens.e2e.ts`**: an accessibility snapshot of the main view, Preferences, Keyboard Shortcuts, Add New Remote and the file browser. Snapshots are in `__snapshots__/` as YAML: roles, names and states.
 - **`keyboard.e2e.ts`**: what has focus after every key in four flows: opening and closing Preferences (from the app menu and with Ctrl+,), moving between the app menu's pages, and going through onboarding with Next and Back.
 
+## The serve template
+
+`serve-template.e2e.ts` covers the page rclone shows for HTTP and WebDAV serves and its rc listing (`backend/core/resources/serve-template.html`): changes reach the storage, each serve type and backend offers only what it allows, and previews work and never run what a file contains. It starts rclone itself and doesn't need the app, so it runs without building the server, as its own CI job (**Serve template (browser)**):
+
+```bash
+npm run test:template
+```
+
 ## When a snapshot fails
 
 The failure shows a diff of the tree. If the change was intended, accept it and commit the updated `.aria.yml` with your change:

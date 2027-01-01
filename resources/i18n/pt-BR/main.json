@@ -821,11 +821,7 @@
     "cards": {
       "welcome": {
         "title": "Bem-vindo ao RClone Manager",
-        "content": "Sua solução de gerenciamento de armazenamento em nuvem moderno. O RClone Manager fornece uma interface intuitiva para sincronizar, montar e gerenciar todos os seus remotos em nuvem com facilidade."
-      },
-      "features": {
-        "title": "Características Poderosas",
-        "content": "Sincronize arquivos sem problemas, monte armazenamento em nuvem como unidades locais, gerencie múltiplos repositórios e monitore operações de transferência – tudo a partir de uma interface bonita."
+        "content": "Use suas nuvens em um só lugar: abra como uma pasta, faça backup dos seus arquivos e mantenha pastas iguais."
       },
       "installRclone": {
         "title": "Instale o Rclone",
@@ -843,8 +839,8 @@
         "allowed": "Permitido"
       },
       "selectConfig": {
-        "title": "Selecione a Configuração do Rclone",
-        "content": "Escolha o arquivo de configuração do Rclone para usar: a localização padrão ou um arquivo de configuração personalizado.",
+        "title": "Já usa o rclone?",
+        "content": "Se não, é só avançar. Se sim, você pode continuar com o arquivo de configuração que já tem.",
         "editText": "Colar ou editar como texto"
       },
       "passwordRequired": {
@@ -852,26 +848,26 @@
         "content": "Sua configuração do Rclone está criptografada. Por favor insira a senha para desbloqueá-la para essa sessão."
       },
       "selectMainUi": {
-        "title": "Escolha a Interface Principal",
-        "content": "Selecione o layout de interface de sua preferência. Você pode alternar entre as interfaces a qualquer momento no menu ou nas configurações."
+        "title": "O que deve abrir primeiro?",
+        "content": "Na dúvida, deixe como está. Você pode ir para os outros a qualquer momento."
       },
       "ready": {
         "title": "Pronto para Começar!",
-        "content": "Tudo está configurado e pronto para uso. O RClone Manager ajudará a gerenciar sua armazenamento de nuvem com facilidade. Clique em \"Começar\" para iniciar sua jornada."
+        "content": "Agora você adiciona sua primeira nuvem. A Tia ajuda."
       }
     },
     "uiOptions": {
       "main_menu": {
         "title": "Painel Clássico",
-        "description": "Visão geral com conexões remotas, transferências ativas, ações rápidas e status do sistema."
+        "description": "Suas nuvens em uma só tela e o que está em andamento."
       },
       "nautilus": {
         "title": "Navegador de Arquivos (Nautilus)",
-        "description": "Interface dedicada de dois painéis projetada para navegar e transferir arquivos remotos."
+        "description": "Veja os arquivos das suas nuvens, copie ou mova."
       },
       "flow": {
         "title": "Espaço de Trabalho Flow",
-        "description": "Painel visual interativo para orquestrar tarefas automatizadas e execuções rápidas."
+        "description": "Tarefas que você inicia com um clique e várias tarefas em sequência."
       }
     },
     "installButton": {
@@ -949,7 +945,7 @@
         "config": {
           "default": {
             "title": "Local padrão",
-            "description": "Selecione essa opção se você não tiver um arquivo de configuração personalizado."
+            "description": "Para quem está começando e para o arquivo padrão do rclone."
           },
           "custom": {
             "title": "Outro arquivo",
@@ -2818,6 +2814,12 @@
       }
     },
     "tia": {
+      "searchFiles": "Procurar arquivos nas suas nuvens",
+      "scopes": {
+        "all": "Para tudo",
+        "remote": "Para toda a conexão",
+        "profile": "Só para um perfil"
+      },
       "title": "Procurar com a Tia",
       "placeholder": "Procure ou diga o que quer fazer...",
       "remoteSettings": "Configurações dos remotos",
@@ -2825,10 +2827,10 @@
       "addFirst": "Adicionar {{provider}}",
       "addThen": "Depois: {{goal}}",
       "wishes": {
-        "access": "app, aplicativo, montar, unidade de rede, unidade virtual, letra de unidade, como uma pasta, como um disco, como uma unidade, finder, explorador, sem baixar",
-        "backup": "backup, cópia de segurança, proteger, arquivar, enviar, fotos, copiar, copie, copia, envie, guardar, guarde",
-        "devices": "sincroniz, manter igual, dois sentidos, vários dispositivos, todos os meus dispositivos, notas, obsidian, logseq, offline, sem internet",
-        "download": "baixar, download, para o meu computador, no meu computador, para este dispositivo, recuperar, restaurar, baixe, baixa",
+        "access": "app, aplicativo, montar, unidade de rede, unidade virtual, letra de unidade, como uma pasta, como um disco, como uma unidade, finder, explorador, sem baixar, mount",
+        "backup": "backup, cópia de segurança, proteger, arquivar, enviar, fotos, copiar, copie, copia, envie, guardar, guarde, não quero perder, perder meus arquivos, computador quebrar",
+        "devices": "sincroniz, manter igual, dois sentidos, vários dispositivos, todos os meus dispositivos, notas, obsidian, logseq, offline, sem internet, sync",
+        "download": "baixar, download, para o meu computador, no meu computador, para este dispositivo, recuperar, restaurar, baixe, baixa, apaguei um arquivo, apaguei sem querer",
         "migrate": "migrar, mover, mudar para, transferir, outra nuvem, nova nuvem, sair, mova, move, migre",
         "share": "compartilhar, tv, televisão, filme, assistir, música, dlna, webdav, rede doméstica, no celular",
         "explore": "verificar, comparar, conferir, diferen, falta, dar uma olhada, navegar",
@@ -2840,6 +2842,7 @@
           "to": "para o {}, para a {}, para {}, ao {}, pro {}",
           "at": "no {}, na {}, em {}, dentro do {}"
         },
+        "cloud": "remote, remoto, minha nuvem, a nuvem",
         "here": "esta pasta, essa pasta, estes arquivos, esses arquivos, isto, isso, aqui, pasta aberta, pasta atual",
         "device": "este computador, este dispositivo, este celular, meu computador, meu celular, meu dispositivo",
         "homeFolder": "pasta pessoal, pasta inicial, diretório pessoal",
@@ -2895,11 +2898,13 @@
         "goOn": "mesmo que uma falhe, mesmo se uma falhar, mesmo que falhe, mesmo se falhar",
         "only": "só as minhas, só os meus, só as, só os, só, somente, apenas as, apenas os, apenas",
         "except": "exceto os {}, exceto as {}, exceto {}, menos os {}, menos as {}, fora os {}, fora as {}, maiores que {}, menores que {}, mais antigos que {}",
+        "files": "arquivos, arquivo, e, ou, do tipo",
         "not": "não {}, nunca {}, para de {}, pare {}, parar {}, cancele {}, cancelar {}",
+        "change": "mude a, mude o, mudar a, mudar o, muda a, muda o, altere a, altere o, alterar a, alterar o, horário do backup",
         "cannot": "no wifi, no wi-fi, pelo wifi, pelo wi-fi, enquanto carrega, quando estiver carregando, criptograf, limit a velocidade, limite a velocidade, compact, comprim"
       },
       "ask": {
-        "skip": "como eu posso, como eu, como posso, como faço para, como, onde eu, onde posso, onde fica, onde está, onde estão, onde, o que é, quero, gostaria de, você pode, posso, por favor, me mostre, mostre, mostrar, mostra, abra, abre, abrir, ir para, mudar, mudo, mude, alterar, altero, altere, ativar, ativo, desativar, desativo, ajustar, o, a, os, as, um, uma, meu, minha, meus, minhas, execute, executar, rode, rodar, inicie, iniciar, comece, começar, exclua, excluir, apague, apagar, remova, remover, conecte, conectar, conectar ao, adicione, adicionar, reinicie, reinicia, reiniciar, de novo, renomear, renomeie, renomeia, duplicar, duplique, clonar, clone, agendar, agende, todo dia, todos os dias, toda noite, toda semana",
+        "skip": "como eu posso, como eu, como posso, como faço para, como, onde eu, onde posso, onde fica, onde está, onde estão, onde, o que é, quero, gostaria de, você pode, posso, por favor, me mostre, mostre, mostrar, mostra, abra, abre, abrir, ir para, mudar, mudo, mude, alterar, altero, altere, ativar, ativo, desativar, desativo, ajustar, o, a, os, as, um, uma, meu, minha, meus, minhas, execute, executar, rode, rodar, inicie, iniciar, comece, começar, exclua, excluir, apague, apagar, remova, remover, conecte, conectar, conectar ao, adicione, adicionar, reinicie, reinicia, reiniciar, de novo, renomear, renomeie, renomeia, duplicar, duplique, clonar, clone, agendar, agende, todo dia, todos os dias, toda noite, toda semana, conectar, conecte",
         "failed": "por que, porque, falha, falhou, falhando, falharam, erro, problema, não funciona, não funcionou, tudo certo, tudo bem, tudo em ordem, tudo ok, status|",
         "running": "pare, parar, cancele, cancelar, em andamento, em execução, executando, desmont, desconect, ejet, está montado, estão montad, está sendo compartilhado, quanto falta, quanto tempo, quando termina, quando vai terminar, quando acaba, progresso, quanto já foi, pausa, tudo certo, tudo bem, tudo em ordem, tudo ok, status|",
         "next": "quando vai, quando será, quando roda, quando começa, próxima execução, próximo backup, próxima sincronização, agendad, automações, agendamentos",
@@ -2907,6 +2912,7 @@
         "space": "espaço livre, espaço resta, espaço sobr, espaço disponível, quanto espaço, quão chei, cota, uso do disco, sem espaço, liberar espaço, libere espaço, libera espaço, abrir espaço, nuvem está cheia, nuvem cheia, armazenamento cheio, armazenamento está cheio, quase chei",
         "logs": "logs, registros",
         "trash": "esvaziar lixeira, esvaziar a lixeira, esvazie a lixeira, esvazia a lixeira, esvazio a lixeira, esvaziar minha lixeira, limpar a lixeira, liberar espaço, libere espaço, libera espaço, abrir espaço, nuvem está cheia, nuvem cheia, armazenamento cheio, armazenamento está cheio, quase chei",
+        "settings": "configurações da nuvem, configurações do remoto, ajustes da nuvem",
         "edit": "edita, edite, editar, entrar de novo, entrar novamente, reconectar, reconecte, mudar a senha, alterar a senha, mude a senha",
         "find": "encontre, encontrar, ache, achar, procure, procurar, busque, buscar",
         "thanks": "obrigad, valeu",
@@ -2920,11 +2926,11 @@
       },
       "called": {
         "createNewRemote": "adicionar uma nuvem, adicionar nuvem, adicione uma nuvem, adicionar minha nuvem, nova nuvem, conectar uma nuvem, conectar minha nuvem, adicionar uma conta, nova conta",
-        "about": "atualiz, nova versão, qual versão, qual a versão, versão do rclone, versão do aplicativo, versão do app",
+        "about": "atualiz, nova versão, qual versão, qual a versão, versão do rclone, versão do aplicativo, versão do app, o que é rclone, o que é o rclone, o que é este aplicativo",
         "tour": "ajuda, o que você faz, o que você pode fazer, o que posso fazer, como funciona, olá, quem é você",
         "openVault": "senha, bloquear o aplicativo",
         "restartEngine": "reiniciar o rclone, reiniciar rclone, reinicie o rclone, reinicia o rclone, reiniciar o mecanismo, reiniciar o motor",
-        "wizard": "como começo, como começar, por onde começo, por onde começar, primeiros passos, assistente",
+        "wizard": "como começo, como começar, por onde começo, por onde começar, primeiros passos, assistente, ajuda, o que você faz, o que você pode fazer, o que posso fazer, como funciona, olá, quem é você",
         "openConfigEditor": "editor de configuração, editar a configuração, editar minha configuração",
         "openFlags": "configurações do rclone, opções do rclone",
         "openTemplateManager": "mesmas opções para, mesma configuração para, reutilizar opções",
@@ -2949,13 +2955,21 @@
         "notifications": "desativar as notificações, ativar as notificações, desativar notificações, ativar notificações, muitas notificações",
         "bandwidth_limit": "velocidade, muito lento, mais lento, internet lenta, internet está lenta, internet tá lenta"
       },
+      "change": {
+        "time": "Alterar quando é executado",
+        "speed": "Alterar o limite de velocidade",
+        "speedNote": "Este limite vale para tudo o que o rclone transfere, não para uma única tarefa.",
+        "which": "De qual tarefa você está falando?",
+        "saved": "Alterado"
+      },
       "plan": {
         "understood": "Foi isto que eu entendi. Escolha o que estiver errado para mudar.",
         "said": "“{{text}}”",
-        "notSaid": "Você não disse",
+        "notSaid": "Minha sugestão",
         "whichFolder": "Qual pasta?",
         "otherFolder": "Outra pasta...",
         "toSummary": "Ir para o resumo",
+        "allSettings": "Todas as configurações",
         "ready": "Não tenho mais perguntas.",
         "pick": "Escolha primeiro o que falta.",
         "asks": {
@@ -2971,6 +2985,8 @@
           "other": "Faltam {{count}} perguntas"
         },
         "gaps": {
+          "oneWay": "Não consigo manter duas nuvens iguais nos dois sentidos. Eu copio da primeira para a segunda.",
+          "speed": "O limite de velocidade vale para todas as tarefas, então deixo de fora aqui. Escreva “velocidade 5 MB” para defini-lo.",
           "unknown": "Não entendi isto, então deixo de fora. Por enquanto, tudo o que está na pasta entra.",
           "stays": "Os arquivos também ficam neste dispositivo: eu copio, não movo.",
           "noTime": "Não consigo iniciar esta tarefa desse jeito.",
@@ -3229,8 +3245,12 @@
       }
     },
     "wizard": {
+      "connection": {
+        "checking": "Verificando a conexão...",
+        "failed": "Ainda não consigo abrir {{remote}}",
+        "fix": "Verificar a conexão"
+      },
       "wish": {
-        "wrote": "Você escreveu:",
         "rest": "Você não disse isto. O resto está pronto."
       },
       "title": "O que você quer fazer?",
@@ -3239,11 +3259,14 @@
       "noRemotes": "Adicione primeiro um armazenamento na nuvem e depois volte aqui.",
       "remoteLabel": "Qual nuvem?",
       "recommended": "Recomendado",
+      "startFailed": "Não foi possível iniciar, então nada foi configurado.",
       "applyFailed": "Não foi possível configurar. Verifique as pastas e tente de novo.",
       "hello": {
+        "added": "{{remote}} foi salvo. O que você quer fazer com ele?",
+        "more": "Ver tudo o que posso fazer",
         "created": "{{remote}} está pronto! O que você quer fazer com ele?",
         "default": "O que você quer fazer com sua nuvem?",
-        "subtitle": "Escolha o que você quer com suas próprias palavras. Nós configuramos o resto, e nada começa sem a sua confirmação.",
+        "subtitle": "Nada começa sem a sua confirmação.",
         "dontShow": "Não abrir depois de adicionar uma nuvem",
         "dontShowHint": "Certo. Você pode ativar de novo em Preferências › Geral.",
         "job": "O que esta tarefa deve fazer?",
@@ -3326,7 +3349,7 @@
           "same": "Seja qual for a escolha, nada muda."
         },
         "where": {
-          "stream": "Esta pasta é como uma porta: seus arquivos ficam na nuvem, aparecem aqui e são baixados quando você os abre. Escolha uma pasta vazia. Tudo o que você colocar nela também é salvo na nuvem.",
+          "stream": "Escolha uma pasta vazia. Seus arquivos ficam na nuvem e são baixados quando você os abre. O que você colocar nesta pasta também é salvo na nuvem.",
           "twoWay": "Você pode escolher uma pasta que já usa. Na primeira vez, ela é comparada com a nuvem e as duas são unidas, sem apagar nada. Depois, uma mudança em um lado, inclusive apagar um arquivo, aparece no outro.",
           "mirror": "A pasta da nuvem ficará como uma cópia exata da sua. Os arquivos que estiverem nela e não estiverem na sua pasta serão apagados. O mais seguro é escolher uma pasta da nuvem nova ou vazia.",
           "streamWindows": "A nuvem aparece no Explorador de Arquivos como uma unidade, como um pen drive. Seus arquivos continuam na nuvem e são baixados quando você os abre. Você também pode escolher uma pasta no lugar. Tudo o que você colocar nela também é salvo na nuvem."
@@ -3398,7 +3421,6 @@
         "newJobHint": "Responda a algumas perguntas e ela entra no fluxo de trabalho."
       },
       "where": {
-        "heading": "Onde?",
         "target": "Para onde vão os arquivos?",
         "targetCompare": "Com qual nuvem comparar?",
         "noOtherRemote": "Adicione primeiro a sua nuvem nova e depois volte aqui.",
@@ -3440,7 +3462,7 @@
         "portUseFree": "Usar a porta {{port}}"
       },
       "review": {
-        "heading": "Veja o que vai acontecer",
+        "heading": "Como funciona?",
         "advanced": "Abrir no editor completo",
         "start": "Configurar e iniciar",
         "firstRun": "A primeira execução compara os dois lados e os une. Pode demorar um pouco, e nada é apagado.",
@@ -3536,7 +3558,6 @@
         "streamSavesSpace": "Sua nuvem tem {{cloud}} e este dispositivo tem {{free}} livres, então esta é a escolha certa: só os arquivos que você abre ocupam espaço."
       },
       "preview": {
-        "title": "Veja antes o que vai acontecer",
         "description": "Um teste compara os dois lados e lista cada arquivo que copiaria, substituiria ou apagaria. Nenhum arquivo é alterado.",
         "run": "Mostrar o que vai mudar",
         "running": "Comparando arquivos…",
@@ -3651,6 +3672,8 @@
         "invalidCron": "Este horário ainda não está completo. Escolha uma das opções acima."
       },
       "details": {
+        "filesOnly": "Somente estes tipos de arquivo:",
+        "filesExcept": "Tudo, exceto estes tipos de arquivo:",
         "cache": "Os arquivos que você abre ficam neste dispositivo por até {{age}}, usando no máximo {{size}} de disco.",
         "writeBack": "As mudanças que você faz são enviadas para a nuvem após {{time}}.",
         "minFree": "O cache para de crescer quando restam menos de {{size}} livres no disco.",
@@ -4128,7 +4151,8 @@
     "emptyState": {
       "title": "RClone Manager",
       "description": "Gerencie facilmente seus remotos do Rclone.",
-      "configFile": "Já usa o rclone? Escolha seu arquivo de configuração",
+      "already": "Já usa o rclone?",
+      "configFile": "Escolher seu arquivo de configuração do rclone",
       "configFileHint": "O aplicativo passa a trabalhar com esse mesmo arquivo; ele não é copiado."
     },
     "options": {
@@ -4145,11 +4169,9 @@
     "deleteRemote": {
       "title": "Excluir Remoto",
       "message": "Tem certeza de que deseja excluir '{{name}}'? Esta ação não pode ser desfeita.",
-      "activeOperationsTitle": "Operações Ativas em Execução",
-      "activeOperationsDesc": "As seguintes operações ativas estão em execução neste remoto e serão encerradas à força:",
-      "willUnmount": "Será desmontado",
-      "willStop": "Será parado",
-      "willCancel": "Será cancelado",
+      "filesStay": "Seus arquivos na nuvem são mantidos. Só a conexão e as configurações dela são removidas deste aplicativo.",
+      "deletedTitle": "Isto será excluído junto",
+      "activeOperationsTitle": "Isto vai parar agora",
       "savedProfilesTitle": "Perfis Salvos ({{count}})",
       "quickRunsTitle": "Quick Runs Associados ({{count}})",
       "automationsTitle": "Automações Agendadas ({{count}})",

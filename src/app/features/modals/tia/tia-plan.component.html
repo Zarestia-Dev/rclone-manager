@@ -52,7 +52,7 @@
           <span class="said">
             @if (row.said) {
               {{ 'modals.tia.plan.said' | translate: { text: row.said } }}
-            } @else if (row.choices.length) {
+            } @else if (row.choices.length && !row.missing) {
               {{ 'modals.tia.plan.notSaid' | translate }}
             }
           </span>
@@ -92,20 +92,61 @@
       </div>
     }
 
+    @if (advice(); as advice) {
+      <p class="route">
+        <mat-icon
+          [svgIcon]="advice.tone === 'warn' ? 'circle-exclamation' : 'check-circle'"
+          [attr.data-tone]="advice.tone === 'warn' ? 'warn' : 'primary'"
+          aria-hidden="true"
+        ></mat-icon>
+        <span>{{
+          'modals.wizard.advice.' + advice.key
+            | translate
+              : {
+                  size: advice.bytes['size'] | formatFileSize,
+                  free: advice.bytes['free'] | formatFileSize,
+                }
+        }}</span>
+      </p>
+    }
+
+    @for (warning of plan.warnings; track warning.key) {
+      <app-alert-banner
+        [icon]="warning.icon"
+        [title]="'modals.wizard.effects.' + warning.key | translate"
+      />
+    }
+
     <footer>
       <p>{{ plan.status }}</p>
-      <button
-        type="button"
-        matButton="filled"
-        data-tone="primary"
-        [disabled]="plan.blocked"
-        (click)="leave.emit(plan.open)"
-      >
-        {{ plan.button }}
-        @if (showsEnter && !plan.blocked) {
-          <kbd aria-hidden="true">Enter</kbd>
-        }
-      </button>
+      @if (plan.starts) {
+        <button type="button" matButton (click)="follow(plan)">
+          {{ plan.button }}
+        </button>
+        <button
+          type="button"
+          class="start"
+          matButton="filled"
+          data-tone="primary"
+          (click)="plan.start()"
+        >
+          <mat-icon svgIcon="play"></mat-icon>
+          {{ 'modals.wizard.review.start' | translate }}
+        </button>
+      } @else {
+        <button
+          type="button"
+          matButton="filled"
+          data-tone="primary"
+          [disabled]="plan.blocked"
+          (click)="follow(plan)"
+        >
+          {{ plan.button }}
+          @if (showsEnter && !plan.blocked) {
+            <kbd aria-hidden="true">Enter</kbd>
+          }
+        </button>
+      }
     </footer>
   </section>
 } @else {

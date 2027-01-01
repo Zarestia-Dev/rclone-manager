@@ -821,11 +821,7 @@
     "cards": {
       "welcome": {
         "title": "Bienvenue dans rclone Manager",
-        "content": "Votre solution moderne de gestion de stockage cloud. rclone Manager offre une interface intuitive pour synchroniser, monter et gérer tous vos clouds sans effort."
-      },
-      "features": {
-        "title": "Fonctionnalités avancées",
-        "content": "Synchronisez facilement vos fichiers, montez votre stockage cloud comme des disques locaux, gérez plusieurs dépôts distants et surveillez vos transferts - le tout depuis une interface élégante."
+        "content": "Utilisez vos clouds depuis un seul endroit : ouvrez-les comme un dossier, sauvegardez vos fichiers et gardez des dossiers identiques."
       },
       "installRclone": {
         "title": "Installer rclone",
@@ -843,8 +839,8 @@
         "allowed": "Autorisé"
       },
       "selectConfig": {
-        "title": "Sélectionnez la configuration de rclone",
-        "content": "Choisissez le fichier de configuration de rclone à utiliser : l'emplacement par défaut ou un fichier de configuration personnalisé.",
+        "title": "Vous utilisez déjà rclone ?",
+        "content": "Sinon, appuyez simplement sur Suivant. Si oui, vous pouvez continuer avec votre fichier de configuration.",
         "editText": "Coller ou modifier le texte"
       },
       "passwordRequired": {
@@ -852,26 +848,26 @@
         "content": "Votre configuration de rclone est chiffrée. Veuillez entrer le mot de passe pour le déverrouiller pour cette session."
       },
       "selectMainUi": {
-        "title": "Choisir l'interface principale",
-        "content": "Sélectionnez votre disposition d'interface préférée. Vous pouvez basculer entre les interfaces à tout moment depuis le menu ou les paramètres."
+        "title": "Que faut-il ouvrir en premier ?",
+        "content": "Vous hésitez ? Laissez tel quel. Vous pouvez passer aux autres à tout moment."
       },
       "ready": {
         "title": "Prêt à commencer !",
-        "content": "Tout est configuré et prêt à être utilisé. rclone Manager vous aidera à gérer votre stockage cloud en toute simplicité. Cliquez sur 'Commencer' pour commencer votre voyage."
+        "content": "Ensuite, vous ajoutez votre premier cloud. Tia vous aide."
       }
     },
     "uiOptions": {
       "main_menu": {
         "title": "Tableau de bord classique",
-        "description": "Aperçu avec connexions distantes, transferts actifs, actions rapides et état du système."
+        "description": "Vos clouds en un coup d’œil, et ce qui est en cours."
       },
       "nautilus": {
         "title": "Navigateur de fichiers (Nautilus)",
-        "description": "Interface dédiée à deux panneaux pour naviguer et transférer des fichiers distants."
+        "description": "Parcourez les fichiers de vos clouds, copiez-les ou déplacez-les."
       },
       "flow": {
         "title": "Espace de travail Flow",
-        "description": "Centre visuel interactif pour orchestrer des tâches automatisées et des exécutions rapides."
+        "description": "Des tâches lancées en un clic, et plusieurs tâches à la suite."
       }
     },
     "installButton": {
@@ -949,7 +945,7 @@
         "config": {
           "default": {
             "title": "Emplacement par défaut",
-            "description": "Sélectionnez cette option si vous n'avez pas de configuration personnalisée."
+            "description": "Pour les nouveaux utilisateurs et pour le fichier habituel de rclone."
           },
           "custom": {
             "title": "Un autre fichier",
@@ -2818,6 +2814,12 @@
       }
     },
     "tia": {
+      "searchFiles": "Rechercher des fichiers dans vos clouds",
+      "scopes": {
+        "all": "Pour tout",
+        "remote": "Pour toute la connexion",
+        "profile": "Pour un seul profil"
+      },
       "title": "Rechercher avec Tia",
       "placeholder": "Recherchez ou dites ce que vous voulez faire...",
       "remoteSettings": "Paramètres des dépôts distants",
@@ -2825,10 +2827,10 @@
       "addFirst": "Ajouter {{provider}}",
       "addThen": "Ensuite : {{goal}}",
       "wishes": {
-        "access": "app, application, monter, lecteur réseau, lecteur virtuel, lettre de lecteur, comme un dossier, comme un disque, comme un lecteur, finder, explorateur, sans télécharger",
-        "backup": "sauvegard, copie de sécurité, protéger, archiver, envoyer, photos, copie, envoie, archive",
-        "devices": "synchronis, garder identique, deux sens, plusieurs appareils, tous mes appareils, notes, obsidian, logseq, hors ligne, sans internet",
-        "download": "télécharger, récupérer, sur mon ordinateur, sur cet appareil, restaurer, télécharge, récupère",
+        "access": "app, application, monter, lecteur réseau, lecteur virtuel, lettre de lecteur, comme un dossier, comme un disque, comme un lecteur, finder, explorateur, sans télécharger, mount",
+        "backup": "sauvegard, copie de sécurité, protéger, archiver, envoyer, photos, copie, envoie, archive, pas perdre, perdre mes fichiers, ordinateur tombe en panne",
+        "devices": "synchronis, garder identique, deux sens, plusieurs appareils, tous mes appareils, notes, obsidian, logseq, hors ligne, sans internet, sync",
+        "download": "télécharger, récupérer, sur mon ordinateur, sur cet appareil, restaurer, télécharge, récupère, supprimé un fichier, supprimé par erreur",
         "migrate": "migrer, déplacer, passer à, transférer, changer de cloud, autre cloud, nouveau cloud, quitter, migre, déplace, transfère",
         "share": "partager, télé, tv, film, regarder, musique, dlna, webdav, réseau domestique, sur mon téléphone, à la télé",
         "explore": "vérifier, comparer, contrôler, différen, manque, jeter un œil, parcourir, vérifie, compare",
@@ -2840,6 +2842,7 @@
           "to": "vers {}, à {}, au {}, sur le {}",
           "at": "sur {}, dans {}"
         },
+        "cloud": "remote, dépôt distant, mon cloud, le cloud",
         "here": "ce dossier, ces fichiers, ceci, cela, ça, ici, dossier ouvert, dossier actuel",
         "device": "cet ordinateur, cet appareil, ce téléphone, ce pc, mon ordinateur, mon téléphone, mon appareil, mon pc",
         "homeFolder": "dossier personnel, dossier de départ, répertoire personnel",
@@ -2895,11 +2898,13 @@
         "goOn": "même en cas d'échec, même si l'une échoue, même si ça échoue",
         "only": "seulement mes, seulement les, seulement, uniquement mes, uniquement les, uniquement, juste mes, juste les",
         "except": "sauf mes {}, sauf les {}, sauf {}, à part mes {}, à part les {}, à part {}, excepté les {}, plus gros que {}, plus petits que {}, plus anciens que {}",
+        "files": "fichiers, fichier, et, ou, de type",
         "not": "ne {}, n'{}, ne pas {}, jamais {}, arrête {}, arrêter {}, arrêtez {}, annule {}, annuler {}, annulez {}",
+        "change": "change l'heure, changer l'heure, change la, changer la, change ma, changer ma, modifie l'heure, modifier l'heure, heure de la sauvegarde",
         "cannot": "en wifi, en wi-fi, par wifi, pendant la charge, en charge, chiffr, crypte, limite la vitesse, limiter la vitesse, compress"
       },
       "ask": {
-        "skip": "comment puis-je, comment faire pour, comment, où puis-je, où est, où sont, où se trouve, où, qu'est-ce que, je veux, je voudrais, pouvez-vous, peux-tu, s'il vous plaît, s'il te plaît, montre-moi, montrez-moi, afficher, ouvre, ouvrir, ouvrez, aller à, changer, modifier, activer, désactiver, régler, le, la, les, un, une, mon, ma, mes, lance, lancer, lancez, démarre, démarrer, démarrez, exécute, exécuter, supprime, supprimer, supprimez, connecte, connecter, connectez, me connecter à, ajoute, ajouter, ajoutez, relance, relancer, relancez, redémarre, redémarrer, redémarrez, renommer, renomme, renommez, dupliquer, duplique, dupliquez, cloner, clone, planifier, planifie, programmer, programme, chaque jour, tous les jours, chaque soir, tous les soirs, chaque semaine",
+        "skip": "comment puis-je, comment faire pour, comment, où puis-je, où est, où sont, où se trouve, où, qu'est-ce que, je veux, je voudrais, pouvez-vous, peux-tu, s'il vous plaît, s'il te plaît, montre-moi, montrez-moi, afficher, ouvre, ouvrir, ouvrez, aller à, changer, modifier, activer, désactiver, régler, le, la, les, un, une, mon, ma, mes, lance, lancer, lancez, démarre, démarrer, démarrez, exécute, exécuter, supprime, supprimer, supprimez, connecte, connecter, connectez, me connecter à, ajoute, ajouter, ajoutez, relance, relancer, relancez, redémarre, redémarrer, redémarrez, renommer, renomme, renommez, dupliquer, duplique, dupliquez, cloner, clone, planifier, planifie, programmer, programme, chaque jour, tous les jours, chaque soir, tous les soirs, chaque semaine, connecter, connecte",
         "failed": "pourquoi, échoue, échoué, échec, erreur, problème, ne marche pas, ne fonctionne pas, tout va bien, tout est en ordre, tout fonctionne, état|",
         "running": "arrête, arrêter, arrêtez, annule, annuler, annulez, en cours, démonte, déconnecte, éjecte, est monté, sont montés, qui est partagé, combien de temps, temps restant, quand ça finit, ça finit quand, quand sera-t-il terminé, progression, avancement, où en est, pause, tout va bien, tout est en ordre, tout fonctionne, état|",
         "next": "quand est-ce que, quand aura lieu, quand se lance, quand démarre, prochaine exécution, prochaine sauvegarde, prochaine synchronisation, programmé, planifié, automatisations, planifications",
@@ -2907,6 +2912,7 @@
         "space": "espace libre, espace restant, espace reste, espace disponible, combien d'espace, combien de place, place reste, quota, utilisation du disque, plus d'espace, plus de place, libérer de l'espace, libère de l'espace, libérer de la place, faire de la place, cloud est plein, stockage est plein, stockage plein, presque plein",
         "logs": "logs, journaux, le journal",
         "trash": "vider corbeille, vider la corbeille, vide la corbeille, videz la corbeille, vider ma corbeille, vide ma corbeille, libérer de l'espace, libère de l'espace, libérer de la place, faire de la place, cloud est plein, stockage est plein, stockage plein, presque plein",
+        "settings": "réglages du cloud, paramètres du cloud, réglages du dépôt distant",
         "edit": "modifier, modifie, modifiez, me reconnecter, reconnecte, reconnecter, changer le mot de passe de, change le mot de passe de",
         "find": "trouve, trouver, trouvez, cherche, chercher, cherchez, rechercher",
         "thanks": "merci",
@@ -2920,11 +2926,11 @@
       },
       "called": {
         "createNewRemote": "ajouter un cloud, ajoute un cloud, ajouter mon cloud, nouveau cloud, connecter un cloud, connecter mon cloud, ajouter un compte, nouveau compte",
-        "about": "mettre à jour, mise à jour, nouvelle version, quelle version, version de rclone, version de l'application",
+        "about": "mettre à jour, mise à jour, nouvelle version, quelle version, version de rclone, version de l'application, c'est quoi rclone, qu'est-ce que rclone",
         "tour": "aide, que peux-tu faire, que puis-je faire, qu'est-ce que tu sais faire, comment ça marche, bonjour, qui es-tu, tu es qui, qui êtes-vous",
         "openVault": "mot de passe, verrouiller l'application",
         "restartEngine": "redémarrer rclone, redémarre rclone, redémarrez rclone, relancer rclone, relance rclone, redémarre le moteur",
-        "wizard": "comment commencer, par où commencer, comment débuter, premiers pas, assistant",
+        "wizard": "comment commencer, par où commencer, comment débuter, premiers pas, assistant, aide, que peux-tu faire, que puis-je faire, qu'est-ce que tu sais faire, comment ça marche, bonjour, qui es-tu, tu es qui, qui êtes-vous",
         "openConfigEditor": "éditeur de configuration, modifier la configuration, modifier ma configuration",
         "openFlags": "paramètres de rclone, paramètres rclone, options de rclone",
         "openTemplateManager": "mêmes options pour, mêmes réglages pour, réutiliser les options",
@@ -2949,13 +2955,21 @@
         "notifications": "désactiver les notifications, activer les notifications, trop de notifications",
         "bandwidth_limit": "vitesse, débit, trop lent, ralenti, internet est lent, connexion est lente"
       },
+      "change": {
+        "time": "Modifier le moment de l'exécution",
+        "speed": "Modifier la limite de vitesse",
+        "speedNote": "Cette limite vaut pour tout ce que rclone transfère, pas pour une seule tâche.",
+        "which": "De quelle tâche parles-tu ?",
+        "saved": "Modifié"
+      },
       "plan": {
         "understood": "Voici ce que j'ai compris. Choisissez ce qui ne va pas pour le modifier.",
         "said": "« {{text}} »",
-        "notSaid": "Vous ne l'avez pas dit",
+        "notSaid": "Ma suggestion",
         "whichFolder": "Quel dossier ?",
         "otherFolder": "Un autre dossier...",
         "toSummary": "Voir le résumé",
+        "allSettings": "Tous les réglages",
         "ready": "Je n'ai plus de question.",
         "pick": "Choisissez d'abord ce qui manque.",
         "asks": {
@@ -2971,6 +2985,8 @@
           "other": "Il reste {{count}} questions"
         },
         "gaps": {
+          "oneWay": "Je ne peux pas garder deux clouds identiques dans les deux sens. Je copie du premier vers le second.",
+          "speed": "La limite de vitesse vaut pour toutes les tâches, je la laisse donc de côté ici. Écris « vitesse 5 MB » pour la régler.",
           "unknown": "Je n'ai pas compris ceci, je le laisse donc de côté. Pour l'instant, tout le contenu du dossier est inclus.",
           "stays": "Les fichiers restent aussi sur cet appareil : je les copie, je ne les déplace pas.",
           "noTime": "Je ne peux pas démarrer cette tâche de cette façon.",
@@ -3229,8 +3245,12 @@
       }
     },
     "wizard": {
+      "connection": {
+        "checking": "Vérification de la connexion...",
+        "failed": "Je n’arrive pas encore à ouvrir {{remote}}",
+        "fix": "Vérifier la connexion"
+      },
       "wish": {
-        "wrote": "Vous avez écrit :",
         "rest": "Vous ne l'aviez pas dit. Le reste est prêt."
       },
       "title": "Que voulez-vous faire ?",
@@ -3239,11 +3259,14 @@
       "noRemotes": "Ajoutez d'abord un stockage cloud, puis revenez ici.",
       "remoteLabel": "Quel cloud ?",
       "recommended": "Recommandé",
+      "startFailed": "Le démarrage a échoué, rien n’a donc été configuré.",
       "applyFailed": "La configuration a échoué. Vérifiez les dossiers et réessayez.",
       "hello": {
+        "added": "{{remote}} est enregistré. Que voulez-vous en faire ?",
+        "more": "Voir tout ce que je sais faire",
         "created": "{{remote}} est prêt ! Que voulez-vous en faire ?",
         "default": "Que voulez-vous faire de votre cloud ?",
-        "subtitle": "Choisissez ce que vous voulez, avec vos mots. Nous réglons le reste, et rien ne démarre sans votre accord.",
+        "subtitle": "Rien ne démarre sans votre accord.",
         "dontShow": "Ne pas ouvrir après l'ajout d'un cloud",
         "dontShowHint": "D'accord. Vous pouvez le réactiver dans Préférences › Général.",
         "job": "Que doit faire cette tâche ?",
@@ -3326,7 +3349,7 @@
           "same": "Quel que soit votre choix, rien ne change."
         },
         "where": {
-          "stream": "Ce dossier est comme une porte : vos fichiers restent dans le cloud, apparaissent ici et se téléchargent quand vous les ouvrez. Choisissez un dossier vide. Tout ce que vous y mettez est aussi enregistré dans le cloud.",
+          "stream": "Choisissez un dossier vide. Vos fichiers restent dans le cloud et se téléchargent quand vous les ouvrez. Ce que vous mettez dans ce dossier est aussi enregistré dans le cloud.",
           "twoWay": "Vous pouvez choisir un dossier que vous utilisez déjà. La première fois, il est comparé au cloud et les deux sont fusionnés, sans rien supprimer. Ensuite, un changement d'un côté, y compris la suppression d'un fichier, se retrouve de l'autre.",
           "mirror": "Le dossier du cloud deviendra une copie exacte du vôtre. Les fichiers qu'il contient et qui ne sont pas dans votre dossier seront supprimés. Le plus sûr est de choisir un dossier du cloud neuf ou vide.",
           "streamWindows": "Le cloud apparaît dans l'Explorateur de fichiers comme un lecteur, à la façon d'une clé USB. Vos fichiers restent dans le cloud et se téléchargent quand vous les ouvrez. Vous pouvez aussi choisir un dossier à la place. Tout ce que vous y mettez est aussi enregistré dans le cloud."
@@ -3398,7 +3421,6 @@
         "newJobHint": "Répondez à quelques questions et elle rejoint le flux de travail."
       },
       "where": {
-        "heading": "Où ?",
         "target": "Où les fichiers doivent-ils aller ?",
         "targetCompare": "Avec quel cloud faut-il le comparer ?",
         "noOtherRemote": "Ajoutez d'abord votre nouveau cloud, puis revenez ici.",
@@ -3440,7 +3462,7 @@
         "portUseFree": "Utiliser le port {{port}}"
       },
       "review": {
-        "heading": "Voici ce qui va se passer",
+        "heading": "Comment ça marche ?",
         "advanced": "Ouvrir dans l'éditeur complet",
         "start": "Configurer et démarrer",
         "firstRun": "La première exécution compare les deux côtés et les fusionne. Cela peut prendre un moment, et rien n'est supprimé.",
@@ -3536,7 +3558,6 @@
         "streamSavesSpace": "Votre cloud contient {{cloud}} et cet appareil a {{free}} de libre : c'est donc le bon choix, seuls les fichiers ouverts prennent de la place."
       },
       "preview": {
-        "title": "Voir d'abord ce qui va se passer",
         "description": "Un essai compare les deux côtés et liste chaque fichier qu'il copierait, remplacerait ou supprimerait. Aucun fichier n'est modifié.",
         "run": "Montrer ce qui va changer",
         "running": "Comparaison des fichiers…",
@@ -3651,6 +3672,8 @@
         "invalidCron": "Cette planification n'est pas encore complète. Choisissez l'une des options ci-dessus."
       },
       "details": {
+        "filesOnly": "Uniquement ces types de fichiers :",
+        "filesExcept": "Tout sauf ces types de fichiers :",
         "cache": "Les fichiers que vous ouvrez restent sur cet appareil jusqu'à {{age}}, en utilisant au plus {{size}} de disque.",
         "writeBack": "Vos modifications sont envoyées dans le cloud après {{time}}.",
         "minFree": "Le cache cesse de grandir quand il reste moins de {{size}} de libre sur le disque.",
@@ -4128,7 +4151,8 @@
     "emptyState": {
       "title": "RClone Manager",
       "description": "Gérez facilement vos dépôts distants.",
-      "configFile": "Vous utilisez déjà rclone ? Choisissez votre fichier de configuration",
+      "already": "Vous utilisez déjà rclone ?",
+      "configFile": "Choisir votre fichier de configuration rclone",
       "configFileHint": "L'application travaille alors avec ce fichier même ; il n'est pas copié."
     },
     "options": {
@@ -4145,11 +4169,9 @@
     "deleteRemote": {
       "title": "Supprimer le dépôt distant",
       "message": "Êtes-vous sûr de vouloir supprimer '{{name}}' ? Cette action est irréversible.",
-      "activeOperationsTitle": "Opérations actives en cours",
-      "activeOperationsDesc": "Les opérations actives suivantes sont en cours d'exécution sur ce dépôt distant et seront interrompues :",
-      "willUnmount": "Sera démonté",
-      "willStop": "Sera arrêté",
-      "willCancel": "Sera annulé",
+      "filesStay": "Vos fichiers dans le cloud sont conservés. Seuls la connexion et ses réglages sont supprimés de cette application.",
+      "deletedTitle": "Ceci sera supprimé avec lui",
+      "activeOperationsTitle": "Ceci va s’arrêter maintenant",
       "savedProfilesTitle": "Profils enregistrés ({{count}})",
       "quickRunsTitle": "Quick Runs associés ({{count}})",
       "automationsTitle": "Automatisations planifiées ({{count}})",

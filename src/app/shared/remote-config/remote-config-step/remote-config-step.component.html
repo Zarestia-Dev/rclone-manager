@@ -102,15 +102,6 @@
           <h2 class="truncate" [title]="selected?.label || remoteType">
             {{ selected ? typeTitle(selected) : remoteType }}
           </h2>
-          @if (providerTier(); as tier) {
-            <span
-              appPill
-              size="xs"
-              [tone]="tier.tone"
-              [attr.title]="'wizards.remoteConfig.providerOverview.supportTier' | translate"
-              >{{ tier.label }}</span
-            >
-          }
         </div>
         @if (providerOverview()) {
           <button
@@ -136,6 +127,15 @@
           <h3 class="section-title">
             {{ 'wizards.remoteConfig.providerOverview.title' | translate }}
           </h3>
+          @if (providerTier(); as tier) {
+            <span
+              appPill
+              size="xs"
+              [tone]="tier.tone"
+              [attr.title]="'wizards.remoteConfig.providerOverview.supportTier' | translate"
+              >{{ tier.label }}</span
+            >
+          }
           <p>
             {{
               (overview.Virtual
@@ -290,40 +290,44 @@
               {{ 'wizards.remoteConfig.advancedOptions' | translate }}
             </button>
           }
-          <div class="mode-actions ml-auto">
-            @if (showCommandField()) {
-              @let showCmdOpts = showCommandOptions();
-              @let cmdLabel =
-                (showCmdOpts
-                  ? 'wizards.remoteConfig.hideCommandOptions'
-                  : 'wizards.remoteConfig.showCommandOptions'
+          @if (showsExpertTools()) {
+            <div class="mode-actions ml-auto">
+              @if (showCommandField()) {
+                @let showCmdOpts = showCommandOptions();
+                @let cmdLabel =
+                  (showCmdOpts
+                    ? 'wizards.remoteConfig.hideCommandOptions'
+                    : 'wizards.remoteConfig.showCommandOptions'
+                  ) | translate;
+                <button
+                  type="button"
+                  class="action-button"
+                  (click)="showCommandOptions.set(!showCmdOpts)"
+                  [attr.title]="cmdLabel"
+                  [attr.aria-label]="cmdLabel"
+                  [attr.aria-pressed]="showCmdOpts"
+                >
+                  <mat-icon svgIcon="gear" />
+                </button>
+              }
+
+              @let jsonLabel =
+                (showJson
+                  ? 'wizards.remoteConfig.switchToForm'
+                  : 'wizards.remoteConfig.switchToJson'
                 ) | translate;
               <button
                 type="button"
                 class="action-button"
-                (click)="showCommandOptions.set(!showCmdOpts)"
-                [attr.title]="cmdLabel"
-                [attr.aria-label]="cmdLabel"
-                [attr.aria-pressed]="showCmdOpts"
+                (click)="uiStateService.toggleShowJsonMode()"
+                [attr.title]="jsonLabel"
+                [attr.aria-label]="jsonLabel"
+                [attr.aria-pressed]="showJson"
               >
-                <mat-icon svgIcon="gear" />
+                <mat-icon svgIcon="code" />
               </button>
-            }
-
-            @let jsonLabel =
-              (showJson ? 'wizards.remoteConfig.switchToForm' : 'wizards.remoteConfig.switchToJson')
-                | translate;
-            <button
-              type="button"
-              class="action-button"
-              (click)="uiStateService.toggleShowJsonMode()"
-              [attr.title]="jsonLabel"
-              [attr.aria-label]="jsonLabel"
-              [attr.aria-pressed]="showJson"
-            >
-              <mat-icon svgIcon="code" />
-            </button>
-          </div>
+            </div>
+          }
         }
       </div>
       @if (!optionsCollapsed()) {

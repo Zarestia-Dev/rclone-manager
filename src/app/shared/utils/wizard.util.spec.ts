@@ -910,7 +910,7 @@ describe('where the wizard keeps its setups', () => {
           },
         },
       },
-      addedVfsProfile: 'Drive mount',
+      addedHelpers: { vfsConfigs: 'Drive mount' },
     });
   });
 
@@ -990,9 +990,35 @@ describe('where the wizard keeps its setups', () => {
       ['another value', { vfs_cache_mode: 'full', vfs_read_chunk_streams: 4 }],
     ])('adds a VFS profile next to a Default one with %s', (_, vfs) => {
       const save = plan(unused, vfs);
-      expect(save?.addedVfsProfile).toBe('Drive mount');
+      expect(save?.addedHelpers).toEqual({ vfsConfigs: 'Drive mount' });
       expect(save?.settings['vfsConfigs']['Default']).toBe(vfs);
     });
+  });
+
+  it('keeps the kinds of files in a filter profile', () => {
+    const plan = resolvePlan('backup', { deleted: 'keep' });
+    const input =
+      plan &&
+      buildPlanQuickRun(
+        plan,
+        {
+          remoteName: 'drive',
+          remotePath: 'Docs',
+          localPath: '/docs',
+          files: { mode: 'only', types: ['pdf'] },
+        },
+        'Docs'
+      );
+    const filter = { include: ['*.pdf'], ignore_case: true };
+    expect(input?.config.rclone['filter']).toEqual(filter);
+    const save =
+      input && buildPlanProfile(input, { filterConfigs: { Default: { max_size: '1G' } } });
+    expect(save?.settings['filterConfigs']).toEqual({ Default: { max_size: '1G' }, Docs: filter });
+    expect(save?.settings['copyConfigs']['Docs']).toEqual({
+      app: { cronEnabled: true, cronExpression: '0 18 * * *', filterProfile: 'Docs' },
+      rclone: { srcFs: '/docs', dstFs: 'drive:Docs' },
+    });
+    expect(save?.addedHelpers).toEqual({ filterConfigs: 'Docs' });
   });
 
   it('gives nothing for an operation without profiles', () => {
@@ -1293,6 +1319,12 @@ describe('a wish', () => {
     expect(find({ cloud: { remote: 'box' } })).toBeUndefined();
     expect(find({ localPath: '/home/me/Music' })).toBeUndefined();
     expect(find({ localPath: undefined })).toBeUndefined();
+    const other = setup?.operationType === 'sync' ? 'copy' : 'sync';
+    const mirror = { answers: { deleted: 'mirror' } };
+    expect(!!find(mirror)).toBe(setup?.operationType === 'sync');
+    const changed = setup && { ...setup, operationType: other as 'copy' | 'sync' };
+    const wish = job('backup', { localPath, cloud: { remote: 'drive' }, ...mirror });
+    expect(!!findWishedSetup(changed ? [changed] : [], wish)).toBe(other === 'sync');
   });
 });
 

@@ -3668,7 +3668,7 @@
         "help": "Kullanıcı adı.\n\nNTLM kimlik doğrulaması kullanılıyorsa, kullanıcı adı 'Domain\\Kullanıcı' formatında olmalıdır."
       },
       "vendor": {
-        "title": "Satıcı (Vendor)",
+        "title": "Hizmet türü (Vendor)",
         "help": "Kullandığınız WebDAV sitesinin/hizmetinin/yazılımının adı."
       }
     },

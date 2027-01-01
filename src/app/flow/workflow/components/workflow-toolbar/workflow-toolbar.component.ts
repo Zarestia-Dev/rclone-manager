@@ -1,5 +1,5 @@
 import { Component, ChangeDetectionStrategy, computed, inject, output, input } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { LowerCasePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDividerModule } from '@angular/material/divider';
@@ -14,7 +14,7 @@ import { WorkflowTemplate } from '../../types/workflow.types';
 @Component({
   selector: 'app-workflow-toolbar',
   imports: [
-    CommonModule,
+    LowerCasePipe,
     FormsModule,
     MatIconModule,
     MatDividerModule,

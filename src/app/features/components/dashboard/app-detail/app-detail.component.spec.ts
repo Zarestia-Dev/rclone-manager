@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import { formatDate } from 'src/app/services/i18n/locale-format';
 import { computed, Signal, signal } from '@angular/core';
 import { of } from 'rxjs';
 
@@ -649,7 +650,7 @@ describe('AppDetailComponent', () => {
         watchDelay: 0,
         watchChangedOnly: true,
       });
-      expect(component.nextRunFormatted()).toBe(new Date(nextRun).toLocaleString());
+      expect(component.nextRunFormatted()).toBe(formatDate('en-US', nextRun));
       expect(component.enrichedProfiles()[0]).toMatchObject({
         status: 'scheduled',
         hasSchedule: true,

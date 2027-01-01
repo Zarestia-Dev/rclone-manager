@@ -1,12 +1,20 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MatDialogRef } from '@angular/material/dialog';
 import { Observable, of } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TiaGuideService } from 'src/app/services/ui/tia-guide.service';
+import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
+import { TiaPlanService } from '../tia/tia-plan.service';
+import { WizardChain } from './wizard-chain';
+import { WizardDone } from './wizard-done';
+import { WizardDryRun } from './wizard-dry-run';
+import { WizardShare } from './wizard-share';
 import { WizardState } from './wizard.state';
+import { WizardWhen } from './wizard-when';
+import { TiaAdviceService } from '../tia/tia-advice.service';
 import { NavigationDispatcherService } from 'src/app/services/ui/navigation-dispatcher.service';
 import {
   UploadsWaitingError,
@@ -48,6 +56,7 @@ describe('WizardState', () => {
   const mountPluginMissing = signal(false);
   const mountPluginCheckSkipped = signal(false);
   const wizard = {
+    checkConnection: vi.fn(),
     loadEnvironment: vi.fn(),
     cloudUsage: vi.fn(),
     localFree: vi.fn(),
@@ -70,6 +79,7 @@ describe('WizardState', () => {
     job: vi.fn(),
     openFolder: vi.fn(),
     installMountPlugin: vi.fn(),
+    canInstallFor: vi.fn(),
     undo: vi.fn(),
     planProfile: vi.fn(),
     loadSetups: vi.fn(),
@@ -81,8 +91,9 @@ describe('WizardState', () => {
   const openQuickRunEditor = vi.fn();
   const openRemoteConfig = vi.fn();
   const openJobDetail = vi.fn();
-  const openTia = vi.fn();
-  let standalone = false;
+  const query = signal('');
+  const setups = signal<never[]>([]);
+  const loadSetups = async (): Promise<void> => setups.set(await wizard.loadSetups());
   const confirmModal = vi.fn();
   const navigateToRemote = vi.fn();
   const navigateToQuickRun = vi.fn();
@@ -98,10 +109,36 @@ describe('WizardState', () => {
           provide: MatDialogRef,
           useValue: { close, afterClosed: (): Observable<undefined> => of(undefined) },
         },
-        { provide: MAT_DIALOG_DATA, useValue: data },
+        WizardState,
+        WizardWhen,
+        WizardShare,
+        WizardDryRun,
+        WizardDone,
+        WizardChain,
+        { provide: TiaAdviceService, useValue: { folderSize: wizard.folderSize } },
+        {
+          provide: TiaPlanService,
+          useValue: {
+            setup: signal(data),
+            query,
+            setups,
+            loadSetups,
+            setupsReady: loadSetups(),
+          },
+        },
+        {
+          provide: UiStateService,
+          useValue: { activeWorkspace: signal((data as { view?: string } | null)?.view) },
+        },
         {
           provide: WizardService,
-          useValue: { ...wizard, mountPluginMissing, mountPluginCheckSkipped },
+          useValue: {
+            ...wizard,
+            mountPluginMissing,
+            mountPluginCheckSkipped,
+            suggestName: (goal: string, remote: string, folder: string): string =>
+              folder ? `${remote} ${goal} (${folder})` : `${remote} ${goal}`,
+          },
         },
         { provide: RemoteFacadeService, useValue: { openRemoteInFiles } },
         { provide: WorkflowStateService, useValue: { appendJob } },
@@ -111,7 +148,7 @@ describe('WizardState', () => {
         },
         {
           provide: QuickRunService,
-          useValue: { generateUniqueQuickRunName: (base: string): string => base, quickRuns },
+          useValue: { quickRuns },
         },
         {
           provide: ModalService,
@@ -119,8 +156,6 @@ describe('WizardState', () => {
             openQuickRunEditor,
             openRemoteConfig,
             openJobDetail,
-            openTia,
-            isDialogStandalone: (): boolean => standalone,
           },
         },
         {
@@ -147,15 +182,9 @@ describe('WizardState', () => {
         },
       ],
     });
-    const component = TestBed.runInInjectionContext(() => new WizardState());
+    const component = TestBed.inject(WizardState);
     await component.load();
     return component;
-  };
-
-  /** From the folders to the review, through the schedule step when there is one. */
-  const toReview = (component: WizardState): void => {
-    component.afterWhere();
-    if (component.step() === 'when') component.toReview();
   };
 
   /** Lets the fire-and-forget measurements and folder loads settle. */
@@ -172,10 +201,8 @@ describe('WizardState', () => {
     openQuickRunEditor.mockReset();
     openRemoteConfig.mockReset();
     openJobDetail.mockReset();
-    openTia.mockReset();
     appendJob.mockReset();
     quickRuns.set([]);
-    standalone = false;
     confirmModal.mockReset().mockResolvedValue(true);
     navigateToRemote.mockReset();
     navigateToQuickRun.mockReset();
@@ -266,57 +293,54 @@ describe('WizardState', () => {
 
     it('asks only what is missing, then shows the summary', async () => {
       const component = await create({ wish: wish(job()) });
-      expect(component.step()).toBe('question');
+      expect(component.step()).toBe('form');
       expect(component.asksTheRest()).toBe(true);
       component.answer('keep');
       await settle();
-      expect(component.step()).toBe('review');
+      expect(component.step()).toBe('form');
       expect(component.remoteName()).toBe('onedrive');
       expect(component.localPath()).toBe('/home/me/Documents');
       expect(component.remotePath()).toBe('Documents');
-      expect(component.schedule().cron).toBe('0 20 * * *');
+      expect(component.when.schedule().cron).toBe('0 20 * * *');
     });
 
     it('opens on the summary when everything is written', async () => {
       const component = await create({ wish: wish(job({ answers: { deleted: 'mirror' } })) });
-      expect(component.step()).toBe('review');
+      expect(component.step()).toBe('form');
       expect(component.plan()?.operationType).toBe('sync');
       expect(component.isLoading()).toBe(false);
       // Every step is there to go back to, with the times and the folders of the sentence.
       component.back();
-      expect(component.step()).toBe('when');
+      expect(component.step()).toBe('form');
       component.back();
-      expect(component.step()).toBe('where');
-      component.afterWhere();
-      expect(component.step()).toBe('review');
+      expect(component.step()).toBe('form');
+      expect(component.step()).toBe('form');
     });
 
     it('stops at the folders when one is missing', async () => {
       const component = await create({
         wish: wish(job({ localPath: undefined, answers: { deleted: 'keep' } })),
       });
-      expect(component.step()).toBe('where');
+      expect(component.step()).toBe('form');
       component.chooseHomeFolder('Notes');
-      component.afterWhere();
-      expect(component.step()).toBe('review');
+      expect(component.step()).toBe('form');
     });
 
     it('stops at a folder that is not there, and goes on with another one', async () => {
       wizard.isLocalFolderMissing.mockImplementation(async (path: string) => path.includes('Gone'));
       const gone = { localPath: '/home/me/Gone', answers: { deleted: 'mirror' } };
       const component = await create({ wish: wish(job(gone)) });
-      expect(component.step()).toBe('where');
+      expect(component.step()).toBe('form');
       expect(component.localMissing()).toBe(true);
       component.chooseHomeFolder('Notes');
       expect(component.localMissing()).toBe(false);
-      component.afterWhere();
-      expect(component.step()).toBe('review');
+      expect(component.step()).toBe('form');
     });
 
     it('does not look for a folder that a two-way copy makes', async () => {
       wizard.isLocalFolderMissing.mockResolvedValue(true);
       const component = await create({ wish: wish(job({ goal: 'devices' })) });
-      expect(component.step()).toBe('review');
+      expect(component.step()).toBe('form');
       expect(component.localMissing()).toBe(false);
     });
 
@@ -324,7 +348,7 @@ describe('WizardState', () => {
       const component = await create({
         wish: wish(job({ goal: 'share', localPath: undefined, answers: { device: 'folder' } })),
       });
-      expect(component.step()).toBe('where');
+      expect(component.step()).toBe('form');
     });
 
     it('keeps the two clouds of a copy apart', async () => {
@@ -338,7 +362,7 @@ describe('WizardState', () => {
           })
         ),
       });
-      expect(component.step()).toBe('review');
+      expect(component.step()).toBe('form');
       expect([component.remoteName(), component.targetRemote(), component.targetPath()]).toEqual([
         'onedrive',
         'drive',
@@ -352,7 +376,7 @@ describe('WizardState', () => {
         remoteName: 'onedrive',
         wish: wish(job({ cloud: { provider: 'onedrive' }, answers: { deleted: 'keep' } })),
       });
-      expect(component.step()).toBe('review');
+      expect(component.step()).toBe('form');
       expect(component.remoteName()).toBe('onedrive');
 
       TestBed.resetTestingModule();
@@ -361,14 +385,14 @@ describe('WizardState', () => {
         remoteName: 'onedrive',
         wish: wish(job({ cloud: {}, answers: { deleted: 'keep' } })),
       });
-      expect(unnamed.step()).toBe('review');
+      expect(unnamed.step()).toBe('form');
       expect(unnamed.remoteName()).toBe('onedrive');
     });
 
     it('takes the open place along when another cloud is added from the folders', async () => {
       const migrate = job({ goal: 'migrate', localPath: undefined, answers: { keepOld: 'keep' } });
       const component = await create({ wish: wish(migrate) });
-      expect(component.step()).toBe('where');
+      expect(component.step()).toBe('form');
       component.addRemote();
       expect(openRemoteConfig).toHaveBeenCalledExactlyOnceWith({
         wizardResume: { wish: wish({ ...migrate, target: {} }) },
@@ -379,17 +403,17 @@ describe('WizardState', () => {
       const component = await create({
         wish: wish(job(), job({ localPath: '/home/me/Notes' })),
       });
-      expect(component.step()).toBe('question');
+      expect(component.step()).toBe('form');
       expect(component.jobOnly()).toBe(true);
       component.answer('keep');
       await settle();
       await settle();
       expect(component.step()).toBe('chain');
-      expect(component.chain().map(({ kind }) => kind)).toEqual(['new', 'new']);
-      expect(component.chainGoesOn()).toBe(true);
-      expect(component.chainNotifies()).toBe(true);
-      component.step.set('when');
-      expect(component.schedule().cron).toBe('0 20 * * *');
+      expect(component.chain.jobs().map(({ kind }) => kind)).toEqual(['new', 'new']);
+      expect(component.chain.goesOn()).toBe(true);
+      expect(component.chain.notifies()).toBe(true);
+      component.step.set('chain');
+      expect(component.when.schedule().cron).toBe('0 20 * * *');
     });
 
     it('uses a setup that is there for a job of a workflow', async () => {
@@ -410,32 +434,43 @@ describe('WizardState', () => {
       });
       await settle();
       expect(component.step()).toBe('chain');
-      expect(component.chain().map(({ name }) => name)[0]).toBe('Papers');
-      expect(component.chain()).toHaveLength(2);
+      expect(component.chain.jobs().map(({ name }) => name)[0]).toBe('Papers');
+      expect(component.chain.jobs()).toHaveLength(2);
     });
 
     it('is over once the user picks something else', async () => {
       const component = await create({ wish: wish(job()) });
-      component.back();
-      expect(component.step()).toBe('goal');
       component.chooseGoal('backup');
       expect(component.wish()).toBeNull();
       component.answer('keep');
       await settle();
-      expect(component.step()).toBe('where');
+      expect(component.step()).toBe('form');
       expect(component.localPath()).toBe('');
     });
 
-    it('goes back to Tia with the text, unless it has a window of its own', async () => {
+    it('goes back to the box with the text, in the same panel', async () => {
       const component = await create({ wish: wish(job()) });
-      expect(component.canWriteToTia).toBe(true);
-      await component.writeToTia();
-      expect(close).toHaveBeenCalledOnce();
-      expect(openTia).toHaveBeenCalledExactlyOnceWith({ query: 'back up my documents' });
+      component.back();
+      expect(query()).toBe('back up my documents');
+      expect(TestBed.inject(TiaPlanService).setup()).toBeNull();
+      expect(close).not.toHaveBeenCalled();
+    });
 
-      TestBed.resetTestingModule();
-      standalone = true;
-      expect((await create({ wish: wish(job()) })).canWriteToTia).toBe(false);
+    it('is started at once when the card left nothing open', async () => {
+      wizard.apply.mockResolvedValue({ destination: 'profile', name: 'n', execution: {} });
+      const whole = wish(job({ answers: { deleted: 'keep' } }));
+      const component = await create({ wish: whole, start: true });
+      await component.init();
+      expect(wizard.apply).toHaveBeenCalledOnce();
+      expect(wizard.apply.mock.calls[0][2]).toMatchObject({ startWithDevice: false });
+      expect(component.step()).toBe('done');
+    });
+
+    it('is not started while something is missing', async () => {
+      const component = await create({ wish: wish(job()), start: true });
+      await component.init();
+      expect(wizard.apply).not.toHaveBeenCalled();
+      expect(component.question()).toBe('deleted');
     });
   });
 
@@ -466,7 +501,7 @@ describe('WizardState', () => {
     component.chooseGoal('access');
     expect(component.question()).toBeNull();
     await settle();
-    expect(component.step()).toBe('where');
+    expect(component.step()).toBe('form');
     expect(component.plan()?.operationType).toBe('mount');
     expect(wizard.defaultLocalPath).toHaveBeenCalledWith('drive', 'mount');
     expect(component.localPath()).toBe('/home/me/drive');
@@ -490,7 +525,12 @@ describe('WizardState', () => {
 
     expect(await aboutOf('access')).toBe('stream');
     expect(await aboutOf('devices')).toBe('twoWay');
-    expect(await aboutOf('backup', 'mirror')).toBe('mirror');
+    TestBed.resetTestingModule();
+    const mirror = await create();
+    mirror.chooseGoal('backup');
+    mirror.answer('mirror', 'deleted');
+    expect(mirror.whereAbout()).toBe('mirror');
+    TestBed.resetTestingModule();
     expect(await aboutOf('backup', 'keep')).toBeNull();
   });
 
@@ -611,23 +651,39 @@ describe('WizardState', () => {
     expect(component.inspectOp()).toBeNull();
   });
 
-  it('goes back from a question to the goals', async () => {
-    const component = await create();
-    component.chooseGoal('backup');
-    expect(component.question()).toBe('deleted');
-    component.back();
-    expect(component.step()).toBe('goal');
+  it('says that a cloud it was opened with cannot be read, and tries again', async () => {
+    wizard.checkConnection.mockRejectedValueOnce('no route');
+    const component = await create({ created: true, remoteName: 'drive' });
+    await settle();
+    expect(component.connectionError()).toContain('no route');
+    wizard.checkConnection.mockResolvedValue(undefined);
+    await component.checkConnection();
+    expect(component.connectionError()).toBeNull();
   });
 
-  it('returns from the folders to the last question', async () => {
+  it('shows the first goals only, and the others when asked', async () => {
+    const component = await create();
+    expect(component.shownGoals().map(({ id }) => id)).toEqual(['access', 'backup']);
+    component.showsAllGoals.set(true);
+    expect(component.shownGoals()).toEqual(component.goals());
+    expect(component.hasMoreGoals()).toBe(false);
+  });
+
+  it('takes for granted that a backup deletes nothing', async () => {
     const component = await create();
     component.chooseGoal('backup');
-    component.answer('keep');
-    await settle();
-    expect(component.step()).toBe('where');
+    expect(component.answers()).toEqual({ deleted: 'keep' });
+    expect(component.warnings()).toEqual([]);
+    component.answer('mirror', 'deleted');
+    expect(component.warnings().length).toBeGreaterThan(0);
+  });
+
+  it('goes back from a question to the goals', async () => {
+    const component = await create();
+    component.chooseGoal('share');
+    expect(component.question()).toBe('device');
     component.back();
-    expect(component.step()).toBe('question');
-    expect(component.question()).toBe('deleted');
+    expect(component.step()).toBe('goal');
   });
 
   it('keeps the folders when only an answer changes, and asks again for another goal', async () => {
@@ -639,13 +695,11 @@ describe('WizardState', () => {
     const localPath = component.localPath();
     expect(localPath).toContain('Notes');
 
-    component.back();
-    component.answer('mirror');
+    component.answer('mirror', 'deleted');
     await settle();
-    expect(component.step()).toBe('where');
+    expect(component.step()).toBe('form');
     expect(component.localPath()).toBe(localPath);
 
-    component.back();
     component.back();
     component.chooseGoal('devices');
     await settle();
@@ -656,7 +710,7 @@ describe('WizardState', () => {
     const component = await create();
     component.chooseGoal('download');
     await settle();
-    expect(component.step()).toBe('where');
+    expect(component.step()).toBe('form');
     expect(component.plan()?.operationType).toBe('copy');
     component.back();
     expect(component.step()).toBe('goal');
@@ -671,31 +725,17 @@ describe('WizardState', () => {
     expect(openRemoteInFiles).toHaveBeenCalledWith('drive', undefined);
   });
 
-  it('opens the file browser before closing a wizard that has a window of its own', async () => {
-    standalone = true;
-    const calls: string[] = [];
-    openRemoteInFiles.mockImplementation(async () => void calls.push('open'));
-    close.mockImplementation(() => void calls.push('close'));
-    const component = await create();
-    component.chooseGoal('explore');
-    component.answer('browse');
-    await settle();
-    expect(calls).toEqual(['open', 'close']);
-  });
-
   describe('the back button of the system', () => {
-    it('closes the wizard on its first screen and goes one step back on any other', async () => {
+    it('closes the panel on its first screen and goes back to it from a setup', async () => {
       const component = await create();
       expect(layer.open()).toBe(false);
 
       component.chooseGoal('backup');
       component.answer('keep');
       await settle();
-      expect(component.step()).toBe('where');
+      expect(component.step()).toBe('form');
       expect(layer.open()).toBe(true);
 
-      layer.close();
-      expect(component.step()).toBe('question');
       layer.close();
       expect(component.step()).toBe('goal');
       expect(layer.open()).toBe(false);
@@ -714,7 +754,6 @@ describe('WizardState', () => {
       const component = await create();
       component.chooseGoal('download');
       await settle();
-      toReview(component);
       wizard.apply.mockResolvedValue({
         quickRun: { id: 'qr', name: 'n' },
         execution: { executeId: 'e' },
@@ -734,7 +773,6 @@ describe('WizardState', () => {
       component.answer('keep');
       await settle();
       component.localGroup.controls.path.setValue('/home/me/Docs');
-      component.afterWhere();
       expect(component.remotePath()).toBe('Docs');
       await component.openInFiles();
       expect(openRemoteInFiles).toHaveBeenCalledWith('drive', 'drive:Docs');
@@ -756,19 +794,14 @@ describe('WizardState', () => {
       component.chooseGoal('explore');
       component.answer('compareClouds');
       await settle();
-      expect(component.browseLabel()).toBe('');
-      expect(component.doneMain()).toBe('where');
+      expect(TestBed.inject(WizardDone).browseLabel()).toBe('');
+      expect(TestBed.inject(WizardDone).doneMain()).toBe('where');
 
-      const backup = await (async (): Promise<WizardState> => {
-        TestBed.resetTestingModule();
-        const c = await create();
-        c.chooseGoal('migrate');
-        c.answer('keep');
-        await settle();
-        c.targetGroup.controls.path.setValue('old');
-        return c;
-      })();
-      expect(backup.browseLabel()).toBe('onedrive › old');
+      component.chooseGoal('migrate');
+      component.answer('keep');
+      await settle();
+      component.targetGroup.controls.path.setValue('old');
+      expect(TestBed.inject(WizardDone).browseLabel()).toBe('onedrive › old');
     });
 
     it('has no cloud to browse after a check, and says what a check does', async () => {
@@ -778,7 +811,7 @@ describe('WizardState', () => {
       await settle();
       expect(component.browseTarget()).toBeNull();
       component.result.set({ execution: {} } as never);
-      expect(component.doneKey()).toBe('checkStarted');
+      expect(TestBed.inject(WizardDone).doneKey()).toBe('checkStarted');
       await component.openInFiles();
       expect(openRemoteInFiles).not.toHaveBeenCalled();
       expect(close).not.toHaveBeenCalled();
@@ -808,7 +841,6 @@ describe('WizardState', () => {
       component.chooseGoal('explore');
       component.answer('compareClouds');
       await settle();
-      component.afterWhere();
       wizard.apply.mockResolvedValue({
         destination: 'quick_run',
         name: 'drive check',
@@ -817,8 +849,8 @@ describe('WizardState', () => {
       });
       await component.apply();
       expect(component.step()).toBe('done');
-      expect(component.resultJob()).toBe(job);
-      component.openRun();
+      expect(TestBed.inject(WizardDone).resultJob()).toBe(job);
+      TestBed.inject(WizardDone).openRun();
       expect(close).toHaveBeenCalled();
       expect(openJobDetail).toHaveBeenCalledWith(job);
     });
@@ -828,7 +860,6 @@ describe('WizardState', () => {
       const component = await create();
       component.chooseGoal('access');
       await settle();
-      toReview(component);
       wizard.apply.mockResolvedValue({
         destination: 'quick_run',
         name: 'mount',
@@ -836,7 +867,7 @@ describe('WizardState', () => {
         execution: { executeId: 'e1' },
       });
       await component.apply();
-      expect(component.resultJob()).toBeUndefined();
+      expect(TestBed.inject(WizardDone).resultJob()).toBeUndefined();
     });
 
     it('says why a setup could not be taken back, in the words of the app', async () => {
@@ -846,7 +877,6 @@ describe('WizardState', () => {
       component.answer('keep');
       await settle();
       component.localGroup.controls.path.setValue('/home/me/Docs');
-      toReview(component);
       wizard.apply.mockResolvedValue({
         destination: 'quick_run',
         name: 'drive backup',
@@ -855,9 +885,9 @@ describe('WizardState', () => {
       });
       await component.apply();
       wizard.undo.mockRejectedValue('device busy');
-      await component.undo();
-      expect(component.undoState()).toBe('failed');
-      expect(component.undoReason()).toBe('translated:device busy');
+      await TestBed.inject(WizardDone).undo();
+      expect(TestBed.inject(WizardDone).undoState()).toBe('failed');
+      expect(TestBed.inject(WizardDone).undoReason()).toBe('translated:device busy');
     });
 
     it('reads what is set up again once something was added or taken back', async () => {
@@ -866,7 +896,6 @@ describe('WizardState', () => {
       component.answer('keep');
       await settle();
       component.localGroup.controls.path.setValue('/home/me/Docs');
-      toReview(component);
       wizard.loadSetups.mockClear();
       wizard.apply.mockResolvedValue({
         destination: 'quick_run',
@@ -879,7 +908,7 @@ describe('WizardState', () => {
       expect(wizard.loadSetups).toHaveBeenCalledTimes(1);
 
       wizard.undo.mockResolvedValue(undefined);
-      await component.undo();
+      await TestBed.inject(WizardDone).undo();
       await settle();
       expect(wizard.loadSetups).toHaveBeenCalledTimes(2);
     });
@@ -924,9 +953,9 @@ describe('WizardState', () => {
     component.chooseGoal('share');
     component.answer('folder');
     await settle();
-    expect(component.shareUser()).toBe('drive');
+    expect(component.share.user()).toBe('drive');
     expect(component.whereValid()).toBe(false);
-    component.sharePassword.set('secret');
+    component.share.password.set('secret');
     expect(component.whereValid()).toBe(true);
   });
 
@@ -941,25 +970,25 @@ describe('WizardState', () => {
 
     it('starts a WebDAV share on the usual port, read-only, and knows where this machine is', async () => {
       const component = await toShare('folder');
-      expect(component.sharePort()).toBe(8080);
-      expect(component.shareReadOnly()).toBe(true);
-      expect(component.network()).toEqual({ hostName: 'my-pc', addresses: ['192.168.1.20'] });
+      expect(component.share.port()).toBe(8080);
+      expect(component.share.readOnly()).toBe(true);
+      expect(component.share.network()).toEqual({ hostName: 'my-pc', addresses: ['192.168.1.20'] });
     });
 
     it('needs a port a normal user can bind', async () => {
       const component = await toShare('folder');
-      component.sharePassword.set('secret');
+      component.share.password.set('secret');
       expect(component.whereValid()).toBe(true);
       for (const bad of [80, 70000, 0]) {
-        component.setSharePort(bad);
-        expect(component.sharePortValid()).toBe(false);
+        component.share.setPort(bad);
+        expect(component.share.portValid()).toBe(false);
         expect(component.whereValid()).toBe(false);
       }
-      component.setSharePort('9090');
-      expect(component.sharePort()).toBe(9090);
+      component.share.setPort('9090');
+      expect(component.share.port()).toBe(9090);
       expect(component.whereValid()).toBe(true);
-      component.setSharePort('abc');
-      expect(component.sharePort()).toBe(9090);
+      component.share.setPort('abc');
+      expect(component.share.port()).toBe(9090);
     });
 
     it('quietly moves the default port to a free one without a warning', async () => {
@@ -967,12 +996,12 @@ describe('WizardState', () => {
       try {
         wizard.portFree.mockResolvedValue(false);
         const component = await toShare('folder');
-        component.sharePassword.set('secret');
+        component.share.password.set('secret');
         await vi.advanceTimersByTimeAsync(10);
         expect(wizard.portFree).toHaveBeenCalledWith(8080);
-        expect(component.sharePort()).toBe(8081);
-        expect(component.sharePortBusy()).toBe(false);
-        expect(component.freePortSuggestion()).toBeNull();
+        expect(component.share.port()).toBe(8081);
+        expect(component.share.portBusy()).toBe(false);
+        expect(component.share.freePort()).toBeNull();
         expect(component.whereValid()).toBe(true);
       } finally {
         vi.useRealTimers();
@@ -984,7 +1013,7 @@ describe('WizardState', () => {
       try {
         const component = await toShare('folder');
         await vi.advanceTimersByTimeAsync(10);
-        expect(component.sharePort()).toBe(8080);
+        expect(component.share.port()).toBe(8080);
         expect(wizard.nextFreePort).not.toHaveBeenCalled();
       } finally {
         vi.useRealTimers();
@@ -995,23 +1024,23 @@ describe('WizardState', () => {
       vi.useFakeTimers();
       try {
         const component = await toShare('folder');
-        component.sharePassword.set('secret');
+        component.share.password.set('secret');
         await vi.advanceTimersByTimeAsync(10);
         wizard.portFree.mockResolvedValue(false);
         wizard.nextFreePort.mockResolvedValue(9091);
 
-        component.setSharePort(9090);
+        component.share.setPort(9090);
         await vi.advanceTimersByTimeAsync(600);
-        expect(component.sharePort()).toBe(9090);
-        expect(component.sharePortBusy()).toBe(true);
-        expect(component.freePortSuggestion()).toBe(9091);
+        expect(component.share.port()).toBe(9090);
+        expect(component.share.portBusy()).toBe(true);
+        expect(component.share.freePort()).toBe(9091);
         expect(component.whereValid()).toBe(false);
 
         wizard.portFree.mockResolvedValue(true);
-        component.useFreePort();
+        component.share.useFreePort();
         await vi.advanceTimersByTimeAsync(600);
-        expect(component.sharePort()).toBe(9091);
-        expect(component.sharePortBusy()).toBe(false);
+        expect(component.share.port()).toBe(9091);
+        expect(component.share.portBusy()).toBe(false);
         expect(component.whereValid()).toBe(true);
       } finally {
         vi.useRealTimers();
@@ -1025,7 +1054,7 @@ describe('WizardState', () => {
         await vi.advanceTimersByTimeAsync(10);
         wizard.portFree.mockClear();
         for (const port of [9, 90, 909, 9090]) {
-          component.setSharePort(port);
+          component.share.setPort(port);
           await vi.advanceTimersByTimeAsync(100);
         }
         await vi.advanceTimersByTimeAsync(600);
@@ -1041,9 +1070,9 @@ describe('WizardState', () => {
       try {
         wizard.portFree.mockResolvedValue(null);
         const component = await toShare('folder');
-        component.sharePassword.set('secret');
+        component.share.password.set('secret');
         await vi.advanceTimersByTimeAsync(600);
-        expect(component.sharePortBusy()).toBe(false);
+        expect(component.share.portBusy()).toBe(false);
         expect(component.whereValid()).toBe(true);
       } finally {
         vi.useRealTimers();
@@ -1052,24 +1081,23 @@ describe('WizardState', () => {
 
     it('shows where to connect, with the port and the user, and says once what devices may do', async () => {
       const component = await toShare('folder');
-      component.sharePassword.set('secret');
-      component.setSharePort(9090);
+      component.share.password.set('secret');
+      component.share.setPort(9090);
       const keys = component.details().map(d => d.key);
       expect(keys).toEqual(['address', 'address', 'port', 'user']);
       expect(component.details()[0].value).toBe('http://192.168.1.20:9090');
 
       expect(component.effects().map(e => e.key)).toContain('shareReadOnly');
-      component.shareReadOnly.set(false);
+      component.share.readOnly.set(false);
       expect(component.details().map(d => d.key)).toEqual(keys);
       expect(component.effects().map(e => e.key)).toContain('shareWrite');
     });
 
     it('sets the share up with the chosen port and read-only access', async () => {
       const component = await toShare('folder');
-      component.sharePassword.set('secret');
-      component.setSharePort(9090);
-      toReview(component);
-      expect(component.step()).toBe('review');
+      component.share.password.set('secret');
+      component.share.setPort(9090);
+      expect(component.step()).toBe('form');
       wizard.apply.mockResolvedValue({
         quickRun: { id: 'qr', name: 'n' },
         execution: { serveAddr: '[::]:9090' },
@@ -1083,7 +1111,7 @@ describe('WizardState', () => {
         pass: 'secret',
         vfs: { read_only: true },
       });
-      expect(component.doneKey()).toBe('shareWebdav');
+      expect(TestBed.inject(WizardDone).doneKey()).toBe('shareWebdav');
       // The port rclone reports wins over the one that was asked for.
       expect(component.shareLinks()).toEqual(['http://192.168.1.20:9090', 'http://my-pc:9090']);
     });
@@ -1091,24 +1119,22 @@ describe('WizardState', () => {
     it('says to use the machine address when none is known', async () => {
       wizard.network.mockResolvedValue(null);
       const component = await toShare('folder');
-      component.sharePassword.set('secret');
+      component.share.password.set('secret');
       expect(component.details().map(d => d.key)).toEqual(['addressUnknown', 'port', 'user']);
-      component.afterWhere();
       wizard.apply.mockResolvedValue({ quickRun: { id: 'qr', name: 'n' }, execution: {} });
       await component.apply();
       expect(component.shareLinks()).toEqual([]);
-      expect(component.doneKey()).toBe('noAddress');
+      expect(TestBed.inject(WizardDone).doneKey()).toBe('noAddress');
     });
 
     it('shares a web page with a login and a port, in words of its own', async () => {
       const component = await toShare('browser');
       expect(component.whereValid()).toBe(false);
-      component.sharePassword.set('secret');
+      component.share.password.set('secret');
       expect(component.whereValid()).toBe(true);
       expect(component.sharePlace()).toEqual({ icon: 'globe', key: 'browser' });
       expect(component.summaryKey()).toBe('share_http');
       expect(component.details().map(d => d.key)).toEqual(['address', 'address', 'port', 'user']);
-      component.afterWhere();
       wizard.apply.mockResolvedValue({
         quickRun: { id: 'qr', name: 'n' },
         execution: { serveAddr: '[::]:8080' },
@@ -1119,16 +1145,15 @@ describe('WizardState', () => {
         addr: ':8080',
         pass: 'secret',
       });
-      expect(component.doneKey()).toBe('shareHttp');
+      expect(TestBed.inject(WizardDone).doneKey()).toBe('shareHttp');
     });
 
     it('names a DLNA share after the cloud and asks for no port or password', async () => {
       const component = await toShare('tv');
-      expect(component.shareName()).toBe('drive');
+      expect(component.share.name()).toBe('drive');
       expect(component.whereValid()).toBe(true);
-      component.shareName.set('Living room');
+      component.share.name.set('Living room');
       expect(component.details().map(d => [d.key, d.value])).toEqual([['tvName', 'Living room']]);
-      component.afterWhere();
       wizard.apply.mockResolvedValue({ quickRun: { id: 'qr', name: 'n' }, execution: {} });
       await component.apply();
       expect(wizard.apply.mock.calls[0][0].config.rclone).toEqual({
@@ -1136,7 +1161,7 @@ describe('WizardState', () => {
         type: 'dlna',
         name: 'Living room',
       });
-      expect(component.doneKey()).toBe('shareDlna');
+      expect(TestBed.inject(WizardDone).doneKey()).toBe('shareDlna');
     });
 
     it('does not look up the network for anything but a share', async () => {
@@ -1185,7 +1210,7 @@ describe('WizardState', () => {
     component.chooseGoal('explore');
     component.answer('compareClouds');
     await settle();
-    expect(component.step()).toBe('where');
+    expect(component.step()).toBe('form');
     expect(component.plan()?.flow).toBe('cloudCompare');
     expect(component.showsLocal()).toBe(false);
     expect(component.targetRemote()).toBe('onedrive');
@@ -1196,8 +1221,7 @@ describe('WizardState', () => {
     const component = await create();
     component.chooseGoal('download');
     await settle();
-    toReview(component);
-    expect(component.step()).toBe('review');
+    expect(component.step()).toBe('form');
 
     const files = Array.from({ length: 120 }, (_, i) => ({ path: `old-${i}.txt` }));
     wizard.preview.mockResolvedValue({
@@ -1211,10 +1235,10 @@ describe('WizardState', () => {
     });
     await component.runPreview();
 
-    expect(component.preview().state).toBe('done');
+    expect(component.dryRun.state().state).toBe('done');
     // The files to be deleted are the one list the user must see; the rest of them are counted.
-    expect(component.previewDeleted()?.files).toHaveLength(50);
-    expect(component.previewDeleted()?.more).toBe(70);
+    expect(component.dryRun.deleted()?.files).toHaveLength(50);
+    expect(component.dryRun.deleted()?.more).toBe(70);
 
     expect(wizard.preview.mock.calls[0][0]).toMatchObject({
       operationType: 'copy',
@@ -1224,7 +1248,7 @@ describe('WizardState', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     wizard.preview.mockRejectedValue(new Error('denied'));
     await component.runPreview();
-    expect(component.preview().state).toBe('failed');
+    expect(component.dryRun.state().state).toBe('failed');
     // The reason is kept for whoever reads the log; the screen offers another try.
     expect(logged).toHaveBeenCalledWith('[Wizard] The dry run failed:', expect.any(Error));
     logged.mockRestore();
@@ -1235,14 +1259,13 @@ describe('WizardState', () => {
       groups: [],
     });
     await component.runPreview();
-    expect(component.preview().state).toBe('done');
+    expect(component.dryRun.state().state).toBe('done');
   });
 
   it('shows no deleted files when the dry run would change nothing', async () => {
     const component = await create();
     component.chooseGoal('download');
     await settle();
-    toReview(component);
     wizard.preview.mockResolvedValue({
       counts: { transfers: 0, bytes: 0, deletes: 0, errors: 0 },
       matched: 12,
@@ -1250,14 +1273,14 @@ describe('WizardState', () => {
       groups: [],
     });
     await component.runPreview();
-    expect(component.previewDeleted()).toBeNull();
+    expect(component.dryRun.deleted()).toBeNull();
   });
 
   it('cancels a running preview', async () => {
     const component = await create();
-    component.preview.set({ state: 'running', executeId: 'exec-1' });
-    component.cancelPreview();
-    expect(component.preview().state).toBe('idle');
+    component.dryRun.state.set({ state: 'running', executeId: 'exec-1' });
+    component.dryRun.cancel();
+    expect(component.dryRun.state().state).toBe('idle');
     expect(wizard.cancelPreview).toHaveBeenCalledWith('exec-1');
   });
 
@@ -1279,7 +1302,6 @@ describe('WizardState', () => {
       const component = await create();
       component.chooseGoal('download');
       await settle();
-      toReview(component);
       runs = [];
       wizard.cancelPreview.mockReset();
       wizard.preview.mockImplementation(
@@ -1292,23 +1314,23 @@ describe('WizardState', () => {
     it('stays cancelled when it only starts after that, and is stopped then', async () => {
       const component = await atReview();
       const run = component.runPreview();
-      component.cancelPreview();
+      component.dryRun.cancel();
       expect(wizard.cancelPreview).not.toHaveBeenCalled();
 
       runs[0].started('exec-1');
-      expect(component.preview().state).toBe('idle');
+      expect(component.dryRun.state().state).toBe('idle');
       expect(wizard.cancelPreview).toHaveBeenCalledWith('exec-1');
 
       runs[0].end(result(1));
       await run;
-      expect(component.preview().state).toBe('idle');
+      expect(component.dryRun.state().state).toBe('idle');
     });
 
     it('does not change what a newer one shows', async () => {
       const component = await atReview();
       const first = component.runPreview();
       runs[0].started('exec-1');
-      component.cancelPreview();
+      component.dryRun.cancel();
       const second = component.runPreview();
       runs[1].started('exec-2');
 
@@ -1316,11 +1338,11 @@ describe('WizardState', () => {
       runs[0].fail(new Error('stopped'));
       await first;
       logged.mockRestore();
-      expect(component.preview()).toEqual({ state: 'running', executeId: 'exec-2' });
+      expect(component.dryRun.state()).toEqual({ state: 'running', executeId: 'exec-2' });
 
       runs[1].end(result(2));
       await second;
-      expect(component.preview()).toMatchObject({
+      expect(component.dryRun.state()).toMatchObject({
         state: 'done',
         result: { counts: { transfers: 2 } },
       });
@@ -1334,7 +1356,6 @@ describe('WizardState', () => {
       component.back();
       expect(wizard.cancelPreview).toHaveBeenCalledWith('exec-1');
 
-      toReview(component);
       void component.runPreview();
       runs[1].started('exec-2');
       void component.runPreview();
@@ -1349,10 +1370,8 @@ describe('WizardState', () => {
     const component = await create();
     component.chooseGoal('access');
     await settle();
-    component.afterWhere();
-    expect(component.step()).toBe('when');
+    expect(component.step()).toBe('form');
     expect(component.offersStartOnLogin()).toBe(true);
-    component.toReview();
     wizard.apply.mockResolvedValue({
       quickRun: { id: 'qr', name: 'n' },
       execution: { mountPoint: '/home/me/drive' },
@@ -1366,8 +1385,8 @@ describe('WizardState', () => {
       expect.objectContaining({ startWithDevice: true })
     );
     expect(component.step()).toBe('done');
-    expect(component.doneKey()).toBe('stream');
-    expect(component.openablePath()).toBe('/home/me/drive');
+    expect(TestBed.inject(WizardDone).doneKey()).toBe('stream');
+    expect(TestBed.inject(WizardDone).openablePath()).toBe('/home/me/drive');
   });
 
   describe("the wizard's settings", () => {
@@ -1400,15 +1419,8 @@ describe('WizardState', () => {
       remoteName: 'drive',
       operationType: 'copy',
       signature: 'upload|/home/me/Docs|drive|Docs||',
+      files: '',
     };
-
-    it('works without the list when it cannot be read', async () => {
-      wizard.loadSetups.mockRejectedValue(new Error('no settings'));
-      const component = await create();
-      await settle();
-      expect(component.setups()).toEqual([]);
-      expect(component.step()).toBe('goal');
-    });
 
     it('opens the Quick Run or the profile of a setup', async () => {
       const component = await create();
@@ -1436,7 +1448,6 @@ describe('WizardState', () => {
       await settle();
       component.localPath.set('/home/me/Docs/');
       component.remotePath.set('Docs');
-      toReview(component);
       expect(component.sameSetup()?.name).toBe('Docs backup');
       component.remotePath.set('Other');
       expect(component.sameSetup()).toBeNull();
@@ -1451,7 +1462,6 @@ describe('WizardState', () => {
       await settle();
       component.localPath.set('/home/me/Docs/');
       component.remotePath.set('Docs');
-      toReview(component);
       expect(component.plan()).not.toBeNull();
       expect(component.sameSetup()).toBeNull();
     });
@@ -1462,7 +1472,6 @@ describe('WizardState', () => {
       const component = await create();
       component.chooseGoal('access');
       await settle();
-      toReview(component);
       wizard.apply.mockResolvedValue({
         destination: 'quick_run',
         name: 'drive folder',
@@ -1474,50 +1483,50 @@ describe('WizardState', () => {
     };
 
     it('asks first, and does nothing when the answer is no', async () => {
-      const component = await toDone();
+      await toDone();
       confirmModal.mockResolvedValue(false);
-      await component.undo();
+      await TestBed.inject(WizardDone).undo();
       expect(confirmModal).toHaveBeenCalled();
       expect(wizard.undo).not.toHaveBeenCalled();
-      expect(component.undoState()).toBe('idle');
+      expect(TestBed.inject(WizardDone).undoState()).toBe('idle');
     });
 
     it('removes what was set up and says so', async () => {
-      const component = await toDone();
+      await toDone();
       wizard.undo.mockResolvedValue(undefined);
-      await component.undo();
+      await TestBed.inject(WizardDone).undo();
       expect(wizard.undo).toHaveBeenCalledWith(
         expect.objectContaining({ name: 'drive folder' }),
         'drive',
         'mount'
       );
-      expect(component.undoState()).toBe('removed');
+      expect(TestBed.inject(WizardDone).undoState()).toBe('removed');
     });
 
     it('reports a failure and lets the user try again', async () => {
-      const component = await toDone();
+      await toDone();
       wizard.undo.mockRejectedValue(new Error('busy'));
-      await component.undo();
-      expect(component.undoState()).toBe('failed');
+      await TestBed.inject(WizardDone).undo();
+      expect(TestBed.inject(WizardDone).undoState()).toBe('failed');
       wizard.undo.mockResolvedValue(undefined);
-      await component.undo();
-      expect(component.undoState()).toBe('removed');
+      await TestBed.inject(WizardDone).undo();
+      expect(TestBed.inject(WizardDone).undoState()).toBe('removed');
     });
 
     it('keeps a mount whose files are still uploading, and is not a failure to work around', async () => {
-      const component = await toDone();
+      await toDone();
       wizard.undo.mockRejectedValue(new UploadsWaitingError());
-      await component.undo();
-      expect(component.undoState()).toBe('uploading');
-      expect(component.undoReason()).toBe('');
+      await TestBed.inject(WizardDone).undo();
+      expect(TestBed.inject(WizardDone).undoState()).toBe('uploading');
+      expect(TestBed.inject(WizardDone).undoReason()).toBe('');
     });
 
     it('starts clean when another setup begins', async () => {
       const component = await toDone();
       wizard.undo.mockResolvedValue(undefined);
-      await component.undo();
+      await TestBed.inject(WizardDone).undo();
       component.startOver();
-      expect(component.undoState()).toBe('idle');
+      expect(TestBed.inject(WizardDone).undoState()).toBe('idle');
       expect(component.step()).toBe('goal');
     });
   });
@@ -1526,7 +1535,7 @@ describe('WizardState', () => {
     const component = await create();
     component.chooseGoal('devices');
     await settle();
-    toReview(component);
+    component.chooseHomeFolder('Notes');
     wizard.apply.mockResolvedValue({
       destination: 'quick_run',
       name: 'drive sync',
@@ -1536,8 +1545,8 @@ describe('WizardState', () => {
     });
     wizard.job.mockReturnValue({ error: "  couldn't reach the cloud  " });
     await component.apply();
-    expect(component.doneKey()).toBe('twoWayFailed');
-    expect(component.failureReason()).toBe("translated:couldn't reach the cloud");
+    expect(TestBed.inject(WizardDone).doneKey()).toBe('twoWayFailed');
+    expect(TestBed.inject(WizardDone).failureReason()).toBe("translated:couldn't reach the cloud");
 
     wizard.run.mockResolvedValue({
       destination: 'quick_run',
@@ -1555,14 +1564,14 @@ describe('WizardState', () => {
       expect.any(Function)
     );
     expect(component.step()).toBe('done');
-    expect(component.failureReason()).toBeNull();
+    expect(TestBed.inject(WizardDone).failureReason()).toBeNull();
   });
 
   it('comes back to the failed first sync when it cannot be started again', async () => {
     const component = await create();
     component.chooseGoal('devices');
     await settle();
-    toReview(component);
+    component.chooseHomeFolder('Notes');
     wizard.apply.mockResolvedValue({
       destination: 'quick_run',
       name: 'drive sync',
@@ -1574,7 +1583,7 @@ describe('WizardState', () => {
     await component.retryFirstRun();
     expect(showError).toHaveBeenCalledOnce();
     expect(component.step()).toBe('done');
-    expect(component.doneKey()).toBe('twoWayFailed');
+    expect(TestBed.inject(WizardDone).doneKey()).toBe('twoWayFailed');
   });
 
   describe('where the result is kept', () => {
@@ -1582,7 +1591,6 @@ describe('WizardState', () => {
       const component = await create();
       component.chooseGoal('access');
       await settle();
-      toReview(component);
       return component;
     };
 
@@ -1598,7 +1606,6 @@ describe('WizardState', () => {
 
       component.chooseGoal('access');
       await settle();
-      toReview(component);
       component.chooseDestination('quick_run');
       wizard.apply.mockResolvedValue({
         destination: 'quick_run',
@@ -1619,7 +1626,7 @@ describe('WizardState', () => {
       const component = await toMountReview();
       wizard.apply.mockResolvedValue({ destination: 'profile', name: 'n', execution: {} });
       await component.apply();
-      await component.showWhere();
+      await TestBed.inject(WizardDone).showWhere();
       expect(close).toHaveBeenCalled();
       expect(navigateToRemote).toHaveBeenCalledWith('drive', 'mount', {
         operationType: 'mount',
@@ -1651,21 +1658,49 @@ describe('WizardState', () => {
         execution: {},
       });
       await component.apply();
-      await component.showWhere();
+      await TestBed.inject(WizardDone).showWhere();
       expect(navigateToQuickRun).toHaveBeenCalledWith('qr');
       expect(navigateToRemote).not.toHaveBeenCalled();
     });
+  });
+
+  it('sets nothing up while a folder is missing', async () => {
+    const component = await create();
+    component.chooseGoal('devices');
+    await settle();
+    expect(component.isComplete()).toBe(false);
+    await component.apply();
+    expect(wizard.apply).not.toHaveBeenCalled();
+  });
+
+  it('forgets what a dry run found once the setup is another one', async () => {
+    const component = await create();
+    component.chooseGoal('download');
+    await settle();
+    TestBed.tick();
+    component.dryRun.state.set({ state: 'failed' });
+    TestBed.tick();
+    expect(component.dryRun.state().state).toBe('failed');
+    component.setRemotePath('Other');
+    TestBed.tick();
+    expect(component.dryRun.state().state).toBe('idle');
   });
 
   it('stays on the review when setting up fails', async () => {
     const component = await create();
     component.chooseGoal('download');
     await settle();
-    toReview(component);
     wizard.apply.mockResolvedValue(null);
     await component.apply();
-    expect(component.step()).toBe('review');
-    expect(component.applyFailed()).toBe(true);
+    expect(component.step()).toBe('form');
+    expect(component.applyError()).toEqual({});
+
+    wizard.apply.mockRejectedValue('no mount');
+    wizard.canInstallFor.mockReturnValue(true);
+    await component.apply();
+    expect(component.step()).toBe('form');
+    expect(component.applyError()).toEqual({ reason: 'translated:no mount', canInstall: true });
+    expect(showError).not.toHaveBeenCalled();
   });
 
   describe('on Android', () => {
@@ -1679,10 +1714,10 @@ describe('WizardState', () => {
       await settle();
       expect(component.usesSaf()).toBe(true);
       component.result.set({ execution: {} } as never);
-      expect(component.openablePath()).toBe('saf://drive');
-      expect(component.doneMain()).toBe('folder');
+      expect(TestBed.inject(WizardDone).openablePath()).toBe('saf://drive');
+      expect(TestBed.inject(WizardDone).doneMain()).toBe('folder');
 
-      await component.openFolder();
+      await TestBed.inject(WizardDone).openFolder();
       expect(wizard.openFolder).toHaveBeenCalledWith('saf://drive');
     });
 
@@ -1691,7 +1726,7 @@ describe('WizardState', () => {
       const component = await create();
       component.chooseGoal('download');
       await settle();
-      expect(component.openablePath()).toBeNull();
+      expect(TestBed.inject(WizardDone).openablePath()).toBeNull();
     });
   });
 
@@ -1724,7 +1759,7 @@ describe('WizardState', () => {
     component.chooseGoal('download');
     await settle();
     expect(component.localPlace()).toBe('server');
-    expect(component.openablePath()).toBeNull();
+    expect(TestBed.inject(WizardDone).openablePath()).toBeNull();
   });
 
   it('calls any machine that is not a server "this device": it may be a Mac, a PC or a phone', async () => {
@@ -1805,7 +1840,7 @@ describe('WizardState', () => {
       expect(component.summaryKey()).toBe('streamAutoDrive');
       expect(component.localLabel()).toBe('modals.wizard.places.automaticDrive');
       // There is no folder to open for a letter nobody has picked yet.
-      expect(component.openablePath()).toBeNull();
+      expect(TestBed.inject(WizardDone).openablePath()).toBeNull();
     });
 
     it('keeps the plain wording for a folder', async () => {
@@ -1828,7 +1863,6 @@ describe('WizardState', () => {
 
       component.mountNetworkMode.setValue(false);
       component.mountVolumeName.setValue('My cloud');
-      toReview(component);
       wizard.apply.mockResolvedValue({ quickRun: { id: 'qr', name: 'n' }, execution: {} });
       await component.apply();
       const input = wizard.apply.mock.calls[0][0];
@@ -1921,25 +1955,24 @@ describe('WizardState', () => {
       if (answer) component.answer(answer);
       await settle();
       if (goal === 'backup' || goal === 'devices') component.chooseHomeFolder('Notes');
-      if (goal === 'share') component.sharePassword.set('secret');
-      component.afterWhere();
+      if (goal === 'share') component.share.password.set('secret');
       return component;
     };
 
     it('starts a backup on a daily schedule the user can combine with the other triggers', async () => {
       const component = await toWhen('backup', 'keep');
-      expect(component.step()).toBe('when');
-      expect(component.schedule()).toMatchObject({
+      expect(component.step()).toBe('form');
+      expect(component.when.schedule()).toMatchObject({
         startup: false,
         watch: false,
         cron: '0 18 * * *',
       });
       expect(component.scheduleOptions()).toEqual({ startup: true, watch: true, cron: true });
 
-      component.scheduleWatch.set(true);
-      component.scheduleStartup.set(true);
-      component.onCronChange('0 8,20 * * *');
-      expect(component.schedule()).toMatchObject({
+      component.when.watch.set(true);
+      component.when.startup.set(true);
+      component.when.onCronChange('0 8,20 * * *');
+      expect(component.when.schedule()).toMatchObject({
         startup: true,
         watch: true,
         cron: '0 8,20 * * *',
@@ -1954,15 +1987,14 @@ describe('WizardState', () => {
 
     it('lets the user choose the delays and keeps the defaults when they are left alone', async () => {
       const component = await toWhen('backup', 'keep');
-      expect(component.schedule()).toMatchObject({ watchDelay: 5, startupDelay: 0 });
+      expect(component.when.schedule()).toMatchObject({ watchDelay: 5, startupDelay: 0 });
 
-      component.scheduleWatch.set(true);
-      component.scheduleStartup.set(true);
-      component.setDelay('watch', 30);
-      component.setDelay('startup', '15');
-      expect(component.schedule()).toMatchObject({ watchDelay: 30, startupDelay: 15 });
+      component.when.watch.set(true);
+      component.when.startup.set(true);
+      component.when.setDelay('watch', 30);
+      component.when.setDelay('startup', '15');
+      expect(component.when.schedule()).toMatchObject({ watchDelay: 30, startupDelay: 15 });
 
-      component.toReview();
       wizard.apply.mockResolvedValue({ quickRun: { id: 'qr', name: 'n' }, execution: {} });
       await component.apply();
       expect(wizard.apply.mock.calls[0][0].config.app).toMatchObject({
@@ -1975,46 +2007,43 @@ describe('WizardState', () => {
 
     it('ignores a delay that is not a whole number of seconds from zero', async () => {
       const component = await toWhen('backup', 'keep');
-      component.setDelay('watch', 12.9);
-      expect(component.scheduleWatchDelay()).toBe(12);
-      for (const bad of [-1, NaN, 'abc', Infinity]) component.setDelay('watch', bad);
-      expect(component.scheduleWatchDelay()).toBe(12);
+      component.when.setDelay('watch', 12.9);
+      expect(component.when.watchDelay()).toBe(12);
+      for (const bad of [-1, NaN, 'abc', Infinity]) component.when.setDelay('watch', bad);
+      expect(component.when.watchDelay()).toBe(12);
     });
 
     it('can be turned off completely, which means it runs only when started', async () => {
       const component = await toWhen('backup', 'keep');
-      component.toggleSchedule('cron');
-      expect(component.schedule().cron).toBeNull();
+      component.when.toggle('cron');
+      expect(component.when.schedule().cron).toBeNull();
       expect(component.scheduleLines()).toEqual([{ key: 'manual', icon: 'play' }]);
     });
 
     it('does not continue while the schedule is invalid', async () => {
       const component = await toWhen('backup', 'keep');
-      component.onCronValidation({ isValid: false });
-      expect(component.scheduleValid()).toBe(false);
-      component.toReview();
-      expect(component.step()).toBe('when');
-      component.onCronValidation({ isValid: true });
-      component.toReview();
-      expect(component.step()).toBe('review');
+      component.when.onCronValidation({ isValid: false });
+      expect(component.when.valid()).toBe(false);
+      expect(component.step()).toBe('form');
+      component.when.onCronValidation({ isValid: true });
+      expect(component.step()).toBe('form');
     });
 
     it('reminds a two-way copy that watching does not see the cloud', async () => {
       const component = await toWhen('devices');
-      expect(component.schedule()).toMatchObject({
+      expect(component.when.schedule()).toMatchObject({
         startup: false,
         watch: true,
         cron: '0 * * * *',
       });
       expect(component.needsCloudSchedule()).toBe(false);
-      component.toggleSchedule('cron');
+      component.when.toggle('cron');
       expect(component.needsCloudSchedule()).toBe(true);
     });
 
     it('sets up exactly the schedule that was chosen', async () => {
       const component = await toWhen('backup', 'keep');
-      component.scheduleWatch.set(true);
-      component.toReview();
+      component.when.watch.set(true);
       wizard.apply.mockResolvedValue({ quickRun: { id: 'qr', name: 'n' }, execution: {} });
       await component.apply();
       expect(wizard.apply.mock.calls[0][0].config.app).toEqual({
@@ -2024,31 +2053,26 @@ describe('WizardState', () => {
       });
     });
 
-    it('only offers a mount to start with the app and comes back to the folders', async () => {
+    it('only offers a mount to start with the app', async () => {
       const component = await toWhen('access');
       expect(component.scheduleOptions()).toEqual({ startup: true, watch: false, cron: false });
-      component.back();
-      expect(component.step()).toBe('where');
     });
 
-    it('skips the step when nothing can run on its own', async () => {
+    it('asks for no time when nothing can run on its own', async () => {
       const component = await create();
       component.chooseGoal('explore');
       component.answer('compare');
       await settle();
       component.chooseHomeFolder('Notes');
       expect(component.hasWhen()).toBe(false);
-      component.afterWhere();
-      expect(component.step()).toBe('review');
-      component.back();
-      expect(component.step()).toBe('where');
+      expect(component.isComplete()).toBe(true);
     });
 
     it('lets a share start with the app, and leaves it off', async () => {
       const component = await toWhen('share', 'tv');
-      expect(component.step()).toBe('when');
+      expect(component.step()).toBe('form');
       expect(component.scheduleOptions()).toEqual({ startup: true, watch: false, cron: false });
-      expect(component.schedule().startup).toBe(false);
+      expect(component.when.schedule().startup).toBe(false);
     });
 
     it('says that a schedule needs the open app, and offers to start it with the device', async () => {
@@ -2056,7 +2080,7 @@ describe('WizardState', () => {
       expect(component.needsOpenApp()).toBe(true);
       expect(component.offersStartOnLogin()).toBe(true);
       expect(component.startOnLoginLabel()).toBe('modals.wizard.review.startOnLogin');
-      component.toggleSchedule('cron');
+      component.when.toggle('cron');
       expect(component.needsOpenApp()).toBe(false);
       expect(component.offersStartOnLogin()).toBe(false);
     });
@@ -2077,18 +2101,11 @@ describe('WizardState', () => {
 
     it('says after a start that it goes on by itself, if it does', async () => {
       const component = await toWhen('backup', 'keep');
-      component.toReview();
       wizard.apply.mockResolvedValue({ quickRun: { id: 'qr', name: 'n' }, execution: {} });
       await component.apply();
-      expect(component.doneKey()).toBe('startedPlanned');
-      component.toggleSchedule('cron');
-      expect(component.doneKey()).toBe('started');
-    });
-
-    it('counts the extra step in the progress', async () => {
-      const component = await toWhen('backup', 'keep');
-      expect(component.stepTotal()).toBe(5);
-      expect(component.stepNumber()).toBe(4);
+      expect(TestBed.inject(WizardDone).doneKey()).toBe('startedPlanned');
+      component.when.toggle('cron');
+      expect(TestBed.inject(WizardDone).doneKey()).toBe('started');
     });
   });
 
@@ -2130,7 +2147,7 @@ describe('WizardState', () => {
       });
       await settle();
       expect(component.remoteName()).toBe('drive');
-      expect(component.step()).toBe('where');
+      expect(component.step()).toBe('form');
       expect(component.plan()?.operationType).toBe('move');
       expect(component.targetRemote()).toBe('box');
     });
@@ -2162,7 +2179,7 @@ describe('WizardState', () => {
       operationType,
       signature: key,
     });
-    const keys = (component: WizardState): string[] => component.chain().map(({ key }) => key);
+    const keys = (component: WizardState): string[] => component.chain.jobs().map(({ key }) => key);
 
     beforeEach(() => {
       wizard.loadSetups.mockResolvedValue([job('a'), job('b', 'sync'), job('m', 'mount')]);
@@ -2172,54 +2189,48 @@ describe('WizardState', () => {
     it('goes straight there with any number of clouds, for the jobs that end', async () => {
       const component = await create({ goal: 'chain' });
       expect(component.step()).toBe('chain');
-      expect(component.chainRest().map(({ key }) => key)).toEqual(['a', 'b']);
+      expect(component.chain.rest().map(({ key }) => key)).toEqual(['a', 'b']);
       expect(component.plan()).toBeNull();
     });
 
     it('keeps the order the jobs were picked in, and changes it', async () => {
       const component = await create({ goal: 'chain' });
-      component.addToChain('b');
-      component.addToChain('a');
+      component.chain.add('b');
+      component.chain.add('a');
       expect(keys(component)).toEqual(['b', 'a']);
-      expect(component.chainRest()).toEqual([]);
-      component.moveUp(1);
+      expect(component.chain.rest()).toEqual([]);
+      component.chain.moveUp(1);
       expect(keys(component)).toEqual(['a', 'b']);
-      component.removeFromChain('a');
+      component.chain.remove('a');
       expect(keys(component)).toEqual(['b']);
     });
 
     it('says that a profile is copied, and a Quick Run is not', async () => {
       wizard.loadSetups.mockResolvedValue([job('a'), job('p', 'sync', 'profile')]);
       const component = await create({ goal: 'chain' });
-      component.addToChain('a');
-      expect(component.chainCopiesProfile()).toBe(false);
-      component.addToChain('p');
-      expect(component.chainCopiesProfile()).toBe(true);
+      component.chain.add('a');
+      expect(component.chain.copiesProfile()).toBe(false);
+      component.chain.add('p');
+      expect(component.chain.copiesProfile()).toBe(true);
     });
 
-    it('asks when to run it, counts three steps and goes back through them', async () => {
+    it('asks when to run it, and goes back to the goals', async () => {
       const component = await create({ goal: 'chain' });
-      component.addToChain('a');
-      expect([component.stepNumber(), component.stepTotal()]).toEqual([2, 3]);
-      component.step.set('when');
-      expect([component.stepNumber(), component.stepTotal()]).toEqual([3, 3]);
+      component.chain.add('a');
       expect(component.scheduleOptions()).toEqual({ startup: true, watch: false, cron: true });
-      component.back();
-      expect(component.step()).toBe('chain');
-      expect(keys(component)).toEqual(['a']);
       component.back();
       expect(component.step()).toBe('goal');
     });
 
     it('saves the workflow and shows it in its editor', async () => {
       const component = await create({ goal: 'chain' });
-      component.addToChain('b');
-      component.addToChain('a');
-      component.chainGoesOn.set(true);
+      component.chain.add('b');
+      component.chain.add('a');
+      component.chain.goesOn.set(true);
       await component.createChain();
       expect(wizard.createChain).toHaveBeenCalledExactlyOnceWith(
-        component.chain(),
-        component.schedule(),
+        component.chain.jobs(),
+        component.when.schedule(),
         true,
         true
       );
@@ -2230,8 +2241,8 @@ describe('WizardState', () => {
 
     it('starts the app with the device for a workflow on a schedule, unless turned off', async () => {
       const component = await create({ goal: 'chain' });
-      component.addToChain('a');
-      component.scheduleCronOn.set(true);
+      component.chain.add('a');
+      component.when.cronOn.set(true);
       expect(component.offersStartOnLogin()).toBe(true);
       await component.createChain();
       expect(wizard.startWithDevice).toHaveBeenCalledOnce();
@@ -2243,11 +2254,11 @@ describe('WizardState', () => {
     it('stays where it is when the workflow could not be saved', async () => {
       wizard.createChain.mockRejectedValue(new Error('read-only'));
       const component = await create({ goal: 'chain' });
-      component.addToChain('a');
-      component.step.set('when');
+      component.chain.add('a');
+      component.step.set('chain');
       await component.createChain();
       expect(showError).toHaveBeenCalledOnce();
-      expect(component.step()).toBe('when');
+      expect(component.step()).toBe('chain');
       expect(close).not.toHaveBeenCalled();
       expect(keys(component)).toEqual(['a']);
     });
@@ -2258,7 +2269,6 @@ describe('WizardState', () => {
       component.answer('keep');
       await settle();
       component.chooseHomeFolder('Documents');
-      toReview(component);
     };
 
     it('takes a new job that is described on the way, and only what a workflow can run', async () => {
@@ -2278,7 +2288,7 @@ describe('WizardState', () => {
       await component.addJob();
 
       expect(component.step()).toBe('chain');
-      expect(component.chain()).toEqual([
+      expect(component.chain.jobs()).toEqual([
         expect.objectContaining({
           kind: 'new',
           name: 'My documents',
@@ -2287,14 +2297,13 @@ describe('WizardState', () => {
           options: expect.objectContaining({ srcFs: '/home/me/Documents' }),
         }),
       ]);
-      expect(component.hasNewJobs()).toBe(true);
-      component.removeFromChain(component.chain()[0].key);
-      expect(component.hasNewJobs()).toBe(false);
+      component.chain.remove(component.chain.jobs()[0].key);
+      expect(component.chain.jobs()).toEqual([]);
     });
 
     it('goes back from a new job to its review, and from its first question to the list', async () => {
       const component = await create({ goal: 'chain' });
-      component.addToChain('a');
+      component.chain.add('a');
       component.newJob();
       component.back();
       expect(component.step()).toBe('chain');
@@ -2303,9 +2312,9 @@ describe('WizardState', () => {
       component.newJob();
       await describeBackup(component);
       await component.addJob();
-      expect(component.chain()).toHaveLength(2);
+      expect(component.chain.jobs()).toHaveLength(2);
       component.back();
-      expect(component.step()).toBe('review');
+      expect(component.step()).toBe('form');
       expect(component.localPath()).toBe('/home/me/Documents');
       expect(keys(component)).toEqual(['a']);
     });
@@ -2325,7 +2334,7 @@ describe('WizardState', () => {
       expect(component.folder).toBe('Photos');
       expect(goals(component)).toEqual(['backup', 'devices', 'download', 'explore']);
       component.chooseGoal('explore');
-      expect(component.questionOptions().map(({ id }) => id)).not.toContain('browse');
+      expect(component.questions()[0].options.map(({ id }) => id)).not.toContain('browse');
       component.back();
       component.chooseGoal('backup');
       component.answer('keep');
@@ -2352,8 +2361,7 @@ describe('WizardState', () => {
       expect(goals(component)).not.toContain('share');
       component.chooseGoal('download');
       await settle();
-      toReview(component);
-      expect(component.step()).toBe('review');
+      expect(component.step()).toBe('form');
       await component.addJob();
       expect(close).toHaveBeenCalled();
       expect(appendJob).toHaveBeenCalledExactlyOnceWith('copy', component.suggestedName(), {
@@ -2371,13 +2379,12 @@ describe('WizardState', () => {
       component.back();
       component.chooseGoal('download');
       await settle();
-      toReview(component);
       expect(component.destinations()).toContain('workflow');
       component.chooseDestination('workflow');
       expect(component.destination()).toBe('workflow');
       await component.addJob();
       expect(component.step()).toBe('chain');
-      expect(component.chain()).toHaveLength(1);
+      expect(component.chain.jobs()).toHaveLength(1);
     });
   });
 
@@ -2389,7 +2396,6 @@ describe('WizardState', () => {
       const component = await create();
       component.chooseGoal('download');
       await settle();
-      toReview(component);
       component.ownName.set(' photos-2024 ');
       await component.apply();
       expect(input().name).toBe('photos-2024-1');
@@ -2401,7 +2407,6 @@ describe('WizardState', () => {
       await settle();
       component.setRemotePath('Work/2026');
       expect(component.suggestedName()).toMatch(/ \(2026\)$/);
-      toReview(component);
       component.ownName.set('  ');
       await component.apply();
       expect(input().name).toBe(component.suggestedName());
@@ -2412,7 +2417,6 @@ describe('WizardState', () => {
     const component = await create();
     component.chooseGoal('download');
     await settle();
-    toReview(component);
     wizard.apply.mockResolvedValue({
       destination: 'quick_run',
       name: 'n',
@@ -2422,13 +2426,13 @@ describe('WizardState', () => {
     await component.apply(false);
     expect(wizard.apply.mock.calls[0][2]).toMatchObject({ start: false });
     expect(component.step()).toBe('done');
-    component.scheduleCronOn.set(false);
-    component.scheduleStartup.set(false);
-    component.scheduleWatch.set(false);
-    expect(component.doneKey()).toBe('saved');
+    component.when.cronOn.set(false);
+    component.when.startup.set(false);
+    component.when.watch.set(false);
+    expect(TestBed.inject(WizardDone).doneKey()).toBe('saved');
     // Nothing was downloaded, so there is no folder to open yet.
-    expect(component.doneMain()).toBe('where');
-    component.scheduleStartup.set(true);
-    expect(component.doneKey()).toBe('savedPlanned');
+    expect(TestBed.inject(WizardDone).doneMain()).toBe('where');
+    component.when.startup.set(true);
+    expect(TestBed.inject(WizardDone).doneKey()).toBe('savedPlanned');
   });
 });

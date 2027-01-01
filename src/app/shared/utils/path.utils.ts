@@ -73,6 +73,12 @@ export function joinPath(...segments: string[]): string {
   return normalizePath(segments.filter(Boolean).join('/'));
 }
 
+/** A name inside a folder of this device, with the separator that folder is written with. */
+export function joinLocalPath(folder: string, name: string): string {
+  const separator = folder.includes('\\') && !folder.includes('/') ? '\\' : '/';
+  return `${folder.replace(/[\\/]+$/, '')}${separator}${name}`;
+}
+
 /**
  * Returns the trailing filename or directory name from a path.
  */

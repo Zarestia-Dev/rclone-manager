@@ -11,6 +11,7 @@ const copy: ExistingSetup = {
   remoteName: 'drive',
   operationType: 'copy',
   signature: '',
+  files: '',
   route: {
     flow: 'upload',
     local: '/home/me',

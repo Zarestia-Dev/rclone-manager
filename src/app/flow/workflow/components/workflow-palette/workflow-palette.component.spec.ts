@@ -55,6 +55,10 @@ describe('WorkflowPaletteComponent', () => {
     const el: HTMLElement = fixture.nativeElement;
     el.querySelector<HTMLElement>('.palette-items-list > button')?.click();
     expect(openWizard).toHaveBeenCalledExactlyOnceWith({ workflow: 'open' });
+    // It is no node, so a search for one leaves it out.
+    component.searchQuery.set('cron');
+    fixture.detectChanges();
+    expect(el.querySelector('.wizard')).toBeNull();
   });
 
   it('filters items by search query', () => {

@@ -1,0 +1,54 @@
+@let step = changes.state().step;
+<section [attr.aria-label]="change().title">
+  <header [attr.data-tone]="step === 'saved' ? 'primary' : 'accent'">
+    <span class="tile">
+      <mat-icon
+        [svgIcon]="step === 'saved' ? 'check-circle' : change().icon"
+        aria-hidden="true"
+      ></mat-icon>
+    </span>
+    <div>
+      <h2>{{ step === 'saved' ? ('modals.tia.change.saved' | translate) : change().title }}</h2>
+      @if (change().name; as name) {
+        <p>{{ name }}</p>
+      }
+    </div>
+  </header>
+
+  @if (change().choices.length && step !== 'saved') {
+    <div class="choices" role="group" [attr.aria-label]="'modals.tia.change.which' | translate">
+      @for (choice of change().choices; track $index) {
+        <button appPill type="button" [selected]="!!choice.selected" (click)="choice.choose()">
+          {{ choice.label }}
+        </button>
+      }
+    </div>
+  }
+
+  @if (change().save) {
+    <p class="route">
+      <span class="before">{{ change().before }}</span>
+      <mat-icon svgIcon="chevron-right" aria-hidden="true"></mat-icon>
+      <strong>{{ change().after }}</strong>
+    </p>
+  }
+
+  <footer>
+    <p>{{ change().save ? change().note : ('modals.tia.change.which' | translate) }}</p>
+    @if (step === 'saved') {
+      <button type="button" matButton (click)="changes.undo()">
+        {{ 'shared.codeEditor.undo' | translate }}
+      </button>
+    } @else {
+      <button
+        type="button"
+        matButton="filled"
+        data-tone="primary"
+        [disabled]="!change().save || step === 'saving'"
+        (click)="changes.save()"
+      >
+        {{ 'generalOverview.bandwidth.apply' | translate }}
+      </button>
+    }
+  </footer>
+</section>

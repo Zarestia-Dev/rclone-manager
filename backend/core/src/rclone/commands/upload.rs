@@ -261,8 +261,7 @@ async fn discover_upload_entries(
                     } else if entry.file_type().is_file() {
                         let mut curr = file_path.parent();
                         while let Some(dir) = curr {
-                            dirs_with_files.insert(dir.to_path_buf());
-                            if dir == p {
+                            if !dirs_with_files.insert(dir.to_path_buf()) || dir == p {
                                 break;
                             }
                             curr = dir.parent();
@@ -1036,6 +1035,27 @@ mod tests {
         let mut dirs = discovery.empty_dir_remotes;
         dirs.sort();
         assert_eq!(dirs, ["target/folder/empty", "target/folder/empty/child"]);
+    }
+
+    #[tokio::test]
+    async fn folders_sharing_parents_are_not_reported_empty() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("folder");
+        for dir in ["a/b/one", "a/b/two", "a/c/three", "a/c/empty"] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+        }
+        for file in ["a/b/one/1", "a/b/one/2", "a/b/two/3", "a/c/three/4"] {
+            std::fs::write(root.join(file), "data").unwrap();
+        }
+        let discovery = discover_upload_entries(
+            vec![root.to_string_lossy().into_owned()],
+            String::new(),
+            HashMap::new(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(discovery.file_entries.len(), 4);
+        assert_eq!(discovery.empty_dir_remotes, ["folder/a/c/empty"]);
     }
 
     #[tokio::test]

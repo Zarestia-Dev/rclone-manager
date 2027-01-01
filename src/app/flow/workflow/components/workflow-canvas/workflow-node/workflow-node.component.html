@@ -6,7 +6,7 @@
   class="workflow-node-card"
   [class.selected]="isSelected()"
   [attr.data-tone]="nodeTone()"
-  [ngClass]="statusClass()"
+  [class]="statusClass()"
   (click)="onCardClick($event)"
   (dblclick)="onInspect($event)"
   (contextmenu)="$event.preventDefault()"
@@ -84,7 +84,7 @@
     @if (node().state && node().state !== 'idle') {
       <div
         class="node-execution-badge"
-        [ngClass]="'badge-' + node().state"
+        [class]="'badge-' + node().state"
         [class.has-job]="!!nodeJob()"
         role="button"
         tabindex="0"

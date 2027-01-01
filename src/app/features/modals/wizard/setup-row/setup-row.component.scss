@@ -1,0 +1,63 @@
+:host {
+  display: block;
+  background: var(--card-bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+
+button {
+  display: flex;
+  gap: var(--space-md);
+  align-items: center;
+  width: 100%;
+  padding: var(--space-sm) var(--space-md);
+  color: var(--window-fg-color);
+  font: inherit;
+  text-align: start;
+  border-radius: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--hover-bg-color);
+  }
+
+  mat-icon {
+    flex: none;
+    color: var(--accent-color);
+  }
+
+  .pen {
+    width: 18px;
+    height: 18px;
+    color: var(--dim-color);
+  }
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+
+.label {
+  color: var(--dim-color-text);
+  font-size: var(--font-size-sm);
+}
+
+.value {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-md) var(--space-md);
+
+  &[hidden] {
+    display: none;
+  }
+}

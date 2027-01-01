@@ -2,6 +2,7 @@ import { Injectable, Injector, inject } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { filter, firstValueFrom, map, skipWhile, timeout } from 'rxjs';
 import {
+  AppConfig,
   BATCH_OP_LABELS,
   DEFAULT_PROFILE_NAME,
   JOB_STATUS,
@@ -10,6 +11,7 @@ import {
   LocalDrive,
   MountedRemote,
   PrimaryActionType,
+  ProfileConfig,
   QuickRun,
   QuickRunInput,
   RepairSheetType,
@@ -39,6 +41,7 @@ import { QuickRunService } from './quick-run.service';
 import { WorkflowStorageService } from './workflow-storage.service';
 import { findUniqueName } from '../remote/utils/unique-name.util';
 import { generatePrefixedId } from 'src/app/shared/utils';
+import { getAppCfg } from 'src/app/shared/utils/profile-config.util';
 import { buildChain, standaloneProfile } from 'src/app/shared/utils/workflow-chain.util';
 import { FILE_REPORT_OPERATIONS } from 'src/app/shared/utils/job-report.util';
 import {
@@ -46,6 +49,7 @@ import {
   ExistingSetup,
   WIZARD_OPERATIONS,
   WizardDestinationSetting,
+  WizardGoalId,
   WizardNetwork,
   WizardPlan,
   WizardPresets,
@@ -57,6 +61,7 @@ import {
   buildPlanProfile,
   buildPreview,
   describeSetup,
+  fsPath,
   isLoopbackHost,
 } from 'src/app/shared/utils/wizard.util';
 
@@ -105,7 +110,7 @@ export type SetupIdentity = Pick<ExistingSetup, 'kind' | 'id' | 'name' | 'remote
 /** What it takes to take a setup back: its name, for a Quick Run its id, for a profile what it changed. */
 export interface WizardSetupRef extends Pick<
   WizardProfileSave,
-  'replacedDefault' | 'addedVfsProfile'
+  'replacedDefault' | 'addedHelpers'
 > {
   readonly name: string;
   readonly destination?: WizardSetupKind;
@@ -292,6 +297,11 @@ export class WizardService extends TauriBaseService {
     }
   }
 
+  /** Reads the top folder of a cloud; throws what rclone says when it cannot. */
+  async checkConnection(remoteName: string): Promise<void> {
+    await this.fileOps.getRemotePaths(fsPath(remoteName, ''), '', NAMES_ONLY, ORIGIN);
+  }
+
   private async listFolders(root: string, relative: string): Promise<string[]> {
     try {
       const { list } = await this.fileOps.getRemotePaths(
@@ -375,6 +385,11 @@ export class WizardService extends TauriBaseService {
     return { vfs, mount };
   }
 
+  canInstallFor(error: unknown): boolean {
+    const text = error instanceof Error ? error.message : String(error);
+    return this.systemHealth.canInstallFor(this.backendTranslation.parseLocalizedError(text)?.key);
+  }
+
   installMountPlugin(): void {
     void this.systemHealth.showRepairSheet({ type: RepairSheetType.MOUNT_PLUGIN });
   }
@@ -450,6 +465,12 @@ export class WizardService extends TauriBaseService {
     if (input.operationType !== 'bisync') return;
     const { root, relative } = this.cloudFolder(String(input.config.rclone['path2'] ?? ''));
     if (relative) await this.fileOps.makeDirectory(root, relative, ORIGIN);
+  }
+
+  /** A name that says what a setup does, for which cloud and for which folder. */
+  suggestName(goal: WizardGoalId, remote: string, folder: string): string {
+    const title = this.translate.instant(`modals.wizard.runNames.${goal}`, { remote });
+    return this.quickRuns.generateUniqueQuickRunName(folder ? `${title} (${folder})` : title);
   }
 
   /** The wizard's own settings. */
@@ -619,11 +640,10 @@ export class WizardService extends TauriBaseService {
     delete profiles[result.name];
     if (result.replacedDefault) profiles[DEFAULT_PROFILE_NAME] = result.replacedDefault;
     const changed: Record<string, unknown> = { [configKey]: profiles };
-    if (result.addedVfsProfile) {
-      const vfsKey = REMOTE_CONFIG_KEYS.vfs;
-      const vfsProfiles = { ...(settings[vfsKey] as Record<string, unknown> | undefined) };
-      delete vfsProfiles[result.addedVfsProfile];
-      changed[vfsKey] = vfsProfiles;
+    for (const [key, name] of Object.entries(result.addedHelpers ?? {})) {
+      const helpers = { ...(settings[key] as Record<string, unknown> | undefined) };
+      delete helpers[name];
+      changed[key] = helpers;
     }
     await this.appSettings.saveRemoteSettings(remoteName, changed);
   }
@@ -662,8 +682,18 @@ export class WizardService extends TauriBaseService {
         const profiles = settings[REMOTE_CONFIG_KEYS[operationType]] as
           Record<string, unknown> | undefined;
         for (const [name, config] of Object.entries(profiles ?? {})) {
+          const filterName = getAppCfg(config)?.filterProfile ?? DEFAULT_PROFILE_NAME;
+          const filters = settings[REMOTE_CONFIG_KEYS.filter] as
+            Record<string, unknown> | undefined;
           const setup = describeSetup(
-            { kind: 'profile', name, remoteName, operationType, config },
+            {
+              kind: 'profile',
+              name,
+              remoteName,
+              operationType,
+              config,
+              filter: filters?.[filterName],
+            },
             remoteNames
           );
           if (setup) setups.push(setup);
@@ -671,6 +701,35 @@ export class WizardService extends TauriBaseService {
       }
     }
     return setups;
+  }
+
+  /**
+   * Changes the schedule of something that is set up, and nothing else in it. Gives what it was,
+   * so that the change can be taken back.
+   */
+  async changeApp(setup: ExistingSetup, change: (app: AppConfig) => AppConfig): Promise<AppConfig> {
+    const { kind, id, name, remoteName, operationType } = setup;
+    if (kind === 'quick_run') {
+      const quickRun = this.quickRuns.quickRuns().find(one => one.id === id);
+      if (!quickRun) throw new Error(`The Quick Run "${name}" is gone`);
+      const { app } = quickRun.config;
+      const saved = await this.quickRuns.save({
+        ...quickRun,
+        config: { ...quickRun.config, app: change(app) },
+      });
+      if (!saved) throw new Error(`The Quick Run "${name}" could not be saved`);
+      return app;
+    }
+    const configKey = REMOTE_CONFIG_KEYS[operationType];
+    const profiles = (await this.remoteSettings(remoteName))[configKey] as
+      Record<string, ProfileConfig> | undefined;
+    const profile = profiles?.[name];
+    if (!profile) throw new Error(`The profile "${name}" is gone`);
+    const app = profile.app ?? {};
+    await this.appSettings.saveRemoteSettings(remoteName, {
+      [configKey]: { ...profiles, [name]: { ...profile, app: change(app) } },
+    });
+    return app;
   }
 
   /** Saves the jobs as a workflow that runs them one after another, and gives its id. */

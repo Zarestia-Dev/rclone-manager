@@ -163,6 +163,9 @@ describe('RemoteConfigStepComponent field state', () => {
     expect(step.typeChoices().types.map(t => t.value)).toEqual(['a']);
     fixture.componentRef.setInput('remoteTypes', [{ value: 'local', label: 'Local Disk' }]);
     expect(step.typeChoices().types).toEqual([]);
+    // What people call it in their language (the key stands for the words here).
+    step.typeQuery.set('words device');
+    expect(step.typeChoices().types.map(t => t.value)).toEqual(['local']);
   });
 });
 
@@ -358,6 +361,32 @@ describe('RemoteConfigStepComponent provider overview', () => {
     expect(step.canCollapseOptions()).toBe(true);
   });
 
+  it('asks a new remote for its connection only, and keeps the rest with the advanced options', () => {
+    fixture.componentRef.setInput('visibility', {});
+    const option = { FieldName: '', Help: '', Type: 'string', DefaultStr: '' };
+    const names = ['url', 'bearer_token', 'pass', 'chunk_size'];
+    for (const name of ['name', ...names]) form.addControl(name, new FormControl(''));
+    fixture.componentRef.setInput(
+      'remoteFields',
+      names.map(Name => ({ ...option, Name, Advanced: Name === 'chunk_size' }))
+    );
+    fixture.detectChanges();
+    const step = fixture.componentInstance;
+    const shown = (): string[][] => step.fieldGroups().map(g => g.fields.map(({ Name }) => Name));
+    expect(shown()).toEqual([['url', 'pass']]);
+    expect(step.showsExpertTools()).toBe(false);
+    step.showAdvancedOptions.set(true);
+    expect(shown()).toEqual([
+      ['url', 'pass'],
+      ['bearer_token', 'chunk_size'],
+    ]);
+    expect(step.showsExpertTools()).toBe(true);
+    // Who edits a remote finds the options where rclone has them.
+    step.showAdvancedOptions.set(false);
+    fixture.componentRef.setInput('isTypeLocked', true);
+    expect(shown()).toEqual([['url', 'bearer_token', 'pass']]);
+  });
+
   it('renders the searched advanced flag and restores its visibility after clearing search', () => {
     form.addControl('shared_with_me', new FormControl(false));
     fixture.componentRef.setInput('remoteFields', [
@@ -475,7 +504,6 @@ describe('RemoteConfigStepComponent provider overview', () => {
     const button = requiredElement<HTMLButtonElement>('button[aria-label="Provider features"]');
     expect(button.closest('.selected-type')).not.toBeNull();
     expect(button.getAttribute('aria-expanded')).toBe('false');
-    expect(element.querySelector('.selected-type [appPill]')?.textContent?.trim()).toBe('Tier 1');
     expect(element.querySelector('.provider-overview')).toBeNull();
 
     button.click();
@@ -483,6 +511,7 @@ describe('RemoteConfigStepComponent provider overview', () => {
     const panel = requiredElement('.provider-overview');
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(button.getAttribute('aria-controls')).toBe(panel.id);
+    expect(panel.textContent).toContain('Tier 1');
     expect(panel.textContent).toContain('md5');
     expect(panel.textContent).toContain('sha1');
     expect(panel.querySelector('a')?.getAttribute('href')).toBe('https://rclone.org/overview/');
@@ -505,11 +534,13 @@ describe('RemoteConfigStepComponent provider overview', () => {
     ['Tier 3', 'orange'],
     ['Tier 4', 'warn'],
     ['Tier 5', 'warn'],
-  ])('places %s under the type name with the %s theme colour', (tier, colour) => {
+  ])('keeps %s, in %s, with the details of the provider', (tier, colour) => {
     setOverview({ Tier: tier });
-    const pill = requiredElement('.selected-type [appPill]');
+    expect(element.querySelector('.selected-type [appPill]')).toBeNull();
+    infoButton()?.click();
+    fixture.detectChanges();
+    const pill = requiredElement('.provider-overview > [appPill]');
     expect(pill.textContent?.trim()).toBe(tier);
-    expect(pill.closest('.names')?.querySelector('h2')).not.toBeNull();
     expect(pill.dataset['tone']).toBe(colour);
   });
 

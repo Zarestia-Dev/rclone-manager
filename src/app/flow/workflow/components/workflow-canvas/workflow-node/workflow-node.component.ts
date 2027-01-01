@@ -13,7 +13,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { NodeLayout, WorkflowNode, WorkflowPort } from '../../../types/workflow.types';
@@ -39,7 +38,7 @@ export interface NodePortRow {
 
 @Component({
   selector: 'app-workflow-node',
-  imports: [CommonModule, MatIconModule, TranslatePipe, PillDirective],
+  imports: [MatIconModule, TranslatePipe, PillDirective],
   templateUrl: './workflow-node.component.html',
   styleUrl: './workflow-node.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

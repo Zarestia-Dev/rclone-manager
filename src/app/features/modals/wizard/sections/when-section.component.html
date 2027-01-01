@@ -1,0 +1,139 @@
+@let p = state.plan();
+
+<!-- One way to start it: a card that switches on, with its own settings under it once it is on. -->
+<ng-template
+  #option
+  let-kind="kind"
+  let-on="on"
+  let-icon="icon"
+  let-title="title"
+  let-description="description"
+  let-text="text"
+>
+  <div class="schedule-group" [class.selected]="on">
+    <button
+      type="button"
+      class="choice-card schedule-card"
+      role="switch"
+      data-tone="accent"
+      [class.selected]="on"
+      [attr.aria-checked]="on"
+      (click)="state.when.toggle(kind)"
+    >
+      <span class="choice-tile"><mat-icon [svgIcon]="icon" aria-hidden="true"></mat-icon></span>
+      <span class="choice-text">
+        <span class="choice-title">{{ title | translate }}</span>
+        <span class="choice-description">{{ text ?? (description | translate) }}</span>
+      </span>
+      <span class="schedule-check" aria-hidden="true">
+        <mat-icon svgIcon="check-circle"></mat-icon>
+      </span>
+    </button>
+    @if (on) {
+      @if (kind === 'cron') {
+        <app-cron-input
+          [initialValue]="state.when.cron()"
+          [automationName]="state.operationLabel() | translate"
+          (cronChange)="state.when.onCronChange($event)"
+          (validationChange)="state.when.onCronValidation($event)"
+        />
+      } @else {
+        @let delay = kind === 'watch' ? 'watchDelay' : 'autoStartDelay';
+        <app-setting-row
+          class="schedule-editor"
+          layout="compact"
+          [title]="'wizards.appOperation.' + delay | translate"
+          [subtitle]="'wizards.appOperation.' + delay + 'Hint' | translate"
+        >
+          <app-number-input
+            [ngModel]="kind === 'watch' ? state.when.watchDelay() : state.when.startupDelay()"
+            (ngModelChange)="state.when.setDelay(kind, $event)"
+            [min]="0"
+            [ariaLabel]="'wizards.appOperation.' + delay | translate"
+          />
+        </app-setting-row>
+      }
+    }
+  </div>
+</ng-template>
+
+@if (p || state.isChain()) {
+  <app-wizard-setup-row
+    icon="clock"
+    [label]="'modals.wizard.when.heading' | translate"
+    [value]="summary()"
+    [needed]="!state.when.valid()"
+  >
+    <p class="hint">{{ 'modals.wizard.when.subtitle' | translate }}</p>
+    <div class="schedule-list">
+      @if (state.scheduleOptions().watch) {
+        <ng-container
+          *ngTemplateOutlet="
+            option;
+            context: {
+              kind: 'watch',
+              on: state.when.watch(),
+              icon: 'bolt',
+              title: 'modals.wizard.when.watch.title',
+              description: 'modals.wizard.when.watch.description',
+            }
+          "
+        />
+      }
+      @if (state.scheduleOptions().cron) {
+        <ng-container
+          *ngTemplateOutlet="
+            option;
+            context: {
+              kind: 'cron',
+              on: state.when.cronOn(),
+              icon: 'calendar',
+              title: 'modals.wizard.when.cron.title',
+              description: 'modals.wizard.when.cron.description',
+              text: state.when.cronOn() ? state.when.cronText() || null : null,
+            }
+          "
+        />
+      }
+      @if (state.scheduleOptions().startup) {
+        <ng-container
+          *ngTemplateOutlet="
+            option;
+            context: {
+              kind: 'startup',
+              on: state.when.startup(),
+              icon: 'power-off',
+              title: 'modals.wizard.when.startup.title',
+              description:
+                p?.flow === 'stream'
+                  ? 'modals.wizard.when.startup.descriptionMount'
+                  : 'modals.wizard.when.startup.description',
+            }
+          "
+        />
+      }
+    </div>
+
+    @if (state.needsCloudSchedule()) {
+      <app-alert-banner severity="info" [title]="'modals.wizard.when.cloudHint' | translate" />
+    }
+    <!-- A workflow has no summary, so what its schedule needs is said here. -->
+    @if (state.isChain()) {
+      @if (state.needsOpenApp()) {
+        <p class="hint">{{ 'modals.wizard.review.schedule.appOpen' | translate }}</p>
+      }
+      @if (state.offersStartOnLogin()) {
+        <mat-slide-toggle
+          data-tone="accent"
+          [checked]="state.startOnLogin()"
+          (change)="state.startOnLogin.set($event.checked)"
+        >
+          {{ state.startOnLoginLabel() | translate }}
+        </mat-slide-toggle>
+      }
+    }
+    @if (!state.when.valid()) {
+      <app-alert-banner severity="warning" [title]="'modals.wizard.when.invalidCron' | translate" />
+    }
+  </app-wizard-setup-row>
+}

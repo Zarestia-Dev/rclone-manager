@@ -63,6 +63,8 @@ let lastSeen: SeenPlace | undefined;
 interface SeenPlace {
   readonly place: DOMRect;
   readonly leaping: boolean;
+  /** The dialog it stood in; missing while it is drawn over everything. */
+  readonly dialog?: Element | null;
   /** performance.now() */
   readonly at: number;
 }
@@ -132,6 +134,15 @@ const outside = ({ x, width, height }: DOMRect): DOMRect =>
   new DOMRect(x, window.innerHeight + height / 2, width, height);
 
 const isOutside = (place: DOMRect | undefined): boolean => !!place && place.y >= window.innerHeight;
+
+/** A dialog that Tia does not stand in has opened over its place. */
+function isHidden({ place, dialog }: SeenPlace): boolean {
+  const top = [...document.querySelectorAll<HTMLElement>('mat-dialog-container')].at(-1);
+  if (!top || dialog === undefined || dialog === top) return false;
+  const { left, right, top: upper, bottom } = restingPlace(top);
+  const y = place.y + place.height / 2;
+  return centre(place) > left && centre(place) < right && y > upper && y < bottom;
+}
 
 /** Where the mascot looks; the stylesheet reads it from data-look. */
 export type MascotLook =
@@ -474,7 +485,9 @@ export class MascotComponent {
     const leaping = onItsWay && !this.leap()?.waiting;
     // An element that has already left the page has no place any more.
     if (place?.width) {
-      lastSeen = !onItsWay && this.host.closest('[inert]') ? undefined : { place, leaping, at };
+      const dialog = onItsWay ? undefined : this.host.closest('mat-dialog-container');
+      lastSeen =
+        !onItsWay && this.host.closest('[inert]') ? undefined : { place, leaping, dialog, at };
     }
     if (onItsWay) this.land('still');
   }
@@ -506,6 +519,8 @@ export class MascotComponent {
     const stage = this.stage()?.nativeElement;
     if (!from || performance.now() - from.at > FORGOTTEN_MS) return;
     if (!to.width || this.reducedMotion.matches || !stage?.showPopover) return;
+    // What has just opened hides it: it would burst through that, right in front of the user.
+    if (!goesBack && isHidden(from)) return;
     // It fell out of sight, and the place here is covered: a leap from one to the other would show
     // over the edge of the window.
     if (goesBack && isOutside(from.place) && this.isCovered()) {

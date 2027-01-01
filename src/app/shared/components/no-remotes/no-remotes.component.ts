@@ -6,6 +6,7 @@ import {
   input,
   linkedSignal,
 } from '@angular/core';
+import { CdkMenuModule } from '@angular/cdk/menu';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -14,8 +15,10 @@ import { RcloneStatusService } from 'src/app/services/infrastructure/maintenance
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { AppCommandsService } from 'src/app/services/ui/app-commands.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
+import { TiaTipsService } from 'src/app/services/ui/tia-tips.service';
 import { PillDirective } from 'src/app/shared/directives/pill.directive';
 import { MascotComponent, MascotMood } from '../mascot/mascot.component';
+import { TiaMenuComponent } from '../tia-menu/tia-menu.component';
 
 /**
  * A workspace without any remote: Tia says hello and shows the way to the first one. The cloud over
@@ -23,7 +26,15 @@ import { MascotComponent, MascotMood } from '../mascot/mascot.component';
  */
 @Component({
   selector: 'app-no-remotes',
-  imports: [MatButtonModule, MatIconModule, TranslatePipe, PillDirective, MascotComponent],
+  imports: [
+    CdkMenuModule,
+    MatButtonModule,
+    MatIconModule,
+    TranslatePipe,
+    PillDirective,
+    MascotComponent,
+    TiaMenuComponent,
+  ],
   templateUrl: './no-remotes.component.html',
   styleUrl: './no-remotes.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,6 +45,7 @@ export class NoRemotesComponent {
 
   private readonly modal = inject(ModalService);
   private readonly commands = inject(AppCommandsService);
+  protected readonly tips = inject(TiaTipsService);
   private readonly status = inject(RcloneStatusService);
   private readonly backends = inject(BackendService);
   readonly backend = this.backends.activeBackend;

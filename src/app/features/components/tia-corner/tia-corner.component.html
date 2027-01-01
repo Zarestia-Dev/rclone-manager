@@ -80,25 +80,5 @@
 </button>
 
 <ng-template #menu>
-  <div class="material-context-menu" cdkMenu>
-    @if (talk() === 'all' && !problem()) {
-      <button class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="quieten('problems')">
-        <mat-icon svgIcon="bell" class="menu-item-icon"></mat-icon>
-        <span class="menu-item-label">{{ 'modals.tia.tips.onlyProblems' | translate }}</span>
-      </button>
-    } @else if (talk() !== 'nothing') {
-      <button class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="quieten('nothing')">
-        <mat-icon svgIcon="circle-xmark" class="menu-item-icon"></mat-icon>
-        <span class="menu-item-label">{{ 'modals.tia.tips.nothing' | translate }}</span>
-      </button>
-    }
-    <button class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="tips.openTiaSettings()">
-      <mat-icon svgIcon="gear" class="menu-item-icon"></mat-icon>
-      <span class="menu-item-label">{{ 'modals.tia.tips.settings' | translate }}</span>
-    </button>
-    <button class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="tips.hideMascot()">
-      <mat-icon svgIcon="eye-slash" class="menu-item-icon"></mat-icon>
-      <span class="menu-item-label">{{ 'modals.tia.tips.hide' | translate }}</span>
-    </button>
-  </div>
+  <app-tia-menu [hasProblem]="!!problem()" (quieten)="quieten($event)" />
 </ng-template>

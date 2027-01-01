@@ -8,7 +8,6 @@ import {
   output,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -25,14 +24,7 @@ import { DEFAULT_NODE_HEIGHT, NODE_WIDTH } from '../../constants/workflow.consta
 import { PillDirective } from '../../../../shared/directives/pill.directive';
 @Component({
   selector: 'app-workflow-palette',
-  imports: [
-    CommonModule,
-    MatIconModule,
-    MatButtonModule,
-    TranslatePipe,
-    SearchContainerComponent,
-    PillDirective,
-  ],
+  imports: [MatIconModule, MatButtonModule, TranslatePipe, SearchContainerComponent, PillDirective],
   templateUrl: './workflow-palette.component.html',
   styleUrl: './workflow-palette.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

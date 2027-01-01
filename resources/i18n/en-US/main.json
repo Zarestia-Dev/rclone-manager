@@ -821,11 +821,7 @@
     "cards": {
       "welcome": {
         "title": "Welcome to RClone Manager",
-        "content": "Your modern cloud storage management solution. RClone Manager provides an intuitive interface to sync, mount, and manage all your cloud remotes effortlessly."
-      },
-      "features": {
-        "title": "Powerful Features",
-        "content": "Seamlessly sync files, mount cloud storage as local drives, manage multiple remotes, and monitor transfer operations - all from one beautiful interface."
+        "content": "Use your clouds from one place: open them like a folder, back up your files and keep folders the same."
       },
       "installRclone": {
         "title": "Install Rclone",
@@ -843,8 +839,8 @@
         "allowed": "Allowed"
       },
       "selectConfig": {
-        "title": "Select Rclone Config",
-        "content": "Choose the Rclone configuration file to use: the default location or a custom configuration file.",
+        "title": "Already using rclone?",
+        "content": "If not, just press Next. If you are, you can go on with the config file you have.",
         "editText": "Paste or edit as text"
       },
       "passwordRequired": {
@@ -852,26 +848,26 @@
         "content": "Your rclone configuration is encrypted. Please enter the password to unlock it for this session."
       },
       "selectMainUi": {
-        "title": "Choose Primary UI",
-        "content": "Select your preferred workspace layout. You can switch between interfaces at any time from the app menu or settings."
+        "title": "What should open first?",
+        "content": "Not sure? Leave it as it is. You can go to the others at any time."
       },
       "ready": {
         "title": "Ready to Go!",
-        "content": "Everything is set up and ready to use. RClone Manager will help you manage your cloud storage with ease. Click 'Get Started' to begin your journey."
+        "content": "Next, you add your first cloud. Tia helps you with it."
       }
     },
     "uiOptions": {
       "main_menu": {
         "title": "Classic Dashboard",
-        "description": "Tabbed overview featuring remote connections, active transfers, quick actions, and system status."
+        "description": "Your clouds at a glance, and what is running."
       },
       "nautilus": {
         "title": "File Browser (Nautilus)",
-        "description": "Dedicated dual-pane file management interface designed for navigating and transferring remote files."
+        "description": "Look through the files in your clouds, and copy or move them."
       },
       "flow": {
         "title": "Flow Workspace",
-        "description": "Interactive visual hub for orchestrating automated jobs, remote quick runs, and pipeline execution."
+        "description": "Jobs you start with one click, and several jobs in a row."
       }
     },
     "installButton": {
@@ -949,7 +945,7 @@
         "config": {
           "default": {
             "title": "Default location",
-            "description": "Select this if you don't have a custom config."
+            "description": "For everyone who is new, and for the usual rclone file."
           },
           "custom": {
             "title": "Another file",
@@ -2818,6 +2814,12 @@
       }
     },
     "tia": {
+      "searchFiles": "Search file names in your clouds",
+      "scopes": {
+        "all": "For everything",
+        "remote": "For the whole connection",
+        "profile": "For one profile only"
+      },
       "title": "Search with Tia",
       "placeholder": "Search, or say what you want to do...",
       "remoteSettings": "Remote settings",
@@ -2826,11 +2828,11 @@
       "addThen": "Then: {{goal}}",
       "wishes": {
         "access": "app, mount, network drive, virtual drive, drive letter, like a folder, like a drive, as a folder, as a drive, finder, explorer, without downloading, on demand",
-        "backup": "back up, backup, safety copy, protect, archive, upload, photos, copy, send, back them up, back it up, save",
-        "devices": "sync, keep the same, both ways, two-way, several devices, all my devices, notes, obsidian, logseq, offline",
-        "download": "download, get my files, to my computer, onto my computer, bring back, restore",
+        "backup": "back up, backup, safety copy, protect, archive, upload, photos, copy, send, back them up, back it up, save, put my, to the cloud, don't want to lose, lose my files, keep my files safe, computer breaks",
+        "devices": "sync, keep the same, the same on both, both ways, two-way, several devices, all my devices, notes, obsidian, logseq, offline",
+        "download": "download, get my files, to my computer, onto my computer, bring back, restore, deleted a file, deleted by mistake, recover",
         "migrate": "migrat, move to, move from, transfer, switch to, another cloud, new cloud, leave, move",
-        "share": "share, tv, television, movie, film, watch, music, dlna, webdav, home network, on my phone",
+        "share": "share, tv, television, movie, film, watch, music, dlna, webdav, home network, on my phone, to my phone",
         "explore": "check, compar, verify, differen, missing, look around, look through, browse",
         "chain": "workflow, automat, one after another, and then, after that, then, steps, first, chain, in order, if it fails"
       },
@@ -2840,6 +2842,7 @@
           "to": "to {}, into {}, onto {}",
           "at": "on {}, in {}, inside {}"
         },
+        "cloud": "remote, my cloud, the cloud",
         "here": "this folder, these files, this, these, here, open folder, current folder",
         "device": "this computer, this device, this phone, my computer, my phone, my laptop, my device",
         "homeFolder": "home folder, home directory, my home",
@@ -2895,11 +2898,13 @@
         "goOn": "even if one fails, even if it fails, even if a job fails, go on if one fails",
         "only": "only my, only the, only, just my, just the, just",
         "except": "except for my {}, except for {}, except my {}, except the {}, except {}, but not my {}, but not the {}, but not {}, without my {}, without the {}, larger than {}, bigger than {}, smaller than {}, older than {}, newer than {}",
+        "files": "files, file, ones, and, or, but, in, from, the, my, types",
         "not": "don't {}, dont {}, do not {}, never {}, stop {}, cancel {}",
+        "change": "change the, change my, change backup, change when, reschedule, backup time",
         "cannot": "on wifi, on wi-fi, over wifi, over wi-fi, when charging, while charging, encrypt, limit the speed, at most, compress, zip"
       },
       "ask": {
-        "skip": "how do i, how can i, how to, where do i, where can i, where is, where are, what is, what are, can i, can you, could you, please, i want to, i would like to, show me, show, open, go to, take me to, change, turn on, turn off, set, enable, disable, the, a, an, my, for me, run, start, launch, delete, remove, connect, connect to, sign in to, log in to, add, restart, run again, again, rename, duplicate, clone, schedule, every day, every night, every evening, every week, daily, weekly",
+        "skip": "how do i, how can i, how to, where do i, where can i, where is, where are, what is, what are, can i, can you, could you, please, i want to, i would like to, show me, show, open, go to, take me to, change, turn on, turn off, set, enable, disable, the, a, an, my, for me, run, start, launch, delete, remove, connect, connect to, sign in to, log in to, add, restart, run again, again, rename, duplicate, clone, schedule, every day, every night, every evening, every week, daily, weekly, connect",
         "failed": "why, fail, failed, failing, error, went wrong, problem, not working, everything ok, everything alright, all good, status|, backup ok, backups ok",
         "running": "stop, stop everything, running, cancel, what is happening, in progress, unmount, disconnect, eject, what is mounted, what's mounted, is mounted, are mounted, what is shared, what's shared, how long will it take, how long left, how much is left, how much longer, when will it finish, when will it be done, when will it end, how far, progress, how much is uploaded, how much is downloaded, files were copied, files are copied, pause, everything ok, everything alright, all good, status|, backup ok, backups ok",
         "next": "when does, when will, when is, next run, next backup, next sync, what is scheduled, scheduled jobs, my schedule, upcoming, schedules, automations",
@@ -2907,6 +2912,7 @@
         "space": "space left, free space, how much space, how full, storage left, how much storage, quota, disk usage, out of space, storage full, free up, make room, cloud is full, storage is full, drive is full, almost full",
         "logs": "logs, log file, show me the log, show the log, open the log, view log",
         "trash": "empty trash, empty the trash, empty my trash, clear trash, clear the trash, clear my trash, empty the bin, empty the recycle bin, empty recycle bin, empty {} trash, empty {}'s trash, free up, make room, cloud is full, storage is full, drive is full, almost full",
+        "settings": "remote settings, cloud settings",
         "edit": "edit, sign in again, log in again, reconnect, change the password of, change the settings of",
         "find": "find, search for, look for, search",
         "thanks": "thank, thx",
@@ -2920,11 +2926,11 @@
       },
       "called": {
         "createNewRemote": "add a cloud, add cloud, add my cloud, new cloud, connect a cloud, connect my cloud, add an account, new account",
-        "about": "update, new version, which version, what version, rclone version, app version",
+        "about": "update, new version, which version, what version, rclone version, app version, what is rclone, what is this app",
         "tour": "help, what can you do, what can i do, how does this work, how does this app work, hello, who are you",
         "openVault": "password, lock the app",
         "restartEngine": "restart rclone, restart the engine, rclone restart",
-        "wizard": "how do i start, get started, where do i start, where do i begin, first steps, setup wizard, wizard",
+        "wizard": "how do i start, get started, where do i start, where do i begin, first steps, setup wizard, wizard, help, what can you do, what can i do, how does this work, how does this app work, hello, who are you",
         "openConfigEditor": "config editor, edit config, edit my config, edit the config",
         "openFlags": "rclone settings, rclone options",
         "openTemplateManager": "same options for, same settings for, reuse options, reuse settings",
@@ -2949,13 +2955,21 @@
         "notifications": "turn off notifications, turn on notifications, stop notifications, too many notifications",
         "bandwidth_limit": "speed, too slow, slow down, slower, uses all my internet, internet is slow, slows down, slowing down"
       },
+      "change": {
+        "time": "Change when it runs",
+        "speed": "Change the speed limit",
+        "speedNote": "This limit counts for everything rclone transfers, not for one job.",
+        "which": "Which job do you mean?",
+        "saved": "Changed"
+      },
       "plan": {
         "understood": "This is what I understood. Choose whatever is wrong to change it.",
         "said": "“{{text}}”",
-        "notSaid": "You didn't say",
+        "notSaid": "My suggestion",
         "whichFolder": "Which folder?",
         "otherFolder": "Another folder...",
         "toSummary": "Go to the summary",
+        "allSettings": "All settings",
         "ready": "I have no questions left.",
         "pick": "Choose what is missing first.",
         "asks": {
@@ -2971,6 +2985,8 @@
           "other": "{{count}} questions left"
         },
         "gaps": {
+          "oneWay": "Two clouds can't be kept the same both ways. I copy from the first to the second.",
+          "speed": "One speed limit counts for all jobs, so I leave it out here. Write “limit the speed to 5 MB” to set it.",
           "unknown": "I didn't understand this, so I leave it out. For now everything in the folder is included.",
           "stays": "The files also stay on this device: I copy them, I don't move them.",
           "noTime": "I can't start this job that way.",
@@ -3229,8 +3245,12 @@
       }
     },
     "wizard": {
+      "connection": {
+        "checking": "Checking the connection...",
+        "failed": "I can’t open {{remote}} yet",
+        "fix": "Check the connection"
+      },
       "wish": {
-        "wrote": "You wrote:",
         "rest": "You didn't say this. The rest is ready."
       },
       "title": "What do you want to do?",
@@ -3239,11 +3259,14 @@
       "noRemotes": "Add a cloud storage first, then come back here.",
       "remoteLabel": "Which cloud?",
       "recommended": "Recommended",
+      "startFailed": "It could not be started, so nothing was set up.",
       "applyFailed": "It could not be set up. Check the folders and try again.",
       "hello": {
+        "added": "{{remote}} is saved. What would you like to do with it?",
+        "more": "Show everything I can do",
         "created": "{{remote}} is ready! What would you like to do with it?",
         "default": "What would you like to do with your cloud?",
-        "subtitle": "Pick what you want in your own words. We set up the rest, and nothing starts until you say so.",
+        "subtitle": "Nothing starts until you say so.",
         "dontShow": "Don't open this after I add a cloud",
         "dontShowHint": "Okay. You can turn it back on in Preferences › General.",
         "job": "What should this job do?",
@@ -3326,7 +3349,7 @@
           "same": "Whichever you pick, nothing is changed."
         },
         "where": {
-          "stream": "This folder is a doorway: your files stay in the cloud, show up here and download when you open them. Pick an empty folder. Anything you put in it is saved to the cloud too.",
+          "stream": "Choose an empty folder. Your files stay in the cloud and download when you open them. What you put in this folder is saved to the cloud too.",
           "twoWay": "You can pick a folder you already use. The first run compares it with the cloud and merges both, and nothing is deleted. After that, a change on one side, deleting a file included, shows up on the other.",
           "mirror": "The cloud folder will become an exact copy of your folder. Files in it that are not in your folder will be deleted. A new or empty cloud folder is the safest choice.",
           "streamWindows": "The cloud shows up as a drive in File Explorer, like a USB stick. Your files stay in the cloud and download when you open them. You can also pick a folder instead. Anything you put in it is saved to the cloud too."
@@ -3398,7 +3421,6 @@
         "newJobHint": "Answer a few questions and it joins the workflow."
       },
       "where": {
-        "heading": "Where?",
         "target": "Where should the files go?",
         "targetCompare": "Which cloud should it be compared with?",
         "noOtherRemote": "Add your new cloud first, then come back here.",
@@ -3440,7 +3462,7 @@
         "portUseFree": "Use port {{port}}"
       },
       "review": {
-        "heading": "Here is what will happen",
+        "heading": "How does it work?",
         "advanced": "Open in the full editor",
         "start": "Set up and start",
         "firstRun": "The first run compares both sides and merges them. It can take a while, and nothing is deleted.",
@@ -3536,7 +3558,6 @@
         "streamSavesSpace": "Your cloud holds {{cloud}} and this device has {{free}} free, so this is the right choice: only the files you open take up space."
       },
       "preview": {
-        "title": "See what will happen first",
         "description": "A test run compares both sides and lists every file it would copy, replace or delete. No file is changed.",
         "run": "Show me what will change",
         "running": "Comparing files…",
@@ -3651,6 +3672,8 @@
         "invalidCron": "This schedule is not complete yet. Pick one of the times above."
       },
       "details": {
+        "filesOnly": "Only these kinds of files:",
+        "filesExcept": "Everything except these kinds of files:",
         "cache": "Files you open stay on this device for up to {{age}}, using at most {{size}} of disk.",
         "writeBack": "Changes you make are sent to the cloud after {{time}}.",
         "minFree": "The cache stops growing when less than {{size}} is free on the disk.",
@@ -4128,7 +4151,8 @@
     "emptyState": {
       "title": "RClone Manager",
       "description": "Easily manage your Rclone remotes.",
-      "configFile": "Already use rclone? Choose your config file",
+      "already": "Already use rclone?",
+      "configFile": "Choose your rclone config file",
       "configFileHint": "The app then works with that very file; it is not copied."
     },
     "options": {
@@ -4145,11 +4169,9 @@
     "deleteRemote": {
       "title": "Delete Remote",
       "message": "Are you sure you want to delete '{{name}}'? This action cannot be undone.",
-      "activeOperationsTitle": "Active Operations Running",
-      "activeOperationsDesc": "The following active operations are currently running on this remote and will be forcefully terminated:",
-      "willUnmount": "Will Unmount",
-      "willStop": "Will Stop",
-      "willCancel": "Will Cancel",
+      "filesStay": "Your files in the cloud stay. Only the connection and its settings are removed from this app.",
+      "deletedTitle": "These are deleted with it",
+      "activeOperationsTitle": "These stop now",
       "savedProfilesTitle": "Saved Profiles ({{count}})",
       "quickRunsTitle": "Associated Quick Runs ({{count}})",
       "automationsTitle": "Scheduled Automations ({{count}})",

@@ -1,0 +1,28 @@
+// The clouds to choose from.
+.remote-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+
+  // A long cloud name wraps inside its pill instead of running out of the dialog.
+  .app-pill {
+    white-space: normal;
+  }
+}
+
+// What else there is, quiet and in one line at the end of the screen.
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-md);
+  align-items: center;
+  justify-content: center;
+
+  &:has(mat-checkbox) {
+    justify-content: space-between;
+  }
+
+  mat-checkbox {
+    color: var(--dim-color-text);
+  }
+}

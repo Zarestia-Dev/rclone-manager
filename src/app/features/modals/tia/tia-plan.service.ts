@@ -1,6 +1,6 @@
 import { computed, effect, inject, Injectable, linkedSignal, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { Automation, PillTone } from '@app/types';
+import { Automation, PillTone, PrimaryActionType } from '@app/types';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { WizardService } from 'src/app/services/flow/wizard.service';
 import { describeCron } from 'src/app/services/i18n/cron-locale.mapper';
@@ -9,7 +9,8 @@ import { AutomationService } from 'src/app/services/operations/automation.servic
 import { AppNavigationService } from 'src/app/services/ui/app-navigation.service';
 import { IconService } from 'src/app/services/ui/icon.service';
 import { TiaTipsService } from 'src/app/services/ui/tia-tips.service';
-import { ModalService } from 'src/app/services/ui/modal.service';
+import { ModalService, WizardModalOptions } from 'src/app/services/ui/modal.service';
+import { joinLocalPath } from 'src/app/shared/utils/path.utils';
 import { relativeTimeText } from 'src/app/shared/utils/relative-time.util';
 import {
   baseName,
@@ -24,19 +25,35 @@ import {
   isChainable,
   MANUAL_SCHEDULE,
   openQuestions,
+  planEffects,
   readsLocalFolder,
   recommendedOption,
   resolvePlan,
+  safeAnswers,
   WishCloud,
   WishJob,
   wishedSchedule,
   WIZARD_GOALS,
+  WIZARD_QUESTIONS,
+  WizardAnswers,
+  WizardEffect,
   WizardGoalId,
+  WizardPlan,
+  WizardQuestionId,
   WizardSchedule,
+  WizardTargets,
   WizardWish,
 } from 'src/app/shared/utils/wizard.util';
 import { TiaDialogSearchService } from './tia-dialog-search.service';
-import { ReadJob, readWish, ReadWish, WishContext, WishWords } from './tia-wish.util';
+import {
+  countMentions,
+  ReadJob,
+  readSpeed,
+  readWish,
+  ReadWish,
+  WishContext,
+  WishWords,
+} from './tia-wish.util';
 
 /** Another meaning a part of the sentence can be given with a click. */
 export interface PlanChoice {
@@ -85,8 +102,22 @@ export interface TiaPlan {
   readonly button: string;
   /** Something has to be chosen here first. */
   readonly blocked: boolean;
-  /** Opens the wizard, filled in, or adds the cloud it needs first. */
+  /** Nothing is open, so it can be started from the card. */
+  readonly starts: boolean;
+  /** What can cost files once it is started. */
+  readonly warnings: readonly WizardEffect[];
+  /** `open` leads out of the panel. */
+  readonly leaves: boolean;
+  readonly start: () => void;
+  /** Shows the setup, filled in, or adds the cloud it needs first. */
   readonly open: () => unknown;
+}
+
+/** A job with nothing left to ask, as the wizard would set it up. */
+export interface ReadySetup {
+  readonly plan: WizardPlan;
+  readonly targets: WizardTargets;
+  readonly schedule: WizardSchedule;
 }
 
 /** The sentence asks for something that is there. */
@@ -112,15 +143,23 @@ interface Changes {
   readonly folder?: string;
   readonly cloud?: string;
   readonly target?: string;
+  readonly answers?: WizardAnswers;
 }
 
 type Side = 'cloud' | 'target';
+
+const STARTS_FROM_CARD: readonly PrimaryActionType[] = ['copy', 'check', 'mount'];
+
+const planWarnings = (plan: WizardPlan | undefined): readonly WizardEffect[] =>
+  plan ? planEffects(plan).filter(({ tone }) => tone === 'warn') : [];
 
 /** The folder is looked for once the user pauses in the middle of its path. */
 const CHECK_PAUSE_MS = 300;
 
 /** A group of word lists, not one text. */
 export const WORDS_GROUP = 'modals.tia.words';
+/** What people say for the speed limit. */
+const SPEED_WORDS = 'modals.tia.called.bandwidth_limit';
 
 /**
  * What Tia makes of a sentence: a plan of jobs with every part it understood, to check and correct
@@ -141,8 +180,12 @@ export class TiaPlanService {
 
   /** What the box of the panel holds. */
   readonly query = signal('');
+  /** What is set up in the panel now; the search is there without it. */
+  readonly setup = signal<WizardModalOptions | null>(null);
   private readonly home = signal<WishContext['home']>(undefined);
-  private readonly setups = signal<readonly ExistingSetup[]>([]);
+  readonly setups = signal<readonly ExistingSetup[]>([]);
+  /** The first reading of them, for who opens together with this panel. */
+  readonly setupsReady: Promise<void>;
 
   /** Folders of this device that were looked for, and whether they are missing. */
   private readonly missingFolders = signal<ReadonlyMap<string, boolean>>(new Map());
@@ -155,11 +198,17 @@ export class TiaPlanService {
       const timer = setTimeout(() => void this.lookFor(paths), CHECK_PAUSE_MS);
       onCleanup(() => clearTimeout(timer));
     });
-    this.wizard
-      .loadSetups(this.remotes.orderedRemotes().map(({ name }) => name))
-      .then(setups => this.setups.set(setups))
+    this.setupsReady = this.loadSetups();
+  }
+
+  async loadSetups(): Promise<void> {
+    try {
+      const names = this.remotes.orderedRemotes().map(({ name }) => name);
+      this.setups.set(await this.wizard.loadSetups(names));
+    } catch (error) {
       // Without them Tia offers to set up what may be there already, which the wizard notices.
-      .catch(error => console.debug('[Tia] Could not read the existing setups:', error));
+      console.debug('[Tia] Could not read the existing setups:', error);
+    }
   }
 
   private async loadHome(): Promise<void> {
@@ -189,9 +238,12 @@ export class TiaPlanService {
     remoteHere: this.navigation.remoteHere() ?? undefined,
   }));
 
-  private readonly read = computed<ReadWish | null>(() =>
+  readonly read = computed<ReadWish | null>(() =>
     this.query().trim() ? readWish(this.query(), this.context()) : null
   );
+
+  /** A speed limit in the sentence; rclone has one for everything it transfers. */
+  readonly speed = computed(() => readSpeed(this.query(), this.text(SPEED_WORDS)));
 
   /** What the parts of the sentence are called in it. */
   private readonly parts = computed(() => {
@@ -217,9 +269,10 @@ export class TiaPlanService {
 
   /** The jobs of the sentence with the corrections in them. */
   private readonly jobs = computed<readonly ReadJob[]>(() => {
-    const { folder, cloud, target } = this.changes();
+    const { folder, cloud, target, answers = {} } = this.changes();
     return (this.read()?.jobs ?? []).map(job => ({
       ...job,
+      answers: { ...safeAnswers(job.goal), ...job.answers, ...answersFor(job, answers) },
       localPath: folder ?? job.localPath,
       cloud: cloud && cloud !== job.cloud?.remote ? { remote: cloud } : job.cloud,
       target: target && target !== job.target?.remote ? { remote: target } : job.target,
@@ -302,7 +355,7 @@ export class TiaPlanService {
     this.again.set(true);
   }
 
-  private automationOf(setup: ExistingSetup): Automation | undefined {
+  automationOf(setup: ExistingSetup): Automation | undefined {
     return this.automations
       .automations()
       .find(({ id, remoteName, profileName, automationType, args }) =>
@@ -314,6 +367,42 @@ export class TiaPlanService {
             automationType === setup.operationType
       );
   }
+
+  // ── Starting from the card ───────────────────────────────────────────────
+
+  /**
+   * What the card can set up by itself: one copy, check or mount with everything known. What deletes
+   * files has a dry run in the full setup, a share has a login, and what leaves out something that
+   * was asked has to be seen first.
+   */
+  readonly ready = computed<ReadySetup | null>(() => {
+    const [job, ...more] = this.jobs();
+    const read = this.read();
+    if (!job || !read || more.length || this.existing()) return null;
+    if (read.gaps.some(({ reason }) => reason !== 'noFolder') || this.speed()) return null;
+    if (openQuestions(job).length || this.missingSide()) return null;
+    const plan = resolvePlan(job.goal, job.answers);
+    if (!plan?.operationType || !job.cloud?.remote) return null;
+    if (!STARTS_FROM_CARD.includes(plan.operationType)) return null;
+    const isMount = plan.flow === 'stream';
+    if (isMount && this.wizard.mountPluginMissing()) return null;
+    // The wizard finds a place for a mount; a place that was written is checked there.
+    if (isMount ? job.localPath : plan.needsLocal && !job.localPath) return null;
+    // Until it is looked for, nobody knows whether the folder is there.
+    if (this.isSource(job) && this.missingFolders().get(job.localPath ?? '') !== false) return null;
+    return {
+      plan,
+      schedule: this.schedule(),
+      targets: {
+        remoteName: job.cloud.remote,
+        remotePath: this.pathIn(job, 'cloud'),
+        localPath: job.localPath ?? '',
+        targetRemote: job.target?.remote,
+        targetPath: this.pathIn(job, 'target'),
+        files: job.files,
+      },
+    };
+  });
 
   // ── The plan ─────────────────────────────────────────────────────────────
 
@@ -342,7 +431,7 @@ export class TiaPlanService {
       tone: isChain ? 'purple' : goalTone(goal),
       title: isChain
         ? this.text('modals.tia.plan.steps.title', { count: steps.length })
-        : this.text(`modals.wizard.goals.${goal.id}.title`),
+        : this.titleOf(jobs[0]),
       note: this.text(isChain ? 'modals.tia.plan.steps.note' : 'modals.tia.plan.understood'),
       steps,
       rows: this.rows(read, isChain),
@@ -359,15 +448,38 @@ export class TiaPlanService {
         ? provider
           ? this.text('modals.tia.addFirst', { provider: provider.description })
           : this.text('modals.remoteConfig.title.add')
-        : this.text(questions.length || isChain ? 'common.continue' : 'modals.tia.plan.toSummary'),
+        : this.text(
+            this.ready()
+              ? 'modals.tia.plan.allSettings'
+              : questions.length || isChain
+                ? 'common.continue'
+                : 'modals.tia.plan.toSummary'
+          ),
       blocked: !!missing && !adds,
+      starts: !!this.ready(),
+      warnings: planWarnings(this.ready()?.plan),
+      leaves: !!adds,
+      start: (): void => {
+        this.tips.markSeen('write');
+        this.setUp(true);
+      },
       open: (): unknown => {
         // Whoever wrote a sentence once needs no tip about it.
         this.tips.markSeen('write');
-        return adds ? this.addCloud(missing.side) : this.openWizard();
+        return adds ? this.addCloud(missing.side) : this.setUp();
       },
     };
   });
+
+  /** The goal between two clouds is called a move, also when the files are only copied. */
+  private titleOf({ goal, answers, cloud, target }: WishJob): string {
+    return goal === 'migrate' && answers.keepOld === 'keep' && cloud?.remote && target?.remote
+      ? this.text('modals.wizard.review.summary.cloudToCloud_copy', {
+          cloud: cloud.remote,
+          target: target.remote,
+        })
+      : this.text(`modals.wizard.goals.${goal}.title`);
+  }
 
   private questionText(questions: readonly string[]): string {
     if (!questions.length) return this.text('modals.tia.plan.ready');
@@ -401,9 +513,12 @@ export class TiaPlanService {
   private rows(read: ReadWish, isChain: boolean): PlanRow[] {
     const [job] = this.jobs();
     const time = this.timeRow(read);
+    const speed = this.speed();
+    const isAboutSpeed = (said: string): boolean =>
+      !!speed && countMentions(said, this.text(SPEED_WORDS)) > 0;
     const gaps = read.gaps
       // The folder's own row says it, or the question of its step.
-      .filter(({ reason }) => reason !== 'noFolder')
+      .filter(({ reason, said }) => reason !== 'noFolder' && !isAboutSpeed(said))
       .map(({ said, reason }): PlanRow => ({
         id: `gap:${reason}:${said}`,
         said,
@@ -412,6 +527,16 @@ export class TiaPlanService {
         unclear: true,
         choices: [],
       }));
+    if (speed) {
+      gaps.push({
+        id: 'gap:speed',
+        said: speed.said,
+        icon: 'circle-exclamation',
+        title: this.text('modals.tia.plan.gaps.speed'),
+        unclear: true,
+        choices: [],
+      });
+    }
     // The folders and clouds of a workflow are in its steps; only one that is missing is asked.
     const missing = isChain ? this.jobs().find(({ cloud }) => !cloud) : undefined;
     const parts = isChain
@@ -443,7 +568,63 @@ export class TiaPlanService {
             choices: [],
           }))
       : [];
-    return [...(time ? [time] : []), ...parts, ...gone, ...goesOn, ...gaps];
+    return [
+      ...(time ? [time] : []),
+      ...parts,
+      ...this.filesRow(),
+      ...gone,
+      ...goesOn,
+      ...this.questionRows(read),
+      ...gaps,
+    ];
+  }
+
+  /** The kinds of files it takes. */
+  private filesRow(): PlanRow[] {
+    const files = this.jobs().find(job => job.files)?.files;
+    if (!files) return [];
+    const types = files.types.join(', ');
+    const key = files.mode === 'only' ? 'filesOnly' : 'filesExcept';
+    return [
+      {
+        id: 'files',
+        said: types,
+        icon: 'filter',
+        title: `${this.text(`modals.wizard.details.${key}`)} ${types}`,
+        choices: [],
+      },
+    ];
+  }
+
+  /** What the wizard would ask, to answer right here; one answer counts for every job. */
+  private questionRows(read: ReadWish): PlanRow[] {
+    const questions = new Set(
+      read.jobs.flatMap(({ goal, answers }) =>
+        getGoal(goal).questions.filter(question => answers[question] === undefined)
+      )
+    );
+    return [...questions].map(question => {
+      const answer = this.jobs().find(({ goal }) => getGoal(goal).questions.includes(question))
+        ?.answers[question];
+      const options = WIZARD_QUESTIONS[question];
+      const words = `modals.wizard.options.${question}`;
+      return {
+        id: question,
+        icon: options.find(({ id }) => id === answer)?.icon ?? 'question',
+        title: this.text(
+          answer ? `${words}.${answer}.title` : `modals.wizard.questions.${question}.title`
+        ),
+        detail: answer && this.text(`${words}.${answer}.description`),
+        missing: !answer,
+        choices: options.map(({ id, icon }) => ({
+          label: this.text(`${words}.${id}.title`),
+          icon,
+          selected: id === answer,
+          choose: (): void =>
+            this.change({ answers: { ...this.changes().answers, [question]: id } }),
+        })),
+      };
+    });
   }
 
   // ── When ─────────────────────────────────────────────────────────────────
@@ -451,6 +632,9 @@ export class TiaPlanService {
   /** Only for what can run at a time: a mount or a share is there or not. */
   private timeRow(read: ReadWish): PlanRow | null {
     const jobs = this.jobs();
+    if (jobs.length === 1 && flowOfGoal(jobs[0].goal, jobs[0].answers) === 'stream') {
+      return this.mountTimeRow(read);
+    }
     const daily = { ...MANUAL_SCHEDULE, cron: DAILY_CRON };
     if (!wishedSchedule(jobs, daily)) return null;
     const now = this.schedule();
@@ -493,6 +677,24 @@ export class TiaPlanService {
     };
   }
 
+  /** A mount has no time of day: it is made with the app, or by hand. */
+  private mountTimeRow(read: ReadWish): PlanRow {
+    const { startup } = this.schedule();
+    const key = (on: boolean): string =>
+      `modals.wizard.review.schedule.${on ? 'startupMount' : 'manual'}`;
+    return {
+      id: 'time',
+      said: read.time?.said,
+      icon: 'power-off',
+      title: this.text(key(startup)),
+      choices: [true, false].map(on => ({
+        label: this.text(key(on)),
+        selected: on === startup,
+        choose: (): void => this.change({ time: { ...MANUAL_SCHEDULE, startup: on } }),
+      })),
+    };
+  }
+
   private clock(hour: number): string {
     return new Intl.DateTimeFormat(this.translate.currentLang() ?? undefined, {
       hour: 'numeric',
@@ -500,7 +702,7 @@ export class TiaPlanService {
     }).format(new Date(2000, 0, 1, hour));
   }
 
-  private scheduleText({ cron, watch, startup }: WizardSchedule): string {
+  scheduleText({ cron, watch, startup }: WizardSchedule): string {
     const parts = [
       watch && this.text('modals.wizard.when.watch.title'),
       cron && (describeCron(cron, this.translate.currentLang()).text || cron),
@@ -521,10 +723,9 @@ export class TiaPlanService {
     const flow = flowOfGoal(job.goal, job.answers);
     const isSource = flow === 'upload' || flow === 'twoWay' || flow === 'compare';
     if (!isSource && !job.localPath) return [];
-    const home = this.home();
-    const separator = home?.path.includes('\\') ? '\\' : '/';
-    const choices = (home?.folders ?? []).slice(0, FOLDER_CHOICES).map((name): PlanChoice => {
-      const path = `${home?.path.replace(/[\\/]+$/, '')}${separator}${name}`;
+    const { path: home = '', folders = [] } = this.home() ?? {};
+    const choices = folders.slice(0, FOLDER_CHOICES).map((name): PlanChoice => {
+      const path = joinLocalPath(home, name);
       return {
         label: name,
         icon: 'folder',
@@ -667,9 +868,10 @@ export class TiaPlanService {
   private wish(open?: Side): WizardWish {
     return {
       text: this.query().trim(),
-      jobs: this.jobs().map(({ goal, answers, localPath, cloud, target }) => ({
+      jobs: this.jobs().map(({ goal, answers, localPath, cloud, target, files }) => ({
         goal,
         answers,
+        ...(files && { files }),
         localPath,
         // The cloud that is added next takes the place nobody named one for.
         cloud: cloud ?? (open === 'cloud' ? {} : undefined),
@@ -681,9 +883,10 @@ export class TiaPlanService {
     };
   }
 
-  private openWizard(): unknown {
+  /** Shows everything about it in this panel, or starts it when the card left nothing open. */
+  private setUp(start = false): void {
     const wish = this.wish();
-    return this.modal.openWizard({ wish, remoteName: wish.jobs[0].cloud?.remote });
+    this.setup.set({ wish, start, remoteName: wish.jobs[0].cloud?.remote });
   }
 
   private addCloud(side: Side): unknown {
@@ -720,6 +923,14 @@ export class TiaPlanService {
     return this.translate.instant(key, params);
   }
 }
+
+/** The answers a job has a question for. */
+const answersFor = ({ goal }: WishJob, answers: WizardAnswers): WizardAnswers =>
+  Object.fromEntries(
+    Object.entries(answers).filter(([question]) =>
+      getGoal(goal).questions.includes(question as WizardQuestionId)
+    )
+  );
 
 /** The days of a schedule that runs at one time of the day; null for any other. */
 function parseDailyCron(cron: string | null): { days: string } | null {

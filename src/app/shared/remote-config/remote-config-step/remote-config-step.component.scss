@@ -122,7 +122,6 @@ h2 {
   }
 }
 
-// The tier sits under the name, so a narrow dialog keeps the whole row for the name.
 .names {
   display: flex;
   flex-direction: column;
@@ -159,6 +158,10 @@ h2 {
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-gnome);
   font-size: var(--font-size-md);
+
+  > .app-pill {
+    align-self: flex-start;
+  }
 
   .section-title,
   p {

@@ -1,5 +1,4 @@
 import { Component, ChangeDetectionStrategy, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -16,7 +15,7 @@ export interface CronEditorModalData {
 
 @Component({
   selector: 'app-cron-editor-modal',
-  imports: [CommonModule, MatButtonModule, MatIconModule, TranslatePipe, CronInputComponent],
+  imports: [MatButtonModule, MatIconModule, TranslatePipe, CronInputComponent],
   hostDirectives: [EscapeCloseDirective],
   templateUrl: './cron-editor-modal.component.html',
   styleUrl: '../../../../styles/_shared-modal.scss',

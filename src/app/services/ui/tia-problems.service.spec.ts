@@ -8,6 +8,7 @@ import { QuickRunService } from '../flow/quick-run.service';
 import { WorkflowEngineService } from '../flow/workflow-engine.service';
 import { WorkflowStorageService } from '../flow/workflow-storage.service';
 import { AndroidPermissionsService } from '../infrastructure/platform/android-permissions.service';
+import { SystemHealthService } from '../infrastructure/maintenance/system-health.service';
 import { BackendService } from '../infrastructure/system/backend.service';
 import { AutomationService } from '../operations/automation.service';
 import {
@@ -77,6 +78,8 @@ describe('TiaProblemsService', () => {
   let service: TiaProblemsService;
 
   /** A new page: the service starts again from what is stored. */
+  const canInstallFor = vi.fn();
+  const showRepairSheet = vi.fn();
   const start = (): void => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -112,6 +115,7 @@ describe('TiaProblemsService', () => {
         },
         { provide: ModalService, useValue: { openJobDetail, openRemoteConfig } },
         { provide: AppSettingsService, useValue: { mascotTalk } },
+        { provide: SystemHealthService, useValue: { canInstallFor, showRepairSheet } },
         {
           provide: NavigationDispatcherService,
           useValue: {
@@ -278,6 +282,30 @@ describe('TiaProblemsService', () => {
     expect(current().text).toBe('modals.tia.problems.signIn');
   });
 
+  it('tells of one sign-in for all that waits for it', () => {
+    const error = localized(SIGN_IN, { remote: 'dropbox' });
+    const other = { starter: { kind: 'profile', name: 'Default' } };
+    show(job(3, 'Failed', error), job(2, 'Failed', error, other));
+    expect(service.problems()).toHaveLength(1);
+    expect(current().name).toContain('gdrive · photos, gdrive · ');
+    // The sign-in was for both, so both can run again.
+    service.follow(current());
+    expect(service.problems().map(({ text }) => text)).toEqual([
+      'modals.tia.problems.tryAgain',
+      'modals.tia.problems.tryAgain',
+    ]);
+  });
+
+  it('keeps failures with another cause apart, and closes a shared one as a whole', () => {
+    const error = localized(SIGN_IN, { remote: 'dropbox' });
+    const other = { starter: { kind: 'profile', name: 'Default' } };
+    show(job(3, 'Failed', error), job(2, 'Failed', NETWORK, other));
+    expect(service.problems()).toHaveLength(2);
+    show(job(3, 'Failed', error), job(2, 'Failed', error, other));
+    service.dismiss();
+    expect(service.current()).toBeNull();
+  });
+
   describe('while the page of the remote is open', () => {
     beforeEach(() => selectedRemoteName.set('gdrive'));
 
@@ -343,6 +371,17 @@ describe('TiaProblemsService', () => {
       editTarget: 'sync',
       targetProfile: 'photos',
     });
+  });
+
+  it('offers to install what a mount needs, where the app can', () => {
+    canInstallFor.mockReturnValue(true);
+    show(job(1, 'Failed', 'backendErrors.mount.macfuseMissing'));
+    expect(current().action).toBe('modals.wizard.review.mountPlugin.install');
+    service.follow(current());
+    expect(showRepairSheet).toHaveBeenCalledExactlyOnceWith({ type: 'mount_plugin' });
+    // Once it was opened, what is left is to try again.
+    expect(current().action).toBe('common.retry');
+    canInstallFor.mockReset();
   });
 
   it.each([

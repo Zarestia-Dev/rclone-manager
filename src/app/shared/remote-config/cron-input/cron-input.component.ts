@@ -34,6 +34,8 @@ import { CronValidationResponse } from '@app/types';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AlertBannerComponent } from 'src/app/shared/components/alert-banner/alert-banner.component';
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
+import { formatDate } from 'src/app/services/i18n/locale-format';
+import { LocaleService } from 'src/app/services/i18n/locale.service';
 import { isServerMode } from 'src/app/services/infrastructure/platform/api-client.service';
 
 type PresetKey =
@@ -100,6 +102,7 @@ export class CronInputComponent {
 
   private readonly automationService = inject(AutomationService);
   private readonly translate = inject(TranslateService);
+  private readonly locale = inject(LocaleService);
   private readonly backendTranslation = inject(BackendTranslationService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -385,7 +388,7 @@ export class CronInputComponent {
     if (!dateString) return '';
     const date = new Date(dateString);
     if (isNaN(date.getTime())) return dateString;
-    return `${this.relativeTime(date)} (${date.toLocaleString()})`;
+    return `${this.relativeTime(date)} (${formatDate(this.locale.locale(), date)})`;
   }
 
   /** "in 3 hours" / "2 days ago", in the language of the app, in the largest fitting unit. */

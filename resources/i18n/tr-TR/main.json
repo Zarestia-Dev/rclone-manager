@@ -70,10 +70,10 @@
     "bandwidth": "Geçersiz bant genişliği formatı. Kullanım: 10M, 1G, 100K veya kombinasyonlar",
     "passwordMismatch": "Şifreler eşleşmiyor",
     "remoteName": {
-      "invalidChars": "Uzak sunucu adı geçersiz karakterler içeriyor",
-      "invalidStart": "Uzak sunucu adı tire veya boşlukla başlayamaz",
-      "invalidEnd": "Uzak sunucu adı boşlukla bitemez",
-      "nameTaken": "Bu uzak sunucu adı zaten kullanılıyor"
+      "invalidChars": "Bulut adı geçersiz karakterler içeriyor",
+      "invalidStart": "Bulut adı tire veya boşlukla başlayamaz",
+      "invalidEnd": "Bulut adı boşlukla bitemez",
+      "nameTaken": "Bu bulut adı zaten kullanılıyor"
     }
   },
   "mount": {
@@ -220,12 +220,12 @@
   "sidebar": {
     "toggleSidebar": "Kenar Çubuğunu Aç\/Kapat",
     "toggleSearch": "Arama çubuğunu aç\/kapat",
-    "remotes": "Uzak Bağlantılar",
-    "searchPlaceholder": "Uzak bağlantıları ara...",
+    "remotes": "Bulutlar",
+    "searchPlaceholder": "Bulutları ara...",
     "hiddenOnDashboard": "Kontrol Panelinde Gizli",
-    "searchAriaLabel": "Uzak bağlantıları ara",
-    "noRemotesFound": "\"{{term}}\" ile eşleşen uzak bağlantı bulunamadı",
-    "noRemotesConfigured": "Yapılandırılmış uzak bağlantı yok",
+    "searchAriaLabel": "Bulutları ara",
+    "noRemotesFound": "\"{{term}}\" ile eşleşen bulut bulunamadı",
+    "noRemotesConfigured": "Yapılandırılmış bulut yok",
     "aria": {
       "mountStatus": "Bağlama durumu",
       "syncStatus": "Senkronizasyon operasyonları durumu",
@@ -240,7 +240,7 @@
     },
     "diskUsage": {
       "title": "Disk Kullanımı",
-      "mountHint": "Depolama alanında kullanılan toplam yer; diğer uygulama ve hizmetlerin orada tuttukları da dahildir. Uzak bağlantı için gösterilen kullanımdan yüksek olabilir.",
+      "mountHint": "Depolama alanında kullanılan toplam yer; diğer uygulama ve hizmetlerin orada tuttukları da dahildir. Bulut için gösterilen kullanımdan yüksek olabilir.",
       "notSupported": "Desteklenmiyor",
       "total": "Toplam:",
       "used": "Kullanılan:",
@@ -284,7 +284,7 @@
       },
       "notConfigured": "Yapılandırılmamış",
       "noData": "Yapılandırma verisi mevcut değil",
-      "environmentRemote": "Bu uzak bağlantı ortam değişkenleriyle tanımlandığı için burada düzenlenemez.",
+      "environmentRemote": "Bu bulut ortam değişkenleriyle tanımlandığı için burada düzenlenemez.",
       "edit": "Ayarları Düzenle",
       "restricted": "KISITLAMA",
       "invalidJson": "[Geçersiz JSON]",
@@ -353,7 +353,7 @@
       "eventFilter": "Olay Tipi Filtresi",
       "stageFilter": "Aşama Filtresi",
       "stageFilterHint": "Duyuru, kullanılabilir bir güncelleme gibi işlem yapmak isteyebileceğiniz bir durumdur.",
-      "remoteFilter": "Uzak Sunucu Filtresi",
+      "remoteFilter": "Bulut Filtresi",
       "backendFilter": "Altyapı (Backend) Filtresi",
       "profileFilter": "Profil Filtresi",
       "workflowFilter": "İş Akışı Filtresi",
@@ -456,7 +456,7 @@
     "resetFailed": "{{key}} varsayılana sıfırlanamadı.",
     "loadFailed": "Uygulama ayarları yüklenemedi.",
     "remoteResetSuccess": "{{remote}} ayarları başarıyla sıfırlandı",
-    "remoteSaveFailed": "Uzak bağlantı kaydedilemedi: {{error}}",
+    "remoteSaveFailed": "Bulut kaydedilemedi: {{error}}",
     "general": {
       "tray_enabled": {
         "label": "Tepsi Simgesini Etkinleştir",
@@ -686,7 +686,7 @@
       },
       "ask_transfer_options": {
         "label": "Her Aktarımda Seçenekleri Sor",
-        "description": "Bir yüklemeden ya da başka bir uzak bağlantıya kopyalama veya taşımadan önce aktarım seçeneklerini gösterir. Varsayılan aktarım seçenekleri doldurulmuş gelir; bir şablon da içe aktarılabilir."
+        "description": "Bir yüklemeden ya da başka bir buluta kopyalama veya taşımadan önce aktarım seçeneklerini gösterir. Varsayılan aktarım seçenekleri doldurulmuş gelir; bir şablon da içe aktarılabilir."
       }
     },
     "wizard": {
@@ -778,7 +778,7 @@
     "serve": "Sunucu"
   },
   "titlebar": {
-    "addRemoteMenu": "Uzak bağlantı menüsü ekle",
+    "addRemoteMenu": "Bulut ekleme menüsü",
     "skipToNavigation": "Gezinmeye atla",
     "home": "Ana Sayfa",
     "internetStatus": "İnternet bağlantı durumu",
@@ -821,11 +821,7 @@
     "cards": {
       "welcome": {
         "title": "RClone Yöneticisine Hoş Geldiniz",
-        "content": "Modern bulut depolama yönetimi çözümünüz. RClone Yöneticisi, tüm bulut depolamalarınızı zahmetsizce senkronize etmek, bağlamak ve yönetmek için sezgisel bir arayüz sağlar."
-      },
-      "features": {
-        "title": "Güçlü Özellikler",
-        "content": "Dosyaları sorunsuz bir şekilde senkronize edin, bulut depolamayı yerel sürücüler olarak bağlayın, birden fazla uzak bağlantıyı yönetin ve transfer işlemlerini izleyin - hepsi tek bir güzel arayüzden."
+        "content": "Bulutlarınızı tek yerden kullanın: klasör gibi açın, dosyalarınızı yedekleyin, klasörleri aynı tutun."
       },
       "installRclone": {
         "title": "Rclone Kurulumu",
@@ -843,8 +839,8 @@
         "allowed": "İzin verildi"
       },
       "selectConfig": {
-        "title": "Rclone Yapılandırmasını Seç",
-        "content": "Kullanılacak Rclone yapılandırma dosyasını seçin: varsayılan konum veya özel bir yapılandırma dosyası.",
+        "title": "Zaten rclone kullanıyor musunuz?",
+        "content": "Kullanmıyorsanız doğrudan ilerleyin. Kullanıyorsanız elinizdeki yapılandırma dosyasıyla devam edebilirsiniz.",
         "editText": "Metin olarak yapıştır veya düzenle"
       },
       "passwordRequired": {
@@ -852,26 +848,26 @@
         "content": "Rclone yapılandırmanız şifrelenmiş. Bu oturum için kilidini açmak üzere lütfen parolayı girin."
       },
       "selectMainUi": {
-        "title": "Birincil Arayüzü Seçin",
-        "content": "Tercih ettiğiniz çalışma alanı düzenini seçin. Üst menüden veya ayarlardan istediğiniz zaman arayüzler arasında geçiş yapabilirsiniz."
+        "title": "İlk olarak ne açılsın?",
+        "content": "Emin değilseniz böyle bırakın. Diğerlerine istediğiniz zaman geçebilirsiniz."
       },
       "ready": {
         "title": "Hazır!",
-        "content": "Her şey ayarlandı ve kullanıma hazır. RClone Yöneticisi bulut depolamanızı kolayca yönetmenize yardımcı olacak. Yolculuğunuza başlamak için 'Başlayın'a tıklayın."
+        "content": "Şimdi ilk bulutunuzu ekleyeceksiniz. Tia size yardım eder."
       }
     },
     "uiOptions": {
       "main_menu": {
         "title": "Klasik Kontrol Paneli",
-        "description": "Uzak depolama bağlantıları, aktif transferler, hızlı eylemler ve sistem durumunu içeren sekmeli görünüm."
+        "description": "Bulutlarınız ve o an çalışan işler bir arada."
       },
       "nautilus": {
         "title": "Dosya Tarayıcısı (Nautilus)",
-        "description": "Bulut dosyalarında gezinmek ve transfer etmek için tasarlanmış özel çift panelli dosya yönetimi arayüzü."
+        "description": "Bulutlarınızdaki dosyalara göz atın, kopyalayın veya taşıyın."
       },
       "flow": {
         "title": "Akış Çalışma Alanı",
-        "description": "Otomatik işleri, hızlı çalıştırma profillerini ve hat yürütmesini koordine etmek için etkileşimli görsel alan."
+        "description": "Tek tıkla başlattığınız işler ve arka arkaya çalışan işler."
       }
     },
     "installButton": {
@@ -949,7 +945,7 @@
         "config": {
           "default": {
             "title": "Varsayılan konum",
-            "description": "Özel bir yapılandırmanız yoksa bu seçeneği seçin."
+            "description": "İlk kez kullananlar ve rclone’un alışılmış dosyası için."
           },
           "custom": {
             "title": "Başka bir dosya",
@@ -1191,14 +1187,14 @@
       "copyPath": "Bağlama noktasını kopyalamak için tıkla",
       "mountType": "Bağlama türü",
       "mountedOn": "Bağlanma zamanı",
-      "unmount": "Bu uzak bağlantının bağlantısını kes"
+      "unmount": "Bu bulutun bağlantısını kes"
     },
     "vfsControl": {
       "title": "VFS Denetimi",
       "empty": "Sanal dosya sistemi etkinliği yok",
       "vfsInstance": "VFS Örneği",
       "controlsUnavailable": "VFS Denetimleri Kullanılamıyor",
-      "indexedWarning": "Bu uzak bağlantı, farklı VFS ayarlarıyla birden fazla kez bağlanmış veya sunuluyor. rclone bunları birbirinden ayıramadığı için buradan denetlenemezler.",
+      "indexedWarning": "Bu bulut, farklı VFS ayarlarıyla birden fazla kez bağlanmış veya sunuluyor. rclone bunları birbirinden ayıramadığı için buradan denetlenemezler.",
       "loadFailed": "VFS okunamadı: {{error}}",
       "actionFailed": "İşlem başarısız: {{error}}",
       "tabs": {
@@ -1250,7 +1246,7 @@
       },
       "settings": {
         "pollInterval": "Yoklama aralığı",
-        "pollIntervalHint": "rclone'un uzak bağlantıdaki değişiklikleri ne sıklıkta soracağı, örneğin 1m. 0 kapatır. VFS durana kadar geçerlidir.",
+        "pollIntervalHint": "rclone'un buluttaki değişiklikleri ne sıklıkta soracağı, örneğin 1m. 0 kapatır. VFS durana kadar geçerlidir.",
         "pollIntervalSet": "Yoklama aralığı {{interval}} olarak ayarlandı",
         "apply": "Uygula"
       }
@@ -1372,7 +1368,7 @@
       "lastRun": "Son çalıştırma",
       "approvalRejected": "Çalıştırıcı, kaydedilen profili veya rclone yürütülebilir dosyasını reddetti.",
       "taskPolicy": "{{seconds}} saniye gecikmeli tek bir başlangıç tetikleyicisi olduğunu, yeni örneklerin yok sayıldığını ve süre sınırının 12 saat olduğunu doğrulayın.",
-      "verifyRemoteTargets": "Ayrı yapılandırmadaki her uzak bağlantının doğru depolamayı gösterdiğini doğrulayın. Aynı ad başka bir konumu gösterebilir ve eşitleme hedefteki dosyaları silebilir.",
+      "verifyRemoteTargets": "Ayrı yapılandırmadaki her bulutun doğru depolamayı gösterdiğini doğrulayın. Aynı ad başka bir konumu gösterebilir ve eşitleme hedefteki dosyaları silebilir.",
       "taskDisabled": "Zamanlanmış görev Windows’ta devre dışı.",
       "taskUnavailable": "Zamanlanmış görev doğrulanamadı.",
       "reapprove": "Kayıtlı eşitlemeyi yeniden onayla"
@@ -1399,12 +1395,12 @@
       "applyToProfile": "Profile Uygula",
       "serveType": "Sunucu Türü",
       "mountPoint": "Bağlama Noktası",
-      "remote": "Uzak Bağlantı",
+      "remote": "Bulut",
       "invalidCommand": "Geçersiz rclone komutu. Lütfen desteklenen bir işlem (örneğin sync, copy, mount) veya bayraklar içeren bir komut girin.",
       "patch": "Aktif Olana Yama Yap \/ Uygula",
       "patchProfile": "Aktif Profili\/Profilleri Yamala",
       "patchInfo": "Herhangi bir işlem (sync, serve veya mount) belirtilmedi. İçe aktarılan bayraklar doğrudan aktif yapılandırma profilinize yama olarak uygulanacaktır.",
-      "patchInfoRemoteStep": "Herhangi bir işlem (sync, serve veya mount) belirtilmedi. Bu bayrakları yama olarak uygulamak için lütfen Uzak Bağlantı (Remote) adımı yerine değiştirmek istediğiniz özel bir yapılandırma adımına (ör. Sync, Mount veya Serve) gidin.",
+      "patchInfoRemoteStep": "Herhangi bir işlem (sync, serve veya mount) belirtilmedi. Bu bayrakları yama olarak uygulamak için lütfen Bulut (Remote) adımı yerine değiştirmek istediğiniz özel bir yapılandırma adımına (ör. Sync, Mount veya Serve) gidin.",
       "applyPatch": "Yamayı Uygula",
       "importSourcePath": "Kaynak Yolunu İçe Aktar",
       "importDestPath": "Hedef Yolunu İçe Aktar",
@@ -1418,21 +1414,21 @@
     },
     "confImport": {
       "title": "rclone.conf'tan İçe Aktar",
-      "hint": "Bir uzak bağlantı bölümü yapıştırın",
-      "description": "Bir rclone.conf dosyasından tek bir uzak bağlantı bölümü yapıştırın. Bölüm formu doldurur; böylece kaydetmeden önce her değeri kontrol edebilirsiniz.",
+      "hint": "Bir bulut bölümü yapıştırın",
+      "description": "Bir rclone.conf dosyasından tek bir bulut bölümü yapıştırın. Bölüm formu doldurur; böylece kaydetmeden önce her değeri kontrol edebilirsiniz.",
       "label": "rclone.conf bölümü",
       "name": "Ad",
       "type": "Tür",
       "options": "Seçenekler",
       "apply": "Formu doldur",
-      "nameTaken": "“{{name}}” adında bir uzak bağlantı zaten var. Kaydetmeden önce formda başka bir ad seçin.",
+      "nameTaken": "“{{name}}” adında bir bulut zaten var. Kaydetmeden önce formda başka bir ad seçin.",
       "errors": {
         "encrypted": "Bu yapılandırma bir parolayla şifrelenmiş. Bunun yerine şifresi çözülmüş yapılandırmadan bir bölüm yapıştırın.",
-        "noSection": "Uzak bağlantının [ad] satırıyla başlayın.",
+        "noSection": "Bulutun [ad] satırıyla başlayın.",
         "multipleSections": "Yalnızca bir [ad] bölümü yapıştırın.",
         "invalidLine": "{{line}}. satır anahtar = değer biçiminde değil.",
         "noType": "Bölümde type = satırı yok.",
-        "unknownType": "rclone'da “{{type}}” adlı bir uzak bağlantı türü yok."
+        "unknownType": "rclone'da “{{type}}” adlı bir bulut türü yok."
       }
     },
     "obscure": {
@@ -1447,8 +1443,8 @@
       "apply": "Alana Uygula"
     },
     "remoteConfig": {
-      "remoteName": "Uzak Bağlantı Adı",
-      "remoteNameRequired": "Uzak bağlantı adı gerekli",
+      "remoteName": "Bulut Adı",
+      "remoteNameRequired": "Bulut adı gerekli",
       "remoteNamePlaceholder": "örn., bulut-depolaması",
       "remoteTypePlaceholder": "Hizmet veya protokol ara",
       "otherTypes": "Diğer bağlantılar",
@@ -1461,7 +1457,7 @@
       "invalidChars": "Ad geçersiz karakterler içeriyor",
       "invalidStart": "Ad tire veya boşluk ile başlayamaz",
       "invalidEnd": "Ad boşluk ile bitemez",
-      "nameTaken": "Bu ada sahip bir uzak bağlantı zaten var",
+      "nameTaken": "Bu ada sahip bir bulut zaten var",
       "noMatchingTypes": "Eşleşen tür yok",
       "loadingOptions": "Yapılandırma seçenekleri yükleniyor...",
       "defaultMountMethod": "Otomatik (varsayılan)",
@@ -1477,7 +1473,7 @@
         "serve": "Sunma (Serve) Profili: 'fs' yolunu, 'serveType' değerini, profil düzeyindeki alanları ve sunma seçeneklerini ayarlayın (baştaki '--' işaretini kaldırın ve '-' yerine '_' kullanın).",
         "vfs": "VFS Profili: Özel Sanal Dosya Sistemi önbellekleme, arabelleğe alma ve uyumluluk seçeneklerini anahtar-değer çiftleri olarak ayarlayın (baştaki '--' işaretini kaldırın ve '-' yerine '_' kullanın).",
         "filter": "Filtre Profili: Dosya filtreleme seçeneklerini, dahil etme\/hariç tutma kurallarını anahtar-değer çiftleri olarak ayarlayın (baştaki '--' işaretini kaldırın ve '-' yerine '_' kullanın).",
-        "backend": "Arka Uç Profili: Gelişmiş protokol seçeneklerini ve uzak bağlantıya özel bağlantı ayarlarını anahtar-değer çiftleri olarak yapılandırın (baştaki '--' işaretini kaldırın ve '-' yerine '_' kullanın).",
+        "backend": "Arka Uç Profili: Gelişmiş protokol seçeneklerini ve buluta özel bağlantı ayarlarını anahtar-değer çiftleri olarak yapılandırın (baştaki '--' işaretini kaldırın ve '-' yerine '_' kullanın).",
         "runtimeRemote": "Çalışma Zamanı Uzak Bağlantısı: Dinamik bağlantı geçersiz kılmalarını ve performans ayarlarını anahtar-değer çiftleri olarak ayarlayın (baştaki '--' işaretini kaldırın ve '-' yerine '_' kullanın)."
       },
       "runtimeRemoteWarning": {
@@ -1489,7 +1485,7 @@
       "advancedOptions": "Gelişmiş Seçenekler",
       "additionalConfig": "Ek Yapılandırma",
       "loadingServeOptions": "{{type}} seçenekleri yükleniyor...",
-      "serveDescription": "Sunmak istediğiniz uzak yolu seçin. Tüm uzak bağlantıyı veya belirli bir klasörü sunabilirsiniz.",
+      "serveDescription": "Sunmak istediğiniz uzak yolu seçin. Tüm bulutu veya belirli bir klasörü sunabilirsiniz.",
       "operationDescription": "Bu işlem için kaynak, hedef ve otomatik başlatma seçeneklerini yapılandırın.",
       "allowOtherWarning": {
         "title": "FUSE Yapılandırması Gerekli",
@@ -1601,7 +1597,7 @@
         }
       },
       "multiSourceOneWayInfo": "Birden fazla kaynak yol algılandı. Rclone'un her bir kaynağı hedefle doğrulamasını sağlamak için tek yönlü kontrol otomatik olarak etkinleştirildi.",
-      "multiSourceSyncInfo": "Kaynaklar tek bir klasör gibi senkronize edilir: hedefte, kaynaklardan en az birinde bulunan her dosya kalır. Aynı yol birden fazla kaynakta varsa listede önce gelen kaynağın dosyası kullanılır; “Hızlı Liste” açıkken bu garanti edilmez. Bir kaynak ile hedef aynı uzak bağlantıda olsa bile sunucu tarafı kopyalama kullanılmaz.",
+      "multiSourceSyncInfo": "Kaynaklar tek bir klasör gibi senkronize edilir: hedefte, kaynaklardan en az birinde bulunan her dosya kalır. Aynı yol birden fazla kaynakta varsa listede önce gelen kaynağın dosyası kullanılır; “Hızlı Liste” açıkken bu garanti edilmez. Bir kaynak ile hedef aynı bulutta olsa bile sunucu tarafı kopyalama kullanılmaz.",
       "multiSourceCopyInfo": "Kaynaklar listedeki sonuncudan başlayarak sırayla kopyalanır. Aynı yol birden fazla kaynakta varsa hedefte listede önce gelen kaynağın dosyası kalır. Bir kaynak başarısız olursa sırası gelmemiş kaynaklar kopyalanmaz.",
       "multiSourceMoveInfo": "Kaynaklar listedeki sonuncudan başlayarak sırayla taşınır. Aynı yol birden fazla kaynakta varsa hedefte listede önce gelen kaynağın dosyası kalır, diğer sürümler silinir; bunları saklamak için “Yedek Dizini” ayarlayın. Bir kaynak başarısız olursa sırası gelmemiş kaynaklar taşınmaz.",
       "multiSourceSyncChangedOnlyNote": "Birden fazla kaynak olduğunda her değişiklik tüm kaynakları baştan sona senkronize eder: “Yalnızca değişen alt dizinleri senkronize et” uygulanmaz.",
@@ -1631,14 +1627,14 @@
       "addSource": "Kaynak Ekle",
       "rootFolderSpecific": "Kök klasör veya belirli yol",
       "enterSourcePath": "Kaynak yolunu girin...",
-      "otherRemotes": "Diğer Uzak Bağlantılar",
+      "otherRemotes": "Diğer Bulutlar",
       "enterDestPath": "Hedef yolunu girin...",
       "enterDownloadUrl": "İndirme URL'sini girin (örneğin, https:\/\/example.com\/file.zip)",
       "copyUrlCustomFilenamePlaceholder": "Otomatik dosya adı (isteğe bağlı)",
       "copyUrlFileSettingsWarning": "Özel dosya adları yukarıdaki her URL satırı için ayrı ayrı ayarlanır. Boş bırakılan satırlarda otomatik belirlenen dosya adları kullanılacaktır.",
       "urlLabel": "URL",
       "mountDestMustBeLocal": "Bağlama hedefi yerel bir klasör olmalıdır",
-      "completionNote": "Uzak yol tamamlama, uzak bağlantı oluşturulduktan sonra kullanılabilir.",
+      "completionNote": "Uzak yol tamamlama, bulut oluşturulduktan sonra kullanılabilir.",
       "coreCommandNote": "Bu işlem yerel aktarım API'si yerine rclone aracılığıyla bir CLI komutu olarak çalışır. Yerel API işlemleri gibi çalışmazlar. Bazı hatalar, performans sorunları, eksik ilerleme güncellemeleri (tahmini kalan süre, veri hızı gibi) oluşabilir.",
       "loading": "Yükleniyor...",
       "upFolder": "Üst Klasör",
@@ -1795,9 +1791,9 @@
         "description": "Tam rclone.conf dosyası"
       },
       "remoteConfigs": {
-        "title": "Uzak Sunucu Ayarları"
+        "title": "Bulut Ayarları"
       },
-      "noRemoteDefinitions": "Bu yedekte rclone.conf yok, bu yüzden uzak sunucuların kendisi geri yüklenmeyecek; yalnızca uygulama ayarları (bağlamalar, otomatik başlatma, seçenekler) geri yüklenir. Uzak sunucuları yeniden ekleyin veya parola korumalı bir yedekten geri yükleyin.",
+      "noRemoteDefinitions": "Bu yedekte rclone.conf yok, bu yüzden bulutların kendisi geri yüklenmeyecek; yalnızca uygulama ayarları (bağlamalar, otomatik başlatma, seçenekler) geri yüklenir. Bulutları yeniden ekleyin veya parola korumalı bir yedekten geri yükleyin.",
       "profiles": {
         "title": "Profiller"
       },
@@ -1845,9 +1841,9 @@
     }
   },
   "fileBrowser": {
-    "resolveRemoteFailed": "Bu öğe için uzak bağlantı çözümlenemedi",
+    "resolveRemoteFailed": "Bu öğe için bulut çözümlenemedi",
     "remoteAbout": {
-      "loading": "Uzak bağlantı bilgileri yükleniyor...",
+      "loading": "Bulut bilgileri yükleniyor...",
       "reloadUsage": "Kullanımı Yenile",
       "totalSpace": "Toplam Alan",
       "usedSpace": "Kullanılan Alan",
@@ -1916,7 +1912,7 @@
       "checksums": "Sağlama Toplamları",
       "loadingHashes": "Hash türleri yükleniyor...",
       "calculateMore": "Daha fazla hesapla:",
-      "noHashTypes": "Bu uzak bağlantı için hash türü desteklenmiyor",
+      "noHashTypes": "Bu bulut için hash türü desteklenmiyor",
       "publicLink": "Herkese Açık Bağlantı",
       "expires": "Bitiş süresi",
       "expiry": {
@@ -2071,7 +2067,7 @@
       "moveDesc": "Dosyaları taşı (kaynaktan sil)",
       "copyDesc": "Dosyaları kopyala (kaynağı koru)",
       "checkDesc": "Kaynak ve hedefin eşleştiğini denetle",
-      "cryptcheckDesc": "Şifreli uzak sunucuların bütünlüğünü doğrula",
+      "cryptcheckDesc": "Şifreli bulutların bütünlüğünü doğrula",
       "deleteDesc": "Filtrelerle eşleşen dosyaları kalıcı olarak sil",
       "copyUrlDesc": "Dosyaları URL'lerden hedefe indir",
       "archivecreateDesc": "Klasörleri\/dosyaları bir arşive (Zip, Tar vb.) sıkıştırın",
@@ -2103,7 +2099,7 @@
       "resync": "Yeniden Senkronize Et",
       "resyncHint": "İki taraftaki dosya listesini yeniden oluşturur. İlk çalıştırmada ve hatadan sonra gerekir.",
       "reportHint": "Her çalıştırmadan saklanacak dosya listelerini seçin.",
-      "remoteSettings": "Uzak Bağlantı Ayarları",
+      "remoteSettings": "Bulut Ayarları",
       "indexSettings": "Dizin Listeleri Ayarları",
       "indexDesc": "Statik web siteleri için klasörlere göz atılabilir listeler yazar"
     },
@@ -2117,9 +2113,9 @@
       "totalRuns": "Toplam Çalışma",
       "paths": "Yollar",
       "jobIdLabel": "İş Kimliği:",
-      "remoteConfiguration": "Uzak Bağlantı Yapılandırması",
+      "remoteConfiguration": "Bulut Yapılandırması",
       "editConfiguration": "Yapılandırmayı Düzenle",
-      "remoteActionQuickSelection": "Uzak bağlantı hızlı eylem seçimi"
+      "remoteActionQuickSelection": "Bulut hızlı eylem seçimi"
     }
   },
   "shortcuts": {
@@ -2138,7 +2134,7 @@
       "openRcConsole": "RC Konsolunu aç",
       "openVault": "Kasayı Aç",
       "forceCheck": "Bağlantıları Zorla Kontrol Et",
-      "forceCheckServes": "Sunulan Uzak Bağlantıları Zorla Kontrol Et",
+      "forceCheckServes": "Sunulan Bulutları Zorla Kontrol Et",
       "loadConfig": "Yapılandırmayı Yükle",
       "exportConfig": "Yapılandırmayı Dışa Aktar",
       "toggleBrowser": "Dosya Tarayıcısını Aç\/Kapat",
@@ -2150,7 +2146,7 @@
     "categories": {
       "global": "Genel",
       "application": "Uygulama",
-      "remoteManagement": "Uzak Sunucu Yönetimi",
+      "remoteManagement": "Bulut Yönetimi",
       "fileOperations": "Dosya İşlemleri",
       "fileBrowser": "Dosya Gezgini",
       "fileBrowserNautilus": "Dosya Gezgini (Nautilus)",
@@ -2217,33 +2213,33 @@
     "configEditor": {
       "title": "rclone yapılandırma dosyası",
       "notInFile": "Dosyada yok",
-      "noRemotes": "Bu dosyada henüz uzak bağlantı yok.",
-      "missingTitle": "Kullanımdaki uzak bağlantılar eksik",
-      "missing": "Bu uzak bağlantılar kullanılıyor (bir bağlama, bir iş veya kayıtlı bir öğe tarafından), ancak artık dosyada yok: {{names}}. Bunları kullanan her şey çalışmayı bırakır.",
-      "duplicateTitle": "Uzak bağlantı adları yinelenmiş",
-      "duplicate": "Bu adlar dosyada birden fazla kez geçiyor: {{names}}. rclone bölümleri tek bir uzak bağlantıda birleştirir ve sonraki değerler öncekilerin yerine geçer.",
+      "noRemotes": "Bu dosyada henüz bulut yok.",
+      "missingTitle": "Kullanımdaki bulutlar eksik",
+      "missing": "Bu bulutlar kullanılıyor (bir bağlama, bir iş veya kayıtlı bir öğe tarafından), ancak artık dosyada yok: {{names}}. Bunları kullanan her şey çalışmayı bırakır.",
+      "duplicateTitle": "Bulut adları yinelenmiş",
+      "duplicate": "Bu adlar dosyada birden fazla kez geçiyor: {{names}}. rclone bölümleri tek bir bulutta birleştirir ve sonraki değerler öncekilerin yerine geçer.",
       "encryptedHint": "Bu yapılandırma dosyası şifrelidir. Açmak için şifresini girin; kaydettiğinizde aynı şifreyle yeniden şifrelenir.",
       "unlock": "Kilidi Aç",
       "openSecurity": "Güvenlik ayarlarını aç",
       "copyIni": "INI olarak kopyala",
-      "copyName": "Uzak bağlantı adını kopyala",
+      "copyName": "Bulut adını kopyala",
       "pasteRemote": "Panodan yapıştır",
-      "pasteInvalid": "Panoda yapıştırılacak bir uzak bağlantı bölümü yok. {{reason}}",
+      "pasteInvalid": "Panoda yapıştırılacak bir bulut bölümü yok. {{reason}}",
       "clipboardUnreadable": "Pano okunamadı. Metni doğrudan düzenleyiciye yapıştırın.",
       "tia": {
         "secrets": "Bakmıyorum: bu dosyada belirteçler ve şifreler var. Kimseyle paylaşma.",
         "save": "Yanlış bir şey mi yazdın? Kaydettiğin metin, ancak rclone yeni sürümü okuyabildikten sonra dosyanın yerine geçer.",
-        "notEncrypted": "Bu dosya şifreli değil: onu okuyabilen herkes uzak bağlantılarını kullanabilir. Dosyayı bir şifreyle koru.",
-        "inUse": "Bir [ad] satırının yanındaki renkli çubuk, o uzak bağlantının kullanımda olduğunu gösterir. Adını burada değiştirirsen onu kullananlar artık bulamaz.",
+        "notEncrypted": "Bu dosya şifreli değil: onu okuyabilen herkes bulutlarını kullanabilir. Dosyayı bir şifreyle koru.",
+        "inUse": "Bir [ad] satırının yanındaki renkli çubuk, o bulutun kullanımda olduğunu gösterir. Adını burada değiştirirsen onu kullananlar artık bulamaz.",
         "crypt": "{{names}} için kayıtlı şifreleri değiştirme. Başka şifrelerle, orada şifrelenmiş dosyalar okunamaz.",
-        "obscured": "Şifreler burada rclone'un gizlenmiş (obscure) biçiminde durur; düz yazılan şifre çalışmaz. Şifreyi uzak bağlantının kendi ayarlarından değiştirirsen uygulama bunu senin yerine yapar.",
-        "copy": "Bir uzak bağlantıyı başka bir cihaza INI olarak kopyalamak için listede ona sağ tıkla, dokunmatik ekranda basılı tut. Belirteçleri ve şifreleri de birlikte kopyalanır."
+        "obscured": "Şifreler burada rclone'un gizlenmiş (obscure) biçiminde durur; düz yazılan şifre çalışmaz. Şifreyi bulutun kendi ayarlarından değiştirirsen uygulama bunu senin yerine yapar.",
+        "copy": "Bir bulutu başka bir cihaza INI olarak kopyalamak için listede ona sağ tıkla, dokunmatik ekranda basılı tut. Belirteçleri ve şifreleri de birlikte kopyalanır."
       },
       "discardConfirm": "Yapılandırma dosyasında kaydedilmemiş değişiklikler var. Atılsın mı?"
     },
     "actionSelection": {
       "title": "Hızlı Eylemleri Yapılandır",
-      "description": "{{name}} için uzak sunucu panelinde düğme olarak gösterilecek eylemleri seçin. En fazla {{max}} eylemi yıldızlayabilir ve sıralarını sürükleyerek değiştirebilirsiniz.",
+      "description": "{{name}} için bulut panelinde düğme olarak gösterilecek eylemleri seçin. En fazla {{max}} eylemi yıldızlayabilir ve sıralarını sürükleyerek değiştirebilirsiniz.",
       "moreButton": "Daha Fazla",
       "moreButtonTooltip": "Diğer İşlemler",
       "configureTooltip": "Hızlı Eylemleri Yapılandır"
@@ -2464,8 +2460,8 @@
       "title": "Ayarları Dışa Aktar",
       "preparing": "Dışa aktarma seçenekleri hazırlanıyor...",
       "selectType": "Dışa Aktarma Türünü Seçin",
-      "selectRemote": "Dışa Aktarılacak Uzak Bağlantıyı Seçin",
-      "chooseRemote": "Bir uzak bağlantı seçin...",
+      "selectRemote": "Dışa Aktarılacak Bulutu Seçin",
+      "chooseRemote": "Bir bulut seçin...",
       "destination": "Hedef Klasör",
       "selectDestination": "Hedef seçin...",
       "browseFolder": "Klasöre Gözat",
@@ -2475,16 +2471,16 @@
       "passwordLabel": "Şifreleme Parolası",
       "passwordPlaceholder": "Parolayı girin",
       "passwordHint": "Bu parola yedeği geri yüklemek için gerekli olacaktır.",
-      "noPasswordHint": "Parola olmadan rclone.conf ve kayıtlı gizli bilgiler yedeğe eklenmez; bu yüzden uzak sunucularınız başka bir makinede yeniden oluşturulamaz. Hızlı Çalıştırmalara veya iş akışlarına doğrudan yazılan kimlik bilgileri olduğu gibi dışa aktarılır.",
-      "remoteNeedsPassword": "Tek bir uzak sunucu yalnızca parola ile dışa aktarılabilir, çünkü rclone yapılandırması yalnızca şifreli yedeklere eklenir.",
+      "noPasswordHint": "Parola olmadan rclone.conf ve kayıtlı gizli bilgiler yedeğe eklenmez; bu yüzden bulutlarınız başka bir makinede yeniden oluşturulamaz. Hızlı Çalıştırmalara veya iş akışlarına doğrudan yazılan kimlik bilgileri olduğu gibi dışa aktarılır.",
+      "remoteNeedsPassword": "Tek bir bulut yalnızca parola ile dışa aktarılabilir, çünkü rclone yapılandırması yalnızca şifreli yedeklere eklenir.",
       "vaultWarningTitle": "Yapılandırma Kasası Açık",
       "vaultWarningDesc": "Dışa aktarılan yedekler kasa şifrelemesini devralmaz. Hassas kimlik bilgilerini ve yapılandırmaları bir parola ile korumak için aşağıdaki şifreleme seçeneğini kullanın.",
       "exportNow": "Şimdi Dışa Aktar",
       "exporting": "Dışa aktarılıyor...",
       "fullBackup": "Tam Yedekleme",
       "allConfigs": "Tüm Yapılandırmalar",
-      "singleRemote": "Tekil Uzak Bağlantı",
-      "singleRemoteDesc": "Belirli bir uzak bağlantıyı dışa aktar",
+      "singleRemote": "Tekil Bulut",
+      "singleRemoteDesc": "Belirli bir bulutu dışa aktar",
       "appPreferences": "Uygulama tercihleri",
       "configFiles": "Yapılandırma dosyaları",
       "externalConfig": "Harici yapılandırma dosyası",
@@ -2501,11 +2497,11 @@
         },
         "connections": {
           "label": "Bağlantılar",
-          "description": "Kayıtlı uzak bağlantı detayları"
+          "description": "Kayıtlı bulut detayları"
         },
         "remotes": {
-          "label": "Uzak Bağlantılar",
-          "description": "Rclone uzak bağlantı yapılandırma verileri"
+          "label": "Bulutlar",
+          "description": "Rclone bulut yapılandırma verileri"
         },
         "alerts": {
           "label": "Alarmlar",
@@ -2593,7 +2589,7 @@
         "title": "Mevcut Arka Uçtan Kopyala",
         "description": "Mevcut bir arka uçtan ayarlarla başlayın veya sıfırdan oluşturun",
         "backendConfig": "Arka Uç Ayarlarını Kopyala",
-        "remotesConfig": "Uzak Bağlantıları Kopyala",
+        "remotesConfig": "Bulutları Kopyala",
         "flowConfig": "Hızlı Çalıştırma ve İş Akışlarını Kopyala",
         "fromZero": "Sıfırdan Başla"
       },
@@ -2656,17 +2652,17 @@
       "otherMachine": "Diğer makinedeki rclone oturum açma sayfasını vermedi. Tarayıcının açılmış olabileceği o makinede oturum açın."
     },
     "remoteConfig": {
-      "discardConfirm": "Bu uzak sunucunun ayarlarında kaydedilmemiş değişiklikler var. Atılsın mı?",
+      "discardConfirm": "Bu bulutun ayarlarında kaydedilmemiş değişiklikler var. Atılsın mı?",
       "aria": {
         "stepIndicator": "Yapılandırma Adımları"
       },
       "optionalOperation": "Bu adım isteğe bağlıdır. Yalnızca kullanmak istediğiniz işlemleri ayarlayın; her birinin kendi yolları vardır.",
       "title": {
-        "add": "Yeni Uzak Sunucu Ekle",
+        "add": "Yeni Bulut Ekle",
         "edit": "{{target}} Ayarlarını Düzenle"
       },
       "steps": {
-        "remoteConfig": "Uzak Bağlantı",
+        "remoteConfig": "Bulut",
         "mount": "Bağlama",
         "serve": "Sunma",
         "sync": "Senkronizasyon",
@@ -2730,7 +2726,7 @@
       "profileSaved": "{{remote}} için '{{profile}}' profili kaydedildi",
       "profileSaveFailed": "Profil kaydedilemedi",
       "warnings": {
-        "selectRemoteToSave": "Lütfen profili kaydetmek için bir uzak bağlantı seçin"
+        "selectRemoteToSave": "Lütfen profili kaydetmek için bir bulut seçin"
       }
     },
     "rcloneFlags": {
@@ -2818,19 +2814,25 @@
       }
     },
     "tia": {
+      "searchFiles": "Bulutlarında dosya ara",
+      "scopes": {
+        "all": "Her şey için",
+        "remote": "Bağlantının tamamı için",
+        "profile": "Yalnızca tek bir profil için"
+      },
       "title": "Tia ile ara",
       "placeholder": "Ara ya da ne yapmak istediğini yaz...",
-      "remoteSettings": "Uzak bağlantı ayarları",
+      "remoteSettings": "Bulut ayarları",
       "globalFlags": "Rclone Bayrakları (genel)",
       "addFirst": "{{provider}} ekle",
       "addThen": "Sonra: {{goal}}",
       "wishes": {
-        "access": "uygulama, bağla|, bağlamak, bağlayayım, bağlayalım, bağlar mısın, bağlayabilir, bağlasana, bağlasın, bağlansın, bağlayıp, ağ sürücüsü, sanal sürücü, sürücü harfi, klasör gibi, sürücü gibi, disk gibi, dosya gezgini, indirmeden, finder",
-        "backup": "yedek, güvende, sakla, arşiv, yükle, fotoğraf, kopyala, gönder, yolla",
-        "devices": "senkron, eşitle, eşitlen, aynı kalsın, iki yön, birkaç cihaz, tüm cihaz, bütün cihaz, not, obsidian, logseq, çevrimdışı, internetsiz",
-        "download": "indir, bilgisayarıma, bu cihaza, geri getir, geri yükle",
+        "access": "uygulama, ağ sürücüsü, sanal sürücü, sürücü harfi, klasör gibi, sürücü gibi, disk gibi, dosya gezgini, indirmeden, finder, olarak bağla, gibi bağla, klasöre bağla, mount, bulutumu bağla|, bulutu bağla|, bulutumu aç|",
+        "backup": "yedek, buluta at, buluta koy, güvende, sakla, arşiv, yükle, fotoğraf, kopyala, gönder, yolla, kaybetmek istemiyorum, kaybolmasın, gitmesin, bozulursa",
+        "devices": "senkron, eşitle, eşitlen, aynı kalsın, aynı olsun, iki yön, birkaç cihaz, tüm cihaz, bütün cihaz, not, obsidian, logseq, çevrimdışı, internetsiz, sync",
+        "download": "indir, bilgisayarıma, bu cihaza, geri getir, geri yükle, yanlışlıkla sildim, yanlışlıkla silindi, kurtar",
         "migrate": "taşı, taşın, başka bulut, başka bir bulut, diğer bulut, yeni bulut, geçmek, geçeyim, aktar",
-        "share": "paylaş, tv, televizyon, film, izle, müzik, dlna, webdav, ev ağı, telefondan, telefonda",
+        "share": "paylaş, tv, televizyon, film, izle, müzik, dlna, webdav, ev ağı, telefondan, telefonda, telefonumdan, telefonumda, tabletimden, tabletimde, tabletten, telefonuma, tabletime",
         "explore": "kontrol, karşılaştır, doğrula, eksik, fark, göz at, bak",
         "chain": "iş akışı, otomatik, arka arkaya, ardından, sonra, sırayla, adım, önce, bitince, zincir, hata olursa, başarısız olursa"
       },
@@ -2840,6 +2842,7 @@
           "to": "{}'a, {}'e, {}'ya, {}'ye, {}a, {}e, {}ya, {}ye, {} a, {} e, {} ya, {} ye, {} üzerine, {} içine",
           "at": "{}'da, {}'de, {}'ta, {}'te, {}da, {}de, {}ta, {}te"
         },
+        "cloud": "remote, uzak bağlantı, uzak sunucu, bulutum, bulutu",
         "here": "bu klasörü, bu klasör, bu dosyaları, bunları, bunu, burayı, buraya, buradakileri, açık klasörü, açık klasör, açık olan klasörü, şu anki klasörü",
         "device": "bu bilgisayar, bu cihaz, bu telefon, bilgisayarım, telefonum, cihazım",
         "homeFolder": "ev klasör, ana klasör, ev dizin",
@@ -2873,7 +2876,7 @@
           "sat": "her cumartesi, cumartesi",
           "change": "bir dosya değiştiğinde, bir dosya değişince, dosya değiştikçe, değiştiğinde, değişince, değiştikçe, değişir değişmez",
           "startup": "uygulama açıldığında, uygulama açılınca, uygulama başlayınca, uygulama açılırken, açılışta, bilgisayar açılınca, bilgisayar açıldığında, bilgisayar başlayınca, bilgisayarı açınca",
-          "clock": "saat {}, saat {}'da, saat {}'de, saat {}'ta, saat {}'te, {}'da, {}'de, {}'ta, {}'te",
+          "clock": "saat {}, saatini {}, saatlerini {}, saat {}'da, saat {}'de, saat {}'ta, saat {}'te, {}'da, {}'de, {}'ta, {}'te",
           "am": "sabah {}, sabah {}'da, sabah {}'de, sabah {}'ta, sabah {}'te",
           "pm": "öğleden sonra {}, öğleden sonra {}'da, öğleden sonra {}'de, öğleden sonra {}'ta, öğleden sonra {}'te, akşam {}, akşam {}'da, akşam {}'de, akşam {}'ta, akşam {}'te",
           "hours": "her {} saatte bir, {} saatte bir",
@@ -2895,18 +2898,21 @@
         "goOn": "hata olsa da, hata olsa bile, başarısız olsa da, başarısız olsa bile",
         "only": "yalnızca, yalnız, sadece",
         "except": "{} hariç, {} dışında, {} olmadan, {}'dan büyük, {}'den büyük, {}'dan küçük, {}'den küçük, yıldan eski, aydan eski, günden eski",
+        "files": "dosya, olan, uzantılı, ve, veya, ile, ama, fakat",
         "not": "yedeklemesin, yedeklemeyin, yedeklenmesin, kopyalamasın, kopyalanmasın, eşitlemesin, eşitlenmesin, taşımasın, taşınmasın, indirmesin, indirilmesin, yedeklemeyi durdur, yedeklemeyi bırak, yedeklemeyi iptal, yedeği durdur, yedeği iptal, eşitlemeyi durdur, eşitlemeyi bırak, eşitlemeyi iptal, kopyalamayı durdur, kopyalamayı bırak",
-        "cannot": "wifi'deyken, wi-fi'deyken, wifi varken, wi-fi varken, kablosuz ağda, şarjdayken, şarj olurken, şifrele, hızı sınırla, sıkıştır"
+        "change": "saatini, saatlerini, zamanını, değiştir, ertele",
+        "cannot": "wifi'deyken, wi-fi'deyken, wifi varken, wi-fi varken, kablosuz ağda, şarjdayken, şarj olurken, şifrele, şifreli, hızı sınırla, sıkıştır"
       },
       "ask": {
-        "skip": "nasıl, nerede, nereden, nerde, neresi, nedir, ne, istiyorum, isterim, lütfen, bana, göster, aç, açarım, kapat, değiştir, değiştiririm, değiştirebilirim, değiştirmek, ayarla, ayarlarım, yaparım, yapabilirim, yapılır, açılır, değiştirilir, bulurum, bulabilirim, mi, mı, mu, mü, çalıştır, çalıştırır mısın, başlat, başlatır mısın, sil, kaldır, ekle, ekler misin, eklemek, eklerim, yeniden başlat, tekrar başlat, yeniden çalıştır, tekrar çalıştır, adını değiştir, ismini değiştir, yeniden adlandır, kopyasını oluştur, çoğalt, zamanla|, her gün, her akşam, her gece, her hafta",
+        "skip": "nasıl, nerede, nereden, nerde, neresi, nedir, ne, istiyorum, isterim, lütfen, bana, göster, aç, açarım, kapat, değiştir, değiştiririm, değiştirebilirim, değiştirmek, ayarla, ayarlarım, yaparım, yapabilirim, yapılır, açılır, değiştirilir, bulurum, bulabilirim, mi, mı, mu, mü, çalıştır, çalıştırır mısın, başlat, başlatır mısın, sil, kaldır, ekle, ekler misin, eklemek, eklerim, yeniden başlat, tekrar başlat, yeniden çalıştır, tekrar çalıştır, adını değiştir, ismini değiştir, yeniden adlandır, kopyasını oluştur, çoğalt, zamanla|, her gün, her akşam, her gece, her hafta, bağla|, bağlamak, bağlayayım, bağlayalım, bağlar mısın, bağlayabilir, bağlasana, bağlasın, bağlansın, bağlayıp",
         "failed": "neden, niye, niçin, başarısız, hata, sorun, olmadı, çalışmadı, çalışmıyor, her şey yolunda, herşey yolunda, her şey tamam, her şey çalışıyor, durum ne, durum nasıl, yedeğim tamam, yedeklerim tamam, durumu ne, durumu nasıl",
         "running": "durdur, çalışan, çalışıyor, iptal, şu an ne oluyor, devam eden, bağlantısını kes, bağlantıyı kes, bağlantıları kes, bağlamayı kaldır, bağlı olan, bağlı mı, neler bağlı, ne bağlı, neler paylaşılıyor, ne paylaşılıyor, ne kadar kaldı, ne kadar sürer, ne kadar sürecek, ne zaman biter, ne zaman bitecek, ilerleme, ne kadar yüklendi, ne kadarı yüklendi, dosya kopyalandı, duraklat, her şey yolunda, herşey yolunda, her şey tamam, her şey çalışıyor, durum ne, durum nasıl, yedeğim tamam, yedeklerim tamam, durumu ne, durumu nasıl",
         "next": "ne zaman çalış, ne zaman yedeklen, ne zaman yedekler, ne zaman yedekleye, ne zaman başla, sıradaki, sonraki çalışma, sonraki yedek, zamanlanmış, planlanmış, otomasyon, zamanlamalar",
-        "last": "son yedek, en son, son çalışma, yedeklendi mi, yedek alındı mı, bitti mi, son işler, iş geçmişi, tamamlandı mı, bitmiş mi",
+        "last": "son yedek, en son, son çalışma, yedeklendi mi, yedek alındı mı, bitti mi, son işler, iş geçmişi, tamamlandı mı, bitmiş mi, çalıştı mı",
         "space": "boş alan, boş yer, ne kadar yer, ne kadar alan, ne kadar dolu, yer kaldı, alan kaldı, kota, disk kullanımı, doluluk, yer yok, yer aç, bulutum dolu, bulutum doldu, bulut dolu, bulut doldu, depolama dolu, dolmak üzere, yerim kalmadı",
         "logs": "loglar, logu, log kaydı, log kayıtları, günlükleri, günlüğü, günlüklerini",
         "trash": "çöpü boşalt, çöpünü boşalt, çöpleri boşalt, çöp kutusunu boşalt, çöp kutumu boşalt, çöpü temizle, çöp kutusunu temizle, çöp kutularını boşalt, yer aç, bulutum dolu, bulutum doldu, bulut dolu, bulut doldu, depolama dolu, dolmak üzere, yerim kalmadı",
+        "settings": "bulut ayar, bulutumun ayar, bulutların ayar, remote ayar",
         "edit": "düzenle, tekrar giriş, yeniden giriş, tekrar bağlan, yeniden bağlan, şifresini değiştir, parolasını değiştir, ayarlarını değiştir, ayarlarını aç",
         "find": "bul, bulur musun, bulabilir misin, ara, arar mısın",
         "thanks": "teşekkür, sağ ol, sağol, eline sağlık",
@@ -2919,12 +2925,12 @@
         "used": "{{used}} dolu"
       },
       "called": {
-        "createNewRemote": "bulut ekle, yeni bulut, bulut bağla|, bulut bağlamak, bulutumu bağla|, bulutumu bağlamak, bulutumu ekle, hesap ekle, yeni hesap",
-        "about": "güncelle, yeni sürüm, hangi sürüm, sürüm kaç, rclone sürümü, uygulama sürümü",
+        "createNewRemote": "uzak sunucu ekle, uzak bağlantı ekle, bulut ekle, yeni bulut, bulut bağla|, bulut bağlamak, bulutumu bağla|, bulutumu bağlamak, bulutumu ekle, hesap ekle, yeni hesap",
+        "about": "güncelle, yeni sürüm, hangi sürüm, sürüm kaç, rclone sürümü, uygulama sürümü, rclone nedir, bu uygulama nedir, rclone ne",
         "tour": "yardım, ne yapabilirsin, neler yapabilirsin, ne yapabilirim, nasıl çalışıyor, nasıl kullanılır, merhaba, selam, sen kimsin, kimsin",
         "openVault": "şifre|, şifrem, şifreyi, şifreyle, parola, uygulamayı kilitle",
         "restartEngine": "rclone'u yeniden başlat, rclone yeniden başlat, rclone'u tekrar başlat, motoru tekrar başlat",
-        "wizard": "nasıl başlarım, nasıl başlayacağım, nasıl başlanır, nereden başla, ilk adım, sihirbaz",
+        "wizard": "nasıl başlarım, nasıl başlayacağım, nasıl başlanır, nereden başla, ilk adım, sihirbaz, yardım, ne yapabilirsin, neler yapabilirsin, ne yapabilirim, nasıl çalışıyor, nasıl kullanılır, merhaba, selam, sen kimsin, kimsin",
         "openConfigEditor": "yapılandırma düzenleyici, yapılandırmayı düzenle, yapılandırma dosyasını düzenle, config düzenle",
         "openFlags": "rclone ayar, rclone seçenek",
         "openTemplateManager": "aynı seçenekleri, aynı ayarları",
@@ -2949,13 +2955,21 @@
         "notifications": "bildirimleri kapat, bildirimleri aç, bildirim gelmesin, çok bildirim",
         "bandwidth_limit": "hız, yavaşlat, çok yavaş, interneti yavaşlat, internet yavaş, internetim yavaş"
       },
+      "change": {
+        "time": "Çalışma zamanını değiştir",
+        "speed": "Hız sınırını değiştir",
+        "speedNote": "Bu sınır tek bir iş için değil, rclone'un aktardığı her şey için geçerli.",
+        "which": "Hangi işi kastediyorsun?",
+        "saved": "Değiştirildi"
+      },
       "plan": {
         "understood": "Şunu anladım. Yanlış olanı seçip düzeltebilirsin.",
         "said": "“{{text}}”",
-        "notSaid": "Bunu yazmadın",
+        "notSaid": "Önerim",
         "whichFolder": "Hangi klasör?",
         "otherFolder": "Başka bir klasör...",
         "toSummary": "Özete geç",
+        "allSettings": "Tüm ayarlar",
         "ready": "Sorum yok, her şey belli.",
         "pick": "Önce eksik olanı seç.",
         "asks": {
@@ -2971,6 +2985,8 @@
           "other": "{{count}} soru kaldı"
         },
         "gaps": {
+          "oneWay": "İki bulutu iki yönlü aynı tutamam. Birinciden ikinciye kopyalıyorum.",
+          "speed": "Hız sınırı bütün işler için ortak, o yüzden burada dışarıda bırakıyorum. Ayarlamak için “hızı 5 MB yap” yaz.",
           "unknown": "Bunu anlamadım, o yüzden dışarıda bırakıyorum. Şimdilik klasördeki her şey dahil.",
           "stays": "Dosyalar bu cihazda da kalır: taşımam, kopyalarım.",
           "noTime": "Bu işi bu şekilde başlatamam.",
@@ -3012,8 +3028,8 @@
       "commands": "Komutlar",
       "searchFilesIn": "{{remote}} içinde dosya ara",
       "filePlaceholder": "Dosya veya klasör adı, sonra Enter",
-      "fileHint": "Örneğin “rapor 2026” ya da “*.pdf”. Uzak bağlantının tamamına bakarım; büyükse biraz sürebilir.",
-      "searching": "{{remote}} aranıyor... Büyük bir uzak bağlantıda bu biraz sürebilir.",
+      "fileHint": "Örneğin “rapor 2026” ya da “*.pdf”. Bulutun tamamına bakarım; büyükse biraz sürebilir.",
+      "searching": "{{remote}} aranıyor... Büyük bir bulutta bu biraz sürebilir.",
       "showInFolder": "Klasörde göster",
       "welcome": {
         "title": "Merhaba, ben Tia!",
@@ -3079,7 +3095,7 @@
         "next": "Sonraki ipucu",
         "showSetting": "Ayarı göster",
         "hide": "Tia'yı gizle",
-        "search": "Bana tıklayarak her şeyi bulabilirsin: uzak bağlantı, profil, ayar ya da bulutundaki bir dosya.",
+        "search": "Bana tıklayarak her şeyi bulabilirsin: bulutlarını, profillerini, ayarları ya da bir dosyayı.",
         "keys": "{{shortcut}} da aynı işi yapar.",
         "setUp": "{{remote}} bağlandı. Dosyalarını oraya yedeklemek mi, bir klasörü eşitlemek mi, yoksa onu bir sürücü gibi açmak mı istersin? Kurmana yardım ederim.",
         "link": "{{remote}} dosyaları bağlantıyla paylaşabiliyor. Dosya Gezgini'nde bir dosyanın menüsünü aç ve “{{action}}” seçeneğini seç.",
@@ -3097,10 +3113,10 @@
         "split": "İki bulutu yan yana görüp dosyaları birinden diğerine sürükleyebilirsin. Dosya Gezgini'nde “{{menu}}” menüsünü aç ve “{{action}}” seçeneğini seç.",
         "sendTo": "Dosyaları bilgisayarının kendi dosya yöneticisinden doğrudan buluta gönderebilirsin. Uygulamadaki Dosya Gezgini'nde hedef klasörü aç, boş bir yere sağ tıkla ve “{{action}}” seçeneğini seç.",
         "templates": "Birkaç profile aynı seçenekler mi gerekiyor? Onları bir kez şablon olarak kaydet, hepsinde kullan.",
-        "crypt": "Dosyaların yüklenmeden önce şifrelenebilir; böylece buluttayken onları başka kimse okuyamaz. Bunun için “crypt” türünde bir uzak bağlantı ekle.",
+        "crypt": "Dosyaların yüklenmeden önce şifrelenebilir; böylece buluttayken onları başka kimse okuyamaz. Bunun için “crypt” türünde bir bulut ekle.",
         "vault": "Bu cihazı başkası da kullanıyor mu? Kasa, uygulamayı bir parolayla kilitler ve ayarlarını şifreler.",
         "backends": "rclone bir NAS'ta ya da başka bir bilgisayarda da mı çalışıyor? Ona bağlan, işlerini buradan yönet.",
-        "backup": "Uzak bağlantılarını, profillerini ve ayarlarını bir dosyaya kaydet; başka bir bilgisayarda geri yükleyebilirsin.",
+        "backup": "Bulutlarını, profillerini ve ayarlarını bir dosyaya kaydet; başka bir bilgisayarda geri yükleyebilirsin.",
         "write": "Ne istediğini bana kendi sözlerinle de yazabilirsin, mesela “{{example}}”. Kurmadan önce sana bir plan gösteririm.",
         "speed": "İşler çalışırken internetin yavaşlıyor mu? Dosyaların ne kadar hızlı yükleneceğine ve indirileceğine bir sınır koyabilirsin.",
         "dryRun": "“{{profile}}” profilinin neyi değiştireceğinden emin değil misin? Başlatmadan önce “{{action}}” seçeneğini aç; yalnızca ne olacağını görürsün.",
@@ -3229,8 +3245,12 @@
       }
     },
     "wizard": {
+      "connection": {
+        "checking": "Bağlantıyı kontrol ediyorum...",
+        "failed": "{{remote}} şu an açılamıyor",
+        "fix": "Bağlantıyı kontrol et"
+      },
       "wish": {
-        "wrote": "Yazdığın:",
         "rest": "Bunu yazmamıştın. Gerisi hazır."
       },
       "title": "Ne yapmak istiyorsun?",
@@ -3239,11 +3259,14 @@
       "noRemotes": "Önce bir bulut depolama ekle, sonra buraya dön.",
       "remoteLabel": "Hangi bulut?",
       "recommended": "Önerilen",
+      "startFailed": "Başlatılamadı, bu yüzden hiçbir şey kurulmadı.",
       "applyFailed": "Kurulamadı. Klasörleri kontrol edip tekrar dene.",
       "hello": {
+        "added": "{{remote}} kaydedildi. Onunla ne yapmak istersin?",
+        "more": "Yapabildiğim her şeyi göster",
         "created": "{{remote}} hazır! Onunla ne yapmak istersin?",
         "default": "Bulutunla ne yapmak istersin?",
-        "subtitle": "Ne istediğini kendi kelimelerinle seç. Gerisini biz ayarlarız ve sen onaylamadan hiçbir şey başlamaz.",
+        "subtitle": "Sen onaylamadan hiçbir şey başlamaz.",
         "dontShow": "Bulut eklediğimde bunu açma",
         "dontShowHint": "Tamam. Tercihler › Genel bölümünden yeniden açabilirsin.",
         "job": "Bu iş ne yapsın?",
@@ -3251,7 +3274,7 @@
       },
       "places": {
         "thisDevice": "Bu cihaz",
-        "server": "Sunucu",
+        "server": "Sunucu bilgisayar",
         "filesApp": "Dosyalar uygulaması",
         "tv": "TV veya oynatıcı",
         "device": "Telefon veya bilgisayar",
@@ -3326,7 +3349,7 @@
           "same": "Hangisini seçersen seç, hiçbir şey değişmez."
         },
         "where": {
-          "stream": "Bu klasör bir kapı gibi: dosyaların bulutta kalır, burada görünür ve sen açınca iner. Boş bir klasör seç. Buraya koyduğun her şey buluta da kaydedilir.",
+          "stream": "Boş bir klasör seç. Dosyaların bulutta kalır, sen açınca iner. Bu klasöre koyduğun her şey buluta da kaydedilir.",
           "twoWay": "Zaten kullandığın bir klasörü seçebilirsin. İlk çalışmada bulutla karşılaştırılıp birleştirilir, hiçbir şey silinmez. Sonrasında bir tarafta yaptığın değişiklik, bir dosyayı silmek de dahil, diğer tarafa da geçer.",
           "mirror": "Bulut klasörü senin klasörünün birebir kopyası olacak. İçinde senin klasöründe olmayan dosyalar varsa silinir. En güvenlisi yeni veya boş bir bulut klasörü seçmek.",
           "streamWindows": "Bulut, Dosya Gezgini'nde bir USB bellek gibi bir sürücü olarak görünür. Dosyaların bulutta kalır ve açtığında indirilir. İstersen bunun yerine bir klasör de seçebilirsin. İçine koyduğun her şey buluta da kaydedilir."
@@ -3398,7 +3421,6 @@
         "newJobHint": "Birkaç soruyu yanıtla, iş akışına eklensin."
       },
       "where": {
-        "heading": "Nerede?",
         "target": "Dosyalar nereye gitsin?",
         "targetCompare": "Hangi bulutla karşılaştırılsın?",
         "noOtherRemote": "Önce yeni bulutunu ekle, sonra buraya dön.",
@@ -3440,7 +3462,7 @@
         "portUseFree": "{{port}} portunu kullan"
       },
       "review": {
-        "heading": "Şöyle olacak",
+        "heading": "Nasıl çalışır?",
         "advanced": "Tam düzenleyicide aç",
         "start": "Kur ve başlat",
         "firstRun": "İlk çalıştırma iki tarafı karşılaştırıp birleştirir. Biraz sürebilir ve hiçbir şey silinmez.",
@@ -3536,7 +3558,6 @@
         "streamSavesSpace": "Bulutunda {{cloud}} var, bu cihazda {{free}} boş yer var; bu yüzden doğru seçim bu: sadece açtığın dosyalar yer kaplar."
       },
       "preview": {
-        "title": "Önce ne olacağını gör",
         "description": "Deneme çalıştırması iki tarafı karşılaştırır ve kopyalayacağı, değiştireceği ya da sileceği her dosyayı listeler. Hiçbir dosya değişmez.",
         "run": "Neyin değişeceğini göster",
         "running": "Dosyalar karşılaştırılıyor…",
@@ -3651,6 +3672,8 @@
         "invalidCron": "Bu zamanlama henüz tamamlanmadı. Yukarıdaki seçeneklerden birini seç."
       },
       "details": {
+        "filesOnly": "Yalnızca şu tür dosyalar:",
+        "filesExcept": "Şu türler dışındaki her şey:",
         "cache": "Açtığın dosyalar bu cihazda en fazla {{age}} kalır ve diskte en çok {{size}} yer kaplar.",
         "writeBack": "Yaptığın değişiklikler {{time}} sonra buluta gönderilir.",
         "minFree": "Diskte {{size}} altında boş yer kalınca önbellek büyümeyi bırakır.",
@@ -3747,8 +3770,8 @@
     },
     "modals": {
       "configFile": {
-        "message": "Bu, rclone'un kullandığı yapılandırma dosyası. Silerseniz, yeniden adlandırırsanız veya taşırsanız rclone bir sonraki başlatılışında bu dosyada tanımlı uzak bağlantıları kaybeder.",
-        "messageFolder": "Seçili klasör, rclone'un kullandığı yapılandırma dosyasını içeriyor. Klasörü silerseniz, yeniden adlandırırsanız veya taşırsanız rclone bir sonraki başlatılışında bu dosyada tanımlı uzak bağlantıları kaybeder."
+        "message": "Bu, rclone'un kullandığı yapılandırma dosyası. Silerseniz, yeniden adlandırırsanız veya taşırsanız rclone bir sonraki başlatılışında bu dosyada tanımlı bulutları kaybeder.",
+        "messageFolder": "Seçili klasör, rclone'un kullandığı yapılandırma dosyasını içeriyor. Klasörü silerseniz, yeniden adlandırırsanız veya taşırsanız rclone bir sonraki başlatılışında bu dosyada tanımlı bulutları kaybeder."
       },
       "delete": {
         "title": "Öğeleri Sil",
@@ -3862,7 +3885,7 @@
     "errors": {
       "windowOpenFailed": "Yeni pencere açılamadı. Mevcut görünümünüz açık tutuldu.",
       "connectionFailed": "Bağlantı Başarısız",
-      "bookmarkRemoteNotFound": "Yer imi için uzak sunucu '{{remote}}' bulunamadı",
+      "bookmarkRemoteNotFound": "Yer imi için bulut '{{remote}}' bulunamadı",
       "loadFailed": "Dizin yüklenemedi",
       "deleteFailed": {
         "one": "{{count}} öge silinemedi",
@@ -3889,7 +3912,7 @@
       "renameFailed": "'{{name}}' yeniden adlandırılamadı: {{error}}",
       "renameManyFailed": "Seçili öğeler yeniden adlandırılamadı: {{error}}",
       "emptyTrashFailed": "{{remote}} üzerindeki çöp kutusu boşaltılamadı: {{error}}",
-      "openFileFailed": "Dosya açılamıyor: uzak sunucu bağlamı eksik",
+      "openFileFailed": "Dosya açılamıyor: bulut bağlamı eksik",
       "minSelection": {
         "one": "Lütfen en az {{count}} öge seçin.",
         "other": "Lütfen en az {{count}} öge seçin."
@@ -4127,8 +4150,9 @@
   "home": {
     "emptyState": {
       "title": "RClone Yöneticisi",
-      "description": "Uzak bağlantılarınızı kolayca yönetin.",
-      "configFile": "Zaten rclone kullanıyor musun? Yapılandırma dosyanı seç",
+      "description": "Bulutlarınızı kolayca yönetin.",
+      "already": "Zaten rclone kullanıyor musun?",
+      "configFile": "Rclone yapılandırma dosyanı seç",
       "configFileHint": "Uygulama doğrudan o dosyayla çalışır, kopyasını almaz."
     },
     "options": {
@@ -4137,31 +4161,29 @@
       "emptyTrash": "Çöpü Boşalt",
       "viewLogs": "Günlükleri Görüntüle",
       "inRcConsole": "RC Konsolunda incele",
-      "cloneRemote": "Uzak Sunucuyu Kopyala",
+      "cloneRemote": "Bulutu Kopyala",
       "exportConfig": "Yapılandırmayı Dışa Aktar",
       "resetSettings": "Ayarları Sıfırla",
-      "deleteRemote": "Uzak Sunucuyu Sil"
+      "deleteRemote": "Bulutu Sil"
     },
     "deleteRemote": {
-      "title": "Uzak Sunucuyu Sil",
-      "message": "'{{name}}' adlı uzak sunucuyu silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.",
-      "activeOperationsTitle": "Çalışan Aktif İşlemler",
-      "activeOperationsDesc": "Bu uzak sunucu üzerinde çalışan aşağıdaki aktif işlemler zorla sonlandırılacaktır:",
-      "willUnmount": "Bağlantı Kesilecek",
-      "willStop": "Durdurulacak",
-      "willCancel": "İptal Edilecek",
+      "title": "Bulutu Sil",
+      "message": "'{{name}}' adlı bulutu silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.",
+      "filesStay": "Buluttaki dosyaların yerinde kalır. Bu uygulamadan yalnızca bağlantı ve ayarları silinir.",
+      "deletedTitle": "Bunlar da onunla silinecek",
+      "activeOperationsTitle": "Bunlar şimdi durdurulacak",
       "savedProfilesTitle": "Kayıtlı Profiller ({{count}})",
       "quickRunsTitle": "İlişkili Quick Run'lar ({{count}})",
       "automationsTitle": "Zamanlanmış Otomasyonlar ({{count}})",
       "workflowsTitle": "İlişkili İş Akışları ({{count}})",
-      "workflowsDesc": "Bu iş akışları bu uzak sunucuyu kullanmaktadır ve silinmeyecektir, ancak kaldırma işleminden sonra güncellenmeleri gerekebilir.",
+      "workflowsDesc": "Bu iş akışları bu bulutu kullanmaktadır ve silinmeyecektir, ancak kaldırma işleminden sonra güncellenmeleri gerekebilir.",
       "types": {
         "mount": "Bağlama Noktası",
         "serve": "Yayın"
       }
     },
     "resetRemote": {
-      "title": "Uzak Sunucu Ayarlarını Sıfırla",
+      "title": "Bulut Ayarlarını Sıfırla",
       "message": "{{name}} için TÜM ayarları sıfırlamak istediğinizden emin misiniz?"
     },
     "errors": {
@@ -4176,7 +4198,7 @@
       "system": "Sistem Bilgisi",
       "jobs": "İş Bilgisi",
       "automations": "Otomasyonlar",
-      "mounts": "Bağlanan Uzak Bağlantılar",
+      "mounts": "Bağlanan Bulutlar",
       "serves": "Çalışan Sunumlar"
     },
     "layout": {
@@ -4213,7 +4235,7 @@
       "platform": "Platform:",
       "pid": "İşlem Kimliği (PID):",
       "goVersion": "Go Çalışma Zamanı:",
-      "totalRemotes": "Toplam Uzak Bağlantılar:",
+      "totalRemotes": "Toplam Bulut:",
       "activeJobs": "Aktif İşler:",
       "memoryUsage": "Öbek Belleği:",
       "uptime": "Çalışma Süresi:",
@@ -4261,7 +4283,7 @@
         "other": "{{count}} aktif sunum"
       },
       "noActive": "Aktif sunum yok",
-      "noRunning": "Aktif çalışan sunum yok. Bir uzak bağlantıyı ağ protokolleri (HTTP, WebDAV, FTP veya SFTP) üzerinden erişilebilir kılmak için sunumu başlatın."
+      "noRunning": "Aktif çalışan sunum yok. Bir bulutu ağ protokolleri (HTTP, WebDAV, FTP veya SFTP) üzerinden erişilebilir kılmak için sunumu başlatın."
     },
     "mounts": {
       "activeCount": {
@@ -4269,7 +4291,7 @@
         "other": "{{count}} aktif bağlama"
       },
       "noActive": "Aktif bağlama yok",
-      "noMounted": "Bağlanmış uzak bağlantı yok. Dosyalarını bilgisayarında bir klasör gibi kullanmak için bir uzak bağlantıyı bağla."
+      "noMounted": "Bağlanmış bulut yok. Dosyalarını bilgisayarında bir klasör gibi kullanmak için bir bulutu bağla."
     },
     "originFilter": {
       "hidden": {
@@ -4282,12 +4304,12 @@
   },
   "appOverview": {
     "panelTitles": {
-      "mountedRemotes": "Bağlı Uzak Bağlantılar",
+      "mountedRemotes": "Bağlı Bulutlar",
       "activeOperations": "Aktif İşlemler",
       "activeServes": "Aktif Sunumlar",
-      "unmountedRemotes": "Bağlı Olmayan Uzak Bağlantılar",
-      "inactiveRemotes": "İnaktif Uzak Bağlantılar",
-      "availableRemotes": "Kullanılabilir Uzak Bağlantılar"
+      "unmountedRemotes": "Bağlı Olmayan Bulutlar",
+      "inactiveRemotes": "İnaktif Bulutlar",
+      "availableRemotes": "Kullanılabilir Bulutlar"
     }
   },
   "backendErrors": {
@@ -4304,7 +4326,7 @@
     "bootSync": {
       "unsupported": "Bu profil veya motor, Windows oturumu açılmadan eşitleme yapamaz.",
       "configPasswordInvalid": "Ayrı rclone yapılandırması bu parolayla açılamadı.",
-      "configRemotesMissing": "Ayrı rclone yapılandırmasında şu uzak bağlantılar eksik: {{remotes}}.",
+      "configRemotesMissing": "Ayrı rclone yapılandırmasında şu bulutlar eksik: {{remotes}}.",
       "setupFailed": "Başlangıç eşitlemesi ayarlanamadı.",
       "removeTaskFirst": "Onayı temizlemeden önce zamanlanmış görevi kaldırın.",
       "vssRequired": "Profil VSS gerektirir ve oturum açılmadan çalışamaz.",
@@ -4431,7 +4453,7 @@
       "bisyncAborted": "Bisync bir hatadan sonra durdu ve sonraki çalıştırmalar genellikle aynı şekilde durur. Devam etmek için “Yeniden Senkronizasyon” açıkken bir kez çalıştırın. Sonraki çalıştırmaların kendiliğinden toparlanması için “Esnek (Resilient)” ve “Kurtar” seçeneklerini açın."
     },
     "serve": {
-      "remoteEmpty": "Uzak bağlantı adı boş olamaz",
+      "remoteEmpty": "Bulut adı boş olamaz",
       "addressAlreadyInUse": "Seçilen port veya adres başka bir uygulama tarafından kullanılıyor. Lütfen farklı bir port seçin.",
       "privilegedPort": "1024'ten küçük portlar yönetici ayrıcalığı gerektirir. Lütfen 1024 veya üzeri bir port seçin.",
       "tlsError": "SSL\/TLS sertifikası yüklenemedi veya geçersiz.",
@@ -4581,8 +4603,8 @@
       "notRetryable": "Bu iş yeniden çalıştırılamaz: yalnızca uygulama açıldıktan sonra başlatılmış, başarısız olan ya da durdurulan bir iş yeniden çalıştırılabilir."
     },
     "cache": {
-      "fetchConfigFailed": "Uzak bağlantı yapılandırması alınamadı",
-      "refreshMountsFailed": "Bağlı uzak bağlantılar yenilenemedi",
+      "fetchConfigFailed": "Bulut yapılandırması alınamadı",
+      "refreshMountsFailed": "Bağlı bulutlar yenilenemedi",
       "refreshServesFailed": "Sunucular yenilenemedi"
     },
     "automation": {
@@ -4624,9 +4646,9 @@
       "oauthPortInUse": "OAuth oturum açma bağlantı noktası zaten kullanımda",
       "authExpired": "Oturumun süresi dolmuş ya da oturum geçersiz.",
       "quotaExceeded": "Uzak depolama API hız sınırı veya depolama kotası aşıldı. Lütfen daha sonra tekrar deneyin.",
-      "networkError": "Uzak sunucuya ulaşılamadı. Lütfen ağ bağlantınızı ve uzak bağlantı adresini kontrol edin.",
-      "notFound": "Hedef dizin veya dosya uzak sunucuda bulunamadı.",
-      "notInConfig": "“{{remote}}” uzak bağlantısı Rclone yapılandırmasında yok. Uygulamanın dışında silinmiş ya da yeniden adlandırılmış veya başka bir yapılandırma dosyası kullanılıyor.",
+      "networkError": "Buluta ulaşılamadı. Lütfen ağ bağlantınızı ve bulut adresini kontrol edin.",
+      "notFound": "Hedef dizin veya dosya bulutta bulunamadı.",
+      "notInConfig": "“{{remote}}” bulutu Rclone yapılandırmasında yok. Uygulamanın dışında silinmiş ya da yeniden adlandırılmış veya başka bir yapılandırma dosyası kullanılıyor.",
       "oauthCallbackInvalid": "Yapıştırılan metinde oturum açma kodu yok. Yüklenemeyen sayfanın adresinin tamamını kopyalayın.",
       "oauthNotWaiting": "Bu sonucu bekleyen bir oturum açma yok. Bittiyse oturum açmayı yeniden başlatın.",
       "oauthCallbackOtherAttempt": "Bu adres başka bir oturum açma denemesine ait. Adresi yüklenemeyen en son sayfadan kopyalayın."
@@ -4663,7 +4685,7 @@
       "resetFailed": "Ayar sıfırlanamadı: {{error}}",
       "resetAllFailed": "Tüm ayarlar sıfırlanamadı: {{error}}",
       "autostartFailed": "“Başlangıçta Çalıştır” ayarı değiştirilemedi: {{error}}",
-      "deleteFailed": "Uzak bağlantı ayarları silinemedi: {{error}}",
+      "deleteFailed": "Bulut ayarları silinemedi: {{error}}",
       "taskFailed": "Ayar görevi başarısız oldu: {{error}}",
       "deleteEntryFailed": "Ayar girdisi silinemedi: {{error}}",
       "managerInitFailed": "Ayar yöneticisi oluşturulamadı: {{error}}"
@@ -4701,8 +4723,8 @@
       "stopped": "Sunucu durduruldu"
     },
     "remote": {
-      "created": "{{name}} uzak bağlantısı başarıyla oluşturuldu",
-      "updated": "{{name}} uzak bağlantısı başarıyla güncellendi"
+      "created": "{{name}} bulutu başarıyla oluşturuldu",
+      "updated": "{{name}} bulutu başarıyla güncellendi"
     },
     "rclone": {
       "updated": "Rclone başarıyla güncellendi ({{channel}} kanalı)",
@@ -4722,7 +4744,7 @@
       "operations": "İşlemler Özeti",
       "serve": "Sunucu Özeti",
       "general": "RClone Yöneticisi",
-      "default": "Uzak Bağlantı Özeti"
+      "default": "Bulut Özeti"
     },
     "status": {
       "titles": {
@@ -4768,7 +4790,7 @@
       "browse": "Dosyalara Gözat",
       "emptyState": {
         "title": "Profil yapılandırılmamış",
-        "message": "Bu uzak bağlantı için gösterilecek işlem profili yok."
+        "message": "Bu bulut için gösterilecek işlem profili yok."
       }
     }
   },
@@ -4886,7 +4908,7 @@
       "automationUnavailable": "Zamanlamalar ve dosya izleyicileri başlatılamadı: {{error}}",
       "testAlert": "Bu, RClone Manager'dan gönderilen bir test uyarısıdır.",
       "allServesStopped": "Tüm aktif sunucular başarıyla kapatıldı.",
-      "allUnmounted": "Tüm uzak bağlantılar başarıyla ayrıldı.",
+      "allUnmounted": "Tüm bulutlar başarıyla ayrıldı.",
       "automationStarted": "{{type}} otomasyonu '{{automation}}' {{backend}} üzerinde yürütülüyor.",
       "automationCompleted": "{{type}} otomasyonu '{{automation}}' başarıyla sonuçlandı.",
       "automationFailed": "{{type}} otomasyonu '{{automation}}' hatayla karşılaştı: {{error}}",
@@ -4957,7 +4979,7 @@
     },
     "messages": {
       "missingRclone": "Rclone ikili dosyası bulunamadı. Devam etmek için lütfen kurun.",
-      "missingMountPlugin": "Uzak bağlantıları bağlamak için bağlama eklentisi gereklidir. Bu özelliği etkinleştirmek için kurun.",
+      "missingMountPlugin": "Bulutları bağlamak için bağlama eklentisi gereklidir. Bu özelliği etkinleştirmek için kurun.",
       "passwordRequired": "Rclone yapılandırmanız şifrelenmiş. Lütfen parolanızı girin.",
       "versionTooOld": "Rclone sürümünüz {{required}} sürümünden daha eski. Devam etmek için lütfen güncelleyin.",
       "authRequired": "Kimlik doğrulama hatası nedeniyle bağlantı reddedildi.",
@@ -5101,10 +5123,10 @@
         "name": "İsim",
         "nameRequired": "İsim zorunludur",
         "description": "Açıklama (isteğe bağlı)",
-        "remote": "Uzak Bağlantı",
-        "noRemotes": "Yapılandırılmış uzak bağlantı yok",
-        "remoteRequired": "Uzak bağlantı zorunludur",
-        "selectRemoteFirst": "Otomatik tamamlamayı görmek için önce bir uzak bağlantı seçin",
+        "remote": "Bulut",
+        "noRemotes": "Yapılandırılmış bulut yok",
+        "remoteRequired": "Bulut zorunludur",
+        "selectRemoteFirst": "Otomatik tamamlamayı görmek için önce bir bulut seçin",
         "tabVfs": "VFS",
         "tabFilter": "Filtre",
         "tabBackend": "Arka Uç",
@@ -5125,7 +5147,7 @@
       "workflow": "İş Akışı"
     },
     "addMenu": {
-      "remote": "Uzak Bağlantı Oluştur",
+      "remote": "Bulut Oluştur",
       "quickRun": "Hızlı Çalıştırma Oluştur",
       "workflow": "İş Akışı Oluştur"
     },
@@ -5197,7 +5219,7 @@
         "cronDaily": "Her gün 02:00'de",
         "watchFolder": "İzlenecek Klasör Yolu",
         "debounceSeconds": "Son değişiklikten sonra bekleme (saniye)",
-        "remote": "Uzak Bağlantı",
+        "remote": "Bulut",
         "localOrSelect": "Yerel \/ Remote Seç",
         "sourcePath": "Kaynak Yol (srcFs)",
         "destinationPath": "Hedef Yol (dstFs)",
@@ -5648,15 +5670,15 @@
     "details": "Ad ve açıklama",
     "groupOperations": "İşlemler",
     "groupShared": "Paylaşılan seçenekler",
-    "groupRemote": "Uzak Bağlantı",
-    "remoteNote": "Uzak bağlantı seçenekleri sağlayıcıya bağlıdır. Seçeneklerini düzenlemek için bir sağlayıcı seçin; diğer sağlayıcıların seçenekleri şablonda kalır.",
+    "groupRemote": "Bulut",
+    "remoteNote": "Bulut seçenekleri sağlayıcıya bağlıdır. Seçeneklerini düzenlemek için bir sağlayıcı seçin; diğer sağlayıcıların seçenekleri şablonda kalır.",
     "saveCurrentTitle": "Mevcut ayarları kaydet",
     "copyName": "{{name}} (kopya)",
     "editCopy": "Kopyasını düzenle",
     "contextHint": "Uygulanacak şablonu seçin. Şunları doldurabilir: {{sections}}",
     "group": {
       "mine": "Şablonlarınız",
-      "builtIn": "Yerleşik (yeni uzak bağlantılar için)"
+      "builtIn": "Yerleşik (yeni bulutlar için)"
     },
     "builtIn": {
       "recommended": "Önerilen ayarlar",
@@ -5665,7 +5687,7 @@
       "nextcloud": "Nextcloud \/ ownCloud"
     },
     "builtInDescription": {
-      "recommended": "Her yeni uzak bağlantının başladığı tam VFS önbelleği ve dengeli aktarım ayarları.",
+      "recommended": "Her yeni bulutun başladığı tam VFS önbelleği ve dengeli aktarım ayarları.",
       "objectStorage": "Önerilen ayarlar ve S3, Backblaze B2 ile Google Cloud Storage için iyileştirmeler: paralel yükleme, daha büyük parçalar, HTTP\/2 kapalı.",
       "webdav": "WebDAV sunucuları için biraz daha uzun geri yazma gecikmesi içeren önerilen ayarlar.",
       "nextcloud": "Nextcloud ve ownCloud için daha büyük yükleme parça boyutu içeren WebDAV ayarları."

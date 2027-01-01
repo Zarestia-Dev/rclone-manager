@@ -125,7 +125,7 @@ describe('DeleteRemoteModalComponent', () => {
     expect(component).toBeTruthy();
     expect(component.remoteName).toBe('test-remote');
     expect(component.remoteType()).toBe('drive');
-    expect(component.hasActiveOperations()).toBe(false);
+    expect(component.lists().map(({ title }) => title)).toEqual(['home.deleteRemote.deletedTitle']);
   });
 
   it('should detect active mounts, serves, and jobs', () => {
@@ -173,23 +173,23 @@ describe('DeleteRemoteModalComponent', () => {
       } as unknown as JobInfo,
     ]);
 
-    expect(component.activeMounts().length).toBe(1);
-    expect(component.activeMounts()[0].mount_point).toBe('/mnt/test');
-    expect(component.activeServes().length).toBe(1);
-    expect(component.activeServes()[0].id).toBe('serve-1');
-    expect(component.activeJobs().map(job => job.jobid)).toEqual([1, 4]);
-    expect(component.hasActiveOperations()).toBe(true);
+    const [stops] = component.lists();
+    expect(stops.title).toBe('home.deleteRemote.activeOperationsTitle');
+    expect(stops.rows.map(({ detail }) => detail)).toEqual([
+      '/mnt/test',
+      '127.0.0.1:8080',
+      '#1',
+      '#4',
+    ]);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('li').length).toBe(5);
   });
 
   it('should correctly list saved profiles from remote settings', () => {
-    const profiles = component.profilesList();
-    expect(profiles.length).toBeGreaterThan(0);
-    const syncProfile = profiles.find(p => p.name === 'default-profile');
-    expect(syncProfile).toBeDefined();
-    expect(syncProfile?.type).toBe('sync');
-    const mountProfile = profiles.find(p => p.name === 'mount-profile');
-    expect(mountProfile).toBeDefined();
-    expect(mountProfile?.type).toBe('mount');
+    const [{ rows }] = component.lists();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].detail).toContain(': default-profile');
+    expect(rows[0].detail).toContain(': mount-profile');
   });
 
   it('should filter associated quick runs and automations by remoteName', () => {
@@ -220,10 +220,8 @@ describe('DeleteRemoteModalComponent', () => {
       } as unknown as Automation,
     ]);
 
-    expect(component.quickRunsList().length).toBe(1);
-    expect(component.quickRunsList()[0].name).toBe('QR 1');
-    expect(component.automationsList().length).toBe(1);
-    expect(component.automationsList()[0].id).toBe('auto-1');
+    const [{ rows }] = component.lists();
+    expect(rows.slice(1).map(({ detail }) => detail)).toEqual(['QR 1', 'Auto 1']);
   });
 
   describe('workflows that use the remote', () => {
@@ -281,12 +279,5 @@ describe('DeleteRemoteModalComponent', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(dialogRefSpy.close).toHaveBeenCalledOnce();
     expect(dialogRefSpy.close).not.toHaveBeenCalledWith(true);
-  });
-
-  it('should return correct operation icon and pill class', () => {
-    expect(component.getOpIcon('sync')).toBeDefined();
-    expect(component.getOpTone('sync')).toBe('primary');
-    expect(component.getOpIcon('unknown-op')).toBe('quick-run');
-    expect(component.getOpTone('unknown-op')).toBe('accent');
   });
 });

@@ -7,9 +7,12 @@ import { Observable, of, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TiaModalOptions } from 'src/app/services/ui/modal.service';
 import { TiaModalComponent } from './tia-modal.component';
+import { TiaChange, TiaChangeService } from './tia-change.service';
 import { TiaFileSearchService } from './tia-file-search.service';
 import { TiaExisting, TiaPlan, TiaPlanService } from './tia-plan.service';
-import { TiaGroup, TiaResult, TiaSearchService } from './tia-search.service';
+import { TiaAdviceService } from './tia-advice.service';
+import { TiaGroup, TiaSearchService } from './tia-search.service';
+import { TiaResult, TiaResultsService } from './tia-results.service';
 
 describe('TiaModalComponent', () => {
   let fixture: ComponentFixture<TiaModalComponent>;
@@ -29,6 +32,11 @@ describe('TiaModalComponent', () => {
   const leaveRemote = vi.fn();
   const plan = signal<TiaPlan | null>(null);
   const existing = signal<TiaExisting | null>(null);
+  const isVague = signal(false);
+  const change = signal<TiaChange | null>(null);
+  const saveChange = vi.fn();
+  const startSetup = vi.fn();
+  const setup = signal<object | null>(null);
   const openPlan = vi.fn();
   const choose = vi.fn();
   const planOf = (more: Partial<TiaPlan> = {}): TiaPlan => ({
@@ -50,6 +58,10 @@ describe('TiaModalComponent', () => {
     status: 'ready',
     button: 'Continue',
     blocked: false,
+    starts: false,
+    warnings: [],
+    leaves: true,
+    start: startSetup,
     open: openPlan,
     ...more,
   });
@@ -95,7 +107,10 @@ describe('TiaModalComponent', () => {
     remote.set(null);
     search.set(null);
     plan.set(null);
+    setup.set(null);
     existing.set(null);
+    isVague.set(false);
+    change.set(null);
     reply.mockReturnValue(null);
     TestBed.configureTestingModule({
       imports: [TiaModalComponent],
@@ -116,6 +131,10 @@ describe('TiaModalComponent', () => {
       set: {
         providers: [
           {
+            provide: TiaResultsService,
+            useValue: { setupResult: (): TiaResult => result('setup') },
+          },
+          {
             provide: TiaSearchService,
             useValue: {
               find: found,
@@ -125,12 +144,26 @@ describe('TiaModalComponent', () => {
               besidePlan: (groups: TiaGroup[]): TiaGroup[] => groups.slice(1),
               allGoals: (): TiaGroup => group('goal'),
               reply,
-              setupResult: (): TiaResult => result('setup'),
             },
           },
           {
             provide: TiaPlanService,
-            useFactory: (): object => ({ query: signal(''), plan, existing, setUpAgain: vi.fn() }),
+            useFactory: (): object => ({
+              query: signal(''),
+              setup,
+              plan,
+              existing,
+              read: (): object => ({ vague: isVague() }),
+              setUpAgain: vi.fn(),
+            }),
+          },
+          {
+            provide: TiaAdviceService,
+            useValue: { advice: signal(null) },
+          },
+          {
+            provide: TiaChangeService,
+            useValue: { change, state: signal({ step: 'open' }), save: saveChange },
           },
           { provide: MAT_DIALOG_DATA, useFactory: (): TiaModalOptions | null => handedOver },
           {
@@ -184,11 +217,30 @@ describe('TiaModalComponent', () => {
   });
 
   describe('a sentence', () => {
+    /** Types and pauses, which is when a card may come. */
+    const write = (text: string): void => {
+      type(text);
+      vi.advanceTimersByTime(500);
+      fixture.detectChanges();
+    };
+
+    it('shows no card for half of it, keeps the one it has, and shows it at once with Enter', () => {
+      plan.set(planOf());
+      type('back up');
+      expect(card()).toBeNull();
+      press(box(), 'Enter');
+      fixture.detectChanges();
+      expect(card()).not.toBeNull();
+      expect(openPlan).not.toHaveBeenCalled();
+      type('back up my photos');
+      expect(card()).not.toBeNull();
+    });
+
     const card = (): HTMLElement => fixture.nativeElement.querySelector('app-tia-plan');
 
     it('gets a plan, which Enter goes on with once the panel is gone', () => {
       plan.set(planOf());
-      type('back up my photos');
+      write('back up my photos');
       expect(card().textContent).toContain('At 18:00');
       expect(component.firstId()).toBeUndefined();
       expect(rows()).toHaveLength(0);
@@ -200,7 +252,7 @@ describe('TiaModalComponent', () => {
 
     it('shows other meanings of a part, and closes them with the choice', () => {
       plan.set(planOf());
-      type('back up my photos');
+      write('back up my photos');
       const part = card().querySelector<HTMLElement>('.plan-row');
       press(box(), 'ArrowDown');
       expect(document.activeElement).toBe(part);
@@ -216,7 +268,7 @@ describe('TiaModalComponent', () => {
     it('leads to what is missing instead of going on', () => {
       const [row] = planOf().rows;
       plan.set(planOf({ blocked: true, rows: [{ ...row, missing: true }] }));
-      type('back up my photos');
+      write('back up my photos');
       press(box(), 'Enter');
       expect(close).not.toHaveBeenCalled();
       expect(document.activeElement?.textContent?.trim()).toBe('20:00');
@@ -224,7 +276,7 @@ describe('TiaModalComponent', () => {
 
     it('opens what is there already, and runs it only with its button', () => {
       existing.set({ goals: ['backup'], schedule: '', from: 'a', to: 'b' } as never);
-      type('back up my photos');
+      write('back up my photos');
       const buttons = Array.from(card().querySelectorAll<HTMLElement>('footer button'));
       buttons.at(-1)?.click();
       expect(stay).toHaveBeenCalledOnce();
@@ -234,10 +286,43 @@ describe('TiaModalComponent', () => {
       expect(open).toHaveBeenCalledExactlyOnceWith('setup');
     });
 
+    it('that needs more is shown in full in the same panel', () => {
+      plan.set(planOf({ leaves: false }));
+      write('mount gdrive');
+      press(box(), 'Enter');
+      expect(openPlan).toHaveBeenCalledOnce();
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it('that leaves nothing open is started from its card, only with the button', () => {
+      plan.set(planOf({ starts: true }));
+      write('back up my photos');
+      press(box(), 'Enter');
+      expect(startSetup).not.toHaveBeenCalled();
+      expect(close).not.toHaveBeenCalled();
+      (document.activeElement as HTMLElement).click();
+      expect(startSetup).toHaveBeenCalledOnce();
+    });
+
+    it('that changes something shows it, and makes the change only with its button', () => {
+      plan.set(planOf());
+      const base = { icon: 'clock', title: 'Change', choices: [], before: '18:00', after: '22:00' };
+      change.set({ ...base, save: vi.fn() });
+      write('change the time to 22');
+      expect(card()).toBeNull();
+      const text = fixture.nativeElement.querySelector('app-tia-change').textContent;
+      expect(text).toContain('18:00');
+      expect(text).toContain('22:00');
+      press(box(), 'Enter');
+      expect(saveChange).not.toHaveBeenCalled();
+      (document.activeElement as HTMLElement).click();
+      expect(saveChange).toHaveBeenCalledOnce();
+    });
+
     it('is no plan when something has that name, or in the search for files', () => {
       plan.set(planOf());
       found.set([{ ...group('one'), named: true }]);
-      type('back up my photos');
+      write('back up my photos');
       expect(card()).toBeNull();
       found.set([group('one')]);
       fixture.detectChanges();
@@ -250,7 +335,7 @@ describe('TiaModalComponent', () => {
     it('with a plan has a result, also when nothing else is found', () => {
       plan.set(planOf());
       found.set([]);
-      type('back up my photos');
+      write('back up my photos');
       vi.advanceTimersByTime(600);
       expect(component.nothingFound()).toBe(false);
       expect(component.mood()).toBe('found');
@@ -258,24 +343,36 @@ describe('TiaModalComponent', () => {
 
     it('that means nothing says so and offers what Tia can do', () => {
       found.set([{ ...group('files'), offer: true }]);
-      type('paint the button');
+      write('paint the button');
       vi.advanceTimersByTime(600);
       expect(component.mood()).toBe('lost');
       expect(rows().map(row => row.textContent?.trim())).toEqual(['files', 'goal']);
-      type('paint button');
+      write('paint button');
       expect(component.lost()).toBe(false);
-      type('赤いボタンを紫に塗って');
+      write('赤いボタンを紫に塗って');
       expect(component.lost()).toBe(true);
       // What was left of a question is the name of a file.
       found.set([{ ...group('files'), offer: true, searched: 'a.txt' }]);
-      type('where is my a.txt');
+      write('where is my a.txt');
       expect(component.lost()).toBe(false);
+    });
+
+    it('that only names a cloud is no plan when it asks for what runs', async () => {
+      plan.set(planOf());
+      write('is my cloud backup ok');
+      vi.advanceTimersByTime(600);
+      expect(component.plan()).not.toBeNull();
+      isVague.set(true);
+      found.set([{ title: 'runs', results: [], total: 1, asked: true }]);
+      write('is my cloud backup ok?');
+      vi.advanceTimersByTime(600);
+      expect(component.plan()).toBeNull();
     });
 
     it('about jobs is answered also when there are none', () => {
       found.set([]);
       reply.mockReturnValue('nothing.runs');
-      type('is anything running now');
+      write('is anything running now');
       fixture.detectChanges();
       expect(component.lost()).toBe(false);
       expect(component.nothingFound()).toBe(false);
@@ -345,7 +442,7 @@ describe('TiaModalComponent', () => {
     found.set([{ ...group('files'), offer: true }]);
     type('o');
     vi.advanceTimersByTime(500);
-    expect(component.mood()).toBe('attentive');
+    expect(component.mood()).toBe('lost');
   });
 
   it('shows how a file search goes, and can stop it', () => {

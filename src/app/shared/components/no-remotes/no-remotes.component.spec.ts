@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
 import { RcloneStatusService } from 'src/app/services/infrastructure/maintenance/rclone-status.service';
 import { AppCommandsService } from 'src/app/services/ui/app-commands.service';
+import { TiaTipsService } from 'src/app/services/ui/tia-tips.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { MascotComponent } from '../mascot/mascot.component';
@@ -26,6 +27,7 @@ describe('NoRemotesComponent', () => {
     openBackend: vi.fn(),
   };
   const run = vi.fn();
+  const tips = { quieten: vi.fn(), openTiaSettings: vi.fn(), hideMascot: vi.fn() };
 
   const create = (place: 'main' | 'quickRun'): void => {
     fixture = TestBed.createComponent(NoRemotesComponent);
@@ -34,7 +36,9 @@ describe('NoRemotesComponent', () => {
   };
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
   const buttons = (): HTMLButtonElement[] =>
-    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button:not(.tia)'));
+    Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button:not(.tia, .tia-box)')
+    );
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -49,7 +53,11 @@ describe('NoRemotesComponent', () => {
         { provide: AppCommandsService, useValue: { run } },
         { provide: BackendService, useValue: { activeBackend: signal('Local'), isLocalBackend } },
         { provide: RcloneStatusService, useValue: { rcloneStatus } },
-        { provide: AppSettingsService, useValue: { isMascotShown: mascotShown } },
+        {
+          provide: AppSettingsService,
+          useValue: { isMascotShown: mascotShown, mascotTalk: signal('all') },
+        },
+        { provide: TiaTipsService, useValue: tips },
       ],
     });
     TestBed.overrideComponent(NoRemotesComponent, {
@@ -65,6 +73,12 @@ describe('NoRemotesComponent', () => {
     create('quickRun');
     expect(text()).toContain('modals.tia.welcome.quickRun');
     expect(fixture.componentInstance.mood()).toBe('telling');
+  });
+
+  it('opens Tia from the box that can be written in', () => {
+    create('main');
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.tia-box')?.click();
+    expect(modal.openTia).toHaveBeenCalledOnce();
   });
 
   it('looks at the button that adds a remote, and does not greet a second time', () => {
@@ -86,18 +100,39 @@ describe('NoRemotesComponent', () => {
     expect(text()).toContain('modals.backend.status.engineOffline');
   });
 
-  it('adds a remote, imports a backup, takes a config file and manages the backends', () => {
+  /** The entries of the menu that `open` brings up. */
+  const entries = (open: () => void): HTMLElement[] => {
+    open();
+    fixture.detectChanges();
+    return Array.from(document.querySelectorAll<HTMLElement>('[cdkmenuitem]'));
+  };
+
+  it('has one thing to do, and a menu for who knows rclone', () => {
     create('main');
-    buttons().forEach(button => button.click());
+    expect(buttons()).toHaveLength(2);
+    const [add, already] = buttons();
+    add.click();
     expect(modal.openRemoteConfig).toHaveBeenCalledOnce();
-    expect(run.mock.calls).toEqual([['app.loadConfiguration'], ['app.chooseConfigFile']]);
+    for (const index of [0, 1, 2]) entries(() => already.click())[index].click();
+    expect(run.mock.calls).toEqual([['app.chooseConfigFile'], ['app.loadConfiguration']]);
     expect(modal.openBackend).toHaveBeenCalledOnce();
   });
 
-  it('takes no config file for a backend on another machine', () => {
+  it('names the backend, and takes no config file, when it is on another machine', () => {
     isLocalBackend.set(false);
     create('main');
-    expect(text()).not.toContain('home.emptyState.configFile');
+    expect(text()).toContain('modals.backend.status.connected');
+    expect(entries(() => buttons()[1].click())).toHaveLength(2);
+  });
+
+  it('has the menu of Tia on a right click', () => {
+    create('main');
+    const tia = (fixture.nativeElement as HTMLElement).querySelector('.tia');
+    const menu = entries(() =>
+      tia?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    );
+    menu.at(-1)?.click();
+    expect(tips.hideMascot).toHaveBeenCalledOnce();
   });
 
   it('shows the logo instead when Tia is hidden', () => {

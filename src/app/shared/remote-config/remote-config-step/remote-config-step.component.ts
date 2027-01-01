@@ -55,6 +55,14 @@ import { PillDirective } from '../../directives/pill.directive';
 import { RcloneConfImportComponent } from '../rclone-conf-import/rclone-conf-import.component';
 import { RcloneConfRemote } from 'src/app/services/remote/utils/rclone-conf-import.util';
 
+/** What a connection is made with. rclone marks far more than this as basic. */
+const CONNECTION_OPTIONS: ReadonlySet<string> = new Set([
+  ...['url', 'host', 'port', 'endpoint', 'region', 'vendor', 'remote', 'site', 'auth', 'tenant'],
+  ...['user', 'username', 'email', 'account', 'pass', 'password', 'passphrase', '2fa', 'key_file'],
+  ...['key', 'api_key', 'api_url', 'api_password', 'access_token', 'permanent_token', 'app_id'],
+  ...['access_key_id', 'secret_access_key', 'private_access_key', 'access_grant', 'share_name'],
+]);
+
 const COMMON_TYPES = ['drive', 'onedrive', 'dropbox', 'local'];
 
 @Component({
@@ -86,6 +94,8 @@ export class RemoteConfigStepComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   private readonly localDisk = translate('nautilus.titles.localDisk');
+  /** What people call the local disk: "my computer", "this device". */
+  private readonly thisDevice = translate('modals.tia.words.device');
   private readonly iconService = inject(IconService);
   protected readonly uiStateService = inject(UiStateService);
   private readonly configSearch = inject(ConfigSearchService);
@@ -142,7 +152,25 @@ export class RemoteConfigStepComponent {
       !this.searchQuery().trim() &&
       // An OAuth remote signs in on creation, so nothing has to be filled in first.
       this.remoteFields().some(f => f.Name === 'token') &&
-      !this.basicFields().some(f => f.Required)
+      !this.optionsOf(false).some(f => f.Required)
+  );
+  /** A new remote asks for what it connects with; the other options are with the advanced ones. */
+  private readonly asksForConnection = computed(
+    () =>
+      this.showNameField() &&
+      !this.isTypeLocked() &&
+      !this.searchQuery().trim() &&
+      !this.canCollapseOptions() &&
+      this.optionsOf(false).some(isForConnection)
+  );
+  /** Options of rclone's command and the JSON editor are no part of a first connection. */
+  readonly showsExpertTools = computed(
+    () =>
+      !this.asksForConnection() ||
+      !this.advancedFields().length ||
+      this.showAdvancedOptions() ||
+      this.showCommandOptions() ||
+      this.showJsonMode()
   );
 
   readonly selectedProvider = signal<string | undefined>(undefined);
@@ -166,7 +194,10 @@ export class RemoteConfigStepComponent {
           ...type,
           title,
           icon: this.iconService.getIconName(type.value),
-          score: scoreSearch(query, { names: [type.value, title], others: [type.label] }),
+          score: scoreSearch(query, {
+            names: [type.value, title],
+            others: [type.label, type.value === 'local' ? String(this.thisDevice()) : null],
+          }),
         };
       })
       .filter(type => type.score)
@@ -220,8 +251,16 @@ export class RemoteConfigStepComponent {
     }));
   });
 
-  readonly basicFields = computed(() => this.getFieldsByAdvanced(false));
-  readonly advancedFields = computed(() => this.getFieldsByAdvanced(true));
+  readonly basicFields = computed(() => {
+    const basic = this.optionsOf(false);
+    return this.asksForConnection() ? basic.filter(isForConnection) : basic;
+  });
+  readonly advancedFields = computed(() => {
+    const advanced = this.optionsOf(true);
+    return this.asksForConnection()
+      ? [...this.optionsOf(false).filter(field => !isForConnection(field)), ...advanced]
+      : advanced;
+  });
   readonly advancedOptionsVisible = computed(
     () => this.showAdvancedOptions() || !!this.searchQuery().trim()
   );
@@ -349,7 +388,7 @@ export class RemoteConfigStepComponent {
     };
   }
 
-  private getFieldsByAdvanced(isAdvanced: boolean): RcConfigOption[] {
+  private optionsOf(isAdvanced: boolean): RcConfigOption[] {
     const providerName = this.providerField()?.Name;
     const currentProvider = this.selectedProvider();
     const query = this.searchQuery().trim();
@@ -434,7 +473,9 @@ export class RemoteConfigStepComponent {
     this.changingType.set(false);
     this.typeQuery.set('');
     this.showOtherTypes.set(false);
+    // What was imported can be anywhere in the form.
     this.showConnectionOptions.set(true);
+    this.showAdvancedOptions.set(true);
     this.showCommandOptions.set(false);
     this.providerQuery.set('');
     this.confImported.emit(remote);
@@ -444,6 +485,9 @@ export class RemoteConfigStepComponent {
   focusClientId(): void {
     this.uiStateService.setShowJsonMode(false);
     this.showConnectionOptions.set(true);
+    if (!this.basicFields().some(({ Name }) => Name === 'client_id')) {
+      this.showAdvancedOptions.set(true);
+    }
     this.focusAfterRender('[data-option="client_id"] input');
   }
 
@@ -464,3 +508,6 @@ export class RemoteConfigStepComponent {
     if (nameControl.invalid) nameControl.markAsTouched();
   }
 }
+
+const isForConnection = ({ Name, Required }: RcConfigOption): boolean =>
+  !!Required || CONNECTION_OPTIONS.has(Name);

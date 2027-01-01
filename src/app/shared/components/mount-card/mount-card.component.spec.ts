@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { MountCardComponent } from './mount-card.component';
 import { MountedRemote, Starter } from '@app/types';
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
+import { formatDate } from 'src/app/services/i18n/locale-format';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
 
 describe('MountCardComponent', () => {
@@ -93,7 +94,11 @@ describe('MountCardComponent', () => {
       const el = render({ ...base, mount_type: 'cmount', mounted_on });
       const pills = el.querySelectorAll('.mount-meta [appPill], .mount-meta .app-pill');
       expect(pills[0].textContent).toContain('cmount');
-      expect(pills[1].textContent).toContain(new Date(mounted_on).toLocaleString());
+      expect(pills[1].textContent).toContain(formatDate('en-US', mounted_on));
+
+      TestBed.inject(TranslateService).use('de');
+      fixture.detectChanges();
+      expect(pills[1].textContent).toContain(formatDate('de', mounted_on));
     });
 
     it('ignores a time it cannot read', () => {

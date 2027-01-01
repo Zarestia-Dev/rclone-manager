@@ -1239,10 +1239,10 @@ export class NautilusComponent implements OnInit {
   private _sortFiles(files: FileBrowserItem[]): FileBrowserItem[] {
     const sort = this.settings.sortColumn();
     const multiplier = this.settings.sortAscending() ? 1 : -1;
-    const times = new Map<string, number>();
+    const times = new Map<FileBrowserItem, number>();
     if (sort === 'modified') {
       for (const item of files) {
-        times.set(fileBrowserItemKey(item), Date.parse(item.entry.ModTime) || 0);
+        times.set(item, Date.parse(item.entry.ModTime) || 0);
       }
     }
 
@@ -1261,10 +1261,7 @@ export class NautilusComponent implements OnInit {
         case 'type':
           return NAME_COLLATOR.compare(a.entry.MimeType ?? '', b.entry.MimeType ?? '') * multiplier;
         case 'modified':
-          return (
-            ((times.get(fileBrowserItemKey(a)) ?? 0) - (times.get(fileBrowserItemKey(b)) ?? 0)) *
-            multiplier
-          );
+          return ((times.get(a) ?? 0) - (times.get(b) ?? 0)) * multiplier;
         default:
           return 0;
       }

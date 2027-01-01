@@ -112,6 +112,7 @@ export interface DialogData {
   targetProfile?: string;
   autoAddProfile?: boolean;
   cloneFrom?: string;
+  search?: string;
   initialProfile?: PendingProfile;
   signIn?: boolean;
 }

@@ -1,143 +1,155 @@
 <app-mascot [mood]="mood()" />
 
 <div class="card">
-  <div class="search-row">
-    <mat-icon svgIcon="search" aria-hidden="true"></mat-icon>
-    @if (files.remote(); as remote) {
+  @if (setup()) {
+    <app-wizard-card />
+  } @else {
+    <div class="search-row">
+      <mat-icon svgIcon="search" aria-hidden="true"></mat-icon>
+      @if (files.remote(); as remote) {
+        <button
+          type="button"
+          appPill
+          tone="accent"
+          (click)="files.leave()"
+          [attr.title]="'nautilus.contextMenu.goBack' | translate"
+          [attr.aria-label]="('nautilus.contextMenu.goBack' | translate) + ': ' + remote"
+        >
+          <span class="truncate">{{ remote }}</span>
+          <mat-icon svgIcon="circle-xmark"></mat-icon>
+        </button>
+      }
+      <input
+        #searchInput
+        type="text"
+        autocomplete="off"
+        spellcheck="false"
+        [value]="query()"
+        (input)="onInput(searchInput.value)"
+        (keydown.enter)="openFirst($event)"
+        (keydown.backspace)="leaveRemote()"
+        [placeholder]="
+          (files.remote() ? 'modals.tia.filePlaceholder' : 'modals.tia.placeholder') | translate
+        "
+        [attr.aria-label]="'modals.tia.title' | translate"
+      />
       <button
         type="button"
-        appPill
-        tone="accent"
-        (click)="files.leave()"
-        [attr.title]="'nautilus.contextMenu.goBack' | translate"
-        [attr.aria-label]="('nautilus.contextMenu.goBack' | translate) + ': ' + remote"
+        class="action-button"
+        (click)="close()"
+        [attr.title]="'common.close' | translate"
+        [attr.aria-label]="'common.close' | translate"
       >
-        <span class="truncate">{{ remote }}</span>
         <mat-icon svgIcon="circle-xmark"></mat-icon>
       </button>
-    }
-    <input
-      #searchInput
-      type="text"
-      autocomplete="off"
-      spellcheck="false"
-      [value]="query()"
-      (input)="onInput(searchInput.value)"
-      (keydown.enter)="openFirst($event)"
-      (keydown.backspace)="leaveRemote()"
-      [placeholder]="
-        (files.remote() ? 'modals.tia.filePlaceholder' : 'modals.tia.placeholder') | translate
-      "
-      [attr.aria-label]="'modals.tia.title' | translate"
-    />
-    <button
-      type="button"
-      class="action-button"
-      (click)="close()"
-      [attr.title]="'common.close' | translate"
-      [attr.aria-label]="'common.close' | translate"
-    >
-      <mat-icon svgIcon="circle-xmark"></mat-icon>
-    </button>
-  </div>
+    </div>
 
-  <div class="results">
-    @if (hasCard()) {
-      <app-tia-plan [plan]="plan()" [existing]="existing()" (leave)="go(true, $event)" />
-    } @else if (reply(); as answer) {
-      <div class="lost">
-        <h2>{{ answer | translate }}</h2>
-      </div>
-    } @else if (lost()) {
-      <div class="lost">
-        <h2>{{ 'modals.tia.plan.lost.title' | translate }}</h2>
-        <p>{{ 'modals.tia.plan.lost.note' | translate }}</p>
-      </div>
-    }
-    @for (group of groups(); track group.title) {
-      <section [attr.aria-label]="group.title | translate">
-        <h2 class="group-title">
-          {{ group.title | translate }}
-          @if (group.total > group.results.length) {
-            <span appPill size="xs" tone="dim">{{ group.results.length }} / {{ group.total }}</span>
-          }
-        </h2>
-        @for (result of group.results; track result.id) {
-          <div class="result" [class.first]="result.id === firstId()">
-            <button
-              type="button"
-              class="result-main"
-              (click)="open(result)"
-              [attr.title]="result.detail"
-            >
-              <mat-icon
-                [svgIcon]="result.icon"
-                [attr.data-tone]="result.tone"
-                aria-hidden="true"
-              ></mat-icon>
-              <span class="result-text">
-                <!-- A sentence to write or a goal is read to its end. -->
-                <span [class.truncate]="!result.wish"
-                  ><app-highlight
-                    [text]="result.title"
-                    [query]="result.wish ? '' : (group.searched ?? query())"
-                /></span>
-                @if (result.progress?.(); as progress) {
-                  <span class="result-detail truncate">{{ progress }}</span>
-                }
-                @if (result.detail) {
-                  <span class="result-detail truncate"
-                    ><app-highlight
-                      [text]="result.detail"
-                      [query]="result.wish ? '' : (group.searched ?? query())"
-                  /></span>
-                }
-              </span>
-              @if (result.shortcut) {
-                <span class="shortcut" aria-hidden="true">{{ result.shortcut }}</span>
-              }
-            </button>
-            @for (action of result.actions; track $index) {
+    <div class="results">
+      @if (change(); as change) {
+        <app-tia-change [change]="change" />
+      } @else if (hasCard()) {
+        <app-tia-plan [plan]="plan()" [existing]="existing()" (leave)="go(true, $event)" />
+      } @else if (reply(); as answer) {
+        <div class="lost">
+          <h2>{{ answer | translate }}</h2>
+        </div>
+      } @else if (onlyOffers()) {
+        <div class="lost">
+          <h2>{{ 'shared.codeEditor.noResults' | translate }}</h2>
+        </div>
+      } @else if (lost()) {
+        <div class="lost">
+          <h2>{{ 'modals.tia.plan.lost.title' | translate }}</h2>
+          <p>{{ 'modals.tia.plan.lost.note' | translate }}</p>
+        </div>
+      }
+      @for (group of groups(); track group.title) {
+        <section [attr.aria-label]="group.title | translate">
+          <h2 class="group-title">
+            {{ group.title | translate }}
+            @if (group.total > group.results.length) {
+              <span appPill size="xs" tone="dim"
+                >{{ group.results.length }} / {{ group.total }}</span
+              >
+            }
+          </h2>
+          @for (result of group.results; track result.id) {
+            <div class="result" [class.first]="result.id === firstId()">
               <button
                 type="button"
-                class="action-button"
-                [disabled]="action.busy"
-                (click)="runAction(action)"
-                [attr.title]="action.label"
-                [attr.aria-label]="action.label + ': ' + result.title"
+                class="result-main"
+                (click)="open(result)"
+                [attr.title]="result.detail"
               >
                 <mat-icon
-                  [svgIcon]="action.busy ? 'spinner' : action.icon"
-                  [attr.data-tone]="action.tone"
+                  [svgIcon]="result.icon"
+                  [attr.data-tone]="result.tone"
+                  aria-hidden="true"
                 ></mat-icon>
+                <span class="result-text">
+                  <!-- A sentence to write or a goal is read to its end. -->
+                  <span [class.truncate]="!result.wish"
+                    ><app-highlight
+                      [text]="result.title"
+                      [query]="result.wish ? '' : (group.searched ?? query())"
+                  /></span>
+                  @if (result.progress?.(); as progress) {
+                    <span class="result-detail truncate">{{ progress }}</span>
+                  }
+                  @if (result.detail) {
+                    <span class="result-detail truncate"
+                      ><app-highlight
+                        [text]="result.detail"
+                        [query]="result.wish ? '' : (group.searched ?? query())"
+                    /></span>
+                  }
+                </span>
+                @if (result.shortcut) {
+                  <span class="shortcut" aria-hidden="true">{{ result.shortcut }}</span>
+                }
               </button>
-            }
-          </div>
-        }
-      </section>
-    }
-    @if (files.running()) {
-      <div class="loading-container">
-        <mat-icon svgIcon="spinner"></mat-icon>
-        <span>{{ 'modals.tia.searching' | translate: { remote: files.remote() } }}</span>
-        <button matButton type="button" (click)="files.stop()">
-          {{ 'actions.stop' | translate }}
-        </button>
-      </div>
-    } @else if (files.search()?.error) {
-      <div class="empty-state" role="alert">
-        <mat-icon svgIcon="circle-exclamation" data-tone="warn"></mat-icon>
-        <span>{{ files.search()?.error }}</span>
-      </div>
-    } @else if (nothingFound()) {
-      <div class="empty-state">
-        <span>{{ 'shared.codeEditor.noResults' | translate }}</span>
-      </div>
-    } @else if (files.remote() && !query().trim()) {
-      <p class="file-hint">{{ 'modals.tia.fileHint' | translate }}</p>
-    }
-  </div>
-  <span class="cdk-visually-hidden" role="status">{{
-    typing() ? '' : (plan()?.title ?? (news() | translate))
-  }}</span>
+              @for (action of result.actions; track $index) {
+                <button
+                  type="button"
+                  class="action-button"
+                  [disabled]="action.busy"
+                  (click)="runAction(action)"
+                  [attr.title]="action.label"
+                  [attr.aria-label]="action.label + ': ' + result.title"
+                >
+                  <mat-icon
+                    [svgIcon]="action.busy ? 'spinner' : action.icon"
+                    [attr.data-tone]="action.tone"
+                  ></mat-icon>
+                </button>
+              }
+            </div>
+          }
+        </section>
+      }
+      @if (files.running()) {
+        <div class="loading-container">
+          <mat-icon svgIcon="spinner"></mat-icon>
+          <span>{{ 'modals.tia.searching' | translate: { remote: files.remote() } }}</span>
+          <button matButton type="button" (click)="files.stop()">
+            {{ 'actions.stop' | translate }}
+          </button>
+        </div>
+      } @else if (files.search()?.error) {
+        <div class="empty-state" role="alert">
+          <mat-icon svgIcon="circle-exclamation" data-tone="warn"></mat-icon>
+          <span>{{ files.search()?.error }}</span>
+        </div>
+      } @else if (nothingFound()) {
+        <div class="empty-state">
+          <span>{{ 'shared.codeEditor.noResults' | translate }}</span>
+        </div>
+      } @else if (files.remote() && !query().trim()) {
+        <p class="file-hint">{{ 'modals.tia.fileHint' | translate }}</p>
+      }
+    </div>
+    <span class="cdk-visually-hidden" role="status">{{
+      typing() ? '' : (change()?.title ?? plan()?.title ?? (news() | translate))
+    }}</span>
+  }
 </div>

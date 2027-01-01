@@ -59,10 +59,22 @@
 
 <!-- Items List Grid -->
 <div class="palette-items-list">
-  <button matButton="tonal" type="button" (click)="openWizard()">
-    <mat-icon svgIcon="wand"></mat-icon>
-    {{ 'modals.wizard.chain.newJob' | translate }}
-  </button>
+  @if (!searchQuery().trim()) {
+    <button type="button" class="palette-item-card wizard" (click)="openWizard()">
+      <span class="item-icon-box" data-tone="primary">
+        <mat-icon svgIcon="wand"></mat-icon>
+      </span>
+      <span class="item-info">
+        <span class="item-title truncate">{{ 'modals.wizard.chain.newJob' | translate }}</span>
+        <span class="item-description truncate">{{
+          'modals.wizard.chain.newJobHint' | translate
+        }}</span>
+      </span>
+      <span class="action-button" aria-hidden="true">
+        <mat-icon svgIcon="chevron-right"></mat-icon>
+      </span>
+    </button>
+  }
   @for (item of filteredItems(); track item.type) {
     <div
       class="palette-item-card"

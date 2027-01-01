@@ -14,7 +14,6 @@ import {
   effect,
   untracked,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { WorkflowStateService } from '../../../../services/flow/workflow-state.service';
 import { WorkflowEngineService } from '../../../../services/flow/workflow-engine.service';
 import { WorkflowNodeComponent } from './workflow-node/workflow-node.component';
@@ -56,7 +55,6 @@ export interface RenderedWire {
 @Component({
   selector: 'app-workflow-canvas',
   imports: [
-    CommonModule,
     MatIconModule,
     TranslatePipe,
     WorkflowNodeComponent,

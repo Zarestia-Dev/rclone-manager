@@ -4,6 +4,7 @@
     class="tia"
     data-tone="primary"
     [class.wishing]="wishing()"
+    [cdkContextMenuTriggerFor]="tiaMenu"
     (click)="openTia()"
     [attr.title]="'modals.tia.title' | translate"
     [attr.aria-label]="'modals.tia.title' | translate"
@@ -21,6 +22,10 @@
       (place() === 'main' ? 'modals.tia.welcome.main' : 'modals.tia.welcome.quickRun') | translate
     }}
   </p>
+  <button type="button" class="tia-box" (click)="openTia()">
+    <mat-icon svgIcon="search" aria-hidden="true"></mat-icon>
+    <span class="truncate">{{ 'modals.tia.placeholder' | translate }}</span>
+  </button>
 } @else {
   <img src="assets/rclone-manager.svg" alt="" />
   <h2>{{ 'home.emptyState.title' | translate }}</h2>
@@ -41,41 +46,54 @@
     <mat-icon svgIcon="plus"></mat-icon>
     {{ 'modals.remoteConfig.title.add' | translate }}
   </button>
-  <button
-    matButton
-    type="button"
-    (click)="importBackup()"
-    [attr.title]="'backup.restore.title' | translate"
-  >
-    <mat-icon svgIcon="download"></mat-icon>
-    {{ 'titlebar.menu.import' | translate }}
+  <button matButton type="button" [cdkMenuTriggerFor]="already">
+    {{ 'home.emptyState.already' | translate }}
+    <mat-icon svgIcon="chevron-down" iconPositionEnd></mat-icon>
   </button>
 </div>
 
-@if (canChooseConfig()) {
+@if (!connected() || !canChooseConfig()) {
   <button
-    matButton
     type="button"
-    (click)="chooseConfigFile()"
-    [attr.title]="'home.emptyState.configFileHint' | translate"
+    appPill
+    [tone]="connected() ? null : 'warn'"
+    (click)="manageBackends()"
+    [attr.title]="'shared.overviewHeader.manageBackends' | translate"
   >
-    <mat-icon svgIcon="file-lines"></mat-icon>
-    {{ 'home.emptyState.configFile' | translate }}
+    <mat-icon svgIcon="server"></mat-icon>
+    <span class="truncate">{{ backend() }}</span>
+    <span>·</span>
+    <span>{{
+      (connected() ? 'modals.backend.status.connected' : 'modals.backend.status.engineOffline')
+        | translate
+    }}</span>
   </button>
 }
 
-<button
-  type="button"
-  appPill
-  [tone]="connected() ? null : 'warn'"
-  (click)="manageBackends()"
-  [attr.title]="'shared.overviewHeader.manageBackends' | translate"
->
-  <mat-icon svgIcon="server"></mat-icon>
-  <span class="truncate">{{ backend() }}</span>
-  <span>·</span>
-  <span>{{
-    (connected() ? 'modals.backend.status.connected' : 'modals.backend.status.engineOffline')
-      | translate
-  }}</span>
-</button>
+<ng-template #already>
+  <div class="material-context-menu" cdkMenu>
+    @if (canChooseConfig()) {
+      <button
+        class="menu-item"
+        cdkMenuItem
+        (cdkMenuItemTriggered)="chooseConfigFile()"
+        [attr.title]="'home.emptyState.configFileHint' | translate"
+      >
+        <mat-icon svgIcon="file-lines"></mat-icon>
+        <span class="item-label">{{ 'home.emptyState.configFile' | translate }}</span>
+      </button>
+    }
+    <button class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="importBackup()">
+      <mat-icon svgIcon="download"></mat-icon>
+      <span class="item-label">{{ 'backup.restore.title' | translate }}</span>
+    </button>
+    <button class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="manageBackends()">
+      <mat-icon svgIcon="server"></mat-icon>
+      <span class="item-label">{{ 'shared.overviewHeader.manageBackends' | translate }}</span>
+    </button>
+  </div>
+</ng-template>
+
+<ng-template #tiaMenu>
+  <app-tia-menu (quieten)="tips.quieten($event)" />
+</ng-template>

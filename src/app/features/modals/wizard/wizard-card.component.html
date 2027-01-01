@@ -1,0 +1,226 @@
+@let s = state;
+@let says = guide();
+<header>
+  @if (canGoBack()) {
+    <button
+      type="button"
+      class="action-button"
+      (click)="s.back()"
+      [attr.title]="'common.back' | translate"
+      [attr.aria-label]="'common.back' | translate"
+    >
+      <mat-icon svgIcon="chevron-left"></mat-icon>
+    </button>
+  }
+  <div>
+    <!-- A new heading for each screen, so that a screen reader reads it when it gets focus. -->
+    @for (name of [screen()]; track name) {
+      <h2 #heading tabindex="-1">{{ says.title | translate: says.params }}</h2>
+    }
+    @if (says.note) {
+      <p>{{ says.note | translate: says.params }}</p>
+    }
+  </div>
+  <button
+    type="button"
+    class="action-button ml-auto"
+    (click)="s.close()"
+    [attr.title]="'common.close' | translate"
+    [attr.aria-label]="'common.close' | translate"
+  >
+    <mat-icon svgIcon="circle-xmark"></mat-icon>
+  </button>
+</header>
+
+<main [attr.aria-busy]="s.isLoading()">
+  @if (s.isLoading()) {
+    <div class="loading-container"><mat-icon svgIcon="spinner"></mat-icon></div>
+  } @else if (s.loadFailed()) {
+    <button matButton (click)="s.load()">{{ 'common.retry' | translate }}</button>
+  } @else if (!s.remotes().length) {
+    <button matButton="filled" data-tone="primary" (click)="s.addRemote()">
+      {{ 'modals.remoteConfig.title.add' | translate }}
+    </button>
+  } @else {
+    @if (s.connectionError(); as error) {
+      @if (s.step() === 'goal' || s.step() === 'form') {
+        <app-alert-banner
+          severity="warning"
+          [title]="'modals.wizard.connection.failed' | translate: { remote: s.remoteName() }"
+          [description]="error"
+        >
+          <div class="banner-buttons">
+            <button matButton [disabled]="s.checkingConnection()" (click)="s.checkConnection()">
+              {{ 'common.retry' | translate }}
+            </button>
+            <button matButton="outlined" (click)="s.fixConnection()">
+              {{ 'modals.wizard.connection.fix' | translate }}
+            </button>
+          </div>
+        </app-alert-banner>
+      }
+    }
+    @switch (s.step()) {
+      @case ('goal') {
+        <app-wizard-goal-section />
+      }
+      @case ('form') {
+        @if (s.applyError(); as failed) {
+          <app-alert-banner
+            severity="error"
+            [title]="
+              (failed.reason ? 'modals.wizard.startFailed' : 'modals.wizard.applyFailed')
+                | translate
+            "
+            [description]="failed.reason ?? ''"
+          >
+            @if (failed.canInstall) {
+              <div class="banner-buttons">
+                <button matButton="outlined" (click)="s.installMountPlugin()">
+                  {{ 'modals.wizard.review.mountPlugin.install' | translate }}
+                </button>
+              </div>
+            }
+          </app-alert-banner>
+        }
+        @if (!s.question()) {
+          <app-wizard-where-section />
+        }
+        @for (question of s.questions(); track question.id) {
+          <app-wizard-setup-row
+            #row
+            [attr.data-question]="question.id"
+            [icon]="answerOf(question)?.icon ?? 'circle-info'"
+            [label]="'modals.wizard.questions.' + question.id + '.title' | translate"
+            [value]="
+              question.answer
+                ? ('modals.wizard.options.' + question.id + '.' + question.answer + '.title'
+                  | translate)
+                : '—'
+            "
+            [needed]="!question.answer"
+          >
+            <div class="answers" role="group" [attr.aria-label]="question.id">
+              @for (option of question.options; track option.id) {
+                <button
+                  appPill
+                  type="button"
+                  [selected]="question.answer === option.id"
+                  (click)="s.answer(option.id, question.id); row.close()"
+                >
+                  <mat-icon [svgIcon]="option.icon" aria-hidden="true"></mat-icon>
+                  {{
+                    'modals.wizard.options.' + question.id + '.' + option.id + '.title' | translate
+                  }}
+                  @if (!question.answer && question.recommended === option.id) {
+                    · {{ 'modals.wizard.recommended' | translate }}
+                  }
+                </button>
+              }
+            </div>
+            <p class="hint">
+              {{
+                (question.answer
+                  ? 'modals.wizard.options.' + question.id + '.' + question.answer + '.description'
+                  : s.asksTheRest()
+                    ? 'modals.wizard.wish.rest'
+                    : 'modals.wizard.about.' + question.id + '.same'
+                ) | translate
+              }}
+            </p>
+          </app-wizard-setup-row>
+        }
+        @if (!s.question()) {
+          @if (s.hasWhen()) {
+            <app-wizard-when-section />
+          }
+          @for (warning of s.warnings(); track warning.key) {
+            <app-alert-banner
+              [icon]="warning.icon"
+              [title]="'modals.wizard.effects.' + warning.key | translate"
+            />
+          }
+          @if (s.whereValid()) {
+            <app-wizard-review-section />
+          }
+        }
+      }
+      @case ('chain') {
+        <app-wizard-chain-section />
+        @if (s.chain.jobs().length) {
+          <app-wizard-when-section />
+        }
+      }
+      @case ('working') {
+        @let stats = s.plan()?.firstRunResync ? s.workingJob()?.stats : null;
+        <section class="wizard-section">
+          @if (stats?.totalBytes; as total) {
+            <mat-progress-bar [value]="((stats?.bytes ?? 0) / total) * 100"></mat-progress-bar>
+          } @else {
+            <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+          }
+          @if (stats) {
+            <p class="hint">
+              {{ stats.bytes | formatFileSize }}
+              @if (stats.totalBytes) {
+                / {{ stats.totalBytes | formatFileSize }}
+              }
+              @if (stats.elapsedTime > 0) {
+                ·
+                {{
+                  'modals.wizard.preview.elapsed'
+                    | translate: { time: stats.elapsedTime | formatEta }
+                }}
+              }
+            </p>
+            <p class="slow-note">
+              <mat-icon svgIcon="circle-info" aria-hidden="true"></mat-icon>
+              {{ 'modals.wizard.working.slowNote' | translate }}
+            </p>
+          }
+        </section>
+      }
+      @case ('done') {
+        <app-wizard-done-section />
+      }
+    }
+  }
+</main>
+
+@if (hasFooter()) {
+  <footer>
+    @if (s.step() === 'chain') {
+      <button
+        matButton="filled"
+        data-tone="primary"
+        [disabled]="!s.chain.jobs().length || !s.when.valid()"
+        (click)="s.createChain()"
+      >
+        {{ 'modals.wizard.chain.create' | translate }}
+      </button>
+    } @else {
+      @let blocked = !s.isComplete() || s.dryRun.state().state === 'running';
+      @if (s.destination() === 'workflow') {
+        <button matButton="filled" data-tone="primary" [disabled]="blocked" (click)="s.addJob()">
+          <mat-icon svgIcon="workflow"></mat-icon>
+          {{ 'modals.wizard.review.addToWorkflow' | translate }}
+        </button>
+      } @else {
+        @if (!s.plan()?.firstRunResync) {
+          <button matButton [disabled]="blocked" (click)="s.apply(false)">
+            {{ 'modals.wizard.review.saveOnly' | translate }}
+          </button>
+        }
+        <button
+          matButton="filled"
+          data-tone="primary"
+          [disabled]="blocked || s.blockedByMountPlugin()"
+          (click)="s.apply()"
+        >
+          <mat-icon svgIcon="play"></mat-icon>
+          {{ 'modals.wizard.review.start' | translate }}
+        </button>
+      }
+    }
+  </footer>
+}

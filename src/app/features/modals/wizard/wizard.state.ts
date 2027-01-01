@@ -1,47 +1,40 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, debounceTime, distinctUntilChanged, firstValueFrom, merge } from 'rxjs';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MatDialogRef } from '@angular/material/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { getOperationDef, tabOfOperation } from '@app/types';
-import type {
-  CronValidationResponse,
-  PillTone,
-  PrimaryActionType,
-  QuickRunInput,
-} from '@app/types';
+import type { PillTone, PrimaryActionType, QuickRunInput } from '@app/types';
 import { generatePrefixedId } from 'src/app/shared/utils';
 import * as pathUtils from 'src/app/shared/utils/path.utils';
-import { describeCron } from 'src/app/services/i18n/cron-locale.mapper';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { NavigationHistoryService } from 'src/app/services/ui/navigation-history.service';
 import { NavigationDispatcherService } from 'src/app/services/ui/navigation-dispatcher.service';
-import { TiaGuideService } from 'src/app/services/ui/tia-guide.service';
+import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 import { QuickRunService } from 'src/app/services/flow/quick-run.service';
 import { findUniqueName } from 'src/app/services/remote/utils/unique-name.util';
 import { WorkflowStateService } from 'src/app/services/flow/workflow-state.service';
 import {
   WizardApplyResult,
-  SetupIdentity,
   WizardEnvironment,
   WizardService,
-  UploadsWaitingError,
 } from 'src/app/services/flow/wizard.service';
 import {
   ModalService,
   RemoteConfigModalOptions,
-  WizardModalData,
   WizardResume,
 } from 'src/app/services/ui/modal.service';
+import { TiaAdviceService } from '../tia/tia-advice.service';
+import { TiaPlanService } from '../tia/tia-plan.service';
+import { WizardChain } from './wizard-chain';
+import { WizardDryRun } from './wizard-dry-run';
+import { WizardShare } from './wizard-share';
+import { WizardWhen } from './wizard-when';
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
 import {
   CHAIN_SCHEDULE_OPTIONS,
-  DAILY_CRON,
-  DEFAULT_SHARE_PORT,
-  DEFAULT_STARTUP_DELAY,
-  DEFAULT_WATCH_DELAY,
   EffectTone,
   WishCloud,
   WishJob,
@@ -52,20 +45,14 @@ import {
   WizardFacts,
   WizardGoal,
   WizardGoalId,
-  WizardNetwork,
   ExistingSetup,
   FLOW_DIRECTION,
   FLOW_ICON,
   MANUAL_SCHEDULE,
-  NewJob,
-  WizardOption,
   WizardQuestionId,
-  WizardSchedule,
   WizardDestination,
   WizardDestinationSetting,
   WizardTargets,
-  PreviewKind,
-  PreviewResult,
   baseName,
   buildPlanQuickRun,
   desktopAppProvider,
@@ -79,49 +66,33 @@ import {
   hasScheduleStep,
   isChainable,
   isDrivePath,
-  isValidSharePort,
   JOB_GOALS,
   knowsWhere,
   nextQuestion,
   planAdvice,
   planDetails,
-  portOfAddr,
   planEffects,
+  portOfAddr,
   readsLocalFolder,
   recommendedOption,
   resolveDestination,
   resolvePlan,
+  safeAnswers,
   shareUrls,
   sharesWithLogin,
 } from 'src/app/shared/utils/wizard.util';
 
-type WizardScreen =
-  'goal' | 'question' | 'where' | 'chain' | 'when' | 'review' | 'working' | 'done';
-
-/** A status, not an operation, so these roles are not read from the operation registry. */
-const PREVIEW_STYLE: Readonly<Record<PreviewKind, { tone: PillTone; icon: string }>> = {
-  delete: { tone: 'warn', icon: 'trash' },
-  add: { tone: 'accent', icon: 'plus' },
-  replace: { tone: 'orange', icon: 'pen' },
-  copy: { tone: 'accent', icon: 'copy' },
-  error: { tone: 'warn', icon: 'circle-exclamation' },
-  untouched: { tone: 'dim', icon: 'shield' },
-};
+/** What the card shows: the goals, one setup with everything about it, jobs in a row, or how it went. */
+type WizardScreen = 'goal' | 'form' | 'chain' | 'working' | 'done';
 
 /** Wait this long after the last key before the folder is measured. */
 const MEASURE_PAUSE_MS = 500;
 
-/** Files of the delete list shown before the rest are only counted. */
-const PREVIEW_LIST = 50;
-
 /** What can be done with a folder of this computer. */
 const LOCAL_FOLDER_GOALS: readonly WizardGoalId[] = ['backup', 'devices', 'download', 'explore'];
 
-type PreviewState =
-  | { readonly state: 'idle' }
-  | { readonly state: 'running'; readonly executeId?: string }
-  | { readonly state: 'done'; readonly result: PreviewResult }
-  | { readonly state: 'failed' };
+/** What someone who has just added a first cloud comes for. */
+const FIRST_GOALS: readonly WizardGoalId[] = ['access', 'backup'];
 
 /** The order the review lists effects in: what can lose files, then what is new, then what is safe. */
 const EFFECT_RANK: Readonly<Record<EffectTone, number>> = { warn: 0, info: 1, safe: 2 };
@@ -133,15 +104,21 @@ const EFFECT_TONE: Readonly<Record<EffectTone, PillTone>> = {
 };
 
 /**
- * Everything the wizard knows while it is open: the answers, the folders, the schedule, the dry
- * run and the result. The dialog provides it, the steps read and change it.
+ * Everything the setup card knows while it is open: the answers, the folders, the schedule, the
+ * dry run and the result. The card provides it, its sections read and change it.
  */
 @Injectable()
 export class WizardState {
   private readonly dialogRef = inject(MatDialogRef<unknown>);
-  readonly data = inject<WizardModalData | null>(MAT_DIALOG_DATA, {
-    optional: true,
-  });
+  private readonly plans = inject(TiaPlanService);
+  readonly data = untracked(this.plans.setup);
+  /** The workspace it was opened from. */
+  readonly when = inject(WizardWhen);
+  readonly share = inject(WizardShare);
+  readonly dryRun = inject(WizardDryRun);
+  readonly chain = inject(WizardChain);
+  private readonly measures = inject(TiaAdviceService);
+  private readonly view = untracked(inject(UiStateService).activeWorkspace);
   private readonly service = inject(WizardService);
   private readonly remoteFacade = inject(RemoteFacadeService);
   private readonly navigation = inject(NavigationDispatcherService);
@@ -149,7 +126,6 @@ export class WizardState {
   private readonly modalService = inject(ModalService);
   private readonly notifications = inject(NotificationService);
   private readonly history = inject(NavigationHistoryService);
-  private readonly guide = inject(TiaGuideService);
   private readonly canvas = inject(WorkflowStateService);
   private readonly translate = inject(TranslateService);
   private readonly backendTranslation = inject(BackendTranslationService);
@@ -172,7 +148,7 @@ export class WizardState {
       if (this.data?.localPath) return LOCAL_FOLDER_GOALS.includes(id);
       if (id !== 'chain') return true;
       // Jobs in a row are for those who have some, or who came for a workflow.
-      return !this.folder && (this.data?.view === 'flow' || this.chainable().length > 0);
+      return !this.folder && (this.view === 'flow' || this.chain.available().length > 0);
     })
   );
   /**
@@ -183,6 +159,21 @@ export class WizardState {
 
   /** The wizard opened by itself because a cloud was just added, not because the user asked for it. */
   readonly openedAfterCloud = !!this.data?.created && !this.data.goal;
+
+  /** Why the cloud that was just added cannot be read; null while it can. */
+  readonly connectionError = signal<string | null>(null);
+  readonly checkingConnection = signal(false);
+
+  /** The first few goals are for everyone; the others wait behind a button. */
+  readonly showsAllGoals = signal(false);
+  readonly hasMoreGoals = computed(
+    () => !this.showsAllGoals() && this.shownGoals().length < this.goals().length
+  );
+  readonly shownGoals = computed(() => {
+    const goals = this.goals();
+    const first = goals.filter(({ id }) => FIRST_GOALS.includes(id));
+    return this.showsAllGoals() || this.jobOnly() || this.folder || !first.length ? goals : first;
+  });
 
   // ── Environment ──────────────────────────────────────────────────────────
   readonly env = signal<WizardEnvironment | null>(null);
@@ -235,16 +226,17 @@ export class WizardState {
     const goal = this.goal();
     return goal ? nextQuestion(goal, this.answers()) : null;
   });
-  readonly questionOptions = computed<readonly WizardOption[]>(() => {
-    const q = this.question();
-    if (!q) return [];
-    return WIZARD_QUESTIONS[q].filter(({ id }) => this.offersBrowsing() || id !== 'browse');
-  });
-  readonly questionNumber = computed(() => {
-    const goal = this.goal();
-    const q = this.question();
-    return goal && q ? goal.questions.indexOf(q) + 1 : 0;
-  });
+  /** Every question of the goal with its answer so far; an answer can be changed at any time. */
+  readonly questions = computed(() =>
+    (this.goal()?.questions ?? []).map(id => ({
+      id,
+      answer: this.answers()[id],
+      recommended: recommendedOption(id),
+      options: WIZARD_QUESTIONS[id].filter(
+        option => this.offersBrowsing() || option.id !== 'browse'
+      ),
+    }))
+  );
   /** The goal puts jobs that are there in a workflow, instead of making a new one. */
   readonly isChain = computed(() => this.goalId() === 'chain');
   readonly plan = computed(() => {
@@ -285,21 +277,6 @@ export class WizardState {
   private whereFor = '';
   readonly targetRemote = signal('');
   readonly targetPath = signal('');
-  readonly shareUser = signal('');
-  readonly sharePassword = signal('');
-  readonly sharePort = signal(DEFAULT_SHARE_PORT);
-  /** Devices that connect to a WebDAV share can only look, unless this is turned off. */
-  readonly shareReadOnly = signal(true);
-  readonly shareName = signal('');
-  /** This machine's addresses, for a share; null when they are not known. */
-  readonly network = signal<WizardNetwork | null>(null);
-  readonly sharePortValid = computed(() => isValidSharePort(this.sharePort()));
-  /** Another program already listens on the port; unknown counts as free. */
-  readonly sharePortBusy = signal(false);
-  /** A free port to offer when the chosen one is taken. */
-  readonly freePortSuggestion = signal<number | null>(null);
-  private portToken = 0;
-  private portTimer: ReturnType<typeof setTimeout> | undefined;
   readonly startOnLogin = signal(true);
   /** The user's own choice for this setup; the settings decide without one. */
   private readonly chosenDestination = signal<WizardDestination | null>(
@@ -313,12 +290,12 @@ export class WizardState {
       !!p?.operationType && isChainable({ operationType: p.operationType }) && !p.firstRunResync;
     return joins ? ['profile', 'quick_run', 'workflow'] : ['profile', 'quick_run'];
   });
-  /** Where the result is kept: the settings choose, the review step can change it for this run. */
+  /** Where the result is kept: the settings choose, the summary can change it for this run. */
   readonly destination = computed<WizardDestination>(() => {
     const chosen = this.jobOnly() ? 'workflow' : this.chosenDestination();
     return chosen && this.destinations().includes(chosen)
       ? chosen
-      : resolveDestination(this.destinationSetting(), this.data?.view);
+      : resolveDestination(this.destinationSetting(), this.view);
   });
 
   // ── Its name ─────────────────────────────────────────────────────────────
@@ -328,11 +305,8 @@ export class WizardState {
   readonly suggestedName = computed(() => {
     const p = this.plan();
     if (!p) return '';
-    const title = this.translate.instant(`modals.wizard.runNames.${p.goal}`, {
-      remote: this.remoteName(),
-    });
     const folder = baseName(this.localIsSource() ? this.localPath() : this.remotePath());
-    return this.quickRunService.generateUniqueQuickRunName(folder ? `${title} (${folder})` : title);
+    return this.service.suggestName(p.goal, this.remoteName(), folder);
   });
   private readonly name = computed(() => {
     const own = this.ownName().trim();
@@ -347,26 +321,17 @@ export class WizardState {
   private readonly wished = signal<WishJob | null>(null);
   /** The jobs of it that come after that one. */
   private waiting: readonly WishJob[] = [];
-  /** Everything but the open question was written, so there is no more to come after it. */
+  /** Everything but the open question was written. */
   readonly asksTheRest = computed(() => {
     const job = this.wished();
     return !!job && knowsWhere({ ...job, answers: this.answers() });
   });
-  /** Tia's panel opens in the app's window, which a wizard in a window of its own cannot reach. */
-  readonly canWriteToTia = !this.modalService.isDialogStandalone();
 
   // ── The wizard's own settings ──────────────────────────────────────────────
   readonly afterRemote = signal(true);
   private readonly destinationSetting = signal<WizardDestinationSetting>('auto');
 
   // ── When ─────────────────────────────────────────────────────────────────
-  readonly scheduleStartup = signal(false);
-  readonly scheduleWatch = signal(false);
-  readonly scheduleCronOn = signal(false);
-  readonly scheduleCron = signal(DAILY_CRON);
-  readonly cronValid = signal(true);
-  readonly scheduleWatchDelay = signal(DEFAULT_WATCH_DELAY);
-  readonly scheduleStartupDelay = signal(DEFAULT_STARTUP_DELAY);
   readonly scheduleOptions = computed(() => this.plan()?.scheduleOptions ?? CHAIN_SCHEDULE_OPTIONS);
   readonly hasWhen = computed(() => {
     if (this.isChain()) return true;
@@ -374,35 +339,21 @@ export class WizardState {
     // A workflow has times of its own, for all its jobs.
     return !!p && hasScheduleStep(p) && this.destination() !== 'workflow';
   });
-  readonly schedule = computed<WizardSchedule>(() => ({
-    startup: this.scheduleStartup(),
-    watch: this.scheduleWatch(),
-    cron: this.scheduleCronOn() ? this.scheduleCron().trim() || null : null,
-    watchDelay: this.scheduleWatchDelay(),
-    startupDelay: this.scheduleStartupDelay(),
-  }));
-  readonly scheduleValid = computed(
-    () => !this.scheduleCronOn() || (this.cronValid() && !!this.scheduleCron().trim())
-  );
-  /** The schedule in words, in the language of the interface. */
-  readonly cronText = computed(
-    () => describeCron(this.scheduleCron().trim(), this.translate.currentLang()).text
-  );
   /** Watching sees the local folder only: a two-way copy needs a schedule for the cloud's side. */
   readonly needsCloudSchedule = computed(
-    () => this.plan()?.flow === 'twoWay' && this.scheduleWatch() && !this.scheduleCronOn()
+    () => this.plan()?.flow === 'twoWay' && this.when.watch() && !this.when.cronOn()
   );
   /** The app itself keeps the time and watches the folder, so it has to be open for it. */
   readonly needsOpenApp = computed(
-    () => !!this.env()?.isApp && (this.scheduleWatch() || this.scheduleCronOn())
+    () => !!this.env()?.isApp && (this.when.watch() || this.when.cronOn())
   );
-  /** What the review lists: one line per trigger that is on, or that it runs only when started. */
+  /** What the summary lists: one line per trigger that is on, or that it runs only when started. */
   readonly scheduleLines = computed(() => {
     const p = this.plan();
-    const s = this.schedule();
+    const s = this.when.schedule();
     const lines: { key: string; icon: string; when?: string }[] = [];
     if (s.watch) lines.push({ key: 'watch', icon: 'bolt' });
-    if (s.cron) lines.push({ key: 'cron', icon: 'calendar', when: this.cronText() || s.cron });
+    if (s.cron) lines.push({ key: 'cron', icon: 'calendar', when: this.when.cronText() || s.cron });
     if (s.startup) {
       lines.push({ key: p?.flow === 'stream' ? 'startupMount' : 'startup', icon: 'power-off' });
     }
@@ -410,6 +361,8 @@ export class WizardState {
     if (this.needsOpenApp()) lines.push({ key: 'appOpen', icon: 'circle-info' });
     return lines;
   });
+  /** A folder for it is being looked for, so none has to be chosen yet. */
+  readonly isSuggesting = signal(false);
   readonly homeFolders = signal<string[] | null>(null);
   readonly usesSaf = computed(
     () =>
@@ -460,11 +413,14 @@ export class WizardState {
     if (this.showsLocal() && !this.localPath().trim()) return false;
     if (p.needsSecondRemote && !this.targetRemote()) return false;
     if (this.sharesLogin()) {
-      if (!this.shareUser().trim() || !this.sharePassword()) return false;
-      if (!this.sharePortValid() || this.sharePortBusy()) return false;
+      if (!this.share.user().trim() || !this.share.password()) return false;
+      if (!this.share.portValid() || this.share.portBusy()) return false;
     }
     return true;
   });
+
+  /** Everything it takes to set it up is there. */
+  readonly isComplete = computed(() => this.whereValid() && (!this.hasWhen() || this.when.valid()));
 
   // ── Facts ────────────────────────────────────────────────────────────────
   readonly cloud = signal<{ used?: number; free?: number }>({});
@@ -480,10 +436,6 @@ export class WizardState {
     remoteFolderSize: this.remotePath() ? this.remoteFolderSize() : this.cloud().used,
     localFolderSize: this.localFolderSize(),
   }));
-  readonly recommended = computed(() => {
-    const q = this.question();
-    return q ? recommendedOption(q) : undefined;
-  });
   readonly advice = computed(() => {
     const p = this.plan();
     return p ? planAdvice(p, this.facts()) : null;
@@ -495,27 +447,29 @@ export class WizardState {
     return planDetails(p, {
       presets: this.service.presets(this.remoteType()),
       targets: this.targets(),
-      network: this.network(),
+      network: this.share.network(),
     });
   });
   /** What to type on the other device: the port rclone reports once the share is running. */
   readonly shareLinks = computed(() => {
     if (!this.sharesLogin() || !this.result()?.execution) return [];
-    return shareUrls(this.network(), this.servePort());
+    return shareUrls(this.share.network(), this.servePort());
   });
   /** The port rclone reports once the share is running; until then, the one that was chosen. */
   readonly servePort = computed(
-    () => portOfAddr(this.result()?.execution?.serveAddr) ?? this.sharePort()
+    () => portOfAddr(this.result()?.execution?.serveAddr) ?? this.share.port()
   );
 
   /** What it does to the files, the effect that can lose something first; the rest keep their order. */
   readonly effects = computed(() => {
     const p = this.plan();
     if (!p) return [];
-    return [...planEffects(p, { shareReadOnly: this.shareReadOnly() })]
+    return [...planEffects(p, { shareReadOnly: this.share.readOnly() })]
       .sort((a, b) => EFFECT_RANK[a.tone] - EFFECT_RANK[b.tone])
       .map(effect => ({ ...effect, tone: EFFECT_TONE[effect.tone] }));
   });
+  /** What can cost the user files, to be read before it is started. */
+  readonly warnings = computed(() => this.effects().filter(({ tone }) => tone === 'warn'));
   readonly operationLabel = computed(() => {
     if (this.isChain()) return 'flow.tabs.workflow';
     const op = this.plan()?.operationType;
@@ -532,7 +486,7 @@ export class WizardState {
   readonly offersStartOnLogin = computed(() => {
     const env = this.env();
     return (
-      (this.scheduleStartup() || this.needsOpenApp()) &&
+      (this.when.startup() || this.needsOpenApp()) &&
       this.destination() !== 'workflow' &&
       !!env?.canStartOnLogin &&
       !env.startsOnLogin
@@ -549,7 +503,7 @@ export class WizardState {
   readonly targetLabel = computed(() => displayName(this.targetRemote(), this.targetFolder()));
 
   /** The wording of a mount: into the Files app, to a drive, to a drive Windows names, or a folder. */
-  private streamKey(): string {
+  streamKey(): string {
     if (this.usesSaf()) return 'streamSaf';
     if (!this.localIsDrive()) return 'stream';
     return this.localPath() === pathUtils.AUTOMATIC_DRIVE ? 'streamAutoDrive' : 'streamDrive';
@@ -571,77 +525,28 @@ export class WizardState {
         return p.flow;
     }
   });
-  readonly stepNumber = computed(() => {
-    const questions = this.goal()?.questions.length ?? 0;
-    switch (this.step()) {
-      case 'goal':
-        return 1;
-      case 'question':
-        return 1 + this.questionNumber();
-      case 'where':
-      case 'chain':
-        return 2 + questions;
-      case 'when':
-        return 3 + questions;
-      default:
-        return 3 + questions + (this.hasWhen() ? 1 : 0);
-    }
-  });
-  readonly stepTotal = computed(() =>
-    // The workflow opens in its editor, so it needs no review.
-    this.isChain() ? 3 : 3 + (this.goal()?.questions.length ?? 0) + (this.hasWhen() ? 1 : 0)
-  );
-
   // ── Preview and result ───────────────────────────────────────────────────
-  readonly preview = signal<PreviewState>({ state: 'idle' });
-  /** Tells the dry run on the screen from one that was given up but still reports. */
-  private previewRun = 0;
-  readonly previewResult = computed(() => {
-    const p = this.preview();
-    return p.state === 'done' ? p.result : null;
-  });
-  /** Files a sync would delete: the one outcome the user must see before going on. */
-  readonly previewDeleted = computed(() => {
-    const group = this.previewResult()?.groups.find(g => g.kind === 'delete');
-    return group
-      ? {
-          files: group.files.slice(0, PREVIEW_LIST),
-          more: Math.max(group.files.length - PREVIEW_LIST, 0),
-        }
-      : null;
-  });
-  readonly previewStyle = PREVIEW_STYLE;
-  readonly previewJob = computed(() => {
-    const p = this.preview();
-    return p.state === 'running' && p.executeId ? this.service.job(p.executeId) : undefined;
-  });
   readonly workingExecuteId = signal<string | null>(null);
   readonly workingJob = computed(() => {
     const id = this.workingExecuteId();
     return id ? this.service.job(id) : undefined;
   });
   readonly result = signal<WizardApplyResult | null>(null);
-  readonly applyFailed = signal(false);
+  /** Why it could not be set up, in words; without a reason it was not saved. */
+  readonly applyError = signal<{ reason?: string; canInstall?: boolean } | null>(null);
   // ── What is already set up ───────────────────────────────────────────────
-  /** Read to tell the user that a setup already does what the review is about to set up. */
-  readonly setups = signal<ExistingSetup[]>([]);
   /**
-   * A setup that already does what the review is about to set up. Not for a job of a workflow: it
+   * A setup that already does what is about to be set up. Not for a job of a workflow: it
    * is a node of its own, and opening the setup would leave the workflow.
    */
   readonly sameSetup = computed(() => {
     const p = this.plan();
-    return p && this.step() === 'review' && !this.jobOnly()
-      ? findSameSetup(this.setups(), p, this.targets())
+    return p && this.whereValid() && !this.jobOnly()
+      ? findSameSetup(this.plans.setups(), p, this.targets())
       : null;
   });
 
   // ── Jobs in a row ────────────────────────────────────────────────────────
-  /** The jobs that can be put in a workflow. */
-  readonly chainable = computed(() => this.setups().filter(isChainable));
-  /** The jobs that were described here, for this workflow only. */
-  private readonly newJobs = signal<readonly NewJob[]>([]);
-  readonly hasNewJobs = computed(() => this.newJobs().length > 0);
   /** The job that was added last, to go back to its review. */
   private addedJob: {
     readonly key: string;
@@ -649,32 +554,6 @@ export class WizardState {
     readonly answers: WizardAnswers;
     readonly adding: boolean;
   } | null = null;
-  private readonly chainKeys = signal<readonly string[]>([]);
-  /** The jobs that were picked, in the order they run. */
-  readonly chain = computed(() =>
-    this.chainKeys().flatMap(
-      key => [...this.newJobs(), ...this.chainable()].find(job => job.key === key) ?? []
-    )
-  );
-  readonly chainRest = computed(() =>
-    this.chainable().filter(({ key }) => !this.chainKeys().includes(key))
-  );
-  /** The next job runs even if the one before it failed. */
-  readonly chainGoesOn = signal(false);
-  readonly chainNotifies = signal(true);
-
-  /** A profile goes into the workflow with its options as they are now. */
-  readonly chainCopiesProfile = computed(() => this.chain().some(({ kind }) => kind === 'profile'));
-
-  addToChain(key: string): void {
-    this.chainKeys.update(keys => [...keys, key]);
-  }
-
-  removeFromChain(key: string): void {
-    this.chainKeys.update(keys => keys.filter(other => other !== key));
-    this.newJobs.update(jobs => jobs.filter(job => job.key !== key));
-    if (this.addedJob?.key === key) this.addedJob = null;
-  }
 
   /** Describes one more job for the workflow, from the first question on. */
   newJob(): void {
@@ -689,7 +568,7 @@ export class WizardState {
   async addJob(): Promise<void> {
     const input = this.buildInput();
     const goal = this.goalId();
-    if (!input || !goal) return;
+    if (!input || !goal || !this.isComplete()) return;
     const { name, remoteName, operationType } = input;
     const options = input.config.rclone;
     if (this.forOpenWorkflow) {
@@ -702,11 +581,7 @@ export class WizardState {
     }
     const key = generatePrefixedId('job');
     this.addedJob = { key, goal, answers: this.answers(), adding: this.addingJob() };
-    this.newJobs.update(jobs => [
-      ...jobs,
-      { key, kind: 'new', name, remoteName, operationType, options },
-    ]);
-    this.addToChain(key);
+    this.chain.addNew({ key, kind: 'new', name, remoteName, operationType, options });
     if (this.waiting.length) await this.nextWished();
     else this.showChain();
   }
@@ -718,72 +593,25 @@ export class WizardState {
     this.step.set('chain');
   }
 
-  /** Puts a job one place earlier. */
-  moveUp(index: number): void {
-    this.chainKeys.update(keys => {
-      const next = [...keys];
-      next.splice(index - 1, 0, ...next.splice(index, 1));
-      return next;
-    });
-  }
-
   /** Saves the workflow and shows it in its editor, where it can be changed and started. */
   async createChain(): Promise<void> {
-    if (!this.scheduleValid()) return;
+    if (!this.when.valid()) return;
     this.step.set('working');
     try {
       const id = await this.service.createChain(
-        this.chain(),
-        this.schedule(),
-        this.chainGoesOn(),
-        this.chainNotifies()
+        this.chain.jobs(),
+        this.when.schedule(),
+        this.chain.goesOn(),
+        this.chain.notifies()
       );
       if (this.offersStartOnLogin() && this.startOnLogin()) await this.service.startWithDevice();
       await this.closeFirst();
       this.navigation.navigateToWorkflow(id);
     } catch (error) {
       this.notifications.showError(error);
-      this.step.set('when');
+      this.step.set('chain');
     }
   }
-
-  /** Taking back what was set up: working, gone, or not possible. */
-  readonly undoState = signal<'idle' | 'working' | 'removed' | 'failed' | 'uploading'>('idle');
-  /** Why it could not be taken back, in the words of the app's language; empty when it is not known. */
-  readonly undoReason = signal('');
-
-  /** Why the first sync stopped, as rclone reported it; null when it did not fail or said nothing. */
-  readonly failureReason = computed(() => {
-    const id = this.result()?.execution?.executeId;
-    if (this.doneKey() !== 'twoWayFailed' || !id) return null;
-    const error = this.service.job(id)?.error?.trim();
-    return error ? this.backendTranslation.translateBackendMessage(error) : null;
-  });
-
-  /** `modals.wizard.done.<key>` */
-  readonly doneKey = computed(() => {
-    const p = this.plan();
-    const result = this.result();
-    if (!p) return 'started';
-    // Its first run is a part of setting it up, so it is never only saved.
-    if (p.flow === 'twoWay') return result?.firstRunDone ? 'twoWayReady' : 'twoWayFailed';
-    const { watch, cron, startup } = this.schedule();
-    const planned = watch || cron || startup;
-    if (!result?.execution) return planned ? 'savedPlanned' : 'saved';
-    switch (p.flow) {
-      case 'stream':
-        return this.streamKey();
-      case 'compare':
-      case 'cloudCompare':
-        return 'checkStarted';
-      case 'share':
-        if (p.serveType === 'dlna') return 'shareDlna';
-        if (!this.shareLinks().length) return 'noAddress';
-        return p.serveType === 'http' ? 'shareHttp' : 'shareWebdav';
-      default:
-        return planned ? 'startedPlanned' : 'started';
-    }
-  });
 
   /** The review's picture takes the colour role of its operation, like the cards of the dashboard. */
   readonly operationTone = computed<PillTone>(() => {
@@ -804,15 +632,20 @@ export class WizardState {
   readonly flowDirection = computed(() => FLOW_DIRECTION[this.plan()?.flow ?? 'browse']);
 
   constructor() {
-    // Past the first screen, the back gesture of a phone goes one step back instead of closing the
-    // whole wizard and losing the answers.
+    // Past the first screen, the back gesture of a phone goes back instead of closing the panel and
+    // losing the answers.
     this.history.layerWhile(
       () => this.step() !== 'goal' || !!this.addingJob(),
       () => this.back()
     );
-    inject(DestroyRef).onDestroy(() => {
-      clearTimeout(this.portTimer);
-      this.cancelPreview();
+    // What a dry run found is about the setup as it was.
+    const subject = computed(() => JSON.stringify([this.plan(), this.targets()]));
+    let previewed = '';
+    effect(() => {
+      const now = subject();
+      if (now === previewed) return;
+      previewed = now;
+      untracked(() => this.dryRun.cancel());
     });
     // The signals follow what the fields hold at once; the measurements wait for a pause in typing.
     const local = this.localGroup.controls.path;
@@ -835,12 +668,26 @@ export class WizardState {
       .subscribe(path => this.measureRemote(path ?? ''));
   }
 
-  init(): void {
-    void this.load();
-    void this.service.settings().then(settings => {
-      this.afterRemote.set(settings.afterRemote);
-      this.destinationSetting.set(settings.destination);
-    });
+  async init(): Promise<void> {
+    const starts = !!this.data?.start;
+    // Nobody was asked about this.
+    if (starts) this.startOnLogin.set(false);
+    await Promise.all([
+      this.load(),
+      this.service.settings().then(settings => {
+        this.afterRemote.set(settings.afterRemote);
+        this.destinationSetting.set(settings.destination);
+      }),
+    ]);
+    if (
+      starts &&
+      this.step() === 'form' &&
+      this.isComplete() &&
+      !this.localMissing() &&
+      !this.blockedByMountPlugin()
+    ) {
+      await this.apply();
+    }
   }
 
   async load(): Promise<void> {
@@ -853,7 +700,9 @@ export class WizardState {
       const wanted = resume?.remoteName ?? this.data?.remoteName;
       const names = env.remotes.map(r => r.name);
       this.selectRemote(wanted && names.includes(wanted) ? wanted : (names[0] ?? ''));
-      await this.refreshSetups(names);
+      // A server that does not answer takes long to say so; nobody waits for it.
+      if (this.data?.created) void this.checkConnection();
+      await this.plans.setupsReady;
       const goal = this.data?.goal;
       const wish = this.wish();
       if (wish) await this.fulfil(wish);
@@ -867,13 +716,31 @@ export class WizardState {
     }
   }
 
-  private async refreshSetups(names = this.remotes().map(r => r.name)): Promise<void> {
+  /** A cloud is saved without being tried, so a wrong address or password shows only here. */
+  async checkConnection(): Promise<void> {
+    this.checkingConnection.set(true);
     try {
-      this.setups.set(await this.service.loadSetups(names));
+      await this.service.checkConnection(this.remoteName());
+      this.connectionError.set(null);
     } catch (error) {
-      // The list is a convenience; the wizard works without it.
-      console.debug('[Wizard] Could not read the existing setups:', error);
+      this.connectionError.set(this.backendTranslation.translateBackendMessage(error));
+    } finally {
+      this.checkingConnection.set(false);
     }
+  }
+
+  async fixConnection(): Promise<void> {
+    const remoteName = this.remoteName();
+    const remoteType = this.remoteType();
+    await this.closeFirst();
+    this.modalService.openRemoteConfig({ remoteName, remoteType, editTarget: 'remote' });
+  }
+
+  /** Looks through the files, which needs nothing set up. */
+  browse(): void {
+    this.goalId.set('explore');
+    this.answers.set({ explore: 'browse' });
+    void this.openInFiles();
   }
 
   async showSetup(setup: ExistingSetup): Promise<void> {
@@ -886,22 +753,11 @@ export class WizardState {
   }
 
   /** The remote's page in the main menu, on the tab of the operation and with the profile open. */
-  private openProfile(remoteName: string, op: PrimaryActionType, profile: string): void {
+  openProfile(remoteName: string, op: PrimaryActionType, profile: string): void {
     this.navigation.navigateToRemote(remoteName, tabOfOperation(op), {
       operationType: op,
       name: profile,
     });
-  }
-
-  /** Asks in the app's confirmation dialog before something that was set up is taken back. */
-  private confirmRemoval(setup: SetupIdentity): Promise<boolean> {
-    return this.notifications.confirmModal(
-      this.translate.instant('modals.wizard.undo.title'),
-      this.translate.instant('modals.wizard.undo.confirm', { name: setup.name }),
-      'modals.wizard.undo.remove',
-      'common.cancel',
-      { icon: 'trash', color: 'warn' }
-    );
   }
 
   /** Goes on from the choices of a wizard that was closed to add the remote this one opened with. */
@@ -920,9 +776,9 @@ export class WizardState {
       target: this.findCloud(job.target),
     }));
     if (jobs.length === 1) return this.begin(jobs[0]);
-    this.resetSchedule(wish.schedule);
-    this.chainGoesOn.set(wish.goOn);
-    this.chainNotifies.set(wish.notify);
+    this.when.reset(wish.schedule);
+    this.chain.goesOn.set(wish.goOn);
+    this.chain.notifies.set(wish.notify);
     this.waiting = jobs;
     return this.nextWished();
   }
@@ -951,9 +807,9 @@ export class WizardState {
       this.showChain();
       return;
     }
-    const there = findWishedSetup(this.chainRest(), job);
+    const there = findWishedSetup(this.chain.rest(), job);
     if (there) {
-      this.addToChain(there.key);
+      this.chain.add(there.key);
       return this.nextWished();
     }
     this.addingJob.set(true);
@@ -966,25 +822,23 @@ export class WizardState {
     if (job.cloud?.remote) this.selectRemote(job.cloud.remote);
     this.goalId.set(job.goal);
     this.answers.set(job.answers);
-    this.step.set('question');
+    this.step.set('form');
     if (this.question() === null) await this.proceed();
   }
 
-  /** Past the folders of a wish that names them all: to its summary, or into its workflow. */
+  /** A job of a workflow that was written down to its folders goes into it without a stop. */
   private async passWhere(): Promise<void> {
-    if (this.step() !== 'where' || !this.asksTheRest() || !this.whereValid()) return;
-    // A folder that is not there keeps the wizard on the step that says so.
+    if (this.step() !== 'form' || !this.asksTheRest() || !this.whereValid()) return;
+    // A folder that is not there has to be chosen first.
     await this.checkLocal(this.localPath());
-    if (this.step() !== 'where' || this.localMissing()) return;
-    if (this.addingJob()) await this.addJob();
-    else this.step.set('review');
+    if (this.step() === 'form' && this.addingJob() && !this.localMissing()) await this.addJob();
   }
 
-  /** Back to Tia, with the text to change. */
-  async writeToTia(): Promise<void> {
-    const query = this.wish()?.text ?? '';
-    await this.closeFirst();
-    this.modalService.openTia({ query });
+  /** Back to the box of the panel, with the text to change. */
+  writeToTia(): void {
+    const wish = this.wish();
+    if (wish) this.plans.query.set(wish.text);
+    this.plans.setup.set(null);
   }
 
   selectRemote(name: string): void {
@@ -1003,21 +857,20 @@ export class WizardState {
     this.wished.set(null);
     if (!this.waiting.length) this.wish.set(null);
     this.goalId.set(id);
-    this.answers.set({});
-    this.cancelPreview();
+    // The safe answer is there from the start, so the first thing asked is which files.
+    this.answers.set(safeAnswers(id));
+    this.dryRun.cancel();
     if (id === 'chain') {
       // Who comes back to the list finds it as it was.
-      if (!this.chain().length) this.resetSchedule(MANUAL_SCHEDULE);
+      if (!this.chain.jobs().length) this.when.reset(MANUAL_SCHEDULE);
       this.showChain();
       return;
     }
-    this.step.set('question');
-    // A goal without questions goes straight on.
+    this.step.set('form');
     if (this.question() === null) void this.proceed();
   }
 
-  answer(option: string): void {
-    const q = this.question();
+  answer(option: string, q = this.question()): void {
     if (!q) return;
     this.answers.update(a => ({ ...a, [q]: option }));
     // One sentence, one answer: the jobs that wait would ask the same.
@@ -1029,7 +882,7 @@ export class WizardState {
     if (this.question() === null) void this.proceed();
   }
 
-  /** Every question is answered: browsing opens the file browser, the rest asks where. */
+  /** Every question is answered: browsing opens the file browser, the rest needs folders. */
   private proceed(): Promise<void> {
     return this.plan()?.flow === 'browse' ? this.openInFiles() : this.enterWhere();
   }
@@ -1057,68 +910,36 @@ export class WizardState {
         return;
       case 'chain': {
         const added = this.addedJob;
-        if (!added) {
-          this.step.set('goal');
+        if (!added || !this.chain.has(added.key)) {
+          if (this.wish()) this.writeToTia();
+          else this.step.set('goal');
           return;
         }
-        this.removeFromChain(added.key);
+        this.chain.remove(added.key);
         this.addingJob.set(added.adding);
         this.goalId.set(added.goal);
         this.answers.set(added.answers);
-        this.step.set('review');
+        this.step.set('form');
         return;
       }
-      case 'question': {
-        const goal = this.goal();
-        const answered = goal?.questions.filter(q => this.answers()[q] !== undefined) ?? [];
-        if (!answered.length) {
-          this.step.set('goal');
-          return;
-        }
-        this.dropAnswer(answered[answered.length - 1]);
-        return;
-      }
-      case 'where': {
-        const goal = this.goal();
-        const last = goal?.questions[goal.questions.length - 1];
-        if (!last) {
-          this.step.set('goal');
-          return;
-        }
-        this.dropAnswer(last);
-        this.step.set('question');
-        return;
-      }
-      case 'when':
-        this.step.set(this.isChain() ? 'chain' : 'where');
-        return;
-      case 'review':
-        this.cancelPreview();
-        this.step.set(this.hasWhen() ? 'when' : 'where');
-        return;
-      default:
-        this.step.set('goal');
+      case 'form':
+        this.dryRun.cancel();
+        // The sentence is where this came from, and where it can be changed.
+        if (this.wish()) this.writeToTia();
+        else this.step.set('goal');
     }
-  }
-
-  private dropAnswer(q: WizardQuestionId): void {
-    this.answers.update(a => {
-      const next = { ...a };
-      delete next[q];
-      return next;
-    });
   }
 
   private async enterWhere(): Promise<void> {
     const p = this.plan();
     if (!p) return;
     const remote = this.remoteName();
-    this.step.set('where');
-    // Who went back to change an answer finds the folders as they were.
+    // Who changes an answer finds the folders as they were.
     const whereFor = [p.goal, p.flow, remote].join(' ');
     if (whereFor === this.whereFor) return this.passWhere();
     this.whereFor = whereFor;
     const token = ++this.whereToken;
+    this.isSuggesting.set(false);
     this.remotePathChosen = false;
     this.ownName.set('');
     this.localGroup.reset({ type: 'local', path: '', remote: '' }, { emitEvent: false });
@@ -1141,22 +962,15 @@ export class WizardState {
     );
     this.targetRemote.set(target);
     this.targetPath.set(targetFolder);
-    this.shareUser.set(remote.replace(/[^a-zA-Z0-9_-]/g, '-'));
-    this.sharePassword.set('');
-    this.sharePort.set(DEFAULT_SHARE_PORT);
-    this.checkSharePort(true);
-    this.shareReadOnly.set(true);
+    this.share.reset(remote, p);
     this.mountNetworkMode.reset(
       this.service.presets(this.remoteType()).mount?.['network_mode'] === true
     );
     this.mountVolumeName.reset('');
-    this.shareName.set(remote);
-    this.network.set(null);
-    if (p.flow === 'share') void this.service.network().then(network => this.network.set(network));
     // The times that were chosen for a workflow hold for its next job too.
     const written = wished && this.wish()?.schedule;
     if (!this.addingJob()) {
-      this.resetSchedule(written ? effectiveSchedule(p, written) : p.schedule);
+      this.when.reset(written ? effectiveSchedule(p, written) : p.schedule);
     }
     const { localPath, remotePath, remoteName } = this.data ?? {};
     if (localPath && this.showsLocal() && p.flow !== 'stream') this.setLocalPath(localPath);
@@ -1173,9 +987,11 @@ export class WizardState {
 
     if (this.showsLocal() && !this.localIsSource()) {
       const kind = p.flow === 'stream' ? 'mount' : 'copy';
+      this.isSuggesting.set(true);
       const suggested = await this.service.defaultLocalPath(remote, kind);
       if (token !== this.whereToken) return;
       if (suggested && !this.localPath()) this.setLocalPath(suggested);
+      this.isSuggesting.set(false);
     }
     await this.passWhere();
   }
@@ -1217,7 +1033,7 @@ export class WizardState {
     })();
     if (this.plan()?.flow === 'upload') {
       void (async (): Promise<void> => {
-        const size = await this.service.folderSize(path);
+        const size = await this.measures.folderSize(path);
         if (this.localPath() === path) this.localFolderSize.set(size);
       })();
     }
@@ -1246,8 +1062,7 @@ export class WizardState {
   chooseHomeFolder(name: string): void {
     const home = this.env()?.home;
     if (!home) return;
-    const separator = home.includes('\\') && !home.includes('/') ? '\\' : '/';
-    this.setLocalPath(`${home.replace(/[\\/]+$/, '')}${separator}${name}`);
+    this.setLocalPath(pathUtils.joinLocalPath(home, name));
   }
 
   /** The cloud folder the wizard proposes: it follows the local one until the user picks their own. */
@@ -1274,104 +1089,12 @@ export class WizardState {
     if (!path || (flow !== 'download' && flow !== 'twoWay')) return;
     const fs = fsPath(this.remoteName(), path);
     void (async (): Promise<void> => {
-      const size = await this.service.folderSize(fs);
+      const size = await this.measures.folderSize(fs);
       if (this.remotePath() === path) this.remoteFolderSize.set(size);
     })();
   }
 
   // ── Review ───────────────────────────────────────────────────────────────
-
-  /** From the folders to the schedule, or straight to the review when nothing can be scheduled. */
-  afterWhere(): void {
-    if (!this.whereValid()) return;
-    this.cancelPreview();
-    // Tia showed the times of a wish before the wizard opened.
-    this.step.set(this.hasWhen() && !this.wished() ? 'when' : 'review');
-  }
-
-  toReview(): void {
-    if (!this.scheduleValid()) return;
-    this.cancelPreview();
-    this.step.set('review');
-  }
-
-  private resetSchedule(schedule: WizardSchedule): void {
-    this.scheduleStartup.set(schedule.startup);
-    this.scheduleWatch.set(schedule.watch);
-    this.scheduleCronOn.set(!!schedule.cron);
-    this.scheduleCron.set(schedule.cron ?? DAILY_CRON);
-    this.cronValid.set(true);
-    this.scheduleWatchDelay.set(schedule.watchDelay);
-    this.scheduleStartupDelay.set(schedule.startupDelay);
-  }
-
-  /** A delay is whole seconds, zero or more; anything else keeps the value it had. */
-  setDelay(target: 'watch' | 'startup', value: unknown): void {
-    const seconds = Number(value);
-    if (!Number.isFinite(seconds) || seconds < 0) return;
-    (target === 'watch' ? this.scheduleWatchDelay : this.scheduleStartupDelay).set(
-      Math.floor(seconds)
-    );
-  }
-
-  /** A port is a whole number; anything else keeps the value it had. */
-  setSharePort(value: unknown): void {
-    const port = Number(value);
-    if (!Number.isFinite(port)) return;
-    this.sharePort.set(Math.floor(port));
-    this.checkSharePort();
-  }
-
-  /**
-   * Asks whether the port is free once typing pauses. A port the user typed that is taken gets a
-   * warning and a free one to pick; the wizard's own default quietly moves to a free port instead.
-   */
-  private checkSharePort(automatic = false): void {
-    clearTimeout(this.portTimer);
-    const token = ++this.portToken;
-    const port = this.sharePort();
-    this.sharePortBusy.set(false);
-    this.freePortSuggestion.set(null);
-    if (!this.sharesLogin() || !isValidSharePort(port)) return;
-    this.portTimer = setTimeout(
-      async () => {
-        const free = await this.service.portFree(port);
-        if (token !== this.portToken || free !== false) return;
-        const next = await this.service.nextFreePort(port + 1);
-        if (token !== this.portToken) return;
-        if (automatic && next !== null) {
-          this.sharePort.set(next);
-          return;
-        }
-        this.sharePortBusy.set(true);
-        this.freePortSuggestion.set(next);
-      },
-      automatic ? 0 : MEASURE_PAUSE_MS
-    );
-  }
-
-  useFreePort(): void {
-    const port = this.freePortSuggestion();
-    if (port !== null) this.setSharePort(port);
-  }
-
-  /** Switches one way to start the operation on or off. */
-  toggleSchedule(option: 'watch' | 'cron' | 'startup'): void {
-    const flag = {
-      watch: this.scheduleWatch,
-      cron: this.scheduleCronOn,
-      startup: this.scheduleStartup,
-    }[option];
-    flag.update(on => !on);
-  }
-
-  onCronChange(cron: string | null): void {
-    this.scheduleCron.set(cron ?? '');
-  }
-
-  onCronValidation(result: CronValidationResponse): void {
-    this.cronValid.set(result.isValid);
-  }
 
   private targets(): WizardTargets {
     return {
@@ -1380,11 +1103,12 @@ export class WizardState {
       localPath: this.localPath().trim(),
       targetRemote: this.targetRemote() || undefined,
       targetPath: this.targetPath(),
-      shareUser: this.shareUser().trim(),
-      sharePassword: this.sharePassword(),
-      sharePort: this.sharePort(),
-      shareReadOnly: this.shareReadOnly(),
-      shareName: this.shareName(),
+      files: this.wished()?.files,
+      shareUser: this.share.user().trim(),
+      sharePassword: this.share.password(),
+      sharePort: this.share.port(),
+      shareReadOnly: this.share.readOnly(),
+      shareName: this.share.name(),
       mountNetworkMode: this.usesDriveLetter() ? this.mountNetworkMode.value === true : undefined,
       mountVolumeName: this.usesDriveLetter() ? (this.mountVolumeName.value ?? '') : undefined,
     };
@@ -1398,41 +1122,14 @@ export class WizardState {
       this.targets(),
       this.name(),
       this.service.presets(this.remoteType()),
-      this.schedule()
+      this.when.schedule()
     );
   }
 
+  /** Shows what it would do, without doing it. */
   async runPreview(): Promise<void> {
     const input = this.buildInput();
-    if (!input) return;
-    this.cancelPreview();
-    const run = this.previewRun;
-    this.preview.set({ state: 'running' });
-    try {
-      const result = await this.service.preview(
-        input,
-        this.translate.instant('modals.wizard.preview.runName', { name: input.name }),
-        executeId => {
-          if (run === this.previewRun) this.preview.set({ state: 'running', executeId });
-          else void this.service.cancelPreview(executeId);
-        }
-      );
-      if (run === this.previewRun) {
-        this.preview.set(result ? { state: 'done', result } : { state: 'failed' });
-      }
-    } catch (error) {
-      if (run !== this.previewRun) return;
-      console.error('[Wizard] The dry run failed:', error);
-      this.preview.set({ state: 'failed' });
-    }
-  }
-
-  /** Gives up the dry run, also one that has yet to start: it is stopped as soon as it does. */
-  cancelPreview(): void {
-    const p = this.preview();
-    this.previewRun++;
-    this.preview.set({ state: 'idle' });
-    if (p.state === 'running' && p.executeId) void this.service.cancelPreview(p.executeId);
+    if (input) await this.dryRun.run(input);
   }
 
   /** Saves the setup, and starts it unless the user only wants it saved. */
@@ -1440,10 +1137,9 @@ export class WizardState {
     const p = this.plan();
     const input = this.buildInput();
     const destination = this.destination();
-    if (!p || !input || destination === 'workflow') return;
+    if (!p || !input || destination === 'workflow' || !this.isComplete()) return;
     this.step.set('working');
-    this.applyFailed.set(false);
-    this.undoState.set('idle');
+    this.applyError.set(null);
     this.workingExecuteId.set(null);
     try {
       const result = await this.service.apply(input, p, {
@@ -1453,13 +1149,15 @@ export class WizardState {
         onStarted: id => this.workingExecuteId.set(id),
       });
       this.result.set(result);
-      this.applyFailed.set(!result);
-      this.step.set(result ? 'done' : 'review');
-      if (result) void this.refreshSetups();
+      if (!result) this.applyError.set({});
+      this.step.set(result ? 'done' : 'form');
+      if (result) void this.plans.loadSetups();
     } catch (error) {
-      this.applyFailed.set(true);
-      this.notifications.showError(error);
-      this.step.set('review');
+      this.applyError.set({
+        reason: this.backendTranslation.translateBackendMessage(error),
+        canInstall: this.service.canInstallFor(error),
+      });
+      this.step.set('form');
     }
   }
 
@@ -1516,48 +1214,6 @@ export class WizardState {
 
   // ── Done ─────────────────────────────────────────────────────────────────
 
-  /** The local folder the result lives in, which the file manager can open. */
-  readonly openablePath = computed(() => {
-    const p = this.plan();
-    const env = this.env();
-    // What was only saved has put nothing in the folder yet.
-    if (!p || env?.isRemoteHost || !this.result()?.execution) return null;
-    // A mount in the Files app has no folder of its own: the app opens its documents root.
-    if (p.flow === 'stream' && this.usesSaf()) {
-      return `saf://${this.remoteName()}`;
-    }
-    if (env?.isAndroid) return null;
-    if (p.flow === 'stream') {
-      const folder = this.localPath() === pathUtils.AUTOMATIC_DRIVE ? '' : this.localPath();
-      return this.result()?.execution?.mountPoint || folder || null;
-    }
-    if (p.flow === 'download' || p.flow === 'twoWay') return this.localPath() || null;
-    return null;
-  });
-
-  async openFolder(): Promise<void> {
-    const path = this.openablePath();
-    if (path) await this.service.openFolder(path);
-  }
-
-  /** Opens the page the result lives on: its profile in the main menu or its Quick Run. */
-  async showWhere(): Promise<void> {
-    const result = this.result();
-    const p = this.plan();
-    if (!result || !p?.operationType) return;
-    await this.closeFirst();
-    if (result.destination === 'profile') {
-      this.openProfile(this.remoteName(), p.operationType, result.name);
-    } else if (result.quickRun) {
-      this.navigation.navigateToQuickRun(result.quickRun.id);
-    }
-    const { name } = result;
-    this.guide.show({
-      target: '[data-tia="run"]',
-      text: this.translate.instant('modals.tia.guide.made', { name }),
-    });
-  }
-
   /** The cloud and folder the file browser opens on; null where the result is not a place to browse. */
   readonly browseTarget = computed(() => {
     const p = this.plan();
@@ -1573,85 +1229,23 @@ export class WizardState {
     }
   });
 
-  /** What the cloud button opens, in words: `drive › Docs`; empty where there is nothing to browse. */
-  readonly browseLabel = computed(() => {
-    const target = this.browseTarget();
-    return target ? displayName(target.remote, displayFolder(target.path)) : '';
-  });
-
-  /** The action the done screen leads with: the folder, else the run, else where it is kept. */
-  readonly doneMain = computed<'folder' | 'run' | 'where'>(() =>
-    this.openablePath() ? 'folder' : this.resultJob() ? 'run' : 'where'
-  );
-
-  /** The run the wizard started, for flows that run once and have a result to look at. */
-  readonly resultJob = computed(() => {
-    const id = this.result()?.execution?.executeId;
-    const flow = this.plan()?.flow;
-    if (!id || flow === 'stream' || flow === 'share') return undefined;
-    return this.service.job(id);
-  });
-
-  openRun(): void {
-    const job = this.resultJob();
-    if (!job) return;
-    this.close();
-    this.modalService.openJobDetail(job);
-  }
-
   async openInFiles(): Promise<void> {
     const target = this.browseTarget();
     if (!target) return;
     // The browser takes a full `remote:path` (a bare folder name reads as a folder on this computer).
     const path = target.path ? fsPath(target.remote, target.path) : undefined;
-    if (this.modalService.isDialogStandalone()) {
-      // The wizard has a window of its own, and the browser opens in one too.
-      await this.remoteFacade.openRemoteInFiles(target.remote, path);
-      this.close();
-      return;
-    }
     await this.closeFirst();
     await this.remoteFacade.openRemoteInFiles(target.remote, path);
-  }
-
-  /** Stops what the wizard set up and deletes it; the user's files are not touched. */
-  async undo(): Promise<void> {
-    const result = this.result();
-    const operationType = this.plan()?.operationType;
-    if (!result || !operationType) return;
-    const identity: SetupIdentity = {
-      kind: result.quickRun ? 'quick_run' : 'profile',
-      id: result.quickRun?.id,
-      name: result.name,
-      remoteName: this.remoteName(),
-    };
-    if (!(await this.confirmRemoval(identity))) return;
-    this.undoState.set('working');
-    this.undoReason.set('');
-    try {
-      await this.service.undo(result, this.remoteName(), operationType);
-      this.undoState.set('removed');
-      void this.refreshSetups();
-    } catch (error) {
-      if (error instanceof UploadsWaitingError) {
-        this.undoState.set('uploading');
-        return;
-      }
-      console.error('[Wizard] Could not remove the setup:', error);
-      this.undoReason.set(this.backendTranslation.translateBackendMessage(error));
-      this.undoState.set('failed');
-    }
   }
 
   startOver(): void {
     this.wish.set(null);
     this.wished.set(null);
-    this.undoState.set('idle');
     this.whereFor = '';
     this.goalId.set(null);
     this.answers.set({});
     this.result.set(null);
-    this.cancelPreview();
+    this.dryRun.cancel();
     this.step.set('goal');
   }
 
@@ -1683,7 +1277,7 @@ export class WizardState {
   }
 
   /** Before the app goes somewhere: a dialog gives focus back to the old place when it is closed. */
-  private async closeFirst(): Promise<void> {
+  async closeFirst(): Promise<void> {
     const closed = firstValueFrom(this.dialogRef.afterClosed());
     this.close();
     await closed;

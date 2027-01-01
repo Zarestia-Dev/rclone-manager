@@ -3,6 +3,8 @@ import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MountedRemote, OPERATION_TONE } from '@app/types';
+import { formatDate } from 'src/app/services/i18n/locale-format';
+import { LocaleService } from 'src/app/services/i18n/locale.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { CopyToClipboardDirective } from '../../directives/copy-to-clipboard.directive';
@@ -26,6 +28,7 @@ import { PillDirective } from '../../directives/pill.directive';
 export class MountCardComponent {
   private readonly pathService = inject(PathService);
   private readonly fileSystem = inject(FileSystemService);
+  private readonly locale = inject(LocaleService);
 
   readonly mount = input.required<MountedRemote>();
 
@@ -43,8 +46,7 @@ export class MountCardComponent {
     this.fileSystem.openAction(this.mount().mount_point)
   );
 
-  protected readonly mountedOn = computed(() => {
-    const time = Date.parse(this.mount().mounted_on ?? '');
-    return Number.isNaN(time) ? null : new Date(time).toLocaleString();
-  });
+  protected readonly mountedOn = computed(() =>
+    formatDate(this.locale.locale(), this.mount().mounted_on)
+  );
 }

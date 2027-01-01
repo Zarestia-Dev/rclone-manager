@@ -262,6 +262,7 @@ node --test scripts/create-update-manifest.test.cjs scripts/publish-custom-updat
 npm run build:server   # once per backend or frontend change: embeds the current UI
 npm run test:e2e       # starts the server on port 18080 and runs the tests
 npm run test:e2e -- --update-snapshots   # accept an intended change to a screen's snapshot
+npm run test:template  # serve-template.html against real rclone; no server build needed
 ```
 
 When a change renames, removes or re-roles a control on a tested screen, review the `.aria.yml` diff and commit it with the change. Details: [e2e/README.md](e2e/README.md).

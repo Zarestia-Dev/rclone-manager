@@ -105,6 +105,21 @@ describe('SystemHealthService', () => {
     service = TestBed.inject(SystemHealthService);
   });
 
+  it('installs what a mount needs only on this computer, and only what it can', () => {
+    const inApp = window as unknown as Record<string, unknown>;
+    const before = inApp['__TAURI_INTERNALS__'];
+    const can = (key?: string): boolean => service.canInstallFor(key);
+    inApp['__TAURI_INTERNALS__'] = {};
+    expect(can('backendErrors.mount.winfspMissing')).toBe(true);
+    expect(can('backendErrors.mount.macfuseMissing')).toBe(true);
+    expect(can('backendErrors.mount.fuseMissing')).toBe(false);
+    expect(can(undefined)).toBe(false);
+    backendMock.isLocalBackend.mockReturnValue(false);
+    expect(can('backendErrors.mount.winfspMissing')).toBe(false);
+    if (before === undefined) delete inApp['__TAURI_INTERNALS__'];
+    else inApp['__TAURI_INTERNALS__'] = before;
+  });
+
   describe('engine failures', () => {
     const failures: [EngineFailure, RepairSheetType][] = [
       [{ status: 'passwordError' }, RepairSheetType.RCLONE_PASSWORD],

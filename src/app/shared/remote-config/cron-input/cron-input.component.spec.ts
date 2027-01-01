@@ -4,6 +4,7 @@ import { of, throwError } from 'rxjs';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { CronInputComponent } from './cron-input.component';
 import { AutomationService } from 'src/app/services/operations/automation.service';
+import { formatDate } from 'src/app/services/i18n/locale-format';
 import { CronValidationResponse } from '@app/types';
 
 describe('CronInputComponent', () => {
@@ -68,6 +69,12 @@ describe('CronInputComponent', () => {
     const pastDate = new Date(Date.now() - 3600 * 1000).toISOString();
     const result = component.formatNextRun(pastDate);
     expect(result).toContain('1 hour ago');
+  });
+
+  it('formats the next run in the language of the app', () => {
+    const date = '2026-10-15T12:00:00Z';
+    TestBed.inject(TranslateService).use('de');
+    expect(component.formatNextRun(date)).toContain(`(${formatDate('de', date)})`);
   });
 
   it('should return empty string for null nextRun', () => {

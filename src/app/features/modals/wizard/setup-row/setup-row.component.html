@@ -1,0 +1,23 @@
+<button
+  #button
+  type="button"
+  [attr.aria-expanded]="isOpen()"
+  [attr.aria-controls]="bodyId"
+  (click)="chosen.set(!isOpen())"
+>
+  <mat-icon [svgIcon]="icon()" aria-hidden="true"></mat-icon>
+  <span class="text">
+    <span class="label">{{ label() }}</span>
+    <span class="value">{{ value() }}</span>
+  </span>
+  <mat-icon class="pen" [svgIcon]="isOpen() ? 'chevron-up' : 'pen'" aria-hidden="true"></mat-icon>
+</button>
+<div
+  class="body"
+  [id]="bodyId"
+  [hidden]="!isOpen()"
+  (focusin)="chosen.set(true)"
+  (pointerdown)="chosen.set(true)"
+>
+  <ng-content />
+</div>

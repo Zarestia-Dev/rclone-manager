@@ -9,6 +9,8 @@ const baseURL = process.env['E2E_BASE_URL'] ?? `http://127.0.0.1:${port}`;
 export default defineConfig({
   testDir: '.',
   testMatch: '**/*.e2e.ts',
+  // It doesn't need the app: see serve-template.config.ts.
+  testIgnore: '**/serve-template.e2e.ts',
   // The tests share one server and its settings, so they run one at a time.
   fullyParallel: false,
   workers: 1,

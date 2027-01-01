@@ -15,183 +15,50 @@
 </header>
 
 <main>
-  <!-- Target Remote Hero Card -->
-  <div class="target-remote-card">
-    <div class="remote-hero">
-      <div class="remote-avatar">
-        <mat-icon
-          [svgIcon]="iconService.getIconName(remoteType())"
-          class="remote-logo-icon"
-        ></mat-icon>
-      </div>
-      <div class="remote-identity">
-        <h3 class="remote-name" [attr.title]="remoteName">{{ remoteName }}</h3>
-        <span appPill tone="dim">
-          <span>{{ remoteType() | titlecase }}</span>
-        </span>
-      </div>
-    </div>
-    <p class="delete-warning-message">
-      {{ 'home.deleteRemote.message' | translate: { name: remoteName } }}
-    </p>
+  <div class="remote">
+    <mat-icon [svgIcon]="iconService.getIconName(remoteType())" aria-hidden="true"></mat-icon>
+    <h2>{{ 'home.deleteRemote.message' | translate: { name: remoteName } }}</h2>
+    <p>{{ 'home.deleteRemote.filesStay' | translate }}</p>
   </div>
 
-  <!-- Active Operations Section (CRITICAL WARNING) -->
-  @if (hasActiveOperations()) {
-    <div class="details-section">
-      <app-alert-banner
-        severity="warning"
-        [title]="'home.deleteRemote.activeOperationsTitle' | translate"
-        [description]="'home.deleteRemote.activeOperationsDesc' | translate"
-      />
-
-      <div class="items-list">
-        @for (mount of activeMounts(); track mount.mount_point) {
-          <div class="item-row">
-            <mat-icon svgIcon="mount" class="item-icon"></mat-icon>
-            <div class="item-text">
-              <span class="item-title truncate">{{
-                'home.deleteRemote.types.mount' | translate
-              }}</span>
-              <span class="item-subtitle truncate">{{ mount.mount_point }}</span>
+  @for (list of lists(); track list.title) {
+    <section>
+      <h3>{{ list.title | translate }}</h3>
+      <ul>
+        @for (row of list.rows; track $index) {
+          <li [attr.data-tone]="row.tone">
+            <mat-icon [svgIcon]="row.icon" aria-hidden="true"></mat-icon>
+            <div>
+              <span>{{ row.title }}</span>
+              <span class="detail">{{ row.detail }}</span>
             </div>
-            <span appPill tone="warn">{{ 'home.deleteRemote.willUnmount' | translate }}</span>
-          </div>
+          </li>
         }
-
-        @for (serve of activeServes(); track serve.id) {
-          <div class="item-row">
-            <mat-icon svgIcon="serve" class="item-icon"></mat-icon>
-            <div class="item-text">
-              <span class="item-title truncate"
-                >{{ serve.params.type | uppercase }}
-                {{ 'home.deleteRemote.types.serve' | translate }}</span
-              >
-              <span class="item-subtitle truncate">{{ serve.addr }}</span>
-            </div>
-            <span appPill tone="warn">{{ 'home.deleteRemote.willStop' | translate }}</span>
-          </div>
-        }
-
-        @for (job of activeJobs(); track job.jobid) {
-          <div class="item-row">
-            <mat-icon [svgIcon]="getOpIcon(job.job_type)" class="item-icon"></mat-icon>
-            <div class="item-text">
-              <span class="item-title truncate"
-                >#{{ job.jobid }} - {{ 'notification.jobTypes.' + job.job_type | translate }}</span
-              >
-              <span class="item-subtitle truncate">{{
-                'detailShared.jobs.status.running' | translate
-              }}</span>
-            </div>
-            <span appPill tone="warn">{{ 'home.deleteRemote.willCancel' | translate }}</span>
-          </div>
-        }
-      </div>
-    </div>
+      </ul>
+    </section>
   }
 
-  <!-- Saved Profiles Section -->
-  @if (profilesList().length > 0) {
-    <div class="details-section">
-      <div class="panel-header">
-        <div class="panel-heading">
-          <mat-icon svgIcon="gear"></mat-icon>
-          <h2>
-            {{
-              'home.deleteRemote.savedProfilesTitle' | translate: { count: profilesList().length }
-            }}
-          </h2>
-        </div>
-      </div>
-      <div class="chips-grid">
-        @for (profile of profilesList(); track profile.type + '-' + profile.name) {
-          <div appPill [tone]="profile.tone">
-            <mat-icon [svgIcon]="profile.icon"></mat-icon>
-            <span class="profile-type">{{ profile.actionLabel | translate }}:</span>
-            <span>{{ profile.name }}</span>
+  @if (workflowsList().length) {
+    <section>
+      <h3>
+        {{ 'home.deleteRemote.workflowsTitle' | translate: { count: workflowsList().length } }}
+      </h3>
+      <ul>
+        <li data-tone="purple">
+          <mat-icon svgIcon="workflow" aria-hidden="true"></mat-icon>
+          <div>
+            <span>{{ names(workflowsList()) }}</span>
+            <span class="detail">{{ 'home.deleteRemote.workflowsDesc' | translate }}</span>
           </div>
-        }
-      </div>
-    </div>
-  }
-
-  <!-- Associated Quick Runs Section -->
-  @if (quickRunsList().length > 0) {
-    <div class="details-section">
-      <div class="panel-header">
-        <div class="panel-heading">
-          <mat-icon svgIcon="quick-run"></mat-icon>
-          <h2>
-            {{ 'home.deleteRemote.quickRunsTitle' | translate: { count: quickRunsList().length } }}
-          </h2>
-        </div>
-      </div>
-      <div class="chips-grid">
-        @for (qr of quickRunsList(); track qr.id) {
-          <div appPill [tone]="getOpTone(qr.operationType)">
-            <mat-icon [svgIcon]="getOpIcon(qr.operationType)"></mat-icon>
-            <span class="profile-type">{{ qr.name }}:</span>
-            <span>{{ 'notification.jobTypes.' + qr.operationType | translate }}</span>
-          </div>
-        }
-      </div>
-    </div>
-  }
-
-  <!-- Scheduled Automations Section -->
-  @if (automationsList().length > 0) {
-    <div class="details-section">
-      <div class="panel-header">
-        <div class="panel-heading">
-          <mat-icon svgIcon="clock"></mat-icon>
-          <h2>
-            {{
-              'home.deleteRemote.automationsTitle' | translate: { count: automationsList().length }
-            }}
-          </h2>
-        </div>
-      </div>
-      <div class="chips-grid">
-        @for (auto of automationsList(); track auto.id) {
-          <div appPill tone="accent">
-            <mat-icon svgIcon="clock"></mat-icon>
-            <span>{{ auto.profileName || auto.id }}</span>
-          </div>
-        }
-      </div>
-    </div>
-  }
-
-  <!-- Associated Workflows Section -->
-  @if (workflowsList().length > 0) {
-    <div class="details-section">
-      <div class="panel-header">
-        <div class="panel-heading">
-          <mat-icon svgIcon="workflow"></mat-icon>
-          <h2>
-            {{ 'home.deleteRemote.workflowsTitle' | translate: { count: workflowsList().length } }}
-          </h2>
-        </div>
-      </div>
-      <p class="section-description">
-        {{ 'home.deleteRemote.workflowsDesc' | translate }}
-      </p>
-      <div class="chips-grid">
-        @for (wf of workflowsList(); track wf.id) {
-          <div appPill tone="purple" [attr.title]="wf.description || wf.name">
-            <mat-icon svgIcon="workflow"></mat-icon>
-            <span>{{ wf.name }}</span>
-          </div>
-        }
-      </div>
-    </div>
+        </li>
+      </ul>
+    </section>
   }
 </main>
 
 <footer>
   <button
-    matButton="filled"
+    matButton
     (click)="onCancel()"
     [disabled]="isDeleting()"
     [attr.aria-label]="'common.cancel' | translate"

@@ -201,6 +201,7 @@ export class RemoteConfigModalComponent {
     this.state.isInitializing.set(true);
     try {
       await this.state.init(this.dialogData);
+      if (this.dialogData?.search) this.state.tools.search(this.dialogData.search);
       if (!this.state.loadFailed()) this.hasInitialized.set(true);
     } catch (error) {
       console.error('Failed to initialize remote config state:', error);

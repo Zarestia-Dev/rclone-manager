@@ -19,13 +19,13 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { delay, filter, switchMap, take } from 'rxjs';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
 import { JobManagementService } from 'src/app/services/operations/job-management.service';
-import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { ModalService } from 'src/app/services/ui/modal.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
 import { TiaAwayService } from 'src/app/services/ui/tia-away.service';
 import { TiaProblem, TiaProblemsService } from 'src/app/services/ui/tia-problems.service';
 import { TiaTip, TiaTipsService } from 'src/app/services/ui/tia-tips.service';
 import { MascotComponent, MascotMood } from 'src/app/shared/components/mascot/mascot.component';
+import { TiaMenuComponent } from 'src/app/shared/components/tia-menu/tia-menu.component';
 
 /** Lets the window settle before Tia speaks. */
 const TIP_DELAY_MS = 3000;
@@ -43,7 +43,14 @@ interface Voice {
  */
 @Component({
   selector: 'app-tia-corner',
-  imports: [CdkMenuModule, MatButtonModule, MatIconModule, TranslatePipe, MascotComponent],
+  imports: [
+    CdkMenuModule,
+    MatButtonModule,
+    MatIconModule,
+    TranslatePipe,
+    MascotComponent,
+    TiaMenuComponent,
+  ],
   templateUrl: './tia-corner.component.html',
   styleUrl: './tia-corner.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,7 +61,6 @@ export class TiaCornerComponent {
   readonly tips = inject(TiaTipsService);
   readonly problems = inject(TiaProblemsService);
   readonly away = inject(TiaAwayService);
-  readonly talk = inject(AppSettingsService).mascotTalk;
   /** The most urgent first; the balloon is for one of them at a time. */
   private readonly voices: readonly Voice[] = [this.problems, this.away, this.tips];
   private readonly mascotButton = viewChild.required<ElementRef<HTMLButtonElement>>('mascotButton');

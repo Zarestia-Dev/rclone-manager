@@ -59,9 +59,20 @@ pub fn map_rclone_error(raw_error: &str) -> Option<String> {
         return Some(crate::localized_error!("backendErrors.mount.winfspMissing"));
     }
 
+    // cgofuse/fuse/host.go, which rclone's builds for macOS mount with: "cgofuse: cannot find FUSE"
+    if raw_lower.contains("cannot find fuse") {
+        return Some(if cfg!(target_os = "macos") {
+            crate::localized_error!("backendErrors.mount.macfuseMissing")
+        } else {
+            crate::localized_error!("backendErrors.mount.fuseMissing")
+        });
+    }
+
     // Linux FUSE errors (fusermount, fusermount3, /dev/fuse)
+    // bazil.org/fuse/mount_linux.go: `fusermount: exec: "fusermount3": executable file not found in $PATH`
     if raw_lower.contains("fusermount3: not found")
         || raw_lower.contains("fusermount: not found")
+        || (raw_lower.contains("fusermount") && raw_lower.contains("executable file not found"))
         || raw_lower.contains("fuse: device not found")
         || raw_lower.contains("failed to exec mount: no such file or directory")
     {
@@ -408,9 +419,25 @@ mod tests {
 
     #[test]
     fn test_mount_fuse_missing() {
-        let err = "fusermount3: not found";
-        let mapped = map_rclone_error(err);
-        assert_eq!(mapped, Some("backendErrors.mount.fuseMissing".to_string()));
+        for err in [
+            "fusermount3: not found",
+            r#"failed to mount FUSE fs: fusermount: exec: "fusermount3": executable file not found in $PATH"#,
+        ] {
+            assert_eq!(
+                map_rclone_error(err),
+                Some("backendErrors.mount.fuseMissing".to_string()),
+                "{err}"
+            );
+        }
+        let expected = if cfg!(target_os = "macos") {
+            "backendErrors.mount.macfuseMissing"
+        } else {
+            "backendErrors.mount.fuseMissing"
+        };
+        assert_eq!(
+            map_rclone_error("failed to mount FUSE fs: mount failed: cgofuse: cannot find FUSE"),
+            Some(expected.to_string())
+        );
     }
 
     #[test]

@@ -1,0 +1,80 @@
+// The setup in Tia's panel: what it is about on top, everything about it on one page, and what starts
+// it always in sight at the bottom.
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  // The panel starts at 8vh, and Tia sits on top of it.
+  max-height: calc(84vh - 72px);
+}
+
+header {
+  display: flex;
+  flex: none;
+  gap: var(--space-sm);
+  align-items: center;
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 1px solid var(--border-color);
+
+  h2 {
+    margin: 0;
+    font-size: var(--font-size-lg);
+    font-weight: 500;
+
+    // It takes focus when the screen changes, but it is not a control.
+    outline: none;
+  }
+
+  p {
+    margin: 0;
+    color: var(--dim-color-text);
+    font-size: var(--font-size-md);
+    overflow-wrap: anywhere;
+  }
+
+  .action-button {
+    flex: none;
+  }
+}
+
+main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-lg);
+  min-height: 0;
+  padding: var(--space-md);
+  overflow-y: auto;
+
+  > * {
+    flex: none;
+  }
+}
+
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+
+  .app-pill {
+    white-space: normal;
+  }
+}
+
+footer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  justify-content: flex-end;
+  padding: var(--space-sm) var(--space-md);
+  border-top: 1px solid var(--border-color);
+}
+
+.banner-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
+}

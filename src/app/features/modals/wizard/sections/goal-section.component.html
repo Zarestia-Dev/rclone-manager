@@ -1,0 +1,82 @@
+<section class="wizard-section">
+  @if (state.remotes().length > 1 && !state.openedAfterCloud) {
+    <div
+      class="remote-row"
+      role="group"
+      [attr.aria-label]="'modals.wizard.remoteLabel' | translate"
+    >
+      @for (remote of state.remotes(); track remote.name) {
+        <button
+          appPill
+          type="button"
+          [selected]="remote.name === state.remoteName()"
+          (click)="state.selectRemote(remote.name)"
+        >
+          <mat-icon [svgIcon]="iconService.getIconName(remote.type)"></mat-icon>
+          {{ remote.name }}
+        </button>
+      }
+    </div>
+  }
+
+  <div class="choice-grid">
+    @if (state.offersBrowsing() && !state.showsAllGoals()) {
+      <button type="button" class="choice-card" data-tone="accent" (click)="state.browse()">
+        <span class="choice-tile">
+          <mat-icon svgIcon="folder-open" aria-hidden="true"></mat-icon>
+        </span>
+        <span class="choice-text">
+          <span class="choice-title">{{
+            'modals.wizard.options.explore.browse.title' | translate
+          }}</span>
+          <span class="choice-description">{{
+            'modals.wizard.options.explore.browse.description' | translate
+          }}</span>
+        </span>
+        <mat-icon class="choice-chevron" svgIcon="chevron-right" aria-hidden="true"></mat-icon>
+      </button>
+    }
+    @for (card of cards(); track card.goal.id) {
+      <button
+        type="button"
+        class="choice-card"
+        [attr.data-tone]="card.tone"
+        (click)="state.chooseGoal(card.goal.id)"
+      >
+        <span class="choice-tile">
+          <mat-icon [svgIcon]="card.goal.icon" aria-hidden="true"></mat-icon>
+        </span>
+        <span class="choice-text">
+          <span class="choice-title">{{ card.title | translate }}</span>
+          <span class="choice-description">{{ card.description | translate: card.params }}</span>
+        </span>
+        <mat-icon class="choice-chevron" svgIcon="chevron-right" aria-hidden="true"></mat-icon>
+      </button>
+    }
+  </div>
+
+  <div class="more">
+    @if (state.openedAfterCloud) {
+      <!-- It opened on its own: the way to stop that is here, where the question comes up. -->
+      <mat-checkbox
+        [checked]="!state.afterRemote()"
+        (change)="state.setAfterRemote(!$event.checked)"
+      >
+        {{ 'modals.wizard.hello.dontShow' | translate }}
+      </mat-checkbox>
+    }
+    @if (state.hasMoreGoals()) {
+      <button matButton (click)="state.showsAllGoals.set(true)">
+        {{ 'modals.wizard.hello.more' | translate }}
+      </button>
+    } @else if (!state.jobOnly() && !state.folder) {
+      <button matButton (click)="state.writeToTia()">
+        <mat-icon svgIcon="message"></mat-icon>
+        {{ 'modals.tia.plan.write' | translate }}
+      </button>
+    }
+  </div>
+  @if (state.openedAfterCloud && !state.afterRemote()) {
+    <p class="hint">{{ 'modals.wizard.hello.dontShowHint' | translate }}</p>
+  }
+</section>

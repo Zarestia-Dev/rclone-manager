@@ -316,6 +316,12 @@ export interface WishCloud {
   readonly folder?: string;
 }
 
+/** The kinds of files a job takes, by the endings of their names: only these, or all but these. */
+export interface FileTypes {
+  readonly mode: 'only' | 'except';
+  readonly types: readonly string[];
+}
+
 /** One job of a wish, with everything that is known about it. */
 export interface WishJob {
   readonly goal: WizardGoalId;
@@ -325,6 +331,7 @@ export interface WishJob {
   readonly cloud?: WishCloud;
   /** The other cloud of a copy between two. */
   readonly target?: WishCloud;
+  readonly files?: FileTypes;
 }
 
 /** What the user wrote, read as jobs. The wizard opens filled in with it. */
@@ -358,6 +365,10 @@ export function openQuestions(job: WishJob): (WizardQuestionId | 'where' | 'logi
   const login = sharesWithLogin(resolvePlan(job.goal, job.answers)?.serveType);
   return login ? [...asked, 'login'] : asked;
 }
+
+/** A two-way copy has to start over when its filter changes, and a mount or a share has none. */
+export const canFilterFiles = (flow: WizardFlow | null | undefined): boolean =>
+  !!flow && ['upload', 'download', 'cloudToCloud', 'compare', 'cloudCompare'].includes(flow);
 
 /** The files come from the local folder, so it has to be there; other flows make a new one. */
 export const readsLocalFolder = (flow: WizardFlow | null | undefined): boolean =>
@@ -549,6 +560,13 @@ export function recommendedOption(question: WizardQuestionId): string | undefine
   }
 }
 
+/**
+ * What is taken for granted until the user says otherwise: a backup deletes nothing. Whether to
+ * move or copy, and what opens a share, change what is made, so those are always asked.
+ */
+export const safeAnswers = (goal: WizardGoalId): WizardAnswers =>
+  getGoal(goal).questions.includes('deleted') ? { deleted: 'keep' } : {};
+
 // ── Familiar names ──────────────────────────────────────────────────────────
 
 /** Providers whose own desktop app shows the cloud as a folder, which is what a mount does. */
@@ -578,6 +596,7 @@ export interface WizardTargets {
   /** The other remote of a cloud-to-cloud copy. */
   readonly targetRemote?: string;
   readonly targetPath?: string;
+  readonly files?: FileTypes;
   /** User name and password of a WebDAV share. */
   readonly shareUser?: string;
   readonly sharePassword?: string;
@@ -698,6 +717,13 @@ export function buildPlanQuickRun(
     case 'browse':
       return null;
   }
+  if (targets.files && canFilterFiles(wizardPlan.flow)) {
+    const { mode, types } = targets.files;
+    rclone['filter'] = {
+      [mode === 'only' ? 'include' : 'exclude']: types.map(type => `*.${type}`),
+      ignore_case: true,
+    };
+  }
 
   return {
     name,
@@ -741,8 +767,8 @@ export interface WizardProfileSave {
   readonly settings: Readonly<Record<string, Record<string, unknown>>>;
   /** The unused Default profile whose place the new one takes, as it was. */
   readonly replacedDefault?: unknown;
-  /** The name of the VFS profile that was added for it. */
-  readonly addedVfsProfile?: string;
+  /** The VFS and filter profiles that were added for it, by their config key. */
+  readonly addedHelpers?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -772,8 +798,8 @@ function sameOptions(a: unknown, b: Readonly<Record<string, unknown>>): boolean 
 
 /**
  * The same operation as a profile of the remote, in the shape the profile editor saves: the
- * paths and options in `rclone`, the schedule in `app`, and the VFS options in a VFS profile the
- * profile points to. A name that is taken gets a number, so nothing the user made is replaced.
+ * paths and options in `rclone`, the schedule in `app`, and the VFS and filter options in helper
+ * profiles the profile points to. A name that is taken gets a number, so nothing the user made is replaced.
  * Only what the app adds to a new remote is used: the new profile takes the place of a Default one
  * nobody set up, and the Default VFS profile serves it when it has the same options.
  * `existing` is what the remote's settings hold now.
@@ -793,7 +819,7 @@ export function buildPlanProfile(
       : {};
   };
 
-  const { vfs, ...rclone } = input.config.rclone;
+  const { vfs, filter, ...rclone } = input.config.rclone;
   const { [DEFAULT_PROFILE_NAME]: defaultProfile, ...others } = mapOf(configKey);
   const replaces = isUnusedDefault(defaultProfile, rclone);
   const profiles = replaces ? others : mapOf(configKey);
@@ -802,23 +828,29 @@ export function buildPlanProfile(
   delete app.showOnTray;
 
   const settings: Record<string, Record<string, unknown>> = {};
-  let addedVfsProfile: string | undefined;
-  if (vfs && typeof vfs === 'object' && Object.keys(vfs).length) {
-    const vfsProfiles = mapOf(REMOTE_CONFIG_KEYS.vfs);
-    if (sameOptions(vfsProfiles[DEFAULT_PROFILE_NAME], vfs as Record<string, unknown>)) {
-      app.vfsProfile = DEFAULT_PROFILE_NAME;
-    } else {
-      addedVfsProfile = uniqueName(name, Object.keys(vfsProfiles));
-      app.vfsProfile = addedVfsProfile;
-      settings[REMOTE_CONFIG_KEYS.vfs] = { ...vfsProfiles, [addedVfsProfile]: vfs };
+  const addedHelpers: Record<string, string> = {};
+  /** The helper profile that holds the options: the Default one with the same, or a new one. */
+  const helper = (key: string, options: unknown): string | undefined => {
+    if (!options || typeof options !== 'object' || !Object.keys(options).length) return undefined;
+    const existingHelpers = mapOf(key);
+    if (sameOptions(existingHelpers[DEFAULT_PROFILE_NAME], options as Record<string, unknown>)) {
+      return DEFAULT_PROFILE_NAME;
     }
-  }
+    const added = uniqueName(name, Object.keys(existingHelpers));
+    addedHelpers[key] = added;
+    settings[key] = { ...existingHelpers, [added]: options as Record<string, unknown> };
+    return added;
+  };
+  const vfsProfile = helper(REMOTE_CONFIG_KEYS.vfs, vfs);
+  if (vfsProfile) app.vfsProfile = vfsProfile;
+  const filterProfile = helper(REMOTE_CONFIG_KEYS.filter, filter);
+  if (filterProfile) app.filterProfile = filterProfile;
   settings[configKey] = { ...profiles, [name]: { app, rclone } };
   return {
     name,
     settings,
     ...(replaces && { replacedDefault: defaultProfile }),
-    ...(addedVfsProfile && { addedVfsProfile }),
+    ...(Object.keys(addedHelpers).length && { addedHelpers }),
   };
 }
 
@@ -926,6 +958,12 @@ export interface WizardDetailsInput {
 export function planDetails(wizardPlan: WizardPlan, input: WizardDetailsInput): WizardDetail[] {
   const { presets, targets, network } = input;
   const details: WizardDetail[] = [];
+
+  if (targets.files && canFilterFiles(wizardPlan.flow)) {
+    const { mode, types } = targets.files;
+    const key = mode === 'only' ? 'filesOnly' : 'filesExcept';
+    details.push({ key, icon: 'filter', value: types.join(', ') });
+  }
 
   if (wizardPlan.flow === 'stream') {
     const vfs = presets.vfs ?? {};
@@ -1203,6 +1241,8 @@ export interface ExistingSetup {
   readonly operationType: PrimaryActionType;
   /** What the setup does, to tell whether another one would do the same. */
   readonly signature: string;
+  /** The kinds of files it takes (see `filesKey`). */
+  readonly files: string;
   /** Between which folders, and how. */
   readonly route: SetupRoute;
 }
@@ -1240,6 +1280,8 @@ export interface SetupSource {
   readonly remoteName: string;
   readonly operationType: PrimaryActionType;
   readonly config: unknown;
+  /** The options of the filter profile a profile uses; a Quick Run has its own in `config`. */
+  readonly filter?: unknown;
 }
 
 export interface CloudSide {
@@ -1272,13 +1314,42 @@ const trimPath = (path: string): string => path.replace(/[\\/]+$/, '');
 const cloudPath = (path: string): string => trimPath(path.replace(/^\/+/, ''));
 
 /** Equal signatures mean two setups would do the same thing to the same folders. */
-export function setupSignature(
+function setupSignature(
   flow: WizardFlow,
   parts: { local?: string; remote: string; path?: string; target?: string; kind?: string }
 ): string {
   const { local = '', remote, path = '', target = '', kind = '' } = parts;
   return [flow, trimPath(local), remote, cloudPath(path), target, kind].join('|');
 }
+
+/** Rules of the user's own, which a sentence cannot name. */
+const OWN_FILTER = 'own';
+
+/** The kinds of files in one word, in whatever order they were named; empty for all files. */
+const filesKey = (files: FileTypes | undefined): string =>
+  files ? `${files.mode}:${[...files.types].sort().join(',')}` : '';
+
+/** The same for saved filter options. */
+function filterKey(filter: unknown): string {
+  if (!filter || typeof filter !== 'object') return '';
+  const isSet = (value: unknown): boolean =>
+    Array.isArray(value) ? value.length > 0 : !!value && value !== 'off';
+  const rules = Object.entries(filter).filter(
+    ([key, value]) => key !== 'ignore_case' && isSet(value)
+  );
+  if (!rules.length) return '';
+  const [[key, value]] = rules;
+  const types = [value].flat().map(rule => /^\*\.(\w+)$/.exec(String(rule))?.[1]);
+  const isKinds = rules.length === 1 && (key === 'include' || key === 'exclude');
+  if (!isKinds || !types.every(type => type !== undefined)) return OWN_FILTER;
+  return filesKey({ mode: key === 'include' ? 'only' : 'except', types });
+}
+
+/** It takes the kinds of files that are asked for; rules of the user's own are no other wish. */
+const takesFiles = (
+  { files }: Pick<ExistingSetup, 'files'>,
+  wanted: FileTypes | undefined
+): boolean => files === filesKey(wanted) || (!wanted && files === OWN_FILTER);
 
 /**
  * Reads a saved Quick Run or profile back as one of the wizard's flows, whoever made it: every
@@ -1362,12 +1433,13 @@ export function describeSetup(
       target: target ? `${target.remote}:${cloudPath(target.path)}` : '',
       kind,
     }),
+    files: filterKey(source.filter ?? rclone['filter']),
     route: { flow, local, cloud, target, kind },
   };
 }
 
 /** What a plan would do, in the same terms as `describeSetup`, to find a setup that already does it. */
-export function planSignature(wizardPlan: WizardPlan, targets: WizardTargets): string | null {
+function planSignature(wizardPlan: WizardPlan, targets: WizardTargets): string | null {
   if (!wizardPlan.operationType || wizardPlan.flow === 'browse') return null;
   // The target fields are filled for every goal; only a copy between clouds uses them.
   const target =
@@ -1390,12 +1462,14 @@ export function findSameSetup(
   targets: WizardTargets
 ): ExistingSetup | null {
   const signature = planSignature(wizardPlan, targets);
-  return signature ? (setups.find(s => s.signature === signature) ?? null) : null;
+  const isSame = (setup: ExistingSetup): boolean =>
+    setup.signature === signature && takesFiles(setup, targets.files);
+  return signature ? (setups.find(isSame) ?? null) : null;
 }
 
 /**
- * The setup that already does what a job of a wish asks for. A folder nobody wrote may be any one,
- * and so may what happens to deleted files: the setup that is there has its own answer.
+ * The setup that already does what a job of a wish asks for. A folder nobody wrote may be any one.
+ * A plain backup is there also when it mirrors, but a mirror or a move is not there as a copy.
  */
 export function findWishedSetup(
   setups: readonly ExistingSetup[],
@@ -1407,9 +1481,13 @@ export function findWishedSetup(
   const isAt = (side: CloudSide | null, wanted: WishCloud | undefined): boolean =>
     side?.remote === wanted?.remote &&
     (wanted?.path === undefined || cloudPath(side?.path ?? '') === cloudPath(wanted.path));
+  const isExact = job.answers.deleted === 'mirror' || !!job.answers.keepOld;
+  const wanted = resolvePlan(job.goal, job.answers)?.operationType;
   return setups.find(
-    ({ route }) =>
+    ({ route, files, operationType }) =>
       route.flow === flow &&
+      (!isExact || operationType === wanted) &&
+      takesFiles({ files }, job.files) &&
       !route.kind &&
       (localPath === undefined || trimPath(route.local) === trimPath(localPath)) &&
       isAt(route.cloud, cloud) &&

@@ -111,6 +111,21 @@
       cursor: grabbing;
     }
 
+    // It opens something instead of being put on the canvas.
+    &.wizard {
+      flex: none;
+      color: inherit;
+      font: inherit;
+      text-align: start;
+      border: none;
+      cursor: pointer;
+
+      .item-info {
+        display: flex;
+        flex-direction: column;
+      }
+    }
+
     .item-icon-box {
       width: 32px;
       height: 32px;
