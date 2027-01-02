@@ -1016,9 +1016,9 @@ mod tests {
     ) {
         use crate::rclone::backend::CopySources;
         use crate::services::settings::{AppSettingsManager, schema::AppSettings};
+        use crate::utils::test_rc::{read_request, respond};
         use crate::utils::types::state::RcloneState;
         use std::sync::Arc;
-        use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -1057,51 +1057,8 @@ mod tests {
             let mut requests = Vec::new();
             for (status, reply) in replies {
                 let (mut stream, _) = listener.accept().await.unwrap();
-                let mut request = Vec::new();
-                let (header_end, length) = loop {
-                    let mut buffer = [0u8; 4096];
-                    let count = stream.read(&mut buffer).await.unwrap();
-                    assert_ne!(count, 0);
-                    request.extend_from_slice(&buffer[..count]);
-                    if let Some(index) = request.windows(4).position(|w| w == b"\r\n\r\n") {
-                        let headers = String::from_utf8_lossy(&request[..index]);
-                        let length = headers
-                            .lines()
-                            .find_map(|line| {
-                                let (name, value) = line.split_once(':')?;
-                                name.eq_ignore_ascii_case("content-length")
-                                    .then(|| value.trim().parse::<usize>().unwrap())
-                            })
-                            .unwrap_or(0);
-                        break (index + 4, length);
-                    }
-                };
-                while request.len() < header_end + length {
-                    let mut buffer = [0u8; 4096];
-                    let count = stream.read(&mut buffer).await.unwrap();
-                    assert_ne!(count, 0);
-                    request.extend_from_slice(&buffer[..count]);
-                }
-                let headers = String::from_utf8_lossy(&request[..header_end]);
-                let path = headers.split_whitespace().nth(1).unwrap().to_string();
-                let payload = if length == 0 {
-                    json!({})
-                } else {
-                    serde_json::from_slice(&request[header_end..]).unwrap()
-                };
-                requests.push((path, payload));
-                let reply = reply.to_string();
-                let reason = if status == 200 { "OK" } else { "Error" };
-                stream
-                    .write_all(
-                        format!(
-                            "HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}",
-                            reply.len()
-                        )
-                        .as_bytes(),
-                    )
-                    .await
-                    .unwrap();
+                requests.push(read_request(&mut stream).await.unwrap());
+                respond(&mut stream, status, reply).await;
             }
             requests
         });

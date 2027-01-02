@@ -7,6 +7,7 @@ use chrono::Utc;
 use log::info;
 use serde_json::{Value, json};
 
+use crate::services::flow::workflow::engine::nodes::failed;
 use crate::services::flow::workflow::types::{
     NodeExecutionOutput, NodeKind, WorkflowDefinition, WorkflowEdge, WorkflowNode, config_u64,
     parse_delay_seconds,
@@ -42,15 +43,6 @@ pub(crate) fn handle_stop_node(config: &Value) -> Result<NodeExecutionOutput, St
     }
 }
 
-/// Whether the result a node left counts as a success: only a result that says
-/// `success: false` (a failed step) does not.
-fn branch_succeeded(result: &Value) -> bool {
-    result
-        .get("success")
-        .and_then(Value::as_bool)
-        .unwrap_or(true)
-}
-
 /// Evaluates a 'join' node, synchronizing parallel branches according to the configured joinMode.
 pub(crate) fn handle_join_node(
     node: &WorkflowNode,
@@ -77,10 +69,7 @@ pub(crate) fn handle_join_node(
         let port_id = &edge.target_port_id;
         let src_id = &edge.source_node_id;
         // A failed node leaves a result too, so a result alone does not mean success.
-        match results
-            .get(src_id)
-            .filter(|result| branch_succeeded(result))
-        {
+        match results.get(src_id).filter(|result| !failed(result)) {
             Some(src_res) => {
                 successful_count += 1;
                 branches_summary.insert(

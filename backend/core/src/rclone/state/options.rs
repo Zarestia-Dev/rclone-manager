@@ -75,8 +75,8 @@ mod tests {
             queries::flags::get_all_options_with_values,
         };
         use crate::services::settings::{AppSettingsManager, schema::AppSettings};
+        use crate::utils::test_rc::{read_request, respond};
         use crate::utils::types::state::RcloneState;
-        use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let directory = tempfile::tempdir().unwrap();
@@ -119,35 +119,15 @@ mod tests {
         let server = crate::utils::spawn(async move {
             for _ in 0..2 {
                 let (mut socket, _) = listener.accept().await.unwrap();
-                let mut request = Vec::new();
-                let (header_end, length, path) = loop {
-                    assert_ne!(socket.read_buf(&mut request).await.unwrap(), 0);
-                    if let Some(index) = request.windows(4).position(|bytes| bytes == b"\r\n\r\n") {
-                        let headers = String::from_utf8_lossy(&request[..index]);
-                        let path = headers.split_whitespace().nth(1).unwrap().to_string();
-                        let length = headers
-                            .lines()
-                            .find_map(|line| {
-                                let (name, value) = line.split_once(':')?;
-                                name.eq_ignore_ascii_case("content-length")
-                                    .then(|| value.trim().parse::<usize>().unwrap())
-                            })
-                            .unwrap();
-                        break (index + 4, length, path);
-                    }
-                };
-                while request.len() < header_end + length {
-                    assert_ne!(socket.read_buf(&mut request).await.unwrap(), 0);
-                }
+                let (path, _) = read_request(&mut socket).await.unwrap();
                 let response = match path.as_str() {
                     "/options/info" => {
                         json!({"main": [{"Name": "transfers", "FieldName": "Transfers"}]})
                     }
                     "/options/get" => json!({"main": {"Transfers": 7}}),
                     _ => panic!("unexpected options request: {path}"),
-                }
-                .to_string();
-                socket.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{response}", response.len()).as_bytes()).await.unwrap();
+                };
+                respond(&mut socket, 200, response).await;
             }
         });
 

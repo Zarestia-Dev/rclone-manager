@@ -168,6 +168,8 @@ pub struct AppConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watch_delay: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watch_max_wait: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watch_changed_only: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vfs_profile: Option<String>,
@@ -419,6 +421,7 @@ pub const APP_PARTITION_KEYS: &[&str] = &[
     "cronExpression",
     "watchEnabled",
     "watchDelay",
+    "watchMaxWait",
     "watchChangedOnly",
     "showOnTray", // Legacy profile metadata; never forward it as an rclone option.
     "vfsProfile",

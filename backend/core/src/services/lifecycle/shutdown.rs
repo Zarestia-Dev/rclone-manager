@@ -376,6 +376,7 @@ mod tests {
         use crate::services::automation::engine::AutomationScheduler;
         use crate::utils::{
             constants::LOCAL_BACKEND_NAME,
+            test_rc::{read_request, respond},
             types::{
                 state::{EngineState, RcApiEngine, RcloneState},
                 updater::{RcloneUpdaterState, UpdateState},
@@ -384,48 +385,15 @@ mod tests {
         use serde_json::{Value, json};
         use std::{sync::Arc, time::Duration};
         use tokio::{
-            io::{AsyncReadExt, AsyncWriteExt},
             net::{TcpListener, TcpStream},
             task::JoinHandle,
             time::timeout,
         };
 
-        async fn reply(socket: &mut TcpStream, status: u16, body: Value) {
-            let body = body.to_string();
-            let response = format!(
-                "HTTP/1.1 {status} Test\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                body.len()
-            );
-            socket.write_all(response.as_bytes()).await.unwrap();
-        }
-
         async fn receive(listener: &TcpListener) -> (TcpStream, String, Value) {
             timeout(Duration::from_secs(2), async {
                 let (mut socket, _) = listener.accept().await.unwrap();
-                let mut request = Vec::new();
-                let body_start = loop {
-                    if let Some(end) = request.windows(4).position(|bytes| bytes == b"\r\n\r\n") {
-                        break end + 4;
-                    }
-                    assert_ne!(socket.read_buf(&mut request).await.unwrap(), 0);
-                };
-                let headers = std::str::from_utf8(&request[..body_start]).unwrap();
-                let mut lines = headers.lines();
-                let mut request_line = lines.next().unwrap().split_whitespace();
-                assert_eq!(request_line.next(), Some("POST"));
-                let endpoint = request_line.next().unwrap().to_string();
-                let length = lines
-                    .filter_map(|line| line.split_once(':'))
-                    .find(|(name, _)| name.eq_ignore_ascii_case("content-length"))
-                    .map_or(0, |(_, value)| value.trim().parse::<usize>().unwrap());
-                while request.len() < body_start + length {
-                    assert_ne!(socket.read_buf(&mut request).await.unwrap(), 0);
-                }
-                let body = if length == 0 {
-                    Value::Null
-                } else {
-                    serde_json::from_slice(&request[body_start..body_start + length]).unwrap()
-                };
+                let (endpoint, body) = read_request(&mut socket).await.unwrap();
                 (socket, endpoint, body)
             })
             .await
@@ -447,7 +415,7 @@ mod tests {
             }
 
             async fn respond(&self, path: &str, payload: Value, status: u16, body: Value) {
-                reply(&mut self.request(path, payload).await, status, body).await;
+                respond(&mut self.request(path, payload).await, status, body).await;
             }
 
             /// Answers requests that rclone may receive in any order, matching on the payload.
@@ -461,7 +429,7 @@ mod tests {
                         .position(|(expected, ..)| *expected == payload)
                         .expect("unexpected request payload");
                     let (_, status, body) = pending.remove(index);
-                    reply(&mut socket, status, body).await;
+                    respond(&mut socket, status, body).await;
                 }
             }
 
@@ -565,7 +533,7 @@ mod tests {
                 let (mut socket, endpoint, _) = receive(&listener).await;
                 if endpoint == "/serve/stopall" {
                     assert!(!serve_stopped);
-                    reply(&mut socket, 200, json!({})).await;
+                    respond(&mut socket, 200, json!({})).await;
                     serve_stopped = true;
                 } else {
                     assert_eq!(endpoint, "/mount/unmountall");
@@ -586,17 +554,17 @@ mod tests {
         #[tokio::test]
         async fn shutdown_finishes_promptly_when_the_batch_leaves_no_mounts() {
             let (test, mut batch) = begin_shutdown(Some(Duration::from_secs(10))).await;
-            reply(&mut batch, 200, json!({})).await;
+            respond(&mut batch, 200, json!({})).await;
             let mut list = test.request("/mount/listmounts", Value::Null).await;
             test.assert_waiting().await;
-            reply(&mut list, 200, json!({"mountPoints": []})).await;
+            respond(&mut list, 200, json!({"mountPoints": []})).await;
             test.finish().await;
         }
 
         #[tokio::test]
         async fn shutdown_retries_only_mounts_that_rclone_still_lists() {
             let (test, mut batch) = begin_shutdown(Some(Duration::from_secs(10))).await;
-            reply(&mut batch, 500, json!({"error": "Unmount interrupted"})).await;
+            respond(&mut batch, 500, json!({"error": "Unmount interrupted"})).await;
             let folder = r"D:\Dáta a súbory";
             test.respond("/mount/listmounts", Value::Null, 200, json!({
                 "mountPoints": [{"Fs": "drive:", "MountPoint": "X:"}, {"Fs": "nas:", "MountPoint": folder}]
@@ -627,7 +595,7 @@ mod tests {
             .await;
             let mut list = test.request("/mount/listmounts", Value::Null).await;
             test.assert_waiting().await;
-            reply(&mut list, 200, json!({"mountPoints": []})).await;
+            respond(&mut list, 200, json!({"mountPoints": []})).await;
             test.finish().await;
         }
 
@@ -642,7 +610,7 @@ mod tests {
                     .is_err()
             );
             test.assert_waiting().await;
-            reply(&mut batch, 200, json!({})).await;
+            respond(&mut batch, 200, json!({})).await;
             test.respond(
                 "/mount/listmounts",
                 Value::Null,
@@ -663,7 +631,7 @@ mod tests {
         #[tokio::test]
         async fn shutdown_timeout_includes_a_stalled_mount_list() {
             let (test, mut batch) = begin_shutdown(Some(Duration::from_millis(800))).await;
-            reply(&mut batch, 200, json!({})).await;
+            respond(&mut batch, 200, json!({})).await;
             let _list = test.request("/mount/listmounts", Value::Null).await;
             test.assert_waiting().await;
             test.finish().await;
@@ -672,7 +640,7 @@ mod tests {
         #[tokio::test]
         async fn shutdown_timeout_includes_a_stalled_retry() {
             let (test, mut batch) = begin_shutdown(Some(Duration::from_millis(800))).await;
-            reply(&mut batch, 200, json!({})).await;
+            respond(&mut batch, 200, json!({})).await;
             test.respond(
                 "/mount/listmounts",
                 Value::Null,
@@ -696,7 +664,7 @@ mod tests {
                 // Spend some of the budget in the batch, then verify a stalled
                 // retry only gets the time left over.
                 tokio::time::sleep(Duration::from_millis(900)).await;
-                reply(&mut batch, 200, json!({})).await;
+                respond(&mut batch, 200, json!({})).await;
                 let remaining = json!({"mountPoints": [{"Fs": "drive:", "MountPoint": "X:"}]});
                 for _ in 0..2 {
                     test.respond("/mount/listmounts", Value::Null, 200, remaining.clone())
@@ -730,7 +698,7 @@ mod tests {
                 (500, json!({"error": "Could not list mounts"})),
             ] {
                 let (test, mut batch) = begin_shutdown(Some(Duration::from_secs(10))).await;
-                reply(&mut batch, 200, json!({})).await;
+                respond(&mut batch, 200, json!({})).await;
                 test.respond("/mount/listmounts", Value::Null, status, body)
                     .await;
                 test.finish().await;
@@ -743,7 +711,7 @@ mod tests {
             let port = remote.local_addr().unwrap().port();
             for verified_unmount in [Some(Duration::from_secs(10)), None] {
                 let (test, mut batch) = begin_shutdown_with(verified_unmount, Some(port)).await;
-                reply(&mut batch, 200, json!({})).await;
+                respond(&mut batch, 200, json!({})).await;
                 if verified_unmount.is_some() {
                     test.respond(
                         "/mount/listmounts",
@@ -766,7 +734,7 @@ mod tests {
         #[tokio::test]
         async fn shutdown_without_windows_verification_keeps_the_batch_only() {
             let (test, mut batch) = begin_shutdown(None).await;
-            reply(&mut batch, 200, json!({})).await;
+            respond(&mut batch, 200, json!({})).await;
             test.finish().await;
         }
     }

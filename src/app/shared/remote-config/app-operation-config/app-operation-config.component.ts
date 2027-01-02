@@ -359,6 +359,7 @@ export class OperationConfigComponent {
           'wizards.appOperation.scheduleDescription',
           'wizards.appOperation.enableWatch',
           'wizards.appOperation.watchDelay',
+          'wizards.appOperation.watchMaxWait',
           'wizards.appOperation.watchChangedOnly',
         ]
       )
@@ -412,7 +413,7 @@ export class OperationConfigComponent {
   readonly supportsFileSource = computed(() => this.hasFlag('fileSource'));
 
   /** The message a delay field shows once the user has touched it, or an empty string. */
-  delayError(name: 'autoStartDelay' | 'watchDelay'): string {
+  delayError(name: 'autoStartDelay' | 'watchDelay' | 'watchMaxWait'): string {
     const control = this.opFormGroup().get(name);
     if (!control?.touched) return '';
     if (control.hasError('required')) return this.translate.instant('shared.validation.required');

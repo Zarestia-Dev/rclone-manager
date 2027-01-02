@@ -133,6 +133,14 @@ describe('TiaChangeService', () => {
     expect(service.state().step).toBe('open');
   });
 
+  it('finds the job also when its folder was saved with a slash at the end', async () => {
+    await write('change the time of my Documents backup to 10pm', [
+      backup('Documents/', 'gdrive'),
+      backup('Pictures', 'gdrive'),
+    ]);
+    expect(service.change()).toMatchObject({ name: 'Documents/', choices: [] });
+  });
+
   it('reads it in Turkish', async () => {
     [texts, lang] = [tr, 'tr-TR'];
     changeApp.mockResolvedValue({});

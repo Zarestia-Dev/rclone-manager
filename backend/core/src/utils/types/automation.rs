@@ -111,6 +111,11 @@ pub struct Automation {
     #[serde(default = "default_watch_delay")]
     pub watch_delay: u64,
 
+    /// Seconds after the first change at which the sync runs even while files keep changing;
+    /// 0 waits as long as they do.
+    #[serde(default)]
+    pub watch_max_wait: u64,
+
     /// Only synchronize directories containing changed files when triggered by file watcher
     #[serde(default)]
     pub watch_changed_only: bool,
@@ -161,6 +166,7 @@ impl Automation {
             stopped_count: 0,
             watch_enabled: false,
             watch_delay: DEFAULT_WATCH_DELAY,
+            watch_max_wait: 0,
             watch_changed_only: false,
             auto_start: false,
             auto_start_delay: 0,
@@ -326,6 +332,7 @@ mod tests {
             stopped_count: 0,
             watch_enabled: false,
             watch_delay: 5,
+            watch_max_wait: 0,
             watch_changed_only: false,
             auto_start: false,
             auto_start_delay: 0,

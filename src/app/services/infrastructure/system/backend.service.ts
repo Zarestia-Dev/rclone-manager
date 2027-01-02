@@ -13,6 +13,7 @@ import {
   ConfigEncryption,
   RcloneConfigFile,
 } from '@app/types';
+import { isLoopbackHost } from 'src/app/shared/utils/wizard.util';
 
 interface BackendFormValues {
   name: string;
@@ -82,6 +83,18 @@ export class BackendService extends TauriBaseService {
   );
   readonly activeConfigPath = computed(() => this.active()?.runtimeConfigPath ?? null);
   readonly isLocalBackend = computed(() => this.active()?.isLocal ?? true);
+  /**
+   * The host the machine rclone runs on is reached with from here. A remote rclone at `localhost`
+   * is on the app's machine, which for the web UI is the server.
+   */
+  readonly rcloneHost = computed(() => {
+    const active = this.active();
+    return active && !active.isLocal && !isLoopbackHost(active.host)
+      ? active.host.trim()
+      : this.isTauri
+        ? '127.0.0.1'
+        : window.location.hostname;
+  });
   /**
    * The app owns the engine process only on the local backend, where it starts rclone again once
    * the process is gone. A remote rclone, or the library inside the app, is left alone.

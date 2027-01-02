@@ -27,6 +27,7 @@ import {
 } from '@app/pipes';
 import { JobManagementService } from '../../../services/operations/job-management.service';
 import { RcloneStatusService } from '../../../services/infrastructure/maintenance/rclone-status.service';
+import { percent } from '../../utils/job-monitor.util';
 import { LocalStorageService } from '../../../services/ui/state/local-storage.service';
 import { CopyToClipboardDirective } from '../../directives/copy-to-clipboard.directive';
 import { AlertBannerComponent } from '../../components/alert-banner/alert-banner.component';
@@ -87,17 +88,13 @@ export class JobsOverviewPanelComponent {
   readonly jobStats = this.rcloneStatusService.jobStats;
   readonly isLoadingStats = this.rcloneStatusService.isLoading;
 
-  private readonly allRunningJobs = computed(() =>
-    this.jobService.jobs().filter(j => j.status === JOB_STATUS.Running && !j.parent_job_id)
-  );
-
   readonly runningJobs = computed(() => {
     const filter = this.selectedOriginFilter();
-    return this.allRunningJobs().filter(j => matchesOriginFilter(j, filter));
+    return this.jobService.runningJobs().filter(j => matchesOriginFilter(j, filter));
   });
 
   /** Every running job, whatever the chip: the header counts what runs, not what the chip shows. */
-  readonly activeJobsCount = computed(() => this.allRunningJobs().length);
+  readonly activeJobsCount = computed(() => this.jobService.runningJobs().length);
 
   /** Running jobs the origin chip hides. */
   readonly hiddenCount = computed(() => this.activeJobsCount() - this.runningJobs().length);
@@ -123,7 +120,7 @@ export class JobsOverviewPanelComponent {
 
   readonly jobCompletionPercentage = computed(() => {
     const { totalBytes = 0, bytes = 0 } = this.jobStats();
-    return totalBytes > 0 ? Math.min(100, (bytes / totalBytes) * 100) : 0;
+    return percent(bytes, totalBytes);
   });
 
   private readonly liveTransferSpeed = computed(() => {

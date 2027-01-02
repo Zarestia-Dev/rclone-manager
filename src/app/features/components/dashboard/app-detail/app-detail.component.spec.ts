@@ -3,7 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { formatDate } from 'src/app/services/i18n/locale-format';
 import { computed, Signal, signal } from '@angular/core';
-import { of } from 'rxjs';
 
 import { JobInfo } from '@app/types';
 import { AppDetailComponent } from './app-detail.component';
@@ -109,7 +108,7 @@ describe('AppDetailComponent', () => {
     isTrayAvailable: ReturnType<typeof signal<boolean>>;
     options: ReturnType<typeof signal<Record<string, SettingMetadata>>>;
     saveSetting: ReturnType<typeof vi.fn>;
-    selectSetting: ReturnType<typeof vi.fn>;
+    restrictMode: ReturnType<typeof signal<boolean>>;
   };
 
   let systemHealthMock: {
@@ -164,7 +163,7 @@ describe('AppDetailComponent', () => {
       isTrayAvailable: signal(true),
       options: signal<Record<string, SettingMetadata>>({}),
       saveSetting: vi.fn().mockResolvedValue(undefined),
-      selectSetting: vi.fn().mockReturnValue(of({ value: false })),
+      restrictMode: signal(false),
     };
 
     uiStateMock = {

@@ -203,6 +203,8 @@ export interface AppConfig {
   cronExpression?: string | null;
   watchEnabled?: boolean;
   watchDelay?: number;
+  /** Seconds after the first change at which the job runs in any case; 0 for no limit. */
+  watchMaxWait?: number;
   watchChangedOnly?: boolean;
   vfsProfile?: string;
   filterProfile?: string;
@@ -228,6 +230,7 @@ export const APP_CONFIG_DEFAULTS: Readonly<Required<AppConfig>> = Object.freeze(
   cronExpression: null,
   watchEnabled: false,
   watchDelay: 5,
+  watchMaxWait: 0,
   watchChangedOnly: false,
   vfsProfile: DEFAULT_PROFILE_NAME,
   filterProfile: DEFAULT_PROFILE_NAME,

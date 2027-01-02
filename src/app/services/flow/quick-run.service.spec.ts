@@ -1,9 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { signal, WritableSignal } from '@angular/core';
+import { computed, signal, WritableSignal } from '@angular/core';
 import { of, Subject, Observable, filter } from 'rxjs';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { QuickRunService } from './quick-run.service';
-import { QuickRun, QuickRunInput, SettingsChangeEvent } from '@app/types';
+import { JobInfo, QuickRun, QuickRunInput, SettingsChangeEvent } from '@app/types';
 import { NotificationService } from '../ui/notification.service';
 import { ModalService } from '../ui/modal.service';
 import { JobManagementService } from '../operations/job-management.service';
@@ -71,10 +71,16 @@ describe('QuickRunService', () => {
         },
         {
           provide: JobManagementService,
-          useValue: {
-            jobs: signal([]),
-            refreshJobs: vi.fn(),
-            trackStart: vi.fn((_id: string, start: () => Promise<unknown>) => start()),
+          useFactory: (): object => {
+            const jobs = signal<JobInfo[]>([]);
+            return {
+              jobs,
+              runningJobs: computed(() =>
+                jobs().filter(job => job.status === 'Running' && !job.parent_job_id)
+              ),
+              refreshJobs: vi.fn(),
+              trackStart: vi.fn((_id: string, start: () => Promise<unknown>) => start()),
+            };
           },
         },
         {

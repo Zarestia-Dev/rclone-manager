@@ -29,6 +29,9 @@ pub struct UploadBatchParams {
     pub remote: String,
     pub path: String,
     pub local_paths: Vec<String>,
+    /// The local files are removed after the transfer, so its job cannot run again.
+    #[serde(skip)]
+    pub staged: bool,
     pub origin: Option<Origin>,
     pub group: Option<String>,
     /// The options to transfer with, as the transfer dialog sets them; `None` for the
@@ -336,6 +339,7 @@ pub async fn execute_upload_batch(
         remote,
         path,
         local_paths,
+        staged,
         origin,
         group,
         options,
@@ -374,7 +378,8 @@ pub async fn execute_upload_batch(
         destination,
     )
     .with_origin(origin)
-    .with_group(group);
+    .with_group(group)
+    .with_source_removed(staged);
     let options = transfer_options(&app, options, TransferMode::Copy);
 
     // An engine on this machine reads the files itself, as one rclone job like any
@@ -604,6 +609,7 @@ pub async fn upload_local_drop_paths(
             remote,
             path,
             local_paths,
+            staged: false,
             origin,
             group,
             options,

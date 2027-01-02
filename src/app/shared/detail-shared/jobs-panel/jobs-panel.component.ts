@@ -19,6 +19,7 @@ import { FormatEtaPipe, FormatFileSizePipe, FormatRateValuePipe, FormatTimePipe 
 import { ModalService } from 'src/app/services/ui/modal.service';
 import { JobManagementService } from 'src/app/services/operations/job-management.service';
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
+import { percent } from '../../utils/job-monitor.util';
 import { relativeTimeLabel } from '../../utils/relative-time.util';
 import { StarterPillComponent } from '../../components/starter-pill/starter-pill.component';
 
@@ -85,9 +86,7 @@ export class JobsPanelComponent {
         tone: JOB_STATUS_BADGE_MAP[statusLower] || 'accent',
         relativeTime,
         durationSeconds,
-        progress: hasProgress
-          ? Math.max(0, Math.min(100, Math.round((job.stats.bytes / job.stats.totalBytes) * 100)))
-          : 0,
+        progress: hasProgress ? Math.round(percent(job.stats.bytes, job.stats.totalBytes)) : 0,
         icon: JOB_ICON_MAP[job.job_type] || 'jobs',
         typeTone: OPERATION_TONE[job.job_type],
         hasProgress,

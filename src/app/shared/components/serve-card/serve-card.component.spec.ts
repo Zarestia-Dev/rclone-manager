@@ -1,13 +1,17 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { provideTranslateService } from '@ngx-translate/core';
 import { ServeCardComponent } from './serve-card.component';
 import { ServeListItem, Starter } from '@app/types';
+import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
+import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
 
 describe('ServeCardComponent', () => {
   let fixture: ComponentFixture<ServeCardComponent>;
   let component: ServeCardComponent;
+  const rcloneHost = signal('127.0.0.1');
 
   const base: ServeListItem = {
     id: 'http-1',
@@ -22,15 +26,23 @@ describe('ServeCardComponent', () => {
     return fixture.nativeElement;
   };
 
+  const restrictMode = signal(true);
+
   beforeEach(async () => {
+    restrictMode.set(true);
     await TestBed.configureTestingModule({
       imports: [ServeCardComponent],
       providers: [
         provideTranslateService(),
         {
+          provide: AppSettingsService,
+          useValue: { restrictMode },
+        },
+        {
           provide: PathService,
           useValue: { getRemoteNameFromFs: (fs: string): string => fs.split(':')[0] },
         },
+        { provide: BackendService, useValue: { rcloneHost } },
       ],
     }).compileComponents();
 
@@ -85,6 +97,18 @@ describe('ServeCardComponent', () => {
     });
   });
 
+  it('names a password among the options without showing it in restrict mode', () => {
+    const params = { ...base.params, user: 'bob', pass: 'hunter2', opt: { htpasswd: '/secret' } };
+    render({ ...base, params } as ServeListItem);
+    expect(component.optionsData().tooltip).toContain('user: "bob"');
+    expect(component.optionsData().tooltip).toContain('pass: ');
+    expect(component.optionsData().tooltip).not.toContain('hunter2');
+    expect(component.optionsData().tooltip).not.toContain('/secret');
+
+    restrictMode.set(false);
+    expect(component.optionsData().tooltip).toContain('hunter2');
+  });
+
   describe('open link', () => {
     it('links an http serve to its URL', () => {
       const link = render(base).querySelector('a[target="_blank"]') as HTMLAnchorElement;
@@ -95,6 +119,22 @@ describe('ServeCardComponent', () => {
     it.each(['webdav', 'ftp', 'sftp', 's3', 'nfs'])('has no link for a %s serve', type => {
       const el = render({ ...base, params: { ...base.params, type } });
       expect(el.querySelector('a[target="_blank"]')).toBeNull();
+    });
+
+    it('links to the machine a remote rclone runs on', () => {
+      rcloneHost.set('nas.local');
+      const link = (addr: string): string | null | undefined =>
+        render({ ...base, addr })
+          .querySelector('a[target="_blank"]')
+          ?.getAttribute('href');
+      expect(link('[::]:8080')).toBe('http://nas.local:8080');
+
+      // It only listens to its own machine: the address is shown, with nothing to open.
+      expect(link('127.0.0.1:8080')).toBeUndefined();
+      expect(fixture.nativeElement.querySelector('.serve-address')?.textContent).toBe(
+        '127.0.0.1:8080'
+      );
+      rcloneHost.set('127.0.0.1');
     });
 
     it('does not emit a card click', () => {

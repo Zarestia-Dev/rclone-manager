@@ -20,7 +20,7 @@ use super::common::{
     remote_connections, split_file_path,
 };
 use super::index::{move_index_options, narrow_to_changes};
-use super::job::{JobMetadata, SubmitJobOptions};
+use super::job::{JobMetadata, SubmitJobOptions, ensure_profile_idle, profile_already_running};
 use super::job_chain::{ChainJob, ChainMode, run_chain};
 
 /// The names a dry run was saved under before `dry_run`, rclone's own name for it.
@@ -570,19 +570,33 @@ pub async fn submit_transfer_batch(
     mut metadata: JobMetadata,
 ) -> Result<u64, String> {
     // The paths are checked before rclone gives a job id, which takes long on a slow remote.
-    let start = app
-        .state::<BackendManager>()
-        .activities_for(&backend.name)
-        .start(Activity::starting(
-            transfer_type,
-            &metadata.remote_name,
-            metadata.source.first().cloned().unwrap_or_default(),
-            Launch {
-                starter: metadata.starter.clone(),
-                origin: metadata.origin.clone(),
-                execute_id: metadata.execute_id.clone(),
-            },
-        ));
+    let manager = app.state::<BackendManager>();
+    let activities = manager.activities_for(&backend.name);
+    let activity = Activity::starting(
+        transfer_type,
+        &metadata.remote_name,
+        metadata.source.first().cloned().unwrap_or_default(),
+        Launch {
+            starter: metadata.starter.clone(),
+            origin: metadata.origin.clone(),
+            execute_id: metadata.execute_id.clone(),
+        },
+    );
+    let start = if metadata.profile_name().is_some() {
+        // Listed as starting before the jobs are looked at, and until the job is listed, so two
+        // starts at the same moment cannot miss each other.
+        let Some(start) = activities.start_once(activity) else {
+            return Err(profile_already_running(
+                &metadata.remote_name,
+                metadata.profile_name(),
+                &metadata.job_type,
+            ));
+        };
+        ensure_profile_idle(&manager.job_cache_for(&backend.name), &metadata).await?;
+        start
+    } else {
+        activities.start(activity)
+    };
     let review = if common.use_vss
         && vss::is_supported(cfg!(windows), backend.is_local)
         && common
@@ -1279,10 +1293,12 @@ mod batch_tests {
     use super::*;
     use crate::rclone::backend::{BackendManager, runtime::RuntimeInfo};
     use crate::rclone::commands::common::{CommonConfigParams, parse_common_config};
-    use crate::utils::types::state::RcloneState;
+    use crate::utils::{
+        test_rc::{read_request, respond},
+        types::state::RcloneState,
+    };
     use std::sync::Arc;
     use std::time::Duration;
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::{TcpListener, TcpStream};
 
     struct BatchBackend {
@@ -1299,40 +1315,8 @@ mod batch_tests {
 
     async fn read_rpc(listener: &TcpListener) -> (TcpStream, String, Value) {
         let (mut stream, _) = listener.accept().await.unwrap();
-        let mut request = Vec::new();
-        let (header_end, content_length, path) = loop {
-            assert_ne!(stream.read_buf(&mut request).await.unwrap(), 0);
-            if let Some(index) = request.windows(4).position(|bytes| bytes == b"\r\n\r\n") {
-                let headers = String::from_utf8_lossy(&request[..index]);
-                let path = headers.split_whitespace().nth(1).unwrap().to_string();
-                let length = headers
-                    .lines()
-                    .find_map(|line| {
-                        let (name, value) = line.split_once(':')?;
-                        name.eq_ignore_ascii_case("content-length")
-                            .then(|| value.trim().parse::<usize>().unwrap())
-                    })
-                    .unwrap_or(0);
-                break (index + 4, length, path);
-            }
-        };
-        while request.len() < header_end + content_length {
-            assert_ne!(stream.read_buf(&mut request).await.unwrap(), 0);
-        }
-        let body = if content_length == 0 {
-            Value::Null
-        } else {
-            serde_json::from_slice(&request[header_end..header_end + content_length]).unwrap()
-        };
+        let (path, body) = read_request(&mut stream).await.unwrap();
         (stream, path, body)
-    }
-
-    async fn respond(mut stream: TcpStream, status: &str, body: Value) {
-        let body = body.to_string();
-        stream.write_all(format!(
-            "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-            body.len()
-        ).as_bytes()).await.unwrap();
     }
 
     impl BatchBackend {
@@ -1381,25 +1365,20 @@ mod batch_tests {
                         .iter()
                         .position(|(_, _, body)| body["remote"] == remote)
                         .unwrap();
-                    let (stream, path, body) = pending.remove(index);
+                    let (mut stream, path, body) = pending.remove(index);
                     let (status, response) = match result {
-                        Ok(is_dir) => ("200 OK", json!({"item": {"IsDir": is_dir}})),
-                        Err(error) => ("403 Forbidden", json!({"error": error})),
+                        Ok(is_dir) => (200, json!({"item": {"IsDir": is_dir}})),
+                        Err(error) => (403, json!({"error": error})),
                     };
-                    respond(stream, status, response).await;
+                    respond(&mut stream, status, response).await;
                     requests.push((path, body));
                     tokio::task::yield_now().await;
                 }
                 if expect_job {
-                    let (stream, path, body) = read_rpc(&listener).await;
+                    let (mut stream, path, body) = read_rpc(&listener).await;
                     requests.push((path, body));
                     // Capture the first job without starting job monitoring or mutating files.
-                    respond(
-                        stream,
-                        "500 Internal Server Error",
-                        json!({"error": "batch captured"}),
-                    )
-                    .await;
+                    respond(&mut stream, 500, json!({"error": "batch captured"})).await;
                 }
                 requests
             });
@@ -1530,7 +1509,7 @@ mod batch_tests {
                 let mut writes = 0;
                 let mut legacy = true;
                 loop {
-                    let (stream, path, body) = read_rpc(&listener).await;
+                    let (mut stream, path, body) = read_rpc(&listener).await;
                     let response = match path.as_str() {
                         "/config/get" => {
                             json!({"type":"sftp","host":"192.0.2.1","user":"backup","known_hosts_file":keys})
@@ -1574,7 +1553,7 @@ mod batch_tests {
                         }
                         _ => panic!("unexpected operation: {path}"),
                     };
-                    respond(stream, "200 OK", response).await;
+                    respond(&mut stream, 200, response).await;
                     if writes == 3 && marker.is_none() && path == "/operations/stat" {
                         break;
                     }

@@ -112,12 +112,12 @@ export class WizardState {
   private readonly dialogRef = inject(MatDialogRef<unknown>);
   private readonly plans = inject(TiaPlanService);
   readonly data = untracked(this.plans.setup);
-  /** The workspace it was opened from. */
   readonly when = inject(WizardWhen);
   readonly share = inject(WizardShare);
   readonly dryRun = inject(WizardDryRun);
   readonly chain = inject(WizardChain);
   private readonly measures = inject(TiaAdviceService);
+  /** The workspace it was opened from. */
   private readonly view = untracked(inject(UiStateService).activeWorkspace);
   private readonly service = inject(WizardService);
   private readonly remoteFacade = inject(RemoteFacadeService);
@@ -407,16 +407,17 @@ export class WizardState {
   });
   /** The last folder of the local path, to mark the home folder chip it matches. */
   readonly localFolderName = computed(() => baseName(this.localPath()));
+  private readonly hasFolders = computed(
+    () =>
+      (!this.showsLocal() || !!this.localPath().trim()) &&
+      (!this.plan()?.needsSecondRemote || !!this.targetRemote())
+  );
+  private readonly hasLogin = computed(
+    () => !this.sharesLogin() || (!!this.share.user().trim() && !!this.share.password())
+  );
   readonly whereValid = computed(() => {
-    const p = this.plan();
-    if (!p) return false;
-    if (this.showsLocal() && !this.localPath().trim()) return false;
-    if (p.needsSecondRemote && !this.targetRemote()) return false;
-    if (this.sharesLogin()) {
-      if (!this.share.user().trim() || !this.share.password()) return false;
-      if (!this.share.portValid() || this.share.portBusy()) return false;
-    }
-    return true;
+    if (!this.plan() || !this.hasFolders() || !this.hasLogin()) return false;
+    return !this.sharesLogin() || (this.share.portValid() && !this.share.portBusy());
   });
 
   /** Everything it takes to set it up is there. */
@@ -424,13 +425,9 @@ export class WizardState {
 
   /** What keeps it from being started: `modals.tia.plan.asks.<key>`, as Tia's plan says it. */
   readonly missing = computed(() => {
-    const p = this.plan();
-    if (!p || this.isSuggesting()) return null;
-    if (this.sharesLogin() && (!this.share.user().trim() || !this.share.password())) return 'login';
-    const hasFolders =
-      (!this.showsLocal() || this.localPath().trim()) &&
-      (!p.needsSecondRemote || this.targetRemote());
-    return hasFolders ? null : 'where';
+    if (!this.plan() || this.isSuggesting()) return null;
+    if (!this.hasLogin()) return 'login';
+    return this.hasFolders() ? null : 'where';
   });
 
   // ── Facts ────────────────────────────────────────────────────────────────

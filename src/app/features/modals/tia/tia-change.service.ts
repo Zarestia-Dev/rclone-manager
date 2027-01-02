@@ -4,12 +4,7 @@ import { AppConfig } from '@app/types';
 import { WizardService } from 'src/app/services/flow/wizard.service';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
-import {
-  ExistingSetup,
-  flowOfGoal,
-  isChainable,
-  MANUAL_SCHEDULE,
-} from 'src/app/shared/utils/wizard.util';
+import { ExistingSetup, flowOfGoal, isChainable, trimPath } from 'src/app/shared/utils/wizard.util';
 import { PlanChoice, TiaPlanService, WORDS_GROUP } from './tia-plan.service';
 import { changedCron, countMentions, ReadJob, WishWords } from './tia-wish.util';
 
@@ -108,13 +103,7 @@ export class TiaChangeService {
     const base = { icon: 'clock', title: this.text('modals.tia.change.time'), choices };
     if (!setup) return { ...base, before: '', after: '' };
 
-    const automation = this.plans.automationOf(setup);
-    const before = {
-      ...MANUAL_SCHEDULE,
-      cron: automation?.cronExpression ?? null,
-      watch: !!automation?.watchEnabled,
-      startup: !!automation?.autoStart,
-    };
+    const before = this.plans.scheduleOf(setup);
     const cron = changedCron(before.cron, time);
     return {
       ...base,
@@ -150,7 +139,7 @@ export class TiaChangeService {
         setup =>
           isChainable(setup) &&
           setup.route.flow === flow &&
-          (!said.folder || setup.route.local === localPath) &&
+          (!said.folder || trimPath(setup.route.local) === trimPath(localPath ?? '')) &&
           (!said.cloud || setup.route.cloud.remote === cloud?.remote) &&
           (!said.target || setup.route.target?.remote === target?.remote)
       );

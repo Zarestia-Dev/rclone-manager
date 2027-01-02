@@ -40,6 +40,12 @@ pub(crate) fn extract_node_op_config<'a>(config: &'a Value) -> NodeOpConfig<'a> 
     }
 }
 
+/// Whether an output says its step failed. A script that may end with an error says so in
+/// `success`, for a condition to ask, and fails neither its step nor the run.
+pub(crate) fn failed(output: &Value) -> bool {
+    output["success"] == false && output["tolerated"] != true
+}
+
 /// What a node reports when a simulation skips its real work: its description of
 /// what it would have done, marked as simulated.
 pub(crate) fn simulated_output(mut description: Value) -> NodeExecutionOutput {
@@ -206,6 +212,41 @@ mod tests {
             assert_eq!(output.value["simulated"], true, "{}", node.id);
             assert_eq!(output.value["dryRun"], true, "{}", node.id);
         }
+    }
+
+    #[tokio::test]
+    async fn stopping_the_serves_of_a_remote_fails_while_one_still_runs() {
+        use crate::rclone::{
+            backend::BackendManager,
+            state::activity::{Activity, Launch, Resource},
+        };
+        use crate::services::automation::runtime::WorkflowSnapshot;
+        let directory = tempfile::tempdir().unwrap();
+        let (app, _) = crate::services::settings::access::tests::app(directory.path());
+        let activities = app.state::<BackendManager>().activities_for("NAS");
+        activities.add(Activity::listed(
+            "drive:",
+            Resource::Serve {
+                id: "http-1".into(),
+                addr: "127.0.0.1:8080".into(),
+                params: json!({"type": "http"}),
+            },
+            Launch::default(),
+        ));
+        let snapshot = WorkflowSnapshot::capture(
+            app.state::<AppSettingsManager>().inner(),
+            WorkflowDefinition::default(),
+        )
+        .unwrap();
+        let mut ctx = test_context(&app, snapshot, HashMap::new());
+        // Nothing listens there: the serve cannot be stopped.
+        ctx.backend = Backend::new_remote("NAS", "127.0.0.1", 1);
+        ctx.dry_run = false;
+
+        let stopped = mounts::stop_serve_node(&ctx, &json!({"remoteName": "drive"})).await;
+        let error = stopped.unwrap_err();
+        assert!(error.contains("backendErrors.serve.stopFailed"), "{error}");
+        assert_eq!(activities.all().len(), 1);
     }
 
     #[tokio::test]

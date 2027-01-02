@@ -69,6 +69,9 @@ describe('JobsOverviewPanelComponent', () => {
     const mockJobService = {
       jobs,
       activeJobs: computed(() => jobs().filter(job => job.status === 'Running')),
+      runningJobs: computed(() =>
+        jobs().filter(job => job.status === 'Running' && !job.parent_job_id)
+      ),
       stopJob,
       deleteJob,
     };

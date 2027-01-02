@@ -1,6 +1,6 @@
 import { optionKey } from './utils/remote-config.utils';
 import { Injectable } from '@angular/core';
-import { RcConfigOption, SENSITIVE_KEYS } from '@app/types';
+import { isSecretName, RcConfigOption } from '@app/types';
 import { isIntType, isFloatType } from 'src/app/shared/utils';
 
 @Injectable({ providedIn: 'root' })
@@ -236,12 +236,7 @@ export class RcloneValueMapperService {
 
     return fields
       .filter(field => {
-        const name = (field.FieldName || field.Name || '').toLowerCase();
-        return (
-          field.IsPassword ||
-          field.Name === 'pass' ||
-          SENSITIVE_KEYS.some(key => name.includes(key))
-        );
+        return field.IsPassword || isSecretName(field.FieldName || field.Name || '');
       })
       .map(field => ({
         key: optionKey(field),

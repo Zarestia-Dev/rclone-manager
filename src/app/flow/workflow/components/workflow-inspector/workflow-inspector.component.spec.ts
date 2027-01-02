@@ -14,6 +14,7 @@ import { JobManagementService } from '../../../../services/operations/job-manage
 import { AlertService } from '../../../../services/alerts/alert.service';
 import { MountedRemote } from '../../../../shared/types/remotes';
 import { ServeListItem } from '../../../../shared/types/serve';
+import { BackendService } from '../../../../services/infrastructure/system/backend.service';
 import { JobInfo } from '@app/types';
 
 describe('WorkflowInspectorComponent', () => {
@@ -120,6 +121,7 @@ describe('WorkflowInspectorComponent', () => {
             stopServe: vi.fn(),
           },
         },
+        { provide: BackendService, useValue: { rcloneHost: signal('nas.local') } },
       ],
     }).compileComponents();
 
@@ -289,6 +291,28 @@ describe('WorkflowInspectorComponent', () => {
     fixture.detectChanges();
     expect(component.activeMount()).toBeTruthy();
     expect(component.activeMount()?.mount_point).toBe('/mnt/drive');
+  });
+
+  it('links a serve to the machine rclone runs on', () => {
+    const node = stateService.addNode('serve', 'task', 'Share', 0, 0, {});
+    stateService.selectNode(node.id);
+    runningServesSignal.set([
+      {
+        id: 'webdav-1',
+        addr: '[::]:8080',
+        params: { fs: 'drive:', type: 'webdav' },
+        starter: {
+          kind: 'workflow',
+          workflowId: stateService.currentWorkflow()?.id ?? '',
+          workflowName: 'Workflow',
+          nodeId: node.id,
+          ancestors: [],
+        },
+      },
+    ]);
+    fixture.detectChanges();
+    const link = fixture.nativeElement.querySelector('a.live-link');
+    expect(link?.getAttribute('href')).toBe('http://nas.local:8080');
   });
 
   it('renders workflow level inspector when no node is selected', () => {

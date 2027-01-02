@@ -53,9 +53,7 @@ export class PowerMenuModalComponent {
   readonly executingMessageKey = signal<string>('powerMenu.executing');
   readonly selectedAction = signal<PowerActionItem | null>(null);
 
-  readonly activeJobsCount = computed(
-    () => this.jobService.jobs().filter(j => j.status === 'Running' && !j.parent_job_id).length
-  );
+  readonly activeJobsCount = computed(() => this.jobService.runningJobs().length);
   readonly activeMountsCount = computed(() => this.mountService.mountedRemotes().length);
   readonly activeServesCount = computed(() => this.serveService.runningServes().length);
 

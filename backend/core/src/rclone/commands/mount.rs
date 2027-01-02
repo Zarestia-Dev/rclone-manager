@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use crate::{
     rclone::{
         backend::BackendManager,
+        queries::list_mounts,
         state::{
             activity::{Activity, Launch, Resource},
             cache::normalize_mount_path,
@@ -135,6 +136,21 @@ impl MountParams {
     }
 }
 
+fn notify_mount(
+    app: &AppHandle,
+    backend: &str,
+    remote: &str,
+    profile: Option<&str>,
+    stage: MountStage,
+) {
+    let target = Target {
+        backend: backend.to_owned(),
+        remote: remote.to_owned(),
+        profile: profile.map(str::to_owned),
+    };
+    notify(app, NotificationEvent::Mount(target, stage));
+}
+
 /// Mount a remote filesystem (not exposed as Tauri command - use `mount_remote_profile`)
 pub async fn mount_remote(app: AppHandle, mut params: MountParams) -> Result<String, String> {
     let backend_manager = app.state::<BackendManager>();
@@ -165,6 +181,23 @@ pub async fn mount_remote(app: AppHandle, mut params: MountParams) -> Result<Str
         )
     };
     let profile = starter::profile_name(params.launch.starter.as_ref()).map(str::to_string);
+    // Listed as starting before the running mounts are looked at, so two starts at the same moment
+    // cannot miss each other.
+    let Some(start) = activities.start_once(starting.clone()) else {
+        return Err(super::job::profile_already_running(
+            &params.remote_name,
+            params.launch.starter.as_ref().map(Starter::name),
+            OperationType::Mount,
+        ));
+    };
+    // A start on app launch or on a schedule finds the mount of a remote rclone still there.
+    if let Some(mount_point) = activities
+        .running_same_work(&starting)
+        .and_then(|a| a.mount_point().map(str::to_owned))
+    {
+        info!("Profile mount at {mount_point} already runs");
+        return Ok(mount_point);
+    }
 
     #[cfg(target_os = "android")]
     if params.mount_type == "saf" {
@@ -187,7 +220,6 @@ pub async fn mount_remote(app: AppHandle, mut params: MountParams) -> Result<Str
             })),
         );
 
-        let start = activities.start(starting);
         let transport = RoutingTransport::for_backend(app.clone(), backend.clone());
         if let Err(e) = transport.rpc("vfs/stream/mount", Some(&payload)).await {
             let error_msg = format!("Failed to initialize SAF VFS stream: {e}");
@@ -206,30 +238,26 @@ pub async fn mount_remote(app: AppHandle, mut params: MountParams) -> Result<Str
         }
         start.running(resource);
 
-        let backend_name = backend.name.clone();
-        notify(
+        notify_mount(
             &app,
-            NotificationEvent::Mount(
-                Target {
-                    backend: backend_name,
-                    remote: params.remote_name.clone(),
-                    profile: profile.clone(),
-                },
-                MountStage::Mounted {
-                    mount_point: mount_point.clone(),
-                    origin: Origin::of_work(
-                        params.launch.origin.as_ref(),
-                        params.launch.starter.as_ref(),
-                    ),
-                },
-            ),
+            &backend.name,
+            &params.remote_name,
+            profile.as_deref(),
+            MountStage::Mounted {
+                mount_point: mount_point.clone(),
+                origin: Origin::of_work(
+                    params.launch.origin.as_ref(),
+                    params.launch.starter.as_ref(),
+                ),
+            },
         );
 
         return Ok(mount_point);
     }
 
     if let Some(existing) = activities.find_running(OperationType::Mount, |a| {
-        a.mount_point() == Some(params.mount_point.as_str())
+        a.mount_point()
+            .is_some_and(|p| normalize_mount_path(p) == normalize_mount_path(&params.mount_point))
     }) {
         let error_msg = crate::localized_error!(
             "backendErrors.mount.alreadyInUse",
@@ -239,7 +267,6 @@ pub async fn mount_remote(app: AppHandle, mut params: MountParams) -> Result<Str
         log::warn!("{error_msg}");
         return Err(error_msg);
     }
-    let start = activities.start(starting);
 
     let payload = params.to_rclone_body()?;
 
@@ -301,23 +328,18 @@ pub async fn mount_remote(app: AppHandle, mut params: MountParams) -> Result<Str
     start.running(resource);
     let _ = refresh(&app, &backend, OperationType::Mount).await;
 
-    let backend_name = backend.name.clone();
-    notify(
+    notify_mount(
         &app,
-        NotificationEvent::Mount(
-            Target {
-                backend: backend_name,
-                remote: params.remote_name.clone(),
-                profile,
-            },
-            MountStage::Mounted {
-                mount_point: mount_point.clone(),
-                origin: Origin::of_work(
-                    params.launch.origin.as_ref(),
-                    params.launch.starter.as_ref(),
-                ),
-            },
-        ),
+        &backend.name,
+        &params.remote_name,
+        profile.as_deref(),
+        MountStage::Mounted {
+            mount_point: mount_point.clone(),
+            origin: Origin::of_work(
+                params.launch.origin.as_ref(),
+                params.launch.starter.as_ref(),
+            ),
+        },
     );
 
     Ok(mount_point)
@@ -374,16 +396,12 @@ pub(crate) async fn unmount_remote_on_backend(
             format!("Failed to unmount: {error_msg}"),
             None,
         );
-        notify(
+        notify_mount(
             &app,
-            NotificationEvent::Mount(
-                Target {
-                    backend: backend.name.clone(),
-                    remote: remote_name.clone(),
-                    profile: None,
-                },
-                MountStage::UnmountFailed(error_msg.clone()),
-            ),
+            &backend.name,
+            &remote_name,
+            None,
+            MountStage::UnmountFailed(error_msg.clone()),
         );
         return Err(error_msg);
     }
@@ -394,6 +412,11 @@ pub(crate) async fn unmount_remote_on_backend(
         a.mount_point()
             .is_some_and(|p| normalize_mount_path(p) == point)
     });
+    // rclone finds a mount only by the spelling it was mounted under.
+    let mount_point = mounted
+        .as_ref()
+        .and_then(Activity::mount_point)
+        .map_or(mount_point, str::to_owned);
     let _stopping = mounted.as_ref().map(|a| activities.stop(&a.id));
     let profile = mounted
         .as_ref()
@@ -420,16 +443,12 @@ pub(crate) async fn unmount_remote_on_backend(
                 "backendErrors.request.failed",
                 "error" => &error
             );
-            notify(
+            notify_mount(
                 &app,
-                NotificationEvent::Mount(
-                    Target {
-                        backend: backend.name.clone(),
-                        remote: remote_name.clone(),
-                        profile: profile.clone(),
-                    },
-                    MountStage::UnmountFailed(error_msg.clone()),
-                ),
+                &backend.name,
+                &remote_name,
+                profile.as_deref(),
+                MountStage::UnmountFailed(error_msg.clone()),
             );
             return Err(error_msg);
         }
@@ -440,17 +459,12 @@ pub(crate) async fn unmount_remote_on_backend(
         });
         activities.reconcile(OperationType::Mount, left);
 
-        let backend_name = backend.name.clone();
-        notify(
+        notify_mount(
             &app,
-            NotificationEvent::Mount(
-                Target {
-                    backend: backend_name,
-                    remote: remote_name.clone(),
-                    profile,
-                },
-                MountStage::Unmounted,
-            ),
+            &backend.name,
+            &remote_name,
+            profile.as_deref(),
+            MountStage::Unmounted,
         );
 
         let _ = refresh(&app, &backend, OperationType::Mount).await;
@@ -472,8 +486,6 @@ pub(crate) async fn unmount_remote_on_backend(
         None,
     );
 
-    let backend_name_for_err = backend.name.clone();
-
     if let Err(e) = transport
         .rpc(crate::rclone::endpoints::mount::UNMOUNT, Some(&payload))
         .await
@@ -491,16 +503,12 @@ pub(crate) async fn unmount_remote_on_backend(
             format!("Failed to unmount {mount_point}: {error_msg}"),
             None,
         );
-        notify(
+        notify_mount(
             &app,
-            NotificationEvent::Mount(
-                Target {
-                    backend: backend_name_for_err,
-                    remote: remote_name.clone(),
-                    profile: profile.clone(),
-                },
-                MountStage::UnmountFailed(error_msg.clone()),
-            ),
+            &backend.name,
+            &remote_name,
+            profile.as_deref(),
+            MountStage::UnmountFailed(error_msg.clone()),
         );
         let _ = refresh(&app, &backend, OperationType::Mount).await;
         return Err(error_msg);
@@ -514,17 +522,12 @@ pub(crate) async fn unmount_remote_on_backend(
         None,
     );
 
-    let backend_name = backend.name.clone();
-    notify(
+    notify_mount(
         &app,
-        NotificationEvent::Mount(
-            Target {
-                backend: backend_name,
-                remote: remote_name.clone(),
-                profile,
-            },
-            MountStage::Unmounted,
-        ),
+        &backend.name,
+        &remote_name,
+        profile.as_deref(),
+        MountStage::Unmounted,
     );
 
     let _ = refresh(&app, &backend, OperationType::Mount).await;
@@ -572,24 +575,45 @@ pub async fn unmount_all_remotes(
         let transport = RoutingTransport::for_backend(app.clone(), backend.clone());
         info!("🗑️ Unmounting all remotes");
 
-        let _ = transport
+        let mut result = transport
             .rpc(crate::rclone::endpoints::mount::UNMOUNTALL, None)
             .await
-            .map_err(|e| {
-                let error_msg =
-                    crate::localized_error!("backendErrors.request.failed", "error" => e);
-                log_operation(
-                    LogLevel::Error,
-                    None,
-                    Some("Unmount all remotes".to_string()),
-                    format!("Failed to unmount all remotes: {error_msg}"),
-                    None,
-                );
-                error_msg
-            })?;
-
+            .map(drop);
+        // rclone stops at the first mount it cannot unmount: the others are still there.
+        if result.is_err()
+            && let Ok(left) = list_mounts(&app, &backend).await
+        {
+            result = Ok(());
+            for mount in left {
+                let request = json!({ "mountPoint": mount.mount_point() });
+                if let Err(error) = transport
+                    .rpc(crate::rclone::endpoints::mount::UNMOUNT, Some(&request))
+                    .await
+                {
+                    result = Err(error);
+                }
+            }
+        }
         if !context.is_shutdown() {
             let _ = refresh(&app, &backend, OperationType::Mount).await;
+        }
+        if let Err(error) = result {
+            let raw = error.to_string();
+            let error_msg = crate::rclone::engine::error_mapper::map_rclone_error(&raw)
+                .unwrap_or_else(
+                    || crate::localized_error!("backendErrors.request.failed", "error" => raw),
+                );
+            log_operation(
+                LogLevel::Error,
+                None,
+                Some("Unmount all remotes".to_string()),
+                format!("Failed to unmount all remotes: {error_msg}"),
+                None,
+            );
+            return Err(error_msg);
+        }
+
+        if !context.is_shutdown() {
             notify(&app, NotificationEvent::AllUnmounted);
         }
 
@@ -615,19 +639,15 @@ pub async fn mount_remote_profile(app: AppHandle, params: ProfileParams) -> Resu
     {
         Ok(v) => v,
         Err(e) => {
-            notify(
+            notify_mount(
                 &app,
-                NotificationEvent::Mount(
-                    Target {
-                        backend: app.state::<BackendManager>().get_active_name().await,
-                        remote: params.remote_name.clone(),
-                        profile: Some(params.profile_name.clone()),
-                    },
-                    MountStage::Failed {
-                        error: e.clone(),
-                        origin: params.source.clone().unwrap_or(Origin::Dashboard),
-                    },
-                ),
+                &app.state::<BackendManager>().get_active_name().await,
+                &params.remote_name,
+                Some(&params.profile_name),
+                MountStage::Failed {
+                    error: e.clone(),
+                    origin: params.source.clone().unwrap_or(Origin::Dashboard),
+                },
             );
             return Err(e);
         }
@@ -637,19 +657,15 @@ pub async fn mount_remote_profile(app: AppHandle, params: ProfileParams) -> Resu
         match MountParams::from_common(params.remote_name.clone(), resolved.params) {
             Ok(p) => p,
             Err(error_msg) => {
-                notify(
+                notify_mount(
                     &app,
-                    NotificationEvent::Mount(
-                        Target {
-                            backend: resolved.backend.name.clone(),
-                            remote: params.remote_name.clone(),
-                            profile: Some(params.profile_name.clone()),
-                        },
-                        MountStage::Failed {
-                            error: error_msg.clone(),
-                            origin: params.source.clone().unwrap_or(Origin::Dashboard),
-                        },
-                    ),
+                    &resolved.backend.name,
+                    &params.remote_name,
+                    Some(&params.profile_name),
+                    MountStage::Failed {
+                        error: error_msg.clone(),
+                        origin: params.source.clone().unwrap_or(Origin::Dashboard),
+                    },
                 );
                 return Err(error_msg);
             }
@@ -715,53 +731,115 @@ mod tests {
         }
     }
 
-    /// Answers one request per `(endpoint, response)` in order, checks the path and returns the bodies.
+    /// Answers one request per `(endpoint, response)` in order, checks the path and returns the
+    /// bodies. A response with an `error` is a failure.
     async fn serve_rc_calls(
         listener: tokio::net::TcpListener,
         calls: Vec<(&'static str, Value)>,
     ) -> Vec<Value> {
-        use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+        use crate::utils::test_rc::{read_request, respond};
 
         let mut bodies = Vec::new();
         for (endpoint, response) in calls {
-            let (stream, _) = listener.accept().await.unwrap();
-            let mut stream = BufReader::new(stream);
-            let mut line = String::new();
-            stream.read_line(&mut line).await.unwrap();
-            assert_eq!(line.split_whitespace().nth(1), Some(endpoint));
-            let mut length = 0;
-            loop {
-                line.clear();
-                stream.read_line(&mut line).await.unwrap();
-                if line.trim().is_empty() {
-                    break;
-                }
-                if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
-                    length = value.trim().parse().unwrap();
-                }
-            }
-            let mut body = vec![0; length];
-            stream.read_exact(&mut body).await.unwrap();
-            bodies.push(serde_json::from_slice(&body).unwrap_or(Value::Null));
-            let response = response.to_string();
-            stream
-                .get_mut()
-                .write_all(
-                    format!(
-                        "HTTP/1.1 200 OK
-Content-Type: application/json
-Content-Length: {}
-Connection: close
-
-{response}",
-                        response.len()
-                    )
-                    .as_bytes(),
-                )
-                .await
-                .unwrap();
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let (path, body) = read_request(&mut stream).await.unwrap();
+            assert_eq!(path, endpoint);
+            bodies.push(body);
+            let status = if response.get("error").is_some() {
+                500
+            } else {
+                200
+            };
+            respond(&mut stream, status, response).await;
         }
         bodies
+    }
+
+    /// An app whose active backend answers `calls`, and the requests it got.
+    async fn app_with_rclone(
+        calls: Vec<(&'static str, Value)>,
+    ) -> (AppHandle, Backend, tokio::task::JoinHandle<Vec<Value>>) {
+        use crate::utils::types::state::RcloneState;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let app = AppHandle::default();
+        let manager = BackendManager::new();
+        let mut backend = manager.get_active().await;
+        backend.host = "127.0.0.1".into();
+        backend.port = port;
+        manager
+            .update(&backend.name, backend.clone())
+            .await
+            .unwrap();
+        app.manage(manager);
+        app.manage(RcloneState::new(
+            reqwest::Client::new(),
+            std::sync::Arc::new(RoutingTransport::new(app.clone())),
+        ));
+        (
+            app,
+            backend,
+            crate::utils::spawn(serve_rc_calls(listener, calls)),
+        )
+    }
+
+    fn mounted_at(point: &str) -> Activity {
+        let resource = Resource::Mount {
+            mount_point: point.into(),
+            mounted_on: None,
+            mount_type: None,
+        };
+        Activity::listed("drive:", resource, Launch::default())
+    }
+
+    #[tokio::test]
+    async fn one_busy_mount_does_not_keep_the_others_mounted() {
+        let busy = json!({"error": "failed to unmount /mnt/busy: Device or resource busy"});
+        let point = |point| json!({"Fs": "drive:", "MountPoint": point});
+        let (app, backend, rclone) = app_with_rclone(vec![
+            ("/mount/unmountall", busy.clone()),
+            (
+                "/mount/listmounts",
+                json!({"mountPoints": [point("/mnt/busy"), point("/mnt/idle")]}),
+            ),
+            ("/mount/unmount", busy),
+            ("/mount/unmount", json!({})),
+            (
+                "/mount/listmounts",
+                json!({"mountPoints": [point("/mnt/busy")]}),
+            ),
+        ])
+        .await;
+        let activities = app.state::<BackendManager>().activities_for(&backend.name);
+        activities.add(mounted_at("/mnt/busy"));
+        activities.add(mounted_at("/mnt/idle"));
+
+        let error = unmount_all_remotes(app.clone(), OperationContext::Normal)
+            .await
+            .unwrap_err();
+        assert!(error.contains("backendErrors.mount.deviceBusy"), "{error}");
+        let requests = rclone.await.unwrap();
+        assert_eq!(requests[2]["mountPoint"], "/mnt/busy");
+        assert_eq!(requests[3]["mountPoint"], "/mnt/idle");
+        let left = activities.all();
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].mount_point(), Some("/mnt/busy"));
+    }
+
+    #[tokio::test]
+    async fn a_mount_is_unmounted_under_the_spelling_rclone_knows() {
+        let (app, backend, rclone) = app_with_rclone(vec![
+            ("/mount/unmount", json!({})),
+            ("/mount/listmounts", json!({"mountPoints": []})),
+        ])
+        .await;
+        app.state::<BackendManager>()
+            .activities_for(&backend.name)
+            .add(mounted_at("/mnt/a"));
+        unmount_remote_on_backend(app, backend, "/mnt/a/".into(), "drive".into())
+            .await
+            .unwrap();
+        assert_eq!(rclone.await.unwrap()[0]["mountPoint"], "/mnt/a");
     }
 
     #[tokio::test]
@@ -865,6 +943,40 @@ Connection: close
         drop((connection, listener));
         assert!(mounting.await.unwrap().is_err());
         assert!(activities.all().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_profile_that_is_mounted_is_not_mounted_again() {
+        let app = AppHandle::default();
+        app.manage(BackendManager::new());
+        // Nothing listens there: a request would fail.
+        let backend = Backend::new_remote("NAS", "127.0.0.1", 1);
+        let config = json!({"rclone": {"fs": "drive:", "mountPoint": "/mnt/a"}});
+        let mut params = MountParams::from_config("drive".into(), &config, &json!({})).unwrap();
+        params.backend = Some(backend);
+        params.launch.starter = Some(Starter::profile("daily"));
+        let activities = app.state::<BackendManager>().activities_for("NAS");
+        let mount = |state| {
+            let resource = Resource::Mount {
+                mount_point: "/mnt/a".into(),
+                mounted_on: None,
+                mount_type: None,
+            };
+            Activity {
+                state,
+                ..Activity::listed("drive:", resource, params.launch.clone())
+            }
+        };
+
+        activities.add(mount(ActivityState::Running));
+        let mounted = mount_remote(app.clone(), params.clone()).await;
+        assert_eq!(mounted.as_deref(), Ok("/mnt/a"));
+        assert_eq!(activities.all().len(), 1);
+
+        activities.reconcile(OperationType::Mount, vec![]);
+        let _starting = activities.start(mount(ActivityState::Starting));
+        let error = mount_remote(app.clone(), params.clone()).await.unwrap_err();
+        assert!(error.contains("profileAlreadyRunning"), "{error}");
     }
 
     #[test]

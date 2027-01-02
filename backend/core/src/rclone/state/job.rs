@@ -178,21 +178,37 @@ impl JobCache {
     /// that runs under this id, or one of this group. A group names one job of the cache, and the
     /// calls of a batch run in its group as jobs of rclone of their own, so they are the job
     /// that started them. The check and the insertion are one step, so a job the app registers
-    /// meanwhile is not listed twice. Returns whether it was added.
-    pub(crate) async fn adopt_job(&self, job: JobInfo) -> bool {
+    /// meanwhile is not listed twice. A job that failed only because rclone stopped answering runs
+    /// again, with what the cache knew of it. Returns whether the job has to be followed.
+    pub(crate) async fn adopt_job(&self, mut job: JobInfo) -> bool {
         let jobid = job.jobid;
-        let event = JobChangeEvent::changed(&job, false);
-        {
+        let event = {
             let mut jobs = self.jobs.write().await;
-            if jobs
+            if let Some(known) = jobs.get(&jobid).filter(|known| {
+                known.group == job.group
+                    && known
+                        .error
+                        .as_deref()
+                        .is_some_and(|error| error.contains("backendErrors.job.monitoringFailed"))
+            }) {
+                job = JobInfo {
+                    stats_revision: known.stats_revision + 1,
+                    status: JobStatus::Running,
+                    error: None,
+                    end_time: None,
+                    ..known.clone()
+                };
+            } else if jobs
                 .get(&jobid)
                 .is_some_and(|known| known.status.is_running())
                 || jobs.values().any(|known| known.group == job.group)
             {
                 return false;
             }
+            let event = JobChangeEvent::changed(&job, false);
             jobs.insert(jobid, job);
-        }
+            event
+        };
         crate::services::bridge::emit(JOB_CACHE_CHANGED, event);
         true
     }
@@ -216,6 +232,8 @@ impl JobCache {
         self.jobs.read().await.get(&jobid)?.report.clone()
     }
 
+    /// Removes a job and the finished jobs under it. One that still runs stays, see
+    /// [`relink_parents`].
     pub async fn delete_job(&self, jobid: u64, app: Option<&AppHandle>) -> Result<(), String> {
         let mut ids_to_delete = vec![jobid];
         let mut seen = HashSet::from([jobid]);
@@ -224,7 +242,9 @@ impl JobCache {
         let mut jobs = self.jobs.write().await;
         let mut children_by_parent: HashMap<u64, Vec<u64>> = HashMap::new();
         for job in jobs.values() {
-            if let Some(parent_id) = job.parent_job_id {
+            if let Some(parent_id) = job.parent_job_id
+                && job.status.is_finished()
+            {
                 children_by_parent
                     .entry(parent_id)
                     .or_default()
@@ -416,6 +436,32 @@ impl JobCache {
                 .map(|request| Arc::new(request.after_failure(output)));
         })
         .await
+    }
+
+    /// Takes the request of a failed or stopped job for its retry; None when it has none.
+    pub(crate) async fn take_retry_request(
+        &self,
+        jobid: u64,
+    ) -> Result<Option<Arc<crate::rclone::commands::job::JobRequest>>, String> {
+        let mut request = None;
+        self.update_job_for_execution(jobid, None, |j| {
+            if matches!(j.status, JobStatus::Failed | JobStatus::Stopped) {
+                request = j.request.take();
+            }
+        })
+        .await?;
+        Ok(request)
+    }
+
+    /// Gives the request back after its retry could not start.
+    pub(crate) async fn restore_retry_request(
+        &self,
+        jobid: u64,
+        request: Arc<crate::rclone::commands::job::JobRequest>,
+    ) {
+        let _ = self
+            .update_job_for_execution(jobid, None, |j| j.request = Some(request))
+            .await;
     }
 
     pub async fn stop_job(&self, jobid: u64) -> Result<(), String> {
@@ -715,7 +761,8 @@ impl JobCache {
 }
 
 /// Updates the remaining parents of `removed` jobs, whose rows linked to them, and returns the
-/// change of each parent that changed.
+/// change of each parent that changed. A running job whose parent was removed becomes a job of its
+/// own, as the lists leave out the jobs under another one and it has to stay there to be stopped.
 fn relink_parents(jobs: &mut HashMap<u64, JobInfo>, removed: &[JobInfo]) -> Vec<JobChangeEvent> {
     let parents: HashSet<u64> = removed.iter().filter_map(|job| job.parent_job_id).collect();
     let mut changed = Vec::new();
@@ -726,6 +773,14 @@ fn relink_parents(jobs: &mut HashMap<u64, JobInfo>, removed: &[JobInfo]) -> Vec<
                     .map(|job| JobChangeEvent::changed(job, false)),
             );
         }
+    }
+    let removed: HashSet<u64> = removed.iter().map(|job| job.jobid).collect();
+    for job in jobs.values_mut().filter(|job| {
+        job.status.is_running() && job.parent_job_id.is_some_and(|id| removed.contains(&id))
+    }) {
+        job.parent_job_id = None;
+        job.stats_revision += 1;
+        changed.push(JobChangeEvent::changed(job, false));
     }
     changed
 }
@@ -876,6 +931,13 @@ mod tests {
         assert!(succeeded.request.is_none());
         assert_eq!(retryable(&succeeded), serde_json::json!(false));
         assert!(cache.get_job(2).await.unwrap().request.is_some());
+
+        // A retry takes the request along, and brings it back when it could not start.
+        assert!(cache.take_retry_request(1).await.unwrap().is_none());
+        let taken = cache.take_retry_request(2).await.unwrap().unwrap();
+        assert!(cache.take_retry_request(2).await.unwrap().is_none());
+        cache.restore_retry_request(2, taken).await;
+        assert!(cache.take_retry_request(2).await.unwrap().is_some());
     }
 
     #[tokio::test]
@@ -1133,6 +1195,40 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_job_given_up_during_an_outage_runs_again_once_rclone_still_has_it() {
+        let cache = JobCache::new();
+        let listed = JobInfo {
+            jobid: 1,
+            group: "rcm/a".into(),
+            source: vec!["drive:photos".into()],
+            ..JobInfo::for_test()
+        };
+        // What rclone tells of it has no source.
+        let running = JobInfo {
+            source: vec![],
+            ..listed.clone()
+        };
+        cache.add_job(listed).await;
+        cache
+            .complete_job(1, false, Some("a real failure".into()))
+            .await
+            .unwrap();
+        assert!(!cache.adopt_job(running.clone()).await);
+
+        let gave_up =
+            crate::localized_error!("backendErrors.job.monitoringFailed", "error" => "refused");
+        cache
+            .update_job_for_execution(1, None, |job| job.error = Some(gave_up))
+            .await
+            .unwrap();
+        assert!(cache.adopt_job(running).await);
+        let job = cache.get_job(1).await.unwrap();
+        assert_eq!(job.status, JobStatus::Running);
+        assert_eq!((job.error, job.end_time), (None, None));
+        assert_eq!(job.source, ["drive:photos"]);
+    }
+
+    #[tokio::test]
     async fn a_wait_ends_with_the_job_and_at_once_when_it_is_removed() {
         let cache = Arc::new(JobCache::new());
         cache.add_job(JobInfo::for_test()).await;
@@ -1351,8 +1447,10 @@ mod tests {
         first.parent_job_id = Some(2);
         let mut second = mock_job(2, "drive:", JobType::Copy, None);
         second.parent_job_id = Some(1);
-        cache.add_job(first).await;
-        cache.add_job(second).await;
+        for mut job in [first, second] {
+            job.status = JobStatus::Completed;
+            cache.add_job(job).await;
+        }
         cache
             .add_job(mock_job(3, "other:", JobType::Copy, None))
             .await;
@@ -1568,11 +1666,38 @@ mod tests {
 
         assert_eq!(cache.get_jobs().await.len(), 4);
 
+        for id in [2, 3] {
+            cache.complete_job(id, true, None).await.unwrap();
+        }
         // Delete parent job, should delete child and grandchild
         assert!(cache.delete_job(1, None).await.is_ok());
         let remaining = cache.get_jobs().await;
         assert_eq!(remaining.len(), 1);
         assert_eq!(remaining[0].jobid, 4);
+    }
+
+    #[tokio::test]
+    async fn a_repair_that_still_runs_stays_listed_when_its_check_is_removed() {
+        let cache = JobCache::new();
+        for parent in [1, 3] {
+            cache
+                .add_job(mock_job(parent, "gdrive:", JobType::Check, None))
+                .await;
+            cache.complete_job(parent, true, None).await.unwrap();
+            let mut repair = mock_job(parent + 1, "gdrive:", JobType::Copy, None);
+            repair.parent_job_id = Some(parent);
+            cache.add_job(repair).await;
+        }
+
+        cache.delete_job(1, None).await.unwrap();
+        cache.delete_matching(|job| job.jobid == 3, None).await;
+
+        assert_eq!(cache.get_jobs().await.len(), 2);
+        for repair in [2, 4] {
+            let repair = cache.get_job(repair).await.unwrap();
+            assert!(repair.status.is_running());
+            assert_eq!(repair.parent_job_id, None);
+        }
     }
 
     #[tokio::test]

@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ComponentRef } from '@angular/core';
+import { ComponentRef, signal } from '@angular/core';
 import { provideTranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsPanelConfig } from '@app/types';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
@@ -32,7 +31,7 @@ describe('SettingsPanelComponent', () => {
         {
           provide: AppSettingsService,
           useValue: {
-            selectSetting: vi.fn().mockReturnValue(of({ value: false })),
+            restrictMode: signal(false),
             isTrayAvailable: vi.fn().mockReturnValue(true),
           },
         },

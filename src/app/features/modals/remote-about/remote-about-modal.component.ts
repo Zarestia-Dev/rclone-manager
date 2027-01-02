@@ -33,6 +33,7 @@ import {
 
 import { PillDirective } from '../../../shared/directives/pill.directive';
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
+import { percent } from 'src/app/shared/utils/job-monitor.util';
 export interface MetadataItem {
   Help?: string;
   Type?: string;
@@ -98,9 +99,8 @@ export class RemoteAboutModalComponent implements OnInit {
   readonly diskUsage = this.capacity.usage(this.normalizedName);
 
   readonly usedPercentage = computed(() => {
-    const usage = this.diskUsage();
-    if (!usage || !usage.total || usage.used === undefined) return 0;
-    return Math.min(100, Math.max(0, Math.round((usage.used / usage.total) * 100)));
+    const { used = 0, total = 0 } = this.diskUsage() ?? {};
+    return Math.round(percent(used, total));
   });
 
   // Derived computed signals — strongly typed

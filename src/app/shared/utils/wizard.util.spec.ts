@@ -545,6 +545,10 @@ describe('sharing helpers', () => {
     expect(shareUrls({ hostName: '  ', addresses: ['192.168.1.20'] }, 9090)).toEqual([
       'http://192.168.1.20:9090',
     ]);
+    expect(shareUrls({ addresses: ['fd00::5', '[fd00::6]'] }, 8080)).toEqual([
+      'http://[fd00::5]:8080',
+      'http://[fd00::6]:8080',
+    ]);
     expect(shareUrls(null, 8080)).toEqual([]);
     expect(shareUrls({ addresses: [] }, 8080)).toEqual([]);
   });
@@ -921,21 +925,21 @@ describe('where the wizard keeps its setups', () => {
 
   it('keeps the profiles that exist and numbers a name that is taken', () => {
     const save = buildPlanProfile(quickRun(), {
-      mountConfigs: { 'Drive mount': { rclone: {} }, 'Drive mount-2': { rclone: {} } },
-      vfsConfigs: { 'Drive mount-3': { a: 1 } },
+      mountConfigs: { 'Drive mount': { rclone: {} }, 'Drive mount-1': { rclone: {} } },
+      vfsConfigs: { 'Drive mount-2': { a: 1 } },
     });
-    expect(save?.name).toBe('Drive mount-3');
+    expect(save?.name).toBe('Drive mount-2');
     expect(Object.keys(save?.settings['mountConfigs'] ?? {})).toEqual([
       'Drive mount',
+      'Drive mount-1',
       'Drive mount-2',
-      'Drive mount-3',
     ]);
     expect(Object.keys(save?.settings['vfsConfigs'] ?? {})).toEqual([
-      'Drive mount-3',
-      'Drive mount-3-2',
+      'Drive mount-2',
+      'Drive mount-2-1',
     ]);
-    expect(save?.settings['mountConfigs']['Drive mount-3']).toMatchObject({
-      app: { vfsProfile: 'Drive mount-3-2' },
+    expect(save?.settings['mountConfigs']['Drive mount-2']).toMatchObject({
+      app: { vfsProfile: 'Drive mount-2-1' },
     });
   });
 

@@ -22,12 +22,12 @@ import { CdkMenuModule, CdkMenuTrigger } from '@angular/cdk/menu';
 import { CdkOverlayAutoposDirective } from 'src/app/shared/directives/cdk-overlay-autopos.directive';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { toSignal, toObservable } from '@angular/core/rxjs-interop';
-import { switchMap, startWith, map } from 'rxjs';
+import { switchMap, startWith } from 'rxjs';
 
 import {
   RcConfigOption,
   RcConfigExample,
-  SENSITIVE_KEYS,
+  isSecretName,
   SharedProfileType,
   TranslationResult,
   ChipDef,
@@ -330,12 +330,7 @@ export class JsonEditorComponent {
   readonly fieldKey = (f: RcConfigOption): string =>
     this.preferFieldName() ? f.FieldName || f.Name : optionKey(f);
 
-  readonly restrictMode = toSignal(
-    this.appSettingsService
-      .selectSetting('general.restrict')
-      .pipe(map(s => (s?.value as boolean) ?? true)),
-    { initialValue: true }
-  );
+  readonly restrictMode = this.appSettingsService.restrictMode;
 
   private readonly hostEl = inject(ElementRef<HTMLElement>);
   private readonly editorContainer = viewChild<ElementRef<HTMLElement>>('editorContainer');
@@ -1445,7 +1440,7 @@ export class JsonEditorComponent {
   private isSensitive(field?: RcConfigOption): boolean {
     if (!field) return false;
     if (field.IsPassword || field.Sensitive) return true;
-    return SENSITIVE_KEYS.some(key => field.Name.toLowerCase().includes(key.toLowerCase()));
+    return isSecretName(field.Name);
   }
 
   private lookupOption(key: string): { option: RcConfigOption; block: string } | null {

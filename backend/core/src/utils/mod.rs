@@ -13,6 +13,8 @@ pub mod json_helpers;
 pub mod logging;
 pub mod process;
 pub mod security;
+#[cfg(test)]
+pub(crate) mod test_rc;
 pub mod types;
 pub mod version;
 

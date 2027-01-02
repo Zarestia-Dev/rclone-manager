@@ -9,15 +9,13 @@ import {
   signal,
   ChangeDetectionStrategy,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
-import { map } from 'rxjs';
 
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
-import { SENSITIVE_KEYS, SettingsPanelConfig, SettingEntry, GroupedSettings } from '@app/types';
+import { isSecretName, SettingsPanelConfig, SettingEntry, GroupedSettings } from '@app/types';
 
 import { PillDirective } from '../../directives/pill.directive';
 @Component({
@@ -44,12 +42,7 @@ export class SettingsPanelComponent {
 
   readonly isExpanded = signal(false);
 
-  private readonly restrictMode = toSignal(
-    this.appSettingsService
-      .selectSetting('general.restrict')
-      .pipe(map(setting => (setting?.value as boolean) ?? true)),
-    { initialValue: true }
-  );
+  private readonly restrictMode = this.appSettingsService.restrictMode;
 
   readonly groupedSettings = computed<GroupedSettings[]>(() => {
     const rawSettings = this.config().settings ?? {};
@@ -153,8 +146,7 @@ export class SettingsPanelComponent {
     restrictedLabel: string,
     displayLabel?: string
   ): SettingEntry {
-    const isSensitive =
-      this.restrictMode() && SENSITIVE_KEYS.some(s => key.toLowerCase().includes(s));
+    const isSensitive = this.restrictMode() && isSecretName(key);
     const valueText = displayLabel ?? this.valueToString(value);
 
     return {

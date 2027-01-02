@@ -1,6 +1,6 @@
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { firstValueFrom } from 'rxjs';
+import { Subject, filter, firstValueFrom, merge, takeUntil, timer } from 'rxjs';
 import { generatePrefixedId } from 'src/app/shared/utils';
 import {
   BisyncConflict,
@@ -122,6 +122,7 @@ export class RemoteFileOperationsService extends TauriBaseService {
   private readonly _pendingWebUploads = signal<PendingWebUpload[]>([]);
   readonly pendingWebUploads = this._pendingWebUploads.asReadonly();
   private readonly cancelledUploads = new Set<string>();
+  private readonly uploadCancelled = new Subject<string>();
   private readonly uploadSessions = new Map<string, UploadSession>();
   private readonly tabId = generatePrefixedId('tab');
 
@@ -140,14 +141,14 @@ export class RemoteFileOperationsService extends TauriBaseService {
   }
 
   /**
-   * Stops a browser upload and removes the files the server staged for it: one being sent stops
-   * at its next request, a paused one at once.
+   * Stops a browser upload and removes the files the server staged for it.
    */
   cancelWebUpload(group: string): void {
     const upload = this._pendingWebUploads().find(item => item.group === group);
     if (!upload) return;
     if (!upload.paused) {
       this.cancelledUploads.add(group);
+      this.uploadCancelled.next(group);
       return;
     }
     const session = this.uploadSessions.get(group);
@@ -193,14 +194,22 @@ export class RemoteFileOperationsService extends TauriBaseService {
     return this.sendAndFinish(group, session, await this.uploadLimits());
   }
 
-  private async uploadRequest<T>(method: string, url: string, body?: unknown): Promise<T> {
+  /** A request made for `group` is dropped when the user cancels that upload. */
+  private async uploadRequest<T>(
+    method: string,
+    url: string,
+    body?: unknown,
+    group?: string
+  ): Promise<T> {
     let response: UploadResponse<T>;
     try {
       response = await firstValueFrom(
-        this.http.request<UploadResponse<T>>(method, `${this.apiClient.getApiBase()}/${url}`, {
-          body,
-          withCredentials: true,
-        })
+        this.http
+          .request<UploadResponse<T>>(method, `${this.apiClient.getApiBase()}/${url}`, {
+            body,
+            withCredentials: true,
+          })
+          .pipe(takeUntil(this.uploadCancelled.pipe(filter(cancelled => cancelled === group))))
       );
     } catch (error) {
       if (error instanceof HttpErrorResponse) {
@@ -569,15 +578,16 @@ export class RemoteFileOperationsService extends TauriBaseService {
         this.setPaused(group, session);
         return 'paused';
       }
-      const finished = await this.uploadRequest<boolean>(
-        'POST',
-        `upload/sessions/${session.id}/finish`
+      // The server starts the transfer once, however often it is asked.
+      const finished = await this.sendWithRetries(
+        group,
+        () => this.uploadRequest<boolean>('POST', `upload/sessions/${session.id}/finish`),
+        () => false
       );
       this.endUpload(group);
       return finished ? 'finished' : 'running';
     } catch (error) {
       if (error instanceof UploadRequestError && RETRY_STATUSES.has(error.status)) {
-        this.cancelledUploads.delete(group);
         this.setPaused(group, session);
         return 'paused';
       }
@@ -719,6 +729,7 @@ export class RemoteFileOperationsService extends TauriBaseService {
       this.throwIfCancelled(upload.group);
       const part: { files: object[]; emptyDirs: string[] } = { files: [], emptyDirs: [] };
       await this.sendWithRetries(
+        upload.group,
         () => {
           // Built at each attempt, so a part refused as too large is sent again smaller.
           part.files = [];
@@ -787,11 +798,13 @@ export class RemoteFileOperationsService extends TauriBaseService {
         const offset = entry.received;
         // The server answers how much of the file it has, also when this chunk was a repeat.
         entry.received = await this.sendWithRetries(
+          group,
           () =>
             this.uploadRequest<number>(
               'PUT',
               `upload/sessions/${session.id}/files/${index}?offset=${offset}`,
-              file.slice(offset, offset + chunkSize)
+              file.slice(offset, offset + chunkSize),
+              group
             ),
           shrink
         );
@@ -818,16 +831,27 @@ export class RemoteFileOperationsService extends TauriBaseService {
    * Sends a request again while the network or a proxy loses it, waiting longer each time. After a
    * 413, `shrink` makes the next attempt smaller and returns false when it cannot.
    */
-  private async sendWithRetries<T>(send: () => Promise<T>, shrink: () => boolean): Promise<T> {
+  private async sendWithRetries<T>(
+    group: string,
+    send: () => Promise<T>,
+    shrink: () => boolean
+  ): Promise<T> {
     let failures = 0;
     for (;;) {
       try {
         return await send();
       } catch (error) {
+        this.throwIfCancelled(group);
         const status = error instanceof UploadRequestError ? error.status : -1;
         if (status === 413 && shrink()) continue;
         if (!RETRY_STATUSES.has(status) || ++failures > REQUEST_RETRIES) throw error;
-        await new Promise(resolve => setTimeout(resolve, Math.min(1000 * 2 ** failures, 30_000)));
+        await firstValueFrom(
+          merge(
+            timer(Math.min(1000 * 2 ** failures, 30_000)),
+            this.uploadCancelled.pipe(filter(cancelled => cancelled === group))
+          )
+        );
+        this.throwIfCancelled(group);
       }
     }
   }

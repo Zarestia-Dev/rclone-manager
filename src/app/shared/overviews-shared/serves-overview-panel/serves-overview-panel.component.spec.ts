@@ -65,6 +65,7 @@ describe('ServesOverviewPanelComponent', () => {
       backends: signal([{ name: 'Local', isLocal: true, os: 'linux' }]),
       activeBackend: signal('Local'),
       isWindows: signal(false),
+      rcloneHost: signal('127.0.0.1'),
     };
 
     await TestBed.configureTestingModule({

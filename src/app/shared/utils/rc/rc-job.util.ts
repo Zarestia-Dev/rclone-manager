@@ -1,3 +1,5 @@
+import { percent } from '../job-monitor.util';
+
 export interface RcJobView {
   finished: boolean;
   success: boolean;
@@ -56,6 +58,6 @@ export function toJobProgress(body: unknown): RcJobProgress | null {
     totalTransfers,
     checks,
     errors: num(b['errors']),
-    percent: totalBytes > 0 ? Math.min(100, Math.round((bytes / totalBytes) * 100)) : null,
+    percent: totalBytes > 0 ? Math.round(percent(bytes, totalBytes)) : null,
   };
 }

@@ -288,13 +288,7 @@ export class WizardService extends TauriBaseService {
 
   /** Whether a local folder is known not to exist; false when that cannot be told. */
   async isLocalFolderMissing(dir: string): Promise<boolean> {
-    const { root, relative } = this.paths.splitLocalForStat(dir.trim());
-    if (!relative) return false;
-    try {
-      return (await this.fileOps.getStat(root, relative, NAMES_ONLY, ORIGIN)).item === null;
-    } catch {
-      return false;
-    }
+    return this.isMissing(this.paths.splitLocalForStat(dir.trim()));
   }
 
   /** Reads the top folder of a cloud; throws what rclone says when it cannot. */
@@ -449,7 +443,7 @@ export class WizardService extends TauriBaseService {
   private async isMissing({ root, relative }: FolderRef): Promise<boolean> {
     if (!relative) return false;
     try {
-      return (await this.fileOps.getStat(root, relative, undefined, ORIGIN)).item === null;
+      return (await this.fileOps.getStat(root, relative, NAMES_ONLY, ORIGIN)).item === null;
     } catch {
       return false;
     }

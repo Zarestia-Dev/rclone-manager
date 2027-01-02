@@ -17,7 +17,7 @@ import {
   OPERATION_REGISTRY,
   PrimaryActionType,
   REMOTE_CONFIG_KEYS,
-  SENSITIVE_KEYS,
+  isSecretName,
   Remote,
   FlagType,
   TEMPLATE_CATEGORIES,
@@ -138,7 +138,7 @@ export class TemplateManagerModalComponent {
 
   /** A password or key is not shown, not even obscured: that is reversible. */
   private displayValue(key: string, value: unknown): string {
-    if (SENSITIVE_KEYS.some(sensitive => key.toLowerCase().includes(sensitive))) return '•••';
+    if (isSecretName(key)) return '•••';
     return typeof value === 'object' ? JSON.stringify(value) : String(value);
   }
 

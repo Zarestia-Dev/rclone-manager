@@ -78,6 +78,12 @@ impl QuickRun {
         self.app_number("watchDelay")
     }
 
+    /// Seconds after the first change at which the watcher runs in any case; `None` or 0 is never.
+    #[must_use]
+    pub fn watch_max_wait(&self) -> Option<u64> {
+        self.app_number("watchMaxWait")
+    }
+
     #[must_use]
     pub fn watch_changed_only(&self) -> bool {
         self.app_flag("watchChangedOnly")
@@ -309,8 +315,11 @@ mod tests {
         assert_eq!(none.watch_delay(), None);
         assert!(!none.watch_changed_only());
 
-        let set = with_config(json!({"app": {"watchDelay": 7, "watchChangedOnly": true}}));
+        let set = with_config(
+            json!({"app": {"watchDelay": 7, "watchMaxWait": 60, "watchChangedOnly": true}}),
+        );
         assert_eq!(set.watch_delay(), Some(7));
+        assert_eq!(set.watch_max_wait(), Some(60));
         assert!(set.watch_changed_only());
 
         let wrong_types =

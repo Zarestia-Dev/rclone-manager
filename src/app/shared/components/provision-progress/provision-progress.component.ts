@@ -4,6 +4,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { TranslatePipe } from '@ngx-translate/core';
 import { FormatFileSizePipe, FormatNumberPipe } from '@app/pipes';
 import { ProvisionProgressPayload } from '@app/types';
+import { percent } from 'src/app/shared/utils/job-monitor.util';
 
 @Component({
   selector: 'app-provision-progress',
@@ -23,7 +24,6 @@ export class ProvisionProgressComponent {
 
   readonly percentage = computed(() => {
     const prog = this.progress();
-    if (!prog || !prog.totalBytes || prog.totalBytes <= 0) return null;
-    return Math.min(100, Math.max(0, (prog.downloadedBytes / prog.totalBytes) * 100));
+    return prog?.totalBytes ? percent(prog.downloadedBytes, prog.totalBytes) : null;
   });
 }

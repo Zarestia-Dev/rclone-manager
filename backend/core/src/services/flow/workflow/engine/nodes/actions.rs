@@ -81,17 +81,25 @@ pub(crate) async fn handle_exec_script_node(
         cmd.current_dir(dir);
     }
 
+    #[cfg(unix)]
+    cmd.process_group(0);
+    let spawn_failed = |error: std::io::Error| {
+        crate::localized_error!(
+            "backendErrors.workflow.spawnFailed",
+            "command" => config["command"].as_str().unwrap_or_default(),
+            "error" => error
+        )
+    };
+    let child = cmd.spawn().map_err(spawn_failed)?;
+    let pid = child.id();
+    let finished = child.wait_with_output();
+    tokio::pin!(finished);
     let output = tokio::select! {
-        res = cmd.output() => {
-            res.map_err(|e| {
-                crate::localized_error!(
-                    "backendErrors.workflow.spawnFailed",
-                    "command" => config["command"].as_str().unwrap_or_default(),
-                    "error" => e
-                )
-            })?
-        }
+        output = &mut finished => output.map_err(spawn_failed)?,
         () = cancel.cancelled() => {
+            if let Some(pid) = pid {
+                kill_tree(pid).await;
+            }
             return Err(crate::localized_error!("backendErrors.workflow.cancelled"));
         }
     };
@@ -127,6 +135,7 @@ pub(crate) async fn handle_exec_script_node(
         "summary": summary,
         "success": is_success,
         "status": if is_success { "success" } else { "failed" },
+        "tolerated": !is_success && !fail_on_error,
     });
 
     if !is_success && fail_on_error {
@@ -138,6 +147,23 @@ pub(crate) async fn handle_exec_script_node(
     }
 
     Ok(NodeExecutionOutput::new(result_json))
+}
+
+/// Ends a script's shell together with the programs it started, which would otherwise go on.
+/// The shell leads a process group of its own.
+#[cfg(unix)]
+async fn kill_tree(pid: u32) {
+    // SAFETY: only sends a signal. The shell is not waited for yet, so its id is still its own.
+    unsafe { libc::kill(-(pid as libc::pid_t), libc::SIGKILL) };
+}
+
+#[cfg(windows)]
+async fn kill_tree(pid: u32) {
+    let pid = pid.to_string();
+    let _ = crate::utils::process::command::command("taskkill")
+        .args(["/T", "/F", "/PID", &pid])
+        .status()
+        .await;
 }
 
 /// Writes a line to the application log on behalf of the workflow.
@@ -315,6 +341,37 @@ mod tests {
         assert!(stdout.contains("hello_from_test"));
     }
 
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_stopped_script_leaves_no_program_running() {
+        let directory = tempfile::tempdir().unwrap();
+        let ticks = directory.path().join("ticks");
+        let count = || std::fs::read_to_string(&ticks).unwrap_or_default().len();
+        let config = json!({
+            "command": "(while true; do printf x >> ticks; sleep 0.05; done) | cat",
+            "workingDir": directory.path(),
+        });
+        let cancel = CancellationToken::new();
+        let line =
+            crate::services::flow::workflow::shell::shell_line(&script_line(&config), |_| None);
+        let script = handle_exec_script_node(&config, line, &cancel, false);
+        let stop = async {
+            while count() < 2 {
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            }
+            cancel.cancel();
+        };
+        let (stopped, ()) = tokio::join!(script, stop);
+        assert!(
+            stopped
+                .unwrap_err()
+                .contains("backendErrors.workflow.cancelled")
+        );
+        let at_stop = count();
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        assert_eq!(count(), at_stop);
+    }
+
     #[tokio::test]
     async fn test_exec_script_fail_on_error_true() {
         let config = json!({
@@ -340,6 +397,7 @@ mod tests {
             .expect("should not error when failOnError is false");
 
         assert_eq!(result.value["success"], false);
+        assert!(!super::super::failed(&result.value));
         assert_ne!(result.value["exitCode"], 0);
     }
 }

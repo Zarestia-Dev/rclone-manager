@@ -317,7 +317,7 @@ impl From<&super::jobs::JobInfo> for JobStatsUpdatedEvent {
             backend_name: job.backend_name.clone(),
             execute_id: job.execute_id.clone(),
             stats_revision: job.stats_revision,
-            stats: job.stats.clone().unwrap_or(serde_json::Value::Null),
+            stats: job.listed_stats().unwrap_or(serde_json::Value::Null),
         }
     }
 }

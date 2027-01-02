@@ -238,10 +238,35 @@ describe('RemoteFileOperationsService uploads', () => {
     (await next('/api/upload/sessions')).flush(ok('s1'));
     const chunk = await next('/api/upload/sessions/s1/files/0?offset=0');
     service.cancelWebUpload(service.pendingWebUploads()[0].group);
-    chunk.flush(ok(5));
+    expect(chunk.cancelled).toBe(true);
     expect(await result).toBe('cancelled');
     (await next('/api/upload/sessions/s1')).flush(ok(null));
     expect(service.pendingWebUploads()).toEqual([]);
+  });
+
+  it('stops an upload that waits for a lost connection as soon as it is cancelled', async () => {
+    vi.useFakeTimers();
+    const result = service.uploadWebFilesBatch('drive:', '', [files[0]]);
+    (await next('/api/upload/sessions')).flush(ok('s1'));
+    (await next('/api/upload/sessions/s1/files/0?offset=0')).error(new ProgressEvent('error'));
+    await vi.advanceTimersByTimeAsync(100);
+    service.cancelWebUpload(service.pendingWebUploads()[0].group);
+    expect(await result).toBe('cancelled');
+    (await next('/api/upload/sessions/s1')).flush(ok(null));
+    expect(service.pendingWebUploads()).toEqual([]);
+  });
+
+  it('asks again whether the transfer started when that answer was lost', async () => {
+    vi.useFakeTimers();
+    const result = service.uploadWebFilesBatch('drive:', '', [], undefined, ['empty']);
+    (await next('/api/upload/sessions')).flush(ok('s1'));
+    (await next('/api/upload/sessions/s1/finish')).flush('', {
+      status: 504,
+      statusText: 'Gateway Timeout',
+    });
+    await vi.advanceTimersByTimeAsync(2000);
+    (await next('/api/upload/sessions/s1/finish')).flush(ok(false));
+    expect(await result).toBe('running');
   });
 
   it('pauses an upload whose connection stays lost and continues it from the server position', async () => {

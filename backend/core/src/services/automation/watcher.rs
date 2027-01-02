@@ -76,6 +76,7 @@ struct WatchConfig {
     args: AutomationArgs,
     operation: Option<OperationType>,
     delay: u64,
+    max_wait: u64,
     changed_only: bool,
     patterns: Vec<String>,
 }
@@ -144,13 +145,16 @@ impl WatcherManager {
                 args: automation.args.clone(),
                 operation: automation.automation_type,
                 delay: automation.watch_delay,
+                max_wait: automation.watch_max_wait,
                 changed_only: automation.watch_changed_only,
                 patterns: globs,
             };
+            let mut started_now = false;
             if sessions
                 .get(&automation.id)
                 .is_none_or(|session| session.config != config || session.task.is_finished())
             {
+                started_now = true;
                 // Drop the old loop before replacement, including its buffered events.
                 sessions.remove(&automation.id);
                 // Registering a recursive watch walks the whole tree; keep that off the runtime threads.
@@ -168,7 +172,8 @@ impl WatcherManager {
                     Err(error) => errors.push(error),
                 }
             }
-            if let Some(session) = sessions.get(&automation.id) {
+            // One that was already running is not what the user is changing.
+            if let Some(session) = sessions.get(&automation.id).filter(|_| started_now) {
                 errors.extend(session.failures.iter().cloned());
                 let roots = session.pending_roots.lock();
                 if !roots.is_empty() {
@@ -250,10 +255,11 @@ fn start_watch_session(
             "backendErrors.automation.noLocalPaths"
         ));
     }
-    let (tx, rx) = tokio::sync::mpsc::channel::<notify::Result<Event>>(200);
+    // Never full: `watch` and `unwatch` wait for the thread that sends here, so it must not wait too.
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<notify::Result<Event>>();
     let mut watcher = RecommendedWatcher::new(
         move |event| {
-            let _ = tx.blocking_send(event);
+            let _ = tx.send(event);
         },
         notify::Config::default(),
     )
@@ -317,12 +323,16 @@ fn parents_to_watch(roots: &[String]) -> Vec<&Path> {
 /// syncing every root covers them all, and the set no longer grows with the size of the change.
 const MAX_TRACKED_CHANGES: usize = 10_000;
 
-/// Changed paths waiting for their quiet period, and the ones handed to the running automation.
+/// Changed paths waiting for their quiet period, and the ones handed to an automation that has not
+/// succeeded since.
 struct Changes {
     roots: Vec<PathBuf>,
     waiting: HashSet<PathBuf>,
+    first_change: Option<Instant>,
     last_change: Option<Instant>,
     submitted: HashSet<PathBuf>,
+    /// How often the automation had succeeded when `submitted` was handed to it.
+    successes: u64,
 }
 
 impl Changes {
@@ -330,26 +340,46 @@ impl Changes {
         Self {
             roots: roots.iter().map(PathBuf::from).collect(),
             waiting: HashSet::new(),
+            first_change: None,
             last_change: None,
             submitted: HashSet::new(),
+            successes: 0,
         }
     }
 
     fn add(&mut self, paths: impl IntoIterator<Item = PathBuf>) {
+        let now = Instant::now();
+        if self.waiting.is_empty() {
+            self.first_change = Some(now);
+        }
         self.waiting.extend(paths);
+        self.limit();
+        self.last_change = Some(now);
+    }
+
+    fn limit(&mut self) {
         if self.waiting.len() > MAX_TRACKED_CHANGES {
             self.waiting = self.roots.iter().cloned().collect();
         }
-        self.last_change = Some(Instant::now());
     }
 
-    fn is_quiet(&self, delay: u64) -> bool {
-        self.last_change
-            .is_some_and(|time| time.elapsed() >= Duration::from_secs(delay))
+    /// Nothing changed for `delay` seconds, or the first change waits for `max_wait` of them
+    /// (0 for no limit) while files keep changing.
+    fn is_due(&self, delay: u64, max_wait: u64) -> bool {
+        let passed = |since: Option<Instant>, seconds| {
+            since.is_some_and(|time| time.elapsed() >= Duration::from_secs(seconds))
+        };
+        passed(self.last_change, delay) || (max_wait > 0 && passed(self.first_change, max_wait))
     }
 
     /// Hands out the waiting paths; they come back through `retry` if the run does not happen.
-    fn submit(&mut self) -> HashSet<PathBuf> {
+    /// Those of a run that failed or was stopped go along: a run may sync only what it is given.
+    fn submit(&mut self, successes: u64) -> HashSet<PathBuf> {
+        if successes == self.successes {
+            self.waiting.extend(std::mem::take(&mut self.submitted));
+            self.limit();
+        }
+        self.successes = successes;
         self.submitted = std::mem::take(&mut self.waiting);
         self.submitted.clone()
     }
@@ -365,7 +395,7 @@ async fn watch_loop(
     id: String,
     config: WatchConfig,
     roots: Vec<String>,
-    mut events: tokio::sync::mpsc::Receiver<notify::Result<Event>>,
+    mut events: tokio::sync::mpsc::UnboundedReceiver<notify::Result<Event>>,
     mut watcher: RecommendedWatcher,
     pending_roots: PendingRoots,
 ) {
@@ -377,6 +407,7 @@ async fn watch_loop(
     let mut awake: Option<AwakeHold> = None;
     let mut resolved = HashMap::new();
     resolve_roots(&roots, &mut resolved);
+    let (mut lost, mut rewatched) = (false, false);
     loop {
         // A missing root alone does not keep the device awake: it may stay missing for days.
         let waiting = !changes.waiting.is_empty() || in_flight.is_some();
@@ -398,6 +429,7 @@ async fn watch_loop(
                             .collect();
                         event
                     });
+                    lost |= event.as_ref().is_ok_and(Event::need_rescan);
                     record_event(event, &roots, &globs, &mut watcher, &pending_roots, &mut changes, &id);
                 }
             },
@@ -405,7 +437,14 @@ async fn watch_loop(
                 retry_missing_roots(&mut watcher, &pending_roots, &mut changes);
                 resolve_roots(&roots, &mut resolved);
                 settle_run(&mut in_flight, &mut changes, &id).await;
-                if in_flight.is_some() || !changes.is_quiet(config.delay) || changes.waiting.is_empty() {
+                if in_flight.is_some() || !changes.is_due(config.delay, config.max_wait) || changes.waiting.is_empty() {
+                    continue;
+                }
+                // Folders made while events were lost are not watched yet. Watching them makes events
+                // of its own and can lose some of those too, so that is done once before a run.
+                rewatched = std::mem::take(&mut lost) && !rewatched;
+                if rewatched {
+                    watch_new_folders(&mut watcher, &roots, &mut changes);
                     continue;
                 }
                 if !start_run(&app, &id, &config, &mut changes, &mut in_flight).await {
@@ -462,6 +501,12 @@ fn record_event(
             return;
         }
     };
+    if event.need_rescan() {
+        // The system dropped events, so anything under a root could have changed.
+        log::warn!("Watcher {id}: events were lost, looking at everything again");
+        changes.add(roots.iter().map(PathBuf::from));
+        return;
+    }
     if matches!(event.kind, EventKind::Access(_) | EventKind::Other) {
         return;
     }
@@ -479,14 +524,33 @@ fn record_event(
             }
         }
     }
+    // A folder moved in is one event, without any for the files in it.
+    let arrived = matches!(
+        event.kind,
+        EventKind::Create(_) | EventKind::Modify(notify::event::ModifyKind::Name(_))
+    );
     let accepted: Vec<PathBuf> = event
         .paths
         .into_iter()
-        .filter(|path| accepts_path(path, roots, globs))
+        .filter(|path| {
+            accepts_path(path, roots, globs) || (arrived && holds_accepted(path, roots, globs))
+        })
         .collect();
     if !accepted.is_empty() {
         changes.add(accepted);
     }
+}
+
+fn watch_new_folders(watcher: &mut RecommendedWatcher, roots: &[String], changes: &mut Changes) {
+    // Elsewhere the system itself covers new folders.
+    if cfg!(any(target_os = "linux", target_os = "android")) {
+        for root in roots {
+            if let Err(error) = watcher.watch(Path::new(root), RecursiveMode::Recursive) {
+                log::warn!("{root} is not watched completely: {error}");
+            }
+        }
+    }
+    changes.last_change = Some(Instant::now());
 }
 
 /// A later mkdir of a missing root is picked up without another settings edit.
@@ -525,15 +589,13 @@ async fn settle_run(
         .map_err(|error| error.to_string())
         .and_then(|run| run)
     {
-        Ok(true) => changes.submitted.clear(),
+        // It may still fail: the next run asks whether it did.
+        Ok(true) => {}
         // Skipped (busy, another backend, ...): the changes still wait for a run.
         Ok(false) => changes.retry(),
         // The failure is recorded on the automation. Starting again for the same changes
         // would only repeat it, until a new file event brings new changes.
-        Err(error) => {
-            log::error!("Watcher {id}: {error}");
-            changes.submitted.clear();
-        }
+        Err(error) => log::error!("Watcher {id}: {error}"),
     }
 }
 
@@ -557,7 +619,7 @@ async fn start_run(
     }
     let trigger = WatchTrigger {
         args: config.args.clone(),
-        changed_paths: changes.submit(),
+        changed_paths: changes.submit(automation.success_count),
     };
     let (app, id) = (app.clone(), id.to_owned());
     *in_flight = Some(crate::utils::spawn(async move {
@@ -630,6 +692,17 @@ fn accepts_path(path: &Path, roots: &[String], globs: &[Glob]) -> bool {
         }
     }
     !has_include || included
+}
+
+/// Whether a folder under a root has a file in it that the patterns accept.
+fn holds_accepted(folder: &Path, roots: &[String], globs: &[Glob]) -> bool {
+    !globs.is_empty()
+        && roots.iter().any(|root| folder.starts_with(root))
+        && folder.is_dir()
+        && walkdir::WalkDir::new(folder)
+            .into_iter()
+            .flatten()
+            .any(|entry| entry.file_type().is_file() && accepts_path(entry.path(), roots, globs))
 }
 
 fn match_parts(pattern: &[GlobPart], segments: &[&str]) -> bool {
@@ -884,6 +957,8 @@ mod tests {
         tokio::task::yield_now().await;
         assert!(original.is_finished());
         assert_eq!(manager.sessions.read().await[&id].config.delay, 7);
+        // Changing something else must not report the folder this one still waits for.
+        manager.sync_watchers(app.clone()).await.unwrap();
         std::fs::create_dir(&missing).unwrap();
         tokio::time::timeout(std::time::Duration::from_secs(3), async {
             loop {
@@ -1109,6 +1184,24 @@ mod tests {
     }
 
     #[test]
+    fn files_that_keep_changing_run_at_the_limit_when_one_is_set() {
+        let ago = |seconds| Instant::now().checked_sub(Duration::from_secs(seconds));
+        let mut changes = Changes::new(&["/r".to_string()]);
+        changes.add([PathBuf::from("/r/app.log")]);
+        changes.first_change = ago(60);
+        // Another change just now: no quiet period, and the first one keeps its time.
+        changes.add([PathBuf::from("/r/app.log")]);
+        assert!(!changes.is_due(5, 0), "no limit: waits for quiet");
+        assert!(!changes.is_due(5, 300));
+        assert!(changes.is_due(5, 30));
+
+        // The next run counts from the first change after this one.
+        changes.submit(0);
+        changes.add([PathBuf::from("/r/app.log")]);
+        assert!(!changes.is_due(5, 30));
+    }
+
+    #[test]
     fn too_many_changes_collapse_into_the_roots() {
         let mut changes = Changes::new(&["/r".to_string(), "/s".to_string()]);
         changes.add((0..MAX_TRACKED_CHANGES + 1).map(|n| PathBuf::from(format!("/r/{n}"))));
@@ -1119,6 +1212,21 @@ mod tests {
         changes.add([PathBuf::from("/r/a")]);
         assert_eq!(changes.waiting.len(), 3);
         assert!(changes.last_change.is_some());
+    }
+
+    #[test]
+    fn a_run_takes_along_what_a_failed_one_left() {
+        let (a, b, c) = ("/r/a", "/r/b", "/r/c");
+        let paths = |list: &[&str]| list.iter().map(PathBuf::from).collect::<HashSet<_>>();
+        let mut changes = Changes::new(&["/r".to_string()]);
+        changes.add([PathBuf::from(a)]);
+        assert_eq!(changes.submit(7), paths(&[a]));
+        // That run failed, so the automation has not succeeded again.
+        changes.add([PathBuf::from(b)]);
+        assert_eq!(changes.submit(7), paths(&[a, b]));
+        // This one succeeded.
+        changes.add([PathBuf::from(c)]);
+        assert_eq!(changes.submit(8), paths(&[c]));
     }
 
     #[test]
@@ -1137,6 +1245,49 @@ mod tests {
         );
     }
     #[test]
+    fn lost_events_count_as_a_change_of_every_root() {
+        let roots = vec!["/src".to_string()];
+        let mut watcher =
+            RecommendedWatcher::new(|_: notify::Result<Event>| {}, notify::Config::default())
+                .unwrap();
+        let mut changes = Changes::new(&roots);
+        record_event(
+            Ok(Event::new(EventKind::Other).set_flag(notify::event::Flag::Rescan)),
+            &roots,
+            &[],
+            &mut watcher,
+            &PendingRoots::default(),
+            &mut changes,
+            "watched",
+        );
+        assert_eq!(changes.waiting, HashSet::from([PathBuf::from("/src")]));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_folder_made_while_events_were_lost_is_watched_afterwards() {
+        let directory = tempfile::tempdir().unwrap();
+        let roots = vec![directory.path().to_str().unwrap().to_string()];
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut watcher = RecommendedWatcher::new(
+            move |event: notify::Result<Event>| {
+                let _ = tx.send(event);
+            },
+            notify::Config::default(),
+        )
+        .unwrap();
+        let folder = directory.path().join("new");
+        std::fs::create_dir(&folder).unwrap();
+        watch_new_folders(&mut watcher, &roots, &mut Changes::new(&roots));
+        let file = folder.join("a");
+        std::fs::write(&file, "x").unwrap();
+        let seen = std::iter::from_fn(|| rx.recv_timeout(Duration::from_secs(3)).ok())
+            .flatten()
+            .any(|event| event.paths.contains(&file));
+        assert!(seen);
+    }
+
+    #[test]
     fn workflow_patterns_and_remote_roots_are_respected() {
         let roots = vec!["/src".to_string()];
         let globs = compile_globs(&["*.txt".to_string(), "!secret*".to_string()]);
@@ -1150,6 +1301,24 @@ mod tests {
         assert!(!accepts_path(Path::new("/src/a.log"), &roots, &globs));
         assert!(!accepts_path(Path::new("/src-old/a.txt"), &roots, &[]));
         assert!(accepts_path(Path::new("/src/anything.bin"), &roots, &[]));
+    }
+
+    #[test]
+    fn a_folder_is_accepted_for_the_files_in_it() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("watched");
+        let holiday = root.join("Holiday/day 1");
+        std::fs::create_dir_all(&holiday).unwrap();
+        std::fs::write(holiday.join("a.jpg"), "j").unwrap();
+        let roots = vec![root.to_str().unwrap().to_string()];
+        let holds = |folder: &Path, pattern: &str| {
+            holds_accepted(folder, &roots, &compile_globs(&[pattern.to_string()]))
+        };
+        assert!(holds(&root.join("Holiday"), "*.jpg"));
+        assert!(!holds(&root.join("Holiday"), "*.png"));
+        assert!(!holds(&holiday.join("a.jpg"), "*.png"));
+        // The folder around the root is not a change in it.
+        assert!(!holds(directory.path(), "*.jpg"));
     }
 
     #[test]
@@ -1213,7 +1382,7 @@ mod tests {
         ] {
             let mut changes = Changes::new(&["/src".to_string()]);
             changes.add([PathBuf::from("/src/a")]);
-            changes.submit();
+            changes.submit(0);
             let mut in_flight = Some(crate::utils::spawn(async move { outcome }));
             while !in_flight.as_ref().is_some_and(|task| task.is_finished()) {
                 tokio::task::yield_now().await;
@@ -1221,7 +1390,6 @@ mod tests {
             settle_run(&mut in_flight, &mut changes, "watched").await;
             assert!(in_flight.is_none());
             assert_eq!(!changes.waiting.is_empty(), requeued);
-            assert!(changes.submitted.is_empty() || requeued);
         }
     }
 }

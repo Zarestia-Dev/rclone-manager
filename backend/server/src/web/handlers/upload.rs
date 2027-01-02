@@ -6,7 +6,7 @@
 //! default), and a dropped connection costs one chunk instead of the whole upload.
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     future::Future,
     io::SeekFrom,
     path::{Path, PathBuf},
@@ -266,11 +266,35 @@ impl UploadSession {
 }
 
 #[derive(Default)]
-pub struct UploadSessions(Mutex<HashMap<String, Arc<UploadSession>>>);
+pub struct UploadSessions {
+    open: Mutex<HashMap<String, Arc<UploadSession>>>,
+    /// Finished sessions whose transfer runs or succeeded: a page that lost the answer asks again.
+    started: Mutex<HashSet<String>>,
+}
 
 impl UploadSessions {
     fn sessions(&self) -> std::sync::MutexGuard<'_, HashMap<String, Arc<UploadSession>>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.open.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn started(&self) -> std::sync::MutexGuard<'_, HashSet<String>> {
+        self.started.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Takes a complete session for its transfer, or `None` when that was started before.
+    fn start(&self, id: &str) -> Result<Option<Arc<UploadSession>>, AppError> {
+        let mut started = self.started();
+        if started.contains(id) {
+            return Ok(None);
+        }
+        let session = self.get(id).ok_or_else(session_gone)?;
+        if !session.is_complete() {
+            return Err(AppError::BadRequest(localized_error!(
+                "backendErrors.upload.incomplete"
+            )));
+        }
+        started.insert(id.to_owned());
+        Ok(self.remove(id))
     }
 
     fn insert(&self, session: UploadSession) -> String {
@@ -337,7 +361,15 @@ pub async fn create_upload_session(
 ) -> Result<Json<ApiResponse<String>>, AppError> {
     let root = upload_staging_root(&state.app_handle);
     let available = space_for_new_files(&state, &root).await?;
-    let session = stage_session(&root, request, available).await?;
+    let mut session = stage_session(&root, request, available).await?;
+    // Kept from here on: the user may switch to another one while the files are sent.
+    session.transfer.backend = Some(
+        state
+            .app_handle
+            .state::<crate::rclone::backend::BackendManager>()
+            .get_active()
+            .await,
+    );
     let id = state.uploads.insert(session);
     expire_when_idle(state.uploads.clone(), id.clone(), IDLE_TIMEOUT);
     Ok(Json(ApiResponse::success(id)))
@@ -416,19 +448,15 @@ pub async fn upload_session_status(
 }
 
 /// Starts the transfer of a session whose files have all arrived. The answer is
-/// `true` when the transfer finished within [`FINISH_WAIT`], `false` while it goes on.
+/// `true` when the transfer finished within [`FINISH_WAIT`], `false` while it goes on or
+/// when an earlier request started it.
 pub async fn finish_upload_session(
     State(state): State<WebServerState>,
     UrlPath(id): UrlPath<String>,
 ) -> Result<Json<ApiResponse<bool>>, AppError> {
-    let session = state.uploads.get(&id).ok_or_else(session_gone)?;
-    if !session.is_complete() {
-        return Err(AppError::BadRequest(localized_error!(
-            "backendErrors.upload.incomplete"
-        )));
-    }
-    // Removed first, so a repeated request cannot start the transfer twice.
-    let session = state.uploads.remove(&id).ok_or_else(session_gone)?;
+    let Some(session) = state.uploads.start(&id)? else {
+        return Ok(Json(ApiResponse::success(false)));
+    };
     let staging = session
         .staging
         .lock()
@@ -439,23 +467,21 @@ pub async fn finish_upload_session(
         Ok(paths) => paths,
         Err(error) => {
             discard_staging(staging).await;
+            state.uploads.started().remove(&id);
             return Err(error);
         }
     };
     let mut params = session.transfer.clone();
     params.local_paths = local_paths;
-    params.backend = Some(
-        state
-            .app_handle
-            .state::<crate::rclone::backend::BackendManager>()
-            .get_active()
-            .await,
-    );
     // The task owns the staged files, so a page that leaves does not stop the transfer.
-    let mut transfer = crate::utils::spawn(run_then_discard(
-        staging,
-        execute_upload_batch(state.app_handle.clone(), params),
-    ));
+    let (app, uploads, started_id) = (state.app_handle.clone(), state.uploads.clone(), id.clone());
+    let mut transfer = crate::utils::spawn(run_then_discard(staging, async move {
+        let result = execute_upload_batch(app, params).await;
+        if result.is_err() {
+            uploads.started().remove(&started_id);
+        }
+        result
+    }));
     match tokio::time::timeout(FINISH_WAIT, &mut transfer).await {
         Ok(result) => {
             result
@@ -524,6 +550,7 @@ async fn stage_session(
             remote: request.remote,
             path: request.path,
             local_paths: Vec::new(),
+            staged: true,
             origin: request.origin,
             group: request.group,
             options: request.options,
@@ -725,6 +752,30 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn a_finish_sent_again_finds_the_transfer_already_started() {
+        let root = tempfile::tempdir().unwrap();
+        let sessions = UploadSessions::default();
+        let stage = async |size| {
+            stage_session(root.path(), request(&[("a.txt", size, None)], &[]), None)
+                .await
+                .unwrap()
+        };
+        let unfinished = sessions.insert(stage(3).await);
+        assert!(sessions.start(&unfinished).is_err());
+        assert!(
+            sessions.get(&unfinished).is_some(),
+            "it can still be continued"
+        );
+
+        let id = sessions.insert(stage(0).await);
+        assert!(sessions.start(&id).unwrap().is_some());
+        assert!(sessions.start(&id).unwrap().is_none());
+        // A failed transfer frees the id: asking again reports the session as gone.
+        sessions.started().remove(&id);
+        assert!(sessions.start(&id).is_err());
+    }
+
     fn staging_path(session: &UploadSession) -> PathBuf {
         session
             .staging
@@ -752,6 +803,37 @@ mod tests {
             | AppError::Locked(message)
             | AppError::Internal(message) => message,
         }
+    }
+
+    #[tokio::test]
+    async fn an_upload_keeps_the_backend_it_was_started_on() {
+        use crate::rclone::backend::{BackendManager, types::Backend};
+        let cache = tempfile::tempdir().unwrap();
+        let app = AppHandle::default();
+        app.manage(crate::services::paths::AppPaths {
+            config_dir: cache.path().into(),
+            cache_dir: cache.path().into(),
+            logs_dir: cache.path().into(),
+            resource_dir: cache.path().into(),
+        });
+        app.manage(BackendManager::new());
+        let state = WebServerState::new(
+            app,
+            Arc::new(crate::services::bridge::EventBridge::new(2, None)),
+            None,
+            false,
+        );
+        let request = request(&[("a.txt", 1, None)], &[]);
+        let Json(reply) = create_upload_session(State(state.clone()), Json(request))
+            .await
+            .unwrap();
+        let session = state.uploads.get(&reply.data.unwrap()).unwrap();
+        let backend = session
+            .transfer
+            .backend
+            .as_ref()
+            .map(|backend: &Backend| &backend.name);
+        assert_eq!(backend.map(String::as_str), Some("Local"));
     }
 
     #[test]
@@ -1034,6 +1116,7 @@ mod tests {
             logs_dir: temp.path().join("logs"),
             resource_dir: temp.path().join("resources"),
         });
+        app.manage(crate::rclone::backend::BackendManager::new());
         let bridge = Arc::new(crate::services::bridge::EventBridge::new(10, None));
         let router = crate::web::routes::build_api_router(WebServerState::new(
             app.clone(),

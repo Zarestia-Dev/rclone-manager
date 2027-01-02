@@ -14,7 +14,7 @@ import { ModalService } from 'src/app/services/ui/modal.service';
 import { TiaPlanService } from '../tia/tia-plan.service';
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 import { NotificationService } from 'src/app/services/ui/notification.service';
-import { displayFolder, displayName } from 'src/app/shared/utils/wizard.util';
+import { displayFolder, displayName, runsByItself } from 'src/app/shared/utils/wizard.util';
 import { WizardState } from './wizard.state';
 
 /** The last screen of the wizard: how it went, where to go from here, and taking it back. */
@@ -46,8 +46,7 @@ export class WizardDone {
     if (!p) return 'started';
     // Its first run is a part of setting it up, so it is never only saved.
     if (p.flow === 'twoWay') return result?.firstRunDone ? 'twoWayReady' : 'twoWayFailed';
-    const { watch, cron, startup } = this.state.when.schedule();
-    const planned = watch || cron || startup;
+    const planned = runsByItself(this.state.when.schedule());
     if (!result?.execution) return planned ? 'savedPlanned' : 'saved';
     switch (p.flow) {
       case 'stream':

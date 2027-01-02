@@ -14,6 +14,7 @@ import type {
 } from '@app/types';
 import { FILE_REPORT_OPERATIONS, parseReportLine, withReports } from './job-report.util';
 import { getRcloneCfg } from './profile-config.util';
+import { findUniqueName } from 'src/app/services/remote/utils/unique-name.util';
 import { AUTOMATIC_DRIVE, mountDriveLetter } from './path.utils';
 
 // ── Goals and questions ─────────────────────────────────────────────────────
@@ -140,6 +141,10 @@ export const MANUAL_SCHEDULE: WizardSchedule = {
   watchDelay: DEFAULT_WATCH_DELAY,
   startupDelay: DEFAULT_STARTUP_DELAY,
 };
+
+/** Whether it ever runs without the user starting it. */
+export const runsByItself = ({ startup, watch, cron }: WizardSchedule): boolean =>
+  startup || watch || !!cron;
 
 /** Which triggers make sense for a plan, so the wizard only offers those. */
 export interface WizardScheduleOptions {
@@ -354,7 +359,7 @@ export function wishedSchedule(
   const options =
     jobs.length > 1 ? CHAIN_SCHEDULE_OPTIONS : flow ? SCHEDULE_OPTIONS[flow] : NO_OPTIONS;
   const allowed = allowedSchedule(options, schedule);
-  return allowed.startup || allowed.watch || allowed.cron ? allowed : null;
+  return runsByItself(allowed) ? allowed : null;
 }
 
 /** What the wizard still asks about a job: its open questions, then the folders or the login. */
@@ -753,13 +758,6 @@ export function resolveDestination(setting: unknown, view: unknown): WizardSetup
   return view === 'flow' ? 'quick_run' : 'profile';
 }
 
-/** `name`, or `name-2`, `name-3` … when the name is taken. */
-function uniqueName(name: string, taken: readonly string[]): string {
-  let candidate = name;
-  for (let n = 2; taken.includes(candidate); n++) candidate = `${name}-${n}`;
-  return candidate;
-}
-
 export interface WizardProfileSave {
   /** The name of the new profile on the remote. */
   readonly name: string;
@@ -823,7 +821,7 @@ export function buildPlanProfile(
   const { [DEFAULT_PROFILE_NAME]: defaultProfile, ...others } = mapOf(configKey);
   const replaces = isUnusedDefault(defaultProfile, rclone);
   const profiles = replaces ? others : mapOf(configKey);
-  const name = uniqueName(input.name, Object.keys(profiles));
+  const name = findUniqueName(input.name, Object.keys(profiles));
   const app = { ...input.config.app };
   delete app.showOnTray;
 
@@ -836,7 +834,7 @@ export function buildPlanProfile(
     if (sameOptions(existingHelpers[DEFAULT_PROFILE_NAME], options as Record<string, unknown>)) {
       return DEFAULT_PROFILE_NAME;
     }
-    const added = uniqueName(name, Object.keys(existingHelpers));
+    const added = findUniqueName(name, Object.keys(existingHelpers));
     addedHelpers[key] = added;
     settings[key] = { ...existingHelpers, [added]: options as Record<string, unknown> };
     return added;
@@ -898,8 +896,12 @@ export function shareUrls(network: WizardNetwork | null | undefined, port: numbe
   const hosts = [...network.addresses];
   const name = network.hostName?.trim();
   if (name) hosts.push(name);
-  return hosts.map(host => `http://${host.includes(':') ? `[${host}]` : host}:${port}`);
+  return hosts.map(host => `http://${urlHost(host)}:${port}`);
 }
+
+/** A host as a URL has it: an IPv6 address in brackets. */
+export const urlHost = (host: string): string =>
+  host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
 
 /** `localhost`, `127.x.x.x` and `::1`: a name only this machine can use. */
 export function isLoopbackHost(host: string): boolean {
@@ -1308,7 +1310,8 @@ function cloudSide(value: unknown, remoteNames: readonly string[]): CloudSide | 
   return remote === undefined ? null : { remote, path: value.slice(remote.length + 1) };
 }
 
-const trimPath = (path: string): string => path.replace(/[\\/]+$/, '');
+/** A folder without the slash at its end, which says nothing about where it is. */
+export const trimPath = (path: string): string => path.replace(/[\\/]+$/, '');
 
 /** A folder inside a cloud without the slashes around it, so `/Docs/` and `Docs` are the same. */
 const cloudPath = (path: string): string => trimPath(path.replace(/^\/+/, ''));

@@ -1,8 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ComponentRef } from '@angular/core';
+import { ComponentRef, signal } from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import { of } from 'rxjs';
 import { provideTranslateService } from '@ngx-translate/core';
 import { JsonEditorComponent } from './json-editor.component';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
@@ -15,12 +14,12 @@ describe('JsonEditorComponent', () => {
   let componentRef: ComponentRef<JsonEditorComponent>;
   let formGroup: FormGroup;
   let appSettingsServiceMock: {
-    selectSetting: ReturnType<typeof vi.fn>;
+    restrictMode: ReturnType<typeof signal<boolean>>;
   };
 
   beforeEach(() => {
     appSettingsServiceMock = {
-      selectSetting: vi.fn().mockReturnValue(of({ value: false })),
+      restrictMode: signal(false),
     };
 
     TestBed.configureTestingModule({

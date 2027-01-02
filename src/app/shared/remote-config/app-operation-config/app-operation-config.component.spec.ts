@@ -78,6 +78,7 @@ describe('OperationConfigComponent', () => {
       cronExpression: new FormControl(null),
       watchEnabled: new FormControl(false),
       watchDelay: new FormControl(5),
+      watchMaxWait: new FormControl(0),
       watchChangedOnly: new FormControl(false),
       options: new FormGroup({
         network_mode: new FormControl(false),
@@ -707,6 +708,19 @@ describe('OperationConfigComponent', () => {
 
       delay?.setValue(null);
       expect(component.autoStartDelayValue()).toBe(0);
+    });
+
+    it('should offer a limit on the wait beside the delay of file watching', () => {
+      const { form } = setupComponent('sync', 'drive', false);
+      (form.get('source') as FormArray).push(
+        new FormGroup({ type: new FormControl('local'), path: new FormControl('/data/b') })
+      );
+      form.patchValue({ watchEnabled: true });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[formControlName="watchDelay"]')).not.toBeNull();
+      expect(
+        fixture.nativeElement.querySelector('[formControlName="watchMaxWait"]')
+      ).not.toBeNull();
     });
 
     it('should keep the delay summary visible as none when autostart has no delay', () => {

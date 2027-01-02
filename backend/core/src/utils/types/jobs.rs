@@ -220,14 +220,11 @@ pub struct JobInfo {
 const ROW_STATS: [&str; 2] = ["completed", "checkOutput"];
 
 impl JobInfo {
-    /// The job as the job lists carry it. A finished job leaves out its file rows, which can be
-    /// thousands of a check, and says how many files failed instead; a view of the job fetches
-    /// the rows with `get_job_stats`. A running job keeps them: they change with every poll.
+    /// The job's stats as the job lists carry them, see [`JobInfo::summary`].
     #[must_use]
-    pub fn summary(&self) -> Self {
-        let finished = self.status.is_finished();
-        let stats = self.stats.as_ref().map(|stats| match stats.as_object() {
-            Some(fields) if finished => Value::Object(
+    pub fn listed_stats(&self) -> Option<Value> {
+        self.stats.as_ref().map(|stats| match stats.as_object() {
+            Some(fields) if self.status.is_finished() => Value::Object(
                 fields
                     .iter()
                     .filter(|(key, _)| !ROW_STATS.contains(&key.as_str()))
@@ -235,7 +232,15 @@ impl JobInfo {
                     .collect(),
             ),
             _ => stats.clone(),
-        });
+        })
+    }
+
+    /// The job as the job lists carry it. A finished job leaves out its file rows, which can be
+    /// thousands of a check, and says how many files failed instead; a view of the job fetches
+    /// the rows with `get_job_stats`. A running job keeps them: they change with every poll.
+    #[must_use]
+    pub fn summary(&self) -> Self {
+        let finished = self.status.is_finished();
         Self {
             jobid: self.jobid,
             stats_revision: self.stats_revision,
@@ -248,7 +253,7 @@ impl JobInfo {
             end_time: self.end_time,
             status: self.status.clone(),
             error: self.error.clone(),
-            stats,
+            stats: self.listed_stats(),
             group: self.group.clone(),
             starter: self.starter.clone(),
             origin: self.origin.clone(),
@@ -266,18 +271,29 @@ impl JobInfo {
     }
 }
 
+/// rclone keeps about this many of a group's last finished transfers.
+const RCLONE_HISTORY: usize = 100;
+
 /// The files whose last attempt failed. The rows are newest first, and rclone lists a file again
-/// when a retry moves it, so a file that failed and then arrived counts as arrived.
+/// when a retry moves it, so a file that failed and then arrived counts as arrived. Once rclone
+/// has dropped rows, its count of errors is the closest there is.
 fn failed_files(stats: Option<&Value>) -> usize {
     let rows = stats
         .and_then(|stats| stats.get("completed"))
         .and_then(Value::as_array);
+    // The rows of a check come from its report, which lists every file.
+    let errors = stats
+        .filter(|stats| stats.get("checkOutput").is_none())
+        .filter(|_| rows.is_some_and(|rows| rows.len() >= RCLONE_HISTORY))
+        .and_then(|stats| stats.get("errors")?.as_u64())
+        .unwrap_or(0) as usize;
     let mut seen = std::collections::HashSet::new();
     rows.into_iter()
         .flatten()
         .filter_map(|row| Some((row.get("name")?.as_str()?, row.get("status")?.as_str()?)))
         .filter(|(name, status)| seen.insert(*name) && *status == "failed")
         .count()
+        .max(errors)
 }
 
 fn serialize_present<S: serde::Serializer, T>(
@@ -455,6 +471,11 @@ mod tests {
             ..running
         };
         let summary = finished.summary();
+        // A repair updates its finished check with every poll: no rows there either.
+        assert_eq!(
+            Some(crate::utils::types::events::JobStatsUpdatedEvent::from(&finished).stats),
+            summary.stats
+        );
         assert_eq!(summary.stats, Some(serde_json::json!({ "bytes": 3 })));
         assert_eq!(summary.failed_files, Some(1));
         // The job itself keeps them for its own view.
@@ -465,6 +486,23 @@ mod tests {
             ..JobInfo::for_test()
         };
         assert_eq!(clean.summary().failed_files, None);
+    }
+
+    #[test]
+    fn failures_rclone_no_longer_lists_still_count() {
+        let stats = |rows: usize, errors: u64| {
+            let completed: Vec<_> = (0..rows)
+                .map(|row| serde_json::json!({ "name": row.to_string(), "status": "failed" }))
+                .collect();
+            serde_json::json!({ "errors": errors, "completed": completed })
+        };
+        assert_eq!(super::failed_files(Some(&stats(100, 300))), 300);
+        // With every row at hand the rows decide: one file can cause several errors.
+        assert_eq!(super::failed_files(Some(&stats(2, 5))), 2);
+        // A check counts each difference as an error, and lists every file.
+        let mut check = stats(150, 400);
+        check["checkOutput"] = serde_json::json!({ "differ": [] });
+        assert_eq!(super::failed_files(Some(&check)), 150);
     }
 
     #[test]

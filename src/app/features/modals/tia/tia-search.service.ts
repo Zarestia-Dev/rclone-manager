@@ -820,8 +820,6 @@ export class TiaSearchService {
     }));
   }
 
-  // --- Files of a remote ---
-
   private profileCandidates(): Candidate[] {
     return this.remotes.orderedRemotes().flatMap(remote =>
       OPERATION_REGISTRY.flatMap(operation => {

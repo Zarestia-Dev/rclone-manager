@@ -22,7 +22,7 @@ describe('FlagConfigStepComponent search', () => {
         { provide: IconService, useValue: {} },
         {
           provide: AppSettingsService,
-          useValue: { selectSetting: (): Observable<{ value: boolean }> => of({ value: false }) },
+          useValue: { restrictMode: signal(false) },
         },
         {
           provide: MatIconRegistry,

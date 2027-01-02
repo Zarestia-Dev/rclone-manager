@@ -109,6 +109,30 @@ pub struct ServeStartResponse {
     pub addr: String, // Address server is listening on
 }
 
+fn notify_serve(
+    app: &AppHandle,
+    backend: &Backend,
+    remote: &str,
+    profile: Option<&str>,
+    protocol: &str,
+    stage: ServeStage,
+) {
+    let target = Target {
+        backend: backend.name.clone(),
+        remote: remote.to_owned(),
+        profile: profile.map(str::to_owned),
+    };
+    let protocol = protocol.to_owned();
+    notify(
+        app,
+        NotificationEvent::Serve {
+            target,
+            protocol,
+            stage,
+        },
+    );
+}
+
 pub async fn start_serve(
     app: AppHandle,
     params: ServeParams,
@@ -128,12 +152,29 @@ pub async fn start_serve(
     let profile = starter::profile_name(params.launch.starter.as_ref()).map(str::to_string);
 
     let activities = backend_manager.activities_for(&backend.name);
-    let start = activities.start(Activity::starting(
+    let starting = Activity::starting(
         OperationType::Serve,
         &params.remote_name,
         params.source.clone(),
         params.launch.clone(),
-    ));
+    );
+    // Listed as starting before the running serves are looked at, so two starts at the same moment
+    // cannot miss each other.
+    let Some(start) = activities.start_once(starting.clone()) else {
+        return Err(super::job::profile_already_running(
+            &params.remote_name,
+            params.launch.starter.as_ref().map(Starter::name),
+            OperationType::Serve,
+        ));
+    };
+    // rclone runs a second one of it beside the first when the port is free or picked by rclone.
+    if let Some(Resource::Serve { id, addr, .. }) = activities
+        .running_same_work(&starting)
+        .and_then(|a| a.resource)
+    {
+        info!("Profile serve {id} already runs at {addr}");
+        return Ok(ServeStartResponse { id, addr });
+    }
 
     debug!("🚀 Starting {serve_type} serve for {}", params.remote_name);
 
@@ -179,8 +220,6 @@ pub async fn start_serve(
         redact_value(&payload, &app)
     );
 
-    let backend_name_for_err = backend.name.clone();
-
     // Call serve/start via the transport
     let response_json = transport
         .rpc(serve::START, Some(&payload))
@@ -195,22 +234,18 @@ pub async fn start_serve(
                 mapped_error.clone(),
                 None,
             );
-            notify(
+            notify_serve(
                 &app,
-                NotificationEvent::Serve {
-                    target: Target {
-                        backend: backend_name_for_err.clone(),
-                        remote: params.remote_name.clone(),
-                        profile: profile.clone(),
-                    },
-                    protocol: serve_type.clone(),
-                    stage: ServeStage::Failed {
-                        error: mapped_error.clone(),
-                        origin: Origin::of_work(
-                            params.launch.origin.as_ref(),
-                            params.launch.starter.as_ref(),
-                        ),
-                    },
+                &backend,
+                &params.remote_name,
+                profile.as_deref(),
+                serve_type,
+                ServeStage::Failed {
+                    error: mapped_error.clone(),
+                    origin: Origin::of_work(
+                        params.launch.origin.as_ref(),
+                        params.launch.starter.as_ref(),
+                    ),
                 },
             );
             mapped_error
@@ -256,20 +291,16 @@ pub async fn start_serve(
         params.remote_name, serve_response.id, serve_response.addr
     );
 
-    notify(
+    notify_serve(
         &app,
-        NotificationEvent::Serve {
-            target: Target {
-                backend: backend.name.clone(),
-                remote: params.remote_name.clone(),
-                profile,
-            },
-            protocol: serve_type.clone(),
-            stage: ServeStage::Started(Origin::of_work(
-                params.launch.origin.as_ref(),
-                params.launch.starter.as_ref(),
-            )),
-        },
+        &backend,
+        &params.remote_name,
+        profile.as_deref(),
+        serve_type,
+        ServeStage::Started(Origin::of_work(
+            params.launch.origin.as_ref(),
+            params.launch.starter.as_ref(),
+        )),
     );
 
     Ok(serve_response)
@@ -317,8 +348,6 @@ pub(crate) async fn stop_serve_on_backend(
     .unwrap_or("unknown")
     .to_string();
 
-    let backend_name_for_err = backend.name.clone();
-
     let result = transport
         .rpc(serve::STOP, Some(&payload))
         .await
@@ -333,17 +362,13 @@ pub(crate) async fn stop_serve_on_backend(
                 error.clone(),
                 None,
             );
-            notify(
+            notify_serve(
                 &app,
-                NotificationEvent::Serve {
-                    target: Target {
-                        backend: backend_name_for_err.clone(),
-                        remote: remote_name.clone(),
-                        profile: profile.clone(),
-                    },
-                    protocol: protocol.clone(),
-                    stage: ServeStage::StopFailed(error.clone()),
-                },
+                &backend,
+                &remote_name,
+                profile.as_deref(),
+                &protocol,
+                ServeStage::StopFailed(error.clone()),
             );
             error
         });
@@ -364,18 +389,13 @@ pub(crate) async fn stop_serve_on_backend(
     let _ = refresh(&app, &backend, OperationType::Serve).await;
     info!("✅ Serve {server_id} stopped successfully");
 
-    let backend_name = backend.name.clone();
-    notify(
+    notify_serve(
         &app,
-        NotificationEvent::Serve {
-            target: Target {
-                backend: backend_name,
-                remote: remote_name.clone(),
-                profile,
-            },
-            protocol: protocol.clone(),
-            stage: ServeStage::Stopped,
-        },
+        &backend,
+        &remote_name,
+        profile.as_deref(),
+        &protocol,
+        ServeStage::Stopped,
     );
 
     Ok(crate::localized_success!("backendSuccess.serve.stopSuccess", "serverId" => &server_id))
@@ -474,6 +494,39 @@ pub async fn start_serve_profile(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[tokio::test]
+    async fn a_profile_that_is_served_is_not_served_again() {
+        let app = AppHandle::default();
+        app.manage(BackendManager::new());
+        let common = parse_common_config(&json!({"fs": "drive:"}), &json!({})).unwrap();
+        let mut params = ServeParams::from_common("drive".into(), common);
+        // Nothing listens there: a request would fail.
+        params.backend = Some(Backend::new_remote("NAS", "127.0.0.1", 1));
+        params.launch.starter = Some(Starter::profile("share"));
+        let activities = app.state::<BackendManager>().activities_for("NAS");
+        let resource = Resource::Serve {
+            id: "http-1".into(),
+            addr: "127.0.0.1:8080".into(),
+            params: json!({}),
+        };
+        let serve = Activity::listed("drive:", resource, params.launch.clone());
+
+        activities.add(serve);
+        let served = start_serve(app.clone(), params.clone()).await.unwrap();
+        assert_eq!((&*served.id, &*served.addr), ("http-1", "127.0.0.1:8080"));
+        assert_eq!(activities.all().len(), 1);
+
+        activities.reconcile(OperationType::Serve, vec![]);
+        let _starting = activities.start(Activity::starting(
+            OperationType::Serve,
+            "drive",
+            "drive:",
+            params.launch.clone(),
+        ));
+        let error = start_serve(app.clone(), params.clone()).await.unwrap_err();
+        assert!(error.contains("profileAlreadyRunning"), "{error}");
+    }
 
     #[test]
     fn serve_adapter_moves_the_first_source_and_defaults_to_http() {

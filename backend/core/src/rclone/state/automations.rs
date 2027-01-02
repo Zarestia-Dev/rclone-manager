@@ -450,6 +450,7 @@ fn automation_config_changed(existing: &Automation, new: &Automation) -> bool {
         || existing.automation_type != new.automation_type
         || existing.watch_enabled != new.watch_enabled
         || existing.watch_delay != new.watch_delay
+        || existing.watch_max_wait != new.watch_max_wait
         || existing.watch_changed_only != new.watch_changed_only
         || existing.auto_start != new.auto_start
         || existing.auto_start_delay != new.auto_start_delay
@@ -467,28 +468,23 @@ fn apply_config(existing: &mut Automation, new: &Automation) {
     existing.next_run = new.next_run;
     existing.watch_enabled = new.watch_enabled;
     existing.watch_delay = new.watch_delay;
+    existing.watch_max_wait = new.watch_max_wait;
     existing.watch_changed_only = new.watch_changed_only;
     existing.auto_start = new.auto_start;
     existing.auto_start_delay = new.auto_start_delay;
 }
 
-/// A new, enabled automation with its schedule, watch and start-up settings. `auto_start` holds
+/// The automation with its schedule and start-up settings. `auto_start` holds
 /// the seconds to wait after the app has started, or none when it does not start with the app.
 fn scheduled(
     mut automation: Automation,
     cron_expression: Option<String>,
-    watch: (bool, u64, bool),
     auto_start: Option<u64>,
 ) -> Automation {
     automation.next_run = cron_expression
         .as_deref()
         .and_then(|cron| get_next_run(cron).ok());
     automation.cron_expression = cron_expression;
-    (
-        automation.watch_enabled,
-        automation.watch_delay,
-        automation.watch_changed_only,
-    ) = watch;
     (automation.auto_start, automation.auto_start_delay) =
         (auto_start.is_some(), auto_start.unwrap_or(0));
     automation
@@ -552,23 +548,23 @@ fn create_automation_struct(
         automation_type,
         profile_name,
     );
-    let changed_only = *automation_type != OperationType::Bisync
-        && profile.app.watch_changed_only.unwrap_or(false);
     Some(scheduled(
-        Automation::new(
-            id,
-            Some(*automation_type),
-            remote_name.to_string(),
-            profile_name.to_string(),
-            args,
-            backend_name,
-        ),
-        cron,
-        (
+        Automation {
             watch_enabled,
-            profile.app.watch_delay.unwrap_or(DEFAULT_WATCH_DELAY),
-            changed_only,
-        ),
+            watch_delay: profile.app.watch_delay.unwrap_or(DEFAULT_WATCH_DELAY),
+            watch_max_wait: profile.app.watch_max_wait.unwrap_or(0),
+            watch_changed_only: *automation_type != OperationType::Bisync
+                && profile.app.watch_changed_only.unwrap_or(false),
+            ..Automation::new(
+                id,
+                Some(*automation_type),
+                remote_name.to_string(),
+                profile_name.to_string(),
+                args,
+                backend_name,
+            )
+        },
+        cron,
         auto_start,
     ))
 }
@@ -598,19 +594,22 @@ fn create_automation_from_quick_run(backend_name: &str, qr: &QuickRun) -> Option
         src_paths,
         dst_paths,
     };
-    let watch_delay = qr.watch_delay().unwrap_or(DEFAULT_WATCH_DELAY);
-    let watch_changed_only = qr.watch_changed_only();
     Some(scheduled(
-        Automation::new(
-            qr.id.clone(),
-            Some(qr.operation_type),
-            qr.remote_name.clone(),
-            qr.name.clone(),
-            args,
-            backend_name,
-        ),
+        Automation {
+            watch_enabled,
+            watch_delay: qr.watch_delay().unwrap_or(DEFAULT_WATCH_DELAY),
+            watch_max_wait: qr.watch_max_wait().unwrap_or(0),
+            watch_changed_only: qr.watch_changed_only(),
+            ..Automation::new(
+                qr.id.clone(),
+                Some(qr.operation_type),
+                qr.remote_name.clone(),
+                qr.name.clone(),
+                args,
+                backend_name,
+            )
+        },
         cron,
-        (watch_enabled, watch_delay, watch_changed_only),
         auto_start,
     ))
 }
@@ -640,16 +639,19 @@ fn create_automation_from_workflow(
         dst_paths: Vec::new(),
     };
     Some(scheduled(
-        Automation::new(
-            wf.id.clone(),
-            None,
-            String::new(),
-            wf.name.clone(),
-            args,
-            backend_name,
-        ),
+        Automation {
+            watch_enabled,
+            watch_delay: wf.watcher_debounce_seconds(),
+            ..Automation::new(
+                wf.id.clone(),
+                None,
+                String::new(),
+                wf.name.clone(),
+                args,
+                backend_name,
+            )
+        },
         cron,
-        (watch_enabled, wf.watcher_debounce_seconds(), false),
         auto_start,
     ))
 }
@@ -1246,6 +1248,7 @@ mod tests {
             stopped_count: 0,
             watch_enabled: false,
             watch_delay: 5,
+            watch_max_wait: 0,
             watch_changed_only: false,
             auto_start: false,
             auto_start_delay: 0,
@@ -1656,7 +1659,8 @@ mod tests {
                 "watcher_profile": {
                     "app": {
                         "watchEnabled": true,
-                        "watchDelay": 5
+                        "watchDelay": 5,
+                        "watchMaxWait": 60
                     },
                     "rclone": {
                         "srcFs": "/local/src",
@@ -1689,6 +1693,7 @@ mod tests {
             .expect("watcher automation found");
         assert_eq!(watcher.automation_type, Some(OperationType::Sync));
         assert!(watcher.watch_enabled);
+        assert_eq!(watcher.watch_max_wait, 60);
 
         let scheduled = automations
             .iter()

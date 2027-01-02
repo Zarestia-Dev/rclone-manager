@@ -28,7 +28,7 @@ describe('PowerMenuModalComponent', () => {
     showError: ReturnType<typeof vi.fn>;
   };
   let jobServiceSpy: {
-    jobs: ReturnType<typeof signal<JobInfo[]>>;
+    runningJobs: ReturnType<typeof signal<JobInfo[]>>;
     stopAllActiveJobs: ReturnType<typeof vi.fn>;
   };
   let mountServiceSpy: {
@@ -52,7 +52,7 @@ describe('PowerMenuModalComponent', () => {
       showError: vi.fn(),
     };
     jobServiceSpy = {
-      jobs: signal<JobInfo[]>([]),
+      runningJobs: signal<JobInfo[]>([]),
       stopAllActiveJobs: vi.fn().mockResolvedValue(undefined),
     };
     mountServiceSpy = {
@@ -111,7 +111,7 @@ describe('PowerMenuModalComponent', () => {
   });
 
   it('should compute active operations as true when jobs or mounts exist', () => {
-    jobServiceSpy.jobs.set([{ id: 1, status: 'Running' } as unknown as JobInfo]);
+    jobServiceSpy.runningJobs.set([{ id: 1, status: 'Running' } as unknown as JobInfo]);
     expect(component.hasActiveOperations()).toBe(true);
     expect(component.activeJobsCount()).toBe(1);
   });

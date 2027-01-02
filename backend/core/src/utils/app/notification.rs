@@ -124,7 +124,7 @@ pub enum SystemStage {
     StartupFailed {
         error: String,
     },
-    /// Cron schedules and file watchers could not be prepared at startup.
+    /// Cron schedules or file watchers could not be fully prepared.
     AutomationUnavailable {
         error: String,
     },

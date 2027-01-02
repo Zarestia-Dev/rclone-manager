@@ -4,7 +4,7 @@ use log::{error, info, warn};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{sync::Arc, time::Duration};
-use tokio::time::sleep;
+use tokio::time::{Instant, sleep};
 
 use crate::rclone::backend::BackendError;
 use crate::rclone::backend::{
@@ -40,7 +40,12 @@ const JOB_FIRST_POLLS_MS: [u64; 4] = [50, 100, 200, 350];
 /// the tray): nothing on screen follows the progress, and the Android notification updates no
 /// faster than this either. Each poll also fetches the transfer history, so this spares the CPU.
 const JOB_HIDDEN_POLL_INTERVAL_MS: u64 = 2000;
-const MAX_CONSECUTIVE_ERRORS: u8 = 3;
+/// How long a listed job may go unanswered before it counts as failed. rclone goes on without the
+/// app, so a connection that drops (a laptop that wakes up, a NAS behind Wi-Fi) must not end the
+/// job in the list: it could not be stopped there any more, and a retry would run it twice.
+const JOB_OUTAGE_LIMIT: Duration = Duration::from_secs(120);
+/// The same for a call the app waits for and never lists, such as a folder's listing.
+const QUERY_OUTAGE_LIMIT: Duration = Duration::from_secs(1);
 /// The start of the stats group of every job this app lists, see [`JobMetadata::from_group`].
 const GROUP_PREFIX: &str = "rcm";
 const QUERY_GROUP_PREFIX: &str = "rcm-query";
@@ -127,6 +132,9 @@ pub struct JobMetadata {
     /// The job rebuilds the listings of a bisync, which is over once it succeeds ([`end_resync`]).
     #[serde(skip)]
     resync: bool,
+    /// The source is removed once the job ends, so it cannot run again.
+    #[serde(skip)]
+    source_removed: bool,
 }
 
 impl JobMetadata {
@@ -154,7 +162,14 @@ impl JobMetadata {
             vss_session: None,
             vss_chain_continues: false,
             resync: false,
+            source_removed: false,
         }
+    }
+
+    #[must_use]
+    pub fn with_source_removed(mut self, source_removed: bool) -> Self {
+        self.source_removed = source_removed;
+        self
     }
 
     #[must_use]
@@ -396,6 +411,7 @@ impl JobRequest {
         // profile again creates a fresh snapshot through the normal transfer entry point.
         let retryable = metadata.vss_session.is_none()
             && !metadata.no_cache
+            && !metadata.source_removed
             && metadata.job_type != JobType::Mount
             && matches!(metadata.starter, None | Some(Starter::Profile { .. }));
         retryable.then(|| {
@@ -797,23 +813,73 @@ pub async fn delete_job(app: AppHandle, jobid: u64) -> Result<(), String> {
         .await
 }
 
+pub(crate) fn profile_already_running(
+    remote: &str,
+    profile: Option<&str>,
+    job_type: impl std::fmt::Display,
+) -> String {
+    crate::localized_error!(
+        "backendErrors.job.profileAlreadyRunning",
+        "remote" => remote,
+        "profile" => profile.unwrap_or_default(),
+        "jobType" => job_type
+    )
+}
+
+/// Refuses to start a profile's job beside one that runs: two would write the same destination.
+pub(crate) async fn ensure_profile_idle(
+    cache: &JobCache,
+    metadata: &JobMetadata,
+) -> Result<(), String> {
+    let activity = cache
+        .job_activity(
+            &metadata.remote_name,
+            &metadata.job_type,
+            metadata.profile_name(),
+        )
+        .await;
+    if activity.running {
+        return Err(profile_already_running(
+            &metadata.remote_name,
+            metadata.profile_name(),
+            &metadata.job_type,
+        ));
+    }
+    Ok(())
+}
+
 /// Runs a failed or stopped job of this session again, as a new job; returns its ID. A batch
-/// that partly failed sends only its failed inputs again.
+/// that partly failed sends only its failed inputs again. The new job carries the request on, so
+/// one job is not retried twice.
 pub async fn retry_job(app: AppHandle, jobid: u64) -> Result<u64, String> {
-    let job = selected_jobs(&app)
-        .await
-        .get_job(jobid)
-        .await
-        .ok_or_else(|| crate::localized_error!("backendErrors.job.notFound"))?;
-    let request = job
-        .request
-        .filter(|_| matches!(job.status, JobStatus::Failed | JobStatus::Stopped))
+    let backend = app.state::<BackendManager>().get_active().await;
+    let cache = app.state::<BackendManager>().job_cache_for(&backend.name);
+    let request = cache
+        .take_retry_request(jobid)
+        .await?
         .ok_or_else(|| crate::localized_error!("backendErrors.job.notRetryable"))?;
+    let retried = submit_retry(app, backend, &cache, jobid, &request).await;
+    if retried.is_err() {
+        cache.restore_retry_request(jobid, request).await;
+    }
+    retried
+}
+
+async fn submit_retry(
+    app: AppHandle,
+    backend: Backend,
+    cache: &JobCache,
+    jobid: u64,
+    request: &JobRequest,
+) -> Result<u64, String> {
     let JobRequest {
         endpoint,
         payload,
         mut metadata,
-    } = (*request).clone();
+    } = request.clone();
+    if metadata.profile_name().is_some() {
+        ensure_profile_idle(cache, &metadata).await?;
+    }
     // A new execution with its own stats group, so its numbers do not mix with the first run.
     metadata.execute_id = None;
     metadata.group = None;
@@ -823,7 +889,10 @@ pub async fn retry_job(app: AppHandle, jobid: u64) -> Result<u64, String> {
         &endpoint,
         payload,
         metadata,
-        SubmitJobOptions::default(),
+        SubmitJobOptions {
+            backend: Some(backend),
+            ..Default::default()
+        },
     )
     .await
     .map(|submission| submission.job_id)
@@ -927,7 +996,12 @@ async fn monitor_job(
         metadata.job_type
     );
 
-    let mut consecutive_errors = 0u8;
+    let outage_limit = if metadata.no_cache {
+        QUERY_OUTAGE_LIMIT
+    } else {
+        JOB_OUTAGE_LIMIT
+    };
+    let mut unanswered_since: Option<Instant> = None;
     let mut polls = 0usize;
     // The engine run that owns the job; a different one answering means the job id was reused.
     let mut engine_run: Option<String> = None;
@@ -960,7 +1034,9 @@ async fn monitor_job(
         let mut wait = poll_delay(polls, ui_visible(&app));
         match poll_result {
             Ok(PolledJob { status, stats }) => {
-                consecutive_errors = 0;
+                if unanswered_since.take().is_some() {
+                    info!("Job {jobid} answers again");
+                }
                 if let Some(run) = status.get("executeId").and_then(Value::as_str) {
                     let first = engine_run.get_or_insert_with(|| run.to_owned());
                     if first != run {
@@ -1014,14 +1090,11 @@ async fn monitor_job(
                 return lost_job(&context, jobid, &metadata, &app).await;
             }
             Err(error) => {
-                // A failing poll is retried at the regular pace: three quick failures in a row
-                // would end the monitoring of a job that a short hiccup left running.
                 wait = Duration::from_millis(JOB_POLL_INTERVAL_MS);
-                consecutive_errors += 1;
-                warn!(
-                    "Job {jobid} monitor error ({consecutive_errors}/{MAX_CONSECUTIVE_ERRORS}): {error}"
-                );
-                if consecutive_errors >= MAX_CONSECUTIVE_ERRORS {
+                if unanswered_since.is_none() {
+                    warn!("Job {jobid} does not answer, trying again: {error}");
+                }
+                if unanswered_since.get_or_insert_with(Instant::now).elapsed() >= outage_limit {
                     // Stop a live snapshot reader only if it still belongs to the observed engine.
                     if metadata.vss_session.is_some()
                         && let Some(run) = engine_run.as_deref()
@@ -1529,7 +1602,7 @@ mod tests {
     }
 
     #[test]
-    fn mounts_quick_runs_workflow_nodes_and_uncached_calls_keep_no_request() {
+    fn mounts_quick_runs_workflow_nodes_staged_uploads_and_uncached_calls_keep_no_request() {
         let payload = json!({});
         let base = JobMetadata::new("drive", JobType::Sync, vec![], "/home");
         let profile = base.clone().with_starter(Some(Starter::Profile {
@@ -1545,7 +1618,8 @@ mod tests {
             workflow: None,
         }));
         let uncached = base.clone().with_no_cache(true);
-        for metadata in [mount, quick_run, uncached] {
+        let staged = base.clone().with_source_removed(true);
+        for metadata in [mount, quick_run, uncached, staged] {
             assert!(JobRequest::for_retry(job::BATCH, &payload, &metadata).is_none());
         }
     }
@@ -2120,11 +2194,69 @@ mod tests {
             .unwrap();
     }
 
+    /// Refuses the first calls, as when the network is down, then says the job succeeded.
+    struct Outage(std::sync::atomic::AtomicUsize);
+
+    #[async_trait::async_trait]
+    impl RcloneTransport for Outage {
+        async fn kind(&self) -> crate::rclone::backend::transport::TransportKind {
+            crate::rclone::backend::transport::TransportKind::HttpDaemon
+        }
+        async fn rpc(&self, _: &str, _: Option<&Value>) -> Result<Value, BackendError> {
+            use std::sync::atomic::Ordering::Relaxed;
+            if self
+                .0
+                .try_update(Relaxed, Relaxed, |left| left.checked_sub(1))
+                .is_ok()
+            {
+                return Err(BackendError::NotConnected("refused".into()));
+            }
+            Ok(json!({"results": [
+                {"finished": true, "success": true, "output": {}}, {"bytes": 1}, {"transferred": []}
+            ]}))
+        }
+        async fn read_file(
+            &self,
+            _: &str,
+            _: &str,
+            _: u64,
+            _: u64,
+        ) -> Result<Vec<u8>, BackendError> {
+            unreachable!()
+        }
+    }
+
+    #[tokio::test]
+    async fn a_listed_job_outlives_a_short_outage_and_a_query_gives_up() {
+        for no_cache in [false, true] {
+            let app = AppHandle::default();
+            app.manage(AutomationsCache::new());
+            let cache = Arc::new(JobCache::new());
+            let mut metadata =
+                JobMetadata::new("drive", JobType::Copy, vec![], "").with_no_cache(no_cache);
+            metadata.adopted = true;
+            metadata.prepare_execution();
+            cache
+                .create_job(7, metadata.clone(), "NAS".into(), None)
+                .await;
+            let context = JobContext {
+                backend_name: "NAS".into(),
+                transport: Arc::new(Outage(5.into())),
+                cache: cache.clone(),
+            };
+            let result = monitor_job(context, metadata, 7, app).await;
+            assert_eq!(result.is_ok(), !no_cache, "{result:?}");
+            if !no_cache {
+                assert_eq!(cache.get_job(7).await.unwrap().status, JobStatus::Completed);
+            }
+        }
+    }
+
     async fn run_backend_switch_during_submission(batch: bool, success: bool) {
         use crate::rclone::backend::types::Backend;
         use crate::services::settings::{AppSettingsManager, schema::AppSettings};
+        use crate::utils::test_rc::{read_request, respond};
         use crate::utils::types::state::RcloneState;
-        use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let directory = tempfile::tempdir().unwrap();
@@ -2208,38 +2340,7 @@ mod tests {
             let mut request_index = 0;
             while request_index < 2 {
                 let (mut stream, _) = listener.accept().await.unwrap();
-                let mut request = Vec::new();
-                let (header_end, content_length) = loop {
-                    let mut buffer = [0u8; 4096];
-                    let count = stream.read(&mut buffer).await.unwrap();
-                    assert_ne!(count, 0);
-                    request.extend_from_slice(&buffer[..count]);
-                    if let Some(index) = request.windows(4).position(|w| w == b"\r\n\r\n") {
-                        let headers = String::from_utf8_lossy(&request[..index]);
-                        let length = headers
-                            .lines()
-                            .find_map(|line| {
-                                let (name, value) = line.split_once(':')?;
-                                name.eq_ignore_ascii_case("content-length")
-                                    .then(|| value.trim().parse::<usize>().unwrap())
-                            })
-                            .unwrap_or(0);
-                        break (index + 4, length);
-                    }
-                };
-                while request.len() < header_end + content_length {
-                    let mut buffer = [0u8; 4096];
-                    let count = stream.read(&mut buffer).await.unwrap();
-                    assert_ne!(count, 0);
-                    request.extend_from_slice(&buffer[..count]);
-                }
-                let headers = String::from_utf8_lossy(&request[..header_end]);
-                let path = headers.split_whitespace().nth(1).unwrap();
-                let body: Value = if content_length == 0 {
-                    json!({})
-                } else {
-                    serde_json::from_slice(&request[header_end..]).unwrap()
-                };
+                let (path, body) = read_request(&mut stream).await.unwrap();
                 let response = if path == "/core/version" {
                     json!({"os": "linux"})
                 } else if path == "/operations/stat" {
@@ -2285,8 +2386,7 @@ mod tests {
                     request_index += 1;
                     response
                 };
-                let response = response.to_string();
-                stream.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", response.len(), response).as_bytes()).await.unwrap();
+                respond(&mut stream, 200, response).await;
             }
             groups
         });

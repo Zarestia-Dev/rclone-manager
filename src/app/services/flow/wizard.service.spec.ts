@@ -734,13 +734,13 @@ describe('WizardService', () => {
         getRemoteSettings.mockResolvedValue({
           drive: { copyConfigs: { 'Drive backup': { rclone: {} } } },
         });
-        jobs.set([profileJob(JOB_STATUS.Running, 'Drive backup-2')]);
+        jobs.set([profileJob(JOB_STATUS.Running, 'Drive backup-1')]);
 
         const result = await service.apply(input(), plan, { destination: 'profile' });
 
-        expect(result?.name).toBe('Drive backup-2');
+        expect(result?.name).toBe('Drive backup-1');
         const saved = saveRemoteSettings.mock.calls[0][1].copyConfigs;
-        expect(Object.keys(saved)).toEqual(['Drive backup', 'Drive backup-2']);
+        expect(Object.keys(saved)).toEqual(['Drive backup', 'Drive backup-1']);
       });
 
       it('mounts the profile and keeps the VFS options in a VFS profile', async () => {
@@ -946,10 +946,10 @@ describe('WizardService', () => {
         config: { app: {}, rclone: { srcFs: '/a', dstFs: 'drive:a' } },
       } as never;
       const plan = await service.planProfile(input);
-      expect(plan?.name).toBe('Drive backup-2');
+      expect(plan?.name).toBe('Drive backup-1');
       expect(Object.keys(plan?.settings['copyConfigs'] ?? {})).toEqual([
         'Drive backup',
-        'Drive backup-2',
+        'Drive backup-1',
       ]);
       expect(saveRemoteSettings).not.toHaveBeenCalled();
     });

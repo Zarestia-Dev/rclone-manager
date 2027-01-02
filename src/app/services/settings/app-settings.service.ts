@@ -39,6 +39,11 @@ export class AppSettingsService extends TauriBaseService {
     () => this._options()?.['general.mascot_talk']?.value as MascotTalk | undefined
   );
 
+  /** Secrets are masked; also before the settings are read. */
+  public readonly restrictMode = computed(
+    () => (this._options()?.['general.restrict']?.value as boolean | undefined) ?? true
+  );
+
   constructor() {
     super();
 

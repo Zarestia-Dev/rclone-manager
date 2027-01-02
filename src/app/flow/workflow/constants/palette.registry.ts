@@ -119,6 +119,7 @@ function getOperationDefaultConfig(opKey: string): Record<string, unknown> {
         cronExpression: null,
         watchEnabled: false,
         watchDelay: 5,
+        watchMaxWait: 0,
         watchChangedOnly: false,
       },
       rclone: defaultRclone,

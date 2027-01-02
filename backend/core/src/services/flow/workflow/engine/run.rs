@@ -20,7 +20,7 @@ use crate::services::flow::workflow::engine::{
         ActiveWorkflowState, cleanup_workflow_resources, register_active_run, remember_refused_run,
     },
     graph::{NodeFinishedEvent, RunGraph, RunState},
-    nodes::execute_single_node,
+    nodes::{execute_single_node, failed},
     record::RunHandle,
 };
 use crate::services::flow::workflow::types::{
@@ -432,11 +432,7 @@ fn record_node_outcome(
     match finished.outcome {
         Ok(output) => {
             let is_failure_branch = output.branch.as_deref() == Some("failure");
-            let is_node_success = output
-                .value
-                .get("success")
-                .and_then(Value::as_bool)
-                .unwrap_or(!is_failure_branch);
+            let is_node_success = !is_failure_branch && !failed(&output.value);
             let error_message = output
                 .value
                 .get("error")

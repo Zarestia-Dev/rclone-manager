@@ -15,7 +15,7 @@ use crate::rclone::{
     commands::activity::stop_activity,
     state::{
         activity::{Activity, Resource},
-        cache::fs_belongs_to_remote,
+        cache::{fs_belongs_to_remote, normalize_mount_path},
     },
 };
 use crate::services::flow::workflow::engine::RunContext;
@@ -37,7 +37,9 @@ fn is_own_mount(
 ) -> bool {
     starter::is_workflow_node(mounted.launch.starter.as_ref(), workflow_id, node_id)
         || (!params.mount_point.is_empty()
-            && mounted.mount_point() == Some(params.mount_point.as_str())
+            && mounted.mount_point().is_some_and(|p| {
+                normalize_mount_path(p) == normalize_mount_path(&params.mount_point)
+            })
             && mounted.fs.trim_end_matches('/') == params.source.trim_end_matches('/'))
 }
 
@@ -333,22 +335,29 @@ pub(crate) async fn stop_serve_node(
     }
 
     let backend_manager = app.state::<BackendManager>();
-    let mut matching_serves = backend_manager
-        .activities_for(&backend.name)
-        .running(OperationType::Serve);
+    let activities = backend_manager.activities_for(&backend.name);
+    let mut matching_serves = activities.running(OperationType::Serve);
     matching_serves.retain(|s| fs_belongs_to_remote(&s.fs, &remote_name));
 
     if matching_serves.is_empty() {
         info!("No active serves found for remote '{remote_name}' to stop");
     }
     let mut stopped_count = 0;
+    let mut failure = None;
     for serve in matching_serves {
-        let fs = serve.fs.clone();
+        let (id, fs) = (serve.id.clone(), serve.fs.clone());
         if let Err(e) = stop_activity(app, backend, serve).await {
             warn!("Failed stopping a serve of '{fs}' during workflow: {e}");
+            // One that ended in the meantime is stopped all the same.
+            if activities.find(|a| a.id == id).is_some() {
+                failure = Some(e);
+            }
         } else {
             stopped_count += 1;
         }
+    }
+    if let Some(error) = failure {
+        return Err(error);
     }
     Ok(NodeExecutionOutput::new(json!({
         "stopped": true,

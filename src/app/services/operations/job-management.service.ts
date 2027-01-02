@@ -88,6 +88,9 @@ export class JobManagementService extends TauriBaseService {
     this._jobs().filter(job => job.status === JOB_STATUS.Running)
   );
 
+  /** The running jobs a user started: without the ones that repair a file of another job. */
+  public readonly runningJobs = computed(() => this.activeJobs().filter(job => !job.parent_job_id));
+
   public readonly nautilusJobs = computed(() =>
     this._jobs().filter(job => job.origin === 'filemanager')
   );

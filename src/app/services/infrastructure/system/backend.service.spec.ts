@@ -54,6 +54,18 @@ describe('BackendService resource loading', () => {
     });
   });
 
+  it.each([
+    ['nas.local', 'nas.local'],
+    // A tunnel or an rclone beside the app: this page's own host.
+    ['127.0.0.1', window.location.hostname],
+  ])('reaches the machine of an rclone at %s with %s', async (host, expected) => {
+    invoke.mockResolvedValue([{ ...localBackend, name: 'NAS', isLocal: false, host }]);
+    const service = TestBed.inject(BackendService);
+    TestBed.tick();
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(service.rcloneHost()).toBe(expected);
+  });
+
   it('tracks pending requests, loaded backends, and a later empty refresh', async () => {
     let finish!: (value: BackendInfo[]) => void;
     invoke.mockImplementation(

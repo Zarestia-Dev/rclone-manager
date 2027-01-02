@@ -270,8 +270,8 @@ mod tests {
     async fn daemon(failing: Option<u64>) -> Daemon {
         use crate::rclone::backend::routing_transport::RoutingTransport;
         use crate::rclone::state::automations::AutomationsCache;
+        use crate::utils::test_rc::{read_request, respond};
         use crate::utils::types::state::RcloneState;
-        use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let backend = Backend::new_remote(
@@ -295,32 +295,9 @@ mod tests {
             let mut next_job = 11u64;
             loop {
                 let (mut stream, _) = listener.accept().await.unwrap();
-                let mut request = Vec::new();
-                let (header_end, length, path) = loop {
-                    if stream.read_buf(&mut request).await.unwrap() == 0 {
-                        break (0, 0, String::new());
-                    }
-                    if let Some(index) = request.windows(4).position(|b| b == b"\r\n\r\n") {
-                        let headers = String::from_utf8_lossy(&request[..index]).to_string();
-                        let path = headers.split_whitespace().nth(1).unwrap().to_string();
-                        let length = headers
-                            .lines()
-                            .find_map(|line| {
-                                let (name, value) = line.split_once(':')?;
-                                name.eq_ignore_ascii_case("content-length")
-                                    .then(|| value.trim().parse::<usize>().unwrap())
-                            })
-                            .unwrap_or(0);
-                        break (index + 4, length, path);
-                    }
+                let Some((path, body)) = read_request(&mut stream).await else {
+                    continue;
                 };
-                while request.len() < header_end + length {
-                    if stream.read_buf(&mut request).await.unwrap() == 0 {
-                        break;
-                    }
-                }
-                let body: Value =
-                    serde_json::from_slice(&request[header_end..]).unwrap_or(Value::Null);
                 seen.lock().push(path.clone());
                 let response = if path == "/job/batch" {
                     let id = body["inputs"][0]["jobid"].as_u64().unwrap_or(0);
@@ -336,16 +313,7 @@ mod tests {
                 } else {
                     json!({})
                 };
-                let response = response.to_string();
-                let _ = stream
-                    .write_all(
-                        format!(
-                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{response}",
-                            response.len()
-                        )
-                        .as_bytes(),
-                    )
-                    .await;
+                respond(&mut stream, 200, response).await;
             }
         });
         Daemon {

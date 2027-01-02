@@ -1,9 +1,8 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
-import { Component, ComponentRef } from '@angular/core';
+import { Component, ComponentRef, signal } from '@angular/core';
 import { FormArray, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import { of } from 'rxjs';
 import { provideTranslateService } from '@ngx-translate/core';
 import { SettingControlComponent, summarizeHelp } from './setting-control.component';
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
@@ -31,7 +30,7 @@ describe('SettingControlComponent', () => {
   let component: SettingControlComponent;
   let componentRef: ComponentRef<SettingControlComponent>;
   let appSettingsServiceMock: {
-    selectSetting: ReturnType<typeof vi.fn>;
+    restrictMode: ReturnType<typeof signal<boolean>>;
   };
   let remoteServiceMock: {
     obscureValue: ReturnType<typeof vi.fn>;
@@ -43,7 +42,7 @@ describe('SettingControlComponent', () => {
 
   beforeEach(() => {
     appSettingsServiceMock = {
-      selectSetting: vi.fn().mockReturnValue(of({ value: false })),
+      restrictMode: signal(false),
     };
     remoteServiceMock = {
       obscureValue: vi.fn().mockResolvedValue('obscured_pass'),
@@ -165,16 +164,16 @@ describe('SettingControlComponent', () => {
     const base = { FieldName: 'F', Help: '', Type: 'string', DefaultStr: '' } as const;
 
     componentRef.setInput('option', { ...base, Name: 'host', Sensitive: true });
-    component.restrictMode.set(false);
+    appSettingsServiceMock.restrictMode.set(false);
     fixture.detectChanges();
     expect(input().type).toBe('text');
 
-    component.restrictMode.set(true);
+    appSettingsServiceMock.restrictMode.set(true);
     fixture.detectChanges();
     expect(input().type).toBe('password');
 
     componentRef.setInput('option', { ...base, Name: 'pass', IsPassword: true });
-    component.restrictMode.set(false);
+    appSettingsServiceMock.restrictMode.set(false);
     fixture.detectChanges();
     expect(input().type).toBe('password');
   });

@@ -38,9 +38,8 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule, provideNativeDateAdapter } from '@angular/material/core';
 import { MatTimepickerModule } from '@angular/material/timepicker';
-import { RcConfigOption, SENSITIVE_KEYS } from '@app/types';
-import { Subscription, map } from 'rxjs';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { isSecretName, RcConfigOption } from '@app/types';
+import { Subscription } from 'rxjs';
 import { LineBreaksPipe } from '@app/pipes';
 import { NumberInputComponent } from '../number-input/number-input.component';
 import { HighlightComponent } from '../highlight/highlight.component';
@@ -182,7 +181,7 @@ export class SettingControlComponent implements ControlValueAccessor, Validator 
   readonly valueChanged = output<boolean>();
 
   // Reactive state
-  readonly restrictMode = signal(true);
+  readonly restrictMode = this.appSettingsService.restrictMode;
   readonly control = signal<AbstractControl | null>(null);
   readonly dateControl = signal<FormControl<Date | null>>(new FormControl<Date | null>(null));
   readonly timeControl = signal<FormControl<Date | null>>(new FormControl<Date | null>(null));
@@ -207,8 +206,7 @@ export class SettingControlComponent implements ControlValueAccessor, Validator 
     if (opt.IsPassword || opt.Sensitive) return true;
     // A path to a key file is not the key: its name must not mask it.
     if (opt.IsPath) return false;
-    const name = opt.Name.toLowerCase();
-    return SENSITIVE_KEYS.some(key => name.includes(key.toLowerCase()));
+    return isSecretName(opt.Name);
   });
 
   /** A secret is masked and kept off the clipboard while the restrict setting is on. */
@@ -432,14 +430,6 @@ export class SettingControlComponent implements ControlValueAccessor, Validator 
   private hasPendingWrite = false;
 
   constructor() {
-    this.appSettingsService
-      .selectSetting('general.restrict')
-      .pipe(
-        map(setting => (setting?.value as boolean) ?? true),
-        takeUntilDestroyed()
-      )
-      .subscribe(val => this.restrictMode.set(val));
-
     effect(() => {
       if (this.mergedOption()) untracked(() => this.createControl());
     });

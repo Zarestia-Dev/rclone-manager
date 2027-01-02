@@ -75,6 +75,17 @@ describe('JobManagementService', () => {
     expect(mockApiClient.invoke).toHaveBeenCalledWith('get_jobs', undefined);
   });
 
+  it('leaves finished jobs and the repairs of another job out of the running ones', async () => {
+    mockApiClient.invoke.mockResolvedValue([
+      createMockJob({ jobid: 1, status: 'Running' }),
+      createMockJob({ jobid: 2, status: 'Running', parent_job_id: 1 }),
+      createMockJob({ jobid: 3, status: 'Completed' }),
+    ]);
+    await service.refreshJobs();
+    expect(service.runningJobs().map(job => job.jobid)).toEqual([1]);
+    expect(service.activeJobs()).toHaveLength(2);
+  });
+
   describe('Workflow Node Job Lookups', () => {
     beforeEach(() => {
       const jobs: JobInfo[] = [

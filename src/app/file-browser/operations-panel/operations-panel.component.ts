@@ -36,6 +36,7 @@ import {
   canRetryJob,
 } from '@app/types';
 import { FormatEtaPipe, FormatFileSizePipe, FormatRateValuePipe } from '@app/pipes';
+import { percent } from 'src/app/shared/utils/job-monitor.util';
 import { relativeTimeLabel } from 'src/app/shared/utils/relative-time.util';
 import { PillDirective } from 'src/app/shared/directives/pill.directive';
 
@@ -169,7 +170,7 @@ export class OperationsPanelComponent {
       total += upload.total;
     }
     if (!running) return null;
-    return total > 0 ? Math.min(100, (bytes / total) * 100) : -1;
+    return total > 0 ? percent(bytes, total) : -1;
   });
 
   readonly rows = computed<OperationRow[]>(() => {
@@ -220,7 +221,7 @@ export class OperationsPanelComponent {
       openPath,
       running,
       indeterminate: running && totalBytes === 0,
-      progress: totalBytes > 0 ? Math.min(100, (bytes / totalBytes) * 100) : 0,
+      progress: percent(bytes, totalBytes),
       statusLabel: this.statusLabel(job.status),
       failed:
         !running && failedFiles > 0

@@ -58,7 +58,7 @@ export interface MemoryStats {
 
 export type RcloneStatus = 'active' | 'inactive' | 'error';
 
-export const SENSITIVE_KEYS = [
+const SENSITIVE_KEYS = [
   'password',
   'pass',
   'session_id',
@@ -74,6 +74,10 @@ export const SENSITIVE_KEYS = [
   'api_key',
   'drive_id',
 ] as const;
+
+/** Whether an option of this name holds something that is not shown to everyone. */
+export const isSecretName = (name: string): boolean =>
+  SENSITIVE_KEYS.some(key => name.toLowerCase().includes(key));
 
 export interface AppEventPayload {
   status: string;

@@ -7,7 +7,6 @@ import {
   QuickRunInput,
   PrimaryActionType,
   OperationExecutionResult,
-  JOB_STATUS,
   quickRunIdOf,
 } from '@app/types';
 import { JobManagementService } from '../operations/job-management.service';
@@ -57,11 +56,7 @@ export class QuickRunService extends TauriBaseService {
     () => {
       const idsOf = (items: Parameters<typeof quickRunIdOf>[0][]): Set<string> =>
         new Set(items.map(quickRunIdOf).filter((id): id is string => Boolean(id)));
-      const jobs = idsOf(
-        this.jobService
-          .jobs()
-          .filter(job => job.status === JOB_STATUS.Running && job.parent_job_id == null)
-      );
+      const jobs = idsOf(this.jobService.runningJobs());
       const mounts = idsOf(this.mountService.mountedRemotes());
       const serves = idsOf(this.serveService.runningServes());
 

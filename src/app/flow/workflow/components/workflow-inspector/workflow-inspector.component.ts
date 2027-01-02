@@ -23,6 +23,7 @@ import { UiStateService } from '../../../../services/ui/state/ui-state.service';
 import { WorkflowStateService } from '../../../../services/flow/workflow-state.service';
 import { WorkflowStorageService } from '../../../../services/flow/workflow-storage.service';
 import { RemoteFacadeService } from '../../../../services/facade/remote-facade.service';
+import { percent } from 'src/app/shared/utils/job-monitor.util';
 import { ModalService } from '../../../../services/ui/modal.service';
 import { QuickRunService } from '../../../../services/flow/quick-run.service';
 import { MountManagementService } from '../../../../services/operations/mount-management.service';
@@ -58,6 +59,8 @@ import { AlertBannerComponent } from '../../../../shared/components/alert-banner
 
 import { PillDirective } from '../../../../shared/directives/pill.directive';
 import { CopyToClipboardDirective } from '../../../../shared/directives/copy-to-clipboard.directive';
+import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
+import { serveUrl } from 'src/app/shared/utils/serve-url.util';
 /** How long the workflow rests before it is checked, so typing does not ask the backend on every key. */
 const CHECK_DELAY_MS = 400;
 /** More warnings than this are folded behind one button, so a loose workflow does not fill the panel. */
@@ -107,6 +110,7 @@ export class WorkflowInspectorComponent {
   private readonly quickRunService = inject(QuickRunService);
   private readonly mountService = inject(MountManagementService);
   private readonly serveService = inject(ServeManagementService);
+  private readonly backend = inject(BackendService);
   private readonly translate = inject(TranslateService);
   private readonly backendTranslation = inject(BackendTranslationService);
   private readonly uiStateService = inject(UiStateService);
@@ -339,23 +343,8 @@ export class WorkflowInspectorComponent {
   });
 
   readonly activeServeUrl = computed(() => {
-    const s = this.activeServe();
-    if (!s || !s.addr) return '';
-    let addr = s.addr;
-    if (addr.startsWith(':')) {
-      addr = `127.0.0.1${addr}`;
-    }
-    const proto = String(s.params?.type || 'http').toLowerCase();
-    if (
-      addr.startsWith('http://') ||
-      addr.startsWith('https://') ||
-      addr.startsWith('webdav://') ||
-      addr.startsWith('ftp://')
-    ) {
-      return addr;
-    }
-    const urlProto = proto === 'webdav' || proto === 'restic' ? 'http' : proto;
-    return `${urlProto}://${addr}`;
+    const serve = this.activeServe();
+    return serve && serveUrl(serve, this.backend.rcloneHost());
   });
 
   readonly selectedNodeJob = computed<JobInfo | null>(() => {
@@ -371,9 +360,7 @@ export class WorkflowInspectorComponent {
   }
 
   jobProgressPercent(job: JobInfo): number {
-    const stats = job.stats;
-    if (!stats || !stats.totalBytes || stats.totalBytes === 0) return 0;
-    return Math.min(100, Math.max(0, Math.round((stats.bytes / stats.totalBytes) * 100)));
+    return Math.round(percent(job.stats?.bytes ?? 0, job.stats?.totalBytes ?? 0));
   }
 
   readonly activeConfigEntries = computed<ActiveConfigItem[]>(() =>

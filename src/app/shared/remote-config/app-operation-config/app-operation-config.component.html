@@ -228,6 +228,20 @@
                 />
               </app-setting-row>
 
+              <app-setting-row
+                layout="compact"
+                [title]="'wizards.appOperation.watchMaxWait' | translate"
+                [subtitle]="'wizards.appOperation.watchMaxWaitHint' | translate"
+                [error]="delayError('watchMaxWait')"
+              >
+                <app-number-input
+                  formControlName="watchMaxWait"
+                  [min]="0"
+                  [ariaLabel]="'wizards.appOperation.watchMaxWait' | translate"
+                  [invalid]="!!delayError('watchMaxWait')"
+                />
+              </app-setting-row>
+
               @if (operationType() !== 'bisync') {
                 <app-setting-row
                   layout="inline"

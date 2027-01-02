@@ -120,6 +120,17 @@ describe('AppSettingsService', () => {
     expect(service.options()).toEqual({});
   });
 
+  it('masks secrets until the settings say otherwise', async () => {
+    expect(service.restrictMode()).toBe(true);
+    apiClientMock.invoke.mockResolvedValueOnce({
+      options: { 'general.restrict': { value: false } },
+    });
+    await service.loadSettings();
+    expect(service.restrictMode()).toBe(false);
+    vaultState$.next({ event: 'locked', isLocked: true, isEnabled: true });
+    expect(service.restrictMode()).toBe(true);
+  });
+
   it('discards settings from a request that outlives its vault session', async () => {
     let resolve!: (value: { options: Record<string, SettingMetadata> }) => void;
     apiClientMock.invoke.mockReturnValueOnce(new Promise(done => (resolve = done)));

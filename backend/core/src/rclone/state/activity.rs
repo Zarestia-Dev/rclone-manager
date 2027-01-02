@@ -164,6 +164,17 @@ impl Activity {
         self.remote_name == normalize_remote_name(remote)
             && starter::profile_name(self.launch.starter.as_ref()) == Some(profile)
     }
+
+    /// Whether both run the same profile, Quick Run or workflow node. One without a starter is like
+    /// no other.
+    fn runs_same_work(&self, other: &Self) -> bool {
+        self.operation == other.operation
+            && self.remote_name == other.remote_name
+            && matches!(
+                (&self.launch.starter, &other.launch.starter),
+                (Some(a), Some(b)) if a.is_same_work(b)
+            )
+    }
 }
 
 /// Payload of [`ACTIVITY_CHANGED`]: the activity after the change, or none once it is gone.
@@ -246,6 +257,32 @@ impl Activities {
             id,
             settled: false,
         }
+    }
+
+    /// Like [`Self::start`], or None while the same profile, Quick Run or workflow node is already
+    /// starting the operation.
+    pub fn start_once(self: &Arc<Self>, activity: Activity) -> Option<StartingGuard> {
+        let id = activity.id.clone();
+        let started = self.change(|list| {
+            let starting = list
+                .iter()
+                .any(|a| a.state == ActivityState::Starting && a.runs_same_work(&activity));
+            if !starting {
+                list.push(activity);
+            }
+        });
+        started.then(|| StartingGuard {
+            activities: self.clone(),
+            id,
+            settled: false,
+        })
+    }
+
+    /// The running mount or serve of the same profile, Quick Run or workflow node, which has
+    /// nothing left to start.
+    #[must_use]
+    pub fn running_same_work(&self, activity: &Activity) -> Option<Activity> {
+        self.find(|a| a.state == ActivityState::Running && a.runs_same_work(activity))
     }
 
     /// Waits until the activity is no longer starting. None when it is gone: the start failed, or
@@ -461,6 +498,32 @@ mod tests {
 
     fn listed(fs: &str, point: &str) -> Activity {
         Activity::listed(fs, mount(point), Launch::default())
+    }
+
+    #[test]
+    fn a_profile_starts_an_operation_once_at_a_time() {
+        let activities = Arc::new(Activities::new("Local"));
+        let start = |operation, profile| {
+            activities.start_once(Activity::starting(
+                operation,
+                "drive",
+                "drive:",
+                by_profile(profile),
+            ))
+        };
+        let first = start(OperationType::Sync, "daily").unwrap();
+        assert!(start(OperationType::Sync, "daily").is_none());
+        assert!(start(OperationType::Sync, "weekly").is_some());
+        assert!(start(OperationType::Copy, "daily").is_some());
+        let unnamed = || {
+            let launch = Launch::default();
+            let activity = Activity::starting(OperationType::Sync, "drive", "drive:", launch);
+            activities.start_once(activity)
+        };
+        let _without_a_profile = unnamed().unwrap();
+        assert!(unnamed().is_some());
+        drop(first);
+        assert!(start(OperationType::Sync, "daily").is_some());
     }
 
     #[test]

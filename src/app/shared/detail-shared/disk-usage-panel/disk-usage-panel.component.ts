@@ -9,6 +9,8 @@ import { FormatFileSizePipe } from '@app/pipes';
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
 
 import { PillDirective } from '../../directives/pill.directive';
+import { percent } from 'src/app/shared/utils/job-monitor.util';
+
 @Component({
   selector: 'app-disk-usage-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,11 +44,8 @@ export class DiskUsagePanelComponent {
   readonly signIn = output<string>();
 
   readonly usagePercentage = computed(() => {
-    const cfg = this.config();
-    if (cfg.total && cfg.total > 0 && cfg.used !== undefined) {
-      return Math.min(100, Math.max(0, (cfg.used / cfg.total) * 100));
-    }
-    return 0;
+    const { used = 0, total = 0 } = this.config();
+    return percent(used, total);
   });
   readonly usagePercentageLabel = computed(() => `${Math.round(this.usagePercentage())}%`);
   readonly usageSeverity = computed<DiskUsageSeverity>(() => {

@@ -379,7 +379,7 @@ mod tests {
     /// A stand-in for rclone's daemon: answers every call and records the path and body of each.
     /// `config/update` is refused with "no such remote" when `missing_remote` is set.
     async fn fake_rclone(missing_remote: bool) -> (u16, Calls, tokio::task::JoinHandle<()>) {
-        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use crate::utils::test_rc::{read_request, respond};
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let calls: Calls = Default::default();
@@ -389,54 +389,16 @@ mod tests {
                 let (mut stream, _) = listener.accept().await.unwrap();
                 let recorded = recorded.clone();
                 crate::utils::spawn(async move {
-                    let mut request = Vec::new();
-                    let header_end = loop {
-                        if let Some(at) = request.windows(4).position(|w| w == b"\r\n\r\n") {
-                            break at + 4;
-                        }
-                        let mut chunk = [0; 1024];
-                        let read = stream.read(&mut chunk).await.unwrap();
-                        assert!(read > 0, "the request ended before its headers");
-                        request.extend_from_slice(&chunk[..read]);
-                    };
-                    let head = String::from_utf8_lossy(&request[..header_end]).to_string();
-                    let path = head
-                        .lines()
-                        .next()
-                        .and_then(|line| line.split_whitespace().nth(1))
-                        .unwrap_or_default()
-                        .to_string();
-                    let length = head
-                        .lines()
-                        .find_map(|line| {
-                            let (name, value) = line.split_once(':')?;
-                            name.eq_ignore_ascii_case("content-length")
-                                .then(|| value.trim().parse::<usize>().ok())
-                                .flatten()
-                        })
-                        .unwrap_or(0);
-                    while request.len() < header_end + length {
-                        let mut chunk = [0; 1024];
-                        let read = stream.read(&mut chunk).await.unwrap();
-                        assert!(read > 0, "the request ended before its body");
-                        request.extend_from_slice(&chunk[..read]);
-                    }
-                    let body = serde_json::from_slice(&request[header_end..header_end + length])
-                        .unwrap_or(Value::Null);
+                    let (path, body) = read_request(&mut stream).await.unwrap();
                     let (status, reply) = match path.as_str() {
-                        "/config/update" if missing_remote => (
-                            "500 Internal Server Error",
-                            r#"{"error":"couldn't find type field in config"}"#,
-                        ),
-                        "/config/oauthstatus" => ("200 OK", r#"{"running":false}"#),
-                        _ => ("200 OK", "{}"),
+                        "/config/update" if missing_remote => {
+                            (500, json!({"error": "couldn't find type field in config"}))
+                        }
+                        "/config/oauthstatus" => (200, json!({"running": false})),
+                        _ => (200, json!({})),
                     };
                     recorded.lock().unwrap().push((path, body));
-                    let response = format!(
-                        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}",
-                        reply.len()
-                    );
-                    let _ = stream.write_all(response.as_bytes()).await;
+                    respond(&mut stream, status, reply).await;
                 });
             }
         });

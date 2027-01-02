@@ -29,6 +29,7 @@ import {
   readsLocalFolder,
   recommendedOption,
   resolvePlan,
+  runsByItself,
   safeAnswers,
   WishCloud,
   WishJob,
@@ -315,14 +316,8 @@ export class TiaPlanService {
     // Another time is another wish.
     const time = this.changes().time ?? this.read()?.time?.schedule;
     // "Now" is no other time: the setup can be run from here.
-    const isManual = !time?.cron && !time?.watch && !time?.startup;
-    const same =
-      isManual ||
-      (!!automation &&
-        automation.cronExpression === time.cron &&
-        automation.watchEnabled === time.watch &&
-        automation.autoStart === time.startup);
-    if (!same) return null;
+    const schedule = this.scheduleOf(setup);
+    if (time && runsByItself(time) && !isSameTime(schedule, time)) return null;
     const { local, cloud, target } = setup.route;
     const cloudPlace = this.placeName(cloud);
     const places = target ? [cloudPlace, this.placeName(target)] : [local, cloudPlace];
@@ -334,12 +329,7 @@ export class TiaPlanService {
       setup,
       from,
       to,
-      schedule: this.scheduleText({
-        ...MANUAL_SCHEDULE,
-        cron: automation?.cronExpression ?? null,
-        watch: !!automation?.watchEnabled,
-        startup: !!automation?.autoStart,
-      }),
+      schedule: this.scheduleText(schedule),
       lastRun: ago
         ? {
             text: this.text('automation.card.lastRun', { time: ago }),
@@ -355,7 +345,7 @@ export class TiaPlanService {
     this.again.set(true);
   }
 
-  automationOf(setup: ExistingSetup): Automation | undefined {
+  private automationOf(setup: ExistingSetup): Automation | undefined {
     return this.automations
       .automations()
       .find(({ id, remoteName, profileName, automationType, args }) =>
@@ -366,6 +356,17 @@ export class TiaPlanService {
             profileName === setup.name &&
             automationType === setup.operationType
       );
+  }
+
+  /** When something that is there runs. */
+  scheduleOf(setup: ExistingSetup): WizardSchedule {
+    const automation = this.automationOf(setup);
+    return {
+      ...MANUAL_SCHEDULE,
+      cron: automation?.cronExpression ?? null,
+      watch: !!automation?.watchEnabled,
+      startup: !!automation?.autoStart,
+    };
   }
 
   // ── Starting from the card ───────────────────────────────────────────────
@@ -644,10 +645,7 @@ export class TiaPlanService {
     const problem = this.changes().time ? undefined : read.time?.problem;
     const choice = (label: string, schedule: WizardSchedule): PlanChoice => ({
       label,
-      selected:
-        schedule.cron === now.cron &&
-        schedule.watch === now.watch &&
-        schedule.startup === now.startup,
+      selected: isSameTime(schedule, now),
       choose: () => this.change({ time: schedule }),
     });
     return {
@@ -931,6 +929,9 @@ const answersFor = ({ goal }: WishJob, answers: WizardAnswers): WizardAnswers =>
       getGoal(goal).questions.includes(question as WizardQuestionId)
     )
   );
+
+const isSameTime = (a: WizardSchedule, b: WizardSchedule): boolean =>
+  a.cron === b.cron && a.watch === b.watch && a.startup === b.startup;
 
 /** The days of a schedule that runs at one time of the day; null for any other. */
 function parseDailyCron(cron: string | null): { days: string } | null {

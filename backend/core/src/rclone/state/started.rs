@@ -4,7 +4,8 @@
 //! listing carries none, so after the app restarts the only way to tell what started them is
 //! what the app wrote down. rclone numbers its serves and mounts per process: the record
 //! counts only while `job/list` still reports the same `executeId` it was written under.
-//! It holds names and ids of what started the work, never options, passwords or tokens.
+//! It holds names and ids of what started the work and the path a mount shows, never options,
+//! passwords or tokens.
 
 use std::path::{Path, PathBuf};
 
@@ -20,6 +21,7 @@ use crate::context::AppHandle;
 use crate::rclone::backend::{routing_transport::RoutingTransport, types::Backend};
 use crate::rclone::endpoints::job;
 use crate::services::paths::AppPaths;
+use crate::utils::json_helpers::extract_remote_name_from_fs;
 
 /// What the app knows about the mounts and serves of one rclone process.
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
@@ -37,6 +39,10 @@ pub struct MountEntry {
     #[serde(flatten)]
     pub launch: Launch,
     pub mount_type: Option<String>,
+    /// The path as the app gave it: for an alias or a local remote rclone lists what is behind it.
+    /// Left out when it holds inline options.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fs: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -76,6 +82,7 @@ impl StartedWork {
                     mounted_on: *mounted_on,
                     launch,
                     mount_type: mount_type.clone(),
+                    fs: (!activity.fs.contains(',')).then(|| activity.fs.clone()),
                 }),
                 Some(Resource::Serve { id, .. }) => work.serves.push(ServeEntry {
                     id: id.clone(),
@@ -107,6 +114,10 @@ impl StartedWork {
                     })
                     .map(|entry| {
                         mount_type.clone_from(&entry.mount_type);
+                        if let Some(fs) = &entry.fs {
+                            activity.remote_name = extract_remote_name_from_fs(fs).into_owned();
+                            activity.fs.clone_from(fs);
+                        }
                         &entry.launch
                     })
             }
@@ -262,7 +273,6 @@ mod tests {
         assert_eq!(work.serves.len(), 1);
         let text = serde_json::to_string(&work).unwrap();
         assert!(!text.contains("secret"), "{text}");
-        assert!(!text.contains("drive:"), "{text}");
         assert_eq!(serde_json::from_str::<StartedWork>(&text).unwrap(), work);
     }
 
@@ -286,6 +296,31 @@ mod tests {
         assert!(!work.describe(&mut remounted));
         assert_eq!(remounted.launch, Launch::default());
         assert!(!work.describe(&mut mount("/mnt/other", None, Launch::default())));
+    }
+
+    #[test]
+    fn a_mount_of_an_alias_keeps_its_remote() {
+        let launch = by(Starter::profile("daily"));
+        let mounted = |fs: &str, launch| {
+            Activity::listed(
+                fs,
+                mount("/mnt/a", None, Launch::default()).resource.unwrap(),
+                launch,
+            )
+        };
+        let restored = |fs: &str| {
+            let work = StartedWork::of("run", &[mounted(fs, launch.clone())]);
+            let text = serde_json::to_string(&work).unwrap();
+            assert!(!text.contains("secret"), "{text}");
+            let mut listed = mounted("/srv/files", Launch::default());
+            assert!(work.describe(&mut listed));
+            listed
+        };
+        let alias = restored("files:docs");
+        assert_eq!(alias.fs, "files:docs");
+        assert!(alias.is_profile("files", "daily"));
+        // Options in the path may be a password: it is not written down.
+        assert_eq!(restored("files,pass=secret:docs").fs, "/srv/files");
     }
 
     #[test]

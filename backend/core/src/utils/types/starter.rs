@@ -91,6 +91,27 @@ impl Starter {
         }
     }
 
+    /// Whether both are the same saved work: a profile (of one remote), a Quick Run or a workflow
+    /// node.
+    #[must_use]
+    pub fn is_same_work(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Profile { name: a }, Self::Profile { name: b }) => a == b,
+            (Self::QuickRun { id: a, .. }, Self::QuickRun { id: b, .. }) => a == b,
+            (Self::Workflow(a), Self::Workflow(b)) => a.is_node(&b.workflow_id, &b.node_id),
+            _ => false,
+        }
+    }
+
+    /// What the user called it.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Profile { name } | Self::QuickRun { name, .. } => name,
+            Self::Workflow(run) => &run.workflow_name,
+        }
+    }
+
     /// The profile's name; `None` for a Quick Run.
     #[must_use]
     pub fn profile_name(&self) -> Option<&str> {
@@ -154,6 +175,19 @@ pub fn is_workflow_node(starter: Option<&Starter>, workflow_id: &str, node_id: &
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn the_same_work_is_told_by_what_was_saved() {
+        let run = |workflow: &str, node: &str| WorkflowRun::new(workflow, "Nightly", node, vec![]);
+        let share = Starter::quick_run("qr", "Share", None);
+        // By hand or from a workflow, and after a rename.
+        assert!(share.is_same_work(&Starter::quick_run("qr", "Other", Some(run("wf", "a")))));
+        assert!(!share.is_same_work(&Starter::quick_run("qr2", "Share", None)));
+        assert!(!share.is_same_work(&Starter::profile("Share")));
+        let node = Starter::Workflow(run("wf", "a"));
+        assert!(node.is_same_work(&Starter::Workflow(run("wf", "a"))));
+        assert!(!node.is_same_work(&Starter::Workflow(run("wf", "b"))));
+    }
 
     #[test]
     fn a_profile_has_no_quick_run_and_a_quick_run_has_no_profile() {

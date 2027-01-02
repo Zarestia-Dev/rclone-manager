@@ -7,6 +7,7 @@ import {
   JOB_GOALS,
   HOURLY_CRON,
   MANUAL_SCHEDULE,
+  runsByItself,
   WishCloud,
   WishJob,
   WIZARD_GOALS,
@@ -1186,7 +1187,7 @@ function fitTime(
   time: NonNullable<ReadWish['time']>,
   gaps: WishGap[]
 ): ReadWish['time'] {
-  const isManual = !time.schedule.cron && !time.schedule.watch && !time.schedule.startup;
+  const isManual = !runsByItself(time.schedule);
   const allowed = wishedSchedule(jobs, isManual ? DAILY_SCHEDULE : time.schedule);
   if (allowed) return isManual ? time : { ...time, schedule: allowed };
   if (!isManual || time.problem) gaps.push({ said: time.said, reason: 'noTime' });

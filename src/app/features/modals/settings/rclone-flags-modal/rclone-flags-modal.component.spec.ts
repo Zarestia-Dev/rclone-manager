@@ -34,7 +34,7 @@ describe('RcloneFlagsModalComponent search', () => {
         { provide: UiStateService, useValue: { showJsonMode: jsonMode } },
         {
           provide: AppSettingsService,
-          useValue: { selectSetting: (): Observable<{ value: boolean }> => of({ value: false }) },
+          useValue: { restrictMode: signal(false) },
         },
         {
           provide: MatIconRegistry,

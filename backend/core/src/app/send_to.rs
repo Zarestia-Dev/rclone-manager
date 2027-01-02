@@ -20,6 +20,7 @@ pub fn build_send_to_params(
         remote,
         path: path.unwrap_or_default(),
         local_paths,
+        staged: false,
         origin: Some(crate::utils::types::origin::Origin::FileManager),
         group: Some("send_to".to_string()),
         options: None,

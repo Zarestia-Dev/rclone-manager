@@ -191,7 +191,7 @@ describe('RemoteConfigStepComponent provider overview', () => {
         },
         {
           provide: AppSettingsService,
-          useValue: { selectSetting: (): Observable<{ value: boolean }> => of({ value: false }) },
+          useValue: { restrictMode: signal(false) },
         },
         {
           provide: MatIconRegistry,

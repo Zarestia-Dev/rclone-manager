@@ -29,6 +29,7 @@ import { AutomationsOverviewPanelComponent } from '../../../../shared/overviews-
 import { AppSettingsService } from 'src/app/services/settings/app-settings.service';
 import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
 import { RemoteFacadeService } from 'src/app/services/facade/remote-facade.service';
+import { JobManagementService } from 'src/app/services/operations/job-management.service';
 import { PathService } from 'src/app/services/infrastructure/platform/path.service';
 import { UiStateService } from 'src/app/services/ui/state/ui-state.service';
 
@@ -63,6 +64,7 @@ export class GeneralOverviewComponent {
 
   readonly backendService = inject(BackendService);
   readonly remoteFacade = inject(RemoteFacadeService);
+  private readonly jobService = inject(JobManagementService);
   private readonly pathService = inject(PathService);
 
   // --- Outputs ---
@@ -81,10 +83,7 @@ export class GeneralOverviewComponent {
 
   // --- Computed Pipeline ---
   readonly totalRemotes = computed(() => this.remoteFacade.activeRemotes().length);
-  readonly runningJobs = computed(() =>
-    this.remoteFacade.jobs().filter(j => j.status === 'Running' && !j.parent_job_id)
-  );
-  readonly activeJobsCount = computed(() => this.runningJobs().length);
+  readonly activeJobsCount = computed(() => this.jobService.runningJobs().length);
 
   // --- Layout management ---
   /** The panel layout went back to its defaults: so do the cards and the remote order. */

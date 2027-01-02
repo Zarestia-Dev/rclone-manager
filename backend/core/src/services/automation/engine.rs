@@ -9,7 +9,9 @@ use crate::rclone::commands::sync::start_resolved_profile_batch;
 use crate::rclone::engine::error_mapper::map_or_wrap_job_error;
 use crate::rclone::state::automations::AutomationsCache;
 use crate::services::settings::AppSettingsManager;
-use crate::utils::app::notification::{AutomationEvent, NotificationEvent, Run, Target, notify};
+use crate::utils::app::notification::{
+    AutomationEvent, NotificationEvent, Run, SystemStage, Target, notify,
+};
 use crate::utils::cron::get_next_run;
 use crate::utils::types::automation::{Automation, AutomationStatus};
 use crate::utils::types::origin::Origin;
@@ -334,9 +336,16 @@ pub async fn apply_and_sync_automations(app: &AppHandle) -> Result<(), String> {
     let scheduler = app.state::<AutomationScheduler>();
     let watcher = app.state::<crate::services::automation::watcher::WatcherManager>();
     let schedule_result = scheduler.reload_automations(app.clone()).await;
-    let watch_result = watcher.sync_watchers(app.clone()).await;
+    // What the user changed is stored by now: a folder that cannot be watched yet is a notice, not
+    // a failed save, which would be tried again and stored twice.
+    if let Err(error) = watcher.sync_watchers(app.clone()).await {
+        notify(
+            app,
+            NotificationEvent::System(SystemStage::AutomationUnavailable { error }),
+        );
+    }
     crate::services::bridge::emit(crate::utils::types::events::UPDATE_TRAY_MENU, ());
-    schedule_result.and(watch_result)
+    schedule_result
 }
 
 pub struct WatchTrigger {
