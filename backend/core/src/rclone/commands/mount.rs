@@ -28,6 +28,7 @@ use crate::{
 
 use crate::rclone::backend::{routing_transport::RoutingTransport, types::Backend};
 
+use super::activity::log_all_ended;
 use super::common::{
     CommonConfigParams, OperationContext, backend_os, drop_global_options, parse_common_config,
 };
@@ -205,9 +206,10 @@ pub async fn mount_remote(app: AppHandle, mut params: MountParams) -> Result<Str
         let mount_point = params.mount_point.clone();
 
         log_operation(
+            &app,
+            &backend.name,
+            &params.remote_name,
             LogLevel::Info,
-            Some(params.remote_name.clone()),
-            Some("Mount SAF remote".to_string()),
             format!(
                 "Attempting to mount SAF at {mount_point} (type: {})",
                 params.mount_type
@@ -216,7 +218,7 @@ pub async fn mount_remote(app: AppHandle, mut params: MountParams) -> Result<Str
                 "mount_point": &mount_point,
                 "remote_name": &params.remote_name,
                 "mount_type": &params.mount_type,
-                "payload": super::common::redact_value(&payload, &app),
+                "payload": &payload,
             })),
         );
 
@@ -224,9 +226,10 @@ pub async fn mount_remote(app: AppHandle, mut params: MountParams) -> Result<Str
         if let Err(e) = transport.rpc("vfs/stream/mount", Some(&payload)).await {
             let error_msg = format!("Failed to initialize SAF VFS stream: {e}");
             log_operation(
+                &app,
+                &backend.name,
+                &params.remote_name,
                 LogLevel::Error,
-                Some(params.remote_name.clone()),
-                Some("Mount SAF remote failed".to_string()),
                 error_msg.clone(),
                 None,
             );
@@ -264,7 +267,14 @@ pub async fn mount_remote(app: AppHandle, mut params: MountParams) -> Result<Str
             "mountPoint" => &params.mount_point,
             "remote" => &existing.fs
         );
-        log::warn!("{error_msg}");
+        log_operation(
+            &app,
+            &backend.name,
+            &params.remote_name,
+            LogLevel::Error,
+            error_msg.clone(),
+            None,
+        );
         return Err(error_msg);
     }
 
@@ -274,13 +284,14 @@ pub async fn mount_remote(app: AppHandle, mut params: MountParams) -> Result<Str
         "mount_point": params.mount_point,
         "remote_name": params.remote_name,
         "mount_type": params.mount_type,
-        "arguments": super::common::redact_value(&payload, &app),
+        "arguments": &payload,
     });
 
     log_operation(
+        &app,
+        &backend.name,
+        &params.remote_name,
         LogLevel::Info,
-        Some(params.remote_name.clone()),
-        Some("Mount remote".to_string()),
         format!("Attempting to mount at {}", params.mount_point),
         Some(log_context),
     );
@@ -390,9 +401,10 @@ pub(crate) async fn unmount_remote_on_backend(
     if mount_point.trim().is_empty() {
         let error_msg = crate::localized_error!("backendErrors.mount.pointEmpty");
         log_operation(
+            &app,
+            &backend.name,
+            &remote_name,
             LogLevel::Error,
-            Some(remote_name.clone()),
-            Some("Unmount remote".to_string()),
             format!("Failed to unmount: {error_msg}"),
             None,
         );
@@ -424,6 +436,15 @@ pub(crate) async fn unmount_remote_on_backend(
         .filter(|name| !name.trim().is_empty())
         .map(str::to_string);
 
+    log_operation(
+        &app,
+        &backend.name,
+        &remote_name,
+        LogLevel::Info,
+        format!("Attempting to unmount {mount_point}"),
+        None,
+    );
+
     #[cfg(target_os = "android")]
     if mount_point.starts_with("saf://") {
         let fs_name = mounted.as_ref().map(|m| m.fs.clone()).unwrap_or_else(|| {
@@ -443,6 +464,14 @@ pub(crate) async fn unmount_remote_on_backend(
                 "backendErrors.request.failed",
                 "error" => &error
             );
+            log_operation(
+                &app,
+                &backend.name,
+                &remote_name,
+                LogLevel::Error,
+                format!("Failed to unmount {mount_point}: {error_msg}"),
+                None,
+            );
             notify_mount(
                 &app,
                 &backend.name,
@@ -459,6 +488,14 @@ pub(crate) async fn unmount_remote_on_backend(
         });
         activities.reconcile(OperationType::Mount, left);
 
+        log_operation(
+            &app,
+            &backend.name,
+            &remote_name,
+            LogLevel::Info,
+            format!("Successfully unmounted {mount_point}"),
+            None,
+        );
         notify_mount(
             &app,
             &backend.name,
@@ -478,14 +515,6 @@ pub(crate) async fn unmount_remote_on_backend(
     let transport = RoutingTransport::for_backend(app.clone(), backend.clone());
     let payload = json!({ "mountPoint": mount_point });
 
-    log_operation(
-        LogLevel::Info,
-        Some(remote_name.clone()),
-        Some("Unmount remote".to_string()),
-        format!("Attempting to unmount {mount_point}"),
-        None,
-    );
-
     if let Err(e) = transport
         .rpc(crate::rclone::endpoints::mount::UNMOUNT, Some(&payload))
         .await
@@ -497,9 +526,10 @@ pub(crate) async fn unmount_remote_on_backend(
             );
 
         log_operation(
+            &app,
+            &backend.name,
+            &remote_name,
             LogLevel::Error,
-            Some(remote_name.clone()),
-            Some("Unmount remote".to_string()),
             format!("Failed to unmount {mount_point}: {error_msg}"),
             None,
         );
@@ -515,9 +545,10 @@ pub(crate) async fn unmount_remote_on_backend(
     }
 
     log_operation(
+        &app,
+        &backend.name,
+        &remote_name,
         LogLevel::Info,
-        Some(remote_name.clone()),
-        Some("Unmount remote".to_string()),
         format!("Successfully unmounted {mount_point}"),
         None,
     );
@@ -555,7 +586,8 @@ pub async fn unmount_all_remotes(
         info!("🗑️ Unmounting all SAF remotes");
         let activities = backend_manager.activities_for(&backend.name);
         let transport = RoutingTransport::for_backend(app.clone(), backend.clone());
-        for m in activities.running(OperationType::Mount) {
+        let before = activities.running(OperationType::Mount);
+        for m in &before {
             let _ = transport
                 .rpc("vfs/stream/unmount", Some(&json!({ "fs": &m.fs })))
                 .await;
@@ -564,6 +596,7 @@ pub async fn unmount_all_remotes(
         crate::rclone::backend::saf_bridge::notify_roots_changed();
         if !context.is_shutdown() {
             let _ = refresh(&app, &backend, OperationType::Mount).await;
+            log_all_ended(&app, &backend.name, OperationType::Mount, before, None);
         }
         notify(&app, NotificationEvent::AllUnmounted);
         return Ok(crate::localized_success!(
@@ -574,6 +607,9 @@ pub async fn unmount_all_remotes(
     {
         let transport = RoutingTransport::for_backend(app.clone(), backend.clone());
         info!("🗑️ Unmounting all remotes");
+        let before = backend_manager
+            .activities_for(&backend.name)
+            .running(OperationType::Mount);
 
         let mut result = transport
             .rpc(crate::rclone::endpoints::mount::UNMOUNTALL, None)
@@ -603,17 +639,21 @@ pub async fn unmount_all_remotes(
                 .unwrap_or_else(
                     || crate::localized_error!("backendErrors.request.failed", "error" => raw),
                 );
-            log_operation(
-                LogLevel::Error,
-                None,
-                Some("Unmount all remotes".to_string()),
-                format!("Failed to unmount all remotes: {error_msg}"),
-                None,
-            );
+            log::error!("Failed to unmount all remotes: {error_msg}");
+            if !context.is_shutdown() {
+                log_all_ended(
+                    &app,
+                    &backend.name,
+                    OperationType::Mount,
+                    before,
+                    Some(&error_msg),
+                );
+            }
             return Err(error_msg);
         }
 
         if !context.is_shutdown() {
+            log_all_ended(&app, &backend.name, OperationType::Mount, before, None);
             notify(&app, NotificationEvent::AllUnmounted);
         }
 

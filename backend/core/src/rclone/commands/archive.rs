@@ -190,20 +190,22 @@ pub async fn archive_list(
         )
     };
 
-    let remote_name = Some(extract_remote_name_from_fs(&source).into_owned());
+    let remote_name = extract_remote_name_from_fs(&source).into_owned();
+    let backend_name = backend.name.clone();
 
     log_operation(
+        &app,
+        &backend_name,
+        &remote_name,
         LogLevel::Info,
-        remote_name.clone(),
-        Some("Archive list".to_string()),
         format!("Listing archive at {source}"),
         Some(json!({
-            "arguments": crate::rclone::commands::common::redact_value(&payload, &app),
+            "arguments": &payload,
         })),
     );
 
     let metadata = JobMetadata::for_query(
-        remote_name.clone().unwrap_or_default(),
+        remote_name.clone(),
         source.clone(),
         JobType::ArchiveList,
         Some(Origin::FileManager),
@@ -223,9 +225,10 @@ pub async fn archive_list(
     .map_err(|e| {
         let err_msg = format!("Failed to list archive: {e}");
         log_operation(
+            &app,
+            &backend_name,
+            &remote_name,
             LogLevel::Error,
-            remote_name.clone(),
-            Some("Archive list".to_string()),
             err_msg.clone(),
             None,
         );
@@ -245,9 +248,10 @@ pub async fn archive_list(
     if error {
         let err_msg = format!("Archive list failed: {result}");
         log_operation(
+            &app,
+            &backend_name,
+            &remote_name,
             LogLevel::Error,
-            remote_name.clone(),
-            Some("Archive list".to_string()),
             err_msg.clone(),
             None,
         );
@@ -255,9 +259,10 @@ pub async fn archive_list(
     }
 
     log_operation(
+        &app,
+        &backend_name,
+        &remote_name,
         LogLevel::Info,
-        remote_name.clone(),
-        Some("Archive list".to_string()),
         format!("Successfully listed archive at {source}"),
         None,
     );

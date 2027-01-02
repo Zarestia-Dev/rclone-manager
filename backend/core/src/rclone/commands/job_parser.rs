@@ -266,7 +266,7 @@ fn error_is_set(error: &Value) -> bool {
 
 /// The failure text of one batch result: `None` while it succeeded, an empty text when it
 /// failed without saying why.
-fn batch_failure(result: &Value, job_type: &JobType) -> Option<String> {
+pub(super) fn batch_failure(result: &Value, job_type: &JobType) -> Option<String> {
     let failed = result.get("success").and_then(Value::as_bool) == Some(false)
         || result
             .get("status")

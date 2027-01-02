@@ -800,6 +800,18 @@ fn secret_key(key: &str) -> bool {
         || SECRET_LOG_KEY_PARTS.iter().any(|part| key.contains(part))
 }
 
+/// Whether an option inside `value`, a connection string in another one, is a secret.
+fn names_secret(value: &str, restrict: bool) -> bool {
+    value.split('=').any(|before| {
+        let start = before
+            .rfind(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '_' || ch == '.'))
+            .map_or(0, |at| at + 1);
+        let key = &before[start..];
+        before[..start].ends_with(',')
+            && (secret_key(key) || (restrict && crate::utils::security::is_sensitive_field(key)))
+    })
+}
+
 fn redact_log_value(val: &Value, restrict: bool) -> Value {
     match val {
         Value::Object(map) => Value::Object(
@@ -864,6 +876,10 @@ fn redact_log_value(val: &Value, restrict: bool) -> Value {
                         {
                             format!("{key}='[REDACTED]'")
                         }
+                        // The remote a crypt or union is made of, with options of its own.
+                        Some((key, value)) if names_secret(value, restrict) => {
+                            format!("{key}='[REDACTED]'")
+                        }
                         _ => part.to_string(),
                     });
                     if end == rest.len() {
@@ -912,6 +928,19 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn redacts_credentials_of_a_remote_inside_another_one() {
+        for fs in [
+            ":crypt,remote=':s3,secret_access_key=hunter2:b':dir",
+            r#":union,upstreams='"s3,secret_access_key=''hunter2'':a:ro" "drive:b:ro"':"#,
+        ] {
+            let shown = redact_log_value(&json!(fs), false).to_string();
+            assert!(!shown.contains("hunter2"), "{shown}");
+        }
+        let plain = json!(r#":union,upstreams='"drive:a:ro" "box,region=''eu'':b:ro"':"#);
+        assert_eq!(redact_log_value(&plain, false), plain);
     }
 
     #[test]

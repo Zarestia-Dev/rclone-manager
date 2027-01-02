@@ -1,176 +1,142 @@
-//! Rotating file writer for log files
-//!
-//! Provides a thread-safe rotating file writer that automatically rotates
-//! log files when they exceed a maximum size, using timestamp-based naming
-//! similar to rclone's log rotation.
+//! The app's log file, rotated by size into backups named like rclone's:
+//! `rclone-manager-2025-04-11T17-15-29.998.log`.
 
 use chrono::Utc;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
-/// Maximum file size before rotation (5 MB)
 const MAX_FILE_SIZE: u64 = 5 * 1024 * 1024;
-
-/// Maximum number of backup files to keep
 const MAX_BACKUP_FILES: usize = 5;
+const FILE_STEM: &str = "rclone-manager";
 
-/// A rotating file writer that automatically rotates log files
-pub struct RotatingFileWriter {
-    base_path: PathBuf,
-    current_file: Option<File>,
-    current_size: u64,
+struct RotatingFileWriter {
+    log_dir: PathBuf,
+    file: File,
+    size: u64,
+    max_size: u64,
 }
 
 impl RotatingFileWriter {
-    /// Create a new rotating file writer
-    pub fn new(log_dir: &Path) -> io::Result<Self> {
-        // Ensure log directory exists
-        fs::create_dir_all(log_dir)?;
-
-        let base_path = log_dir.join("rclone-manager.log");
-        let current_size = if base_path.exists() {
-            fs::metadata(&base_path)?.len()
-        } else {
-            0
-        };
-
-        let file = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&base_path)?;
-
+    fn new(log_dir: &Path, max_size: u64) -> io::Result<Self> {
+        let file = open_log(log_dir)?;
         Ok(Self {
-            base_path,
-            current_file: Some(file),
-            current_size,
+            log_dir: log_dir.to_owned(),
+            size: file.metadata()?.len(),
+            file,
+            max_size,
         })
     }
 
-    /// Rotate log files using timestamp-based naming
+    /// Goes on in the current file when it cannot be moved (another program may hold it open),
+    /// and tries again after another `max_size`.
     fn rotate(&mut self) -> io::Result<()> {
-        // Close current file
-        self.current_file = None;
-
-        // Create timestamped backup name: rclone-manager-2025-04-11T17-15-29.998.log
+        self.size = 0;
         let timestamp = Utc::now().format("%Y-%m-%dT%H-%M-%S%.3f");
-        let file_stem = self
-            .base_path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("rclone-manager");
-        let backup_path = self
-            .base_path
-            .parent()
-            .unwrap_or_else(|| Path::new("."))
-            .join(format!("{file_stem}-{timestamp}.log"));
-
-        // Rename current log to timestamped backup
-        if self.base_path.exists() {
-            fs::rename(&self.base_path, &backup_path)?;
-        }
-
-        // Clean up old backups if we have too many
-        self.cleanup_old_backups()?;
-
-        // Open new file
-        let file = OpenOptions::new()
-            .create(true)
-            .write(true)
-            .truncate(true)
-            .open(&self.base_path)?;
-
-        self.current_file = Some(file);
-        self.current_size = 0;
-
-        Ok(())
+        let moved = fs::rename(
+            log_path(&self.log_dir),
+            self.log_dir.join(format!("{FILE_STEM}-{timestamp}.log")),
+        );
+        self.file = open_log(&self.log_dir)?;
+        moved?;
+        self.remove_old_backups()
     }
 
-    /// Remove old backup files, keeping only `MAX_BACKUP_FILES`
-    fn cleanup_old_backups(&self) -> io::Result<()> {
-        let log_dir = self.base_path.parent().unwrap_or_else(|| Path::new("."));
-        let file_stem = self
-            .base_path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("rclone-manager");
-
-        // Get all backup files and sort by modification time
-        let mut backups: Vec<PathBuf> = fs::read_dir(log_dir)?
-            .filter_map(std::result::Result::ok)
+    fn remove_old_backups(&self) -> io::Result<()> {
+        let prefix = format!("{FILE_STEM}-");
+        let mut backups: Vec<PathBuf> = fs::read_dir(&self.log_dir)?
+            .filter_map(Result::ok)
             .map(|entry| entry.path())
             .filter(|path| {
                 path.file_name()
                     .and_then(|name| name.to_str())
-                    .is_some_and(|name| {
-                        name.starts_with(file_stem) && name.contains('-') && name.ends_with(".log")
-                    })
-                    && path != &self.base_path // Don't delete the current log
+                    .is_some_and(|name| name.starts_with(&prefix) && name.ends_with(".log"))
             })
             .collect();
-
-        // Sort by modification time (oldest first)
-        backups.sort_by_key(|path| {
-            fs::metadata(path)
-                .and_then(|m| m.modified())
-                .unwrap_or(chrono::Utc::now().into())
-        });
-
-        // Delete oldest backups if we have too many
-        while backups.len() >= MAX_BACKUP_FILES {
-            if let Some(old) = backups.first() {
-                let _ = fs::remove_file(old);
-                backups.remove(0);
-            } else {
-                break;
-            }
+        // The names carry the time, so this is the newest first.
+        backups.sort_unstable_by(|a, b| b.cmp(a));
+        for old in backups.iter().skip(MAX_BACKUP_FILES) {
+            let _ = fs::remove_file(old);
         }
-
         Ok(())
     }
 
-    /// Write a log line, rotating if necessary
-    pub fn write_line(&mut self, line: &str) -> io::Result<()> {
-        let bytes = line.as_bytes();
-        let len = bytes.len() as u64 + 1; // +1 for newline
-
-        // Rotate if needed
-        if self.current_size + len > MAX_FILE_SIZE {
-            self.rotate()?;
-        }
-
-        // Write to file
-        if let Some(ref mut file) = self.current_file {
-            file.write_all(bytes)?;
-            file.write_all(b"\n")?;
-            file.flush()?;
-            self.current_size += len;
-        }
-
-        Ok(())
+    fn write_line(&mut self, line: &str) -> io::Result<()> {
+        let len = line.len() as u64 + 1;
+        let rotated = if self.size + len > self.max_size {
+            self.rotate()
+        } else {
+            Ok(())
+        };
+        writeln!(self.file, "{line}")?;
+        self.size += len;
+        rotated
     }
 }
 
-/// Global rotating file writer wrapped in a Mutex for thread safety
-static FILE_WRITER: std::sync::OnceLock<Mutex<RotatingFileWriter>> = std::sync::OnceLock::new();
+fn log_path(log_dir: &Path) -> PathBuf {
+    log_dir.join(format!("{FILE_STEM}.log"))
+}
 
-/// Initialize the file writer with a log directory
+fn open_log(log_dir: &Path) -> io::Result<File> {
+    fs::create_dir_all(log_dir)?;
+    OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log_path(log_dir))
+}
+
+static FILE_WRITER: OnceLock<Mutex<RotatingFileWriter>> = OnceLock::new();
+
 pub fn init_file_writer(log_dir: &Path) -> io::Result<()> {
-    if FILE_WRITER.get().is_some() {
-        return Ok(());
+    if FILE_WRITER.get().is_none() {
+        let _ = FILE_WRITER.set(Mutex::new(RotatingFileWriter::new(log_dir, MAX_FILE_SIZE)?));
     }
-    let writer = RotatingFileWriter::new(log_dir)?;
-    let _ = FILE_WRITER.set(Mutex::new(writer));
     Ok(())
 }
 
-/// Write a log line to the rotating file
 pub fn write_to_file(line: &str) {
     if let Some(writer) = FILE_WRITER.get()
         && let Ok(mut guard) = writer.lock()
         && let Err(e) = guard.write_line(line)
     {
-        eprintln!("Failed to write to log file: {e}");
+        let _ = writeln!(io::stderr(), "Failed to write to log file: {e}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn backups(dir: &Path) -> usize {
+        fs::read_dir(dir).unwrap().count() - 1
+    }
+
+    #[test]
+    fn keeps_five_backups_and_the_newest_lines() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut writer = RotatingFileWriter::new(dir.path(), 10).unwrap();
+        for i in 0..9 {
+            writer.write_line(&format!("line {i}")).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(3));
+        }
+        assert_eq!(backups(dir.path()), MAX_BACKUP_FILES);
+        assert_eq!(
+            fs::read_to_string(log_path(dir.path())).unwrap(),
+            "line 8\n"
+        );
+    }
+
+    #[test]
+    fn logs_on_after_its_folder_was_deleted() {
+        let parent = tempfile::tempdir().unwrap();
+        let dir = parent.path().join("logs");
+        let mut writer = RotatingFileWriter::new(&dir, 10).unwrap();
+        writer.write_line("line 0").unwrap();
+        fs::remove_dir_all(&dir).unwrap();
+        assert!(writer.write_line("line 1").is_err());
+        writer.write_line("2").unwrap();
+        assert_eq!(fs::read_to_string(log_path(&dir)).unwrap(), "line 1\n2\n");
     }
 }

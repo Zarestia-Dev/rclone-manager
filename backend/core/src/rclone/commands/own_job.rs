@@ -15,10 +15,11 @@ use tokio_util::sync::CancellationToken;
 
 use crate::context::AppHandle;
 use crate::rclone::backend::BackendManager;
-use crate::rclone::commands::job::JobMetadata;
+use crate::rclone::commands::job::{JobMetadata, log_job};
 use crate::utils::app::notification::{Run, notify};
 use crate::utils::io::staged_file::{CopyError, copy_in_chunks};
 use crate::utils::types::jobs::{JobCache, JobStatus, OwnJobCancellation};
+use crate::utils::types::logs::LogLevel;
 
 /// How often a running job reports its progress.
 const REPORT_INTERVAL: Duration = Duration::from_millis(500);
@@ -149,6 +150,15 @@ impl OwnJob {
             .await;
         cache.prune_finished(Some(app)).await;
         if !transient {
+            log_job(
+                app,
+                backend_name,
+                id,
+                &metadata,
+                LogLevel::Info,
+                "started",
+                json!({ "source": metadata.source, "destination": metadata.destination }),
+            );
             notify(
                 app,
                 metadata.notification(backend_name.to_string(), Run::Started, false),
@@ -334,6 +344,20 @@ impl OwnJob {
     async fn settle(&self, error: Option<String>) -> Result<(), String> {
         let stopped = crate::localized_error!("backendErrors.job.stopped");
         let announce = |run| {
+            let (level, step) = match &run {
+                Run::Failed(error) => (LogLevel::Error, format!("failed: {error}")),
+                Run::Stopped => (LogLevel::Info, "stopped".to_owned()),
+                _ => (LogLevel::Info, "completed successfully".to_owned()),
+            };
+            log_job(
+                &self.app,
+                &self.backend_name,
+                self.id,
+                &self.metadata,
+                level,
+                &step,
+                json!({}),
+            );
             notify(
                 &self.app,
                 self.metadata
@@ -376,8 +400,19 @@ impl Drop for OwnJob {
         if unfinished {
             // A job that never finished must not stay running in the list.
             let (cache, id) = (self.cache.clone(), self.id);
+            let reason = crate::localized_error!("backendErrors.job.interrupted");
+            if !self.transient {
+                log_job(
+                    &self.app,
+                    &self.backend_name,
+                    id,
+                    &self.metadata,
+                    LogLevel::Error,
+                    &format!("failed: {reason}"),
+                    json!({}),
+                );
+            }
             crate::utils::spawn(async move {
-                let reason = crate::localized_error!("backendErrors.job.interrupted");
                 let _ = cache.end_as_stopped(id, Some(reason)).await;
             });
         }

@@ -10,7 +10,11 @@ use crate::{
             remote_refresh::refresh,
         },
     },
-    utils::{json_helpers::extract_remote_name_from_fs, types::remotes::OperationType},
+    utils::{
+        json_helpers::extract_remote_name_from_fs,
+        logging::log::log_operation,
+        types::{logs::LogLevel, remotes::OperationType},
+    },
 };
 
 /// The activities of the selected backend. [`ACTIVITY_CHANGED`] names its backend too, so a
@@ -55,6 +59,50 @@ pub async fn rename_activity_profile(
     Ok(())
 }
 
+/// Adds to the log of each remote what became of its mounts or serves, `before`, when rclone was
+/// asked to end all of them. After an `error`, what is still listed is what failed.
+pub(super) fn log_all_ended(
+    app: &AppHandle,
+    backend_name: &str,
+    operation: OperationType,
+    before: Vec<Activity>,
+    error: Option<&str>,
+) {
+    let left = app
+        .state::<BackendManager>()
+        .activities_for(backend_name)
+        .running(operation);
+    for activity in before {
+        let error = error.filter(|_| {
+            left.iter().any(|other| {
+                other.mount_point() == activity.mount_point()
+                    && other.serve_id() == activity.serve_id()
+            })
+        });
+        let (done, failed, what) = match activity.resource {
+            Some(Resource::Mount { mount_point, .. }) => ("unmounted", "unmount", mount_point),
+            Some(Resource::Serve { id, .. }) => ("stopped serve", "stop serve", id),
+            None => continue,
+        };
+        let (level, message) = if let Some(error) = error {
+            (
+                LogLevel::Error,
+                format!("Failed to {failed} {what}: {error}"),
+            )
+        } else {
+            (LogLevel::Info, format!("Successfully {done} {what}"))
+        };
+        log_operation(
+            app,
+            backend_name,
+            &activity.remote_name,
+            level,
+            message,
+            None,
+        );
+    }
+}
+
 /// Unmounts a mount or stops a serve. rclone cannot cancel a start, so one under way is waited
 /// for first; a start that failed leaves nothing to stop, and a transfer is a job by then.
 pub(crate) async fn stop_activity(
@@ -77,4 +125,39 @@ pub(crate) async fn stop_activity(
         None => {}
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rclone::state::{activity::Launch, log::LogCache};
+
+    #[test]
+    fn ending_all_mounts_is_in_the_log_of_each_remote() {
+        let app = AppHandle::default();
+        app.manage(BackendManager::new());
+        app.manage(LogCache::new(10));
+        let activities = app.state::<BackendManager>().activities_for("NAS");
+        for (remote, mount_point) in [("drive", "/mnt/a"), ("box", "/mnt/b")] {
+            let fs = format!("{remote}:");
+            let starting = Activity::starting(OperationType::Mount, remote, fs, Launch::default());
+            activities.start(starting).running(Resource::Mount {
+                mount_point: mount_point.to_owned(),
+                mounted_on: None,
+                mount_type: None,
+            });
+        }
+        let before = activities.running(OperationType::Mount);
+        let mut left = before.clone();
+        left.retain(|mount| mount.remote_name == "box");
+        activities.reconcile(OperationType::Mount, left);
+
+        log_all_ended(&app, "NAS", OperationType::Mount, before, Some("busy"));
+        let messages = |remote: &str| -> Vec<String> {
+            let log = app.state::<LogCache>().get("NAS", remote);
+            log.iter().map(|entry| entry.message.clone()).collect()
+        };
+        assert_eq!(messages("drive"), ["Successfully unmounted /mnt/a"]);
+        assert_eq!(messages("box"), ["Failed to unmount /mnt/b: busy"]);
+    }
 }

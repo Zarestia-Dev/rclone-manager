@@ -1,236 +1,77 @@
-@use "sass:map";
-
-// Toolbar
 .toolbar-section {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-md);
-  padding: var(--space-md);
-  background: var(--window-bg-color);
-  border-bottom: 1px solid var(--border-color);
   align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 1px solid var(--border-color);
   flex-shrink: 0;
 
-  .filter-controls {
+  mat-form-field {
+    flex: 1 1 220px;
+  }
+
+  .filters {
     display: flex;
-    flex: 1;
-    gap: var(--space-sm);
-    min-width: 280px;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+
+    .count {
+      font-variant-numeric: tabular-nums;
+      opacity: 0.75;
+    }
   }
 
   .action-controls {
     display: flex;
     align-items: center;
     gap: var(--space-xxs);
+    margin-left: auto;
 
-    .warn-btn {
+    .warn-btn:not(:disabled) {
       color: var(--warn-color);
-      &:hover {
-        background: rgba(var(--warn-color-rgb), 0.1);
-      }
-    }
-  }
-
-  @media (max-width: 540px) {
-    flex-direction: column;
-    align-items: stretch;
-
-    .filter-controls {
-      flex-direction: column;
-    }
-
-    .action-controls {
-      justify-content: flex-end;
-      border-top: 1px solid var(--border-color);
-      padding-top: var(--space-sm);
-      margin-top: var(--space-sm);
     }
   }
 }
 
-// Terminal Area
-.terminal-viewport {
+.log-area {
+  position: relative;
   flex: 1;
-  background: var(--gnome-dark-4);
-  overflow: hidden;
+  min-height: 0;
+  display: flex;
+}
+
+.log-scroller {
+  flex: 1;
   display: flex;
   flex-direction: column;
-
-  .log-scroller {
-    flex: 1;
-    overflow-y: auto;
-    padding: var(--space-xxs) 0;
-  }
+  overflow-y: auto;
+  background: var(--view-bg-color);
 }
 
-// Log Entry
-.log-entry {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  font-family: var(--font-mono);
+.day {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex-shrink: 0;
+  padding: var(--space-xs) var(--space-md);
+  // The elevated colour is see-through, and entries pass below.
+  background: linear-gradient(var(--bg-elevated-1), var(--bg-elevated-1)), var(--view-bg-color);
+  border-bottom: 1px solid var(--border-color);
+  color: var(--dim-color-text);
   font-size: var(--font-size-sm);
-  line-height: 1.5;
-
-  &.has-context .log-header {
-    cursor: pointer;
-  }
-
-  .log-header {
-    display: flex;
-    align-items: center;
-    padding: var(--space-xs) var(--space-md);
-    gap: var(--space-md);
-    transition: var(--transition-fast);
-    color: var(--gnome-light-3);
-
-    &:hover {
-      background: var(--gnome-dark-3);
-      .actions-hover {
-        opacity: 1;
-      }
-    }
-
-    .timestamp {
-      color: var(--gnome-blue-2);
-      min-width: 85px;
-      opacity: 0.8;
-    }
-
-    .level-tag {
-      font-size: var(--font-size-sm);
-      font-weight: 600;
-      padding: var(--space-xxs) var(--space-xs);
-      border-radius: var(--radius-xxs);
-      min-width: 45px;
-      text-align: center;
-    }
-
-    .message {
-      flex: 1;
-      opacity: 0.9;
-    }
-
-    .actions-hover {
-      opacity: 0;
-      display: flex;
-      align-items: center;
-      gap: var(--space-xxs);
-      transition: var(--transition-fast);
-
-      mat-icon {
-        font-size: var(--icon-size-sm);
-        width: var(--icon-size-sm);
-        height: var(--icon-size-sm);
-
-        &:hover {
-          color: var(--gnome-light-1);
-        }
-      }
-    }
-  }
-
-  // Expanded Body
-  .log-body {
-    background: rgba(0, 0, 0, 0.3);
-    padding: var(--space-md);
-    border-top: 1px solid rgba(255, 255, 255, 0.05);
-
-    .detail-block {
-      margin-bottom: var(--space-lg);
-      &:last-child {
-        margin-bottom: 0;
-      }
-
-      .block-label {
-        font-size: var(--font-size-sm);
-        text-transform: uppercase;
-        color: var(--gnome-light-3);
-        font-weight: 600;
-        margin-bottom: var(--space-xs);
-      }
-
-      div.block-label {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-
-        .action-button {
-          color: inherit;
-        }
-      }
-
-      summary.block-label {
-        cursor: pointer;
-      }
-
-      .code-block {
-        background: var(--gnome-dark-5);
-        box-shadow: 0 0 0 1px var(--gnome-dark-3);
-        border-radius: var(--radius-sm);
-        padding: var(--space-md);
-        overflow-x: auto;
-        color: var(--gnome-light-3);
-        white-space: pre-wrap;
-        word-break: break-all;
-        user-select: text;
-
-        &.json-theme {
-          color: var(--gnome-orange-2);
-        }
-
-        pre {
-          margin: 0;
-        }
-      }
-    }
-  }
-
-  // --- Level Variants ---
-  $levels: (
-    error: (
-      color: var(--warn-color),
-      rgb: var(--warn-color-rgb),
-      msg: var(--warn-color),
-    ),
-    warn: (
-      color: var(--orange),
-      rgb: var(--orange-rgb),
-      msg: var(--orange),
-    ),
-    info: (
-      color: var(--accent-color),
-      rgb: var(--accent-color-rgb),
-      msg: null,
-    ),
-    debug: (
-      color: var(--gnome-light-5),
-      rgb: var(--dim-color-rgb),
-      msg: var(--gnome-light-4),
-    ),
-  );
-
-  @each $level, $cfg in $levels {
-    &.#{$level} {
-      .level-tag {
-        color: map.get($cfg, color);
-        background: rgba(map.get($cfg, rgb), 0.15);
-      }
-      @if map.get($cfg, msg) {
-        .message {
-          color: map.get($cfg, msg);
-        }
-      }
-      &.expanded .log-header {
-        border-left: 3px solid map.get($cfg, color);
-        background: rgba(map.get($cfg, rgb), 0.05);
-      }
-    }
-  }
+  font-weight: 600;
 }
 
-.empty-state--dimmed {
-  color: var(--gnome-light-5);
+.to-end {
+  position: absolute;
+  right: var(--space-md);
+  bottom: var(--space-md);
+  z-index: 2;
 }
 
-.empty-state--loading {
-  color: var(--gnome-light-1);
+@media (max-width: 540px) {
+  .toolbar-section mat-form-field {
+    flex-basis: 100%;
+  }
 }

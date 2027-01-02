@@ -21,6 +21,7 @@ use crate::utils::types::remotes::OperationType;
 use crate::utils::types::remotes::ProfileParams;
 use crate::utils::types::starter::{self, Starter};
 
+use super::activity::log_all_ended;
 use super::common::{
     CommonConfigParams, OperationContext, drop_global_options, parse_common_config, redact_value,
 };
@@ -204,13 +205,14 @@ pub async fn start_serve(
 
     let log_context = json!({
         "remote_name": params.remote_name,
-        "arguments": redact_value(&payload, &app),
+        "arguments": &payload,
     });
 
     log_operation(
+        &app,
+        &backend.name,
+        &params.remote_name,
         LogLevel::Info,
-        Some(params.remote_name.clone()),
-        Some("Start serve".to_string()),
         format!("Attempting to start {serve_type} serve"),
         Some(log_context),
     );
@@ -228,9 +230,10 @@ pub async fn start_serve(
             let mapped_error =
                 crate::rclone::engine::error_mapper::map_or_wrap_serve_error(&e.to_string());
             log_operation(
+                &app,
+                &backend.name,
+                &params.remote_name,
                 LogLevel::Error,
-                Some(params.remote_name.clone()),
-                Some("Start serve".to_string()),
                 mapped_error.clone(),
                 None,
             );
@@ -270,9 +273,10 @@ pub async fn start_serve(
     };
 
     log_operation(
+        &app,
+        &backend.name,
+        &params.remote_name,
         LogLevel::Info,
-        Some(params.remote_name.clone()),
-        Some("Start serve".to_string()),
         format!(
             "Serve started with ID {} at {}",
             serve_response.id, serve_response.addr
@@ -323,9 +327,10 @@ pub(crate) async fn stop_serve_on_backend(
     remote_name: String,
 ) -> Result<String, String> {
     log_operation(
+        &app,
+        &backend.name,
+        &remote_name,
         LogLevel::Info,
-        Some(remote_name.clone()),
-        Some("Stop serve".to_string()),
         format!("Attempting to stop serve with ID {server_id}"),
         None,
     );
@@ -356,9 +361,10 @@ pub(crate) async fn stop_serve_on_backend(
             let error =
                 crate::localized_error!("backendErrors.serve.stopFailed", "error" => &err_str);
             log_operation(
+                &app,
+                &backend.name,
+                &remote_name,
                 LogLevel::Error,
-                Some(remote_name.clone()),
-                Some("Stop serve".to_string()),
                 error.clone(),
                 None,
             );
@@ -379,9 +385,10 @@ pub(crate) async fn stop_serve_on_backend(
     }
 
     log_operation(
+        &app,
+        &backend.name,
+        &remote_name,
         LogLevel::Info,
-        Some(remote_name.clone()),
-        Some("Stop serve".to_string()),
         format!("Successfully stopped serve {server_id}"),
         None,
     );
@@ -439,12 +446,23 @@ pub async fn stop_all_serves(app: AppHandle, context: OperationContext) -> Resul
         backend_manager.get_active().await
     };
     let transport = RoutingTransport::for_backend(app.clone(), backend.clone());
+    let before = backend_manager
+        .activities_for(&backend.name)
+        .running(OperationType::Serve);
 
     if let Err(e) = transport.rpc(serve::STOPALL, None).await {
         if !context.is_shutdown() {
             // rclone removes server registrations even when Shutdown returns an error.
             let _ = refresh(&app, &backend, OperationType::Serve).await;
-            return Err(crate::localized_error!("backendErrors.serve.stopFailed", "error" => e));
+            let error = crate::localized_error!("backendErrors.serve.stopFailed", "error" => e);
+            log_all_ended(
+                &app,
+                &backend.name,
+                OperationType::Serve,
+                before,
+                Some(&error),
+            );
+            return Err(error);
         }
         warn!("Failed to stop all serves during shutdown: {e}");
         return Ok(crate::localized_success!("backendSuccess.serve.stopped"));
@@ -452,6 +470,7 @@ pub async fn stop_all_serves(app: AppHandle, context: OperationContext) -> Resul
 
     if !context.is_shutdown() {
         let _ = refresh(&app, &backend, OperationType::Serve).await;
+        log_all_ended(&app, &backend.name, OperationType::Serve, before, None);
         notify(&app, NotificationEvent::AllServesStopped);
     }
 

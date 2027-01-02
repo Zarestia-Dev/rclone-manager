@@ -28,8 +28,10 @@ export class CopyToClipboardDirective {
   private readonly notificationService = inject(NotificationService);
   private readonly elementRef = inject(ElementRef);
 
-  /** The text to be copied to the clipboard. */
-  copyText = input.required<string | null | undefined>({ alias: 'appCopyToClipboard' });
+  /** The text to be copied, or a function that makes it when it is long and seldom copied. */
+  copyText = input.required<string | (() => string) | null | undefined>({
+    alias: 'appCopyToClipboard',
+  });
 
   /** Whether to show the snackbar notification (default: true). */
   showNotification = input<boolean>(true);
@@ -55,7 +57,8 @@ export class CopyToClipboardDirective {
   }
 
   private performCopy(event: Event): void {
-    const text = this.copyText();
+    const source = this.copyText();
+    const text = typeof source === 'function' ? source() : source;
     if (!text) return;
 
     // Do not overwrite copy if user has manually selected some text inside the host element

@@ -382,6 +382,8 @@ pub async fn remove_backend(app: AppHandle, name: String) -> Result<(), String> 
         .await?;
 
     delete_backend_from_settings(settings_manager.inner(), &name)?;
+    app.state::<crate::rclone::state::log::LogCache>()
+        .clear_backend(&name);
 
     let removed = automations_cache.clear_backend_automations(&name).await;
     if !removed.is_empty() {

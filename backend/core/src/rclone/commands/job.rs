@@ -3,7 +3,7 @@ use futures::future::BoxFuture;
 use log::{error, info, warn};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{sync::Arc, time::Duration};
+use std::{borrow::Cow, sync::Arc, time::Duration};
 use tokio::time::{Instant, sleep};
 
 use crate::rclone::backend::BackendError;
@@ -15,11 +15,13 @@ use crate::rclone::endpoints::job;
 use crate::rclone::endpoints::sync;
 use crate::rclone::engine::error_mapper::map_or_wrap_job_error;
 use crate::rclone::state::automations::AutomationsCache;
+use crate::rclone::state::cache::remote_of_path;
 use crate::rclone::state::job_report::job_report;
 use crate::services::flow::quick_run::commands as quick_run;
 use crate::services::settings::remote::manager::change_remote_settings;
 use crate::utils::app::notification::{JobEvent, NotificationEvent, Run, Target, notify};
-use crate::utils::logging::log::log_operation;
+use crate::utils::json_helpers::extract_remote_name_from_fs;
+use crate::utils::logging::log::{MAX_ITEMS, log_operation_of};
 use crate::utils::types::jobs::JobCache;
 use crate::utils::types::jobs::JobInfo;
 use crate::utils::types::jobs::JobStatus;
@@ -28,8 +30,7 @@ use crate::utils::types::logs::LogLevel;
 use crate::utils::types::origin::Origin;
 use crate::utils::types::starter::{self, Starter};
 
-use super::common::redact_value;
-use super::job_parser::{JobOutcome, parse_job_response, resolve_job_outcome};
+use super::job_parser::{JobOutcome, batch_failure, parse_job_response, resolve_job_outcome};
 
 const JOB_POLL_INTERVAL_MS: u64 = 500;
 /// The waits before the first polls of a job. A short job (a folder, a rename, a mount that starts
@@ -523,6 +524,7 @@ pub async fn submit_job_with_options(
     let request = JobRequest::for_retry(endpoint, &payload, &metadata).map(Arc::new);
     let jobid = send_job_request(
         &app,
+        &context.backend_name,
         context.transport.as_ref(),
         endpoint,
         payload,
@@ -632,8 +634,78 @@ fn end_temporary(
     })
 }
 
+/// The remotes whose logs show a job: the one it is listed under, and the one it writes to, where
+/// an error is often looked for.
+fn logged_remotes(metadata: &JobMetadata) -> Vec<Cow<'_, str>> {
+    let destination = match metadata.job_type {
+        JobType::Sync
+        | JobType::Copy
+        | JobType::Move
+        | JobType::Bisync
+        | JobType::Check
+        | JobType::CryptCheck
+        | JobType::Upload
+        | JobType::ArchiveCreate
+        | JobType::ArchiveExtract => remote_of_path(&metadata.destination),
+        // Of these the destination is a name or a path inside the remote.
+        _ => None,
+    };
+    let mut remotes = vec![extract_remote_name_from_fs(&metadata.remote_name)];
+    remotes.extend(destination);
+    remotes.dedup();
+    remotes.retain(|remote| !remote.is_empty());
+    remotes
+}
+
+/// Adds a step of a job to the logs of its remotes, under the job's ids: rclone counts its jobs
+/// from 1 again after a restart, so `jobid` alone can be that of an older job.
+pub(super) fn log_job(
+    app: &AppHandle,
+    backend_name: &str,
+    jobid: u64,
+    metadata: &JobMetadata,
+    level: LogLevel,
+    step: &str,
+    mut details: Value,
+) {
+    details["jobid"] = json!(jobid);
+    if let Some(id) = &metadata.execute_id {
+        details["executeId"] = json!(id);
+    }
+    log_operation_of(
+        app,
+        backend_name,
+        &logged_remotes(metadata),
+        level,
+        format!("{} Job {jobid} {step}", metadata.job_type),
+        Some(details),
+    );
+}
+
+/// Adds an operation that got no job to the logs of its remotes, where its error would be missed.
+pub(super) fn log_not_started(
+    app: &AppHandle,
+    backend_name: &str,
+    metadata: &JobMetadata,
+    error: &str,
+    arguments: &Value,
+) {
+    if metadata.no_cache {
+        return;
+    }
+    log_operation_of(
+        app,
+        backend_name,
+        &logged_remotes(metadata),
+        LogLevel::Error,
+        format!("{} could not start: {error}", metadata.job_type),
+        Some(json!({ "executeId": metadata.execute_id, "arguments": arguments })),
+    );
+}
+
 async fn send_job_request(
     app: &AppHandle,
+    backend_name: &str,
     transport: &dyn RcloneTransport,
     endpoint: &str,
     payload: Value,
@@ -654,29 +726,25 @@ async fn send_job_request(
         }
     }
 
-    let response_json = transport
+    let jobid = transport
         .rpc(endpoint, Some(&payload))
         .await
-        .map_err(|e| crate::localized_error!("backendErrors.request.failed", "error" => e))?;
+        .map_err(|e| crate::localized_error!("backendErrors.request.failed", "error" => e))
+        .and_then(|response| parse_job_response(&response))
+        .inspect_err(|error| log_not_started(app, backend_name, metadata, error, &payload))?;
 
-    let jobid = parse_job_response(&response_json)?;
-
-    let redacted_payload = redact_value(&payload, app);
-
-    log_operation(
-        LogLevel::Info,
-        Some(metadata.remote_name.clone()),
-        Some(metadata.job_type.to_string()),
-        format!(
-            "{} started with ID {} (ExecuteID: {:?})",
-            metadata.job_type, jobid, metadata.execute_id
-        ),
-        Some(json!({
-            "jobid": jobid,
-            "executeId": metadata.execute_id,
-            "arguments": redacted_payload,
-        })),
-    );
+    // A call that keeps no cache entry is not an operation of the user.
+    if !metadata.no_cache {
+        log_job(
+            app,
+            backend_name,
+            jobid,
+            metadata,
+            LogLevel::Info,
+            "started",
+            json!({ "arguments": payload }),
+        );
+    }
 
     Ok(jobid)
 }
@@ -1003,6 +1071,7 @@ async fn monitor_job(
     };
     let mut unanswered_since: Option<Instant> = None;
     let mut polls = 0usize;
+    let mut failed_files = FailedFiles::default();
     // The engine run that owns the job; a different one answering means the job id was reused.
     let mut engine_run: Option<String> = None;
 
@@ -1021,7 +1090,7 @@ async fn monitor_job(
 
             if status.is_none_or(|status| status == JobStatus::Stopped) {
                 info!("Monitoring for job {jobid} stopped: execution removed or marked Stopped.");
-                return end_unfinished(&context, jobid, &metadata, &app, None).await;
+                return end_unfinished(&context, jobid, &metadata, &app, None, failed_files).await;
             }
         }
 
@@ -1040,7 +1109,7 @@ async fn monitor_job(
                 if let Some(run) = status.get("executeId").and_then(Value::as_str) {
                     let first = engine_run.get_or_insert_with(|| run.to_owned());
                     if first != run {
-                        return lost_job(&context, jobid, &metadata, &app).await;
+                        return lost_job(&context, jobid, &metadata, &app, failed_files).await;
                     }
                 }
                 let finished = status["finished"] == true;
@@ -1060,10 +1129,19 @@ async fn monitor_job(
                         warn!("Could not stop VSS job {jobid} after losing its lease: {error}");
                     }
                     let message = crate::localized_error!("backendErrors.backup.vssLeaseLost");
-                    return end_unfinished(&context, jobid, &metadata, &app, Some(message)).await;
+                    return end_unfinished(
+                        &context,
+                        jobid,
+                        &metadata,
+                        &app,
+                        Some(message),
+                        failed_files,
+                    )
+                    .await;
                 }
                 let mut last_stats = None;
                 if let Some(stats) = stats {
+                    failed_files.collect(&stats);
                     if finished {
                         last_stats = Some(stats);
                     } else if job_cache
@@ -1075,19 +1153,33 @@ async fn monitor_job(
                         .await
                         .is_err()
                     {
-                        return end_unfinished(&context, jobid, &metadata, &app, None).await;
+                        return end_unfinished(
+                            &context,
+                            jobid,
+                            &metadata,
+                            &app,
+                            None,
+                            failed_files,
+                        )
+                        .await;
                     }
                 }
                 if finished {
                     return handle_job_completion(
-                        &context, jobid, &metadata, status, &app, last_stats,
+                        &context,
+                        jobid,
+                        &metadata,
+                        status,
+                        &app,
+                        last_stats,
+                        failed_files,
                     )
                     .await;
                 }
             }
             Err(error) if job_is_gone(&error) => {
                 warn!("Job {jobid} is no longer known to rclone: {error}");
-                return lost_job(&context, jobid, &metadata, &app).await;
+                return lost_job(&context, jobid, &metadata, &app, failed_files).await;
             }
             Err(error) => {
                 wait = Duration::from_millis(JOB_POLL_INTERVAL_MS);
@@ -1117,7 +1209,15 @@ async fn monitor_job(
                             .await;
                     }
                     let message = crate::localized_error!("backendErrors.job.monitoringFailed", "error" => error);
-                    return end_unfinished(&context, jobid, &metadata, &app, Some(message)).await;
+                    return end_unfinished(
+                        &context,
+                        jobid,
+                        &metadata,
+                        &app,
+                        Some(message),
+                        failed_files,
+                    )
+                    .await;
                 }
             }
         }
@@ -1132,9 +1232,10 @@ async fn lost_job(
     jobid: u64,
     metadata: &JobMetadata,
     app: &AppHandle,
+    failed_files: FailedFiles,
 ) -> Result<Value, String> {
     let error = crate::localized_error!("backendErrors.job.lost");
-    end_unfinished(context, jobid, metadata, app, Some(error)).await
+    end_unfinished(context, jobid, metadata, app, Some(error), failed_files).await
 }
 
 /// Ends a job that rclone did not report as finished: stopped by the user when there is no
@@ -1145,12 +1246,13 @@ async fn end_unfinished(
     metadata: &JobMetadata,
     app: &AppHandle,
     error: Option<String>,
+    failed_files: FailedFiles,
 ) -> Result<Value, String> {
     let status = match error {
         Some(error) => json!({"finished": true, "success": false, "error": error}),
         None => json!({"finished": true, "success": false, "stopped": true}),
     };
-    handle_job_completion(context, jobid, metadata, status, app, None).await
+    handle_job_completion(context, jobid, metadata, status, app, None, failed_files).await
 }
 
 async fn handle_job_completion(
@@ -1160,6 +1262,7 @@ async fn handle_job_completion(
     mut job_status: Value,
     app: &AppHandle,
     last_stats: Option<Value>,
+    mut failed_files: FailedFiles,
 ) -> Result<Value, String> {
     let mut outcome = resolve_job_outcome(&job_status, &metadata.job_type, &metadata.source);
     if let Some(snapshot) = metadata.vss_session.as_ref()
@@ -1174,12 +1277,18 @@ async fn handle_job_completion(
     }
 
     if !metadata.no_cache {
+        let final_stats =
+            collect_final_stats(context.transport.as_ref(), metadata, last_stats).await;
+        failed_files.collect(&final_stats);
+        if !outcome.success && !outcome.stopped {
+            failed_files.describe(&final_stats, &mut job_status);
+        }
         if let Err(error) = persist_final_job_state(
             context,
             jobid,
             metadata,
             &outcome,
-            last_stats,
+            final_stats,
             job_status.get("output"),
         )
         .await
@@ -1262,17 +1371,59 @@ fn failure_message(outcome: &JobOutcome) -> Option<String> {
     }))
 }
 
+/// The files of a job that rclone could not transfer, each with its error. rclone keeps only the
+/// last 100 files of a job, so they are collected while it runs.
+#[derive(Default)]
+struct FailedFiles(Vec<Value>);
+
+impl FailedFiles {
+    fn collect(&mut self, stats: &Value) {
+        for file in stats["completed"].as_array().into_iter().flatten() {
+            if self.0.len() == MAX_ITEMS {
+                return;
+            }
+            let error = file["error"].as_str().unwrap_or_default();
+            if !error.is_empty() && !self.0.iter().any(|known| known["name"] == file["name"]) {
+                self.0.push(json!({ "name": file["name"], "error": error }));
+            }
+        }
+    }
+
+    /// Adds the files to what the log says of a failed job, with the number of all its errors:
+    /// it can have more than are listed.
+    fn describe(self, stats: &Value, job_status: &mut Value) {
+        if !self.0.is_empty() {
+            job_status["failedFiles"] = Value::Array(self.0);
+        }
+        if let Some(errors) = stats["errors"].as_u64().filter(|errors| *errors > 0) {
+            job_status["errorCount"] = json!(errors);
+        }
+    }
+}
+
+/// How a job ended, for its log. Of a batch in which some inputs failed it names only those, as
+/// an entry keeps just the start of a list.
+fn logged_status(job_status: &Value, job_type: &JobType) -> Value {
+    let mut status = job_status.clone();
+    if let Some(Value::Array(results)) = status.pointer_mut("/output/results")
+        && results
+            .iter()
+            .any(|result| batch_failure(result, job_type).is_some())
+    {
+        results.retain(|result| batch_failure(result, job_type).is_some());
+    }
+    status
+}
+
 async fn persist_final_job_state(
     context: &JobContext,
     jobid: u64,
     metadata: &JobMetadata,
     outcome: &JobOutcome,
-    last_stats: Option<Value>,
+    mut final_stats: Value,
     raw_output: Option<&Value>,
 ) -> Result<(), String> {
     let job_cache = &context.cache;
-    let mut final_stats =
-        collect_final_stats(context.transport.as_ref(), metadata, last_stats).await;
     if !final_stats.is_object() {
         final_stats = json!({});
     }
@@ -1336,31 +1487,25 @@ fn dispatch_job_completion_effects(
             )
         }
     };
-    let log = |level, message: String| {
-        log_operation(
+    let log = |level, step: &str| {
+        log_job(
+            app,
+            backend_name,
+            jobid,
+            metadata,
             level,
-            Some(metadata.remote_name.clone()),
-            Some(metadata.job_type.to_string()),
-            message,
-            Some(redact_value(
-                &json!({"jobid": jobid, "status": job_status}),
-                app,
-            )),
+            step,
+            json!({ "status": logged_status(job_status, &metadata.job_type) }),
         )
     };
     if outcome.stopped {
+        log(LogLevel::Info, "stopped");
         send(Run::Stopped);
     } else if let Some(raw_err) = failure_message(outcome) {
-        log(
-            LogLevel::Error,
-            format!("{} Job {jobid} failed: {raw_err}", metadata.job_type),
-        );
+        log(LogLevel::Error, &format!("failed: {raw_err}"));
         send(Run::Failed(map_or_wrap_job_error(&raw_err)));
     } else {
-        log(
-            LogLevel::Info,
-            format!("{} Job {jobid} completed successfully", metadata.job_type),
-        );
+        log(LogLevel::Info, "completed successfully");
         if metadata.job_type != JobType::Mount {
             send(Run::Completed);
         }
@@ -1447,8 +1592,6 @@ pub(crate) async fn stop_job_on_backend(
     if job_cache.cancel_own_job(jobid).await? {
         return Ok(());
     }
-    // The remote the operation log files the stop under.
-    let remote_name = job_cache.get_job(jobid).await.map(|job| job.remote_name);
 
     let stop_result = transport
         .rpc_with_timeout(
@@ -1465,13 +1608,6 @@ pub(crate) async fn stop_job_on_backend(
             message,
             ..
         }) if message.contains("job not found") => {
-            log_operation(
-                LogLevel::Warn,
-                remote_name.clone(),
-                Some("Stop job".to_string()),
-                format!("Job {jobid} not found in rclone, marking as stopped"),
-                None,
-            );
             warn!("Job {jobid} not found in rclone, marking as stopped.");
         }
         Err(e) => {
@@ -1482,14 +1618,6 @@ pub(crate) async fn stop_job_on_backend(
     }
 
     job_cache.stop_job(jobid).await?;
-
-    log_operation(
-        LogLevel::Info,
-        remote_name.clone(),
-        Some("Stop job".to_string()),
-        format!("Job {jobid} stopped successfully"),
-        None,
-    );
 
     info!("Stopped job {jobid}");
     Ok(())
@@ -1545,13 +1673,6 @@ pub async fn stop_jobs_by_group(app: AppHandle, group: String) -> Result<(), Str
         }
     }
 
-    log_operation(
-        LogLevel::Info,
-        None,
-        Some("Stop job group".to_string()),
-        format!("All jobs in group '{group}' stopped"),
-        None,
-    );
     info!("All jobs in group '{group}' stopped");
     Ok(())
 }
@@ -2250,6 +2371,118 @@ mod tests {
                 assert_eq!(cache.get_job(7).await.unwrap().status, JobStatus::Completed);
             }
         }
+    }
+
+    #[tokio::test]
+    async fn a_job_rclone_refuses_is_in_the_log_of_its_remote() {
+        use crate::rclone::state::log::LogCache;
+
+        for (no_cache, entries) in [(false, 1), (true, 0)] {
+            let app = AppHandle::default();
+            app.manage(LogCache::new(10));
+            let metadata =
+                JobMetadata::new("drive:", JobType::Copy, vec![], "").with_no_cache(no_cache);
+            let payload = json!({ "srcFs": "drive:", "pass": "hunter2" });
+            let result = send_job_request(
+                &app,
+                "NAS",
+                &Outage(1.into()),
+                "sync/copy",
+                payload,
+                &metadata,
+            )
+            .await;
+            assert!(result.is_err());
+            let log = app.state::<LogCache>().get("NAS", "drive");
+            assert_eq!(log.len(), entries);
+            for entry in log {
+                assert!(entry.message.contains("could not start"), "{entry:?}");
+                let arguments = &entry.context.as_ref().unwrap()["arguments"];
+                assert_eq!(arguments["srcFs"], "drive:");
+                assert_eq!(arguments["pass"], "[REDACTED]");
+            }
+        }
+    }
+
+    #[test]
+    fn a_failed_file_stays_known_after_rclone_dropped_it_from_its_list() {
+        let mut files = FailedFiles::default();
+        files.collect(&json!({ "completed": [{ "name": "bad.txt", "error": "denied" }] }));
+        files.collect(&json!({ "completed": [
+            { "name": "bad.txt", "error": "denied" },
+            { "name": "ok.txt", "error": "" },
+        ]}));
+        let mut status = json!({});
+        files.describe(&json!({ "errors": 2, "completed": [] }), &mut status);
+        assert_eq!(
+            status,
+            json!({ "failedFiles": [{ "name": "bad.txt", "error": "denied" }], "errorCount": 2 })
+        );
+    }
+
+    #[test]
+    fn the_log_of_a_batch_names_the_inputs_that_failed() {
+        let mut results = vec![json!({}); 500];
+        results[400] = json!({ "error": "denied", "status": 500, "path": "operations/copyfile" });
+        let failed = json!([results[400].clone()]);
+        let status = json!({ "output": { "results": results } });
+        let logged = logged_status(&status, &JobType::Copy);
+        assert_eq!(logged["output"]["results"], failed);
+    }
+
+    #[test]
+    fn a_job_is_logged_at_its_remote_and_at_the_one_it_writes_to() {
+        for (job_type, destination, expected) in [
+            (JobType::Copy, "onedrive:docs", vec!["drive", "onedrive"]),
+            (JobType::Copy, "one,x='a/b':docs", vec!["drive", "one"]),
+            (JobType::Move, "drive:other", vec!["drive"]),
+            (JobType::Sync, r"D:\\backup", vec!["drive"]),
+            (JobType::Sync, ":s3,env_auth=true:b", vec!["drive"]),
+            (JobType::Rename, "a:b.txt", vec!["drive"]),
+        ] {
+            let metadata = JobMetadata::new("drive:", job_type, vec![], destination);
+            assert_eq!(logged_remotes(&metadata), expected, "{destination}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failed_job_logs_the_files_that_failed() {
+        use crate::rclone::state::log::LogCache;
+
+        let app = AppHandle::default();
+        app.manage(LogCache::new(10));
+        app.manage(AutomationsCache::new());
+        let metadata = JobMetadata::new("drive", JobType::Copy, vec![], "");
+        let cache = Arc::new(JobCache::new());
+        cache
+            .create_job(7, metadata.clone(), "NAS".into(), None)
+            .await;
+        let context = JobContext {
+            backend_name: "NAS".into(),
+            transport: Arc::new(Outage(0.into())),
+            cache,
+        };
+        let stats = json!({ "completed": [
+            { "name": "ok.txt", "error": "" },
+            { "name": "bad.txt", "error": "permission denied", "size": 3 },
+        ]});
+        let status = json!({ "finished": true, "success": false, "error": "1 error" });
+        let result = handle_job_completion(
+            &context,
+            7,
+            &metadata,
+            status,
+            &app,
+            Some(stats),
+            FailedFiles::default(),
+        )
+        .await;
+        assert!(result.is_err());
+        let log = app.state::<LogCache>().get("NAS", "drive");
+        assert_eq!(
+            log[0].context.as_ref().unwrap()["status"]["failedFiles"],
+            json!([{ "name": "bad.txt", "error": "permission denied" }])
+        );
     }
 
     async fn run_backend_switch_during_submission(batch: bool, success: bool) {

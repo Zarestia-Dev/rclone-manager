@@ -4,10 +4,7 @@ use crate::{
         self, alerts::AlertHistoryCache, automation::engine::AutomationScheduler,
         initialization::initialization, paths::AppPaths,
     },
-    utils::types::{
-        logs::LogCache,
-        state::{RcApiEngine, RcloneState},
-    },
+    utils::types::state::{RcApiEngine, RcloneState},
 };
 use std::sync::{Arc, atomic::AtomicBool};
 
@@ -36,7 +33,7 @@ pub fn setup_context(
 
     // Log from here on; the level follows the settings once they load. A failure is retried
     // and reported by initialization.
-    app.manage(LogCache::new(1000));
+    app.manage(crate::rclone::state::log::LogCache::new(2000));
     if let Err(error) = crate::utils::logging::log::init_logging("info", app.clone()) {
         eprintln!("Failed to initialize logging: {error}");
     }

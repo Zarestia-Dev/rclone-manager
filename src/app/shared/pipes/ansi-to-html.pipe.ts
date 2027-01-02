@@ -1,24 +1,17 @@
 import { inject, Pipe, PipeTransform } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { ANSI_SEQUENCE } from '../utils/ansi.util';
 
-const ANSI_COLORS: Readonly<Record<string, string>> = Object.freeze({
-  '30': '#000000',
-  '31': '#ef5350',
-  '32': '#4caf50',
-  '33': '#ffca28',
-  '34': '#42a5f5',
-  '35': '#ab47bc',
-  '36': '#26c6da',
-  '37': '#e0e0e0',
-  '90': '#757575',
-  '91': '#e57373',
-  '92': '#81c784',
-  '93': '#fff176',
-  '94': '#64b5f6',
-  '95': '#ba68c8',
-  '96': '#4dd0e1',
-  '97': '#ffffff',
-});
+/** The theme's text colours, readable in light and dark. Black, white and grey stay plain text. */
+const ANSI_COLORS: readonly (string | undefined)[] = [
+  undefined,
+  'var(--warn-color-text)',
+  'var(--primary-color-text)',
+  'var(--yellow-text)',
+  'var(--accent-color-text)',
+  'var(--purple-text)',
+  'var(--accent-color-text)',
+];
 
 @Pipe({
   name: 'ansiToHtml',
@@ -28,32 +21,28 @@ export class AnsiToHtmlPipe implements PipeTransform {
 
   transform(value: string): SafeHtml {
     if (!value) return '';
-
-    // 1. Escape HTML to prevent XSS
     const escaped = value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-    // 2. Replace ANSI codes
-    // eslint-disable-next-line no-control-regex
-    const ansiRegex = /\u001b\[(\d+)(?:;(\d+))?m/g;
-    let openTags = 0;
-
-    const formatted = escaped.replace(ansiRegex, (match, p1) => {
-      const code = p1;
-      if (code === '0') {
-        if (openTags > 0) {
-          openTags--;
-          return '</span>';
-        }
-        return '';
+    let color: string | undefined;
+    let bold = false;
+    // A style lasts until a code changes it, so each one closes the span before it.
+    const html = escaped.replace(ANSI_SEQUENCE, (_match, codes?: string) => {
+      if (codes === undefined) return '';
+      for (const code of codes.split(';').map(Number)) {
+        // 256 and true colours: the numbers after these are the colour itself.
+        if (code === 38 || code === 48) break;
+        if (code === 0) {
+          color = undefined;
+          bold = false;
+        } else if (code === 1) bold = true;
+        else if (code === 22) bold = false;
+        else if (code === 39) color = undefined;
+        else if (code >= 30 && code <= 37) color = ANSI_COLORS[code - 30];
+        else if (code >= 90 && code <= 97) color = ANSI_COLORS[code - 90];
       }
-      if (ANSI_COLORS[code]) {
-        openTags++;
-        return `<span style="color: ${ANSI_COLORS[code]}">`;
-      }
-      return '';
+      const style = [color && `color: ${color}`, bold && 'font-weight: 700'].filter(Boolean);
+      return `</span><span${style.length ? ` style="${style.join('; ')}"` : ''}>`;
     });
-
-    const closing = '</span>'.repeat(openTags);
-    return this.sanitizer.bypassSecurityTrustHtml(formatted + closing);
+    return this.sanitizer.bypassSecurityTrustHtml(`<span>${html}</span>`);
   }
 }

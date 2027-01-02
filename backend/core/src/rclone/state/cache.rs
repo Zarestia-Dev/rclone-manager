@@ -120,6 +120,19 @@ pub fn is_local_path(path: &str) -> bool {
     false
 }
 
+/// The saved remote an rclone path is on: `drive` of `drive:dir` and of `drive,region='eu':dir`.
+/// `None` for a local path and for a remote made up in the path itself (`:s3,…:`).
+#[must_use]
+pub fn remote_of_path(path: &str) -> Option<std::borrow::Cow<'_, str>> {
+    let end = path.find([':', ',', '/', '\\'])?;
+    let on_remote = match path.as_bytes()[end] {
+        b':' => end > 1,
+        b',' => end > 0 && path.contains(':'),
+        _ => false,
+    };
+    on_remote.then(|| normalize_remote_name(&path[..end]))
+}
+
 pub async fn get_cached_remotes(app: AppHandle) -> Result<Vec<String>, String> {
     Ok(app
         .state::<BackendManager>()

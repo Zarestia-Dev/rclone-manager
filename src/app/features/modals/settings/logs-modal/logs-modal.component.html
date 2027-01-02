@@ -13,35 +13,41 @@
 
 <!-- Controls Toolbar -->
 <div class="toolbar-section">
-  <div class="filter-controls">
-    <mat-form-field class="no-subscript">
-      <mat-label>{{ 'modals.logs.logLevel' | translate }}</mat-label>
-      <mat-select [value]="selectedLevel()" (selectionChange)="selectedLevel.set($event.value)">
-        <mat-option value="">{{ 'modals.logs.allLevels' | translate }}</mat-option>
-        @for (level of logLevels; track level.value) {
-          <mat-option [value]="level.value">{{ level.label }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
+  <mat-form-field class="no-subscript">
+    <mat-icon matPrefix svgIcon="search"></mat-icon>
+    <input
+      #searchInput
+      matInput
+      [ngModel]="searchText()"
+      (ngModelChange)="searchText.set($event)"
+      [placeholder]="'modals.logs.searchPlaceholder' | translate"
+      [attr.aria-label]="'modals.logs.searchPlaceholder' | translate"
+    />
+    @if (searchText()) {
+      <button
+        matIconButton
+        matSuffix
+        (click)="searchText.set(''); searchInput.focus()"
+        [attr.aria-label]="'common.clear' | translate"
+      >
+        <mat-icon svgIcon="close"></mat-icon>
+      </button>
+    }
+  </mat-form-field>
 
-    <mat-form-field class="no-subscript">
-      <mat-icon matPrefix svgIcon="search"></mat-icon>
-      <input
-        #searchInput
-        matInput
-        [ngModel]="searchText()"
-        (ngModelChange)="searchText.set($event)"
-        [placeholder]="'modals.logs.searchPlaceholder' | translate"
-      />
-      @if (searchText()) {
-        <button matIconButton matSuffix (click)="searchText.set('')">
-          <mat-icon svgIcon="close"></mat-icon>
-        </button>
+  <div class="filters">
+    <button
+      appPill
+      type="button"
+      [tone]="errorsOnly() ? 'warn' : null"
+      [selected]="errorsOnly()"
+      (click)="errorsOnly.set(!errorsOnly())"
+    >
+      {{ 'modals.logs.errorsOnly' | translate }}
+      @if (errorCount(); as count) {
+        <span class="count">{{ count }}</span>
       }
-    </mat-form-field>
-  </div>
-
-  <div class="action-controls">
+    </button>
     @if (jobid(); as id) {
       <button
         appPill
@@ -55,6 +61,9 @@
         <mat-icon svgIcon="close"></mat-icon>
       </button>
     }
+  </div>
+
+  <div class="action-controls">
     @if (logsFolder(); as folder) {
       <button
         matIconButton
@@ -67,135 +76,65 @@
     }
     <button
       matIconButton
-      (click)="clearLogs()"
-      [attr.title]="'modals.logs.clearAll' | translate"
-      class="warn-btn"
-    >
-      <mat-icon svgIcon="trash"></mat-icon>
-    </button>
-    <button
-      matIconButton
       (click)="loadLogs()"
       [attr.title]="'common.refresh' | translate"
+      [attr.aria-label]="'common.refresh' | translate"
       [disabled]="loading()"
     >
       <mat-icon [class.animate-spin]="loading()" svgIcon="refresh"></mat-icon>
     </button>
     <button
       matIconButton
-      (click)="scrollToTop()"
-      [attr.title]="'modals.logs.scrollTop' | translate"
+      (click)="clearLogs()"
+      [attr.title]="'modals.logs.clearAll' | translate"
+      [attr.aria-label]="'modals.logs.clearAll' | translate"
+      [disabled]="loading() || logs().length === 0"
+      class="warn-btn"
     >
-      <mat-icon svgIcon="circle-chevron-up"></mat-icon>
-    </button>
-    <button
-      matIconButton
-      (click)="scrollToBottom()"
-      [attr.title]="'modals.logs.scrollBottom' | translate"
-    >
-      <mat-icon svgIcon="circle-chevron-down"></mat-icon>
+      <mat-icon svgIcon="trash"></mat-icon>
     </button>
   </div>
 </div>
 
-<!-- Terminal Viewport -->
-<div class="terminal-viewport">
-  <!-- Loading Overlay -->
-  @if (loading() && logs().length !== 0) {
-    <div class="empty-state empty-state--loading">
-      <mat-icon svgIcon="spinner"></mat-icon>
-      <span>{{ 'modals.logs.fetching' | translate }}</span>
-    </div>
-  }
-
-  <!-- Empty State -->
-  @else if (filteredLogs().length === 0) {
-    <div class="empty-state empty-state--dimmed">
-      <mat-icon svgIcon="search"></mat-icon>
-      <span>{{ 'modals.logs.noLogsFound' | translate }}</span>
-      <p>{{ 'modals.logs.adjustFilters' | translate }}</p>
-    </div>
-  }
-
-  <!-- Log Content -->
-  @else {
-    <div #terminalLogArea class="log-scroller">
-      @for (log of filteredLogs(); track getLogId(log)) {
-        @let expanded = isExpanded(log);
-        @let vm = logVm().get(getLogId(log));
-        <div
-          class="log-entry"
-          [class]="log.level"
-          [class.expanded]="expanded"
-          [class.has-context]="!!log.context"
-        >
-          <!-- Log Header Line -->
-          <div
-            class="log-header"
-            role="button"
-            tabindex="0"
-            (click)="toggleDetails(log)"
-            (keydown.enter)="toggleDetails(log)"
-          >
-            <span class="timestamp">{{ log.timestamp | formatDate: 'clockMs' }}</span>
-            <span class="level-tag">{{ log.level | uppercase }}</span>
-
-            @let translatedMessage = translateLogMessage(log.message);
-            <span class="message truncate" [title]="translatedMessage">{{
-              translatedMessage
-            }}</span>
-            @if (vm?.output?.failed) {
-              <span appPill tone="warn">{{ 'automation.status.failed' | translate }}</span>
-            }
-
-            <div class="actions-hover">
-              <mat-icon
-                svgIcon="copy"
-                [appCopyToClipboard]="vm?.copyText ?? ''"
-                (click)="$event.stopPropagation()"
-              ></mat-icon>
-              @if (log.context) {
-                <mat-icon
-                  class="expand-icon"
-                  svgIcon="caret-down"
-                  [style.transform]="expanded ? 'rotate(180deg)' : 'rotate(0deg)'"
-                ></mat-icon>
-              }
-            </div>
-          </div>
-
-          <!-- Log Detail Body (Expanded) -->
-          @if (expanded && log.context) {
-            <div class="log-body">
-              <!-- 1. Command Output (The one with ANSI colors) -->
-              @if (vm?.output; as output) {
-                <div class="detail-block">
-                  <div class="block-label">
-                    <span>{{ 'modals.logs.terminalOutput' | translate }}</span>
-                    <button
-                      class="action-button"
-                      [appCopyToClipboard]="output.text"
-                      [title]="'common.copy' | translate"
-                      [attr.aria-label]="'common.copy' | translate"
-                    >
-                      <mat-icon svgIcon="copy"></mat-icon>
-                    </button>
-                  </div>
-                  <div class="code-block" [innerHTML]="output.text | ansiToHtml"></div>
-                </div>
-              }
-
-              <!-- 2. Raw JSON Data -->
-              <details class="detail-block" [open]="!vm?.output">
-                <summary class="block-label">{{ 'modals.logs.logContext' | translate }}</summary>
-                <div class="code-block json-theme">
-                  <pre>{{ vm?.contextStr }}</pre>
-                </div>
-              </details>
-            </div>
-          }
+<div class="log-area">
+  <div #logScroller class="log-scroller" (scroll)="onScroll()">
+    @if (loading() && logs().length === 0) {
+      <div class="empty-state">
+        <mat-icon svgIcon="spinner"></mat-icon>
+        <span>{{ 'modals.logs.fetching' | translate }}</span>
+      </div>
+    } @else if (logs().length === 0) {
+      <div class="empty-state">
+        <mat-icon svgIcon="terminal"></mat-icon>
+        <span>{{ 'modals.logs.empty' | translate }}</span>
+        <p>{{ 'modals.logs.emptyHint' | translate }}</p>
+      </div>
+    } @else {
+      @for (row of rows(); track row.log.timestamp + row.log.message) {
+        @if (row.newDay) {
+          <div class="day">{{ row.log.timestamp | formatDate: 'date' }}</div>
+        }
+        <app-log-entry [entry]="row.log" />
+      } @empty {
+        <div class="empty-state">
+          <mat-icon svgIcon="search"></mat-icon>
+          <span>{{ 'modals.logs.noLogsFound' | translate }}</span>
+          <p>{{ 'modals.logs.adjustFilters' | translate }}</p>
         </div>
       }
-    </div>
+    }
+  </div>
+
+  @if (!atEnd()) {
+    <button
+      matMiniFab
+      type="button"
+      class="to-end"
+      (click)="scrollToBottom()"
+      [attr.title]="'modals.logs.scrollBottom' | translate"
+      [attr.aria-label]="'modals.logs.scrollBottom' | translate"
+    >
+      <mat-icon svgIcon="circle-chevron-down"></mat-icon>
+    </button>
   }
 </div>

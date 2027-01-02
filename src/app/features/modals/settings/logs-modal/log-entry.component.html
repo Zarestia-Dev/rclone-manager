@@ -1,0 +1,60 @@
+<div class="log-line">
+  <button
+    type="button"
+    class="log-header"
+    [disabled]="!entry().context"
+    [attr.aria-expanded]="entry().context ? expanded() : null"
+    (click)="toggle()"
+  >
+    <mat-icon
+      class="level-icon"
+      role="img"
+      aria-hidden="false"
+      [svgIcon]="isError() ? 'circle-exclamation' : 'circle-info'"
+      [attr.aria-label]="(isError() ? 'common.error' : 'alerts.severityLevels.info') | translate"
+    ></mat-icon>
+    <span class="timestamp" [title]="entry().timestamp | formatDate: 'clockMs'">{{
+      entry().timestamp | formatDate: 'clock'
+    }}</span>
+    <span class="message truncate" [title]="message()">{{ message() }}</span>
+    @if (entry().context) {
+      <mat-icon class="expand-icon" svgIcon="caret-down"></mat-icon>
+    }
+  </button>
+  <button
+    type="button"
+    class="action-button"
+    [appCopyToClipboard]="copyText"
+    [title]="'common.copy' | translate"
+    [attr.aria-label]="'common.copy' | translate"
+  >
+    <mat-icon svgIcon="copy"></mat-icon>
+  </button>
+</div>
+
+@if (expanded()) {
+  <div class="log-body">
+    @if (output(); as output) {
+      <div class="detail-block">
+        <div class="block-label">
+          <span>{{ 'modals.logs.terminalOutput' | translate }}</span>
+          <button
+            type="button"
+            class="action-button"
+            [appCopyToClipboard]="output"
+            [title]="'common.copy' | translate"
+            [attr.aria-label]="'common.copy' | translate"
+          >
+            <mat-icon svgIcon="copy"></mat-icon>
+          </button>
+        </div>
+        <div class="code-block" [innerHTML]="output | ansiToHtml"></div>
+      </div>
+    }
+
+    <details class="detail-block" [open]="!output()">
+      <summary class="block-label">{{ 'modals.logs.logContext' | translate }}</summary>
+      <pre class="code-block">{{ details() }}</pre>
+    </details>
+  </div>
+}

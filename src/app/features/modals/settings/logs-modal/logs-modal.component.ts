@@ -2,9 +2,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
   OnInit,
+  afterNextRender,
+  afterRenderEffect,
   computed,
-  effect,
   inject,
   signal,
   viewChild,
@@ -13,52 +15,51 @@ import { FormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
 import { MatInputModule } from '@angular/material/input';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatButtonModule } from '@angular/material/button';
-import { UpperCasePipe } from '@angular/common';
-import { LogContext, OpenAction, RemoteLogEntry, LOG_LEVELS, LogLevel } from '@app/types';
+import { OpenAction, RemoteLogEntry } from '@app/types';
+import { FormatDatePipe } from '@app/pipes';
 import { LoggingService } from 'src/app/services/infrastructure/platform/logging.service';
 import { DebugService } from 'src/app/services/infrastructure/system/debug.service';
 import { BackendService } from 'src/app/services/infrastructure/system/backend.service';
 import { FileSystemService } from 'src/app/services/operations/file-system.service';
 import { BackendTranslationService } from 'src/app/services/i18n/backend-translation.service';
-import { AnsiToHtmlPipe, FormatDatePipe } from '@app/pipes';
+import { NotificationService } from 'src/app/services/ui/notification.service';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { CopyToClipboardDirective } from '../../../../shared/directives/copy-to-clipboard.directive';
 import { EscapeCloseDirective } from '../../../../shared/directives/escape-close.directive';
-import { CommandOutput, extractCommandOutput } from './log-output';
-
 import { PillDirective } from '../../../../shared/directives/pill.directive';
+import { LogEntryComponent } from './log-entry.component';
+
+/** How many entries are on screen at first, and how many more each time someone nears the top. */
+const PAGE_SIZE = 200;
+
 @Component({
   selector: 'app-logs-modal',
-  standalone: true,
   hostDirectives: [EscapeCloseDirective],
   imports: [
     MatIconModule,
     MatFormFieldModule,
-    MatSelectModule,
     MatInputModule,
     FormsModule,
-    MatSnackBarModule,
     MatButtonModule,
-    AnsiToHtmlPipe,
-    FormatDatePipe,
-    UpperCasePipe,
     TranslatePipe,
-    CopyToClipboardDirective,
+    FormatDatePipe,
     PillDirective,
+    LogEntryComponent,
   ],
   templateUrl: './logs-modal.component.html',
   styleUrls: ['./logs-modal.component.scss', '../../../../styles/_shared-modal.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LogsModalComponent implements OnInit {
-  // --- Dependencies ---
   private readonly dialogRef = inject(MatDialogRef<LogsModalComponent>);
-  public readonly data = inject(MAT_DIALOG_DATA) as { remoteName: string; jobid?: number };
-  private readonly snackBar = inject(MatSnackBar);
+  public readonly data = inject(MAT_DIALOG_DATA) as {
+    remoteName: string;
+    jobid?: number;
+    executeId?: string;
+  };
+  private readonly injector = inject(Injector);
+  private readonly notifications = inject(NotificationService);
   private readonly loggingService = inject(LoggingService);
   private readonly backendTranslation = inject(BackendTranslationService);
   private readonly translate = inject(TranslateService);
@@ -66,75 +67,75 @@ export class LogsModalComponent implements OnInit {
   private readonly fileSystemService = inject(FileSystemService);
   private readonly backendService = inject(BackendService);
 
-  public readonly logLevels = LOG_LEVELS;
-
-  // --- State Signals ---
   readonly logs = signal<RemoteLogEntry[]>([]);
   readonly loading = signal(false);
-  readonly selectedLevel = signal<LogLevel | ''>('');
-  readonly searchText = signal<string>('');
+  readonly errorsOnly = signal(false);
+  readonly searchText = signal('');
   /** Shows only the entries of this job; null shows all of the remote's. */
   readonly jobid = signal(this.data.jobid ?? null);
   /** Holds rclone's own log file. A remote engine writes its log on its own computer. */
   readonly logsFolder = signal<{ path: string; action: OpenAction } | null>(null);
-  readonly expandedLogs = signal<Set<string>>(new Set());
 
-  // --- Computed Logic ---
-  private readonly searchableLogs = computed(() => {
-    const logs = this.logs();
-    return logs.map(log => ({
+  /** Read only by a search, so that a log without one is not turned into text. */
+  private readonly searchableLogs = computed(() =>
+    this.logs().map(log => ({
       log,
-      haystack: `${log.message.toLowerCase()} ${
-        log.context ? JSON.stringify(log.context).toLowerCase() : ''
-      }`,
-    }));
-  });
+      haystack: `${this.backendTranslation.translateBackendMessage(log.message)} ${
+        log.context ? JSON.stringify(log.context) : ''
+      }`.toLowerCase(),
+    }))
+  );
 
-  readonly filteredLogs = computed(() => {
-    const level = this.selectedLevel();
+  /** The entries of the job and search; the error count is taken from these. */
+  private readonly matchingLogs = computed(() => {
     const search = this.searchText().toLowerCase();
     const jobid = this.jobid();
-    const items = this.searchableLogs();
-
-    return items
-      .filter(({ log, haystack }) => {
-        if (jobid !== null && log.context?.['jobid'] !== jobid) return false;
-        const matchesLevel = level ? log.level === level : true;
-        const matchesSearch = search ? haystack.includes(search) : true;
-        return matchesLevel && matchesSearch;
-      })
-      .map(({ log }) => log);
+    const found = search
+      ? this.searchableLogs()
+          .filter(({ haystack }) => haystack.includes(search))
+          .map(({ log }) => log)
+      : this.logs();
+    return jobid === null ? found : found.filter(log => this.isOfJob(log, jobid));
   });
 
-  readonly logVm = computed(() => {
-    const map = new Map<
-      string,
-      {
-        copyText: string;
-        contextStr: string | null;
-        output: CommandOutput | null;
-        translatedMessage: string;
-      }
-    >();
-    for (const log of this.logs()) {
-      const id = this.getLogId(log);
-      map.set(id, {
-        copyText: this.getFormattedLog(log),
-        contextStr: log.context ? this.formatContext(log.context) : null,
-        output: extractCommandOutput(log.context),
-        translatedMessage: this.translateLogMessage(log.message),
+  /** rclone counts its jobs from 1 again after a restart: the run's own id tells them apart. */
+  private isOfJob({ context }: RemoteLogEntry, jobid: number): boolean {
+    const { executeId } = this.data;
+    return (
+      context?.['jobid'] === jobid &&
+      (!executeId || !context['executeId'] || context['executeId'] === executeId)
+    );
+  }
+
+  private readonly errors = computed(() => this.matchingLogs().filter(l => l.level === 'error'));
+  readonly errorCount = computed(() => this.errors().length);
+
+  private readonly shownLogs = computed(() =>
+    this.errorsOnly() ? this.errors() : this.matchingLogs()
+  );
+  /** Opening a long log would take seconds if all of its entries were drawn at once. */
+  private readonly limit = signal(PAGE_SIZE);
+
+  /** A day is named where it starts, and not at all when everything is from today. */
+  readonly rows = computed(() => {
+    let day = new Date().toDateString();
+    return this.shownLogs()
+      .slice(-this.limit())
+      .map(log => {
+        const previous = day;
+        day = new Date(log.timestamp).toDateString();
+        return { log, newDay: day !== previous };
       });
-    }
-    return map;
   });
 
-  readonly terminalLogArea = viewChild<ElementRef<HTMLDivElement>>('terminalLogArea');
+  private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('logScroller');
+  readonly atEnd = signal(true);
 
   constructor() {
-    effect(() => {
-      if (this.logs().length > 0) {
-        requestAnimationFrame(() => this.scrollToBottom());
-      }
+    // A filter changes the height without a scroll event.
+    afterRenderEffect(() => {
+      this.rows();
+      this.updateAtEnd();
     });
   }
 
@@ -163,103 +164,61 @@ export class LogsModalComponent implements OnInit {
   async loadLogs(): Promise<void> {
     this.loading.set(true);
     try {
-      const fetchedLogs = (await this.loggingService.getRemoteLogs(
-        this.data.remoteName
-      )) as unknown as RemoteLogEntry[];
-      this.logs.set(fetchedLogs);
+      const logs = await this.loggingService.getRemoteLogs(this.data.remoteName);
+      // Someone reading further up stays there.
+      const area = this.scroller().nativeElement;
+      const atEnd = this.isAtEnd(area);
+      this.logs.set(logs);
+      if (atEnd) {
+        afterNextRender(() => (area.scrollTop = area.scrollHeight), { injector: this.injector });
+      }
     } catch {
-      const message = this.translate.instant('modals.logs.fetchError');
-      this.snackBar.open(message, undefined, { duration: 3000 });
+      this.notifications.showError(this.translate.instant('modals.logs.fetchError'));
     } finally {
       this.loading.set(false);
     }
   }
 
   async clearLogs(): Promise<void> {
-    this.loading.set(true);
+    const confirmed = await this.notifications.confirmModal(
+      this.translate.instant('modals.logs.clearAll'),
+      this.translate.instant('modals.logs.clearConfirm', { name: this.data.remoteName }),
+      'common.clear',
+      'common.cancel',
+      { icon: 'trash', color: 'warn' }
+    );
+    if (!confirmed) return;
     try {
       await this.loggingService.clearRemoteLogs(this.data.remoteName);
       this.logs.set([]);
     } catch {
-      const message = this.translate.instant('modals.logs.clearError');
-      this.snackBar.open(message, undefined, { duration: 3000 });
-    } finally {
-      this.loading.set(false);
+      this.notifications.showError(this.translate.instant('modals.logs.clearError'));
     }
-  }
-
-  // --- Log Parsing Helpers ---
-  getLogId(log: RemoteLogEntry): string {
-    return `${log.timestamp}-${log.message.substring(0, 15)}`;
-  }
-
-  isExpanded(log: RemoteLogEntry): boolean {
-    return this.expandedLogs().has(this.getLogId(log));
-  }
-
-  toggleDetails(log: RemoteLogEntry): void {
-    if (!log.context) return;
-    const id = this.getLogId(log);
-    this.expandedLogs.update(current => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
-  getCommandOutput(log: RemoteLogEntry): string | null {
-    return extractCommandOutput(log.context)?.text ?? null;
-  }
-
-  formatContext(context: LogContext): string {
-    try {
-      const displayContext = { ...context } as Record<string, unknown>;
-      if (typeof displayContext['response'] === 'string') {
-        try {
-          displayContext['response'] = JSON.parse(displayContext['response']);
-        } catch {
-          /* not valid JSON, keep as-is */
-        }
-      }
-      return JSON.stringify(displayContext, null, 2);
-    } catch (e) {
-      console.error('Error formatting log context:', e);
-      return JSON.stringify(context, null, 2);
-    }
-  }
-
-  translateLogMessage(message: string): string {
-    return this.backendTranslation.translateBackendMessage(message);
-  }
-
-  getFormattedLog(log: RemoteLogEntry): string {
-    const output = this.getCommandOutput(log);
-    const translatedMessage = this.translateLogMessage(log.message);
-    let text = `[${log.timestamp}] [${log.level.toUpperCase()}] ${translatedMessage}`;
-
-    if (output) {
-      // eslint-disable-next-line no-control-regex
-      const cleanOutput = output.replace(/\u001b\[\d+;?\d*m/g, '');
-      text += `\n\nOutput:\n${cleanOutput}`;
-    }
-
-    if (log.context) {
-      text += `\n\nDetails:\n${this.formatContext(log.context)}`;
-    }
-
-    return text;
   }
 
   scrollToBottom(): void {
-    this.terminalLogArea()?.nativeElement.scrollTo({
-      top: Number.MAX_SAFE_INTEGER,
-      behavior: 'smooth',
+    const area = this.scroller().nativeElement;
+    area.scrollTo({ top: area.scrollHeight, behavior: 'smooth' });
+  }
+
+  onScroll(): void {
+    this.updateAtEnd();
+    const area = this.scroller().nativeElement;
+    if (area.scrollTop > area.clientHeight || this.shownLogs().length <= this.limit()) return;
+    // The older entries come in above: what someone is reading stays where it is.
+    const fromEnd = area.scrollHeight - area.scrollTop;
+    this.limit.update(limit => limit + PAGE_SIZE);
+    afterNextRender(() => (area.scrollTop = area.scrollHeight - fromEnd), {
+      injector: this.injector,
     });
   }
 
-  scrollToTop(): void {
-    this.terminalLogArea()?.nativeElement.scrollTo({ top: 0, behavior: 'smooth' });
+  updateAtEnd(): void {
+    this.atEnd.set(this.isAtEnd(this.scroller().nativeElement));
+  }
+
+  private isAtEnd(area: HTMLElement): boolean {
+    return area.scrollHeight - area.scrollTop - area.clientHeight < 40;
   }
 
   close(): void {

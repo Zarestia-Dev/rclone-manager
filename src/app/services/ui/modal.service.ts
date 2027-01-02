@@ -706,8 +706,12 @@ export class ModalService extends TauriBaseService {
   }
 
   /** The log of a remote, showing only one job's entries at first when `jobid` is given. */
-  openLogs<TResult = unknown>(remoteName: string, jobid?: number): DialogRefLike<TResult> {
-    const data = { remoteName, jobid };
+  openLogs<TResult = unknown>(
+    remoteName: string,
+    jobid?: number,
+    executeId?: string
+  ): DialogRefLike<TResult> {
+    const data = { remoteName, jobid, executeId };
     return this.openModal(
       'logs',
       { ...STANDARD_MODAL_SIZE, disableClose: true, data },

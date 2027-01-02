@@ -8,11 +8,11 @@ use crate::rclone::backend::{
     BackendError, BackendManager, RcloneTransport, routing_transport::RoutingTransport,
 };
 use crate::rclone::commands::activity::stop_activity;
-use crate::rclone::commands::common::redact_value;
 use crate::rclone::commands::job::stop_job_on_backend;
 use crate::rclone::endpoints::config;
 use crate::rclone::endpoints::operations;
 use crate::rclone::state::cache::fs_belongs_to_remote;
+use crate::rclone::state::log::LogCache;
 use crate::services::automation::commands::sync_flow_automations;
 use crate::services::flow::quick_run::commands::delete_quick_runs_for_remote;
 use crate::services::settings::AppSettingsManager;
@@ -20,7 +20,6 @@ use crate::services::settings::remote::manager::delete_remote_settings_on_backen
 use crate::utils::logging::log::log_operation;
 use crate::utils::types::events::RCLONE_OAUTH_URL;
 use crate::utils::types::events::REMOTE_CACHE_CHANGED;
-use crate::utils::types::logs::LogCache;
 use crate::utils::types::logs::LogLevel;
 use crate::utils::types::state::RcloneState;
 
@@ -254,23 +253,28 @@ async fn configure_remote(
         .get_active_checked(backend_name.as_deref())
         .await?;
     let is_local = backend.is_local;
+    let backend_name = backend.name.clone();
     let transport = RoutingTransport::for_backend(app.clone(), backend);
     add_oauth_template(&app, is_local, &mut parameters).await?;
 
-    let (endpoint, operation) = if rclone_type.is_some() {
-        (config::CREATE, "Remote creation")
+    let endpoint = if rclone_type.is_some() {
+        config::CREATE
     } else {
-        (config::UPDATE, "Remote update")
+        config::UPDATE
     };
     let body = config_body(&name, rclone_type, parameters, opt);
 
-    log_operation(
-        LogLevel::Info,
-        Some(name.clone()),
-        Some(operation.to_string()),
-        "Configuring remote".to_string(),
-        Some(json!({ "arguments": redact_value(&body, &app) })),
-    );
+    // An answer to a question of rclone can be a password or a token, which no key tells.
+    if body["opt"]["continue"] != true {
+        log_operation(
+            &app,
+            &backend_name,
+            &name,
+            LogLevel::Info,
+            "Configuring remote",
+            Some(json!({ "arguments": &body })),
+        );
+    }
 
     // Only an app with a browser of its own has a browser on this machine; a server's does not.
     let listen_for_redirect = !is_local && cfg!(any(feature = "desktop", feature = "mobile"));
@@ -280,9 +284,10 @@ async fn configure_remote(
         .await
         .map_err(|error| {
             log_operation(
+                &app,
+                &backend_name,
+                &name,
                 LogLevel::Error,
-                Some(name.clone()),
-                Some(operation.to_string()),
                 "Failed to configure remote".to_string(),
                 Some(json!({ "error": error })),
             );
@@ -298,15 +303,24 @@ async fn configure_remote(
             warn!("Failed to clear fscache after remote config: {e}");
         }
         crate::services::bridge::emit(REMOTE_CACHE_CHANGED, &name);
+        log_operation(
+            &app,
+            &backend_name,
+            &name,
+            LogLevel::Info,
+            "Remote configured",
+            None,
+        );
+    } else if let Some(error) = value["Error"].as_str().filter(|error| !error.is_empty()) {
+        log_operation(
+            &app,
+            &backend_name,
+            &name,
+            LogLevel::Error,
+            format!("Remote configuration: {error}"),
+            None,
+        );
     }
-
-    log_operation(
-        LogLevel::Info,
-        Some(name),
-        Some(operation.to_string()),
-        "Remote config step completed".to_string(),
-        None,
-    );
 
     Ok(value)
 }
@@ -375,13 +389,92 @@ pub async fn delete_remote(
         }
         Err(error) => Err(error),
     };
-    app.state::<LogCache>().clear_for_remote(&name).await;
+    app.state::<LogCache>().clear(&backend.name, &name);
     settings_result.and(presets_result)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn the_log_has_no_answer_of_the_setup_and_ends_when_the_remote_is_complete() {
+        use crate::utils::test_rc::{read_request, respond};
+        use crate::utils::types::state::RcloneState;
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let directory = tempfile::tempdir().unwrap();
+        let settings: AppSettingsManager = rcman::SettingsManager::builder("config-log", "1.0.0")
+            .with_config_dir(directory.path())
+            .with_schema::<crate::services::settings::schema::AppSettings>()
+            .with_sub_settings(rcman::SubSettingsConfig::singlefile("backend").with_profiles())
+            .with_sub_settings(rcman::SubSettingsConfig::new("remotes").with_profiles())
+            .with_sub_settings(rcman::SubSettingsConfig::singlefile("quick_runs").with_profiles())
+            .with_sub_settings(rcman::SubSettingsConfig::singlefile("workflows").with_profiles())
+            .build()
+            .unwrap();
+        let manager = BackendManager::new();
+        manager
+            .add(
+                &settings,
+                crate::rclone::backend::types::Backend::new_remote("A", "127.0.0.1", port),
+                Default::default(),
+            )
+            .await
+            .unwrap();
+        manager.switch_to(&settings, "A").await.unwrap();
+        let app = AppHandle::default();
+        app.manage(manager);
+        app.manage(settings);
+        app.manage(LogCache::new(10));
+        app.manage(RcloneState::new(
+            reqwest::Client::new(),
+            std::sync::Arc::new(RoutingTransport::new(app.clone())),
+        ));
+        let server = crate::utils::spawn(async move {
+            let mut answers = vec![
+                json!({"State": ""}),
+                json!({"State": "ask", "Error": "wrong password"}),
+                json!({"State": "ask"}),
+            ];
+            loop {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let Some((path, _)) = read_request(&mut stream).await else {
+                    continue;
+                };
+                let answer = if path.starts_with("/config/") && path != "/config/oauthstatus" {
+                    answers.pop().unwrap()
+                } else {
+                    json!({})
+                };
+                respond(&mut stream, 200, answer).await;
+            }
+        });
+        let go_on =
+            |answer: &str| Some(json!({"continue": true, "state": "ask", "result": answer}));
+        for opt in [
+            Some(json!({"nonInteractive": true})),
+            go_on("hunter2"),
+            go_on("hunter3"),
+        ] {
+            update_remote(app.clone(), "drive".into(), HashMap::new(), opt, None)
+                .await
+                .unwrap();
+        }
+        server.abort();
+        let log = app.state::<LogCache>().get("A", "drive");
+        let messages: Vec<_> = log.iter().map(|entry| entry.message.as_str()).collect();
+        assert_eq!(
+            messages,
+            [
+                "Configuring remote",
+                "Remote configuration: wrong password",
+                "Remote configured"
+            ]
+        );
+        assert!(!serde_json::to_string(&log).unwrap().contains("hunter"));
+    }
 
     #[test]
     fn refresh_only_after_the_last_config_step() {

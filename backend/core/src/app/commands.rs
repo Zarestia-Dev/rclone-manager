@@ -191,8 +191,8 @@ macro_rules! MASTER_COMMAND_LIST {
             (check_rclone_available, $crate::services::check_binaries::check_rclone_available, [path: String]);
 
             // LOGS
-            (get_remote_logs, $crate::rclone::state::log::get_remote_logs, [remote_name: Option<String>]);
-            (clear_remote_logs, $crate::rclone::state::log::clear_remote_logs, [remote_name: Option<String>]);
+            (get_remote_logs, $crate::rclone::state::log::get_remote_logs, [remote_name: String]);
+            (clear_remote_logs, $crate::rclone::state::log::clear_remote_logs, [remote_name: String]);
 
             // JOBS
             (get_jobs, $crate::rclone::commands::job::get_jobs, []);

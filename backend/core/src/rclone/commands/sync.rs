@@ -20,7 +20,9 @@ use super::common::{
     remote_connections, split_file_path,
 };
 use super::index::{move_index_options, narrow_to_changes};
-use super::job::{JobMetadata, SubmitJobOptions, ensure_profile_idle, profile_already_running};
+use super::job::{
+    JobMetadata, SubmitJobOptions, ensure_profile_idle, log_not_started, profile_already_running,
+};
 use super::job_chain::{ChainJob, ChainMode, run_chain};
 
 /// The names a dry run was saved under before `dry_run`, rclone's own name for it.
@@ -597,58 +599,67 @@ pub async fn submit_transfer_batch(
     } else {
         activities.start(activity)
     };
-    let review = if common.use_vss
-        && vss::is_supported(cfg!(windows), backend.is_local)
-        && common
-            .dest
-            .split_once(':')
-            .is_some_and(|(name, _)| name.len() > 1)
-    {
-        let sources = vss::validate_sources(&common.source, backend.is_local, cfg!(windows))?;
-        let profile = metadata
-            .starter
-            .as_ref()
-            .and_then(Starter::profile_name)
-            .ok_or_else(vss::unverified_destination)?;
-        if !matches!(transfer_type, OperationType::Sync | OperationType::Copy)
-            || target_pairs.len() != common.source.len()
-            || target_pairs
-                .iter()
-                .zip(&common.source)
-                .any(|((src, dst), expected)| src != expected || dst != &common.dest)
+    let log_failure = |metadata: &JobMetadata, error: &String| {
+        let arguments = json!({ "source": common.source, "dest": common.dest });
+        log_not_started(&app, &backend.name, metadata, error, &arguments);
+    };
+    let (review, snapshot) = async {
+        let review = if common.use_vss
+            && vss::is_supported(cfg!(windows), backend.is_local)
+            && common
+                .dest
+                .split_once(':')
+                .is_some_and(|(name, _)| name.len() > 1)
         {
-            return Err(vss::unverified_destination());
-        }
-        let transport = RoutingTransport::for_backend(app.clone(), backend.clone());
-        let review = destination::inspect(
-            transport.as_ref(),
-            &backend.name,
-            &metadata.remote_name,
-            profile,
-            transfer_type,
-            common,
-            sources,
-        )
-        .await?;
-        review.require_approval()?;
-        Some(review)
-    } else {
-        None
-    };
-    let snapshot = if common.use_vss {
-        let snapshot = snapshot_sources(
-            &backend,
-            transfer_type,
-            &mut target_pairs,
-            &metadata,
-            review.as_ref(),
-        )
-        .await?;
-        metadata.vss_session = Some(snapshot.clone());
-        Some(snapshot)
-    } else {
-        None
-    };
+            let sources = vss::validate_sources(&common.source, backend.is_local, cfg!(windows))?;
+            let profile = metadata
+                .starter
+                .as_ref()
+                .and_then(Starter::profile_name)
+                .ok_or_else(vss::unverified_destination)?;
+            if !matches!(transfer_type, OperationType::Sync | OperationType::Copy)
+                || target_pairs.len() != common.source.len()
+                || target_pairs
+                    .iter()
+                    .zip(&common.source)
+                    .any(|((src, dst), expected)| src != expected || dst != &common.dest)
+            {
+                return Err(vss::unverified_destination());
+            }
+            let transport = RoutingTransport::for_backend(app.clone(), backend.clone());
+            let review = destination::inspect(
+                transport.as_ref(),
+                &backend.name,
+                &metadata.remote_name,
+                profile,
+                transfer_type,
+                common,
+                sources,
+            )
+            .await?;
+            review.require_approval()?;
+            Some(review)
+        } else {
+            None
+        };
+        let snapshot = if common.use_vss {
+            let snapshot = snapshot_sources(
+                &backend,
+                transfer_type,
+                &mut target_pairs,
+                &metadata,
+                review.as_ref(),
+            )
+            .await?;
+            Some(snapshot)
+        } else {
+            None
+        };
+        Ok::<_, String>((review, snapshot))
+    }
+    .await
+    .inspect_err(|error| log_failure(&metadata, error))?;
+    metadata.vss_session.clone_from(&snapshot);
     let result = async {
         let transfer = prepare_transfer(
             &app,
@@ -659,8 +670,17 @@ pub async fn submit_transfer_batch(
             &metadata,
             review.as_ref(),
         )
-        .await?;
-        submit_transfer(app, backend, transfer, chain, metadata, start).await
+        .await
+        .inspect_err(|error| log_failure(&metadata, error))?;
+        submit_transfer(
+            app.clone(),
+            backend.clone(),
+            transfer,
+            chain,
+            metadata,
+            start,
+        )
+        .await
     }
     .await;
     if result.is_err()
@@ -1694,6 +1714,29 @@ mod batch_tests {
             r#":union,upstreams='":local,copy_links=false,links=false,no_check_updated=false:/protected/snapshot/First folder:ro" ":local,copy_links=false,links=false,no_check_updated=false:/protected/snapshot/Second''s folder:ro"':"#
         );
         assert_eq!(inputs[0]["dstFs"], "/fixture/destination");
+    }
+
+    #[tokio::test]
+    async fn a_transfer_that_gets_no_job_is_in_the_log_of_its_remote() {
+        use crate::rclone::state::log::LogCache;
+
+        let runner = BatchBackend::new(vec![], false).await;
+        runner.app.manage(LogCache::new(10));
+        let common = common_config();
+        let result = submit_transfer_batch(
+            runner.app.clone(),
+            runner.backend.clone(),
+            OperationType::Copy,
+            vec![],
+            &common,
+            ChainMode::Foreground,
+            JobMetadata::new("drive", JobType::Copy, common.source.clone(), String::new()),
+        )
+        .await;
+        assert!(result.is_err());
+        let log = runner.app.state::<LogCache>().get("Captured NAS", "drive");
+        assert_eq!(log.len(), 1);
+        assert!(log[0].message.contains("could not start"), "{log:?}");
     }
 
     #[tokio::test]

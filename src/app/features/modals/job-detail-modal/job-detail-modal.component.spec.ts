@@ -207,7 +207,7 @@ describe('JobDetailModalComponent', () => {
   it('opens the log of the remote at this job', () => {
     openLogs.mockClear();
     fixture.nativeElement.querySelector('footer .view-logs').click();
-    expect(openLogs).toHaveBeenLastCalledWith('remote', 42);
+    expect(openLogs).toHaveBeenLastCalledWith('remote', 42, 'exec-123');
 
     // As a job of the file browser names it; the log leaves the colon out.
     jobManagementSpy.getJob.mockReturnValue({ ...mockJob, remote_name: 'remote:' });
@@ -216,7 +216,7 @@ describe('JobDetailModalComponent', () => {
     fixture.detectChanges();
     fixture.nativeElement.querySelector('footer .view-logs').click();
     expect(openLogs).toHaveBeenCalledTimes(2);
-    expect(openLogs).toHaveBeenLastCalledWith('remote', 42);
+    expect(openLogs).toHaveBeenLastCalledWith('remote', 42, 'exec-123');
   });
 
   it('resets only the displayed job group', async () => {

@@ -232,9 +232,9 @@ export class JobDetailModalComponent {
   }
 
   onViewLogs(): void {
-    const { remote_name, jobid } = this.jobData();
+    const { remote_name, jobid, execute_id } = this.jobData();
     // A job started in the file browser names its remote as `drive:`; the log says `drive`.
-    this.modalService.openLogs(pathUtils.normalizeRemoteName(remote_name), jobid);
+    this.modalService.openLogs(pathUtils.normalizeRemoteName(remote_name), jobid, execute_id);
   }
 
   /** Runs the job again; the new run shows in the job lists, so this one closes. */
